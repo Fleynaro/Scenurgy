@@ -14,6 +14,8 @@ interface Plume {
   readonly velocity?: Point;
   readonly size: number;
   readonly burst?: boolean;
+  /** A small non-luminous puff from an independently verified aperture. */
+  readonly quiet?: boolean;
 }
 const finite = (p: Point) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 
@@ -60,6 +62,7 @@ export function impactResidue(scene: Scene) {
     span: 1,
     hot: 1,
     burst: false,
+    quiet: false,
   }));
   let sequence = 0,
     active = 0,
@@ -77,7 +80,7 @@ export function impactResidue(scene: Scene) {
     /** @param cue - Acknowledged visual contact, not speculative input.
      * Prefer to recycle the most faded small puff, preserving long bursts. */
     emit(cue: Plume) {
-      const { position, direction, velocity, size, burst = false } = cue;
+      const { position, direction, velocity, size, burst = false, quiet = false } = cue;
       const len = Math.hypot(direction.x, direction.y, direction.z);
       if (
         disposed ||
@@ -106,7 +109,8 @@ export function impactResidue(scene: Scene) {
       if (slot.age < 0) active++;
       slot.age = 0;
       slot.burst = burst;
-      slot.span = burst ? 7.6 : 4.8;
+      slot.quiet = quiet && !burst;
+      slot.span = burst ? 7.6 : quiet ? 2.85 : 4.8;
       slot.hot = burst ? 1.85 : 1.1;
       slot.x = position.x;
       slot.y = position.y;
@@ -158,7 +162,7 @@ export function impactResidue(scene: Scene) {
         centres[i + 2] = z;
         ages[i] = p.age / p.span;
         ages[i + 1] = p.age / p.hot;
-        ages[i + 2] = Number(p.burst);
+        ages[i + 2] = p.quiet ? -1 : Number(p.burst);
         ages[i + 3] = p.age;
         visible = true;
       }

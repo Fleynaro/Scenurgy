@@ -8,6 +8,7 @@ import { buildFlight } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { FlightLod } from "./flight-lod";
 import type { LocalView } from "./surface-contact";
 import type { SpaceSelection } from "../space-launch";
+import { witnessAperture, type Aperture } from "./breach/aperture";
 
 type Point = readonly [number, number, number];
 
@@ -34,6 +35,7 @@ export type CutResult =
       status: "cut";
       lod: FlightLod;
       site: { point: Point; normal: Point; part: string };
+      aperture?: Aperture;
       draws: readonly { index: number; mesh: GalleryMesh }[];
       pieces: readonly FractureShard[];
     };
@@ -93,7 +95,10 @@ function sampleBump(
  * Each remote hull has an independent revision. Occurrence, not profile,
  * identifies stock: the same drawing may be in formation twice. */
 export class DamageStock {
-  private readonly live = new Map<number, { stock: GalleryDamageSession; lod: FlightLod }>();
+  private readonly live = new Map<
+    number,
+    { stock: GalleryDamageSession; lod: FlightLod; capital: boolean }
+  >();
   private readonly sent = new Set<number>();
 
   /** @param cue - One serialized remote contact.
@@ -104,8 +109,9 @@ export class DamageStock {
     const active = this.live.get(index);
     const lod = active?.lod ?? (cue.bump ? (cue.lod ?? "near") : cue.ray.lod);
     let stock = active?.stock;
+    let capital = active?.capital ?? false;
     if (!stock) {
-      const { model } = await buildFlight(selection.model.slice("star-wars/".length), {
+      const { model, profile } = await buildFlight(selection.model.slice("star-wars/".length), {
         lod,
         geometry: lod === "far" ? "eco" : cue.geometry,
         damage: true,
@@ -114,6 +120,7 @@ export class DamageStock {
       });
       if (!model.fracture) return { status: "static" };
       stock = createGalleryDamageSession(model);
+      capital = profile.lore?.role === "capital";
     }
     // Re-test the very same segment, not a neighbouring face. A queued
     // cue can arrive after the preceding edit has opened a gap. In that
@@ -124,12 +131,18 @@ export class DamageStock {
     if (!site) return { status: "miss" };
     // Keep these abstract presentation presets independent of health loss.
     // Both paths use the builder's actual lining, support and material chart.
-    const change = cue.bump ? stock.impact(site, 0.65, 1.15) : stock.impact(site, 0.82, 1.1);
+    // Keep marked capital plating on the scale of a small local blemish,
+    // not a missing deck. Practice, fleets and visual LOD all use the
+    // catalog role. Impacts from body contact keep their original look.
+    const smallCut = capital && !cue.bump;
+    const change = cue.bump
+      ? stock.impact(site, 0.65, 1.15)
+      : stock.impact(site, 0.82, smallCut ? 0.38 : 1.1);
     if (!change.changed.length) return { status: "miss" };
     const draws = this.sent.has(index)
       ? change.changed
       : stock.meshes.map((mesh, index) => ({ index, mesh }));
-    if (!active) this.live.set(index, { stock, lod });
+    if (!active) this.live.set(index, { stock, lod, capital });
     this.sent.add(index);
     const pieces: FractureShard[] = [];
     for (const section of change.detached ?? []) {
@@ -151,10 +164,13 @@ export class DamageStock {
           });
     }
     pieces.push(...change.debris.slice(0, 12 - pieces.length));
+    const aperture =
+      smallCut && change.removed > 0 ? witnessAperture(stock, site, change.radius) : undefined;
     return {
       status: "cut",
       lod,
       site: { point: site.point, normal: site.normal, part: site.part },
+      ...(aperture && { aperture }),
       draws,
       pieces,
     };

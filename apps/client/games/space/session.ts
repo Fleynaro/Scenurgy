@@ -92,7 +92,10 @@ export async function fly(
       const i = formation.findIndex((body) => body.id === event.id);
       const hull = ships[i];
       const burst = event.kind === "disabled";
-      if (hull)
+      // Ordinary capital hit flashes can be wider than the actual cut,
+      // or come from the scripted clock with no geometry edit at all.
+      // Give non-terminal capital residue only to a committed mouth.
+      if (hull && (burst || hull.profile.lore?.role !== "capital"))
         smoke?.emit({
           position: event.position,
           direction: event.direction,
@@ -535,7 +538,7 @@ export async function fly(
                 visualDt,
               );
           }
-          damage?.frame(samples, pose.position, visualDt);
+          damage?.frame(samples, pose.position, visualDt, smoke?.emit);
           eyes.frame(pose, visualDt);
           detail.frame(samples, pose.position, camera);
           smoke?.frame(camera, pose.position, visualDt);
@@ -543,6 +546,8 @@ export async function fly(
           const outlets = player.exhausts;
           data.exhausts = String(outlets?.length ?? 0);
           data.residue = String(smoke?.active ?? 0);
+          data.breaches = String(damage?.breaches ?? 0);
+          data.breachFlames = String(damage?.flamePatches ?? 0);
           effects.frame(
             cues,
             camera,

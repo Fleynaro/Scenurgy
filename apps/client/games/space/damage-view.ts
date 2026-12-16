@@ -9,6 +9,8 @@ import type { SpaceEvent, SpacePose, Vec3 } from "./physics";
 import type { FlightLod } from "./flight-lod";
 import { contactBudget, type ScreenContact, type LocalView } from "./surface-contact";
 import type { CutResult, Scar } from "./damage-stock";
+import { BreachView } from "./breach/view";
+import type { impactResidue } from "../impact-residue";
 
 type Draw = ReturnType<typeof surfaces>;
 type Display = {
@@ -71,6 +73,7 @@ export class DamageView {
   private readonly queue: Scar[] = [];
   private readonly revisions = new Map<number, GalleryMesh[]>();
   private readonly make: Draw;
+  private readonly vents: BreachView;
   private readonly waiting: ReturnType<typeof chip>[] = [];
   private readonly live: Particle[] = [];
   private samples: readonly SpacePose[] = [];
@@ -98,6 +101,15 @@ export class DamageView {
     private readonly onFailure?: () => void,
   ) {
     this.make = surfaces(scene, quality);
+    this.vents = new BreachView(scene);
+  }
+
+  get breaches() {
+    return this.vents.clock.active;
+  }
+
+  get flamePatches() {
+    return this.vents.flamePatches;
   }
 
   get fragments() {
@@ -113,7 +125,7 @@ export class DamageView {
    * @returns False only when temporarily saturated. Never keep an old mesh
    * reference merely to replay a delayed visual. */
   enqueue({ index, ray }: ScreenContact) {
-    if (this.stopped || this.samples[index]?.disabled) return true;
+    if (this.stopped || this.samples[index]?.disabled || this.samples[index]?.shield) return true;
     const selection = this.request.contacts[index - 1];
     if (!selection) return true;
     if (!this.free) return false;
@@ -232,6 +244,9 @@ export class DamageView {
         this.status = "cut";
         this.cuts++;
         if (!cue.bump) this.approved?.(i, result.site);
+        // Keep effect admission behind the same visibility barrier as the
+        // cut. A worker reply alone can be obsolete or not mounted yet.
+        if (result.aperture) this.vents.clock.add(i, result.aperture);
         // Never displace a live piece to admit an effect. Whole sections
         // must keep all their draws; skip an oversubscribed effect instead.
         if (this.waiting.length + this.live.length + result.pieces.length <= 16)
@@ -244,9 +259,16 @@ export class DamageView {
 
   /** @param samples - Latest display pose per occurrence, including terminal.
    * @param origin - Current floating origin.
-   * @param dt - Presented elapsed seconds (zero while paused). */
-  frame(samples: readonly SpacePose[], origin: Vec3, dt: number) {
+   * @param dt - Presented elapsed seconds (zero while paused).
+   * @param emit - Bounded inertial smoke stream owned by the viewport. */
+  frame(
+    samples: readonly SpacePose[],
+    origin: Vec3,
+    dt: number,
+    emit?: ReturnType<typeof impactResidue>["emit"],
+  ) {
     this.samples = samples;
+    this.vents.frame(samples, this.fleet.ships, origin, dt, emit);
     if (!this.live.length && !this.waiting.length && !this.sweep) return;
     // Sweep takes a snapshot of texture users. Do not continue an older
     // snapshot across a new upload which can reclaim one of its finishes.
@@ -288,6 +310,7 @@ export class DamageView {
   /** Immediately invalidate even a queued worker reply or staged GPU promise.
    * The display owner resets its own pristine stock and cancels its uploads. */
   reset() {
+    this.vents.reset();
     this.worker?.terminate();
     this.worker = undefined;
     this.pending = false;
@@ -306,5 +329,6 @@ export class DamageView {
   /** Called before scene teardown. */
   dispose() {
     this.reset();
+    this.vents.dispose();
   }
 }

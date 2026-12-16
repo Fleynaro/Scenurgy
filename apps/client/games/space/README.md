@@ -44,7 +44,7 @@ indexed query uses the sight axis through the active camera and the exact
 retained geometry of each displayed contact. Empty panels, bay openings and
 deleted surfaces do not stop a bolt merely because they are inside a physics
 box. In Free flight, a bounded edit worker checks the same segment against the latest surviving
-surface before publishing a cut, then anchors the flash and smoke to the actual
+surface before publishing a cut, then anchors the flash to the actual
 accepted local hit. The first cut freezes that occurrence's visual tier until
 Reset so a lower-detail arrival cannot restore removed stock. A rigid hull
 without fracture stock can show a surface flash, not false hull-integrity
@@ -62,8 +62,11 @@ impact and integrity change only after the resulting drawing is published.
 A rigid hull without fracture data may show a flash but never a fictitious
 cut. Travelling and queued presentations are bounded; an unavailable provider
 does not invalidate other ships in the same session.
-Larger authored hulls retain integrity under short bursts, with localized
-damage allowed to accumulate.
+Larger authored hulls retain integrity under short bursts. Their visible
+cuts use a smaller geometric footprint and only [committed apertures](breach/README.md)
+vent lingering smoke. Some deep, unobstructed recesses also hold a small
+intermittent interior glow. Generic off-hull flashes and scripted capital
+hits do not spawn persistent smoke.
 
 ## Engine glow and impact residue
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { buildFlight } from "@scenurgy/star-wars-pack/spacecraft/flight";
-import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
+import { createGalleryDamageSession, GallerySurfaceIndex } from "@scenurgy/asset-runtime";
 import { surfaceContact } from "../../../apps/client/games/space/surface-contact";
 import { DamageStock } from "../../../apps/client/games/space/damage-stock";
 
@@ -104,6 +104,17 @@ it.each(["near", "mid", "far"] as const)(
     if (first.status !== "cut") throw Error(first.status);
     expect(first.lod).toBe(lod);
     expect(first.site.part).toMatch(/starboardMainDrive/i);
+    const editable = await buildFlight("venator", { lod, geometry: "eco", damage: true });
+    const oldStock = createGalleryDamageSession(editable.model);
+    const hit = oldStock.pick(ray.origin, ray.direction, ray.reach);
+    if (!hit) throw Error("Expected the same original surface in editable stock");
+    const old = oldStock.impact(hit, 0.82, 1.1);
+    // Old nominal scale is isolated to this regression comparison. Both
+    // builds use the same local fixture; compare actual surviving depth
+    // as well as the ratio of confirmed effect size to the old brush.
+    expect(first.aperture).toBeDefined();
+    expect(first.aperture?.radius).toBeCloseTo(old.radius * (0.38 / 1.1) * 0.24, 4);
+
     for (const k of [0, 1, 2] as const)
       expect(first.site.point[k]).toBeCloseTo(observed.point[k], 3);
     const current = new GallerySurfaceIndex();

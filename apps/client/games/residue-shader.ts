@@ -27,6 +27,8 @@ void main(){
   if(clock.x<0.) return;
   vec4 source=centres[slot], flow=flows[slot];
   float kind=position.z, j=uv.y;
+  bool quiet=clock.z<0.;
+  if(quiet && (kind>.5 || j>2.5))return;
   vec3 a=variation(vec3(j+1.,kind+1.,flow.w));
   vec3 b=variation(vec3(flow.w,kind+5.,j+9.));
   float delay=j<.5?0.:.15*b.y;
@@ -46,7 +48,13 @@ void main(){
     // Two sheltered wisps linger near the contact. The others carry a
     // torn edge outwards, so old residue leaves the underlying cut visible.
     float push=j<1.5?.21:.48+.91*a.z;
-    anchor+=source.w*spray*push*(.08+1.09*(1.-exp(-6.*life))+.82*life);
+    if(quiet){
+      // Narrow exhaust from a puncture: move along its local normal, then
+      // spread sideways instead of an atmospheric up-vector or a fireball.
+      anchor+=source.w*(flow.xyz*(.14+6.2*life)+spray*(.18+2.1*life)*push);
+    } else {
+      anchor+=source.w*spray*push*(.08+1.09*(1.-exp(-6.*life))+.82*life);
+    }
     radius=(j<1.5?1.02:.58+.38*b.y)*(.16+1.05*(1.-exp(-12.*life))+.93*life);
     fade=(j<.5?1.:smoothstep(0.,.057,life))*(1.-smoothstep(.36,1.,life));
     corner.y*=.71+.33*a.y;
@@ -109,7 +117,14 @@ void main(){
       vec3 soot=mix(vec3(.095,.105,.13),vec3(.43,.49,.57),folds);
       vec3 ember=vec3(.94,.24,.032)*smoothstep(.24,.84,folds);
       alpha=body*(.61+.06*layer.z);
-      rgb=mix(soot*.41+ember,soot,ash)*alpha;
+      if(layer.z<0.){
+        // No heat in these drifting wisps; the independent light is depth
+        // tested behind the hull lip. Keep blue-grey smoke readable in orbit.
+        alpha=body*.49;
+        rgb=soot*alpha;
+      }else{
+        rgb=mix(soot*.41+ember,soot,ash)*alpha;
+      }
     }else{
       float glow=smoothstep(.13,.87,folds+.21*edge-.38*heat);
       vec3 radiant=mix(vec3(.73,.063,.012),vec3(1.3,.47,.066),glow);
