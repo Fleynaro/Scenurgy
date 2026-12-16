@@ -908,6 +908,7 @@ export default function ModelViewer({
                     player={displayed.player}
                     viewer={engine.current}
                     session={session}
+                    surfaces={displayed.model.meshes}
                     item={item}
                     values={displayed.look.values}
                     choose={(values) => {

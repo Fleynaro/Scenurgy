@@ -1,6 +1,7 @@
-import type { AssetRig, MotionFrame, MotionProvider, MotionRequest } from "@scenurgy/asset-sdk";
+import type { AssetRig, GalleryMesh, MotionFrame, MotionProvider, MotionRequest } from "@scenurgy/asset-sdk";
 import type { CameraView, MotionLayer, Viewer } from "../rendering";
 import { previewMotion } from "../preview-motion";
+import { prepareSeatedHandContact, seatedContactScene } from "./seat-support";
 import type { GallerySession } from "../session";
 
 /** A draft is untrusted until the installed provider validates every field. */
@@ -28,6 +29,7 @@ export class Playback {
   readonly layer: MotionLayer;
   readonly program: ReturnType<typeof previewMotion>;
   readonly survey: readonly MotionFrame[];
+  private readonly read: (time: number) => MotionFrame;
   frame: MotionFrame;
   /** Last measured single-cursor sample plus skin update in milliseconds, excluding GPU draw. */
   cost = 0;
@@ -49,16 +51,19 @@ export class Playback {
     readonly draft: Draft,
     time: number,
     tight: boolean,
+    surfaces: readonly GalleryMesh[] = [],
   ) {
     const { provider, request } = draft;
     this.program = previewMotion(session, provider, rig, request);
+    const contact = prepareSeatedHandContact(request, rig, surfaces);
+    this.read = contact ? (t) => contact(this.program,t) : (t) => this.program.sample(t);
     try {
       // Bound the framing survey independently of duration and play rate.
       this.survey = Array.from({ length: 11 }, (_, i) =>
-        this.program.sample(request.duration * (i / 10)),
+        this.read(request.duration * (i / 10)),
       );
-      this.frame = this.program.sample(clamp(time, request.duration));
-      this.layer = viewer.motion(request, this.survey, tight);
+      this.frame = this.read(clamp(time, request.duration));
+      this.layer = viewer.motion(seatedContactScene(request), this.survey, tight);
       try {
         this.layer.show(this.frame);
       } catch (error) {
@@ -75,7 +80,7 @@ export class Playback {
   seek(seconds: number): MotionFrame {
     if (this.disposed) throw Error("Preview has been replaced.");
     const start = performance.now();
-    const sample = this.program.sample(clamp(seconds, this.draft.request.duration));
+    const sample = this.read(clamp(seconds, this.draft.request.duration));
     this.layer.show(sample);
     this.frame = sample;
     this.cost = performance.now() - start;
