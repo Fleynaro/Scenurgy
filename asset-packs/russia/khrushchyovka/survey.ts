@@ -199,7 +199,8 @@ function crown(d: Draft, p: Block, width: number, top: number) {
 
 /** Repeated frontage. The bay number increases outwards from either side
  * of the stairwell. Balcony alignment is hashed by vertical stack, never by
- * floor. Feature-local strings keep other choices stable when a count changes. */
+ * floor. Feature-local strings keep other choices stable when a count changes.
+ * @param pedestrianPrivacy - Scene programme for the primary face, independent of its relief geometry. */
 function frontage(
   e: Elevation,
   p: Block,
@@ -207,6 +208,7 @@ function frontage(
   step: number,
   top: number,
   revealRows = 0,
+  pedestrianPrivacy = false,
 ) {
   const { d } = e,
     side = front ? "front" : "rear";
@@ -227,7 +229,8 @@ function frontage(
           const stack =
             k % p.interval === p.offset % Math.min(p.bays, p.interval) &&
             d.random(section + name) < (front ? p.frontRate : p.rearRate);
-          bay(e, p, row + name, x, p.bayWidth, f, false, stack, false, false, 0, 1, reveal);
+          bay(e, p, row + name, x, p.bayWidth, f, false, stack, false, false, 0, 1,
+            reveal, front && pedestrianPrivacy);
           if (d.level === 0 && f === 0 && d.random(section + name + ".vent") < p.ventilation) {
             const id = section + name + ".vent",
               h = p.plinth * 0.31;
@@ -353,7 +356,8 @@ function endWall(e: Elevation, p: Block, side: string) {
 /** Produce just the requested worker stock. Provider preparation calls this
  * without live controls to measure three schedules; Models calls it once.
  * The opaque internal mass represents occupied, unmapped flats, not rooms.
- * No imaginary passage or per-window collider is generated. */
+ * No imaginary passage or per-window collider is generated.
+ * @param pedestrianPrivacy - World-only optical programme on the ordinary primary ground panes. */
 export function survey(
   p: Block,
   seed: number,
@@ -361,6 +365,7 @@ export function survey(
   interactive = false,
   signal?: AbortSignal,
   streetRelief = false,
+  pedestrianPrivacy = false,
 ): BuildingSurvey {
   const d = new Draft(level, seed, interactive);
   const step = walkUpSectionWidth(p),
@@ -386,7 +391,7 @@ export function survey(
   );
   signal?.throwIfAborted();
   const revealRows = level === 2 && streetRelief ? streetRevealRows(p) : 0;
-  frontage(new Elevation(d, 0, p.depth / 2), p, true, step, top, revealRows);
+  frontage(new Elevation(d, 0, p.depth / 2), p, true, step, top, revealRows, pedestrianPrivacy);
   frontage(new Elevation(d, Math.PI, p.depth / 2), p, false, step, top);
   signal?.throwIfAborted();
   endWall(new Elevation(d, Math.PI / 2, width / 2), p, "east");

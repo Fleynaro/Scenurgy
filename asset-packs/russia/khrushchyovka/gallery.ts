@@ -180,7 +180,7 @@ const presets = [
 
 /** Build only the requested representation; material quality belongs to the
  * common Models renderer, not another builder-specific 2K selector. */
-async function build(values: GalleryValues, damage = false, streetRelief = false) {
+async function build(values: GalleryValues, damage = false, streetRelief = false, pedestrianPrivacy = false) {
   const { seed, lod, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -197,7 +197,7 @@ async function build(values: GalleryValues, damage = false, streetRelief = false
     import("./finishes"),
     import("../architecture"),
   ]);
-  const { d } = survey(p, seed, level, true, undefined, streetRelief);
+  const { d } = survey(p, seed, level, true, undefined, streetRelief, pedestrianPrivacy);
   const model = project(
     d,
     substances(p),
@@ -242,7 +242,15 @@ async function build(values: GalleryValues, damage = false, streetRelief = false
  * Called only by the regional world projection, not by gallery controls
  * or signed assets. Material quality never controls this geometry. */
 export function buildWalkUpStreet(pins: GalleryValues, seed: number) {
-  return build({ ...pins, seed, lod: "far" }, false, true);
+  return buildWalkUpWorld(pins, seed, true, false);
+}
+
+/** One native shell for the vector provider. The privacy programme never changes
+ * its relief, mesh layout or finish. Models and exact pins keep their own treatment.
+ * @param local - Existing Near/Mid front relief rather than the ordinary Far sheet.
+ * @param pedestrianPrivacy - The planner admitted a primary private residential frontage. */
+export function buildWalkUpWorld(pins: GalleryValues, seed: number, local: boolean, pedestrianPrivacy: boolean) {
+  return build({ ...pins, seed, lod: "far" }, false, local, pedestrianPrivacy);
 }
 
 const card: GalleryBuilder = {

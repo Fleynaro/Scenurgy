@@ -10,7 +10,7 @@ export {
   linkKhrushchyovka,
   type Block,
 } from "../khrushchyovka";
-export { default as khrushchyovkaCards, buildWalkUpStreet } from "../khrushchyovka/gallery";
+export { default as khrushchyovkaCards, buildWalkUpStreet, buildWalkUpWorld } from "../khrushchyovka/gallery";
 export {
   decodeBrezhnevka,
   surveyBrezhnevka,

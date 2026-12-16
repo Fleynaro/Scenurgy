@@ -115,9 +115,12 @@ function provider(stock: Stock): Provider {
       try {
         // Keep the Far construction envelope for every lease. Only a
         // local Medium/Near walk-up receives a bounded street-wall section;
-        // native Far, off-window stock and all other builders stay unchanged.
-        const { meshes } = form === "walk-up" && (r.lod === 0 || r.lod === 1)
-          ? await galleries.buildWalkUpStreet(p, seed)
+        // native Far stays a sheet, including when an optical programme applies.
+        // "private" comes from the lot planner, never an authored stock pin.
+        const privateFront = r.frontage === "private" && r.context?.region === "russia" &&
+          (r.context.era === undefined || r.context.era === "modern");
+        const { meshes } = form === "walk-up"
+          ? await galleries.buildWalkUpWorld(p, seed, r.lod < 2, privateFront)
           : await card.build({
               ...p, seed, lod: "far", ...(form === "parish" && { destructible: false }),
             });

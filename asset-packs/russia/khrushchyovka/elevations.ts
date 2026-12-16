@@ -8,7 +8,8 @@ import type { Elevation } from "../elevation";
 
 /** Glazing belongs to the opening, not to an entire elevation. Across LODs
  * the intact glazing retains its own ID; glazing bars are separate features.
- * @param bottom - Sill elevation above grade in metres, not above the storey. */
+ * @param bottom - Sill elevation above grade in metres, not above the storey.
+ * @param privateRoom - Domestic covering opt-in from the pedestrian-facing ground bay. */
 function sash(
   e: Elevation,
   p: Block,
@@ -20,6 +21,7 @@ function sash(
   landing: boolean,
   door: boolean,
   recessed = false,
+  privateRoom = false,
 ) {
   const { d } = e,
     id = parent + ".window",
@@ -30,7 +32,8 @@ function sash(
   const z = !d.level || recessed ? -p.reveal : 0.014;
   const f = p.frame,
     m: Finish = d.random(id + ".new") < p.replacement ? "trim" : "wood";
-  d.group(id, "Window", e.at(u, y, z), parent, landing ? "landing" : undefined);
+  d.group(id, "Window", e.at(u, y, z), parent,
+    landing ? "landing" : privateRoom ? "residential-private" : undefined);
   if (d.level === 0) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012);
   else {
     // The native joinery overlaps the full pane in Near. For the thin
@@ -507,7 +510,8 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
 /** A bay owns a complete panel with its aperture cut into four constant-depth
  * strips. At Mid and Far use only the outer rectangle plus a glass proxy.
  * @param width - Span between panel axes. @param stack - Vertical balcony stack.
- * @param end - Short return treatment. @param blind - End panel without an aperture. */
+ * @param end - Short return treatment. @param blind - End panel without an aperture.
+ * @param pedestrianPrivacy - The resolver opted the primary domestic frontage into ground-window coverings. */
 export function bay(
   e: Elevation,
   p: Block,
@@ -522,6 +526,7 @@ export function bay(
   shift = 0,
   entranceNumber = 1,
   streetReveal = false,
+  pedestrianPrivacy = false,
 ) {
   const { d } = e,
     y = p.plinth + floor * p.storeyHeight,
@@ -533,6 +538,9 @@ export function bay(
     role: Finish = end ? "beam" : stair ? "plaster" : "wall";
   const entrance = stair && floor === 0;
   const hasBalcony = stack && floor + 1 >= p.startFloor;
+  // Use the physical storey and programme rather than a surface-name test.
+  // Stair lights and balcony joinery keep their original optical profiles.
+  const privateRoom = pedestrianPrivacy && floor === 0 && !stair && !end && !hasBalcony;
   const aw = entrance
     ? p.doorWidth
     : stair
@@ -569,7 +577,7 @@ export function bay(
       p.frame,
       p.reveal,
     );
-    sash(e, p, parent, u + shift, bottom, aw, ah, stair, false, true);
+    sash(e, p, parent, u + shift, bottom, aw, ah, stair, false, true, privateRoom);
     return;
   }
   // Backing plane is recessed below the joint. Return walls stop at the
@@ -624,6 +632,6 @@ export function bay(
     porch(e, p, parent, u, entranceNumber);
     return;
   }
-  sash(e, p, parent, u + shift, bottom, aw, ah, stair, hasBalcony);
+  sash(e, p, parent, u + shift, bottom, aw, ah, stair, hasBalcony, false, privateRoom);
   if (hasBalcony) balcony(e, p, parent, u, y, width, floor === p.floors - 1);
 }

@@ -49,6 +49,7 @@ export interface Shape {
 /** Occupancy of a sealed opening, independent of finish, architecture and seed. */
 export type WindowUse =
   | "residential"
+  | "residential-private"
   | "office"
   | "retail"
   | "service"
