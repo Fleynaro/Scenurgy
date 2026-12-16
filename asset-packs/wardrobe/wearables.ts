@@ -4,6 +4,7 @@ import {
   type OutfitPreset,
   type WearableBuilder,
 } from "@scenurgy/asset-sdk";
+import { formalTrousers } from "./imported/formal-bottoms";
 import { workwear } from "./imported/workwear";
 import { smartOuterwear } from "./imported/outer";
 import { topCuts } from "./imported/tops";
@@ -92,6 +93,7 @@ const providers = [
   ...topProviders,
   smartOuterwear(controls),
   workwear(controls),
+  formalTrousers(controls),
 ] as const;
 
 export default providers;
@@ -104,6 +106,7 @@ export const outfits: readonly OutfitPreset[] = [
   {name:"Ara · Casual with fedora",providers:[...casual,source("fedora01")]},
   {name:"Ara · Toigo halter midi",providers:[source("toigo-halter-midi"),source("shoes01")]},
   ...topOutfits,
+  {name:"Ara · Straight formal trousers",providers:[source("male-casual01-shirt"),source("toigo-formal-trousers"),source("shoes02")]},
   {name:"Ara · Work overalls",providers:[source("work-bib"),source("shoes03")]},
   {name:"Ara · Jacket with inset",providers:[source("smart-jacket"),source("male-casual01-jeans"),source("shoes01")]},
 ];

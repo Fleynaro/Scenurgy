@@ -206,6 +206,7 @@ export function composeOutfit(
         for (const neighbor of prepared) {
           const other = neighbor.provider;
           if (neighbor.id === id || !other.rigidSupport || !other.slots.includes(slot)) continue;
+          if (other.rigidSupportForTag && !provider.tags.includes(other.rigidSupportForTag)) continue;
           supports ??= new Map();
           const prior = supports.get(neighbor.id);
           if (prior) { result.push(prior); continue; }

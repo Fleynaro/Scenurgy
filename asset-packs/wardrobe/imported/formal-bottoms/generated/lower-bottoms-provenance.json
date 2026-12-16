@@ -1,0 +1,45 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archive": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "entries": [
+    {
+      "id": "toigo-formal-trousers",
+      "selector": "toigo_male_double-breasted_suit",
+      "source": "proxies/outfit_toigo_male_double-breasted_suit.pack",
+      "sourceSha256": "f82f19735e31c1cf5b33366f673e31b225d5429bbff03fa39150060b02dca891",
+      "moduleSha256": "b4f2ec2f6770c8e1d3bf203bf82e29a2fcf4dc4f7309299ef7078f72ef8f685e",
+      "sourceQuads": 5031,
+      "quads": 1672,
+      "vertices": 1717,
+      "mask": 1310,
+      "roles": {
+        "waistCorners": 44,
+        "ankleCorners": [
+          24,
+          24
+        ],
+        "upperOmittedQuads": 3359
+      },
+      "boundsDecimetres": [
+        [
+          -2.75105,
+          2.75105
+        ],
+        [
+          -7.42798,
+          1.57847
+        ],
+        [
+          -1.11234,
+          1.44579
+        ]
+      ],
+      "slot": "body:legs",
+      "shape": "Original full-length straight formal trousers",
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

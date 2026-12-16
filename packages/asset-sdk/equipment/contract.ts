@@ -176,6 +176,9 @@ export interface WearableBuilder
    * Must exactly match the indexed rigid portion of the final draw.
    * No context, recursive fit, soft socks, render material or skin palette. */
   rigidSupport?(body: EquipmentBody, values: GalleryValues): Pick<GalleryMesh, "positions" | "indices">;
+  /** Optional subscriber tag for this rigid proxy only. A later hard
+   * envelope must not silently change the fit of any existing garment. */
+  readonly rigidSupportForTag?: string;
   /** @param context - Admitted inputs and exact wearer surface.
    * @returns Nonempty bound PBR draws in body space with local semantic IDs.
    * Throw on unsupported fit; do not substitute a static mannequin. */
@@ -288,7 +291,10 @@ export function defineWearable(
     ...(description !== undefined ? { description } : {}),
     ...(builder.occupied ? { occupied: builder.occupied } : {}),
     ...(presets ? { presets } : {}),
-    ...(builder.rigidSupport ? { rigidSupport: builder.rigidSupport } : {}),
+    ...(builder.rigidSupport ? {
+      rigidSupport: builder.rigidSupport,
+      ...(builder.rigidSupportForTag ? { rigidSupportForTag: builder.rigidSupportForTag } : {}),
+    } : {}),
     ...(builder.occlusion ? { occlusion: builder.occlusion } : {}),
     ...(builder.occlusionJoin ? { occlusionJoin: builder.occlusionJoin } : {}),
     build: (context) => builder.build(context),

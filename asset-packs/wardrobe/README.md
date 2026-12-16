@@ -71,3 +71,5 @@ open-cuff tolerance is not a claim of full cloth simulation.
 [Original lug-sole lace-up boots](imported/lower/FOOTWEAR.md) is an independent footwear choice, with separately verified shorts and jeans cuff combinations.
 
 [Wide-sole shoes (Shoes 02)](imported/reviews/ara-shoes02/README.md) are an independent original pair, verified with shorts and the starter jeans. Workwear was not requalified for this pair.
+
+[Original Toigo formal trousers](imported/reviews/ara-toigo-formal-trousers/README.md) are an independent lower cut. It retains the signed trouser panels, not the original jacket or textures.

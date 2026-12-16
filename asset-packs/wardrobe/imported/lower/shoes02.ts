@@ -43,4 +43,11 @@ function detachedSock(mesh:GalleryMesh,source:Proxy,ctx:WearableFitContext):read
     {...base,positions,indices:split(socks),part:"sock.surface",material:"ara.sock",roughness:.88,color:wearableColor(0x332f2c)},
   ];
 }
-export const wideSoleShoeProvider=provider(authored,"boots","Ara · Low-profile wide-sole shoes",0x353336,detachedSock);
+const shoe=provider(authored,"boots","Ara · Low-profile wide-sole shoes",0x353336,detachedSock,
+  id=>!shoe02SockRanges.some(([lo,hi])=>lo<=id&&id<hi));
+/** Existing workwear has not been qualified with this sole. Its actual
+ * draw and previous shoe pairing remain untouched. The signed hard
+ * source envelope is exposed only to opt-in new tailoring. */
+export const wideSoleShoeProvider={
+  ...shoe,rigidSupportForTag:"tailoring-foot-support",
+};

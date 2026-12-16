@@ -6,6 +6,7 @@ import {
   type WearableFitContext,
 } from "@scenurgy/asset-sdk";
 
+import { supportFormalKnee } from "./formal-bottoms/knee";
 import { settleCuffs } from "./workwear/cuffs";
 import { clearUpper } from "./tops/clearance";
 import { coupleShortSleeves } from "./tops/sleeve";
@@ -197,6 +198,10 @@ export function fit(p: Proxy, ctx: WearableFitContext, finish: string, supports?
   if (p.id === "sport-crop" || p.id === "crew-tee" || p.id === "long-sleeve")
     clearUpper(ctx,points,p.quads,p.occlusion,p.id!=="long-sleeve");
   if (p.id === "sport-crop") coupleShortSleeves(ctx,points,pose,p.occlusion);
+  if (p.id === "toigo-formal-trousers") {
+    supportFormalKnee(ctx,points,p.quads,pose);
+    settleCuffs(ctx,points,p.quads,pose);
+  }
   if (p.id === "work-insert") {
     clearUpper(ctx,points,p.quads,p.occlusion,true);
     coupleShortSleeves(ctx,points,pose,p.occlusion);
