@@ -124,7 +124,8 @@ export function gardenGrass(
   const glint: Tint = warm ? [0.27, 0.32, 0.063] : [0.176, 0.276, 0.055];
   const edge: Tint = warm ? [0.053, 0.106, 0.015] : [0.031, 0.084, 0.018];
   const rear = depth / 2 - apron - garden - (lot.depth - 2 * garden + 1);
-  const plots = gardenTiles(width, depth, apron, garden, drive, 0, p.isolatedWalk === true);
+  const plots = gardenTiles(width, depth, apron, garden, drive, 0, p.isolatedWalk === true,
+    p.gardenEnd === 1 || p.gardenEnd === -1 ? p.gardenEnd : undefined);
   let clusters = 0,
     borders = 0;
   for (const [index, strip] of plots.entries()) {

@@ -95,6 +95,8 @@ export interface Parcel {
   readonly green?: true;
   /** A private gate on its own plot; no adjoining through-walk dedication. */
   readonly isolatedWalk?: true;
+  /** A planted return at the blind end of a graded garden row. */
+  readonly gardenEnd?: -1 | 1;
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];
@@ -615,7 +617,26 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             const terrace = street
               ? panelTerrace(parcel, input, surface, pavementRise, street, plan.pieces, plan.heritage)
               : undefined;
-            (green ? greens : lots).push(terrace ?? parcel);
+            // The private front strip is NOT the continuous public walk.
+            // The first station faces +X at the blind end; the last faces
+            // -X. There is a reserved junction setback beyond either end.
+            // Use the signed street, never the current page's neighbour set.
+            const sideWalk = street && street.route.links[0]?.walks;
+            const detached = count === 1 || pavingWidth < spacing;
+            const candidate = !terrace && street && (detached || k === 0 || k + 1 === count) &&
+              (context.era === undefined || context.era === "modern") &&
+              (!sideWalk || sideWalk[Math.sin(street.yaw - yaw) < 0 ? 0 : 1] >= 1.4);
+            // The street, building and apron can belong to different
+            // authored regions. Never trim through a non-Russian overlay.
+            const local = (p: XZ) => {
+              const c = input.contextAt(p);
+              return c.region === "russia" && (c.era === undefined || c.era === "modern");
+            };
+            const home = candidate && local(at) && local(offset(at, yaw, 0, (verge + kerbReach) / 2)) ? {
+              ...parcel,
+              ...(detached ? { isolatedWalk: true as const } : { gardenEnd: k === 0 ? 1 as const : -1 as const }),
+            } : parcel;
+            (green ? greens : lots).push(terrace ?? home);
             break;
           }
         }

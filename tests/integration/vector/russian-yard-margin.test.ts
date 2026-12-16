@@ -445,3 +445,116 @@ it("roots radial blades along the swale without planting the gate or kerb", asyn
     expect(stock.size).toBe(1);
   }
 }, 23000);
+
+// The first (+X) and last (-X) addresses flank a real junction setback.
+// Their local paths must meet an actual continuous public sidewalk; a
+// patch of turf or a vehicular road hit is not evidence of walk access.
+it("returns the blind garden ends to turf but keeps each public walking link", async () => {
+  const run = openVectorGeneration(eastSlope(0));
+  const page = {x:2, z:1};
+  for (const lod of [1, 0, 2] as const) {
+    const {instances,issues,dependencies} = await run.page({page,lod});
+    expect(issues).toEqual([]);
+    const roads = new SurfaceGrid(pageBounds(page));
+    // The endpoint on the south bank can lie on a road whose pivot
+    // is in the previous page. Use only dependencies actually declared by
+    // the lease owner, with the same crop as the native foreground.
+    const ids = new Set<string>();
+    function add(rows: readonly Instance[]) {
+      for (const item of rows) if (item.classId === "road" || item.classId === "junction") {
+        if (ids.has(item.id)) throw Error("Repeated road owner " + item.id);
+        ids.add(item.id);
+        for (const mesh of item.meshes) Array.from(roads.add(item,mesh));
+      }
+    }
+    add(instances);
+    const resident = ids.size;
+    for (const source of dependencies) {
+      const lease = await run.page({page:source,lod,crop:pageBounds(page)});
+      expect(lease.issues).toEqual([]);
+      add(lease.instances);
+    }
+    console.log("GardenOwners", JSON.stringify({lod,resident,total:ids.size,dependencies}));
+    let step = 0, transitions = 0, checked = 0;
+    for (const [row,side] of [['4,-1,"w",0]',1], ['4,0,"w",2]',-1]] as const) {
+      const yard = instances.find(i => i.id.endsWith(row + ":paving"));
+      if (!yard?.params) throw Error("Missing hill garden " + row);
+      const p=yard.params;
+      if (side > 0) expect(p.gardenEnd).toBe(side);
+      else expect(p.isolatedWalk).toBe(true);
+      const w=Number(p.width), end=Number(p.depth)/2, front=end-Number(p.apron), slot=Number(p.drive);
+      const home=front-Number(p.garden);
+      const walks=new SurfaceGrid(pageBounds(page));
+      const returnSoil=new SurfaceGrid(pageBounds(page));
+      for (const tile of yard.meshes) {
+        if (tile.material==="paving") Array.from(walks.add(yard,tile));
+        if (tile.material==="garden-soil") Array.from(returnSoil.add(yard,tile));
+      }
+      const sample=(g:SurfaceGrid, x:number, z:number) => {
+        const q=offset(yard.at,yard.yaw,x,z);
+        return g.sample(q.x,q.z);
+      };
+      // Stay 3 cm inside each private edge. Without this correction the
+      // exposed end has a 7–12 m dead strip of paving over the grass.
+      const x=side*(w/2-.03);
+      for (const dz of [.05,.95,1.85]) {
+        expect(sample(walks,x,front+dz)).toBeUndefined();
+        expect(sample(returnSoil,x,front+dz)?.kind).toBe("walk");
+        if (side > 0) expect(sample(walks,-x,front+dz)?.kind).toBe("walk");
+        else {
+          expect(sample(walks,-x,front+dz)).toBeUndefined();
+          expect(sample(returnSoil,-x,front+dz)?.kind).toBe("walk");
+        }
+      }
+      for (const lateral of [-.6, 0, .6]) {
+        // Walk through the gate, follow the private lane only when a
+        // garage requires it, cross the verge and join the public side.
+        let last: number | undefined;
+        const touch = (grid: SurfaceGrid, u: number, v: number) => {
+          const point=sample(grid,u,v);
+          if (point?.kind !== "walk") throw Error("No walking surface " + JSON.stringify([row,lod,u,v,point,offset(yard.at,yard.yaw,u,v),[...ids]]));
+          if (last !== undefined) step=Math.max(step,Math.abs(point.y-last));
+          last=point.y;
+          checked++;
+        };
+        for (let z=home+.15; z<front+.95; z+=.12) touch(walks,lateral,z);
+        const cross=Math.ceil(Math.abs(slot)/.12);
+        for (let k=0;k<cross;k++) touch(walks,slot*k/cross+lateral,front+.95);
+        for (let z=front+.95;z<end;z+=.12) touch(walks,slot+lateral,z);
+        touch(walks,slot+lateral,end-.006);
+        touch(roads,slot+lateral,end+.006);
+        touch(roads,slot+lateral,end+.24);
+        transitions++;
+      }
+    }
+    console.log("GardenEnds", JSON.stringify({lod,transitions,step,checked}));
+    expect(transitions).toBe(6);
+    expect(step).toBeLessThan(0.04);
+  }
+}, 25000);
+
+// Signed ends clip only a *blind* side. Keep a complete crossing whether
+// the attached garage lands on this side or the opposite one.
+it("aligns blind garden ends to both garage hands and rejects contradictory leases", async () => {
+  const setup = { layout: "garden-home", width: 22.4, depth: 33, apron: 4.5, rise: 0.23, garden: 9.8, landing: 2.65 };
+  const request = { id: "end", seed: 131, classId: "public-paving", lod: 1 as const };
+  for (const gardenEnd of [1,-1] as const) for (const drive of [-7.25,0,7.25]) {
+    const r = await pavingProvider.build({ ...request, params: { ...setup, drive, gardenEnd } });
+    if (!r.asset) throw Error("Missing private lane");
+    let area = 0, walks = 0;
+    for (const m of r.asset.meshes) {
+      const x = m.positions.filter((_,i)=>i%3===0), z = m.positions.filter((_,i)=>i%3===2);
+      area += (Math.max(...x) - Math.min(...x)) * (Math.max(...z) - Math.min(...z));
+      if (!m.part.startsWith("walk")) continue;
+      expect(Math.min(...x)).toBeCloseTo(gardenEnd < 0 ? Math.min(-1.13,drive < 0 ? drive - 1.63 : 0) : -11.2,4);
+      expect(Math.max(...x)).toBeCloseTo(gardenEnd > 0 ? Math.max(1.13,drive > 0 ? drive + 1.63 : 0) : 11.2,4);
+      walks++;
+    }
+    expect(walks).toBe(1);
+    expect(area).toBeCloseTo(setup.width * setup.depth,3);
+  }
+  for (const extra of [{ gardenEnd:0 },{ gardenEnd:1,isolatedWalk:true }] as const) {
+    const r = await pavingProvider.build({ ...request, params:{ ...setup,drive:0,...extra } });
+    expect(r.asset).toBeUndefined();
+  }
+});

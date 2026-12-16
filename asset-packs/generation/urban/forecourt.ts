@@ -67,6 +67,7 @@ function forecourt(r: ResolveRequest) {
     garden: setback,
     drive,
     isolatedWalk,
+    gardenEnd,
     landing,
   } = r.params ?? {};
   // Medieval access uses full ashlar courses only. A contemporary
@@ -85,11 +86,12 @@ function forecourt(r: ResolveRequest) {
       (k) =>
         !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear" ||
           k === "walkLeft" || k === "walkRight")) &&
-        !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk")) &&
+        !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     )) ||
     (landing !== undefined && landing !== 2.65) ||
     (isolatedWalk !== undefined && isolatedWalk !== true) ||
+    (gardenEnd !== undefined && (isolatedWalk || (gardenEnd !== 1 && gardenEnd !== -1))) ||
     typeof width !== "number" ||
     typeof depth !== "number" ||
     typeof rise !== "number" ||
@@ -281,7 +283,8 @@ function forecourt(r: ResolveRequest) {
   if (home && typeof setback === "number" && typeof drive === "number") {
     const snow = Number(r.context?.snow ?? 0);
     const warm = Number(r.context?.warmth ?? 0.5) > 0.6;
-    const tiles = gardenTiles(width, depth, pull, setback, drive, landing, isolatedWalk === true);
+    const tiles = gardenTiles(width, depth, pull, setback, drive, landing, isolatedWalk === true,
+      gardenEnd === 1 || gardenEnd === -1 ? gardenEnd : undefined);
     for (const [i, p] of tiles.entries()) {
       const grass = p.finish === "lawn" || p.finish === "swale";
       const color: readonly [number, number, number] = grass
@@ -318,6 +321,7 @@ function forecourt(r: ResolveRequest) {
         drive,
         ...(landing === 2.65 && { landing }),
         ...(isolatedWalk === true && { isolatedWalk }),
+        ...(gardenEnd && { gardenEnd }),
       },
       meshes,
       0,

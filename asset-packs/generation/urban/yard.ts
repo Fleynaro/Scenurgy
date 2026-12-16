@@ -21,6 +21,7 @@ export const halfPath = 1.13;
  * @param drive - Signed centre of the garage opening, zero for pedestrian access only.
  * @param landing - Optional depth of the level landing in front of a terraced home.
  * @param isolatedWalk - No legal continuation into adjacent private land.
+ * @param gardenEnd - Only this side ends at a planted junction setback.
  * @returns Disjoint tiles in pad-local metres. The passing walk stays unbroken;
  * vehicular access recurs at the kerb in the same alignment as its actual wing.
  * The lowered drive or the front-gate path continues across the planted verge. */
@@ -32,6 +33,7 @@ export function gardenTiles(
   drive: number,
   landing = 0,
   isolatedWalk = false,
+  gardenEnd?: -1 | 1,
 ) {
   const strips: Strip[] = [];
   const end = depth / 2,
@@ -53,8 +55,8 @@ export function gardenTiles(
   // Keep a continuous gate-to-drive strip under the same surveyed
   // bearing plane. With no garage, the gate's own crossing continues
   // straight to the public sidewalk. Keep entire rows unchanged.
-  const start = isolatedWalk ? (drive < 0 ? drive - halfDrive : -halfPath) : -half;
-  const stop = isolatedWalk ? (drive > 0 ? drive + halfDrive : halfPath) : half;
+  const start = isolatedWalk || gardenEnd === -1 ? (drive < 0 ? drive - halfDrive : -halfPath) : -half;
+  const stop = isolatedWalk || gardenEnd === 1 ? (drive > 0 ? drive + halfDrive : halfPath) : half;
   tile(start, stop, front, front + clearWalk, "walk");
   // A lone plot on a cut-through might have no neighbouring forecourt at
   // either end. Without a driveway the gate still needs a paved route to
@@ -81,7 +83,7 @@ export function gardenTiles(
   }
   // Append instead of inserting: existing planting-stream indices
   // remain stable, and neither piece projects beyond its own apron.
-  if (isolatedWalk) {
+  if (isolatedWalk || gardenEnd) {
     tile(-half, start, front, front + clearWalk, "swale");
     tile(stop, half, front, front + clearWalk, "swale");
   }

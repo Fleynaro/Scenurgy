@@ -407,3 +407,16 @@ walk and kerb has three splayed leaves per tuft. The same signed planting
 centres, seasonal controls and single garden atlas remain in force. These
 permanent stems belong to the flora draw, not the paving collider. They
 supplement, rather than replace, the camera's short-range blade batches.
+
+### Private walking bays beside surveyed Russian streets
+
+A signed graded garden has two different routes: the public footway along
+the street, and a private crossing along the fence from the gate to the
+drive. On a modern Russian frontage with a qualifying public walk, station
+zero ends at local +X, the final station at −X. At either junction setback
+we return the blind private paving to the swale, never shorten the public
+footway. The gate-to-garage lane and the crossing to the pavement keep
+their original width and slope. A lone or narrowed lease with no legal
+through seam at either edge serves its own gate only. Both paving and
+vegetation read the same optional signed `gardenEnd` / `isolatedWalk`
+reservation. Ownership uses the unsliced street, not the visible page.
