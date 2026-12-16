@@ -16,3 +16,14 @@ There is no unbounded search. Each cut costs a fixed number of half-planes on a 
 ## Validation
 
 The [integration tests](../../../../../../tests/integration/assets/eta-2-jedi-starfighter.test.ts) exercise the actual provider through the registry and the shipping Models entry point. They probe the floor at nine positions on both shoulders at each LOD, test the contact datum of R2–R9 at mixed scales, and compare pairwise distances between rotated vertices at 0°, 42° and 90°. See the [review plan](review.json) and [reproduction commands](../README.md#review-and-regeneration). The original resident-free v1 hangar recipe remains covered separately.
+
+## Refined inspection silhouette
+
+The second Models inspection edition follows the broad shoulders and short,
+concave fore-tines of the [Databank Eta-2](https://www.starwars.com/databank/eta-2-jedi-starfighter).
+The supplied fan derivative is a dimensional/silhouette reference only.
+The nine sections are independently authored controls; no source polygon,
+UV, texture or image was embedded. A single shoulder beam value sets
+station width and the moving hinge, while the station solver still owns
+the conservative contact boxes and fixed-width removable astromech well.
+The historical v1 World recipe retains its previous geometry and envelope.

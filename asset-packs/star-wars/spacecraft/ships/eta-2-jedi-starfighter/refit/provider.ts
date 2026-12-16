@@ -38,7 +38,7 @@ export async function actisInspectionManifest() {
   const { starWarsManifest } = await import("../../../../worker-assets");
   return {
     ...starWarsManifest,
-    version: "1.18.0-actis.1",
+    version: "1.18.0-actis.2",
     symbols: [...starWarsManifest.symbols, ...inspectionSymbols],
   };
 }

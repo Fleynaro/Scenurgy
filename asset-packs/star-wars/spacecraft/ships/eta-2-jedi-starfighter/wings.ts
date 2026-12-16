@@ -4,6 +4,11 @@ import { across, add, front, mid, mul, radians, sub, up } from "./surfaces";
 import { skin, wellLip } from "./refit/berth";
 import type { Put } from "./surfaces";
 
+/** Refit shoulder bearing in drawing metres at 100% wing span. This
+ * dimension is shared by both platform and moving leaves, so a silhouette
+ * correction cannot strand a hinge outside its own stationary rim. */
+export const actisShoulderBeam = 2.232;
+
 /** Each station specifies z, inner X and outer X, before mirroring.
  * @param p - Base plan. @param refit - Reserve the wider physical bay.
  * @returns The kink and the two shoulders are common to every LOD. Only small insets
@@ -13,17 +18,21 @@ export function wingStations(p: Eta2Controls, refit = false) {
     d = p.forkGap / 100;
   // A full-size transverse cassette changes the sweep of the shoulder.
   // Recess the inner edge inside the bubble, not through the cushions.
+  // The Anakin silhouette needs a fuller outboard shoulder and a distinct
+  // concave waist before the two small muzzle caps. Nine hand-authored
+  // sections preserve the repeated inset topology and existing full-size bay.
+  // No source loop or point table was imported.
   if (refit)
     return [
-      [-1.965, 0.38, 1.02 * b],
-      [-1.632 + p.sweep, 0.54, 2.14 * b],
-      [-0.298 + p.sweep, 0.468, 2.14 * b],
-      [0.42, 0.305 * d, Math.max(1.826, 1.62 * b)],
-      [0.54, 0.3 * d, 1.38 * b],
-      [0.72, 0.29 * d, 1.38 * b],
-      [1.04, 0.285 * d, 1.25 * b],
-      [2.37, 0.265 * d, 0.82 * b],
-      [2.735, 0.26 * d, 0.69 * b],
+      [-1.965, 0.38, 0.94 * b],
+      [-1.56 + p.sweep, 0.54, actisShoulderBeam * b],
+      [-0.29 + p.sweep, 0.46, actisShoulderBeam * b],
+      [0.25, 0.314 * d, Math.max(1.826, 1.73 * b)],
+      [0.53, 0.3 * d, 1.57 * b],
+      [0.76, 0.29 * d, 1.30 * b],
+      [1.38, 0.285 * d, 1.12 * b],
+      [2.03, 0.265 * d, 0.84 * b],
+      [2.735, 0.252 * d, 0.69 * b],
     ] as const;
   return [
     [-1.965, 0.38, 1.02 * b],
@@ -100,9 +109,9 @@ export function wing(p: Eta2Controls, side: number, put: Put, refit = false) {
             const inner = (i: number, h: number) => at(i, 0, (sign * h - 1) * t);
             s.sheet(mul(outer, -1), inner(i, 1), inner(j, 1), inner(j, 0.714), inner(i, 0.714));
           }
-          s.sheet(up, b0, c, upper(j), upper(i));
+          skin(s, lip, up, b0, c, upper(j), upper(i));
 
-          s.sheet([0, -1, 0], under(b0), under(c), lower(j), lower(i));
+          skin(s, lip, [0, -1, 0], under(b0), under(c), lower(j), lower(i));
           if (i === 0) {
             s.sheet([0, 0, -1], a, b0, under(b0), under(a));
             s.sheet([0, 0, -1], b0, upper(i), lower(i), under(b0));

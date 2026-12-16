@@ -2,7 +2,7 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { across, add, front, mul, radians, sub, type Put } from "../surfaces";
 import type { Eta2Controls } from "../parameters";
 import type { Refinement } from "./controls";
-import { altitude, halfDepth } from "../wings";
+import { actisShoulderBeam, altitude, halfDepth } from "../wings";
 
 /** @param p - Admitted dimensions and split angles. @param side - Wing sign.
  * @param sign - Upper (+1) or lower (-1).
@@ -12,7 +12,7 @@ import { altitude, halfDepth } from "../wings";
  * Rotate about the pitched axis instead; v is distance along that axis. */
 export function actisHinge(p: Eta2Controls, side: number, sign: number) {
   const z = -0.965 + p.sweep,
-    x = (side * 2.14 * p.span) / 100,
+    x = (side * actisShoulderBeam * p.span) / 100,
     y = altitude(p, z) + sign * (halfDepth(p) + 0.053),
     angle = radians(sign === 1 ? p.upperFoils : p.lowerFoils),
     pitch = -Math.atan(altitude(p, 1) - altitude(p, 0)),

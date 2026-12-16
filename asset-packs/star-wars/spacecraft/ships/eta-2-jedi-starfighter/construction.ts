@@ -283,7 +283,12 @@ export function eta2Construction(p: Eta2Controls, fit?: Refinement): AssetConstr
   return {
     schemaVersion: 1,
     accuracy: "conservative",
-    bounds: { min: mul([-2.6, 0, -2.735], k), max: mul([2.6, 3.25, 2.735], k) },
+    // Inspection refit's wider shoulders must still admit maximum-span
+    // leaves over-centre; the historical v1 envelope is byte-for-byte unchanged.
+    bounds: {
+      min: mul([fit ? -2.87 : -2.6, 0, -2.735], k),
+      max: mul([fit ? 2.87 : 2.6, 3.25, 2.735], k),
+    },
     parts: all.map((f) => ({
       id: key(f.name),
       type: kind(f.role),
