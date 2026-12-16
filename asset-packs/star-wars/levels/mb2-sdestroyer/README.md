@@ -99,6 +99,14 @@ not a claim that all vertical circulation or every wall is reconstructed.
   prop; contact remains unchanged. The preview can opt into a shared
   two-light pool of genuine directional sources selected by viewpoint.
   No fixture is interactive and no light is baked.
+- [West opening sill](west-sill.ts): the 14.40 m central flat band
+  joins three independently measured 2.40 m low ramps. The original
+  shelf, grate, tread and small edging each get one continuous owner;
+  six real ramp cheeks and four exposed toe-panel gaps seat the structure
+  on the original deck. The taller X1176 fascia remains owned by the main
+  wall. This band keeps the sky opening unfilled and adds no paths,
+  doors or invented end caps. The adjacent tapered window sections
+  are independent source pieces, not implied by this band.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -151,6 +159,13 @@ reduction against a recreated duplicate fixture. W28 used the exact
 W26 camera and lighting: the two visible catwalk support columns stop
 showing cross-hatched faces and the two light pools remain; Near falls
 from 34,280 to 34,040 triangles at the same 25 draws.
+
+W31 passed 33/33 numeric tests in 7.35 s, including 83 original height
+probes of the three slopes and the uninterrupted upper sill, exposed toe
+panel ownership, cross-tier contact and an alternative orientation. W32
+showed the supported full band and all three ramps in one native Near/HD
+frame (34,068 triangles, 9 visible draws) with two review lamps; no sky
+or invented closure was rendered. This is not a game traversal check.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

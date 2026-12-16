@@ -52,6 +52,10 @@ const roles = [
   "ladder-foot",
   "catwalk-guard-rail",
   "catwalk-guard-upright",
+  "west-sill-bevel",
+  "west-sill-cheek",
+  "west-sill-shelf",
+  "west-sill-toe-wall",
   "light-standard",
   "light-standard-brace",
   "light-standard-housing",
@@ -124,6 +128,9 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "west-sill":
+      return p.includes("cheek") ? "west-sill-cheek" : p.includes("shelf") ? "west-sill-shelf"
+        : p.includes("ramp") ? "ramp-stock" : p.includes("toe-panel") ? "west-sill-toe-wall" : "west-sill-bevel";
     case "factory-light":
       return p.includes("lens") ? "light-standard-lens" : p.includes("brace") ? "light-standard-brace"
         : p.includes("housing") ? "light-standard-housing" : "light-standard";

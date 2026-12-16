@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/ladders";
 import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPractical } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
 import { ownsUprightWall, uprightFacadeOwners } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/supports";
+import { westSillModule, westSillPoint, westSillStations } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/west-sill";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1089,6 +1090,109 @@ describe("private SDestroyer modular structural survey", () => {
     const comparative=buildStructure({...l,walls:[...l.walls,...redundant]},2);
     expect(comparative.tri-f.tri).toBe(240);
     expect(f.tri).toBeLessThan(15_000);
+  });
+
+
+
+  it("joins three measured low approaches to one continuous west sill without closing the sky", () => {
+    const l=surveyedLayout(), bay=l.westSills?.[0]!;
+    expect(l.westSills).toHaveLength(1);
+    expect(bay.approaches).toHaveLength(3);
+    expect(bay.span).toBeCloseTo(14.4,12);
+    const n=buildStructure(l,0), f=buildStructure(l,2), bare=buildStructure({...l,westSills:[]},2);
+    const sx=(u:number)=>(u-surveyOrigin[0])*metresPerUnit;
+    const sy=(u:number)=>(u-surveyOrigin[1])*metresPerUnit;
+    const sz=(u:number)=>(u-surveyOrigin[2])*metresPerUnit;
+    const zc=sz(-2360);
+    expect(bay.at).toEqual([sx(1344),0,zc]);
+    for(const z of [-2744,-2360,-1976])expect(hasDeck(l,sx(1344),sz(z),0)).toBe(true);
+    type Q=[number,number,number];
+    const faces=(draw:typeof n)=>{
+      const result:{id:string;tri:[Q,Q,Q]}[]=[];
+      for(const m of draw.meshes)for(const r of m.surfaces??[]){
+        if(!r.part.startsWith(bay.id+"."))continue;
+        for(let k=r.firstIndex;k<r.firstIndex+r.indexCount;k+=3){
+          const tri=[0,1,2].map(j=>3*m.indices[k+j]!).map(i=>
+            [m.positions[i]!,m.positions[i+1]!,m.positions[i+2]!] as Q) as [Q,Q,Q];
+          result.push({id:r.part,tri});
+        }
+      }
+      return result;
+    };
+    const triangles=faces(n);
+    expect(triangles).toHaveLength(28);
+    expect(faces(f)).toEqual(triangles);
+    expect(f.ports).toEqual(bare.ports);
+    expect(f.mechanisms).toEqual(bare.mechanisms);
+    expect(f.tri-bare.tri).toBe(28);
+    expect(f.tri).toBeLessThan(15000);
+    expect(n.contact).toEqual(f.contact);
+    expect(triangles.flatMap(({tri})=>tri).every(([x,y,z])=>x>=sx(1040)-1e-5
+      &&x<=sx(1344)+1e-5&&y>=-1e-5&&y<=sy(136)+1e-5&&z>=sz(-2936)-1e-5&&z<=sz(-1784)+1e-5)).toBe(true);
+    for(const part of ["bevel","tread","shelf","edging"]){
+      const strip=triangles.filter(t=>t.id===bay.id+"."+part);
+      expect(strip).toHaveLength(2);
+      const z=strip.flatMap(({tri})=>tri.map(v=>v[2]));
+      expect(Math.min(...z)).toBeCloseTo(sz(-2936),5);
+      expect(Math.max(...z)).toBeCloseTo(sz(-1784),5);
+    }
+    const height=(x:number,z:number)=>{
+      const h:number[]=[];
+      for(const {tri:[a,b,c]} of triangles) {
+        const [u,v,w]=b.map((n,i)=>n-a[i]!) as Q,[p,q,r]=c.map((n,i)=>n-a[i]!) as Q;
+        const D=u*r-w*p;
+        if(Math.abs(D)<1e-8)continue;
+        const t=((x-a[0])*r-(z-a[2])*p)/D, f=(u*(z-a[2])-w*(x-a[0]))/D;
+        if(t>=-1e-7&&f>=-1e-7&&t+f<=1+1e-7)h.push(a[1]+t*v+f*q);
+      }
+      return h;
+    };
+    const top=[[1208,76],[1192,100],[1180,112],[1160,136],[1048,136]] as const;
+    const ramp=[[1320,18.5],[1232,57]] as const;
+    const covered=(x:number,z:number,h:number)=>{
+      const y=height(sx(x),sz(z));
+      expect(y.length,"height at X"+x+"/Z"+z).toBeGreaterThan(0);
+      expect(y.every(v=>close(v,sy(h)))).toBe(true);
+    };
+    for(const c of [-2744,-2360,-1976])for(const z of [c-56,c,c+56]){
+      for(const [x,h] of [...ramp,...top])covered(x,z,h);
+    }
+    for(const z of [-2890,-2552,-2168,-1830]){
+      for(const [x] of ramp)expect(height(sx(x),sz(z))).toHaveLength(0);
+      for(const [x,h] of top)covered(x,z,h);
+    }
+    const panel=triangles.filter(t=>t.id.includes(".toe-panel."));
+    expect(panel).toHaveLength(8);
+    const actual=[...new Set(panel.map(p=>p.id))].map(id=>{
+      const v=panel.filter(p=>p.id===id).flatMap(p=>p.tri);
+      expect(v.every(q=>close(q[0],sx(1216))&&(close(q[1],0)||close(q[1],sy(64))))).toBe(true);
+      return [Math.min(...v.map(q=>q[2])),Math.max(...v.map(q=>q[2]))] as const;
+    }).sort(([a],[b])=>a-b);
+    const gaps=[[-2936,-2840],[-2648,-2456],[-2264,-2072],[-1880,-1784]] as const;
+    for(const [i,[a,b]] of gaps.entries()){
+      expect(actual[i]![0]).toBeCloseTo(sz(a),5);
+      expect(actual[i]![1]).toBeCloseTo(sz(b),5);
+    }
+    const receivingWall=l.walls.filter(w=>w.plane.axis===0&&w.plane.sign===1&&close(w.plane.at,sx(1176))
+      &&w.p[0]<zc&&w.p[1]>zc);
+    expect(receivingWall.some(w=>close(w.p[3],sy(136))&&close(w.p[5],sy(136)))).toBe(true);
+    expect(receivingWall.every(w=>Math.max(w.p[3],w.p[5])<=sy(136)+1e-5||Math.min(w.p[2],w.p[4])>=sy(1344)-1e-5)).toBe(true);
+    const cheeks=triangles.filter(t=>t.id.includes(".cheek."));
+    expect(cheeks).toHaveLength(6);
+    const endWalls=cheeks.map(t=>t.tri[0]![2]).sort((a,b)=>a-b);
+    for(const [i,z] of [-2840,-2648,-2456,-2264,-2072,-1880].entries())expect(endWalls[i]).toBeCloseTo(sz(z),5);
+  });
+
+  it("reuses the continuous section at another azimuth and rejects overlapping approaches", () => {
+    const p=surveyedLayout().westSills![0]!, w=new Structure();
+    const q={...p,id:"structure.west-sill.reuse",at:[2,3,4] as const,yaw:Math.PI/2,
+      span:5,approaches:[{at:0,span:1.8}]};
+    westSillModule(w,q);
+    const [u,h]=westSillStations(q).opening;
+    expect(westSillPoint(q,[u,h,0]).every((v,i)=>close(v,[2,4.6,0.2][i]!))).toBe(true);
+    expect(w.draws().reduce((n,m)=>n+m.indices.length/3,0)).toBe(16);
+    expect(()=>westSillModule(new Structure(),{...q,bevelRun:0})).toThrow(/Invalid west sill/);
+    expect(()=>westSillModule(new Structure(),{...q,approaches:[{at:0,span:1},{at:0.3,span:1}]})).toThrow(/Overlapping/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

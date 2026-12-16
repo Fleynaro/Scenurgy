@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { measuredWestSillBand, westSillModule, type WestSillBand } from "./west-sill";
 import { budgetLevelPracticals, factoryLightModule, factoryPractical, measuredFactoryLights, type FactoryLight } from "./factory-lights";
 import { catwalkGuardModule, measuredCatwalkGuards, type CatwalkGuard } from "./catwalk-guards";
 import { ladderModule, measuredCatwalkLadders, type Ladder } from "./ladders";
@@ -79,6 +80,7 @@ export type Layout = Readonly<{
   ladders?: readonly Ladder[];
   guards?: readonly CatwalkGuard[];
   factoryLights?: readonly FactoryLight[];
+  westSills?: readonly WestSillBand[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -348,6 +350,7 @@ export function surveyedLayout(): Layout {
     ladders: measuredCatwalkLadders(metresPerUnit, surveyOrigin),
     guards: measuredCatwalkGuards(metresPerUnit, surveyOrigin),
     factoryLights: measuredFactoryLights(metresPerUnit, surveyOrigin),
+    westSills: [measuredWestSillBand(metresPerUnit, surveyOrigin)],
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -447,6 +450,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const q of layout.ladders ?? []) ladderModule(w, q, lod);
   for (const q of layout.guards ?? []) catwalkGuardModule(w, q, lod);
   for (const p of layout.factoryLights ?? []) factoryLightModule(w, p, lod);
+  for (const p of layout.westSills ?? []) westSillModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])
