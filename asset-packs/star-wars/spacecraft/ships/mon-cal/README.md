@@ -1,5 +1,12 @@
 # MC80 · Liberty
 
+Mon Cala supplied the Rebel Alliance with [capital cruisers](https://www.starwars.com/databank/Mon-Calamari-Star-Cruiser).
+This winged drawing is the [MC80 Liberty type](https://images-cdn.fantasyflightgames.com/ffg_content/StarWarsRPG/age-of-rebellion/beta/Week%204_Low%20Res.pdf#page=6), not Home One.
+In [SpaceSim](../../battle/README.md#rebel-alliance), `mc80` fills the Alliance carrier slot.
+The 1,200 m standard drawing supplies all three detail tiers, nine drive outlets
+and a starboard hangar. The chamber is reserved when cutting the hull;
+its optical film is not the fleet shield. No docking or pilot station is implied.
+
 The winged Mon Calamari cruiser is a parameterized Models asset. In the source images, the broad shoulders run into thin swept tips; this is different from the smoothly tapered, finless family shown in the first view. The **winged** Liberty view governs the silhouette and arrangement of the aft recess. The first view informs panel rhythm and scattered windows. The other two views inform the elongated keel sections, nested rear mantle and rolled trailing edges. The four supplied images are visual references only. No source geometry, raster textures, frames from a prior implementation or pre-lit shading feed this builder.
 
 ![Generated MC80, fore quarter](previews/mc80-reference-0.png)

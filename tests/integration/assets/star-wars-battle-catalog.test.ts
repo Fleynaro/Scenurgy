@@ -62,7 +62,13 @@ describe("SpaceSim scenario assets", () => {
     expect(assigned.get("venator")).toMatchObject({ side: "republic", duty: "carrier" });
     expect(assigned.get("alpha3-vwing")?.side).toBe("republic");
     expect(assigned.get("y-wing")).toMatchObject({ side: "rebels", duty: "bomber" });
-    expect(assigned.get("cr90")?.duty).toBe("escort");
+    expect(battleShips.filter((s) => s.side === "rebels" && s.role === "capital").map((s) => [s.id, s.duty])).toEqual([
+      ["mc80", "carrier"],
+      ["mc75", "flagship"],
+      ["ef76-nebulon-b", "frigate"],
+    ]);
+    expect(assigned.has("cr90")).toBe(false);
+    expect(flightDrawing("cr90")?.profile.lore).toMatchObject({ side: "rebels", duty: "escort" });
     for (const id of ["slave-i", "naboo-n1-starfighter", "naboo-royal-starship", "arclight-cruiser"]) {
       expect(assigned.has(id)).toBe(false);
     }

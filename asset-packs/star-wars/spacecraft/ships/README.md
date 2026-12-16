@@ -6,9 +6,11 @@ The [HMP droid gunship](hmp-droid-gunship/README.md) is a crewless saucer with r
 
 The [CR90 corvette](cr90/README.md) builds the Tantive IV, with eleven individual drive bells, articulated communications reflector and a solid fracture survey.
 
-The [MC75 Profundity](mc75/README.md) is an orbit-stage Models card with an empty port bay and an independently switchable visual field. It is not a SpaceSim provider.
+The [MC80 Liberty](mon-cal/README.md) is the winged Mon Calamari cruiser with a starboard hangar and nine recessed drives. It joins the [Rebel fleet](../battle/README.md#rebel-alliance) alongside two other capital-slot drawings. The CR90 remains a Free Flight escort.
 
-The [EF76 Nebulon-B frigate](nebulon-b/README.md) is a Models exterior with the original seven drive lenses, an open ventral rack, reduced distant meshes and procedural finishes.
+The [MC75 Profundity](mc75/README.md) is an orbit-stage Models card with an empty port bay and an independently switchable visual field. In SpaceSim it represents the Alliance flagship.
+
+The [EF76 Nebulon-B frigate](nebulon-b/README.md) is a Models exterior with a SpaceSim frigate profile, the original seven drive lenses, an open ventral rack, reduced distant meshes and procedural finishes.
 
 The [Acclamator-class assault ship](acclamator/README.md) is one configurable transport with removable livery, single capsule bridge and recessed drives.
 

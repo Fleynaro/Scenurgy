@@ -310,21 +310,53 @@ export const battleShips: readonly BattleShip[] = [
     source: "https://www.starwars.com/databank/millennium-falcon",
   },
   {
-    id: "cr90",
-    name: "CR90 corvette · Tantive IV",
+    id: "mc80",
+    name: "MC80 · Liberty",
     era: "empire",
     side: "rebels",
     role: "capital",
-    duty: "escort",
+    duty: "carrier",
     description:
-      "An Alderaanian diplomatic corvette that carried the Death Star plans for the Rebellion. It can anchor the game fleet but is far smaller than a Star Destroyer.",
-    source: "https://www.starwars.com/databank/Tantive-IV",
+      "Mon Cala brought great cruisers into the Rebel Alliance. This Liberty-type MC80 has swept wings, a rounded hull and a starboard bay, distinct from the wingless Home One.",
+    source: "https://www.starwars.com/databank/Mon-Calamari-Star-Cruiser",
+  },
+  {
+    id: "mc75",
+    name: "MC75 Profundity",
+    era: "empire",
+    side: "rebels",
+    role: "capital",
+    duty: "flagship",
+    description:
+      "Converted from a civic tower beneath the polar ice of Mon Cala, this MC75 was Admiral Raddus’s flagship at Scarif. The Death Star plans reached the Alliance aboard Profundity.",
+    source: "https://www.starwars.com/databank/profundity",
+  },
+  {
+    id: "ef76-nebulon-b",
+    name: "EF76 Nebulon-B Frigate",
+    era: "empire",
+    side: "rebels",
+    role: "capital",
+    duty: "frigate",
+    description:
+      "A Rebel convoy escort with a deep forward keel, slender spine and seven engines. The fleet also used medical frigates of this type; Luke recovered aboard one after Cloud City.",
+    source: "https://www.starwars.com/databank/nebulon-b-frigate",
   },
 ];
 
 /** Includes the independent flight drawings intentionally left out of casts. */
 export const flightLore: readonly FlightLore[] = [
   ...battleShips,
+  {
+    id: "cr90",
+    name: "CR90 corvette · Tantive IV",
+    era: "empire",
+    side: "rebels",
+    duty: "escort",
+    description:
+      "An Alderaanian diplomatic corvette that carried the Death Star plans for the Rebellion. A smaller escort, the CR90 remains available in Free Flight, not as a Rebel capital.",
+    source: "https://www.starwars.com/databank/Tantive-IV",
+  },
   {
     id: "naboo-n1-starfighter",
     name: "Naboo N-1 Starfighter",
@@ -436,39 +468,6 @@ export const candidateShips: readonly (Assignment & { readonly reference: string
     description:
       "A compact Imperial transport that carries troops and can ferry TIEs on external mounts. It fills a different role from a Lambda personnel shuttle.",
     source: "https://www.starwars.com/databank/imperial-gozanti-class-cruiser/",
-  },
-  {
-    reference: "mc80",
-    name: "MC80 Mon Calamari cruiser",
-    era: "empire",
-    side: "rebels",
-    role: "capital",
-    duty: "carrier",
-    description:
-      "An Alliance capital cruiser with an organic outline, rounded projections and long hangars. An MC80 would provide a heavier fleet anchor than a corvette.",
-    source: "https://www.starwars.com/databank/Mon-Calamari-Star-Cruiser",
-  },
-  {
-    reference: "mc75",
-    name: "MC75 · Profundity",
-    era: "empire",
-    side: "rebels",
-    role: "capital",
-    duty: "flagship",
-    description:
-      "A converted Mon Calamari cruiser that served as Admiral Raddus's flagship at Scarif. Its projecting keel gives it a distinct profile from the MC80 family.",
-    source: "https://www.starwars.com/databank/profundity",
-  },
-  {
-    reference: "ef76",
-    name: "EF76 Nebulon-B frigate",
-    era: "empire",
-    side: "rebels",
-    role: "capital",
-    duty: "frigate",
-    description:
-      "A Rebel convoy escort with bulky forward and aft sections joined by a thin spar. Medical conversions served the fleet alongside escorts.",
-    source: "https://www.starwars.com/databank/nebulon-b-frigate",
   },
   {
     reference: "hammerhead-corvette",

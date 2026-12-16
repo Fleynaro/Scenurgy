@@ -10,7 +10,12 @@ it("exposes MC75 through the public subpath and the Models orbit gallery", async
   const card = builders.get("star-wars/mc75");
   if (!card) throw Error("Missing MC75 Models entry");
   expect(card.name).toBe(mc75Gallery.name);
-  expect(card.presets).toEqual(mc75Gallery.presets);
+  expect(card.presets).toEqual(
+    mc75Gallery.presets.map((preset) => ({
+      ...preset,
+      values: { ...preset.values, destructible: false },
+    })),
+  );
   const stock = card.presets[0]?.values;
   if (!stock) throw Error("Missing MC75 stock preset");
   for (const lod of ["near", "mid", "far"]) {

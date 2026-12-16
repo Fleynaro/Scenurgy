@@ -3,9 +3,14 @@
 Open **Models → Star Wars → EF76 Nebulon-B Frigate** (`star-wars/ef76-nebulon-b`).
 The Rebel fleet used this narrow-waisted escort for convoy and medical duties.
 The long exposed spar, stepped forward keel, port observation tower and bank
-of seven engines distinguish its silhouette. This card is an **exterior for
-inspection**, not a SpaceSim registration, World collider, boarding interior
-or fracture model. It does not modify the fleet roster.
+of seven engines distinguish its silhouette. The [Databank](https://www.starwars.com/databank/nebulon-b-frigate)
+describes the escort and medical roles: Luke recovered aboard one of
+these ships after Cloud City.
+
+[SpaceSim](../../battle/README.md#rebel-alliance) uses the 300 m Fleet escort
+exterior in a Rebel capital slot, not a scaled-up copy of a cruiser. Its spar
+forms the structural root. All seven optical surfaces feed one engine circuit.
+There is no interior pilot station or boarding simulation.
 
 ## Configuration
 

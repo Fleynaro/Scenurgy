@@ -35,6 +35,9 @@ const exteriors = [
   "star-destroyer",
   "hmp-droid-gunship",
   "cr90",
+  "mc80",
+  "mc75",
+  "ef76-nebulon-b",
   "acclamator",
   "lucrehulk",
   "invisible-hand",
@@ -107,8 +110,8 @@ it.each(flightProfiles)(
       if (pilot.floor !== undefined) expect(pilot.floor).toBeLessThan(pilot.seat[1]);
       if (pilot.toeStop !== undefined) expect(pilot.toeStop).toBeGreaterThan(pilot.seat[2]);
     }
-    const noDrive = p.id === "vulture-droid" || p.id === "naboo-royal-starship";
-    expect(engines.length).toBe(noDrive ? 0 : 1);
+    // Every admitted drawing now supplies a bus, including Vulture and the royal transport.
+    expect(engines).toHaveLength(1);
     for (const c of engines) {
       expect(c.path).toEqual(["engines"]);
       expect(c.parts.length).toBeGreaterThan(0);

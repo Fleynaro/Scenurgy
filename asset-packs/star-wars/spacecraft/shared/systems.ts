@@ -14,6 +14,7 @@ import { shoulderPoses } from "../ships/venator/refit-poses";
 import { driveParts } from "../ships/venator/drives";
 import { driveStations } from "../ships/star-destroyer/drive-layout";
 import { finishes } from "../ships/star-destroyer/materials";
+import { cruiserDrives, cruiserIrises, flagshipDrives } from "./rebel-drives";
 import type { frames } from "./fracture/frames";
 
 type Frame = keyof typeof frames | "venator";
@@ -78,6 +79,15 @@ function circuit(frame: Frame, p: GalleryValues): GalleryEmissionControl | undef
   const lens = (parts: string[], name: string, max: number, key = "exhaust", color = "glowColor") =>
     power(parts, pct(key), [coat(name, max, Number(p[color]))]);
   switch (frame) {
+    case "mc80":
+      // The Models slider goes to 140%; normalize once, not once per layer.
+      return power([...cruiserDrives, ...cruiserIrises], pct("glow") / 1.4, [
+        coat("mc80.engine", 1.67 * 1.4),
+        coat("mc80.drive-rings", 2.87 * 1.4),
+      ]);
+    case "mc75":
+      return power(flagshipDrives, 1, [coat("mc75.drive", 0.83)]);
+    // The EF76 drawing supplies its own circuit for its seven optical discs.
     case "arclight":
       return twin(["engines"], "", 1.8, 1.6, 1);
     case "venator":

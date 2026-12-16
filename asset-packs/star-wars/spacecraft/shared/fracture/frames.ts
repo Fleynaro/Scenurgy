@@ -28,6 +28,7 @@ import { torrentStock } from "../../ships/v19-torrent/stock";
 import * as xwing from "../../ships/x-wing/identity";
 import * as ywing from "../../ships/y-wing/identity";
 import * as tie from "../tie/identity";
+import { rebelFrames } from "./alliance";
 import type { Airframe } from "./stock";
 
 // Expand *exact* owner identities from a bilateral drawing, not arbitrary
@@ -121,6 +122,7 @@ const freighterSides = pair("Mandible");
 // Missing parts on a simplified or optional assembly contribute nothing. The
 // survey below uses actual surviving IDs and fails closed if no root exists.
 export const frames = {
+  ...rebelFrames,
   arclight: {
     // The command tower is a solid tapered loft. Its windows and marker
     // strips follow the actual local metal rather than bridging a tear.

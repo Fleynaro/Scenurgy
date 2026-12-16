@@ -21,6 +21,9 @@ import vulture from "./ships/vulture-droid/flight";
 import royal from "./ships/naboo-royal-starship/flight";
 import hmp from "./ships/hmp-droid-gunship/flight";
 import cr90 from "./ships/cr90/flight";
+import mc80 from "./ships/mon-cal/flight";
+import mc75 from "./ships/mc75/flight";
+import ef76 from "./ships/nebulon-b/flight";
 import venator from "./ships/venator/flight";
 import imperial from "./ships/star-destroyer/flight";
 import hand from "./ships/invisible-hand/flight";
@@ -54,6 +57,9 @@ const drawings: readonly FlightDrawing[] = [
   royal,
   hmp,
   cr90,
+  mc80,
+  mc75,
+  ef76,
   venator,
   imperial,
   hand,
