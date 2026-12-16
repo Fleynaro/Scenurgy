@@ -4,12 +4,10 @@ import type { SpaceAction, SpaceHandle } from "./host";
 import type { FlightCamera } from "./camera";
 import type { SpaceInput } from "./physics";
 
-import { defaultScheme, flightLayouts, type FlightScheme } from "./scheme";
+import { classicKeys } from "./scheme";
 
 const mapping = new Map<string, SpaceAction>([
   ["KeyW", "forward"],
-  ["Digit1", "engines"], ["Numpad1", "engines"],
-  ["Digit4", "balanced"], ["Numpad4", "balanced"],
   // Roll around local +Z; keep mouse pitch and yaw active during a bank.
   ["KeyA", "rollLeft"],
   ["KeyD", "rollRight"],
@@ -19,30 +17,18 @@ const mapping = new Map<string, SpaceAction>([
 /** Never reuse a pedal release for a touch or captured pointer. In a
  * right-handed +Z-forward camera, screen left is the model's +X. */
 export class FlightInputs {
-  constructor(private scheme: FlightScheme = defaultScheme) {}
-
-  /** A scheme change drops held input; it cannot reinterpret a held brake. */
-  setScheme(next: FlightScheme) {
-    this.clear();
-    this.scheme = next;
-  }
   get lookKey() {
-    return flightLayouts[this.scheme].look;
+    return classicKeys.look;
   }
   private action(code: string): SpaceAction | undefined {
-    const layout = flightLayouts[this.scheme];
-    for (const key of layout.boost) if (key === code) return "boost";
-    for (const key of layout.drift) if (key === code) return "drift";
-    for (const key of layout.brake) if (key === code) return "brake";
+    for (const key of classicKeys.boost) if (key === code) return "boost";
+    for (const key of classicKeys.brake) if (key === code) return "brake";
     return mapping.get(code);
   }
 
   private readonly physical = new Set<string>();
   private readonly touch = new Set<SpaceAction>();
   private mouse = false;
-  // A quick tap can start and finish before the next simulation tick.
-  private boostPressed = false;
-  private power: SpaceInput["power"];
   // Relative motion is a bounded angular displacement, not a sticky axis.
   // RAF can present several ticks or none; only fixed ticks spend the delta.
   private yawRemaining = 0;
@@ -73,24 +59,16 @@ export class FlightInputs {
     boost: false,
     fire: false,
   };
-  /** @param action - Rising physical or touch edge. Only the next fixed tick
-   * consumes it, never a HUD peek or key repeat. */
-  private edge(action: SpaceAction) {
-    if (action === "boost" && !this.held("brake")) this.boostPressed = true;
-    if (action === "engines" || action === "balanced") this.power = action;
-  }
   /** @param code - Hardware key, independent of locale. @param held - Key edge. */
   key(code: string, held: boolean) {
     const action = this.action(code);
     if (!action) return false;
-    if (held && !this.held(action)) this.edge(action);
     if (held) this.physical.add(code);
     else this.physical.delete(code);
     return true;
   }
   /** @param action - One on-screen button. @param held - Pointer state. */
   press(action: SpaceAction, held: boolean) {
-    if (held && !this.held(action)) this.edge(action);
     if (held) this.touch.add(action);
     else this.touch.delete(action);
   }
@@ -100,8 +78,7 @@ export class FlightInputs {
   }
   clearKeys() {
     this.centre();
-    this.mouse = this.boostPressed = false;
-    this.power = undefined;
+    this.mouse = false;
     this.physical.clear();
   }
   clear() {
@@ -119,20 +96,15 @@ export class FlightInputs {
   sample(dt = 0, turnRate = 1): SpaceInput {
     const s = this.state;
     s.brake = this.held("brake");
-    s.boostPressed = !s.brake && this.boostPressed;
-    s.boost = s.boostPressed || (!s.brake && this.held("boost"));
-    s.drift = !s.brake && this.held("drift");
+    // Keep the held boost key visible to the reserve even while braking.
+    // Holding brake must not accidentally make the gauge start charging.
+    s.boost = this.held("boost");
     s.throttle = Number(!s.brake && this.held("forward"));
-    if (this.power) s.power = this.power;
-    else delete s.power;
-    if (dt > 0) {
-      this.boostPressed = false;
-      this.power = undefined;
-    }
     s.yaw = s.pitch = 0;
     s.roll = Number(this.held("rollRight")) - Number(this.held("rollLeft"));
     const delta = Math.hypot(this.yawRemaining, this.pitchRemaining);
-    if (delta > 0 && dt > 0 && turnRate > 0) {
+    if (s.brake) this.centre();
+    else if (delta > 0 && dt > 0 && turnRate > 0) {
       const step = turnRate * dt;
       // A large flick on a slow capital ship must not leave seconds of
       // uncommanded rotation. Keep at most 0.42 s of queued stick motion.
@@ -160,7 +132,7 @@ export function bindFlight(
   enabled: () => boolean,
 ) {
   let looking = false;
-  /** @param held - Hold this layout’s look key for view-only motion in any camera mode.
+  /** @param held - Hold Z for view-only motion in any camera mode.
    * Never replay a pending mouse turn when transferring ownership. */
   function freeLook(held: boolean) {
     looking = held;

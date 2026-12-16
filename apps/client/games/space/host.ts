@@ -5,18 +5,17 @@ import { fly } from "./session";
 import type { DriveReadout } from "./flight-motion";
 import type { FlightScheme } from "./scheme";
 export type SpaceAction =
-  | "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "drift"
-  | "engines" | "balanced" | "fire";
+  | "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "fire";
 export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;
-  setScheme(scheme: FlightScheme): void;
   cycleCamera(): void;
   cycleEmitter(): void;
   press(action: SpaceAction, held: boolean): void;
   dispose(): void;
 }
 export interface SpaceOptions {
+  /** @deprecated Old caller option. Classic bindings are always active. */
   readonly scheme?: FlightScheme;
   readonly request: SpaceRequest;
   readonly signal: AbortSignal;

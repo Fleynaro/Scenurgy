@@ -39,7 +39,7 @@ function run(...bodies: SpaceBody[]) {
   return { flight, events, tick };
 }
 
-it("maintains an active burst with limited turn authority and brakes negative throttle to rest", () => {
+it("boosts only while held, coasts above cruise, and brakes to an exact stop", () => {
   const { flight, tick } = run(body("pilot"));
   const spooled = tick(120, { throttle: 1 }).speed;
   expect(spooled).toBeGreaterThan(69);
@@ -51,10 +51,11 @@ it("maintains an active burst with limited turn authority and brakes negative th
   const turned = tick(120, { yaw: 1 });
   expect(turned.rotation.y).toBeGreaterThan(0.4);
   expect(turned.speed).toBeCloseTo(faster.speed, 7);
-  // Boost persists after a tap, but the nose travels a shorter arc than at half power.
-  expect(turned.drive?.mode).toBe("boost");
+  expect(faster.drive?.mode).toBe("boost");
+  expect(turned.drive?.mode).toBe("cruise");
   const turn = 2 * Math.atan2(turned.rotation.y, turned.rotation.w);
-  expect(turn).toBeLessThan(profile.turnRate * 0.7);
+  expect(turn).toBeGreaterThan(profile.turnRate * 0.92);
+  expect(turn).toBeLessThanOrEqual(profile.turnRate);
   expect(turned.velocity.x).toBeCloseTo(faster.speed * Math.sin(turn), 7);
   expect(turned.position.x - faster.position.x).toBeGreaterThan(65);
   const away = tick(120);

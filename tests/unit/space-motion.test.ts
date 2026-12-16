@@ -14,7 +14,7 @@ const origin = { x: 0, y: 0, z: 0 };
 const direction = ({x, y, z, w}: {x: number; y: number; z: number; w: number}) =>
   new Vector3(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y));
 
-it("settles at true zero, slews all three axes in place, and spools continuously along the new nose", () => {
+it("settles at true zero, prevents a stationary spin, and nudges forward only on steering", () => {
   const world = new SpaceFlight([{ id: "pilot", position: origin, half: {x: 2, y: 1, z: 3}, profile: quick }]);
   const run = (n: number, input: Partial<SpaceInput> = {}) => {
     for (let i = 0; i < n; i++) world.step(dt, { ...idle, ...input });
@@ -28,19 +28,40 @@ it("settles at true zero, slews all three axes in place, and spools continuously
   const accelerating = run(120, {throttle: 1});
   expect(accelerating.drive?.throttle).toBe(1);
   const released = run(120);
-  expect(released.speed).toBeGreaterThan(accelerating.speed);
-  expect(released.drive?.throttle).toBe(1);
-  expect(run(240).speed).toBeCloseTo(quick.speedLimit, 10);
+  expect(released.speed).toBe(accelerating.speed);
+  expect(released.drive?.throttle).toBe(0);
+  expect(run(240).speed).toBe(accelerating.speed);
+  expect(run(480, { throttle: 1 }).speed).toBeCloseTo(quick.speedLimit, 10);
   const stopped = run(250, { throttle: 1, boost: true, brake: true });
   expect(stopped.speed).toBe(0);
   expect(stopped.velocity).toEqual(origin);
-  const redirected = run(160, { yaw: 0.75, pitch: 0.3, roll: 0.7 });
-  expect(redirected.position).toEqual(stopped.position);
-  expect(redirected.speed).toBe(0);
-  expect(redirected.rotation).not.toEqual(stopped.rotation);
-  expect(Math.abs(redirected.bank ?? 0)).toBeGreaterThan(0.45);
-  const atRest = run(120);
-  expect(atRest.position).toEqual(stopped.position);
+  const rollOnly = run(160, { roll: 0.7 });
+  expect(rollOnly.position).toEqual(stopped.position);
+  expect(rollOnly.rotation).toEqual(stopped.rotation);
+  const heldBrake = run(60, { yaw: 1, pitch: 1, roll: 1, brake: true });
+  expect(heldBrake.position).toEqual(stopped.position);
+  expect(heldBrake.rotation).toEqual(stopped.rotation);
+  expect(run(60)).toEqual(heldBrake);
+
+  const first = run(1, { yaw: 0.75, pitch: 0.3 });
+  expect(first.speed).toBeGreaterThan(0);
+  expect(first.speed).toBeLessThan(0.2);
+  expect(first.drive).toMatchObject({ throttle: 0, charge: 1, mode: "assist" });
+  expect(first.rotation).not.toEqual(stopped.rotation);
+  expect(first.position).not.toEqual(stopped.position);
+  const crawl = run(100, { yaw: 0.75, pitch: 0.3, roll: 0.7 });
+  expect(crawl.speed).toBeGreaterThan(0.3);
+  expect(crawl.speed).toBeLessThanOrEqual(2);
+  expect(crawl.drive).toMatchObject({ throttle: 0, charge: stopped.drive?.charge, mode: "cruise" });
+  expect(Math.abs(crawl.bank ?? 0)).toBeGreaterThan(0.45);
+  const coasting = run(120);
+  expect(coasting.speed).toBeCloseTo(crawl.speed, 8);
+  expect(run(240, { brake: true }).speed).toBe(0);
+  const small = run(1, { yaw: 1, pitch: 1 });
+  world.clearSteering(); // Same operation wired to real pause.
+  const resumed = run(20);
+  expect(resumed.rotation).toEqual(small.rotation);
+  expect(resumed.speed).toBeCloseTo(small.speed, 9);
   const departing = run(75, {throttle: 1});
   const travel = Vector3.FromArray(Object.values(departing.velocity)).normalize();
   expect(Vector3.Dot(direction(departing.rotation), travel)).toBeCloseTo(1, 9);

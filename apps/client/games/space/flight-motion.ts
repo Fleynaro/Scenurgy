@@ -1,140 +1,96 @@
 import { Quaternion, type Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { FlightTuning } from "./formation";
 
-/** Inputs and this single fixed-step drive deliberately know no key layouts. */
+/** Local Classic commands. Positive throttle is held acceleration, not a
+ * persistent target speed. Brake wins over both the accelerator and boost. */
 export interface DriveCommand {
-  /** Positive input raises the lever. Negative input is a legacy down command. */
   readonly throttle: number;
-  /** Lower the lever (priority over raising and boosting), never reverse. */
   readonly brake: boolean;
-  /** One press toggles boost. A held button must not retrigger after depletion. */
+  /** Held boost, not a press or a toggle. */
   readonly boost: boolean;
-  /** A second tap may arrive before the previous keyup reaches a fixed tick. */
-  readonly boostPressed?: boolean;
-  /** Held after the initial boost, not a permanent sideways mode. */
-  readonly drift?: boolean;
-  /** Edge-triggered power selection. This models the engine bank only. */
-  readonly power?: "engines" | "balanced";
 }
 
-/** Solver-owned values, not inferred from the keyboard or frame rate. */
+/** Solver-owned display values. Charge is a fraction of the hull's reserve. */
 export interface DriveReadout {
   throttle: number;
   charge: number;
-  power: "engines" | "balanced";
-  mode: "boost" | "drift" | "recover" | "braking" | "thrust" | "cruise" | "stopped";
+  mode: "boost" | "braking" | "thrust" | "assist" | "cruise" | "stopped";
 }
 
 interface DriveState extends DriveReadout {
   speed: number;
   spool: number;
-  commanded: boolean;
-  boostHeld: boolean;
-  driftHeld: boolean;
-  driftLeft: number;
-  recovery: number;
   rechargeDelay: number;
+  /** Remaining seconds of a single steer-away-from-rest pulse. */
+  assistLeft: number;
 }
 
-/** @returns Fresh motion owned by one hull. Never share reserve between sessions.
- * The sandbox starts with stored energy so a launch boost is immediately available. */
+const atRest = 0.035;
+const powerRate = 14;
+const brakeRate = 8.5;
+const boostSeconds = 8;
+const boostCooldown = 0.6;
+const chargeSeconds = 12;
+
+/** @returns A stationary Classic drive with an immediately usable reserve. */
 export function createDrive(): DriveState {
-  return {
-    throttle: 0, charge: 1, power: "balanced", mode: "stopped",
-    speed: 0, spool: 0, commanded: false, boostHeld: false, driftHeld: false,
-    driftLeft: 0, recovery: 0, rechargeDelay: 0,
-  };
+  return { speed: 0, spool: 0, throttle: 0, charge: 1, mode: "stopped", rechargeDelay: 0, assistLeft: 0 };
 }
 
-/** @param lever - Current normalized command.
- * @param change - Signed travel this tick (before centre friction).
- * @returns Lever after moving in detent space: 40–60% takes twice as long
- * per percentage point. Mapping through travel rather than switching rates
- * at the boundaries makes up/down reversible through the detent. */
-function moveLever(lever: number, change: number) {
-  const at = lever + Math.max(0, Math.min(0.2, lever - 0.4)) + change;
-  const value = at - Math.max(0, Math.min(0.2, (at - 0.4) / 2));
-  return value < 1e-10 ? 0 : value > 1 - 1e-10 ? 1 : value;
-}
-
-/** @param drive - Pilot state. @param input - Normalized flight commands.
- * @param tuning - Per-hull speed and acceleration bounds.
- * @param dt - Admitted fixed seconds. No presentation timer governs reserve,
- * boost edges, spool, drift expiry or power routing. The times are original
- * gameplay calibration, not published coefficients from another title. */
+/** @param drive - Mutable state for one piloted hull.
+ * @param input - Current input for the fixed tick.
+ * @param tuning - Maximum cruise speed, boost speed derives from it.
+ * @param dt - Fixed seconds. Boost spends continuously while held and active.
+ * @param steer - Fresh pitch/yaw input; may start one gentle pulse at true rest.
+ * Boost cannot recharge or auto-restart while held at zero. */
 export function driveTick(
-  drive: DriveState,
-  input: DriveCommand,
-  tuning: FlightTuning,
-  dt: number,
-): void {
-  const down = input.brake || input.throttle < 0;
-  const toggle = !down && input.boost && (!drive.boostHeld || input.boostPressed);
-  const drift = input.drift === true;
-  const cut = !down && drift && !drive.driftHeld && drive.mode === "boost";
-  drive.boostHeld = input.boost && !down;
-  drive.driftHeld = drift;
-  drive.power = input.power ?? drive.power;
-  const lever = down ? -1 : Math.min(1, input.throttle);
-  if (lever) drive.throttle = moveLever(drive.throttle, 2 * dt * lever);
-  if (cut) drive.driftLeft = 2.6;
-  const boosting = !down && !cut && drive.charge > 0 &&
-    (toggle ? drive.mode !== "boost" : drive.mode === "boost");
-  if (lever || boosting) drive.commanded = true;
-
-  // Breaking out of a slide starts a short, continuous course recovery.
-  // Reboosting cannot instantly rotate the old translation vector either.
-  if (drift && !down && !boosting && drive.driftLeft > 0 && drive.speed > 0.035) {
-    drive.mode = "drift";
-    drive.driftLeft = Math.max(0, drive.driftLeft - dt);
-    drive.spool = 0;
-    drive.recovery = 1;
-    return;
-  }
-  drive.driftLeft = 0;
-  drive.recovery = Math.max(0, drive.recovery - dt / 0.65);
+  drive: DriveState, input: DriveCommand, tuning: FlightTuning, dt: number, steer = false,
+) {
+  const braking = input.brake || input.throttle < 0;
+  const boosting = !braking && input.boost && drive.charge > 0;
+  const pedal = braking ? 0 : Math.max(0, Math.min(1, input.throttle));
   if (boosting) {
-    drive.charge = Math.max(0, drive.charge - dt / 8);
+    drive.charge = Math.max(0, drive.charge - dt / boostSeconds);
     if (drive.charge < 1e-10) drive.charge = 0;
-    drive.rechargeDelay = 0.6;
-  } else if (drive.rechargeDelay > 0) {
-    drive.rechargeDelay = Math.max(0, drive.rechargeDelay - dt);
-  } else if (drive.power === "engines") {
-    drive.charge = Math.min(1, drive.charge + dt / 12);
+    drive.rechargeDelay = boostCooldown;
+  } else if (!input.boost) {
+    const wait = Math.min(dt, drive.rechargeDelay);
+    drive.rechargeDelay -= wait;
+    drive.charge = Math.min(1, drive.charge + (dt - wait) / chargeSeconds);
   }
-  // Keep uncommanded spawn momentum, including high-speed contact fixtures.
-  // A released lever, unlike a released accelerator, continues to command
-  // its setpoint. Boost overrides but never rewrites that setting.
-  const target = drive.commanded
-    ? tuning.speedLimit * (boosting ? 2 : drive.throttle)
-    : drive.speed;
-  const before = drive.spool;
-  const demand = drive.speed < target ? (boosting ? 2 : 1) : 0;
-  drive.spool += (demand - before) * -Math.expm1(-14 * dt);
-  if (drive.speed > target) {
-    drive.speed = target + (drive.speed - target) * Math.exp(-(down ? 8.5 : 2.4) * dt);
-    if (drive.speed - target < 0.035) drive.speed = target;
-  } else {
-    drive.speed = Math.min(target, drive.speed + tuning.thrust * (before + drive.spool) * 0.5 * dt);
-  }
-  if (!drive.speed) drive.spool = 0;
-  drive.mode = boosting ? "boost" : drive.recovery ? "recover"
-    : !drive.speed ? "stopped" : down || drive.speed > target ? "braking"
-      : drive.speed < target ? "thrust" : "cruise";
-}
 
-/** @param drive - Current drive state. @param limit - Positive hull cruise cap.
- * @returns Relative pitch/yaw authority. Half throttle has the tightest turn,
- * but flicking the lever cannot cheat a stopped or still-boosting hull.
- * Bank remains separate. Drift restores full turning while speed bleeds. */
-export function turnAuthority(drive: DriveState, limit: number) {
-  if (drive.mode === "drift") return 1;
-  if (drive.mode === "boost") return 0.65;
-  const curve = (ratio: number) => {
-    const x = Math.min(1, Math.abs(2 * ratio - 1));
-    return 1 - (ratio < 0.5 ? 0.65 : 0.22) * x * x * (3 - 2 * x);
-  };
-  return Math.min(curve(drive.throttle), curve(drive.speed / limit));
+  // Release and rest are different: never inject power into normal coasting.
+  // A pulse follows actual yaw/pitch, not bank, camera or a stored throttle.
+  if (braking || pedal || boosting) drive.assistLeft = 0;
+  else if (steer && drive.speed === 0) drive.assistLeft = 0.18;
+  const assistTime = Math.min(dt, drive.assistLeft);
+  if (assistTime) {
+    const cap = Math.min(2, tuning.speedLimit * 0.025);
+    drive.speed = Math.min(cap, drive.speed + tuning.thrust * 0.12 * assistTime);
+    drive.assistLeft = drive.speed < cap ? drive.assistLeft - assistTime : 0;
+  }
+  drive.throttle = boosting ? 1 : pedal;
+  const demand = boosting ? 2 : pedal;
+  if (!demand) {
+    if (braking) {
+      const stopped = drive.speed * Math.exp(-brakeRate * dt);
+      drive.speed = stopped < atRest ? 0 : stopped;
+    }
+    // No implicit brake on either pedal release. Even above nominal cruise,
+    // empty input keeps inertia; S/Space is the explicit stop path.
+    drive.spool = drive.speed > 0 ? drive.spool * Math.exp(-powerRate * dt) : 0;
+  } else {
+    const before = drive.spool;
+    drive.spool += (demand - before) * -Math.expm1(-powerRate * dt);
+    const ceiling = tuning.speedLimit * (boosting ? 2 : 1);
+    if (drive.speed <= ceiling) {
+      const mean = (before + drive.spool) * 0.5;
+      drive.speed = Math.min(ceiling, drive.speed + tuning.thrust * mean * dt);
+    }
+  }
+  drive.mode = boosting ? "boost" : !drive.speed ? "stopped" :
+    braking ? "braking" : assistTime ? "assist" :
+    pedal && drive.speed < tuning.speedLimit ? "thrust" : "cruise";
 }
 
 /** @param pending - Angular displacement not yet spent, radians.

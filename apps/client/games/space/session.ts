@@ -243,7 +243,7 @@ export async function fly(
     cast = (axis) => surfaceContact(physics.sample(), ships, mounts, camera.position, axis);
     const pilot = mounts[0]?.pilot;
     const eyes = new FlightCamera(camera, player.half, player.center, pilot?.eye);
-    const input = new FlightInputs(options.scheme),
+    const input = new FlightInputs(),
       clock = new FixedClock();
     const effects = flightEffects(scene, battle, ships.length);
     const overlay = battle && battleHud(canvas, battle, ships, request, names);
@@ -296,7 +296,6 @@ export async function fly(
           .map((v) => v.toFixed(3)).join(",");
         data.throttle = pose.drive.throttle.toFixed(4);
         data.boostCharge = pose.drive.charge.toFixed(4);
-        data.enginePower = pose.drive.power;
         data.driveMode = pose.disabled ? "disabled" : pose.drive.mode;
         data.integrity = pose.integrity.toFixed(3);
         data.events = String(cues.events);
@@ -369,6 +368,7 @@ export async function fly(
           if (disposed || !ready || paused === value) return;
           paused = value;
           gestures.reset();
+          physics.clearSteering();
           resetTime();
           gestures.paused(value);
           overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
@@ -378,11 +378,6 @@ export async function fly(
           if (!enabled() || allEmitters.length < 2) return;
           emissionIndex = (emissionIndex + 1) % allEmitters.length;
           hud(performance.now(), true);
-        },
-        setScheme(scheme) {
-          if (disposed || !ready || !paused) return;
-          gestures.reset();
-          input.setScheme(scheme);
         },
         cycleCamera() {
           if (!enabled()) return;
@@ -541,7 +536,7 @@ export async function fly(
             const { mode, throttle } = pose.drive;
             const boost = mode === "boost";
             const target = !i
-              ? Math.max(moving, exhaustTarget(boost ? 1 : throttle, boost, mode === "braking" || mode === "drift"))
+              ? Math.max(moving, exhaustTarget(boost ? 1 : throttle, boost, mode === "braking"))
               : moving;
             const power = sample.disabled ? 0
               : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);

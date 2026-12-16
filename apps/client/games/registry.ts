@@ -1,4 +1,4 @@
-import { defaultScheme, flightHints } from "./space/scheme";
+import { flightHints } from "./space/scheme";
 
 /**
  * Data-only catalogue. The vector editor must be able to link into the game
@@ -37,7 +37,7 @@ export const spaceGame: GameDescriptor = {
   title: "Space flight",
   description: "Fly solo or lead a fighter into a two-fleet battle across five planetary orbits.",
   href: "/games.html?game=space",
-  controls: flightHints(defaultScheme),
+  controls: flightHints(),
 };
 
 export const cityGame: GameDescriptor = {

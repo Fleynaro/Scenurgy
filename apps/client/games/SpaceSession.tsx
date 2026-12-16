@@ -4,18 +4,14 @@ import { releaseDriveLock, requestDriveLock } from "./drive/lock";
 import type { SpaceAction, SpaceHandle } from "./space/host";
 import type { GameDescriptor } from "./registry";
 import type { SpaceRequest } from "./space-launch";
-import { FlightSchemeSelector } from "./FlightSchemeSelector";
-import { flightHints, type FlightScheme } from "./space/scheme";
+import { flightHints } from "./space/scheme";
 
 const touchCommands: readonly [SpaceAction, string, string][] = [
-  ["forward", "Increase throttle", "▲"],
-  ["brake", "Decrease throttle", "▼"],
+  ["forward", "Accelerate", "▲"],
+  ["brake", "Brake", "▼"],
   ["rollLeft", "Roll left", "↶"],
   ["rollRight", "Roll right", "↷"],
-  ["boost", "Toggle boost", "⇈"],
-  ["drift", "Hold to drift while boosting", "Drift"],
-  ["engines", "Charge boost", "Eng"],
-  ["balanced", "Balance power", "Bal"],
+  ["boost", "Hold to boost", "⇈"],
   ["fire", "Fire fictional blaster", "Fire"],
 ];
 
@@ -68,24 +64,19 @@ function TouchFlight({ handle }: { handle: SpaceHandle }) {
 export function SpaceSession({
   game,
   request,
-  scheme,
-  changeScheme,
   back,
 }: {
   game: GameDescriptor;
   request: SpaceRequest;
-  scheme: FlightScheme;
-  changeScheme: (next: FlightScheme) => void;
   back: () => void;
 }) {
-  // Remapping is an input update, not a world or renderer restart.
-  const initialScheme = useRef(scheme);
-  const hints = flightHints(scheme);
+  const hints = flightHints();
   const canvas = useRef<HTMLCanvasElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   const drive = useRef<HTMLDivElement>(null);
   const throttle = useRef<HTMLSpanElement>(null);
   const charge = useRef<HTMLSpanElement>(null);
+  const boostMeter = useRef<HTMLElement>(null);
   const phase = useRef<HTMLSpanElement>(null);
   const health = useRef<HTMLSpanElement>(null);
   const camera = useRef<HTMLSpanElement>(null);
@@ -114,7 +105,6 @@ export function SpaceSession({
         signal.throwIfAborted();
         const ready = await startSpace(target, {
           request,
-          scheme: initialScheme.current,
           signal,
           onStatus(message) {
             if (!signal.aborted) progress(message);
@@ -122,14 +112,15 @@ export function SpaceSession({
           onFrame(data) {
             if (signal.aborted) return;
             if (speed.current) speed.current.textContent = String(Math.round(data.speed));
-            const { mode, throttle: lever, power, charge: energy } = data.drive;
-            const gas = Math.round(lever * 100) + "%", reserve = Math.ceil(energy * 100) + "%";
-            drive.current?.style.setProperty("--lever", gas);
+            const { mode, throttle: pedal, charge: energy } = data.drive;
+            const gas = Math.round(pedal * 100) + "%", reserve = Math.ceil(energy * 100) + "%";
+            drive.current?.style.setProperty("--pedal", gas);
             drive.current?.style.setProperty("--reserve", reserve);
             if (throttle.current) throttle.current.textContent = gas;
             if (charge.current) charge.current.textContent = reserve;
+            boostMeter.current?.setAttribute("aria-valuenow", String(Math.ceil(energy * 100)));
             if (phase.current) {
-              phase.current.textContent = data.health > 0 ? mode + " · " + power : "disabled";
+              phase.current.textContent = data.health > 0 ? mode : "disabled";
               phase.current.dataset.mode = mode;
             }
             if (health.current) health.current.textContent = String(Math.round(data.health * 100));
@@ -285,9 +276,11 @@ export function SpaceSession({
             <span ref={camera}>Chase</span> · Hull <span ref={health}>100</span>
             %
             <div className="space-drive" ref={drive} aria-label="Engine status">
-              <span>Throttle</span><i /><span ref={throttle}>0%</span>
-              <span>Boost</span><i /><span ref={charge}>100%</span>
-              <span ref={phase}>stopped · balanced</span>
+              <span>Thrust</span><i /><span ref={throttle}>0%</span>
+              <span>Boost</span>
+              <i ref={boostMeter} role="meter" aria-label="Boost reserve" aria-valuemin={0} aria-valuemax={100} aria-valuenow={100} />
+              <span ref={charge}>100%</span>
+              <span ref={phase}>stopped</span>
             </div>
             <span className="space-contact" ref={targetStatus} hidden />
             <button
@@ -311,13 +304,6 @@ export function SpaceSession({
           {paused ? (
             <section className="drive-note drive-pause" aria-labelledby="space-paused">
               <h2 id="space-paused">Paused</h2>
-              <FlightSchemeSelector
-                value={scheme}
-                change={(next) => {
-                  handle.setScheme(next);
-                  changeScheme(next);
-                }}
-              />
               <details className="space-controls-notes">
                 <summary>Flight controls</summary>
                 <ul>

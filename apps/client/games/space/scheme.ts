@@ -1,53 +1,30 @@
-/** Physical keyboard layouts. Both feed identical commands to physics. */
-export const flightLayouts = {
-  squadrons: {
-    label: "Squadrons",
-    boost: ["Space"],
-    drift: ["ShiftLeft", "ShiftRight"],
-    brake: ["KeyS"],
-    look: "KeyL",
-  },
-  legacy: {
-    label: "Classic",
-    boost: ["ShiftLeft", "ShiftRight"],
-    brake: ["KeyS", "Space"],
-    drift: ["KeyX"],
-    look: "KeyZ",
-  },
+/** A single Classic layout. Old caller strings are accepted but ignored. */
+export type FlightScheme = "legacy" | "squadrons";
+export const classicKeys = {
+  boost: ["ShiftLeft", "ShiftRight"],
+  brake: ["KeyS", "Space"],
+  look: "KeyZ",
 } as const;
-export type FlightScheme = keyof typeof flightLayouts;
-export const defaultScheme: FlightScheme = "squadrons";
-const storageKey = "scenurgy.games.space.controls.v1";
+const retiredPreference = "scenurgy.games.space.controls.v1";
 
-/** Blocked or damaged storage must not prevent launching the game. */
-export function loadFlightScheme(): FlightScheme {
+/** Retire the old choice if storage is available, but never read it as a live
+ * binding. This cleanup is safe in restricted browsers and on repeated mounts. */
+export function clearRetiredFlightScheme() {
   try {
-    const stored = localStorage.getItem(storageKey);
-    if (stored === "legacy" || stored === "squadrons") return stored;
+    localStorage.removeItem(retiredPreference);
   } catch {
-    // The current hangar's in-memory selection remains usable.
-  }
-  return defaultScheme;
-}
-
-export function saveFlightScheme(value: FlightScheme) {
-  try {
-    localStorage.setItem(storageKey, value);
-  } catch {
-    // The live game already owns the chosen layout.
+    // Classic works with or without a browser preference store.
   }
 }
 
-export function flightHints(scheme: FlightScheme) {
-  const layout = flightLayouts[scheme];
+/** @returns Hints shared by the hangar, pause screen and game catalog. */
+export function flightHints() {
   return [
-    "W · Throttle up · release to hold · best turns at 50%",
+    "W · Accelerate · release to coast",
     "A D · Roll",
-    (layout.brake.length === 2 ? "S / Space" : "S") + " · Throttle down to stop",
-    (layout.boost[0] === "Space" ? "Space" : "Shift") + " · Toggle boost",
-    (layout.drift[0] === "KeyX" ? "X" : "Shift") + " · Hold during boost to drift",
-    "1 · Charge boost with engine power · 4 · Balance",
-    "Mouse / drag · Steer · hold " + layout.look.slice(3) + " for free look · Home to recenter",
+    "S / Space · Brake to a stop",
+    "Hold Shift · Boost · release to recharge",
+    "Mouse / drag · Steer · hold Z for free look · Home to recenter",
     "F / Click · Fire blaster",
     "B · Change emitter bank",
     "V / C · Change view",

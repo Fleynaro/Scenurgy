@@ -523,9 +523,7 @@
 }
 .space-drive i {
   height: 6px;
-  background:
-    linear-gradient(90deg, transparent 44%, #fff8 44% 56%, transparent 56%),
-    linear-gradient(90deg, var(--accent) var(--lever, 0%), #ffffff20 0);
+  background: linear-gradient(90deg, var(--accent) var(--pedal, 0%), #ffffff20 0);
 }
 .space-drive i:nth-of-type(2) {
   background: linear-gradient(90deg, #80c7ff var(--reserve, 100%), #ffffff20 0);
@@ -540,7 +538,6 @@
   color: var(--muted);
 }
 .space-drive > [data-mode="boost"]:last-child { color: #80c7ff; }
-.space-drive > [data-mode="drift"]:last-child { color: #ffd786; }
 .space-contact:not([hidden]) {
   display: block;
   margin-top: 6px;

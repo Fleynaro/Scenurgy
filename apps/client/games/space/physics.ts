@@ -4,7 +4,7 @@ import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
-  createDrive, driveTick, followAttitude, followVelocity, steerTick, turnAuthority,
+  createDrive, driveTick, followAttitude, followVelocity, steerTick,
   type DriveCommand, type DriveReadout,
 } from "./flight-motion";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
@@ -39,7 +39,7 @@ export interface SpacePose {
   /** Unwrapped local roll in radians. The camera filters only this twist. */
   readonly bank?: number;
   readonly speed: number;
-  /** Only the pilot has a throttle, engine focus and a boost reservoir. */
+  /** Only the pilot exposes throttle and a boost reservoir. */
   readonly drive?: Readonly<DriveReadout>;
   /** Only a capital ship in the fleet game carries a field. */
   readonly shield?: number;
@@ -84,8 +84,6 @@ class Ship extends Hull {
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
   private readonly pendingTurn = Vector3.Zero();
   private readonly drive = createDrive();
-  private readonly driftVelocity = Vector3.Zero();
-  private sliding = false;
   private readonly stageVelocity = Vector3.Zero();
   private readonly stageDelta = Vector3.Zero();
   private readonly stageRotation = Quaternion.Identity();
@@ -131,7 +129,6 @@ class Ship extends Hull {
     )
       throw RangeError("Invalid flight tuning");
     this.tuning = { thrust, speedLimit, turnRate, mass, emission: { period: emission.period } };
-    this.drive.throttle = Math.min(1, Math.max(0, Vector3.Dot(this.velocity, this.axes[2]) / speedLimit));
     this.invMass = 1 / mass;
     // Isotropic moment proxy. Contacts on broad wings can turn a hull,
     // but a tiny model cannot generate unbounded angular speed.
@@ -150,33 +147,30 @@ class Ship extends Hull {
       this.helm.setAll(0);
       return;
     }
-    const { turnRate, speedLimit } = this.tuning;
+    const { turnRate } = this.tuning;
     const drive = this.drive;
     if (!uninterrupted)
       drive.speed = Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
-    const previousSlide = drive.recovery;
-    driveTick(drive, input, this.tuning, stepSeconds);
-    steerTick(
-      this.pendingTurn, this.helm, signed(input.pitch), signed(input.yaw),
-      turnRate, turnAuthority(drive, speedLimit), stepSeconds,
-    );
-    // A bank never borrows turn authority from pitch or yaw.
-    this.helm.z += (turnRate * signed(input.roll) - this.helm.z) * -Math.expm1(-16 * stepSeconds);
-
-    // During a slide the pre-turn world vector is the actual velocity used
-    // by the sweep. Steering continues to update the hull, not that vector.
-    this.sliding = previousSlide > 0 || drive.recovery > 0;
-    if (drive.mode === "drift") {
-      this.velocity.scaleInPlace(Math.exp(-0.4 * stepSeconds));
-      drive.speed = this.velocity.length();
-      this.driftVelocity.copyFrom(this.velocity);
-    } else {
-      this.steering.drive(this.helm, stepSeconds, drive.speed, this.velocity);
-      if (drive.recovery > 0) {
-        const t = drive.recovery;
-        Vector3.LerpToRef(this.velocity, this.driftVelocity, t * t * (3 - 2 * t), this.velocity);
-      }
+    const braking = input.brake || input.throttle < 0;
+    driveTick(drive, input, this.tuning, stepSeconds, !!(input.pitch || input.yaw));
+    if (braking || drive.speed === 0) this.clearSteering();
+    else {
+      steerTick(
+        this.pendingTurn, this.helm, signed(input.pitch), signed(input.yaw),
+        turnRate, 1, stepSeconds,
+      );
+      // A bank never borrows turn authority from pitch or yaw.
+      this.helm.z += (turnRate * signed(input.roll) - this.helm.z) * -Math.expm1(-16 * stepSeconds);
     }
+
+    this.steering.drive(this.helm, stepSeconds, drive.speed, this.velocity);
+  }
+
+  /** Cancel stick momentum and a rest assist without altering attained speed. */
+  clearSteering() {
+    this.pendingTurn.setAll(0);
+    this.helm.setAll(0);
+    this.drive.assistLeft = 0;
   }
 
   /** Allow separation for the remainder of this swept tick. Preserve the
@@ -186,8 +180,7 @@ class Ship extends Hull {
     this.guided = false;
     if (this.piloted) {
       this.spin.setAll(0);
-      this.pendingTurn.setAll(0);
-      this.drive.driftLeft = this.drive.recovery = 0;
+      this.clearSteering();
       this.drive.mode = "cruise";
     }
   }
@@ -208,11 +201,11 @@ class Ship extends Hull {
 
   /** @param t - Previous to current tick fraction.
    * @param pilot - Whether to expose the piloted drive snapshot.
-   * @returns Independent display data with real slide velocity. */
+   * @returns Independent display data with the swept velocity. */
   sample(t: number, pilot = false): SpacePose {
     const frame = this.steering.sample(t);
     const v = Vector3.Lerp(this.previousVelocity, this.velocity, t);
-    if (this.guided && !this.sliding) {
+    if (this.guided) {
       // A display sample may lie between ticks. Interpolating world
       // components would bend its travel away from the interpolated nose.
       const from = this.previousVelocity.length();
@@ -228,7 +221,7 @@ class Ship extends Hull {
       speed: v.length(),
       ...(pilot && { drive: {
         throttle: this.drive.throttle, charge: this.drive.charge,
-        power: this.drive.power, mode: this.drive.mode,
+        mode: this.drive.mode,
       } }),
       integrity: this.integrity,
       ...(this.capital && { shield: this.shield }),
@@ -334,6 +327,11 @@ export class SpaceFlight {
     this.events.length = 0;
   }
 
+  /** Pause discards unpublished pilot steering, not physical motion or charge. */
+  clearSteering() {
+    this.ships[0]?.clearSteering();
+  }
+
   /** @param alpha - Display fraction from the host's fixed clock.
    * @returns Poses in input order, including retired bodies for display cleanup. */
   sample(alpha = 1): readonly SpacePose[] {
@@ -352,9 +350,6 @@ export class SpaceFlight {
       !Number.isFinite(input.roll) ||
       typeof input.brake !== "boolean" ||
       typeof input.boost !== "boolean" ||
-      (input.boostPressed !== undefined && typeof input.boostPressed !== "boolean") ||
-      (input.drift !== undefined && typeof input.drift !== "boolean") ||
-      (input.power !== undefined && input.power !== "engines" && input.power !== "balanced") ||
       typeof input.fire !== "boolean"
     )
       throw RangeError("Invalid flight step");

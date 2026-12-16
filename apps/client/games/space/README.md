@@ -14,66 +14,36 @@ discard the local revisions.
 
 ## Flight controls and detail
 
-**Control scheme** in setup and pause stores a separate Space Flight preference.
+Classic is the only layout. **Hold W** to accelerate, **S or Space** to
+brake, **Shift** to boost, **A/D** to roll and **Z** for free look. Mouse or
+drag steers pitch and yaw. On touch, hold the equivalent accelerator, brake
+or boost pad. Old layout preferences are ignored and cleared on hangar entry
+when storage is available; they never change a running session.
 
-| Layout | Throttle + / − | Toggle boost | Hold during boost to drift | Free look | Roll |
-|---|---|---|---|---|---|
-| Squadrons (default) | W / S | Space | Shift | Hold L | A / D |
-| Classic | W / S (Space also down) | Shift | X | Hold Z | A / D |
-
-Both use the **same flight model** and mouse or drag for pitch and yaw.
-The [EA PC controls](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/text-manual)
-informed the default bindings. Release W or S to **keep the throttle setting**:
-actual speed catches up with the command. Hold S to stop; no reverse. A tap
-on boost spends stored power, another tap or throttling down cancels it.
-During boost hold the drift key and turn: the nose can point away from
-the direction of travel. Release to regain normal steering. The lower-left
-instruments show commanded throttle, actual speed, reserve, mode and focus.
-Press **1** (including numpad) to prioritize engines and replenish boost;
-**4** goes back to balanced. Touch: ▲/▼, ⇈, Drift, Eng and Bal. Layout
-changes clear unsettled controls without restarting motion or reserve.
-
-The **V** camera key
-(**C** still works) cycles Chase → Cockpit → Nose. Cockpit is the actual
-eye of the seat with the avatar hidden. Droids without seats go directly
-to Nose. Use **Home** to recenter. Press **Esc** → **Flight controls** to
-read the full bindings without covering the live instrument panel.
-Cockpit mode lightens translucent glazing at the pilot station only on
-your own ship. Changing view restores the original material opacity.
-
-The [Squadrons settings](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/controller-settings)
-treat throttle separately from pitch, yaw and roll and identify the middle
-throttle range as especially maneuverable. The [Star Wars Databank](https://www.starwars.com/databank/Imperial-Light-Cruiser)
-describes the light cruiser as more nimble than a Star Destroyer, and
-[describes the Vulture Droid](https://www.starwars.com/databank/vulture-droid)
-as capable of tight maneuvers. Those are comparative art-direction references,
-not equations or authentic ship performance specifications.
-The following are decisions for this sandbox, not claims about those games'
-internals:
-
-- [Motive discusses engine power and drift](https://www.starwars.com/news/7-insights-and-things-to-know-about-star-wars-squadrons).
-  The fixed 120 Hz solver uses a continuous lever with twice as much travel
-  through 40–60%. Pitch and yaw peak at half throttle **and** half cruise.
-  Stationary turns remain possible at 35% of the hull turn cap, full cruise
-  gets 78%, boost 65%; bank is independent. A moving lever cannot instantly
-  turn a stationary ship into the most agile one.
-- A full reserve from launch lasts 8 s. Engine focus replenishes an empty
-  reserve in 12 s following a 0.6 s delay; balanced does not replenish it.
-  This is an engine-only power choice, not three-system energy redistribution.
-  Actual rates, reserve and response curves are Scenurgy tuning, not EA data.
-- Outside slides the pilot travels along the nose. A drift cuts boost,
-  preserves and decays the last world velocity for up to 2.6 s, and restores
-  full pitch/yaw authority. A smooth 0.65 s blend returns the path to the nose.
-  Collision sweeps and interpolated displays use the sliding velocity. A bump
-  ends the slide so a stale vector cannot overwrite separation impulses.
-- [Equal-time keyboard replays](../../../../tests/unit/space-scheme.test.ts)
-  compare complete flight samples across layouts. The [live browser regression](../../../../tests/browser/space-flight-layout.spec.ts)
-  covers pause, remapping, a change of heading while sliding, recharge and stop.
-- The chase camera eases only longitudinal roll and distance. A mouse
-  gesture uses the visible bank at receipt, not a later bank as the queued
-  angle drains. Cockpit and nose modes follow the actual airframe.
-- The centre dot shows the projection of the forward direction, not the
-  position of another ship. During free look it can leave the screen.
+- Releasing W or Shift lets the ship coast at the attained speed, including
+  above nominal cruise. S/Space wins over both inputs and brings speed to
+  exact zero. There is no reverse or automatic throttle detent.
+- A full reserve lasts 8 seconds. The gauge goes down only with active
+  boost; releasing Shift starts automatic refilling after the remaining
+  0.6-second cooldown. Full refill takes 12 seconds beyond that wait.
+  Holding depleted Shift neither recharges nor restarts boost. These
+  durations are sandbox tuning, not performance specifications.
+- At true zero a fresh pitch/yaw gesture gives a single forward assist of
+  up to 0.18 seconds, capped at 2 m/s (also limited to 2.5% of cruise).
+  The hull steers only with positive drive speed; roll and free look alone
+  never start the pulse. Brake or pause cancels the assist and queued turns
+  without spending reserve. The attained speed still coasts on release.
+  A mouse gesture is transformed by the displayed camera bank at receipt,
+  not by the later bank of a queued turn.
+- **V/C** cycles Chase → Cockpit → Nose. Droids without seats go directly to
+  Nose. The cockpit camera uses the actual pilot eye and hides the avatar.
+  Only the player's glazing is lightened from that view. **Home** recentres;
+  **Esc** → **Flight controls** shows bindings. The on-screen boost meter
+  remains visible alongside actual speed and thrust.
+- [Fixed-tick input/drive checks](../../../../tests/unit/space-scheme.test.ts)
+  verify coasting, draining, braking priority and recovery. The
+  [browser regression](../../../../tests/browser/space-flight-layout.spec.ts)
+  uses the actual Games entry path, HUD, keyboard, pause and cockpit controls.
 
 The occupied craft stays Near. Intact contacts use authored Near, Mid or Far
 drawings based on projected size, with hysteresis. The previous drawing stays up

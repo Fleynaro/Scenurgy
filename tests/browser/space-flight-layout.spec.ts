@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("live fleet glides through a stationary turn, cockpit and control remap", async ({ page }, info) => {
+test("live fleet does not spin in place and preserves the cockpit and pause controls", async ({ page }, info) => {
   test.setTimeout(105_000);
   const budget = { timeout: 12_000 };
   await page.setViewportSize({ width: 1152, height: 680 });
@@ -14,7 +14,7 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
   });
   await page.goto("/games.html?game=space");
   const scheme = page.getByLabel("Control scheme");
-  await expect(scheme).toHaveValue("squadrons", budget);
+  await expect(scheme).toHaveCount(0);
   await page.getByRole("button", { name: "Fleet battle" }).click();
   await expect(page.getByLabel("Capitals per side")).toHaveValue("2");
   // The hangar follows the previously selected pilot's faction (X-wing by
@@ -58,33 +58,20 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
   const first = await state();
   expect(first.offsets).toHaveLength(4);
   await canvas.focus();
-  await page.keyboard.down("Space");
+  await page.keyboard.down("ShiftLeft");
   await expect(canvas).toHaveAttribute("data-drive-mode", "boost", budget);
   await expect.poll(() => metric("speed-mps"), budget).toBeGreaterThan(4);
-  await page.keyboard.up("Space");
+  await page.keyboard.up("ShiftLeft");
   await page.keyboard.down("KeyS");
   await expect(canvas).toHaveAttribute("data-speed-mps", "0.000", budget);
   await page.keyboard.up("KeyS");
   const anchor = await state();
-  if (await canvas.evaluate((node) => node.ownerDocument.pointerLockElement === node)) {
-    await canvas.dispatchEvent("mousemove", { movementX: -50, movementY: 0 });
-  } else {
-    await page.mouse.move(580, 335);
-    await page.mouse.down();
-    await page.mouse.move(530, 335, { steps: 3 });
-    await page.mouse.up();
-  }
-  await expect.poll(async () => Math.abs((await state()).yaw - anchor.yaw), budget).toBeGreaterThan(0.02);
+  await page.keyboard.down("KeyA");
+  await expect(canvas).toHaveAttribute("data-speed-mps", "0.000", budget);
+  await page.keyboard.up("KeyA");
   const turned = await state();
-  const before = anchor.position?.split(",").map(Number) ?? [];
-  const after = turned.position?.split(",").map(Number) ?? [];
-  expect(before).toHaveLength(3);
-  expect(after).toHaveLength(3);
-  const stationaryDrift = Math.hypot(...after.map((metres, i) => metres - (before[i] ?? NaN)));
-  // Exact contact-free stopping and steering is tested in space-motion.
-  // In the live fleet another hull can still push a braked craft slightly.
-  expect(stationaryDrift).toBeLessThan(0.05);
-  expect(turned.speed).toBe("0.000");
+  expect(turned.position).toBe(anchor.position);
+  expect(turned.yaw).toBe(anchor.yaw);
   await expect
     .poll(async () => (await state()).offsets.filter((x,i) => Math.abs(x-(first.offsets[i]??x))>0.25).length, budget)
     .toBe(4);
@@ -138,14 +125,13 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
   await expect(canvas).toHaveAttribute("data-camera", "Chase", budget);
   await admittedFrames();
   await page.keyboard.press("Escape");
-  await expect(scheme).toHaveValue("squadrons",budget);
+  await expect(page.getByRole("heading",{name:"Paused"})).toBeVisible(budget);
+  await expect(scheme).toHaveCount(0);
   const paused = await state();
   const controls = page.locator(".space-controls-notes");
   await controls.locator("summary").click();
   await expect(controls.locator("li").filter({ hasText: "V / C · Change view" })).toBeVisible();
   await controls.locator("summary").click();
-  await scheme.selectOption("legacy");
-  await expect(scheme).toHaveValue("legacy");
   expect(await state()).toEqual(paused);
   await capture("classic", await visual());
   await page.getByRole("button",{name:"Continue flight"}).click();
@@ -158,90 +144,108 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
   await expect(canvas).toHaveAttribute("data-drive-mode","boost",budget);
   await expect.poll(() => metric("speed-mps"),budget).toBeGreaterThan(1);
   await page.keyboard.up("ShiftLeft");
-  console.log("Integrated layout telemetry", { first, anchor, turned, stationaryDrift, paused, resumed: await state() });
+  console.log("Integrated layout telemetry", { first, anchor, turned, paused, resumed: await state() });
   await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Exit",exact:true}).click();
-  await expect(scheme).toHaveValue("legacy",budget);
+  await expect(page.getByRole("button", { name: "Fleet battle" })).toBeVisible(budget);
+  await expect(scheme).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test("free flight keeps throttle, spends boost and drifts across an in-flight layout switch", async ({ page }, info) => {
-  test.setTimeout(95000);
-  const budget = { timeout: 12000 };
+test("Classic SpaceSim exposes held Shift boost, coasting, braking and reserve recharge", async ({ page }, info) => {
+  test.setTimeout(75_000);
+  const budget = { timeout: 12_000 };
   await page.setViewportSize({ width: 1152, height: 680 });
   if (process.env.SCENURGY_NO_GAMEPADS === "1")
     await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+  await page.addInitScript(() => {
+    if (location.protocol !== "about:") localStorage.setItem("scenurgy.games.space.controls.v1", "squadrons");
+  });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/games.html?game=space");
+  const scheme = page.getByLabel("Control scheme");
+  await expect(scheme).toHaveCount(0);
   await page.getByLabel("Pilot ship").selectOption("star-wars/x-wing");
   await page.getByLabel("First nearby ship").selectOption("");
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("standard");
   await page.getByLabel("Materials").selectOption("hd");
   await page.getByLabel("Resolution").selectOption("100");
-  const scheme = page.getByLabel("Control scheme");
-  await scheme.selectOption("squadrons");
   await page.getByRole("button", { name: "Start flight" }).click();
   const canvas = page.getByLabel("Space flight viewport", { exact: true });
-  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 55000 });
-  const snap = () => canvas.evaluate((node) => ({
-    throttle: Number(node.dataset.throttle), speed: Number(node.dataset.speedMps),
-    charge: Number(node.dataset.boostCharge), mode: node.dataset.driveMode,
-    heading: node.dataset.attitude?.split(",").map(Number),
-    motion: node.dataset.velocity?.split(",").map(Number),
-    position: node.dataset.position,
-  }));
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 55_000 });
+  const metric = (name: string) => canvas.getAttribute("data-" + name).then(Number);
+  const gauge = page.getByRole("meter", { name: "Boost reserve" });
+  await expect(gauge).toHaveAttribute("aria-valuenow", "100");
   await canvas.focus();
   await page.keyboard.down("KeyW");
-  await expect(canvas).toHaveAttribute("data-throttle", "1.0000", budget);
+  await expect.poll(() => metric("speed-mps"), budget).toBeGreaterThan(12);
   await page.keyboard.up("KeyW");
-  const released = await snap();
-  await expect.poll(async () => (await snap()).speed, budget).toBeGreaterThan(released.speed + 5);
-  expect((await snap()).throttle).toBe(1);
-  await page.keyboard.press("Space");
+  await expect(canvas).toHaveAttribute("data-throttle", "0.0000", budget);
+  const coasting = await canvas.getAttribute("data-speed-mps");
+  const before = await canvas.getAttribute("data-position");
+  await expect.poll(() => canvas.getAttribute("data-position"), budget).not.toBe(before);
+  expect(await canvas.getAttribute("data-speed-mps")).toBe(coasting);
+  await page.keyboard.down("ShiftLeft");
   await expect(canvas).toHaveAttribute("data-drive-mode", "boost", budget);
-  await expect.poll(async () => (await snap()).charge, budget).toBeLessThan(0.93);
-  await page.keyboard.press("Escape");
-  await expect(scheme).toHaveValue("squadrons", budget);
-  const paused = await snap();
-  await scheme.selectOption("legacy");
-  expect(await snap()).toEqual(paused);
-  await page.getByRole("button", { name: "Continue flight" }).click();
-  await expect(canvas).toHaveAttribute("data-paused", "false", budget);
-  await page.keyboard.down("KeyX");
-  await expect(canvas).toHaveAttribute("data-drive-mode", "drift", budget);
-  const before = await snap();
-  if (await canvas.evaluate((node) => node.ownerDocument.pointerLockElement === node)) {
-    await canvas.dispatchEvent("mousemove", { movementX: -200, movementY: 0 });
-  } else {
-    await page.mouse.move(580, 335);
-    await page.mouse.down();
-    await page.mouse.move(380, 335);
-    await page.mouse.up();
-  }
-  await expect.poll(async () => Math.abs((await snap()).heading?.[1] ?? 0), budget)
-    .toBeGreaterThan(0.13);
-  const slide = await snap();
-  expect(slide.mode).toBe("drift");
-  expect(slide.motion?.[0]).toBeCloseTo(before.motion?.[0] ?? NaN, 2);
-  expect(slide.speed).toBeLessThan(before.speed);
-  expect(slide.position).not.toBe(before.position);
-  expect(slide.charge).toBe(before.charge);
-  await expect(page.locator(".space-drive")).toContainText("drift", budget);
+  await expect.poll(() => metric("boost-charge"), budget).toBeLessThan(0.92);
+  await expect.poll(() => metric("speed-mps"), budget).toBeGreaterThan(Number(coasting) + 10);
+  await expect(gauge).not.toHaveAttribute("aria-valuenow", "100");
   const body = await page.screenshot({ type: "jpeg", quality: 96 });
-  if (process.env.FLEET_FRAMES)
-    await writeFile(process.env.FLEET_FRAMES + "/layout-drift.jpg", body);
-  await info.attach("drift", { body, contentType: "image/jpeg" });
-  await page.keyboard.up("KeyX");
-  await expect.poll(async () => (await snap()).motion?.[0], budget).toBeGreaterThan(20);
-  await page.keyboard.press("Digit1");
-  await expect(canvas).toHaveAttribute("data-engine-power", "engines", budget);
-  await expect.poll(async () => (await snap()).charge, budget).toBeGreaterThan(slide.charge);
+  if (process.env.FLEET_FRAMES) await writeFile(process.env.FLEET_FRAMES + "/classic-boost.jpg", body);
+  await info.attach("Classic boost reserve", { body, contentType: "image/jpeg" });
+  await expect(gauge).toHaveAttribute("aria-valuenow", "0", { timeout: 18_000 });
+  await expect(canvas).toHaveAttribute("data-drive-mode", "cruise", budget);
+  const exhaustedAt = await canvas.getAttribute("data-position");
+  await expect.poll(() => canvas.getAttribute("data-position"), budget).not.toBe(exhaustedAt);
+  expect(await metric("boost-charge")).toBe(0);
+  await page.keyboard.up("ShiftLeft");
+  await expect(canvas).toHaveAttribute("data-drive-mode", "cruise", budget);
+  const released = await metric("boost-charge");
+  await expect.poll(() => metric("boost-charge"), budget).toBeGreaterThan(released + 0.015);
   await page.keyboard.down("Space");
   await expect(canvas).toHaveAttribute("data-speed-mps", "0.000", budget);
   await page.keyboard.up("Space");
-  expect((await snap()).throttle).toBe(0);
-  console.log("Shared flight drive", { released, paused, before, slide, stop: await snap() });
+  const zero = {
+    at: await canvas.getAttribute("data-position"),
+    facing: await canvas.getAttribute("data-attitude"),
+  };
+  const aim = async () => {
+    if (await canvas.evaluate((node) => node.ownerDocument.pointerLockElement === node)) {
+      await canvas.dispatchEvent("mousemove", { movementX: -125, movementY: 20 });
+    } else {
+      await page.mouse.move(580, 335);
+      await page.mouse.down();
+      await page.mouse.move(455, 355, { steps: 3 });
+      await page.mouse.up();
+    }
+  };
+  await page.keyboard.down("KeyZ");
+  await aim();
+  await page.keyboard.up("KeyZ");
+  await page.keyboard.down("Space");
+  await aim();
+  await page.keyboard.up("Space");
+  await expect(canvas).toHaveAttribute("data-speed-mps", "0.000", budget);
+  expect(await canvas.getAttribute("data-position")).toBe(zero.at);
+  expect(await canvas.getAttribute("data-attitude")).toBe(zero.facing);
+  await aim();
+  await expect.poll(() => metric("speed-mps"), budget).toBeGreaterThan(0.08);
+  await expect.poll(() => canvas.getAttribute("data-attitude"), budget).not.toBe(zero.facing);
+  expect(await metric("speed-mps")).toBeLessThanOrEqual(2);
+  expect(await metric("throttle")).toBe(0);
+  expect(await canvas.getAttribute("data-position")).not.toBe(zero.at);
+  const nudge = await page.screenshot({ type: "jpeg", quality: 96 });
+  if (process.env.FLEET_FRAMES) await writeFile(process.env.FLEET_FRAMES + "/classic-steer.jpg", nudge);
+  await info.attach("Classic forward assist", { body: nudge, contentType: "image/jpeg" });
+  await page.keyboard.down("KeyS");
+  await expect(canvas).toHaveAttribute("data-speed-mps", "0.000", budget);
+  await page.keyboard.up("KeyS");
+  await page.keyboard.press("KeyV");
+  await expect(canvas).toHaveAttribute("data-camera", "Cockpit", budget);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible(budget);
+  await expect(scheme).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -162,13 +162,14 @@ Geometry and material tiers stay separate. An installed seat enables the
 forward camera; an empty shell is not advertised as a furnished bridge. All
 scene contacts and effects are session-local and fictional.
 
-Mouse or viewport drag steers. **W/S** raise/lower throttle and release to
-hold; turn fastest at 50%. **A/D** roll, **V/C** change view and **R** resets.
-**Control scheme** switches bindings, not physics: tap **Space** to boost, hold
-**Shift** during boost to drift and hold **L** for free look. Classic uses
-**Shift**, **X**, **Z** respectively and **Space** also reduces throttle.
-**1** directs power to engine recharge, **4** returns to balanced. **Esc** releases the mouse and pauses. Clicking Continue can capture it again. Use **F** for the arcade visual
-pulse. No real-world equipment or handling behavior is simulated.
+Mouse or viewport drag steers. **Hold W** to accelerate, release to coast,
+and **hold S or Space** to brake to zero. **Hold Shift** for boost. The HUD
+shows its reserve, which refills automatically after release. At true rest,
+steering briefly applies gentle forward thrust before the ship can turn.
+**A/D** roll,
+**Z** free look, **V/C** change view and **R** resets. **Esc** releases the
+mouse and pauses; Continue can capture it again. Use **F** for the fictional
+arcade visual pulse.
 
 [See the actual flight and cockpit captures](space/README.md).
 
