@@ -174,7 +174,8 @@ function requirements(map: VectorMap): readonly Obligation[] {
   return list;
 }
 
-function areaSize(feature: Area): number {
+/** @param feature - Validated simple area. @returns Absolute square metres. */
+export function areaSize(feature: Area): number {
   const p = feature.points[0];
   if (!p) return 0;
   let area = 0;
@@ -194,7 +195,9 @@ function proper(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
   return across(cross(a, b, c), cross(a, b, d)) && across(cross(c, d, a), cross(c, d, b));
 }
 
-function encloses(inner: Area, outer: Area): boolean {
+/** @param inner - Candidate contained area. @param outer - Host authoring ring.
+ * @returns True when the whole polygon is enclosed, including edges through notches. */
+export function encloses(inner: Area, outer: Area): boolean {
   for (let i = 0; i < inner.points.length; ++i) {
     const a = inner.points[i];
     const b = inner.points[(i + 1) % inner.points.length];
@@ -218,7 +221,9 @@ function nested(inner: Area, outer: Area): boolean {
   return areaSize(inner) < areaSize(outer) && encloses(inner, outer);
 }
 
-function polygonsOverlap(a: Area, b: Area): boolean {
+/** @param a - First valid simple polygon. @param b - Second polygon.
+ * @returns True for shared interior, not a coincident boundary alone. */
+export function polygonsOverlap(a: Area, b: Area): boolean {
   function strict(p: XZ, area: Area): boolean {
     if (!pointInPolygon(p, area.points)) return false;
     let previous = area.points.at(-1);

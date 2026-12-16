@@ -12,8 +12,24 @@ The caller supplies the same intersecting features and bounded halo for every jo
   outside the page on every side prevents normal seams. Final positions are local to page min.
 - Smooth signed noise, independent domain warps, high-frequency subsidiary ridges and low
   valleys are keyed to world coordinates. Mountain and field polygons modify the elevation
-  field independently of tree cover. Dry town and surface-road centres grade at +5 m.
-  Feathering happens outside the parcel and beyond the full road width plus shoulders.
+  field independently of tree cover. Dry town and surface-road centres grade at +5 m
+  before an opted-in additive urban hill. Natural feathering happens outside the parcel
+  and beyond the full road width plus shoulders.
+- [Context relief masks](relief-context.ts) are explicit `role: context` polygons with
+  their own `urbanRelief` value (0 is a real flat override). They must fit entirely inside
+  one authored modern city or settlement, including their edges. They never promote an
+  inferred town, re-zone land or change a river. Set a local `density` for low-rise terrain,
+  or inherit the more general mask, host and map. Strength is unchanged up to 0.47 density,
+  fades to zero by 0.58, and still vanishes in the major-road and shore protection bands.
+- A mask replaces only the additive hill signal and blends over 88 m **inward**. Priority
+  applies broad to narrow at equal rank, including nested zeroes. Conflicting equal-rank
+  overlaps that are not nested leave the legacy height. Wet sign, road station fit, 4 m
+  owner lattice and exact lot bearing all continue to come from the same surface. No
+  opt-in mask means no extra terrain probes. A short or steep lot is still refused by
+  [the foundation survey](../urban/terrace.ts).
+  [Checks](../../../tests/integration/vector/urban-context-relief.test.ts) reproduce a
+  mixed hillside, verify the unmodified surroundings, both region policies, grade,
+  bearing, protected water and signed seams.
 - A lake uses its polygon, a river its line swept by half the **full** width in metres
   (default 18, minimum 8). Negative signed distance is water. The bank is affine within
   6 m of shore, wider than one lattice diagonal. A wet/dry face therefore shares its

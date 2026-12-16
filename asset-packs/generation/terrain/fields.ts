@@ -1,5 +1,6 @@
 import { Littoral, type Bank } from "./littoral";
 import { riverfrontFor, terraceHeight } from "./riverfront";
+import { reliefBorder, reliefPatches } from "./relief-context";
 import { featureWidth } from "../core/spatial";
 import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
@@ -17,6 +18,9 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 /** @returns C1 influence across a width in metres; the flat ends are exact. */
 export const fade = (d: number, width: number) =>
   d <= 0 ? 1 : d >= width ? 0 : 1 - smooth(d / width);
+
+/** @param density - Authoring fraction. @returns Low-rise terrain permission. */
+const urbanDensity = (density: number) => fade(density - 0.47, 0.11);
 
 /** A sample address is a signed world lattice coordinate, not an array offset.
  * Mix the seed, coordinate pair and channel with 32-bit integer arithmetic;
@@ -128,11 +132,13 @@ export class Landscape {
   readonly hasSeasonalSnow: boolean;
   readonly seed: number;
   private readonly relief: number;
+  private readonly localRelief: ReturnType<typeof reliefPatches>;
   private readonly density: number;
   private readonly embankment: ReturnType<typeof riverfrontFor>;
   constructor(map: VectorMap) {
     this.seed = map.seed;
     this.relief = map.context?.urbanRelief ?? 0;
+    this.localRelief = reliefPatches(map, urbanDensity);
     this.density = map.context?.density ?? 0.5;
     this.embankment = riverfrontFor(map);
     this.marine = map.features.some((f) => f.role === "sea");
@@ -212,7 +218,7 @@ export class Landscape {
         const density = f.context?.density ?? this.density;
         // Never send a highly dense city to a low-rise foundation solver.
         // Blend the outer margin rather than jumping at the authored outline.
-        const eligible = fade(density - 0.47, 0.11) * fade(d, 96);
+        const eligible = urbanDensity(density) * fade(d, 96);
         relief = max(relief, requested * eligible);
       }
       // A land ring is a coastline, not a zoning request. It must not
@@ -264,6 +270,17 @@ export class Landscape {
           road = min(road, d);
           if (f.role === "tram" || featureWidth(f) >= 17) major = min(major, d);
           break;
+      }
+    }
+    // Local requests replace only the additive hill signal, not the signed
+    // apron, hydrology, or the existing corridor veto below. Evaluate area
+    // masks from broad to narrow after the authored host union. Exact zero
+    // is a replacement, not a no-op or another positive contribution.
+    if (this.localRelief) {
+      for (const patch of this.localRelief) {
+        if (outside(p, patch.bounds) > 0) continue;
+        const d = distance(p, patch.area);
+        if (d < 0) relief = mix(relief, patch.strength, fade(d + reliefBorder, reliefBorder));
       }
     }
     // Negative = water. Subtract the *union* of authored islands once,

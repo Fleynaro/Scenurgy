@@ -318,4 +318,16 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
         ],
       ),
     },
+    {
+      name: "Mixed city · Western hillside quarter",
+      map: plan(30691, { cost: 0.28, density: 0.68, warmth: 0.47, wetness: 0, roadWear: 0.22 }, [
+        ...mixed,
+        area("Western-hillside", "context", [
+          [-468, 68],
+          [-225, 68],
+          [-225, 303],
+          [-468, 303],
+        ], { density: 0.42, urbanRelief: 1 }),
+      ]),
+    },
   ];

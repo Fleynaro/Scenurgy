@@ -583,6 +583,14 @@ measured transverse and longitudinal gradients; its visual foot sinks
 nor changes the surface sampler. [Checks](../../../tests/integration/vector/native-verge-blades.test.ts)
 compare the actual submitted roots against the separate drive grid.
 
+For a mixed regional map with one hill rather than a uniformly graded city,
+choose **Mixed city · Western hillside quarter**, seed 30691. The signed
+context is inside the Russian side and couples **Urban relief** 1 with
+local **Density** 0.42. The original mixed example stays flat. In a custom
+map, put a context polygon wholly inside an authored modern town; omit
+Urban relief to inherit, or set it to 0 explicitly to keep that patch
+flat. Terrain blends inward, so leave enough width for the graded core.
+
 Under **Example**, choose **Russian city · Kama hillside gardens**.
 Set **Preview window** to **Page X: 2**, **Page Z: 1**, then **Generate**.
 Look near x≈311, z≈165 for detached houses by a
