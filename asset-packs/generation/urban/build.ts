@@ -1,3 +1,4 @@
+import { parishCourt } from "./parish/court";
 import { regionalAsphalt } from "./street-finish";
 import type { CourtGate } from "./court-access";
 import { publicWay } from "./sidewalk";
@@ -174,7 +175,36 @@ export async function buildUrban(
       dependencies.set(JSON.stringify(page), page);
     }
   }
-  instances.push(...district.instances);
+  if (district.parishes.length) {
+    // Preserve the ordinary disjoint road/lot ownership. A cropped owner may
+    // have omitted the source span from its current visible packet. In that
+    // case only the already admitted candidate can be queried through the
+    // same resolver and grade, never a guessed pavement from another page.
+    const replacements = new Map<string, readonly Instance[]>();
+    for (const lease of district.parishes) {
+      const pad = district.instances.find(i => i.id === lease.church.id + ":paving");
+      if (!pad) continue;
+      const stock = await parishCourt(input,surface,pieces,lease,pad,async (piece) => {
+        const built = instances.find(i=>i.id===piece.id);
+        if (built || !input.crop) return built;
+        const {id,at,yaw,source}=piece;
+        const context=(input.streetContextAt??input.contextAt)(at);
+        const cuts=drives.get(id),route=cuts?{...piece.route,drives:cuts}:piece.route;
+        const verifyLevelBed=grade&&context.wetness&&context.roadWear&&regionalAsphalt(context)&&grade.localBed(piece);
+        const result=await input.resolve({id,seed:input.map.seed,classId:"road",route,context,lod:input.lod,
+          ...(context.roadWear||context.wetness||(grade&&regionalAsphalt(context))?{routeTransform:{
+            x:at.x,z:at.z,yaw,...(grade&&{verticalPostfit:true as const}),...(verifyLevelBed&&{verifyLevelBed:true as const}),
+          }}:{}),...(input.signal&&{signal:input.signal})});
+        if (result.issue) return;
+        const mesh=grade?.fit(piece,result.asset.meshes);
+        return {id,source,classId:"road",providerId:result.asset.providerId,at:mesh?.at??at,yaw,
+          context,meshes:mesh?.meshes??result.asset.meshes,params:result.asset.params};
+      });
+      if (stock) replacements.set(pad.id,stock);
+    }
+    for (const occurrence of district.instances)
+      instances.push(...(replacements.get(occurrence.id) ?? [occurrence]));
+  } else instances.push(...district.instances);
   reservations.push(...district.reservations);
   issues.push(...district.issues);
   for (const page of district.dependencies)

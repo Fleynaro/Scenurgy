@@ -42,6 +42,11 @@ No detached or unoccupied garden is reclassified as public land. Check the
 [signed integration probes](../../../tests/integration/vector/russian-court-focus.test.ts)
 before changing eligible programme or measured fit.
 
+[Street-facing parish compounds](parish/README.md) retain the issued church and
+replace its broad slab only after the indexed public sidewalk and foundation seat
+both pass the same signed owner. The two flanking railing wings keep the central
+entry open; plants and optional seating do not occupy the path.
+
 ## Native transport projection
 
 [Crossings](interchange.ts) take two physical block pitches (79–84 m

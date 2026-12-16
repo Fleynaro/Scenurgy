@@ -1,3 +1,4 @@
+import type { ParishLease } from "./parish/court";
 import { groveShade, loopPlanting } from "./grove-shade";
 import { groveLoop } from "./grove-loop";
 import { featherGarden, panelEdges } from "./garden-edge";
@@ -490,12 +491,13 @@ export async function infill(
   surface: Surface,
   plan: ReturnType<typeof streets>,
   drives = new Map<string, CourtGate["cut"][]>(),
-): Promise<Parts> {
+): Promise<Parts & { readonly parishes: readonly ParishLease[] }> {
   const lots = frontages(plan, input, surface);
   const issues: Issue[] = [],
     instances: Instance[] = [];
   const required = new Map<string, XZ>();
   const pool = streetAtlases();
+  const parishes: ParishLease[] = [];
   const reservations: Reservation[] = [];
   // Adjacent owners see the same planting outline, even when the lot
   // itself is just across the seam. Do no extra work for skyline pages.
@@ -679,7 +681,10 @@ export async function infill(
           const signs = quarterEntryPlates(instance, request, input.lod);
           if (signs) target.push(signs);
         }
-        if (id === lot.id) dwelling = result.asset;
+        if (id === lot.id) {
+          dwelling = result.asset;
+          if (!outsideCrop && providerId === "russia.church") parishes.push({church:instance,lot});
+        }
         if (lot.gateRise && id === lot.id) {
           const gate = await gatePath(instance, lot, input, !!perimeter);
           if (gate && "result" in gate) {
@@ -728,5 +733,6 @@ export async function infill(
     issues,
     reservations,
     dependencies: [...required.values()],
+    parishes,
   };
 }
