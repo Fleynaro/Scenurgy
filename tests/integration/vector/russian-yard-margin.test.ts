@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
-import { LIMITS, openVectorGeneration, type Instance, type VectorMap } from "@scenurgy/generation-pack";
+import { LIMITS, openVectorGeneration, pageBounds, type Instance, type VectorMap } from "@scenurgy/generation-pack";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
 /* eslint-disable no-restricted-imports -- Compare actual native geometry to the uncoloured paving provider. */
 import { pavingProvider } from "../../../asset-packs/generation/urban/forecourt";
+import { sodBanks } from "../../../asset-packs/generation/urban/terrace";
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { offset } from "../../../asset-packs/generation/urban/metric";
 import { aggregateTint } from "../../../asset-packs/generation/terrain/aggregate";
 /* eslint-enable no-restricted-imports */
@@ -210,6 +212,19 @@ function eastSlope(snow: number): VectorMap {
   };
 }
 
+it("distinguishes low turf from a deep retaining cut at a terrain triangle diagonal", () => {
+  const bench = { deck: 5, toe: 3, landing: 1, edge: 5, street: 6, width: 12, left: 5, right: 5 };
+  const banks = (ridge: number) => sodBanks({
+    // +X intersects the valley bottom at z=2, between axis-aligned grid
+    // crossings. Its endpoints AND both ramp knots are shallow.
+    groundAt: ({ x, z }) => 4.82 - ridge * Math.max(0, 1 - Math.abs(x + z - 8)),
+    waterAt: () => undefined, wetDistance: () => Infinity,
+  }, { x: 0, z: 0 }, 0, bench, 10);
+  expect(banks(0)).toEqual({ left: 1, right: 1, rear: -5, back: 1 });
+  expect(banks(0.135).right).toBeCloseTo(0.5);
+  expect(banks(1)).toEqual({ left: 1, right: 0, rear: -5, back: 1 });
+});
+
 for (const snow of [0, 0.9]) it("continues soil over a surveyed hillside garden; snow=" + String(snow), async () => {
   const run = openVectorGeneration(eastSlope(snow));
   const page = { x: 2, z: 1 };
@@ -223,9 +238,20 @@ for (const snow of [0, 0.9]) it("continues soil over a surveyed hillside garden;
       x.params?.layout === "garden-home" && x.params.landing === 2.65);
     const soil = nativeSoil(result.instances);
     const stock = new Set<Uint8Array>();
-    let tops = 0, sides = 0, paths = 0, peak = 0, drop = 0;
+    const ground = new SurfaceGrid(pageBounds(page));
+    for (const t of result.instances) if (t.classId === "terrain")
+      for (const m of t.meshes) Array.from(ground.add(t, m));
+    let tops = 0, sides = 0, paths = 0, peak = 0, drop = 0, stone = 0, rolled = 0;
+    const checked = new Set<string>();
+    let min = Infinity, max = -Infinity;
     for (const plot of plots) {
-      for (const m of plot.meshes) {
+      if (!plot.params) throw Error("Missing garden dimensions");
+      const raw = await pavingProvider.build({ id: plot.id, seed: 30691, classId: plot.classId, params: plot.params,
+        ...(plot.context && { context: plot.context }), lod });
+      if (!raw.asset) throw Error("Missing garden provider");
+      const w = Number(plot.params.width), d = Number(plot.params.depth);
+      const signed = plot.id.includes('4,-1,"w",0]') || plot.id.includes('4,0,"w",2]');
+      for (const [index, m] of plot.meshes.entries()) {
         if (m.material !== "garden-soil") {
           expect(m.groundProfile).toBeUndefined();
           if (m.part.startsWith("path")) paths++;
@@ -234,22 +260,51 @@ for (const snow of [0, 0.9]) it("continues soil over a surveyed hillside garden;
         if (!m.colors || !m.normals) throw Error("Missing survey finish");
         if (m.surfaceMap) stock.add(m.surfaceMap.rgba);
         expect(m.groundProfile).toBe(lod === 2 ? undefined : "sod");
+        // Never identify a wall by its *shading* normal after wrapping.
+        const source = raw.asset.meshes[index]?.normals;
+        if (!source || source.length !== m.positions.length) throw Error("Changed provider topology");
         let low = Infinity, high = -Infinity;
         for (let p = 0; p < m.positions.length; p += 3) {
           const v = p / 3;
           const y = Number(m.positions[p + 1]);
-          const normal = Number(m.normals[p + 1]);
+          const normal = Number(source[p + 1]);
           if (Math.abs(normal) < 0.1) {
-            // Neither the soil map nor winter snow may paint a green
-            // or white stripe down a vertical concrete retaining wall.
-            const red = Number(m.colors[v * 4]);
-            if (Math.min(Math.abs(red - 0.345), Math.abs(red - 0.192)) > 1e-6)
-              throw Error("Lost retaining face");
-            if (m.surfaceMap && Math.abs(Number(m.surfaceMap.uv[v * 2 + 1]) - y * 0.72) > 1e-5)
-              throw Error("Retaining UV no longer follows the cut");
             low = Math.min(low, y);
             high = Math.max(high, y);
             sides++;
+            const x = Number(m.positions[p]), z = Number(m.positions[p + 2]);
+            const nx = Number(source[p]), nz = Number(source[p + 2]);
+            const rear = nz < -0.95 && Math.abs(z + d / 2) < 1e-4;
+            const outer = rear || (Math.abs(nx) > 0.95 && Math.abs(x - Math.sign(nx) * w / 2) < 1e-4);
+            if (outer && signed) {
+              // At either house the exposed lip should inherit the same
+              // colour and world UV as the crown, even at the buried toe.
+              const mate = source.findIndex((ny, j) => j % 3 === 1 && ny > 0.95 &&
+                m.positions[j - 1] === x && m.positions[j + 1] === z);
+              if (mate < 0 || Number(m.normals[p + 1]) < 0.9999) throw Error("Uncovered low bench " + plot.id);
+              const a = (mate - 1) / 3;
+              for (let k = 0; k < 3; k++) if (m.colors[a * 4 + k] !== m.colors[v * 4 + k])
+                throw Error("Discontinuous turf colour");
+              if (m.surfaceMap) for (const k of [0, 1]) if (m.surfaceMap.uv[a * 2 + k] !== m.surfaceMap.uv[v * 2 + k])
+                throw Error("Discontinuous turf grain");
+              const q = offset(plot.at, plot.yaw, x, z);
+              const soilAt = ground.sample(q.x, q.z);
+              if (soilAt) {
+                const lip = plot.at.y + Number(m.positions[mate]) - soilAt.y;
+                min = Math.min(min, lip);
+                max = Math.max(max, lip);
+                if (rear || nx > 0.95) checked.add(plot.id + (rear ? ":back" : ":right"));
+              }
+              rolled++;
+            } else if (!outer) {
+              // Hard retaining returns, path sides and cutouts stay mineral.
+              const red = Number(m.colors[v * 4]);
+              if (Math.min(Math.abs(red - 0.345), Math.abs(red - 0.192)) > 1e-6)
+                throw Error("Lost retaining face");
+              if (m.surfaceMap && Math.abs(Number(m.surfaceMap.uv[v * 2 + 1]) - y * 0.72) > 1e-5)
+                throw Error("Retaining UV no longer follows the cut");
+              stone++;
+            }
             continue;
           }
           if (normal < 0.95 || lod === 2) continue;
@@ -264,10 +319,15 @@ for (const snow of [0, 0.9]) it("continues soil over a surveyed hillside garden;
         drop = Math.max(drop, high - low);
       }
     }
-    console.log("BenchSoil", JSON.stringify({ lod, snow, plots: plots.length, bytes, tops, sides, peak, paths, drop }));
+    console.log("BenchSoil", JSON.stringify({ lod, snow, plots: plots.length, bytes, tops, sides, peak, paths, drop, stone, rolled, min, max }));
     expect(plots.length).toBeGreaterThanOrEqual(2);
     expect(stock.size).toBe(lod === 2 ? 0 : 1);
     expect(sides).toBeGreaterThan(64);
+    expect(stone).toBeGreaterThan(64);
+    expect(rolled).toBeGreaterThan(8);
+    expect(checked.size).toBe(4);
+    expect(min).toBeGreaterThan(0.07);
+    expect(max).toBeLessThan(0.25);
     expect(paths).toBeGreaterThanOrEqual(plots.length);
     expect(drop).toBeGreaterThan(0.23);
     if (lod !== 2) expect(tops).toBeGreaterThan(8);

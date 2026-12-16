@@ -43,7 +43,7 @@ import { streetAtlases } from "./atlas";
 import { gardenGrass } from "./sward";
 import { panelSward } from "./panel-sward";
 import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
-import { bed } from "./terrace";
+import { bed, sodBanks } from "./terrace";
 import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
@@ -628,6 +628,9 @@ export async function infill(
                   y,
                   kind === "public-paving",
                   pavementRise,
+                  crown !== meshes && params.layout === "garden-home"
+                    ? sodBanks(surface, lot.at, lot.yaw, lot.bench, lot.depth)
+                    : undefined,
                 )
               : params.layout === "garden-home" && providerId === "base.public-paving" &&
                   context.region === "russia" && (context.era === undefined || context.era === "modern")

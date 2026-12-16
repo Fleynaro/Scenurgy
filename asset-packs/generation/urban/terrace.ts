@@ -1,5 +1,6 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Surface, XZ } from "../contracts";
+import { PITCH } from "../terrain/fields";
 import { corners, offset } from "./metric";
 
 /** Physical levels in absolute metres, keyed by a single permanent survey.
@@ -83,10 +84,45 @@ export function surveyBench(
   return bench;
 }
 
+/** @param field - Original soil, never the top of the raised lot.
+ * @param at - Bench survey origin. @param yaw - Street-relative bearing.
+ * @param b - Measured housing bench. @param depth - Unpaved plot depth.
+ * @returns Turf wrap on low earth edges, not the concrete toe buried in
+ * the ground. Both the ground and the outside run are piecewise linear.
+ * Take the exact maximum at ramp changes and at every crossed lattice
+ * line, including the (x+z) diagonal of the actual terrain triangles. */
+export function sodBanks(field: Surface, at: XZ, yaw: number, b: Bench, depth: number) {
+  const half = b.width / 2, rear = -depth / 2;
+  const amount = (x: number, z: number, endX: number, endZ: number) => {
+    const a = offset(at, yaw, x, z), d = offset(at, yaw, endX, endZ);
+    const test = (t: number) => level(b, x + (endX - x) * t, z + (endZ - z) * t) -
+      field.groundAt({ x: a.x + (d.x - a.x) * t, z: a.z + (d.z - a.z) * t });
+    let peak = Math.max(test(0), test(1));
+    if (endZ !== z) {
+      peak = Math.max(peak, test((b.landing - z) / (endZ - z)), test((b.edge - z) / (endZ - z)));
+    }
+    const cross = (p: number, q: number) => {
+      const start = Math.min(p, q), end = Math.max(p, q);
+      for (let v = (Math.floor(start / PITCH) + 1) * PITCH; v < end; v += PITCH)
+        peak = Math.max(peak, test((v - p) / (q - p)));
+    };
+    cross(a.x, d.x);
+    cross(a.z, d.z);
+    cross(a.x + a.z, d.x + d.z);
+    // One curb of soil can carry a rolled sod lip. Taller retaining
+    // sections progressively expose stone and keep the high cut intact.
+    const t = Math.max(0, Math.min(1, (0.38 - peak) / 0.13));
+    return t * t * (3 - 2 * t);
+  };
+  return { rear, back: amount(-half, rear, half, rear),
+    left: amount(-half, rear, -half, b.street), right: amount(half, rear, half, b.street) };
+}
+
 /** @param meshes - Immutable local stock. @param b - Approved terrace.
  * @param x - Anchor X. @param z - Anchor Z. @param y - Actual occurrence Y.
  * @param slab - Paving has a blind retaining side down to undisturbed soil.
  * @param rise - Height of the standard course.
+ * @param banks - Optional signed outer faces of a low planted bench.
  * @returns A copy of only the displaced streams. Do not mutate a cached
  * supplier template shared with another address or tilt the house itself. */
 export function bed(
@@ -97,6 +133,7 @@ export function bed(
   y: number,
   slab: boolean,
   rise: number,
+  banks?: ReturnType<typeof sodBanks>,
 ) {
   // Paving is a continuous graded sheet. A fence instead keeps the stock
   // normals of the rigid joinery, especially post caps: the ground ramp
@@ -134,9 +171,28 @@ export function bed(
       p[i + 1] = slab ? b.toe - y + (original / rise) * (h - b.toe) : original + h - y;
       if (colors && n && Math.abs(Number(n[i + 1])) < 0.1) {
         const top = original > rise / 2;
-        colors.set(top ? [0.345, 0.319, 0.284, 1] : [0.192, 0.168, 0.147, 1], (i / 3) * 4);
+        const side = Number(n[i]), back = Number(n[i + 2]);
+        const wrap = !banks ? 0 :
+          Math.abs(side) > 0.95 && Math.abs(u - Math.sign(side) * b.width / 2) < 1e-4
+            ? (side < 0 ? banks.left : banks.right)
+            : back < -0.95 && Math.abs(v - banks.rear) < 1e-4 ? banks.back : 0;
+        const stone = top ? [0.345, 0.319, 0.284] : [0.192, 0.168, 0.147];
+        for (let k = 0; k < 3; k++) {
+          const j = (i / 3) * 4 + k;
+          colors[j] = Number(stone[k]) * (1 - wrap) + Number(colors[j]) * wrap;
+        }
+        if (wrap) {
+          // Retain the crown UV and turn its shading over the lip. This
+          // changes no positions or winding: the vertical wall remains
+          // present, and its two triangles cannot become a floor.
+          const s = Math.hypot(1 - wrap, wrap);
+          n[i] = side * (1 - wrap) / s;
+          n[i + 1] = wrap / s;
+          n[i + 2] = back * (1 - wrap) / s;
+          continue;
+        }
         if (uv) {
-          uv[(i / 3) * 2] = (Math.abs(Number(n[i])) > 0.5 ? v : u) * 0.49;
+          uv[(i / 3) * 2] = (Math.abs(side) > 0.5 ? v : u) * 0.49;
           uv[(i / 3) * 2 + 1] = Number(p[i + 1]) * 0.72;
         }
       }

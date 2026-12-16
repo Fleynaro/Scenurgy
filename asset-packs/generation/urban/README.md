@@ -395,5 +395,9 @@ phase on its **crown** before [grading](terrace.ts). Near and Mid share
 the terrain aggregate rather than using a separate dark grass print for
 each plot. Far keeps the mean tint. The solver still defines every grade
 and retaining edge: do not lower the house, ramp or walk to hide a seam.
-Vertical cut faces retain their mineral colours and side UVs. This is not
-a change to street ownership, non-Russian plots or the placement envelope.
+At the outside edges, measure the exposed rise above the native triangular
+soil, not the depth of the buried toe. Carry the crown pigment and grain
+over low turf lips (up to 25 cm). The finish fades back to stone by 38 cm;
+steeper cuts and internal retaining returns keep their own mineral colour
+and side UVs. Shading does not change winding, support or the collision grid.
+Street ownership, non-Russian plots and placement are unchanged.
