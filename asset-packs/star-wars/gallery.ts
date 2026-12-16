@@ -19,6 +19,7 @@ import { droidGallery } from "./props/droids";
 import { lightsaberGallery } from "./props/lightsabers";
 import { nimbusGallery } from "./spacecraft/ships/alpha3-vwing";
 import { arrowGallery } from "./spacecraft/ships/a-wing";
+import { hammerGallery } from "./spacecraft/ships/hammerhead";
 import { delta7Gallery } from "./spacecraft/ships/delta-7";
 import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
 import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
@@ -169,6 +170,7 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery([airframe(arrowGallery, "arrow")], ({ park }) => ({
     profile: park === 100 ? "deck" : "orbit",
   })),
+  hammerGallery,
   ...retractable([airframe(eta2Gallery, "eta"), airframe(delta7Gallery, "delta")]),
   airframe(tieFighterGallery, "fighter"),
   airframe(tieInterceptorGallery, "interceptor"),
