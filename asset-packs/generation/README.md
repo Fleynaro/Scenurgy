@@ -77,6 +77,28 @@ keep their old grade-relative charts. At extreme minification the common
 filter can also discard an old contribution from below floor zero on
 those profiles; there is no physical storey there.
 
+### Russian walk-up entrance cores
+
+The default distant survey does not draw a window over the solid ground-floor
+stair cores of automatically planned Russian Khrushchyovka fronts. The regional
+recipe checks the native doorway axes before reducing them to an evenly spaced
+course. A disjoint negative tag on the existing four front vertices carries
+the section count, the original window periods and the core width. Packing
+rounds inward. The renderer subtracts only the overlap of those real solid
+cores with the existing ground-storey glazing. It adds no door drawing,
+surface, texture, draw or vertex channel, and does not move neighboring
+windows or change the upper storeys.
+
+The native aperture, porch, geometry LODs and physical materials stay
+authoritative. Publication still displaces the whole distant occurrence
+when the native owner arrives. The ordinary House atlas below is unrelated
+and retains its opt-in tag range. The [no-env entrance gate](../../tests/integration/vector/russian-panel-horizon-entry.test.ts)
+covers the signed River town house and a rotated brick panel court, the
+unchanged ordinary House scope, transport validation and draw footprint.
+In the matched River town Horizon/Standard view the two incorrect façade
+marks disappeared without changing the 419,442-byte survey packet or
+changing the sampled adjacent and upper pane pixels.
+
 ### Experimental distant entrance rows (opt-in)
 
 The native House façade exposes a shared clear-run survey before geometry.

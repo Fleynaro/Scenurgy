@@ -1,3 +1,4 @@
+import { unpackPanelEntry } from "@scenurgy/generation-pack/preview/panel-entry";
 import { isGalleryPlumeOutlets } from "@scenurgy/asset-sdk";
 import {
   GallerySurfaceMapBudget,
@@ -126,7 +127,8 @@ function checkMesh(
   maps: GallerySurfaceMapBudget,
   full: boolean,
   horizon = false,
-): void {
+  panelHorizon = false,
+): boolean {
   const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
   if (!validGalleryStock(mesh)) invalid("material stock");
   if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
@@ -153,14 +155,21 @@ function checkMesh(
       !rows)
   )
     invalid("entry course atlas");
+  let panelTagged = false;
   if (mesh.courseWidth !== undefined) {
+    const panel = panelHorizon && mesh.part === "horizon" && mesh.material === "survey" && !!mesh.courseProfile;
     floats(mesh.courseWidth, vertices, false);
     if (
       !surfaceMap?.repeatV ||
       (full &&
-        mesh.courseWidth.some(
-          (w) => !(w >= 0.25 && w <= 2) && !(Number.isInteger(w) && w <= -1 && w >= -rows),
-        ))
+        mesh.courseWidth.some((w) => {
+          if (w >= 0.25 && w <= 2 || Number.isInteger(w) && w <= -1 && w >= -rows) return false;
+          if (panel && unpackPanelEntry(w)) {
+            panelTagged = true;
+            return false;
+          }
+          return true;
+        }))
     )
       invalid("facade course widths");
   }
@@ -176,7 +185,7 @@ function checkMesh(
   }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
   if (full) {
-    if (rows && mesh.courseWidth) {
+    if ((rows || panelTagged) && mesh.courseWidth) {
       for (let i = 0; i < indices.length; i += 3) {
         const a = Number(indices[i]),
           b = Number(indices[i + 1]),
@@ -224,6 +233,7 @@ function checkMesh(
     }
     if (offset !== indices.length) invalid("incomplete surface ownership");
   }
+  return panelTagged;
 }
 
 /**
@@ -294,11 +304,13 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
   }
   const maps = new GallerySurfaceMapBudget();
   const visited = new Set<GalleryMesh>();
-  function meshes(parts: readonly ProjectedMesh[], horizon = false): void {
+  const panelOwners = new Set<GalleryMesh>();
+  function meshes(parts: readonly ProjectedMesh[], horizon = false, panelHorizon = false): void {
     for (const m of parts) {
       if (m.entryCourses !== undefined && !horizon) invalid("non-horizon entry courses");
+      if (!panelHorizon && panelOwners.has(m)) invalid("non-horizon panel entry");
       if (visited.has(m)) continue;
-      checkMesh(m, maps, scan === "full", horizon);
+      if (checkMesh(m, maps, scan === "full", horizon, panelHorizon)) panelOwners.add(m);
       visited.add(m);
     }
   }
@@ -323,6 +335,7 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
       expected.horizon === true &&
         expected.horizonEntries === true &&
         item.providerId === "generation:horizon",
+      expected.horizon === true && item.providerId === "generation:horizon",
     );
   }
   if (sky) {

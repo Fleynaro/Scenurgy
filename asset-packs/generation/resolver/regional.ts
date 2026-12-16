@@ -2,6 +2,7 @@ import { garageProvider, garageSilhouette } from "./regional-garage";
 import { ContractFault } from "@scenurgy/contracts";
 import {
   decodeBlock,
+  type Block,
   panelEntrances,
   decodeBrezhnevka,
   decodeStalinka,
@@ -161,6 +162,17 @@ export function regionalSkyline(r: ResolveRequest): Values | undefined {
   const section = timber ? izbaRoofSection(p as Izba) : undefined;
   const parish = stock.form === "parish";
   const cap = parish ? Math.min(width, depth) * Number(p.radius) : 0;
+  // Only automatically planned Russian walk-ups receive this distant optical mask.
+  // Reuse actual entrance axes instead of assuming every regional facade repeats.
+  // Normal Near/Mid/Far construction never sees these transient planning scalars.
+  const block = stock.form === "walk-up" && r.frontage !== undefined && r.context?.region === "russia"
+    ? p as Block : undefined;
+  const entries = block && panelEntrances({ kind: "khrushchyovka", params: block });
+  const panelSectionWidth = block ? width / block.sections : 0;
+  const entryMask = !!(entries && block && entries.length === block.sections &&
+    block.doorWidth <= block.coreWidth && entries.every((door, index) =>
+      Math.abs(door.threshold[0] - (index + 0.5 - entries.length / 2) * panelSectionWidth) < 1e-7 &&
+      door.normal[0] === 0 && door.normal[1] === 1));
   return {
     width, depth, floors,
     storeyHeight: rise + (Number(p.groundHeight ?? rise) - rise) / floors,
@@ -180,6 +192,7 @@ export function regionalSkyline(r: ResolveRequest): Values | undefined {
     apertureSill: Number(p.sill ?? p.sillHeight ?? rise * 0.2),
     apertureHeight: parish ? rise * Number(p.windowRise) : Number(p.openingHeight ?? p.height),
     apertureWidth: parish ? pitch * Number(p.windows) : Number(p.openingWidth ?? p.opening),
+    ...(entryMask && block && { panelEntryCount: block.sections, panelEntryShare: block.coreWidth / panelSectionWidth }),
     ...(cap && {
       cap, capColour: Number(p.crownColour),
       drumHeight: cap * Number(p.drum), capHeight: cap * Number(p.crownHeight),

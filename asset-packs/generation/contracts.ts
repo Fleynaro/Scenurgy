@@ -140,7 +140,8 @@ export type ProjectedMesh = GalleryMesh &
   Readonly<{
     /** Optional display-only finish. Only shallow grass caps share the earth normal at the edge. */
     groundProfile?: "soil" | "sod";
-    /** Positive trapezoid ratio; a negative owner-local entry slot replaces the identity ratio. */
+    /** Positive taper ratio; distinct negative House atlas slots and sealed
+     * regional panel-entry tags restore an identity ratio on the affected quad. */
     courseWidth?: Float32Array;
     /** Linear optional entry-run table; never a Gallery pigment/coverage map. */
     entryCourses?: Uint8Array;

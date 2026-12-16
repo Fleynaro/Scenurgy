@@ -8,6 +8,7 @@ import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { StreetGrade } from "./street-lift";
 import { tramFrame } from "./transit";
 import { courses } from "./courses";
+import { packPanelEntry } from "./panel-entry-format";
 import { EntryCourses } from "./entry-courses";
 import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
@@ -88,7 +89,8 @@ export class Skyline {
   /** @param a - First corner. @param b - Second corner. @param c - Third
    * corner. @param d - Fourth corner. @param color - Linear pigment.
    * @param u - Repetitions along AB. @param v - Repetitions along AD.
-   * @param entry - Optional one-based table address on an untapered public face.
+   * @param entry - Optional one-based House table address on an untapered public face.
+   * @param panelEntry - Disjoint negative data tag for a verified regional stair core facade.
    * @param span - Top width divided by base width. Only the window grid
    * needs this projective coordinate; opaque stock gets the identity.
    * A flat face owns its vertices; the UI never recalculates normals. */
@@ -104,6 +106,7 @@ export class Skyline {
     profile?: ReturnType<typeof courses>,
     front = false,
     entry = 0,
+    panelEntry = 0,
   ) {
     const ax = b.x - a.x,
       ay = b.y - a.y,
@@ -128,8 +131,10 @@ export class Skyline {
     // per floor. Defer allocation entirely for pages without such a face.
     if (span !== 1 || profile) this.widths ??= Array<number>(n).fill(1);
     // Only a straight front receives an address; all four of its vertices
-    // restore the identity scale, with the legacy UV and glass untouched.
-    if (entry) this.widths?.push(-entry, -entry, -entry, -entry);
+    // restore the identity scale. The House atlas and panel recipes have
+    // disjoint signed tags, and neither changes the face or legacy UV.
+    const tag = panelEntry || -entry;
+    if (tag) this.widths?.push(tag, tag, tag, tag);
     else this.widths?.push(1, 1, span, span);
     if (profile) this.profiles ??= Array<number>(n * 3).fill(0);
     if (this.profiles) {
@@ -164,6 +169,7 @@ export class Skyline {
     floors = 0,
     profile?: ReturnType<typeof courses>,
     entry = 0,
+    panelEntry = 0,
   ) {
     const base = corners(at, yaw, width, depth).map((p) => ({ ...p, y: at.y }));
     const cap = corners(at, yaw, width * top[0], depth * top[1]).map((p) => ({
@@ -195,6 +201,7 @@ export class Skyline {
           profile,
           i === 2, // +Z is the public face before occurrence yaw.
           i === 2 ? entry : 0,
+          i === 2 ? panelEntry : 0,
         );
     }
     const [a, b, c, d] = cap;
@@ -528,7 +535,9 @@ export class Skyline {
         [0.15, 0.15], crown, crown);
     }
     const entry = profile?.house && top === 1 ? this.entries?.add(profile.house, profile.width) : 0;
-    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile, entry);
+    const panel = profile && top === 1 && !entry && "panelEntryCount" in p
+      ? packPanelEntry(Number(p.panelEntryCount), profile.width, Number(p.panelEntryShare)) : 0;
+    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile, entry, panel);
     // A side driveway must end at the same garage in every view. Reuse
     // the house's anchor and native wing setback; never grow a second home.
     if (p.annex === "garage" || p.annex === "carport") {

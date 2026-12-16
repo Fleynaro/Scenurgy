@@ -8,6 +8,7 @@
     "./authoring": "./authoring.ts",
     "./urban": "./urban/index.ts",
     "./preview/entry-courses": "./urban/entry-courses-format.ts",
+    "./preview/panel-entry": "./urban/panel-entry-format.ts",
     "./urban/fortified-plan": "./urban/medieval-fortified-plan.ts",
     "./providers": "./resolver/index.ts",
     "./authoring-stock": "./resolver/authoring-stock.ts",

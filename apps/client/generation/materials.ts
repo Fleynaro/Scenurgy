@@ -16,6 +16,7 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import { entryDefinitions, entryFilter } from "./entry-course-shader";
+import { panelDefinitions, panelFallback, panelFilter, panelTag } from "./panel-entry-shader";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { Material } from "@babylonjs/core/Materials/material";
@@ -124,9 +125,12 @@ class WindowCourses extends MaterialPluginBase {
         CUSTOM_VERTEX_UPDATE_POSITION: `
           // A negative slot substitutes only for the identity span. Restore
           // it even when this GPU cannot bind the opt-in table.
-          vCourseWidth = courseWidth < 0. ? 1. : courseWidth;
+          // Preserve exact legacy ratios and separate the opt-in House slot
+          // from the panel tag without adding a new uniform/varying channel.
+          bool panelEntry = ${panelTag};
+          vCourseWidth = courseWidth >= 0. || panelEntry ? courseWidth : 1.;
           #ifdef SCENURGY_ENTRIES
-          vEntrySlot = max(0.,-courseWidth);
+          vEntrySlot = panelEntry ? 0. : max(0.,-courseWidth);
           #endif
           #ifdef SCENURGY_COURSES
           vUpperBay = unpackBay(courseProfile.x);
@@ -134,7 +138,7 @@ class WindowCourses extends MaterialPluginBase {
           vGlass = pow(unpackBay(courseProfile.z), vec3(2.2));
           #endif
           #ifdef UV1
-          uvUpdated.x *= vCourseWidth;
+          uvUpdated.x *= panelEntry ? 1. : vCourseWidth;
           #endif
         `,
       };
@@ -152,17 +156,20 @@ class WindowCourses extends MaterialPluginBase {
         }
         #endif
         ${entryDefinitions}
+        ${panelDefinitions}
       `,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         #ifdef ALBEDO
-        vec2 courseUV = vec2(vAlbedoUV.x / vCourseWidth, vAlbedoUV.y);
+        vec2 courseUV = vec2(vAlbedoUV.x / (vCourseWidth < 0. ? 1. : vCourseWidth), vAlbedoUV.y);
         #undef vAlbedoUV
         #ifdef SCENURGY_COURSES
         // Sample the neutral gutter for profiled massing. Keep roads, trees,
         // parapets and other zero-UV faces free from glass at any distance.
         #define vAlbedoUV vec2(0.)
         #else
-        #define vAlbedoUV vec2(courseUV.x,max(0.,courseUV.y))
+        vec2 legacyCourseUV = vec2(courseUV.x,max(0.,courseUV.y));
+        ${panelFallback}
+        #define vAlbedoUV legacyCourseUV
         #endif
         #endif
       `,
@@ -185,6 +192,7 @@ class WindowCourses extends MaterialPluginBase {
         vec3 glass = mix(vGlass, vec3(.03,.042,.054), .35);
         float glassArea = filledBay.x*filledBay.y;
         ${entryFilter}
+        ${panelFilter}
         surfaceAlbedo = mix(surfaceAlbedo, glass, clamp(glassArea,0.,1.));
         #endif
       `,
