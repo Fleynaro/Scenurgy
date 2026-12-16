@@ -5,6 +5,7 @@ import {
   type WearableBuilder,
 } from "@scenurgy/asset-sdk";
 import { fit, proxy } from "./imported/fit";
+import { opticalProviders } from "./imported/eyewear-wearable";
 import maleShirt from "./imported/generated/male-casual01-shirt";
 import maleJeans from "./imported/generated/male-casual01-jeans";
 import boot from "./imported/generated/shoes01";
@@ -57,6 +58,7 @@ function item(pack: Record, kind: Kind, name: string, dye: number) {
 }
 
 const providers = [
+  ...opticalProviders,
   item(maleShirt,"shirt","Ara · casual collared shirt",0x484f83),
   item(maleJeans,"denim","Ara · casual dark jeans",0x26385d),
   item(boot,"leather","Ara · lace-up ankle boots",0x956437),

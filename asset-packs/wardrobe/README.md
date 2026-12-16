@@ -19,3 +19,7 @@ at one world scale. The [source test](../../tests/integration/assets/ara-wardrob
 separate from visual acceptance. The contact audit measures actual indexed
 triangles in both directions, including posed body and clothing. Its bounded
 open-cuff tolerance is not a claim of full cloth simulation.
+
+[Original Ara Aviators](imported/reviews/ara-aviators/README.md) is a sixth optional item. It uses the separate Ara character-export grant and is not a MakeHuman proxy. It does not change starter outfits.
+
+[Shared eyewear registration](imported/OPTICAL_FIT.md) preserves the three source styles.

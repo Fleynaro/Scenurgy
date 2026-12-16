@@ -1,3 +1,4 @@
+export { opticalRegistry } from "./imported/eyewear-wearable";
 /** Narrow source geometry/coverage receipts for regression tests. */
 export { shaftSections } from "./imported/shaft";
 import shirt from "./imported/generated/male-casual01-shirt";
