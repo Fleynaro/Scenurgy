@@ -59,6 +59,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
   Near/Mid retain 12 radial sections with analytic normals. Only the
   Far draw uses eight; cardinal extrema and 12-section static
   contact remain unchanged. No climb action or route is advertised.
+- [Catwalk guards](catwalk-guards.ts): four measured round rail runs,
+  with 80 visible Near supports and six source-placed Far supports.
+  Three ladder accesses have raked returns; the west straight end
+  retains its upright returns, but no closing bar or unobserved
+  ladder. The smooth west transitions share exact welded fan vertices;
+  solid stock and the light Far silhouette both keep passage clearance.
+  Original planar walking slabs remain unperforated.
 - [Service fittings](systems.ts), [packageable cargo](cargo.ts) and
   [a separate G-passage assembly](junction.ts): swept pipe and six
   supported mounts, octagonal light coffer and finite practical
@@ -113,8 +120,15 @@ ladder seats/landings, open center and between-rung clearance, shared
 contact and semantic geometry at every LOD. Reducing only Far saved 240
 triangles, retaining the existing strict 15,000-triangle total limit.
 
+W23 passed 28/28 numeric tests in 5.87 s, including guard feet, open
+mouths, identical contact across LODs and outward nondegenerate welded
+faces. Far adds 160 triangles; the existing total limit still passes.
+W24 compared the new Near rail silhouettes in the exact W21 camera and
+preview lighting. That frame has 33,904 triangles and 25 draw calls.
+It does not verify Far visually or the eventual in-game camera.
+
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
-traversal to the upper walks, physical perforated gratings, 14 of 17 named
+traversal to the upper walks, calibrated tread finish, 14 of 17 named
 cargo entities, six source usable entities and five of seven source
 static props. Real collision while opening/closing is not implemented. No claim
 of complete scene fidelity, production visuals, physical mobile

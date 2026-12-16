@@ -198,6 +198,12 @@ export class Structure {
     this.facet(id, paint, a, c, d);
   }
 
+  /** One correctly wound curved triangle, including a welded fan tip. */
+  curvedFace(id: string, paint: Paint, points: readonly [Vec3, Vec3, Vec3],
+    normals: readonly [Vec3, Vec3, Vec3], solid = false) {
+    this.tri(id, paint, points[0], points[1], points[2], solid, normals);
+  }
+
   /** Smooth a curved stock patch with independent analytic vertex normals.
    * This changes illumination only, never the actual geometric silhouette
    * or the positions of stock, mount supports, or route clearances. */

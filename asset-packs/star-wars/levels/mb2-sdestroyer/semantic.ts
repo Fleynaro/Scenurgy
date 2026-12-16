@@ -50,6 +50,8 @@ const roles = [
   "ladder-rail",
   "ladder-rung",
   "ladder-foot",
+  "catwalk-guard-rail",
+  "catwalk-guard-upright",
   "coffer-rim",
   "coffer-lens",
   "support-foot",
@@ -118,6 +120,8 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "guard":
+      return p.includes("rail") ? "catwalk-guard-rail" : "catwalk-guard-upright";
     case "ladder":
       return p.includes("rung") ? "ladder-rung" : p.includes("rail") ? "ladder-rail" : "ladder-foot";
     case "plinth":

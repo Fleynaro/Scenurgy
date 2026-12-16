@@ -872,6 +872,95 @@ describe("private SDestroyer modular structural survey", () => {
     expect(far.tri).toBeLessThan(15000);
   });
 
+
+  it("installs only the measured deck guard rails, seated yet clear at all catwalk mouths", () => {
+    const l = surveyedLayout(), guards = l.guards ?? [];
+    const near = buildStructure(l, 0), far = buildStructure(l, 2);
+    expect(guards.map((g) => g.legs.map((leg) => leg.posts.length))).toEqual([[14, 14], [12, 12], [14], [14]]);
+    expect(guards.map((g) => g.returns)).toEqual([
+      ["raked", "raked"], ["raked", "raked"], ["upright", "raked"], ["upright", "raked"],
+    ]);
+    expect(l.ladders).toHaveLength(3); // no west ladder implied merely by its side guards
+    expect(far.ports).toEqual(near.ports);
+    expect(near.contact).toEqual(far.contact);
+    const x = (v: number) => (v - surveyOrigin[0]) * metresPerUnit;
+    const z = (v: number) => (v - surveyOrigin[2]) * metresPerUnit;
+    const mouths = [
+      [x(1728), z(-3624), 2], [x(2368), z(-2984), 0],
+      [x(3752), z(-1728), 0], [x(3048), z(-1728), 0],
+    ] as const;
+    for (const g of guards) {
+      expect(g.topCentre + g.railRadius).toBeCloseTo(0.55, 10);
+      expect(g.uprightHeight).toBeCloseTo(0.425, 10);
+      expect(g.uprightHeight - (g.topCentre - g.railRadius)).toBeCloseTo(0.025, 10);
+      for (const leg of g.legs)
+        for (const [u, v] of leg.posts) expect(hasDeck(l, u, v, g.deck), g.id).toBe(true);
+    }
+    const inspect = (draw: typeof near) => {
+      const count = { rails: new Set<string>(), posts: new Set<string>(), tri: 0, max: -Infinity };
+      for (const m of draw.meshes)
+        for (const r of m.surfaces ?? []) {
+          if (!r.part.startsWith("structure.guard.")) continue;
+          (r.part.endsWith(".rail") ? count.rails : count.posts).add(r.part);
+          count.tri += r.indexCount / 3;
+          for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i++) {
+            const v = 3 * m.indices[i]!, a = m.positions[v]!, h = m.positions[v + 1]!, b = m.positions[v + 2]!;
+            count.max = Math.max(count.max, h);
+            expect(h >= 3.2 - 1e-5).toBe(true); // the returns touch the floor instead of passing under it
+            for (const [u, z, axis] of mouths) {
+              const dx = Math.abs(a - u), dz = Math.abs(b - z);
+              if ((axis === 0 ? dx : dz) <= 0.36 && (axis === 0 ? dz : dx) < 0.62)
+                throw new Error("Guard geometry blocks original catwalk mouth: " + r.part);
+            }
+          }
+        }
+      return count;
+    };
+    const a = inspect(near), b = inspect(far);
+    expect(a.rails.size).toBe(4);
+    expect(b.rails).toEqual(a.rails);
+    expect(a.posts.size).toBe(80);
+    expect(b.posts.size).toBe(6);
+    expect([...b.posts].every((id) => a.posts.has(id))).toBe(true);
+    expect(a.max).toBeCloseTo(3.75, 5);
+    expect(b.max).toBeCloseTo(3.75, 5);
+    expect(b.tri).toBe(160);
+    expect(far.tri).toBeLessThan(15000);
+  });
+
+  it("welds each west guard bend to a real, outward, Float32 fan", () => {
+    const l = surveyedLayout(), n = buildStructure(l, 0), far = buildStructure(l, 2);
+    const x = (u:number) => (u-surveyOrigin[0])*metresPerUnit;
+    const z = (v:number) => (v-surveyOrigin[2])*metresPerUnit;
+    const hingeX = x(3060), hingeY = (296-surveyOrigin[1])*metresPerUnit;
+    const xBound = x(3072);
+    for (const [name, cz] of [["straight-north",z(-1786)],["straight-south",z(-1670)]] as const) {
+      let welded = 0, minimumArea = Infinity, localTests = 0;
+      for (const m of n.meshes) for (const r of m.surfaces ?? []) {
+        if (r.part !== "structure.guard.catwalk." + name + ".rail") continue;
+        for (let i = r.firstIndex; i < r.firstIndex+r.indexCount; i+=3) {
+          const [a,b,c] = [0,1,2].map(j=>3*m.indices[i+j]!) as [number,number,number];
+          if (![a,b,c].every(j=>m.positions[j]!<=xBound && m.positions[j+1]!>=hingeY-0.025)) continue;
+          const v = (p:number,q:number,k:number) => m.positions[q+k]! - m.positions[p+k]!;
+          const ux=v(a,b,0), uy=v(a,b,1),uz=v(a,b,2), vx=v(a,c,0), vy=v(a,c,1), vz=v(a,c,2);
+          const cross = [uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];
+          const len = Math.hypot(...cross);
+          minimumArea = Math.min(len/2,minimumArea);
+          const dot = cross.reduce((s,x,k)=>s+x*(m.normals![a+k]!+m.normals![b+k]!+m.normals![c+k]!),0);
+          expect(dot,"outward visible fan").toBeGreaterThan(0);
+          const apex = [a,b,c].filter(j=>close(m.positions[j]!,hingeX)&&close(m.positions[j+1]!,hingeY)&&close(m.positions[j+2]!,cz));
+          expect(apex.length).toBeLessThan(2);
+          if (apex.length) welded++;
+          localTests++;
+        }
+      }
+      expect(localTests).toBeGreaterThan(50);
+      expect(welded).toBeGreaterThanOrEqual(8);
+      expect(minimumArea).toBeGreaterThan(0.00001);
+    }
+    expect(n.contact).toEqual(far.contact);
+  });
+
   it("provides opposing native square passage ports independent of LOD", () => {
     const l = surveyedLayout(),
       g = l.gates[1]!,
