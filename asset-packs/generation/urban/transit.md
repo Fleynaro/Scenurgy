@@ -28,8 +28,16 @@ is a component of a route, not a second independent road layered over it.
 - The two rail-head pairs and supporting civil works survive near, mid and far
   representation. Far omits poles and other small fittings; the horizon
   retains the elevated span and both rail traces. The local `urbanDetail` value controls optional
-  furniture, e.g. narrow stops keep tactile edges and flags, wider boarding
-  islands can carry seats, a timetable panel, a windbreak and a canopy.
+  furniture; the supported curb stop adds a low tactile strip and a flag.
+  On a street with one lane per direction shared with the tram, two native
+  sidewalk end ports on that side and continuous walk stock from one mouth
+  to the other certify access to the stop. Its marker and post must also fit
+  outside the signed carriageway on the real sidewalk faces, leaving a clear
+  1.2 m walking route beside the real contact-wire mast feet. If a mast
+  occupies the default spot, the marker moves along the same curb or is
+  omitted if no clear placement fits. This is access to a curb waiting point,
+  not passenger boarding or traffic automation. Across an extra motor lane or without a
+  certified walk strip, no stop is offered; the rails and road are retained.
   Steel and concrete are separate indexed batches (at most two added draws
   per occurrence before scene batching). Per-part index ranges identify the
   fittings. No emissive scenery, artificial shadows or painted illumination.

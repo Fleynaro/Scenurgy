@@ -2,6 +2,7 @@ import type { Provider } from "../contracts";
 import { assetResult } from "../resolver/assets";
 import { projectStreet } from "./projection";
 import { projectTram } from "./transit-stock";
+import { fitCurbStops } from "./tram-stop-access";
 import { croftProvider } from "./croft";
 import { pavingProvider } from "./forecourt";
 
@@ -32,8 +33,10 @@ export const routeProviders: readonly Provider[] = [
         request.signal,
         request,
       );
-      const transit =
-        route.tram && projectTram(route.tram, request.lod, request.context?.urbanDetail ?? 1);
+      const detail = request.context?.urbanDetail ?? 1;
+      const stops = request.classId === "road" && request.context?.era !== "medieval"
+        ? fitCurbStops(route, meshes, ports, request.lod, detail) : [];
+      const transit = route.tram && projectTram(route.tram, request.lod, detail, stops);
       const bounds = route.nodes.map((n) => n.y);
       return Promise.resolve(
         assetResult(
