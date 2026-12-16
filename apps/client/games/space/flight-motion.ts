@@ -1,5 +1,6 @@
 import { Quaternion, type Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { FlightTuning } from "./formation";
+import { poweredRollSeconds, type TrickPower } from "./maneuvers";
 
 /** Local Classic commands. Positive throttle is held acceleration, not a
  * persistent target speed. Brake wins over both the accelerator and boost. */
@@ -35,7 +36,6 @@ const atRest = 0.035;
 const powerRate = 14;
 const brakeRate = 8.5;
 const boostSeconds = 8;
-const rollSeconds = 4;
 const boostCooldown = 0.6;
 const chargeSeconds = 12;
 
@@ -49,15 +49,20 @@ export function createDrive(): DriveState {
  * @param tuning - Maximum cruise speed, boost speed derives from it.
  * @param dt - Fixed seconds. Boost spends continuously while held and active.
  * @param steer - Fresh pitch/yaw input; may start one gentle pulse at true rest.
+ * @param trick - Sequence's per-tick debit and outstanding commitment. Shift
+ * may share the reservoir, never spend charge already needed to finish a turn.
  * Boost cannot recharge or auto-restart while held at zero. */
 export function driveTick(
-  drive: DriveState, input: DriveCommand, tuning: FlightTuning, dt: number, steer = false,
+  drive: DriveState, input: DriveCommand, tuning: FlightTuning, dt: number, steer = false, trick?: TrickPower,
 ) {
   const braking = input.brake || input.throttle < 0;
-  const boosting = !braking && input.boost && drive.charge > 0;
-  drive.autoRoll = !braking && !!input.autoRoll && drive.speed > 0 && drive.charge > 0;
+  const extra = trick ? Math.max(0, drive.charge - trick.reserved) : drive.charge;
+  const boosting = !braking && input.boost && extra > (trick ? 1e-10 : 0);
+  drive.autoRoll = !braking && (trick ? trick.spend > 0 :
+    !!input.autoRoll && drive.speed > 0 && drive.charge > 0);
   const pedal = braking ? 0 : Math.max(0, Math.min(1, input.throttle));
-  const spend = (boosting ? dt / boostSeconds : 0) + (drive.autoRoll ? dt / rollSeconds : 0);
+  const boostDebit = boosting ? Math.min(dt / boostSeconds, extra) : 0;
+  const spend = boostDebit + (drive.autoRoll ? trick?.spend ?? dt / poweredRollSeconds : 0);
   if (spend) {
     // Both powered motions draw from the same finite gauge. Alt alone has
     // a faster drain than forward boost, but spends no axial thrust.

@@ -13,7 +13,7 @@ const touchCommands: readonly [SpaceAction, string, string][] = [
   ["rollLeft", "Roll left", "↶"],
   ["rollRight", "Roll right", "↷"],
   ["boost", "Hold to boost", "⇈"],
-  ["autoRoll", "Hold for powered roll", "⟳"],
+  ["autoRoll", "Powered roll · hold to repeat, double-tap to turn", "⟳"],
   ["fire", "Fire fictional blaster", "Fire"],
 ];
 

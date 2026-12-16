@@ -247,7 +247,12 @@ export async function fly(
     // indexed pages on accepted launch ticks, never every rendered frame.
     cast = (axis) => surfaceContact(physics.sample(), ships, mounts, camera.position, axis);
     const pilot = mounts[0]?.pilot;
-    const eyes = new FlightCamera(camera, lead.half, lead.center, pilot?.eye);
+    const reduceCameraMotion = canvas.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const eyes = new FlightCamera(camera, lead.half, lead.center, pilot?.eye, !reduceCameraMotion);
+    let insidePilot = false;
+    // Conservative extent of the additional side shot, not a contact body.
+    const extraView = 5.2*Math.max(...lead.half, .5);
+    const otherRadii = ships.map(ship => Math.hypot(...ship.half));
     const input = new FlightInputs(),
       clock = new FixedClock();
     const effects = flightEffects(scene, battle, ships.length);
@@ -345,6 +350,11 @@ export async function fly(
         data.boostCharge = pose.drive.charge.toFixed(4);
         data.driveMode = pose.disabled ? "disabled" : pose.drive.mode;
         data.autoRoll = String(pose.drive.autoRoll);
+        data.trick = pose.trick?.kind ?? "";
+        data.trickPhase = (pose.trick?.phase ?? 0).toFixed(4);
+        data.maneuverCamera = eyes.cinematicMix.toFixed(4);
+        data.cameraOffset = [camera.position.x, camera.position.y, camera.position.z]
+          .map((n) => n.toFixed(4)).join(",");
         data.hullBank = (pose.bank ?? 0).toFixed(5);
         data.screenBank = eyes.screenBank.toFixed(5);
         data.integrity = pose.integrity.toFixed(3);
@@ -411,7 +421,8 @@ export async function fly(
           if (!enabled()) return;
           if (director) { director.edit.next();return; }
           eyes.cycle();
-          pilot?.cockpit(eyes.name === "Cockpit");
+          insidePilot = eyes.inCockpit;
+          pilot?.cockpit(insidePilot);
           hud(performance.now(), true);
         },
         press(action, held) {
@@ -591,7 +602,19 @@ export async function fly(
           if (director) {
             const shot = director.edit.frame(physics.elapsed, samples, cues.active, director.rig.cabin, !!physics.verdict);
             director.rig.frame(shot, physics.elapsed, samples, pose.position);
-          } else eyes.frame(pose, visualDt);
+          } else {
+            // Like the existing chase view, the shot is not a physical
+            // object. Skip its wider excursion near an actual large hull.
+            const clearView = !pose.disabled && (!pose.trick || samples.every((body, i) =>
+              body.id === pose.id || body.disabled || Math.hypot(body.position.x-pose.position.x,
+                body.position.y-pose.position.y,body.position.z-pose.position.z) >
+                (otherRadii[i] ?? 0)+extraView));
+            eyes.frame(pose, visualDt, clearView);
+            if (pilot && insidePilot !== eyes.inCockpit) {
+              insidePilot = eyes.inCockpit;
+              pilot.cockpit(insidePilot);
+            }
+          }
           detail.frame(samples, pose.position, camera);
           smoke?.frame(camera, pose.position, visualDt);
           visualDt = 0;

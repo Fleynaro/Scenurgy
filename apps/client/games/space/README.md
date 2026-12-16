@@ -20,7 +20,7 @@ bars show capital shield and hull reserves. Escape pauses and R restarts.
 ## Flight controls and detail
 
 Classic is the only layout. **Hold W** to accelerate, **S or Space** to
-brake, **Shift** to boost, **A/D** to roll slowly, **Alt** for fast powered
+brake, **Shift** to boost, **A/D** to roll slowly, **Alt** for a complete powered
 roll, and **Z** for free look. Mouse or
 drag steers pitch and yaw. On touch, hold the equivalent accelerator, brake
 or boost pad. Old layout preferences are ignored and cleared on hangar entry
@@ -29,17 +29,28 @@ when storage is available; they never change a running session.
 - Releasing W or Shift lets the ship coast at the attained speed, including
   above nominal cruise. S/Space wins over both inputs and brings speed to
   exact zero. There is no reverse or automatic throttle detent.
-- A full reserve lasts 8 seconds. The gauge goes down only with active
-  boost; releasing Shift starts automatic refilling after the remaining
-  0.6-second cooldown. Full refill takes 12 seconds beyond that wait.
+- A full reserve lasts 8 seconds at forward boost, or four seconds at the
+  powered-roll draw rate. Releasing both power controls starts automatic
+  refilling after the remaining 0.6-second cooldown. Full refill takes
+  12 seconds beyond that wait.
   Holding depleted Shift neither recharges nor restarts boost. These
   durations are sandbox tuning, not performance specifications.
-- With forward speed, Alt spends the same reserve faster (four seconds
-  from full in isolation); holding Alt and Shift spends both rates. Alt
-  neither commands thrust nor changes pitch/yaw, does not work at rest or
-  while braking, and cannot recharge the reserve while held. A/D can set
-  the roll direction. The hull and occupied seat bank, but the screen follows
-  only manual roll: no horizon jump on Alt release or shifted mouse axes.
+- With forward speed, tap **Alt** for exactly one 360° roll; hold it for
+  consecutive complete rolls if there is enough charge for each. Letting
+  go finishes the one already started. During that roll the screen does not
+  follow the hull's bank. A/D can choose the initial side without adding
+  a second manual bank. Free look, braking, pausing or a collision do
+  not leave a delayed command. Alt alone never starts the engines.
+- Two rapid Alt taps (within 0.20 s of active simulation) take one eased
+  180° arc with a roll. The nose turns faster through the middle and
+  smoothly settles; the ship follows the actual sampled curve instead of
+  jumping or receiving free forward speed. A side shot reveals this arc
+  and returns to the previously selected view. Reduced motion or nearby
+  hull clearance keeps ordinary framing. Both tricks share the same
+  finite reserve with Shift; Shift cannot spend the rest of a roll already
+  in progress. The [original Battlefront II PC manual](https://cdn.akamai.steamstatic.com/steam/apps/6060/manuals/BF2_Manual-English.pdf#page=5)
+  inspired separate tap and turn gestures. The Alt double-tap binding,
+  exact curve, and cinematic camera here are Scenurgy design choices.
 - At true zero a fresh pitch/yaw gesture gives a single forward assist of
   up to 0.18 seconds, capped at 2 m/s (also limited to 2.5% of cruise).
   The hull steers only with positive drive speed; roll and free look alone

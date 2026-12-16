@@ -2,6 +2,7 @@ import { pilotSlot, battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
+import { FlightManeuver, type TrickControls, type TrickView } from "./maneuvers";
 import { StageFlight } from "./stage-flight";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
@@ -25,6 +26,8 @@ export interface SpaceInput extends DriveCommand {
   readonly pitch: number;
   readonly roll: number;
   readonly fire: boolean;
+  /** Fresh hardware/pointer edges for the fixed-clock arcade sequence. */
+  readonly trick?: TrickControls;
   /** Show a lateral decorative group without claiming a nose hit. */
   readonly visualOnly?: boolean;
 }
@@ -39,6 +42,8 @@ export interface SpacePose {
   readonly steering?: Quat;
   /** Unwrapped local roll in radians. The camera filters only this twist. */
   readonly bank?: number;
+  /** Presentation code reads the timing, never the stock curvature solver. */
+  readonly trick?: TrickView;
   readonly speed: number;
   /** Unwrapped manual bank only. Powered roll affects the body, not the camera. */
   readonly viewBank?: number;
@@ -85,6 +90,7 @@ class Ship extends Hull {
   /** World angular contribution of powered local +Z bank in radians/s. */
   autoBankRate = 0;
   private autoDirection = 1;
+  private readonly maneuver = new FlightManeuver();
   readonly previousPosition = this.position.clone();
   readonly previousVelocity = this.velocity.clone();
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
@@ -157,6 +163,8 @@ class Ship extends Hull {
     if (!input) {
       this.helm.setAll(0);
       this.autoBankRate = 0;
+      this.drive.autoRoll = false;
+      this.maneuver.cancel();
       return;
     }
     const { turnRate } = this.tuning;
@@ -164,22 +172,38 @@ class Ship extends Hull {
     if (!uninterrupted)
       drive.speed = Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
     const braking = input.brake || input.throttle < 0;
-    driveTick(drive, input, this.tuning, stepSeconds, !!(input.pitch || input.yaw));
+    const manual = signed(input.roll);
+    if (input.trick)
+      this.maneuver.step(stepSeconds, { ...input.trick, blocked: braking || input.trick.blocked },
+        !!input.autoRoll, drive.speed, drive.charge, turnRate, manual);
+    driveTick(drive, input, this.tuning, stepSeconds, !!(input.pitch || input.yaw),
+      input.trick ? this.maneuver.power : undefined);
     if (braking || drive.speed === 0) this.clearSteering();
     else {
-      steerTick(
-        this.pendingTurn, this.helm, signed(input.pitch), signed(input.yaw),
-        turnRate, 1, stepSeconds,
-      );
-      const manual = signed(input.roll);
+      if (input.trick && this.maneuver.yawRate) {
+        // From the transported pre-roll frame; the body twist does not bank
+        // the drawn travel arc. The normal swept centre integrates each tick.
+        this.pendingTurn.setAll(0);
+        this.helm.x = this.helm.z = 0;
+        this.helm.y = this.maneuver.yawRate;
+      } else {
+        steerTick(
+          this.pendingTurn, this.helm, signed(input.pitch), signed(input.yaw),
+          turnRate, 1, stepSeconds,
+        );
+      }
       const gain = -Math.expm1(-16 * stepSeconds);
       // Only the slow stick bank feeds the camera. With Alt, A/D can
       // choose the physical direction without adding a second, visible roll.
       const stick = drive.autoRoll ? 0 : turnRate * 0.36 * manual;
-      this.helm.z += (stick - this.helm.z) * gain;
-      if (drive.autoRoll && manual) this.autoDirection = Math.sign(manual);
-      const powered = this.autoDirection * Math.min(5.6, turnRate * 2.2);
-      this.autoBankRate = drive.autoRoll ? this.autoBankRate + (powered - this.autoBankRate) * gain : 0;
+      this.helm.z = drive.autoRoll && input.trick ? 0 : this.helm.z + (stick - this.helm.z) * gain;
+      if (input.trick) this.autoBankRate = this.maneuver.rollRate;
+      else {
+        // Direct legacy replays still express their original held bank rate.
+        if (drive.autoRoll && manual) this.autoDirection = Math.sign(manual);
+        const powered = this.autoDirection * Math.min(5.6, turnRate * 2.2);
+        this.autoBankRate = drive.autoRoll ? this.autoBankRate + (powered - this.autoBankRate) * gain : 0;
+      }
     }
 
     this.steering.drive(this.helm, stepSeconds, drive.speed, this.velocity);
@@ -190,6 +214,7 @@ class Ship extends Hull {
     this.pendingTurn.setAll(0);
     this.helm.setAll(0);
     this.autoBankRate = 0;
+    this.maneuver.cancel();
     this.drive.autoRoll = false;
     this.drive.assistLeft = 0;
   }
@@ -227,6 +252,7 @@ class Ship extends Hull {
    * @returns Independent display data with the swept velocity. */
   sample(t: number, pilot = false): SpacePose {
     const frame = this.steering.sample(t);
+    const trick = pilot ? this.maneuver.sample(t) : undefined;
     const v = Vector3.Lerp(this.previousVelocity, this.velocity, t);
     const stagedForward = this.staged && this.stageWasAligned && this.stagePilot?.motion.aligned && this.spin.lengthSquared() === 0;
     if (this.guided || stagedForward) {
@@ -242,6 +268,7 @@ class Ship extends Hull {
       id: this.id,
       position: plain(Vector3.Lerp(this.previousPosition, this.position, t)),
       ...frame,
+      ...(trick && { trick }),
       velocity: plain(v),
       speed: v.length(),
       ...(pilot && { drive: {
@@ -382,6 +409,8 @@ export class SpaceFlight {
       typeof input.boost !== "boolean" ||
       (input.boostHeld !== undefined && typeof input.boostHeld !== "boolean") ||
       (input.autoRoll !== undefined && typeof input.autoRoll !== "boolean") ||
+      (input.trick !== undefined && (typeof input.trick.blocked !== "boolean" ||
+        !Number.isSafeInteger(input.trick.presses) || input.trick.presses < 0 || input.trick.presses > 2)) ||
       typeof input.fire !== "boolean"
     )
       throw RangeError("Invalid flight step");

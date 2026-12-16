@@ -23,7 +23,8 @@ export function flightHints() {
   return [
     "W · Accelerate · release to coast",
     "A D · Slow roll",
-    "Hold Alt · Powered roll, steady view · uses boost reserve",
+    "Alt · One powered roll · hold to repeat",
+    "Double-tap Alt · Cinematic turn · uses boost reserve",
     "S / Space · Brake to a stop",
     "Hold Shift · Boost · release to recharge",
     "Mouse / drag · Steer · hold Z for free look · Home to recenter",
