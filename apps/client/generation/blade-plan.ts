@@ -279,6 +279,51 @@ function sharedSide(local: Local[], site: Local, bed: Bed, u: number, v: number)
   return false;
 }
 
+/**
+ * Let neighbouring roots green up together even across a verge boundary.
+ * @param seed - Immutable map seed, not a local nursery index.
+ * @param x - Signed world X in metres. @param z - Signed world Z in metres.
+ * @returns Independent height multiplier. A mown swathe can still be dense;
+ * the old .066–.257 m stem range stays within .045–.34 m after modulation.
+ */
+function wildHeight(seed: number, x: number, z: number) {
+  const phase = variations(seed ^ 0x2a667e35, .29*x + .17*z, .41*z - .16*x);
+  return .69 + .63 * saturate(.52 + 2.3*phase);
+}
+
+/**
+ * @param parent - One admitted terrain tuft, never a plot or a second runner.
+ * @param site - Its exact vegetation permit and owner coordinates.
+ * @param seed - Map seed shared by the shrub belt, not a page-local stream.
+ * @param x0 - Absolute tile west edge in metres.
+ * @param z0 - Absolute tile south edge in metres.
+ * @returns One younger tuft, or none. The larger patches alternate with
+ * short breaks across the prevailing grain rather than growing a ring
+ * around every crown. A runner may not borrow a neighbour's permission.
+ */
+function spreadRunner(parent: BladeRoot, site: Local, seed: number, x0: number, z0: number) {
+  if (!site.field) return;
+  const id = parent.seed ^ 0x73ae019d;
+  // Patch scale differs from the cut above and the sub-metre parent scatter.
+  const patch = variations(seed ^ 0x483a39cd, .49*parent.x - .21*parent.z, .34*parent.z + .16*parent.x);
+  const abundance = saturate(.56 + 2.25*patch);
+  if (random(id) >= site.density * abundance) return;
+  const angle = 2*Math.PI*random(id + 1), span = .075 + .117*random(id + 2);
+  const x = parent.x + Math.cos(angle)*span, z = parent.z + Math.sin(angle)*span;
+  if (x < x0 || x >= x0 + TILE || z < z0 || z >= z0 + TILE) return;
+  const dx = x - site.owner.at.x, dz = z - site.owner.at.z;
+  const reach = (dx*dx + dz*dz) / (site.radius*site.radius);
+  // Never dilate the 1.87 m footprint; let dense swathes reach farther
+  // into its feathered rim than sparse ones. Keep the 2.04 m exclusion.
+  if (random(id + 3) >= (1 - reach) * (1.3 + 2.1*abundance)) return;
+  // Height and slope from the parent are not a valid plane on the other
+  // side of a triangle diagonal, at a bank or above a native cut-out.
+  const soil = soilPlane(site.field, x, z);
+  if (!soil) return;
+  const height = Math.max(.044, parent.height * (.63 + .35*random(id + 4)));
+  return {x, z, ...soil, height, owner: parent.owner, seed: id};
+}
+
 /** @param sites - Approved turf rectangles; buildings have no permission.
  * @param items - Same admitted owner list. @param seed - Map seed.
  * @param tx - Absolute tile column. @param tz - Absolute tile row.
@@ -292,9 +337,14 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
     return {...site, c: Math.cos(site.owner.yaw), s: Math.sin(site.owner.yaw)};
   });
   const roots: BladeRoot[] = [];
+  // Native primary shoots and the original garden plan own the quota
+  // first. Fill spare transforms without displacing either or submitting
+  // any new draw: a runner can only live in its parent's occupied tile.
+  const runners: BladeRoot[] = [];
+  const quota = MAX_BLADES / 6;
   if (!local.length) return roots;
   const address = seed ^ Math.imul(tx, 5918261) ^ Math.imul(tz, 3279583);
-  for (let k = 0; k < 2304 && roots.length < MAX_BLADES/6; k++) {
+  for (let k = 0; k < 2304 && roots.length < quota; k++) {
     if (k % 128 === 0) yield;
     const cell = ((address >>> 0) + k * 397) % 2304;
     const id = address ^ Math.imul(cell, 0x9e3779b1);
@@ -316,7 +366,12 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
         if (height<=0) continue;
         const top=soilPlane(candidate.field,x,z);
         if (!top) continue;
-        roots.push({x,z,...top,seed:id,owner:owner.id,height});
+        const primary = {x,z,...top,seed:id,owner:owner.id,height: height*wildHeight(seed,x,z)};
+        roots.push(primary);
+        if (roots.length + runners.length < quota) {
+          const runner = spreadRunner(primary, candidate, seed, x0, z0);
+          if (runner) runners.push(runner);
+        }
         break;
       }
       const u = c * dx - s * dz, v = s * dx + c * dz;
@@ -334,7 +389,7 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
       // where soil is favourable. A fresh safety test is mandatory for
       // the displaced root. Never create another site or cross a tile.
       const sister = id ^ 0x537a7bd9;
-      if (roots.length < MAX_BLADES/6 && random(sister+7)<.61) {
+      if (roots.length < quota && random(sister+7)<.61) {
         const angle = random(sister+8)*Math.PI*2, reach = .057+.069*random(sister+9);
         const a = reach*Math.cos(angle), b = reach*Math.sin(angle);
         const sx=x+a, sz=z+b, su=u+c*a-s*b, sv=v+s*a+c*b;
@@ -349,6 +404,10 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
       }
       break;
     }
+  }
+  for (const runner of runners) {
+    if (roots.length === quota) break;
+    roots.push(runner);
   }
   return roots;
 }

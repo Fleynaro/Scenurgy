@@ -574,6 +574,19 @@ of packet metadata by the resident CPU estimator, not another mesh.
 The same nine-cell foreground quota is shared with the nearby gardens.
 No global scattering over terrain is enabled.
 
+Inside these permits, **Standard, HD and Ultra** share a second growth
+scale in [the foreground planner](blade-plan.ts). Broad, world-aligned
+swathes vary cut height independently of cover. A primary tuft can spread
+one younger runner 7.5–19.2 cm sideways into spare tile capacity, with
+a separate patch field governing density and feathering the outer rim.
+It never crosses a tile, creates a new draw, takes another primary's
+place or widens the permit. Each runner independently rechecks the
+supporting triangle, grade and full root fan. Short and tall stands can
+coexist; changing the season, plant cover or detail still controls
+whether the owner grants a permit at all. The camera quota is unchanged,
+not the actual cost: more live tufts on a formerly sparse tile submit
+more triangles and instance data within the same ceiling.
+
 [Native soil](blade-soil.ts) indexes the original 4 m ground faces only
 when an authorised patch reaches the camera. A missing or
 excessively steep floor cannot support shoots. The complete root fan lies

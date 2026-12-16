@@ -3,6 +3,7 @@ import { packetBytes, readPacket } from "../../../apps/client/generation/packet"
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { bladeRoots, bladeGeometry, groundOwners, MAX_BLADES, TILE } from "../../../apps/client/generation/blade-plan";
 import { expect, it } from "vitest";
+import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
 const loop = (a: number, b: number, c: number, d: number) =>
   [{ x: a, z: b }, { x: c, z: b }, { x: c, z: d }, { x: a, z: d }];
 
@@ -41,6 +42,7 @@ for (const compact of [false, true]) it("grounds every shoot on native urban fri
     const instances=result.instances;
     const sites=groundOwners(instances);
     const spots=sites.filter(s=>s.field);
+    const permits=new Map(sites.map(s=>[s.owner.id,s]));
     if(lod===2){
       expect(spots.length).toBe(0);
       continue;
@@ -55,7 +57,9 @@ for (const compact of [false, true]) it("grounds every shoot on native urban fri
     expect(bytes).toBeLessThan(LIMITS.pageBytes);
     expect(bytes-prior).toBe(spots.length*20);
     const grid=new SurfaceGrid(pageBounds(page));
-    for (const occ of instances)if(occ.classId==="terrain")
+    // Include walkways and road lanes too: soil under a driveway is not
+    // permission to grow a blade through its visible top.
+    for (const occ of instances)
       for(const mesh of occ.meshes) Array.from(grid.add(occ,mesh));
     let max=0,count=0,feet=0,residual=0,nonflat=0;
     const visits=new Set<string>();
@@ -69,11 +73,20 @@ for (const compact of [false, true]) it("grounds every shoot on native urban fri
       expect(roots.length*6).toBeLessThanOrEqual(MAX_BLADES);
       const g=bladeGeometry(roots,tx,tz);
       for(const [j,r] of roots.entries()){
-        if(r.gx===undefined || r.gz===undefined)continue;
-        const anchor=spots.find(a=>a.owner.id===r.owner);
-        if(!anchor || anchor.owner.params?.brush || Math.hypot(anchor.owner.at.x-r.x,anchor.owner.at.z-r.z)>1.87)
+        // Graded patios have gx/gz too. Classify by actual authorisation,
+        // never by a rendering attribute. An unknown owner is still fatal.
+        const anchor=permits.get(r.owner);
+        if(!anchor) throw Error("Unclaimed root");
+        if(!anchor.field){
+          if(anchor.owner.classId!=="public-paving" ||
+              !anchor.beds.length || grid.sample(r.x,r.z)?.kind!=="walk")
+            throw Error("Unknown or unsupported neighbouring bed");
+          continue;
+        }
+        if(r.gx===undefined || r.gz===undefined || anchor.owner.params?.brush ||
+            Math.hypot(anchor.owner.at.x-r.x,anchor.owner.at.z-r.z)>1.87)
           throw Error("No permission for grass");
-        signature.push(r.owner+":"+r.seed);
+        signature.push([r.owner,r.seed,r.x,r.z,r.height].join(":"));
         count++;
         const slope=Math.hypot(r.gx,r.gz);
         max=Math.max(slope,max);
@@ -82,12 +95,14 @@ for (const compact of [false, true]) it("grounds every shoot on native urban fri
           shot={x:r.x,z:r.z,y:r.y,count:roots.length,grade:slope};
         const t=16*j;
         for(let k=0;k<g.positions.length;k+=3){
-          if(g.positions[k+1]!==0)continue;
-          const a=Number(g.positions[k]),c=Number(g.positions[k+2]);
-          const channel=(v:number)=>a*Number(g.transforms[t+v])+c*Number(g.transforms[t+8+v])+Number(g.transforms[t+12+v]);
+          const a=Number(g.positions[k]),b=Number(g.positions[k+1]),c=Number(g.positions[k+2]);
+          const channel=(v:number)=>a*Number(g.transforms[t+v])+b*Number(g.transforms[t+4+v])
+            +c*Number(g.transforms[t+8+v])+Number(g.transforms[t+12+v]);
           const x=tx*TILE+channel(0),z=tz*TILE+channel(2);
           const at=grid.sample(x,z);
-          if(!at)throw Error("No actual support");
+          if(at?.kind!=="terrain" || Math.hypot(anchor.owner.at.x-x,anchor.owner.at.z-z)>2.04)
+            throw Error("Leaf outside permitted terrain");
+          if(b!==0)continue;
           residual=Math.max(residual,Math.abs(at.y-channel(1)-.002));
           feet++;
         }
@@ -162,3 +177,59 @@ it("grows airy non-planar shoots inside the signed verge allowance", async () =>
     expect(width).toBeLessThan(0.75);
   }
 }, 16000);
+
+// A single jittered root per 1/6 m cell cannot satisfy this check, even
+// by multiplying the size of the cards. Work on the actual garden-fringe
+// packet, not on synthesized turf or a count of all scheduled instances.
+it("fills spare room with uneven, grounded runners on both signed river banks", async () => {
+  const town = russiaWorldExamples.find(e => e.map.seed === 23041 && !e.map.context?.winter)?.map;
+  if (!town) throw Error("Missing River town");
+  const world = openVectorGeneration(town);
+  for (const axis of [-2, 1]) {
+    const page = { x: axis, z: axis };
+    const result = await world.page({page, lod: 1});
+    expect(result.issues).toEqual([]);
+    const items = result.instances, sites = groundOwners(items);
+    const plants = new Map(sites.filter(s => s.field).map(s => [s.owner.id,s]));
+    const cells = new Set<string>(), roots = new Set<string>();
+    const areas = new Map<string, number>();
+    const grid = new SurfaceGrid(pageBounds(page));
+    for (const item of items) for (const mesh of item.meshes) Array.from(grid.add(item, mesh));
+    const reverse = [...items].reverse(), reversed = groundOwners(reverse);
+    let short = 0, tall = 0;
+    const {min,max} = pageBounds(page);
+    for (let tx=min.x/TILE; tx<max.x/TILE; tx++) for (let tz=min.z/TILE; tz<max.z/TILE; tz++) {
+      const row = bladeRoots(sites,items,town.seed,tx,tz);
+      if (row.length*6 > MAX_BLADES) throw Error("Tile over budget");
+      if (!row.length) continue;
+      expect(row).toEqual(bladeRoots(reversed,reverse,town.seed,tx,tz));
+      for (const r of row) {
+        const site = plants.get(r.owner);
+        if (!site) continue; // An adjoining private garden has its own test.
+        const {x,z,height} = r;
+        if (Math.floor(x/TILE)!==tx || Math.floor(z/TILE)!==tz ||
+            Math.hypot(x-site.owner.at.x,z-site.owner.at.z)>1.87 || site.owner.params?.brush)
+          throw Error("Inherited an unrelated grass lease");
+        const soil = grid.sample(x,z);
+        if (soil?.kind !== "terrain" || Math.abs(soil.y-r.y)>.00001)
+          throw Error("Missing native support");
+        const address = x+":"+z;
+        if (roots.has(address)) throw Error("Repeated root");
+        roots.add(address);
+        cells.add(Math.floor(x*6)+":"+Math.floor(z*6));
+        const area = Math.floor(x)+":"+Math.floor(z);
+        areas.set(area,(areas.get(area) ?? 0)+1);
+        if (height<.085) short++;
+        if (height>.265) tall++;
+      }
+    }
+    const bins = [...areas.values()];
+    // Several stems must share subcells, while both sparse square metres
+    // and stands denser than the 36-cell primary lattice stay visible.
+    expect(roots.size-cells.size).toBeGreaterThan(roots.size*.04);
+    expect(bins.filter(n=>n>36).length).toBeGreaterThan(3);
+    expect(bins.filter(n=>n<=6).length).toBeGreaterThan(20);
+    expect(short).toBeGreaterThan(roots.size*.02);
+    expect(tall).toBeGreaterThan(roots.size*.005);
+  }
+}, 24000);
