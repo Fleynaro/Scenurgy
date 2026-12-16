@@ -3,9 +3,9 @@ import type { CourtGate } from "./court-access";
 import { publicWay } from "./sidewalk";
 import { depotAsset } from "./depot";
 import type { Instance, Issue, PageInput, Parts, Surface } from "../contracts";
-import { inBounds, owner } from "../core";
+import { boundsOf, inBounds, owner } from "../core";
 import { expand, touches } from "../core/spatial";
-import { hits } from "./metric";
+import { hits, offset } from "./metric";
 import type { SurveyInput } from "./district";
 import { streetGrade } from "./street-lift";
 import { streets } from "./network";
@@ -131,6 +131,18 @@ export async function buildUrban(
     if (overhead)
       instances.push(...(await realizeUtilities(input, piece, overhead)));
     const { providerId, meshes, params, contact } = result.asset;
+    // A neighbouring viewer pays only for hubs whose *whole native*
+    // clearance might reach its window. Do not guess an angle-dependent
+    // cut radius from the centre or cull independent signals/wires with
+    // their road. Grading changes Y only. Keep a millimetre of overlap,
+    // and never prune the ordinary owner (unwindowed) payload.
+    if (input.crop && classId === "junction" && context.region === "russia" &&
+        (context.era === undefined || context.era === "modern")) {
+      const { min, max } = result.asset;
+      const corners = [min.x, max.x].flatMap(x =>
+        [min.z, max.z].map(z => offset(at, yaw, x, z)));
+      if (!touches(input.crop, expand(boundsOf(corners), 0.001))) continue;
+    }
     const fit = grade?.fit(piece, meshes);
     instances.push({
       id,
