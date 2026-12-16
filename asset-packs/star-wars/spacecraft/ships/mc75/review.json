@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-reference.png",
+      "quality": "hd",
+      "camera": [-2079, 81, 1595, 0, -144, 84, 0.308],
+      "values": {}
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 2,
+      "file": "mc75-lateral.png",
+      "quality": "hd",
+      "camera": [-2870, -398, 1450, 0, -132, 130, 0.26],
+      "values": {}
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-underside.png",
+      "quality": "hd",
+      "camera": [-1090, -955, 935, 0, -92, 30, 0.67],
+      "values": {}
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-starboard-context.png",
+      "quality": "hd",
+      "camera": [2200, 40, 0, 0, -132, 0, 0.39],
+      "values": {}
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-port-context.png",
+      "quality": "hd",
+      "camera": [-815, -106, 324, -218, -48, 8, 0.372],
+      "values": {}
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-small-bay-on.png",
+      "quality": "hd",
+      "camera": [-396, -68, 40, -237, -55, -25, 0.395]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 1,
+      "file": "mc75-small-bay-off.png",
+      "quality": "hd",
+      "camera": [-396, -68, 40, -237, -55, -25, 0.395]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-reference-mid.png",
+      "quality": "hd",
+      "camera": [-2079, 81, 1595, 0, -144, 84, 0.308],
+      "values": {
+        "lod": "mid"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc75",
+      "preset": 0,
+      "file": "mc75-reference-far.png",
+      "quality": "hd",
+      "camera": [-2079, 81, 1595, 0, -144, 84, 0.308],
+      "values": {
+        "lod": "far"
+      }
+    }
+  ]
+}
