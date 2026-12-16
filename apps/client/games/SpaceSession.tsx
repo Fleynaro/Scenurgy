@@ -205,7 +205,8 @@ export function SpaceSession({
       type="button"
       disabled={disabled}
       onClick={action}
-      aria-keyshortcuts={title === "Camera" ? "V C" : undefined}
+      title={title === "Camera" ? "Change view (V or C)" : title === "Pause" ? "Pause and show controls (Esc)" : title}
+      aria-keyshortcuts={title === "Camera" ? "V C" : title === "Pause" ? "Escape" : undefined}
     >
       {glyph}
       {title}
@@ -312,7 +313,11 @@ export function SpaceSession({
           )}
         </>
       )}
-      <p id="space-hints">{hints.join(" · ")}</p>
+      {/* The full manual belongs in setup and pause, never over the canopy.
+          Keep the referenced description for assistive technology in flight. */}
+      <p id="space-hints" hidden={!!handle}>
+        {hints.join(" · ")}
+      </p>
     </main>
   );
 }

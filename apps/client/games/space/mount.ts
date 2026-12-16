@@ -72,6 +72,13 @@ export function* mountHull(
   // with different integrity or separate engine buses.
   const factories = new Map<string, ReturnType<typeof surfaces>>();
   const paint = new Map<PBRMaterial, typeof scene.ambientColor>();
+  // Only the occupied hull has a first-person view. Compare the eye to
+  // local bounds before pivot correction. A seat-to-eye height is a
+  // vehicle-relative clearance, not a model name or an absolute radius.
+  const station = i === 0 && crew ? ship.pilot : undefined;
+  const eye = station && Vector3.FromArray(station.eye);
+  const reach = station ? station.eye[1] - station.seat[1] : 0;
+  const panes = new Map<PBRMaterial, number>();
   // A terminal presentation cue moves existing indexed draws; no CSG,
   // vertex edits, extra draw calls or permanent collision debris.
   const groups: {
@@ -128,11 +135,25 @@ export function* mountHull(
         if (circuit) bank.attach(circuit, source, material);
         else if (material.alpha === 1 && !material.unlit && !paint.has(material))
           paint.set(material, material.albedoColor.clone());
+        else if (
+          eye &&
+          material.alpha > 0 &&
+          material.alpha < 1 &&
+          !material.unlit &&
+          !source.emission &&
+          !source.surfaceMap?.alpha &&
+          !source.opticalBeam &&
+          !source.scatteringShell
+        ) {
+          const box = mesh.getBoundingInfo().boundingBox;
+          const nearest = Vector3.Clamp(eye, box.minimum, box.maximum);
+          if (Vector3.DistanceSquared(eye, nearest) <= reach * reach)
+            panes.set(material, material.alpha);
+        }
       }
       yield source.positions.byteLength + source.indices.byteLength;
     }
-    const pilot =
-      i === 0 && ship.pilot && crew ? mountPilot(scene, hull, ship.pilot, crew) : undefined;
+    const pilot = station && crew ? mountPilot(scene, hull, station, crew, panes) : undefined;
     const engines = ship.engines;
     let previousPower = -1,
       previousHealth = 1;

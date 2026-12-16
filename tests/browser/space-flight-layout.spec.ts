@@ -51,6 +51,8 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
     }),
   ]);
   await expect(canvas).toHaveAttribute("data-seat", "true");
+  await expect(page.locator("#space-hints")).toBeHidden();
+  await expect(canvas).toHaveAccessibleDescription(/V \/ C · Change view/u);
   await expect(canvas).toHaveAttribute("data-bodies", "19");
   await expect(canvas).toHaveAttribute("data-engine-craft", "19");
   const first = await state();
@@ -138,6 +140,10 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
   await page.keyboard.press("Escape");
   await expect(scheme).toHaveValue("squadrons",budget);
   const paused = await state();
+  const controls = page.locator(".space-controls-notes");
+  await controls.locator("summary").click();
+  await expect(controls.locator("li").filter({ hasText: "V / C · Change view" })).toBeVisible();
+  await controls.locator("summary").click();
   await scheme.selectOption("legacy");
   await expect(scheme).toHaveValue("legacy");
   expect(await state()).toEqual(paused);

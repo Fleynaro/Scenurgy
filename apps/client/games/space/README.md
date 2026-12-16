@@ -27,7 +27,10 @@ yaw and allow attitude changes at zero speed. Releasing thrust holds speed;
 braking wins over acceleration and never reverses. The **V** camera key
 (**C** still works) cycles Chase → Cockpit → Nose. Cockpit is the actual
 eye of the seat with the avatar hidden. Droids without seats go directly
-to Nose. Use **Home** to recenter.
+to Nose. Use **Home** to recenter. Press **Esc** → **Flight controls** to
+read the full bindings without covering the live instrument panel.
+Cockpit mode lightens translucent glazing at the pilot station only on
+your own ship. Changing view restores the original material opacity.
 
 The [Squadrons settings](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/controller-settings)
 treat throttle separately from pitch, yaw and roll and identify the middle
