@@ -55,6 +55,20 @@ function footprint(slab: Instance) {
   return area;
 }
 
+/** These two original auto lots had five outward doors next to traffic.
+ * The same resolved address must remain usable instead of clearing a
+ * hole or restoring a street-facing row as an unsigned fallback. */
+function expectBackfill(rows: readonly Instance[], id: string) {
+  expect(rows.some(i => i.id === id && i.classId === "garage-row"), id).toBe(false);
+  const garden = rows.filter(i => i.id.startsWith(id + ":garden:"));
+  expect(garden.some(i => i.classId === "public-paving"), id).toBe(true);
+  expect(garden.some(i => i.classId === "bench"), id).toBe(true);
+  expect(garden.some(i => i.classId === "shrub" || i.classId === "tree"), id).toBe(true);
+}
+
+const formerlyOutwardConcrete = '["streets","~auto:0:0:region","parcel",-2,2,"s",1]';
+const formerlyOutwardBrick = '["streets","~auto:0:0:region","parcel",1,1,"w",0]';
+
 for (const site of sites) it("connects opposed banks to a level crossing in town " + site.seed, async () => {
   const world = town(site.seed);
   let plan = "";
@@ -177,22 +191,14 @@ for (const site of sites) it("connects opposed banks to a level crossing in town
     expect(numbers.size).toBe(site.doors);
     expect(entries).toBe(site.doors);
     console.log("GarageCourt", site.seed, lod, { area, entries, aisle, remaining, bytes });
-    if (site.seed === 101) {
-      const ordinary = rows.find(i => i.classId === "garage-row" && !i.id.startsWith(root));
-      expect(ordinary?.params?.bays).toBe(5);
-      expect(ordinary?.params?.shell).toBe("concrete");
-      expect(rows.find(i => i.id === ordinary?.id + ":paving")?.params?.width).toBeCloseTo(28.047, 2);
-    }
+    if (site.seed === 101) expectBackfill(rows, formerlyOutwardConcrete);
   }
 }, 25_000);
 
-it("retains single private garages and odd masonry stock in the other blocks", async () => {
+it("backfills the second outward row and retains genuine cottage garages", async () => {
   const main = await load(town(101), { x: 1, z: 0 }, 1);
-  const row = main.rows.find(i => i.classId === "garage-row");
-  expect(row?.params?.shell).toBe("brick");
-  expect(row?.params?.bays).toBe(5);
-  // The compact street apron replaces the old full pad. Keep its measured
-  // owner packet ceiling while allowing less asphalt or different cheek knots.
+  expectBackfill(main.rows, formerlyOutwardBrick);
+  // Do not waive the existing measured owner packet ceiling.
   expect(main.bytes).toBeLessThan(8_600_000);
   const session = town(138);
   let garages = 0;

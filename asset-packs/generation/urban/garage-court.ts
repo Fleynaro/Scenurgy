@@ -1,8 +1,9 @@
 import type { Context, PageInput, Surface, XZ } from "../contracts";
-import { owner } from "../core";
+import { dice, owner } from "../core";
 import { decodeGarage, garagePlan } from "@scenurgy/russia-pack/urban/parameters";
 import { servicedBy } from "./court-access";
 import type { Parcel } from "./frontage";
+import { berryBush, orchardTree } from "./grove";
 import { corners, offset, relative } from "./metric";
 import type { streets } from "./network";
 import type { Slot } from "./pockets";
@@ -102,6 +103,77 @@ export function garageCourt(lot: Parcel, input: PageInput, yard: Slot[], survey:
     layout: "garage-court", padWidth, padDepth, aisle,
   } }] });
   return rows;
+}
+
+/** Automatic frontage candidates may only become a signed inward-facing
+ * cooperative. Short banks that still face the public street do not acquire
+ * the plot by falling back to the old broad paved rectangle. The regular
+ * programme can retain the site, and an authored garage remains independent. */
+export function opposedGarageCourt(lot: Parcel, input: PageInput, yard: Slot[], survey: GarageSurvey) {
+  const bays = yard[0]?.options[0]?.params?.bays;
+  if (bays !== 6 && bays !== 8) return;
+  return garageCourt(lot, input, yard, survey);
+}
+
+/** Reuse a previously verified dry frontage, not just a nominal rectangle.
+ * A five-door row here presented directly to the public road. Keep only the
+ * public walk and a person's branch to a bench, never its former vehicle cut.
+ * More central blocks get a short planted recess; quieter blocks can afford
+ * a deeper shade seat. In both, untouched soil occupies most of the plot. */
+export function formerGarageGarden(lot: Parcel, input: PageInput, yard: Slot[], survey: GarageSurvey): Slot[] | undefined {
+  const count = yard[0]?.options[0]?.params?.bays;
+  const step = yard[0]?.step;
+  if (step !== 0.23 || typeof count !== "number" || count < 3 || count > 5 ||
+      lot.context.density === 0 || lot.exposed || lot.court ||
+      lot.depth < 21 || lot.width < 17 || lot.density < 0.57 ||
+      (lot.context.industry ?? 0) >= 0.42 ||
+      !garageCourt(lot, input, yard, survey)?.[1]?.gate) return;
+  const { id, at, yaw, depth, width, context } = lot;
+  const roll = (tag: string) => dice(input.map.seed, id + ":retired-row:" + tag);
+  const side = roll("hand") < 0.5 ? -1 : 1;
+  const deep = lot.centerScore < 0.397 + 0.014 * roll("reach");
+  const warm = (context.warmth ?? 0.5) >= 0.55;
+  const half = depth / 2;
+  const apron = lot.verge + lot.kerbReach;
+  const reach = deep ? Math.min(depth - 6, 17 + 1.4 * roll("length")) : 7.9 + 1.1 * roll("length");
+  const entranceX = (deep ? -2.05 : 1.48) * side;
+  const branchWidth = 2.15;
+  const turnout = deep ? 4.25 : 3.75;
+  const turnoutDepth = 3.15;
+  const stop = half - reach, restX = entranceX + side * (turnout - branchWidth) / 2;
+  const slots: Slot[] = [];
+  function place(tag: string, x: number, z: number, w: number, d: number, options: Slot["options"], rise = 0) {
+    slots.push({ id: id + ":garden:" + tag, at: offset(at, yaw, x, z),
+      width: w, depth: d, options, step: rise, streetside: "square" });
+  }
+  function paving(tag: string, x: number, z: number, w: number, d: number) {
+    place(tag, x, z, w, d, [{ classId: "public-paving", params: { width: w, depth: d, rise: step, side: 1, skew: 0 } }]);
+  }
+  paving("walk", 0, half + apron / 2, lot.pavingWidth, apron);
+  paving("branch", entranceX, half - reach / 2, branchWidth, reach);
+  paving("landing", restX, stop - turnoutDepth / 2, turnout, turnoutDepth);
+  // Leave the entire near side of the landing free for approaching and
+  // passing a seated person. The wider shoulder is all native soil.
+  place("seat", restX + side * 0.35, stop - 2.34, 2.55, 1.13,
+    [{ classId: "bench", params: { shell: "wood", places: 3, armEnds: true, gap: 0 } }], step);
+  if (deep) {
+    const treeX = restX + side * 4.35;
+    place("canopy", treeX, stop - 0.8, 4.5, 4.5,
+      [orchardTree(warm, 1.6), berryBush(warm)]);
+  } else {
+    place("street-bed", entranceX - side * 3.43, half - 3.8, 2.3, 2.25, [berryBush(warm)]);
+  }
+  place("deep-bed", Math.min(width / 2 - 1.7, 6.6) * -side, -half + 3.8,
+    2.3, 2.25, [berryBush(warm)]);
+  // The old kerb survey certified the boundary; certify these smaller
+  // actual slots also, including their soil and step seams. Refuse a pocket
+  // if a newly authored mask, water pocket or terrace now crosses it.
+  return slots.every(s => [s.at, ...corners(s.at, yaw, s.width, s.depth)].every(p =>
+    modern(input.contextAt(p)) && Math.abs(survey.surface.groundAt(p) - 5) < 0.0001 &&
+    !(survey.surface.urbanReliefAt?.(p) ?? 0) &&
+    Math.abs(survey.surface.urbanLiftAt?.(p) ?? 0) < 0.0001 &&
+    survey.surface.waterAt(p) === undefined,
+  )) ? slots : undefined;
 }
 
 /** @param lot - The signed lot of an existing flat, low-cost row.

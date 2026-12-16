@@ -15,7 +15,7 @@ import {
 import { courtPlanting } from "./court-planting";
 import { fuelBeds } from "./fuel-yard";
 import { fuelAccess, type FuelSurvey } from "./fuel-access";
-import { garageCourt } from "./garage-court";
+import { formerGarageGarden, opposedGarageCourt } from "./garage-court";
 import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
@@ -204,9 +204,22 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey): Slot[] {
   const primary = options[0]?.classId ?? "house";
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
   if (site) return survey?.lots ? fuelAccess(lot, input, site, survey) ?? site : site;
-  if (!landmark && !park && local) {
-    const yard = garageYard(lot, input.map.seed, step);
-    if (yard) return survey ? garageCourt(lot, input, yard, survey) ?? yard : yard;
+  if (!landmark && !park && local && survey) {
+    const candidate = garageYard(lot, input.map.seed, step);
+    const court = candidate && opposedGarageCourt(lot, input, candidate, survey);
+    if (court) return court;
+    if (candidate && options[0]?.classId === "apartment") {
+      // Reserve a feasible house's existing side wing before offering a
+      // passive pocket. Merely being next to a route is not a signed access.
+      const existingDrive = lot.driveFront && options[0] === local &&
+        courtyardAccess(lot, local, stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context), input, step);
+      if (!existingDrive) {
+        const garden = formerGarageGarden(lot, input, candidate, survey);
+        if (garden) return garden;
+      }
+    }
+    // A proposal without a signed flat, local site falls through to the
+    // ordinary programme; it never brings a public-facing row with it.
   }
   if (!park && primary === "house" && step) {
     const home = homestead(lot, input.map.seed, step, local, input.contextAt);
