@@ -1,5 +1,11 @@
 import type { Truck, V } from "@scenurgy/vehicles-pack/trucks/coachbuilder";
-import { type Plan, sides } from "./plan";
+import {
+  type Plan,
+  sides,
+  sweptWingEndStation,
+  sweptWingCloseoutOffset,
+  sweptWingCloseoutDepth,
+} from "./plan";
 import { press, turns } from "./press";
 
 /** The short rolled nose blends into the broad, raised cowl. */
@@ -123,7 +129,7 @@ export function sweptWing(t: Truck, a: Plan, s: number, name: string) {
   const outer = p.width / 2,
     span = p.radius + 0.084;
   const sections = [
-    [1.02, 0.277, -0.123],
+    [sweptWingEndStation, 0.277, -0.123],
     [0.77, 0.277, -0.087],
     [0.51, 0.278, 0.17],
     [0.37, 0.279, 0.215],
@@ -191,8 +197,8 @@ export function sweptWing(t: Truck, a: Plan, s: number, name: string) {
     press(
       m,
       "cab",
-      [s * (outer - 0.5 * w), deck + 0.088, zAt(1.02) + 0.026],
-      [w, 0.364, 0.123],
+      [s * (outer - 0.5 * w), deck + 0.088, zAt(sweptWingEndStation) + sweptWingCloseoutOffset],
+      [w, 0.364, sweptWingCloseoutDepth],
       0.062,
       2,
       0.033,

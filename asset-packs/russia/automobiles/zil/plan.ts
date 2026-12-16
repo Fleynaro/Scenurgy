@@ -3,6 +3,15 @@ import { layout, type Unit } from "@scenurgy/vehicles-pack/trucks/layout";
 import type { V } from "@scenurgy/vehicles-pack/trucks/coachbuilder";
 import type { ZilParameters } from "./parameters";
 
+/** Front close-out stamping of the swept wing; shared by tooling and lamp mount.
+ * Radius-dependent longitudinal placement preserves the original wheelhouse. */
+export const sweptWingEndStation = 1.02;
+export const sweptWingCloseoutOffset = 0.026;
+export const sweptWingCloseoutDepth = 0.123;
+export function sweptWingLampPlane(front: number, span: number) {
+  return -front + span * sweptWingEndStation + sweptWingCloseoutOffset + sweptWingCloseoutDepth / 2;
+}
+
 /** +Z points forwards. The master datum is the front bumper projected onto
  * the road. Match the truck's two-pass geometry writer, then share exactly
  * one centre correction with the steering, suspension and damage mounts.

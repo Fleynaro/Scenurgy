@@ -227,3 +227,120 @@ it("calibrates 131 wheels and cab to the detached-chassis survey", async () => {
     expect(height).toBeCloseTo(2.465, 2);
   }
 });
+
+/** Trace through the actual front triangle stream, not attachment positions.
+ * Compare the disk with the complete front envelope and record the occluder. */
+it("exposes the ZIL-131 lamp glass through the wing and guard at every LOD", async () => {
+  const points = [
+    [0, 0],
+    [-0.45, 0],
+    [0.45, 0],
+    [0, -0.45],
+    [0, 0.45],
+    [-0.5, 0.48],
+    [0.5, 0.48],
+    [-0.5, -0.5],
+    [0.5, -0.5],
+  ];
+  for (const lod of ["near", "mid", "far"])
+    for (const guards of [false, true]) {
+      const model = await build(
+        checkedGalleryValues(card, {
+          ...card.presets[1]?.values,
+          lod,
+          guards,
+          powered: false,
+        }),
+        { geometryQuality: "standard" },
+      );
+      type Pt = readonly [number, number, number];
+      type Face = { a: Pt; b: Pt; c: Pt; part: string };
+      const faces: Face[] = [];
+      for (const m of model.meshes) {
+        const pt = (index: number): Pt => {
+          const at = index * 3;
+          return [m.positions[at] ?? NaN, m.positions[at + 1] ?? NaN, m.positions[at + 2] ?? NaN];
+        };
+        for (const s of m.surfaces ?? [
+          { part: m.part, firstIndex: 0, indexCount: m.indices.length },
+        ]) {
+          if (!s.part.startsWith("truck.cab")) continue;
+          for (let i = s.firstIndex; i < s.firstIndex + s.indexCount; i += 3)
+            faces.push({
+              part: s.part,
+              a: pt(m.indices[i] ?? -1),
+              b: pt(m.indices[i + 1] ?? -1),
+              c: pt(m.indices[i + 2] ?? -1),
+            });
+        }
+      }
+      for (const side of ["left", "right"]) {
+        const lens = "truck.cab." + side + ".lamp.lens";
+        const disk = faces.filter((f) => f.part === lens).flatMap((f) => [f.a, f.b, f.c]);
+        expect(disk.length).toBeGreaterThan(0);
+        const xlo = Math.min(...disk.map((p) => p[0])),
+          xhi = Math.max(...disk.map((p) => p[0]));
+        const ylo = Math.min(...disk.map((p) => p[1])),
+          yhi = Math.max(...disk.map((p) => p[1]));
+        const winners = points.map(([u = 0, v = 0]) => {
+          const x = (xhi + xlo + u * (xhi - xlo)) * 0.5;
+          const y = (yhi + ylo + v * (yhi - ylo)) * 0.5;
+          let last = -Infinity,
+            winner = "";
+          for (const { a, b, c, part } of faces) {
+            const ux = b[0] - a[0],
+              uy = b[1] - a[1],
+              vx = c[0] - a[0],
+              vy = c[1] - a[1];
+            const qx = x - a[0],
+              qy = y - a[1],
+              d = ux * vy - uy * vx;
+            if (Math.abs(d) < 1e-10) continue;
+            const j = (qx * vy - qy * vx) / d,
+              k = (ux * qy - uy * qx) / d;
+            if (j < -1e-6 || k < -1e-6 || j + k > 1 + 1e-6) continue;
+            const z = a[2] + j * (b[2] - a[2]) + k * (c[2] - a[2]);
+            if (z > last) {
+              last = z;
+              winner = part;
+            }
+          }
+          return winner;
+        });
+        console.info(
+          "ZIL headlamp rays",
+          lod,
+          guards,
+          side,
+          winners.map((x) => x.replace("truck.cab.", "")),
+        );
+        expect(winners.filter((p) => p === lens).length).toBeGreaterThanOrEqual(guards ? 4 : 8);
+        expect(winners.filter((p) => p !== lens).every((p) => guards && p.endsWith(".cage"))).toBe(
+          true,
+        );
+      }
+    }
+});
+
+it("keeps headlamps physically present when unpowered and uses the existing power control", async () => {
+  const buildStock = (powered: boolean) =>
+    build(checkedGalleryValues(card, { ...card.presets[1]?.values, lod: "near", powered }), {
+      geometryQuality: "standard",
+    });
+  const [off, on] = [await buildStock(false), await buildStock(true)];
+  const lamps = (m: Awaited<ReturnType<typeof build>>) =>
+    m.meshes.filter(
+      (x) =>
+        x.part.endsWith(".lamp.lens") || x.surfaces?.some((s) => s.part.endsWith(".lamp.lens")),
+    );
+  const cold = lamps(off),
+    lit = lamps(on);
+  expect(cold.length).toBeGreaterThan(0);
+  expect(lit.length).toBe(cold.length);
+  cold.forEach((mesh, i) => {
+    expect(mesh.emission ?? 0).toBe(0);
+    expect(lit[i]?.emission ?? 0).toBeGreaterThan(0);
+    expect(mesh.positions).toEqual(lit[i]?.positions);
+    expect(mesh.indices).toEqual(lit[i]?.indices);
+  });
+});

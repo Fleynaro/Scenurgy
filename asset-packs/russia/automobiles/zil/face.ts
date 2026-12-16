@@ -1,6 +1,6 @@
 import type { Paint, Truck, V } from "@scenurgy/vehicles-pack/trucks/coachbuilder";
 import { press, turns } from "./press";
-import { sides, type Plan } from "./plan";
+import { sides, sweptWingLampPlane, type Plan } from "./plan";
 
 /** @param t - Chassis and cab assembly. @param a - Resolved stamped mask.
  * Full-width masks carry lamps outside the central airflow opening. Other
@@ -220,11 +220,13 @@ export function face(t: Truck, a: Plan, seed: number) {
         : wing && p.wings === "separate"
           ? deck + 0.03
           : deck - 0.084 + (wing ? -0.016 : p.grille === "early" ? 0.217 : 0);
+    // Cover plates the stock leading edge. Seat the pod lip on its outer
+    // surface, not on the fender sweep station: the housing still extends in.
     const z = bumper
       ? 0.008
       : wing
         ? a.swept
-          ? -a.front + (p.radius + 0.084) * 1.02 + 0.02
+          ? sweptWingLampPlane(a.front, p.radius + 0.084) + 0.003
           : p.wings === "separate"
             ? -a.front + p.radius + 0.045
             : -0.189
@@ -294,6 +296,8 @@ export function face(t: Truck, a: Plan, seed: number) {
                 throw Error("Missing bar station");
               m.rod("gear", previous, current, 0.009, 6);
             }
+            // Mount the standoff to the stamping, outside the glass disk.
+            for (const X of [A, B]) m.rod("gear", [X, lo, z - 0.02], [X, lo, z + 0.079], 0.009, 6);
             for (const H of [y + 0.025, y - 0.067])
               m.rod(
                 "gear",
