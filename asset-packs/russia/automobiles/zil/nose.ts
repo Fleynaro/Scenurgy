@@ -1,6 +1,7 @@
 import { type Truck, type V } from "@scenurgy/vehicles-pack/trucks/coachbuilder";
 import { sides, type Plan } from "./plan";
 import { press, turns } from "./press";
+import { slopingBonnet, sweptWing } from "./sloping";
 
 /** Build a tapered, rounded bonnet on straight longitudinal dies. Two sides
  * of the same blank meet the cowl and mask; the top radius is tangential at
@@ -169,83 +170,85 @@ function wings(t: Truck, a: Plan) {
     outer = p.width / 2 + 0.014;
   for (const { s, name } of sides) {
     const root = "cab." + name + ".wing";
-    t.add(root, "Fender", [s * outer, deck, -front], ["cab"], (m) => {
-      const n = turns(m) / 2;
-      const inner = (z: number) =>
-        s * (mask + (cap - mask) * Math.min(1, (-z - 0.216) / (-a.cowl - 0.216)) - 0.014);
-      const cheek = (q: number) => {
-        const z = -front + R * Math.cos(q),
-          low = r + R * Math.sin(q);
-        const y = flat
-          ? deck + 0.07
-          : old
-            ? low + 0.071
-            : Math.max(low + 0.14, deck + 0.054 + 0.143 * Math.cos(q));
-        return { z, y, low };
-      };
-      const profile = (q: number): V[] => {
-        const { z, y, low } = cheek(q);
-        return [
-          [inner(z), y + (flat || old ? 0 : 0.073), z],
-          [s * (outer - 0.052), y, z],
-          [s * (outer - 0.012), y - 0.012, z],
-          [s * outer, y - 0.04, z],
-          [s * outer, low, z],
-          [s * (outer - 0.028), low, z],
-          [s * (outer - 0.028), y - 0.048, z],
-          [inner(z), y - 0.048, z],
-        ];
-      };
-      let previous = profile(0);
-      for (let i = 1; i <= n; i++) {
-        const angle = ((i - 0.5) * Math.PI) / n;
-        const current = profile((i * Math.PI) / n);
-        for (let j = 0; j < 7; j++) {
-          const v = previous[j],
-            w = previous[j + 1],
-            x = current[j + 1],
-            y = current[j];
-          if (!v || !w || !x || !y) throw Error("Broken wing section");
-          const factor = j === 0 ? 0 : j === 1 ? 0.36 : j === 2 ? 0.85 : 1;
-          const hint: V =
-            j >= 4
-              ? j === 5
-                ? [-s, 0, 0]
-                : [0, -Math.sin(angle), -Math.cos(angle)]
-              : [s * factor, 1 - factor, old ? Math.cos(angle) * (1 - factor) : 0];
-          m.face("cab", hint, v, w, x, y);
+    if (a.swept) sweptWing(t, a, s, name);
+    else
+      t.add(root, "Fender", [s * outer, deck, -front], ["cab"], (m) => {
+        const n = turns(m) / 2;
+        const inner = (z: number) =>
+          s * (mask + (cap - mask) * Math.min(1, (-z - 0.216) / (-a.cowl - 0.216)) - 0.014);
+        const cheek = (q: number) => {
+          const z = -front + R * Math.cos(q),
+            low = r + R * Math.sin(q);
+          const y = flat
+            ? deck + 0.07
+            : old
+              ? low + 0.071
+              : Math.max(low + 0.14, deck + 0.054 + 0.143 * Math.cos(q));
+          return { z, y, low };
+        };
+        const profile = (q: number): V[] => {
+          const { z, y, low } = cheek(q);
+          return [
+            [inner(z), y + (flat || old ? 0 : 0.073), z],
+            [s * (outer - 0.052), y, z],
+            [s * (outer - 0.012), y - 0.012, z],
+            [s * outer, y - 0.04, z],
+            [s * outer, low, z],
+            [s * (outer - 0.028), low, z],
+            [s * (outer - 0.028), y - 0.048, z],
+            [inner(z), y - 0.048, z],
+          ];
+        };
+        let previous = profile(0);
+        for (let i = 1; i <= n; i++) {
+          const angle = ((i - 0.5) * Math.PI) / n;
+          const current = profile((i * Math.PI) / n);
+          for (let j = 0; j < 7; j++) {
+            const v = previous[j],
+              w = previous[j + 1],
+              x = current[j + 1],
+              y = current[j];
+            if (!v || !w || !x || !y) throw Error("Broken wing section");
+            const factor = j === 0 ? 0 : j === 1 ? 0.36 : j === 2 ? 0.85 : 1;
+            const hint: V =
+              j >= 4
+                ? j === 5
+                  ? [-s, 0, 0]
+                  : [0, -Math.sin(angle), -Math.cos(angle)]
+                : [s * factor, 1 - factor, old ? Math.cos(angle) * (1 - factor) : 0];
+            m.face("cab", hint, v, w, x, y);
+          }
+          previous = current;
         }
-        previous = current;
-      }
-      const frontZ = -front + R;
-      if (!old) {
-        const end = flat ? -0.249 : -0.162;
-        const w = outer - mask + 0.017;
-        const top = cheek(0).y;
-        const low = Math.max(r, deck - 0.464);
-        press(
-          m,
-          "cab",
-          [s * (outer - w * 0.5), (top + low) / 2, (frontZ + end) / 2],
-          [w, top - low, Math.abs(end - frontZ) + 0.03],
-          flat ? 0.047 : 0.129,
-          2,
-          flat ? 0.024 : 0.097,
-        );
-        if (!flat) {
-          // Close the shoulder out to the round wing on the wide mask.
+        const frontZ = -front + R;
+        if (!old) {
+          const end = flat ? -0.249 : -0.162;
+          const w = outer - mask + 0.017;
+          const top = cheek(0).y;
+          const low = Math.max(r, deck - 0.464);
           press(
             m,
             "cab",
-            [s * (mask + w * 0.45), top + 0.026, (frontZ + end) * 0.5 - 0.062],
-            [w * 0.96, 0.21, Math.abs(end - frontZ) + 0.108],
-            0.089,
+            [s * (outer - w * 0.5), (top + low) / 2, (frontZ + end) / 2],
+            [w, top - low, Math.abs(end - frontZ) + 0.03],
+            flat ? 0.047 : 0.129,
             2,
-            0.067,
+            flat ? 0.024 : 0.097,
           );
+          if (!flat) {
+            // Close the shoulder out to the round wing on the wide mask.
+            press(
+              m,
+              "cab",
+              [s * (mask + w * 0.45), top + 0.026, (frontZ + end) * 0.5 - 0.062],
+              [w * 0.96, 0.21, Math.abs(end - frontZ) + 0.108],
+              0.089,
+              2,
+              0.067,
+            );
+          }
         }
-      }
-    });
+      });
     // Step and anti-slip grooves run under both door leaves on a crew cab.
     const start = -front - R - 0.012,
       end = a.rear + 0.018,
@@ -342,7 +345,8 @@ function power(t: Truck, a: Plan) {
 }
 
 export function nose(t: Truck, a: Plan) {
-  bonnet(t, a);
+  if (a.rolled) slopingBonnet(t, a);
+  else bonnet(t, a);
   wings(t, a);
   power(t, a);
 }

@@ -1,4 +1,4 @@
-import type { Truck, V } from "@scenurgy/vehicles-pack/trucks/coachbuilder";
+import type { Pen, Truck, V } from "@scenurgy/vehicles-pack/trucks/coachbuilder";
 import { type Plan, sides } from "./plan";
 import { press, turns } from "./press";
 
@@ -8,18 +8,27 @@ import { press, turns } from "./press";
  * @param t - Shared hierarchy. @param a - Structural landmarks. */
 function glazing(t: Truck, a: Plan) {
   const { p, cowl, half, belt, top, roof, rear, early } = a;
-  const wrap = p.screen === "panoramic" ? 0.128 : p.screen === "split" ? 0.065 : 0;
+  const curved = p.screen === "panoramic" || p.screen === "panoramic-seam";
+  const seamed = p.screen === "split" || p.screen === "panoramic-seam";
+  const wrap = curved ? 0.128 : p.screen === "split" ? 0.065 : 0;
   const H = top - belt,
-    W = half - 0.054;
+    W = half - (a.sloping ? 0.096 : 0.054);
   const rake = early ? 0.094 : a.square ? 0.093 : 0.126;
-  const at = (q: number, h: number): V => [
-    q * (W - h * 0.032),
-    belt + h * H,
-    cowl + 0.06 + wrap * (1 - (p.screen === "split" ? Math.abs(q) : q ** 6)) - h * rake,
-  ];
+  const at = (q: number, h: number): V =>
+    a.sloping
+      ? [
+          q * (W - h * 0.042),
+          belt + 0.097 + h * (H - 0.106) - (h ? 0.021 : 0.081) * q * q,
+          cowl - 0.04 - h * 0.342 - wrap * (0.22 * q * q + 0.63 * q ** 4),
+        ]
+      : [
+          q * (W - h * 0.032),
+          belt + h * H,
+          cowl + 0.06 + wrap * (1 - (p.screen === "split" ? Math.abs(q) : q ** 6)) - h * rake,
+        ];
   const start = at(0, 0);
   t.add("cab.screen", "Windshield", start, ["glass"], (m) => {
-    const N = p.screen === "panoramic" ? turns(m) : 2;
+    const N = curved ? turns(m) : 2;
     for (let i = 0; i < N; i++) {
       const l = (i * 2) / N - 1,
         r = ((i + 1) * 2) / N - 1;
@@ -27,7 +36,7 @@ function glazing(t: Truck, a: Plan) {
     }
   });
   t.add("cab.screen.trim", "WindshieldFrame", start, ["rubber", "cab"], (m) => {
-    const N = p.screen === "panoramic" ? turns(m) : 2;
+    const N = curved ? turns(m) : 2;
     for (let i = 0; i < N; i++) {
       const l = (i * 2) / N - 1,
         r = ((i + 1) * 2) / N - 1;
@@ -52,17 +61,40 @@ function glazing(t: Truck, a: Plan) {
         [0, 0, 1],
         C,
         D,
-        [D[0], roof - 0.05, cowl + 0.023],
-        [C[0], roof - 0.05, cowl + 0.023],
+        [D[0], roof - 0.05, a.sloping ? cowl - 0.288 : cowl + 0.023],
+        [C[0], roof - 0.05, a.sloping ? cowl - 0.288 : cowl + 0.023],
       );
     }
-    if (p.screen === "split") m.beam("cab", at(0, 0), at(0, 1), 0.051, 0.048);
+    if (seamed)
+      m.beam(
+        a.sloping ? "rubber" : "cab",
+        at(0, 0),
+        at(0, 1),
+        a.sloping ? 0.025 : 0.051,
+        a.sloping ? 0.02 : 0.048,
+      );
     for (const { s } of sides) {
       const A = at(s, 0),
         B = at(s, 1);
       m.rod("rubber", A, B, 0.02, m.level ? 5 : 10);
-      m.face("cab", [s, 0, 1], A, B, [s * half, top, cowl - 0.084], [s * half, belt, cowl - 0.084]);
-      m.beam("cab", A, B, 0.063, 0.05);
+      if (a.sloping) {
+        // The tapered A-post closes only the curved glass edge.
+        const upper: V = [s * a.sideX(top), top, cowl - 0.38];
+        const lower: V = [s * half, belt, cowl - 0.38];
+        // A wrapped windscreen makes these four corners non-coplanar.
+        m.face("cab", [s, 0, 1], A, B, upper);
+        m.face("cab", [s, 0, 1], A, upper, lower);
+      } else {
+        m.face(
+          "cab",
+          [s, 0, 1],
+          A,
+          B,
+          [s * half, top, cowl - 0.084],
+          [s * half, belt, cowl - 0.084],
+        );
+      }
+      m.beam("cab", A, B, a.sloping ? 0.043 : 0.063, 0.05);
     }
   });
   for (let i = 0; i < p.wipers; i++) {
@@ -89,7 +121,7 @@ function glazing(t: Truck, a: Plan) {
       1,
     );
   }
-  const W2 = early ? 0.372 : 0.498;
+  const W2 = a.sloping ? 0.56 : early ? 0.372 : 0.498;
   t.box(
     "cab.rear",
     "CabPanel",
@@ -97,7 +129,28 @@ function glazing(t: Truck, a: Plan) {
     [0, (belt + a.floor) / 2, rear],
     [2 * half, belt - a.floor, 0.064],
   );
-  t.box("cab.rear.glass", "RearWindow", "glass", [0, (top + belt) / 2, rear], [W2 * 2, H, 0.016]);
+  if (a.sloping) {
+    const mid = (top + belt) * 0.5;
+    t.add("cab.rear.glass", "RearWindow", [0, mid, rear], ["glass", "rubber"], (m) => {
+      const z = rear - 0.028,
+        w = W2 - 0.011,
+        h = 0.153;
+      for (const k of [-1, 1]) {
+        m.beam("rubber", [-w, mid + k * h, z], [w, mid + k * h, z], 0.019, 0.018);
+        m.beam("rubber", [k * w, mid - h, z], [k * w, mid + h, z], 0.019, 0.018);
+      }
+      press(m, "glass", [0, mid, rear - 0.023], [2 * W2 - 0.04, 0.292, 0.016], 0.064);
+    });
+    for (const k of [-1, 1])
+      t.box(
+        "cab.rear.frame" + String(k < 0 ? 0 : 1),
+        "CabPanel",
+        "cab",
+        [0, mid + k * (H + 0.321) * 0.25, rear],
+        [2 * W2, (H - 0.321) / 2, 0.049],
+      );
+  } else
+    t.box("cab.rear.glass", "RearWindow", "glass", [0, (top + belt) / 2, rear], [W2 * 2, H, 0.016]);
   for (const { s, name } of sides)
     t.box(
       "cab.rear." + name,
@@ -115,6 +168,76 @@ function glazing(t: Truck, a: Plan) {
   );
 }
 
+/** A single sloped leaf owns both side window panels. */
+function slopingDoorFrame(m: Pen, a: Plan, s: number, start: number, span: number) {
+  const hi = a.top,
+    lo = a.belt,
+    r = start - span;
+  const at = (y: number, z: number): V => [s * (a.sideX(y) - 0.021), y, z];
+  for (const z of [start - 0.028, start - 0.235, r + 0.028]) {
+    m.beam("cab", at(lo, z), at(hi, z), 0.036, 0.053);
+    m.beam("rubber", at(lo + 0.012, z - 0.014), at(hi - 0.014, z - 0.014), 0.012, 0.029);
+  }
+  for (const y of [lo + 0.012, hi - 0.015])
+    m.beam("cab", at(y, r + 0.018), at(y, start - 0.018), 0.046, 0.036);
+}
+function sideGlass(m: Pen, a: Plan, s: number, Z: number, span: number) {
+  const y0 = a.belt + 0.027,
+    y1 = a.top - 0.029;
+  const at = (y: number, z: number): V => [s * (a.sideX(y) - 0.014), y, z];
+  const r = 0.039;
+  const points: V[] = [
+    at(y0 + r, Z),
+    at(y0, Z - r),
+    at(y0, Z - span + r),
+    at(y0 + r, Z - span),
+    at(y1 - r, Z - span),
+    at(y1, Z - span + r),
+    at(y1, Z - r),
+    at(y1 - r, Z),
+  ];
+  const center = at((y0 + y1) / 2, Z - span * 0.5);
+  for (const [i, left] of points.entries()) {
+    const right = points[(i + 1) % points.length];
+    if (right === undefined) throw Error("Missing side glass corner");
+    m.face("glass", [s, 0, 0], center, left, right);
+  }
+}
+function slopingRoof(m: Pen, a: Plan) {
+  const { roof, half, rear, cowl } = a;
+  // The center lip overhangs the sloped glass; corners recede smoothly.
+  const loops = [0, 0.24, 0.61, 0.87, 1],
+    n = m.level === 2 ? 8 : turns(m);
+  const at = (u: number, q: number): V => {
+    const X = Math.sin(q),
+      Z = Math.cos(q);
+    const x = (half - 0.072 - 0.104 * u) * Math.sign(X) * Math.abs(X) ** 0.39;
+    const f = cowl - 0.22 - 0.121 * Math.abs(X) ** 4 - 0.098 * u,
+      r = rear - 0.031 + 0.112 * u;
+    return [
+      x,
+      roof - 0.12 + 0.12 * Math.sin((u * Math.PI) / 2),
+      (f + r) * 0.5 + (f - r) * 0.5 * Math.sign(Z) * Math.abs(Z) ** 0.4,
+    ];
+  };
+  for (let i = 0; i < n; i++) {
+    const q = (2 * Math.PI * i) / n,
+      v = (2 * Math.PI * (i + 1)) / n;
+    const normal = (u: number): V => [
+      Math.sin((q + v) / 2) * (1 - u),
+      u + 0.13,
+      Math.cos((q + v) / 2) * (1 - u),
+    ];
+    for (let j = 1; j < loops.length; j++) {
+      const x = loops[j - 1],
+        y = loops[j];
+      if (x === undefined || y === undefined) throw Error("Missing roof station");
+      m.face("cab", normal(y), at(x, q), at(x, v), at(y, v), at(y, q));
+    }
+    m.face("cab", [0, 1, 0], [0, roof, (cowl + rear) / 2], at(1, q), at(1, v));
+    m.face("cab", [0, -1, 0], [0, roof - 0.12, (cowl + rear) / 2], at(0, q), at(0, v));
+  }
+}
 /** Door panels include their own clear vent, wing frame, pulls, crank,
  * trim and hinges. All hardware below a leaf travels together.
  * @param t - Assembly. @param a - Cabin envelope. */
@@ -127,11 +250,27 @@ function doors(t: Truck, a: Plan) {
       m.box("cab", [s * (half - 0.036), floor + 0.054, cowl - span / 2], [0.074, 0.125, span]);
       let last = cowl;
       for (const door of a.doorways) {
-        m.box(
-          "cab",
-          [s * (half - 0.036), (floor + top) / 2, (last + door.start) / 2],
-          [0.072, top - floor, last - door.start],
-        );
+        if (a.sloping) {
+          const z0 = last,
+            z1 = door.start,
+            h = floor + 0.105;
+          for (const inset of [0, 0.058]) {
+            const X = s * (half - inset);
+            m.face(
+              "cab",
+              [inset ? -s : s, 0, 0],
+              [X, h, z0],
+              [X, h, z1],
+              [X, belt, z1],
+              [X - 0.094 * s, belt + 0.047, z0],
+            );
+          }
+        } else
+          m.box(
+            "cab",
+            [s * (half - 0.036), (floor + top) / 2, (last + door.start) / 2],
+            [0.072, top - floor, last - door.start],
+          );
         last = door.start - door.span;
       }
       m.box(
@@ -139,7 +278,11 @@ function doors(t: Truck, a: Plan) {
         [s * (half - 0.036), (floor + top) / 2, (last + rear) / 2],
         [0.072, top - floor, last - rear],
       );
-      m.box("cab", [s * (half - 0.036), top + 0.037, (cowl + rear) / 2], [0.072, 0.082, span]);
+      m.box(
+        "cab",
+        [s * (a.sideX(top) - 0.036), top + 0.037, (cowl + rear - (a.sloping ? 0.348 : 0)) / 2],
+        [0.072, 0.082, span - (a.sloping ? 0.348 : 0)],
+      );
       m.box("rubber", [s * half, deck + 0.06, (cowl + rear) / 2], [0.008, 0.015, span]);
     });
     for (const { start, span, key } of a.doorways) {
@@ -150,6 +293,10 @@ function doors(t: Truck, a: Plan) {
         h = belt - Y;
       t.add(id, "Door", [s * half, belt, start], ["cab", "rubber"], (m) => {
         press(m, "cab", [x, (Y + belt) / 2, z], [0.057, h - 0.012, span - 0.011], 0.038, 0);
+        if (a.sloping) {
+          slopingDoorFrame(m, a, s, start, span);
+          return;
+        }
         for (const k of [-1, 1]) {
           const Z = z + k * (span / 2 - 0.029);
           m.box("cab", [x, (belt + top) / 2, Z], [0.056, top - belt, 0.051]);
@@ -164,9 +311,19 @@ function doors(t: Truck, a: Plan) {
       });
       const H = top - belt - 0.031,
         g = (top + belt - 0.031) / 2;
-      t.box(id + ".glass", "SideWindow", "glass", [x, g, z - 0.108], [0.014, H, span - 0.328]);
-      t.box(id + ".divider", "WindowSeal", "black", [x, g, start - 0.275], [0.031, H, 0.018]);
-      t.box(id + ".vent", "QuarterLight", "glass", [x, g, start - 0.163], [0.014, H, 0.214]);
+      if (a.sloping) {
+        const vent = 0.235;
+        t.add(id + ".glass", "SideWindow", [x, g, z], ["glass"], (m) => {
+          sideGlass(m, a, s, start - vent - 0.019, span - vent - 0.065);
+        });
+        t.add(id + ".vent", "QuarterLight", [x, g, z], ["glass"], (m) => {
+          sideGlass(m, a, s, start - 0.052, vent - 0.067);
+        });
+      } else {
+        t.box(id + ".glass", "SideWindow", "glass", [x, g, z - 0.108], [0.014, H, span - 0.328]);
+        t.box(id + ".divider", "WindowSeal", "black", [x, g, start - 0.275], [0.031, H, 0.018]);
+        t.box(id + ".vent", "QuarterLight", "glass", [x, g, start - 0.163], [0.014, H, 0.214]);
+      }
       if (p.stripe)
         t.box(
           id + ".stripe",
@@ -250,9 +407,9 @@ function doors(t: Truck, a: Plan) {
     }
     // Two-point stay on the fixed A-post. The forward reach clears the door
     // sector even with the long crew-cab mirrors.
-    const X = s * (half + 0.314),
-      Z = cowl + 0.246,
-      y = belt + 0.271;
+    const X = s * (half + (a.sloping ? 0.292 : 0.314)),
+      Z = cowl + (a.sloping ? -0.013 : 0.246),
+      y = belt + (a.sloping ? 0.199 : 0.271);
     const root = parent + ".mirror";
     t.add(
       root,
@@ -264,9 +421,10 @@ function doors(t: Truck, a: Plan) {
           m.rod("black", [X, y, Z + 0.031], [X, y, Z - 0.025], 0.122, turns(m));
           m.rod("mirror", [X, y, Z - 0.023], [X, y, Z - 0.032], 0.109, turns(m));
         } else {
-          const w = p.mirror === "wide" ? 0.25 : 0.182;
-          press(m, "black", [X, y, Z], [w, 0.322, 0.054], 0.044);
-          press(m, "mirror", [X, y, Z - 0.03], [w - 0.022, 0.296, 0.009], 0.039);
+          const w = p.mirror === "wide" ? 0.25 : a.sloping ? 0.134 : 0.182;
+          const h = a.sloping ? 0.265 : 0.322;
+          press(m, "black", [X, y, Z], [w, h, 0.054], 0.044);
+          press(m, "mirror", [X, y, Z - 0.03], [w - 0.022, h - 0.026, 0.009], 0.039);
         }
       },
       1,
@@ -305,6 +463,10 @@ export function cab(t: Truck, a: Plan) {
     [half * 2, belt - floor - 0.052, 0.056],
   );
   t.add("cab.roof", "RoofPanel", [0, roof, middle], ["cab", "gear"], (m) => {
+    if (a.sloping) {
+      slopingRoof(m, a);
+      return;
+    }
     const R = a.square ? 0.066 : 0.155;
     press(m, "cab", [0, roof - 0.103, middle], [2 * half + 0.06, 0.035, span + 0.116], R, 1, 0.014);
     press(
@@ -356,7 +518,11 @@ export function cab(t: Truck, a: Plan) {
         "cab.marker" + String(i),
         "RoofMarker",
         "amber",
-        [(i - 1) * 0.185, roof + 0.034, cowl - 0.094],
+        [
+          (i - 1) * (a.sloping ? 0.226 : 0.185),
+          roof + (a.sloping ? -0.018 : 0.034),
+          cowl - (a.sloping ? 0.402 : 0.094),
+        ],
         [0.078, 0.082, 0.081],
         1,
       );

@@ -75,7 +75,7 @@ function install(source: GalleryModel, stock: AssetConstruction, a: Plan) {
   for (const { s, name } of sides) {
     for (const { start, span, key } of a.doorways) {
       const front = key === "frontDoor",
-        at: V = [s * (a.half + 0.009), belt, start];
+        at: V = [s * (a.sideX(belt) + 0.009), belt, start];
       const parts = pivot(
         name + (front ? "FrontDoor" : "RearDoor"),
         (s === 1 ? "Left " : "Right ") + (front ? "cab door" : "crew door"),
@@ -126,7 +126,7 @@ function install(source: GalleryModel, stock: AssetConstruction, a: Plan) {
       );
     }
   }
-  const lid: V = [0, a.head + 0.059, cowl];
+  const lid: V = [0, a.head + a.hoodRise, cowl];
   const hood = pivot("bonnet", "Open bonnet", "cab.hood", lid, X, -1.024);
   closures.push({
     parts: hood,
@@ -144,7 +144,7 @@ function install(source: GalleryModel, stock: AssetConstruction, a: Plan) {
   if (p.bodyKind === "dump")
     pivot("tip", "Raise tipper body", "body", [0, deck + 0.053, -d.length + 0.09], X, -0.751);
   if (p.bodyKind === "dropside" || p.bodyKind === "tarp")
-    pivot("gate", "Drop tailboard", "body.gate", [0, deck + 0.133, -d.length + 0.023], X, -1.615);
+    pivot("gate", "Drop tailboard", "body.gate", [0, a.cargoFloor, -d.length + 0.023], X, -1.615);
   const rolling = roadWheelsets(
     articulate(source, frame.stock, controls),
     [{ ...d, axles: d.axles.map((q, i) => ({ ...q, beam: "chassis.axle" + String(i + 1) })) }],
@@ -193,7 +193,7 @@ function install(source: GalleryModel, stock: AssetConstruction, a: Plan) {
       offset,
       stations,
       halfLength: offset + 0.12,
-      halfWidth: Math.max(d.width + 0.053, d.bodyWidth + 0.08) / 2,
+      halfWidth: Math.max(d.width + 0.053, p.bodyKind === "none" ? 0 : d.bodyWidth + 0.08) / 2,
       height: maxHeight,
       maxSteer: amount,
       seats,

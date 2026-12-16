@@ -15,7 +15,7 @@ function cargo(t: Truck, a: Plan) {
   const dump = p.bodyKind === "dump",
     covered = p.bodyKind === "tarp",
     steel = p.steel || dump;
-  const y = deck + 0.133,
+  const y = a.cargoFloor,
     H = p.height,
     K = y + H;
   const material = steel ? "body" : "wood";
@@ -311,6 +311,7 @@ function fire(t: Truck, a: Plan) {
  * Avoid separate tanker/van factories; keep their existing native stock. */
 export function equipment(t: Truck, a: Plan) {
   const { p, d, deck } = a;
+  if (p.bodyKind === "none") return;
   if (p.spare)
     t.add(
       "chassis.spare",

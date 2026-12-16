@@ -186,3 +186,44 @@ it("Zil: validates the installed recipe, cancellation, geometry lease and source
   expect(bytes).toBeLessThan(8_400_000);
   expect(tris).toBeLessThan(100_000);
 });
+
+it("calibrates 131 wheels and cab to the detached-chassis survey", async () => {
+  const values = checkedGalleryValues(card, { ...card.presets[1]?.values, bodyKind: "none" });
+  for (const lod of ["near", "mid", "far"]) {
+    const model = await build(checkedGalleryValues(card, { ...values, lod }), {
+      geometryQuality: "high",
+    });
+    const rig = vehicleChassis(model);
+    if (!rig || !model.mechanisms) throw Error("Missing installed geometry");
+    expect(rig.wheels).toHaveLength(6);
+    for (const wheel of rig.wheels) {
+      const i = Number(/axle(\d)/u.exec(wheel.station)?.[1]) - 1;
+      expect(Math.abs(wheel.x)).toBeCloseTo(0.883, 2);
+      expect(wheel.radius).toBeCloseTo(0.59, 2);
+      const station = [1.108, 4.579, 5.818][i];
+      if (station === undefined) throw Error("Unknown survey axle");
+      expect(3.48 - wheel.z).toBeCloseTo(station, 2);
+    }
+    expect(model.mechanisms.controls.some((c) => c.id === "gate")).toBe(false);
+    expect(model.meshes.some((m) => m.part.startsWith("truck.body"))).toBe(false);
+    let height = -Infinity;
+    for (const m of model.meshes) {
+      const exact = (m.surfaces ?? []).filter((s) => s.part === "truck.cab.roof");
+      const ranges = exact.length
+        ? exact
+        : m.part === "truck.cab.roof"
+          ? [{ firstIndex: 0, indexCount: m.indices.length }]
+          : [];
+      for (const range of ranges) {
+        for (let j = range.firstIndex; j < range.firstIndex + range.indexCount; j++) {
+          const index = m.indices[j];
+          if (index === undefined) throw Error("Missing roof index");
+          const y = m.positions[3 * index + 1];
+          if (y === undefined) throw Error("Missing roof height");
+          height = Math.max(height, y);
+        }
+      }
+    }
+    expect(height).toBeCloseTo(2.465, 2);
+  }
+});

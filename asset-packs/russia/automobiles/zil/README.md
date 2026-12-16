@@ -78,6 +78,28 @@ existed. Each [preset](gallery.ts) supplies all pins, seed and Near LOD.
   respectively. Procedural material quality belongs to the host independently;
   no model texture, baked lighting or source photograph ships as paint.
 
+## ZIL-131 dimensional survey
+
+[Zil 131](https://sketchfab.com/3d-models/zil-131-b20ff18a43cb43e2b5c6bdd439b108e0)
+by [tiunov.se](https://sketchfab.com/tiunov.se),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The supplied
+GLB SHA-256 was 7ae3cef73e6e6557315ecd79dda34e6c955a7e8f407fa8f656fb3e1db51d8add.
+The attachment was surveyed for dimensions only; no source mesh or texture ships.
+Lengths were normalized to tyre contact and the leading bumper, ignoring FBX wrapper scale.
+
+| Landmark | Survey | Recipe |
+| --- | ---: | ---: |
+| Overall chassis span | 6.961 | 6.960 m |
+| Axles from bumper | 1.108 / 4.579 / 5.818 | 1.11 / 4.58 / 5.82 m |
+| Tyre radius / width | .590 / .420 | .59 / .42 m |
+| Average wheel-centre track | 1.768 | 1.766 m |
+| Front wing width | 2.229 | 2.23 m |
+| Cab width at belt / roof peak | 1.890 / 2.481 | 1.89 / 2.465 m |
+
+Use Body module = none to compare as an exposed chassis. The sideboard, canvas
+and fire modules retain their separate procedural forms. Bonnet pressing,
+windscreen, wheel inset and wings are independent controls.
+
 ## Editable controls
 
 Defaults are the underlying 130 dropside recipe. A preset overrides them.
@@ -95,10 +117,11 @@ higher counts use narrow vertical gills. Metric dimensions use metres.
 | `axles` | Axles | 2 | 2–3  (step 1) |
 | `drive` | Powered axles | rear | rear, all, last |
 | `dual` | Twin rear tyres | on | on / off |
-| `width` | Outside tyre envelope | 2.38 | 2.25–2.54 m (step 0.01) |
-| `radius` | Rolling radius | 0.49 | 0.45–0.57 m (step 0.01) |
-| `tyreWidth` | Tyre width | 0.26 | 0.22–0.36 m (step 0.01) |
+| `width` | Chassis outer width | 2.38 | 2.2–2.54 m (step 0.01) |
+| `radius` | Rolling radius | 0.49 | 0.45–0.61 m (step 0.01) |
+| `tyreWidth` | Tyre width | 0.26 | 0.22–0.44 m (step 0.01) |
 | `tread` | Tyre tread | highway | highway, mixed, quarry |
+| `trackInset` | Wheel inset behind chassis edge | 53 | 12–74 mm (step 1) |
 | `frontOverhang` | Front axle setback | 1.02 | 0.89–1.16 m (step 0.01) |
 | `axleBase` | Front to first rear axle | 3.8 | 3.15–4.75 m (step 0.01) |
 | `axleSpacing` | Bogie pitch | 1.25 | 1.16–1.56 m (step 0.01) |
@@ -119,10 +142,10 @@ higher counts use narrow vertical gills. Metric dimensions use metres.
 
 | Pin | Meaning | Default | Values |
 |---|---|---|---|
-| `shell` | Cab stampings | rounded | rounded, early, square |
-| `screen` | Windscreen | panoramic | panoramic, split, flat |
+| `shell` | Cab stampings | rounded | rounded, early, square, sloping |
+| `screen` | Windscreen | panoramic | panoramic, split, flat, panoramic-seam |
 | `cabBreadth` | Cab width | 2.02 | 1.84–2.17 m (step 0.01) |
-| `crown` | Roof height above deck | 1.44 | 1.4–1.66 m (step 0.01) |
+| `crown` | Roof height above deck | 1.44 | 1.26–1.66 m (step 0.01) |
 | `crew` | Second row + crew doors | off | on / off |
 | `wipers` | Wipers | 2 | 1–3  (step 1) |
 | `mirror` | Mirror glass | vertical | vertical, round, wide |
@@ -136,7 +159,8 @@ higher counts use narrow vertical gills. Metric dimensions use metres.
 | Pin | Meaning | Default | Values |
 |---|---|---|---|
 | `grille` | Grille punchings | paired | paired, early, vertical, ladder, shield, wide |
-| `wings` | Front wings | blended | blended, separate, flat |
+| `wings` | Front wings | blended | blended, separate, flat, swept |
+| `hoodForm` | Bonnet pressing profile | straight | straight, rolled |
 | `hoodLength` | Hood projection | 1.49 | 1.36–1.8 m (step 0.01) |
 | `bonnetWidth` | Hood nose width | 1.34 | 1.02–1.73 m (step 0.01) |
 | `flare` | Hood flare | 0.28 | 0–0.9  (step 0.01) |
@@ -152,7 +176,7 @@ higher counts use narrow vertical gills. Metric dimensions use metres.
 
 | Pin | Meaning | Default | Values |
 |---|---|---|---|
-| `bodyKind` | Body module | dropside | dropside, tarp, dump, fire, tanker, van, reefer, logging, container, flatbed |
+| `bodyKind` | Body module | dropside | dropside, tarp, dump, fire, tanker, van, reefer, logging, container, flatbed, none |
 | `height` | Open body sides | 0.63 | 0.5–1.22 m (step 0.01) |
 | `boxHeight` | Covered body height | 1.72 | 1.4–2.1 m (step 0.01) |
 | `bodyWidth` | Deck width (%) | 100 | 91–102  (step 1) |
