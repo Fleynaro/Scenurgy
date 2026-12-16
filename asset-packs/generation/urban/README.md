@@ -395,8 +395,18 @@ Far only carries the corresponding average tint and vertex colours. This
 does not change support heights or contacts, remove an entrance path, or
 paint over a plinth. Engineered graded platforms retain their own solver.
 
-[Panel sward](../../../tests/integration/vector/russian-panel-sward.test.ts)
-checks the native provider against installed courses. The [river-town
+[Panel sward](panel-sward.ts) preserves the existing shallow blade cards,
+but in deeper summer beds moves one or two clump groups toward the kerb.
+The world's seed picks different depths on either side of the entry instead
+of arranging all tufts next to the wall. Keep the rest mown; a narrow or
+intentionally sparse bed, winter and snow do not get redistributed. Each
+shift is rechecked against the original seating, lamp and access clearance;
+otherwise the tuft remains at its already eligible position. Near and Mid
+share the relocated roots. Existing card totals and material streams are
+retained, and private or graded slabs are not treated as ordinary entrance soil.
+
+[Panel sward tests](../../../tests/integration/vector/russian-panel-sward.test.ts)
+check the native provider against installed courses. The [river-town
 check](../../../tests/integration/vector/russian-yard-margin.test.ts)
 also compares the five-storey entrance beds to independent summer and winter
 terrain vertices. This is not an overhaul of all public or industrial yards.

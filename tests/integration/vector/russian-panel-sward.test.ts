@@ -63,6 +63,17 @@ function proveSward(layer: Instance, p: Instance, max: number) {
   return m;
 }
 
+function cardRoots(m: Instance["meshes"][number]) {
+  const roots: { x: number; z: number }[] = [];
+  for (let i = 0; i < m.positions.length; i += 12) {
+    roots.push({
+      x: (Number(m.positions[i]) + Number(m.positions[i + 6])) / 2,
+      z: (Number(m.positions[i + 2]) + Number(m.positions[i + 8])) / 2,
+    });
+  }
+  return roots;
+}
+
 describe("real planted courses of Russian panel courtyards", () => {
   it("clips every vertex at both near tiers and keeps the actual furniture bases clear", () => {
     const seat = { id: "seat", at: offset(pad.at, pad.yaw, -5.7, 5.2),
@@ -76,17 +87,13 @@ describe("real planted courses of Russian panel courtyards", () => {
       expect(panelSward(lot, pad, [seat], lamp, 176, lod)).toEqual(layer);
       const beds = tiles(pad).filter((t) => t.use === "grass");
       const used = new Set<string>();
-      for (let i = 0; i < m.positions.length; i += 12) {
-        const x = (Number(m.positions[i]) + Number(m.positions[i + 6])) / 2;
-        const z = (Number(m.positions[i + 2]) + Number(m.positions[i + 8])) / 2;
+      for (const { x, z } of cardRoots(m)) {
         const bed = beds.find((b) => Math.abs(b.x - x) < b.width / 2 && Math.abs(b.z - z) < b.depth / 2);
         if (!bed) throw Error("Expected clump root in a certified lawn course");
         const u = (x - bed.x) / (bed.width - 0.58) + 0.5;
-        const v = (z - bed.z) / (bed.depth - 0.58) + 0.5;
         const bank = panelBanks(bed.width).find((b) =>
           Math.abs(panelBankU(b.u, bed.x) - u) < 0.125);
         if (!bank) throw Error("Found a scattered tuft beyond planted drifts");
-        expect(v).toBeLessThan(0.521);
         used.add(bed.id + ":" + String(bank.u));
       }
       expect(used.size).toBeGreaterThanOrEqual(3);
@@ -102,13 +109,110 @@ describe("real planted courses of Russian panel courtyards", () => {
     }
   });
 
+  it("moves existing summer roots into irregular groups on both halves with the same card budget", () => {
+    const narrowCover = { ...pad, context: { ...context, plantCover: 0.2 } };
+    const beds = tiles(pad).filter((t) => t.use === "grass");
+    const fronts = (m: Instance["meshes"][number]) => cardRoots(m).filter(({ x, z }) =>
+      beds.some((b) => Math.abs(b.x - x) < b.width / 2 && z > b.z && z < b.z + b.depth / 2));
+    const layouts = new Set<string>();
+    for (const seed of [176, 702, 23041]) {
+      const paired: Instance["meshes"][number][] = [];
+      for (const lod of [0, 1] as const) {
+        const previous = panelSward(lot, narrowCover, [], undefined, seed, lod);
+        const refreshed = panelSward(lot, pad, [], undefined, seed, lod);
+        if (!previous || !refreshed) throw Error("Both planting styles should fit in measured beds");
+        expect(refreshed.params).toEqual(previous.params);
+        const original = proveSward(previous, pad, lod === 0 ? 128 : 48);
+        const amended = proveSward(refreshed, pad, lod === 0 ? 128 : 48);
+        expect(amended).toEqual({ ...original, positions: amended.positions });
+        for (let i = 0; i < amended.positions.length; i += 3) {
+          expect(amended.positions[i]).toBe(original.positions[i]);
+          expect(amended.positions[i + 1]).toBe(original.positions[i + 1]);
+        }
+        const road = fronts(amended);
+        expect(road.length).toBeGreaterThan(fronts(original).length);
+        expect(road.length).toBeLessThan(cardRoots(amended).length * 0.65);
+        if (lod === 1) layouts.add(road.map((r) => r.x.toFixed(1) + ":" + r.z.toFixed(1)).join(";"));
+        paired.push(amended);
+      }
+      const [near, mid] = paired;
+      if (!near || !mid) throw Error("Expected both geometry tiers");
+      const detailRoots = cardRoots(near);
+      expect(cardRoots(mid).every((r) => detailRoots.some((nearRoot) =>
+        Math.hypot(nearRoot.x - r.x, nearRoot.z - r.z) < 0.00001))).toBe(true);
+    }
+    expect(layouts.size).toBe(3);
+  });
+
+  it("keeps the original root when an existing lamp blocks the relocated card", () => {
+    const sparse = { ...pad, context: { ...context, plantCover: 0.2 } };
+    const basic = panelSward(lot, sparse, [], undefined, 176, 1)?.meshes[0];
+    const dispersed = panelSward(lot, pad, [], undefined, 176, 1)?.meshes[0];
+    if (!basic || !dispersed) throw Error("Missing comparison geometry");
+    const baseRoots = cardRoots(basic), moved = cardRoots(dispersed);
+    const index = moved.findIndex((r, k) => r.z - (baseRoots[k]?.z ?? r.z) > 0.85);
+    const blocked = moved[index], original = baseRoots[index];
+    if (!blocked || !original) throw Error("This fixture requires a shift across the bed");
+    const lamp: Instance = {
+      ...pad, id: "retained-lamp", classId: "entry-path-light",
+      at: offset(pad.at, pad.yaw, blocked.x, blocked.z),
+    };
+    const previous = panelSward(lot, sparse, [], lamp, 176, 1);
+    const current = panelSward(lot, pad, [], lamp, 176, 1);
+    const mesh = current?.meshes[0];
+    if (!previous || !current || !mesh) throw Error("Lamp still has clear adjacent sod");
+    expect(current.params).toEqual(previous.params);
+    expect(cardRoots(mesh).some((r) => Math.hypot(r.x - original.x, r.z - original.z) < 0.00001))
+      .toBe(true);
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      const v = offset(pad.at, pad.yaw, Number(mesh.positions[i]), Number(mesh.positions[i + 2]));
+      expect(Math.hypot(v.x - lamp.at.x, v.z - lamp.at.z)).toBeGreaterThan(0.42);
+    }
+  });
+
   it("adds no cards to Far, snow, explicit zero, other regions or private driveways", () => {
     expect(panelSward(lot, pad, [], undefined, 176, 2)).toBeUndefined();
     for (const c of [{ snow: 0.78 }, { winter: 1 }, { urbanDetail: 0 }, { density: 0 }, { region: "american" }] as const)
       expect(panelSward(lot, { ...pad, context: { ...context, ...c } }, [], undefined, 176, 1)).toBeUndefined();
     expect(panelSward(lot, { ...pad, params: { ...params, layout: "garden-home" } }, [],
       undefined, 176, 1)).toBeUndefined();
+    expect(panelSward(lot, { ...pad, id: lot.id + ":terrace" }, [], undefined, 176, 1)).toBeUndefined();
+    for (const weather of [{ snow: 0.25 }, { winter: 0.35 }]) {
+      const cool = { ...pad, context: { ...context, ...weather } };
+      const sparse = { ...cool, context: { ...cool.context, plantCover: 0.2 } };
+      const unchanged = panelSward(lot, cool, [], undefined, 176, 1);
+      const trimmed = panelSward(lot, sparse, [], undefined, 176, 1);
+      if (!unchanged || !trimmed) throw Error("Partial winter still has its original shallow cover");
+      expect(unchanged.meshes).toEqual(trimmed.meshes);
+    }
   });
+
+  it("puts real River Town summer clumps in both halves of signed ordinary beds", async () => {
+    const example = russiaWorldExamples.find((r) => r.map.seed === 23041 && !r.map.context?.winter);
+    if (!example) throw Error("Missing shipped River Town summer map");
+    const run = openVectorGeneration(example.map);
+    let total = 0, road = 0, sites = 0;
+    for (const page of [{ x: 1, z: 0 }, { x: -2, z: 0 }]) {
+      const packet = await run.page({ page, lod: 1 });
+      expect(packet.issues).toEqual([]);
+      for (const sward of packet.instances.filter((x) => x.providerId === "generation:panel-sward")) {
+        const pad = packet.instances.find((x) => x.id === sward.id.slice(0, -":panel-sward".length) + ":paving");
+        if (!pad || pad.params?.layout !== "slab-court") continue;
+        const beds = tiles(pad).filter((bed) => bed.use === "grass");
+        const mesh = proveSward(sward, pad, 48);
+        for (const { x, z } of cardRoots(mesh)) {
+          const bed = beds.find((b) => Math.abs(x - b.x) < b.width / 2 && Math.abs(z - b.z) < b.depth / 2);
+          if (!bed) throw Error("Root outside the installed sod course");
+          if (z > bed.z) road++;
+          total++;
+        }
+        sites++;
+      }
+    }
+    expect(sites).toBeGreaterThanOrEqual(2);
+    expect(road / total).toBeGreaterThan(0.13);
+    expect(road / total).toBeLessThan(0.64);
+  }, 15000);
 
   it("actually mounts the one new layer on unchanged native slabs in estate 176 and authored River Town", async () => {
     for (const seed of [176, 23041]) {
