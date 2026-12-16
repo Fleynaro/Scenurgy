@@ -9,6 +9,7 @@ import { highSoffitModule, highSoffitPoint } from "../../../asset-packs/star-war
 import { serviceCornerModule, serviceCornerPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-corner";
 import { boundServiceGrate, serviceGratePoint, serviceGratePreview } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-grate";
 import { dockRevealJoins, dockRevealModule, dockRevealPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dock-reveal";
+import { hangarShoulderJoins, hangarShoulderModule, hangarShoulderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-shoulder";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1669,14 +1670,43 @@ describe("private SDestroyer modular structural survey", () => {
       expect(after.mechanisms).toEqual(before.mechanisms);
       expect(after.lights).toEqual(before.lights);
       expect(byPart(after)).toEqual(byPart(before));
+      // Compare the original three strips with the actual pre-shoulder layout.
+      // Only the ten rib ends ceded to the new mount regain their backing caps.
+      const shoulder=l.hangarShoulders![0]!;
+      const original=buildStructure({...l,hangarShoulders:[],walls:l.walls.map(w=>
+        hangarShoulderJoins(shoulder,w.plane,w.p,w.depth)?{...w,joins:{}}:w)},lod);
+      expect(byPart(after)).toEqual(byPart(original));
       const luma:number[]=[];
       for(const [role,paint,mean] of source){
         const draws=after.meshes.filter(m=>m.material==="star-wars:mb2-structure-"+paint);
         expect(draws).toHaveLength(1);
         const d=draws[0]!, surfaces=d.surfaces??[];
-        expect(surfaces).toHaveLength(3);
-        expect(surfaces.every(r=>r.part.startsWith(q.id+".")&&r.part.includes(role))).toBe(true);
-        expect(d.indices.length/3).toBe(6);
+        // Each matte finish stays in one draw. Require *only* the two
+        // known trios, in their original order, with no shifted face ranges.
+        const isolated=[
+          [original,q.id,["west","east","rear"]],
+          [before,shoulder.id,["south","east","north"]],
+        ] as const;
+        expect(surfaces).toHaveLength(6);
+        expect(d.indices.length).toBe(36);
+        expect(d.positions.length).toBe(108);
+        expect(d.normals?.length).toBe(108);
+        for (const [group,[built,owner,sides]] of isolated.entries()) {
+          const single=built.meshes.filter(m=>m.material===d.material);
+          expect(single).toHaveLength(1);
+          const src=single[0]!, offset=18*group;
+          expect(src.surfaces?.map(r=>r.part)).toEqual(sides.map(side=>owner+role+side));
+          expect(src.indices.length).toBe(18);
+          expect(surfaces.slice(3*group,3*group+3)).toEqual(
+            src.surfaces!.map((r,i)=>({...r,firstIndex:offset+6*i,indexCount:6})));
+          expect(Array.from(d.indices.slice(offset,offset+18))).toEqual(Array.from(src.indices,i=>i+offset));
+          // Byte comparison catches even a sign flip on zero-valued normals.
+          for(const field of ["positions","normals"] as const) {
+            const packed=d[field]!.slice(offset*3,(offset+18)*3);
+            const reference=src[field]!.slice();
+            expect(new Uint8Array(packed.buffer)).toEqual(new Uint8Array(reference.buffer));
+          }
+        }
         expect(d.metallic).toBe(0);
         expect(d.roughness).toBeGreaterThanOrEqual(0.94);
         expect(d.roughness).toBeLessThanOrEqual(1);
@@ -2020,7 +2050,16 @@ describe("private SDestroyer modular structural survey", () => {
       if(!removed.has(t.join(",")))legacyContact.push(...t);
     }
     expect(legacyContact.length).toBe(base.contact.length-108);
-    expect(far.contact.slice(0,legacyContact.length)).toEqual(Float32Array.from(legacyContact));
+    // Keep the earlier dock regression independent of modules appended
+    // after it. Exclude exactly the eight proven dock faces, not a suffix.
+    const authored=new Set(measured.map(f=>signature(f.v)));
+    const currentUntouched:number[]=[];
+    for(let i=0;i<far.contact.length;i+=9){
+      const face=far.contact.slice(i,i+9);
+      if(!authored.has(face.join(",")))currentUntouched.push(...face);
+    }
+    expect(currentUntouched.length).toBe(far.contact.length-72);
+    expect(currentUntouched).toEqual(legacyContact);
 
     function clip(t:YZ[],[a,b,c,d]:readonly[number,number,number,number]){
       let g=t;
@@ -2097,6 +2136,157 @@ describe("private SDestroyer modular structural survey", () => {
     expect(w.draws().reduce((s,m)=>s+m.indices.length/3,0)).toBe(16);
     expect(()=>dockRevealModule(new Structure(),{...a,opening:[2,2]})).toThrow(/Invalid dock reveal/);
     expect(()=>dockRevealModule(new Structure(),{...a,opening:[2,9]})).toThrow(/Invalid dock reveal/);
+  });
+
+  it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
+    const l=surveyedLayout(), q=l.hangarShoulders![0]!;
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
+    const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
+    const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    const pt=([x,y,z]:readonly[number,number,number])=>[sx(x),sy(y),sz(z)] as const;
+    expect(l.hangarShoulders).toHaveLength(1);
+    expect(q.at).toEqual(pt([1176,1216,-4088]));
+    expect([q.lip.south,q.lip.north,q.lip.east]).toEqual([.5,.8,.8]);
+    const ribs=l.walls.filter(w=>hangarShoulderJoins(q,w.plane,w.p,w.depth));
+    expect(ribs.map(w=>Math.round(w.plane.at/metresPerUnit+surveyOrigin[2])).sort((a,b)=>a-b))
+      .toEqual([-3596,-3524,-3084,-3012,-2572,-2500,-2060,-1988,-1548,-1476]);
+    for(const w of ribs) {
+      expect(w.joins).toEqual({highU:[sy(1432),sy(1472)]});
+      expect(hangarShoulderJoins(q,w.plane,[w.p[0],w.p[1],w.p[2],w.p[3],sy(1390),w.p[5]],w.depth)).toBeUndefined();
+      expect(hangarShoulderJoins(q,{...w.plane,at:sz(-3856)},w.p,q.span)).toBeUndefined();
+      expect(hangarShoulderJoins(q,w.plane,[w.p[0],w.p[1]+.01,w.p[2],w.p[3],w.p[4],w.p[5]],w.depth)).toBeUndefined();
+    }
+    const matched=new Set(ribs.map(w=>w.id));
+    const prior={...l,hangarShoulders:[],walls:l.walls.map(w=>matched.has(w.id)?{...w,joins:{}}:w)};
+    const old=buildStructure(prior,2), all=[0,1,2].map(t=>buildStructure(l,t as 0|1|2));
+    const [near,mid,far]=all as [typeof old,typeof old,typeof old];
+    expect(far.tri-old.tri).toBe(-2);
+    expect(near.tri).toBe(33854);
+    expect(far.tri).toBeLessThan(15000);
+    expect(far.contact.length-old.contact.length).toBe(-2*9);
+    for(const m of all){
+      expect(m.ports).toEqual(old.ports);
+      expect(m.mechanisms).toEqual(old.mechanisms);
+      expect(m.lights).toEqual(old.lights);
+      expect(m.contact).toEqual(far.contact);
+    }
+
+    type V=readonly[number,number,number];
+    const dot=(a:V,b:V)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const gather=(s:typeof old)=>{
+      const out:{id:string;v:V[];n:V}[]=[];
+      for(const m of s.meshes)for(const r of m.surfaces??[])for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+        const p=[0,1,2].map(j=>3*m.indices[i+j]!);
+        const v=p.map(j=>[m.positions[j]!,m.positions[j+1]!,m.positions[j+2]!] as const);
+        if(v.every(t=>t[1]<sy(1216)-1e-5)||v.every(t=>t[1]>sy(1472)+1e-5)||
+           v.every(t=>t[0]<sx(1176)-1e-5)||v.every(t=>t[0]>sx(4648)+1e-5)||
+           v.every(t=>t[2]<sz(-4088)-1e-5)||v.every(t=>t[2]>sz(-664)+1e-5))continue;
+        const j=p[0]!;
+        out.push({id:r.part,v,n:[m.normals?.[j]??0,m.normals?.[j+1]??0,m.normals?.[j+2]??0]});
+      }
+      return out;
+    };
+    const before=gather(old), byLevel=all.map(gather), low=byLevel[2]!;
+    const removed=new Set<string>();
+    for(const w of ribs){
+      const of=(f:typeof before)=>f.filter(t=>t.id===w.id);
+      const caps=of(before).filter(t=>t.v.every(p=>close(p[0],sx(4392)))&&close(t.n[0],1));
+      expect(caps).toHaveLength(2);
+      expect(of(low)).toEqual(of(before).filter(t=>!caps.includes(t)));
+      for(const t of caps)removed.add(t.v.flat().join(","));
+    }
+    expect(removed.size).toBe(20);
+    const oldUntouched:number[]=[];
+    for(let i=0;i<old.contact.length;i+=9) {
+      const t=old.contact.slice(i,i+9);
+      if(!removed.has(t.join(",")))oldUntouched.push(...t);
+    }
+    expect(oldUntouched.length).toBe(old.contact.length-20*9);
+    expect(far.contact.slice(0,oldUntouched.length)).toEqual(Float32Array.from(oldUntouched));
+
+    // Survey strips checked independently in projected area, including
+    // synthetic *back*-faces and the open west end. Do not use builder spans.
+    const edge=(x:number,z:number,a:number,b:number,y:number)=>[[x,y,a],[z,y,a],[x,y,b],[z,y,b]] as const;
+    const sections=[
+      edge(1176,4648,-4088,-664,1216),edge(1176,4584,-4048,-728,1216),
+      edge(1176,4392,-3856,-920,1408),edge(1176,4392,-3856,-920,1472),
+    ].map(s=>s.map(p=>pt(p).map(Math.fround) as unknown as V));
+    type P=readonly [number,number];
+    const signed=(p:readonly P[])=>p.reduce((a,[x,y],i)=>{
+      const [b,c]=p[(i+1)%p.length]!;return a+x*c-y*b;
+    },0)/2;
+    const clipped=(p:readonly P[],q:readonly P[])=>{
+      let poly=p;
+      for(const [i,a] of q.entries()){
+        const b=q[(i+1)%q.length]!,qsign=Math.sign(signed(q));
+        const d=(p:P)=>((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))*qsign;
+        const hit:P[]=[];
+        for(const [j,c] of poly.entries()){
+          const n=poly[(j+1)%poly.length]!,u=d(c),v=d(n);
+          if(u>=0)hit.push(c);
+          if((u>=0)!==(v>=0)){const s=u/(u-v);hit.push([c[0]+s*(n[0]-c[0]),c[1]+s*(n[1]-c[1])]);}
+        }
+        poly=hit;
+      }
+      return Math.abs(signed(poly));
+    };
+    for(const a of byLevel){
+      const areas:number[]=[];
+      for(const [stage,label] of ["plate","bevel","mount"].entries()){
+        const [s,t]=[sections[stage]!,sections[stage+1]!];
+        let sum=0;
+        for(const [side,index,quad] of [
+          ["south",2,[s[0]!,s[1]!,t[1]!,t[0]!]],
+          ["east",0,[s[1]!,s[3]!,t[3]!,t[1]!]],
+          ["north",2,[s[3]!,s[2]!,t[2]!,t[3]!]],
+        ] as const){
+          const n0:V=side==="south"?[0,0,1]:side==="east"?[-1,0,0]:[0,0,-1];
+          const N:V=stage===0?[0,-1,0]:stage===1?[n0[0]*Math.SQRT1_2,-Math.SQRT1_2,n0[2]*Math.SQRT1_2]:n0;
+          const drop=stage===0?1:index;
+          const toP=(p:V):P=>drop===0?[p[1],p[2]]:drop===1?[p[0],p[2]]:[p[0],p[1]];
+          const plane=dot(quad[0]!,N), polygon=quad.map(toP);
+          const same=a.filter(t=>t.v.every(p=>close(dot(p,N),plane)))
+            .map(t=>({...t,area:clipped(t.v.map(toP),polygon)/Math.abs(N[drop]!)})).filter(t=>t.area>2e-5);
+          expect(same.map(t=>t.id)).toEqual(Array(2).fill(q.id+"."+label+"."+side));
+          expect(same.every(t=>t.n.every((v,i)=>close(v,N[i]!)))).toBe(true);
+          sum+=same.reduce((p,t)=>p+t.area,0);
+        }
+        areas.push(sum);
+      }
+      for(const [i,expected] of [89.62,413.7423198,93.68].entries())expect(areas[i]).toBeCloseTo(expected,3);
+      const band=a.filter(t=>t.id.startsWith(q.id+"."));
+      expect(band).toHaveLength(18);
+      expect(band.every(t=>!t.v.every(p=>close(p[0],sx(1176))))).toBe(true);
+      // XZ containment proves the middle is not capped by a new pane.
+      for(const x of [1280,2704,4260])for(const z of [-3712,-2384,-1040]){
+        const d=1e-4,X=sx(x),Z=sz(z),cell=[[X-d,Z-d],[X+d,Z-d],[X+d,Z+d],[X-d,Z+d]] as const;
+        expect(band.some(t=>clipped(t.v.map(p=>[p[0],p[2]]),cell)>1e-9)).toBe(false);
+      }
+    }
+    const wall=(axis:0|2,plane:number,sign:number,u:number,y:number)=>l.walls.some(w=>{
+      const at=axis===0?sx(plane):sz(plane),along=axis===0?sz(u):sx(u);
+      if(w.plane.axis!==axis||w.plane.sign!==sign||!close(w.plane.at,at)||along<w.p[0]-1e-7||along>w.p[1]+1e-7)return false;
+      const f=(along-w.p[0])/(w.p[1]-w.p[0]);
+      return sy(y)>=w.p[2]+f*(w.p[4]-w.p[2])-1e-6&&sy(y)<=w.p[3]+f*(w.p[5]-w.p[3])+1e-6;
+    });
+    for(const [axis,n,s,a,b] of [[2,-4088,1,1176,4648],[2,-664,-1,1176,4648],[0,4648,-1,-4088,-664]] as const)
+      for(let i=1;i<9;i++)expect(wall(axis,n,s,a+(b-a)*i/9,1216)).toBe(true);
+    for(const [start,delta] of [[-4048,192],[-728,-192]])for(let i=1;i<9;i++)
+      expect(wall(0,1176,1,start!+delta!*i/9,1216+192*i/9)).toBe(true);
+    const roof=l.roof?.find(f=>close(f.y,sy(1472))&&close(f.p[0],sx(1040))&&close(f.p[1],sx(4648)))!;
+    expect(roof.p).toEqual([sx(1040),sx(4648),sz(-4088),sz(-664),sz(-4088),sz(-664)]);
+    for(const t of low.filter(t=>t.id.startsWith(q.id+".mount.")))for(const [x,y,z] of t.v)
+      if(close(y,roof.y))expect(x>=roof.p[0]&&x<=roof.p[1]&&z>=roof.p[2]&&z<=roof.p[3]).toBe(true);
+
+    const alt={...q,id:"structure.hangar-shoulder.alt",at:[0,0,0] as const,yaw:Math.PI/2,
+      run:6,span:8,lip:{east:.7,south:.4,north:.5},bevel:.75,rise:.75,mount:.3};
+    const w=new Structure();hangarShoulderModule(w,alt);
+    expect(w.contact).toHaveLength(18*9);
+    expect(hangarShoulderPoint(alt,[4.55,1.05,2.4]).every((x,i)=>close(x,[2.4,1.05,-4.55][i]!))).toBe(true);
+    expect(hangarShoulderJoins(alt,{axis:0,at:2.4,sign:1},[-4.55,-1,.85,.95,.85,.95],.12))
+      .toEqual({lowU:[.85,.95]});
+    expect(hangarShoulderJoins(alt,{axis:0,at:1.2,sign:1},[-4.55,-1,.85,.95,.85,.95],.12)).toBeUndefined();
+    expect(()=>hangarShoulderModule(w,{...alt,span:1})).toThrow(/Invalid open hangar shoulder/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

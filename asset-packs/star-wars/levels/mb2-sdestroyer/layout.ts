@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { hangarShoulderJoins, hangarShoulderModule, measuredHangarShoulder, type HangarShoulder } from "./hangar-shoulder";
 import { dockRevealJoins, dockRevealModule, measuredEastDockReveal, type DockReveal } from "./dock-reveal";
 import { boundServiceGrate, measuredServiceGrate, preserveGrateContact, serviceGratePreview, serviceGrateRim, type ServiceGrate } from "./service-grate";
 import { measuredServiceCorners, serviceCornerModule, type ServiceCorner } from "./service-corner";
@@ -93,6 +94,7 @@ export type Layout = Readonly<{
   serviceCorners?: readonly ServiceCorner[];
   serviceGrates?: readonly ServiceGrate[];
   dockReveals?: readonly DockReveal[];
+  hangarShoulders?: readonly HangarShoulder[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -244,6 +246,7 @@ export function surveyedLayout(): Layout {
   const highBay = measuredUpperPerimeter(metresPerUnit, surveyOrigin);
   const recess = measuredRecess(metresPerUnit, surveyOrigin);
   const eastDock = measuredEastDockReveal(metresPerUnit,surveyOrigin);
+  const westHangarShoulder = measuredHangarShoulder(metresPerUnit,surveyOrigin);
   const stock: Wall[] = walls.flatMap(([axis, sign, h, paint, ...row]) => {
     const plane: Plane = {
       axis: axis === 0 ? 0 : 2,
@@ -300,7 +303,9 @@ export function surveyedLayout(): Layout {
         const frame = revealJoins(gates, plane, p);
         const highBaySeat = upperPerimeterJoins(highBay, plane, p, stockDepth);
         const dockSeat = dockRevealJoins(eastDock,plane,p,stockDepth);
-        const joins = frame || highBaySeat || dockSeat ? { ...frame, ...highBaySeat, ...dockSeat } : undefined;
+        const shoulderSeat = hangarShoulderJoins(westHangarShoulder,plane,p,stockDepth);
+        const joins = frame || highBaySeat || dockSeat || shoulderSeat
+          ? { ...frame, ...highBaySeat, ...dockSeat, ...shoulderSeat } : undefined;
         return {
           id: "structure.wall.s" + surveyPartKey([axis, sign, h, paint, ...row]) + ".r" + surveyPartKey(p),
           p, plane, depth: stockDepth, paint: paint === 0 ? "bulkhead" : "frame",
@@ -377,6 +382,7 @@ export function surveyedLayout(): Layout {
     serviceCorners: measuredServiceCorners(metresPerUnit,surveyOrigin),
     serviceGrates: [measuredServiceGrate(metresPerUnit,surveyOrigin)],
     dockReveals: [eastDock],
+    hangarShoulders: [westHangarShoulder],
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -487,6 +493,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.highSoffits ?? []) highSoffitModule(w, p);
   for (const p of layout.serviceCorners ?? []) serviceCornerModule(w, p);
   for (const p of layout.dockReveals ?? []) dockRevealModule(w, p);
+  for (const p of layout.hangarShoulders ?? []) hangarShoulderModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

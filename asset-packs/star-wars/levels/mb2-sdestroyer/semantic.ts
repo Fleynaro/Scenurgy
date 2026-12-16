@@ -73,6 +73,9 @@ const roles = [
   "service-corner-return",
   "service-grate-rim",
   "service-grate-return",
+  "hangar-shoulder-lip",
+  "hangar-shoulder-bevel",
+  "hangar-shoulder-mount",
   "dock-fascia",
   "dock-splay",
   "light-standard",
@@ -147,6 +150,8 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "hangar-shoulder":
+      return p.includes("bevel") ? "hangar-shoulder-bevel" : p.includes("mount") ? "hangar-shoulder-mount" : "hangar-shoulder-lip";
     case "dock-reveal":
       return p.includes("splay") ? "dock-splay" : "dock-fascia";
     case "service-grate":
