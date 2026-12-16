@@ -49,6 +49,8 @@ const AXES = [
   "parkPaths",
   "industry",
   "overheadUtilities",
+  "walkLeftDemand",
+  "walkRightDemand",
   "urbanDetail",
   "urbanSpread",
   "urbanRelief",

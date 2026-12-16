@@ -1,4 +1,4 @@
-import { routeFrame } from "../../core/index";
+import { offset, routeFrame } from "../../core/index";
 import type { Point, RoutePath, RoutePort } from "../../core/index";
 import { bridgeSettings } from "../../bridges/index";
 import type { BridgeStructure } from "../../bridges/index";
@@ -61,6 +61,9 @@ export interface RoadLink {
   /** Explicit one-way traffic from source to destination. Directional paint
    * follows the trimmed profile when enabled, independent of lane count. */
   readonly oneWay?: boolean;
+  /** Treat a straight chord as the centre of the complete right-of-way.
+   * The carriageway may shift, but the measured plot edges remain fixed. */
+  readonly centreReserve?: boolean;
   /** Optional occurrence-specific section/marking controls. */ readonly section?: Section;
   /** Explicit structure below this edge. Omission never authorizes a crossing. */ readonly bridge?: Span;
 }
@@ -144,7 +147,10 @@ export function readNetwork(data: unknown): RoadNetwork {
   }
   const ids = new Set<string>();
   for (const e of graph.edges as readonly RoadLink[]) {
-    fields(e, ["id", "from", "to", "bend", "oneWay", "section", "bridge"]);
+    fields(e, ["id", "from", "to", "bend", "oneWay", "centreReserve", "section", "bridge"]);
+    if (e.centreReserve !== undefined && (typeof e.centreReserve !== "boolean" ||
+        (e.centreReserve && (e.bridge || e.bend))))
+      throw new RangeError("Reserved axes require straight non-bridge sections");
     if (e.oneWay !== undefined && typeof e.oneWay !== "boolean")
       throw new RangeError("Expected a boolean one-way flag");
     if (!token(e.id) || ids.has(e.id) || !names.has(e.from) || !names.has(e.to) || e.from === e.to)
@@ -185,7 +191,7 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
       throw new RangeError("One-way edge cannot have opposing lanes");
     const p = roadSettings({ ...common, ...(edge.oneWay && { opposing: 0 }), ...edge.section });
     const { left, right } = roadSection(p),
-      half = Math.max(-left, right);
+      half = edge.centreReserve ? (right - left) / 2 : Math.max(-left, right);
     if (edge.bridge && p.walkLeft !== p.walkRight)
       throw new RangeError("Deck needs a centered section or a lateral adapter");
     const angle = (edge.bend ?? 0) * rad,
@@ -228,10 +234,13 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
     const run = length - from.radius - to.radius;
     if (run < 2) throw new RangeError("No room for clipped span " + edge.id);
     const start = from.radius / length;
-    const origin = routeFrame(
+    const first = routeFrame(
       { origin: a, length, heading: heading / rad, bend: angle / rad },
       start,
-    ).center;
+    );
+    // Use the surveyed frame on both the straight and its reversed hub
+    // arm. Contact, ports, wear and geometry now share the same translation.
+    const origin = edge.centreReserve ? offset(first, (p.walkLeft - p.walkRight) / 2) : first.center;
     // Re-ease elevation on the shortened interval. Both transverse planes
     // are level even when the *interior* of the link climbs steeply.
     const path = {

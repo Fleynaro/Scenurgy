@@ -220,9 +220,31 @@ Only its individual courses reserve planting space, not its full AABB.
 ### Contemporary asphalt walks
 
 The street keeps the director's full corridor, not a separately expanded
-sidewalk rectangle. For example, a 7 m side street, an 8.8 m local street,
-a 10.6 m collector and a 15 m boulevard retain 0.95, 1.40, 1.85 and 2.00 m
-of raised walk on either side. Changing the stone size never moves a house in an
+sidewalk rectangle. Ordinary unsurveyed 7, 8.8, 10.6 and 15 m streets retain
+0.95, 1.40, 1.85 and 2.00 m respectively on each side. Russian modern
+neighbourhoods also choose signed banks before road splitting. The two
+optional context sliders `walkLeftDemand` and `walkRightDemand` (0–1) use
+the **positive local grid axis**, not the camera or traffic direction.
+Auto reads density, centrality and cost at each frontage, with a seeded
+tie-break per row/column. Explicit zero requests no *optional* strip on
+that side; mandatory access wins over zero.
+
+* A 4.8 m private/service lane has room for one raised bank (1.05–1.30 m)
+  or a shared low-speed asphalt lane. With demand on both sides, the
+  stronger side wins. This is road geometry, not a vehicle speed limiter.
+* A 6.4 m settlement spine keeps one continuous raised walk; denser
+  frontage can add the second, narrower bank.
+* An 8.8 m town street protects both 1.40 m apartment landing minima and
+  keeps at least 2.50 m per motor lane. A wider bank can narrow the asphalt,
+  but never shifts its outer reservation into the adjoining front garden.
+
+Hub arms reverse the signed profile where needed. The metered carriageway
+axis is offset inside the original corridor; all LODs use the same width
+pair chosen before clipping, including the distant skyline projection.
+The policy does not reclassify authored roads, diagonals, collectors, rails,
+bridge decks, mixed-style edges, relief streets or other regions.
+
+Changing the stone size never moves a house in an
 already resolved plan. Inside each walk the larger roadward kerb responds
 to local density and the narrow garden edging to local finish cost. Both
 adjust to the measured width. The centre is rolled asphalt rather than a

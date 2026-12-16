@@ -16,7 +16,7 @@ import type { RouteSpec, StreetLink } from "./types";
  * @param span - Directed road use and the Director's full corridor width.
  * @param context - Local occupation. A blank scope preserves the general street.
  * @returns A physical cross-section whose total is exactly that width.
- * Allocate sidewalks only when two usable strips fit. Narrow service roads
+ * Keep two walks unless the corridor has a signed local survey. Shared lanes
  * still have a real 1.8 m minimum driving surface, not two fictitious lanes.
  */
 export function allocate(span: StreetLink, context?: Context): NonNullable<RoadLink["section"]> {
@@ -60,15 +60,17 @@ export function allocate(span: StreetLink, context?: Context): NonNullable<RoadL
     };
   }
   const walk = span.use || w < 4 ? 0 : Math.min(2, (w - 3.2) * 0.25);
-  const shoulder = Math.min(span.use === "trunk" ? 0.3 : 0.25, (w - 2 * walk - 1.8) / 2);
-  const carriage = w - 2 * (walk + shoulder);
+  const [walkLeft, walkRight] = span.walks ?? [walk, walk];
+  const free = span.walks ? w - (walkLeft + walkRight) : w - 2 * walk;
+  const shoulder = Math.min(span.use === "trunk" ? 0.3 : 0.25, (free - 1.8) / 2);
+  const carriage = span.walks ? free - 2 * shoulder : w - 2 * (walk + shoulder);
   const lanes = Math.max(1, Math.round(carriage / 3.12));
   return {
     lanes,
     laneWidth: carriage / lanes,
     shoulder,
-    walkLeft: walk,
-    walkRight: walk,
+    walkLeft,
+    walkRight,
     ...(lanes === 1 && { opposing: 0 }),
   };
 }
@@ -152,6 +154,7 @@ function graph(route: RouteSpec, context: Context): RoadNetwork {
       from: "n" + String(span.from),
       to: "n" + String(span.to),
       ...(span.bend && { bend: span.bend }),
+      ...(span.walks && span.walks[0] !== span.walks[1] && { centreReserve: true }),
       section: {
         ...section(span),
         ...(span.transitOnly && { stripe: 0, edgeLine: 0 }),

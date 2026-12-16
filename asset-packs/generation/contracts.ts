@@ -45,6 +45,11 @@ export type Context = Readonly<{
   industry?: number;
   /** Extent of pole-mounted lines on eligible local streets; zero suppresses them. */
   overheadUtilities?: number;
+  /** Local street walking demand in the original positive street direction.
+   * Each bank inherits independently. Zero asks for shared service access
+   * where safe; a committed urban frontage retains its accessible minimum. */
+  walkLeftDemand?: number;
+  walkRightDemand?: number;
   /** Arable coverage of field areas; zero leaves natural meadows. */
   cultivation?: number;
   /** Forest and field plants only. Omit to inherit density; zero clears

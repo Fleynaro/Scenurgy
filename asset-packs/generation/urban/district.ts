@@ -1,3 +1,4 @@
+import { localWalks } from "./local-walks";
 import { weave } from "./weave";
 import { contour, precinct } from "./contour";
 import { fabric } from "./fabric";
@@ -33,6 +34,7 @@ export type SurveyInput = SurveyWindow & {
 export const roadY = 5.08;
 /** A linear demand before the junctions are physically trimmed. */
 export interface Run extends Sweep {
+  readonly walks?: StreetLink["walks"];
   readonly id: string;
   readonly source: string;
   readonly width: number;
@@ -447,7 +449,10 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
           width,
           district: d,
         };
-        if (touches(run.bounds, demand) && allowed(run)) runs.push(run);
+        if (touches(run.bounds, demand) && allowed(run)) {
+          const walks = bearing === 2 ? undefined : localWalks(input, d, run, horizontal, horizontal ? j : i);
+          runs.push(walks ? { ...run, walks } : run);
+        }
       }
     });
     if (neighbourhood?.swaps.size) {

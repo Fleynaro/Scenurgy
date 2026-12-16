@@ -651,7 +651,8 @@ export class Skyline {
       const spans = intervals({ ...piece, route: { nodes: piece.route.nodes, links: [edge] } });
       const slope = (t: number) => piece.at.y + a.y + (b.y - a.y) * t * t * (3 - 2 * t) + k * 0.001;
       const w = edge.width / 2;
-      const path = piece.classId === "junction" ? 0 : (allocate(edge, context).walkLeft ?? 0);
+      const section = piece.classId === "junction" ? undefined : allocate(edge, context);
+      const west = section?.walkLeft ?? 0, east = section?.walkRight ?? 0;
       const split = edge.bend ? (edge.bend * Math.PI) / 180 / spans.length / 2 : 0;
       for (const [i, span] of spans.entries()) {
         const yaw = Math.atan2(span.b.x - span.a.x, span.b.z - span.a.z);
@@ -685,11 +686,9 @@ export class Skyline {
           }
           this.face(left(x0), right(x0), right(x1), left(x1), color);
         };
-        strip(-w + path, w - path, edge.transitOnly ? pigment(0x665e55) : asphalt);
-        if (path) {
-          strip(-w, -w + path, pavement);
-          strip(w - path, w, pavement);
-        }
+        strip(-w + west, w - east, edge.transitOnly ? pigment(0x665e55) : asphalt);
+        if (west) strip(-w, -w + west, pavement);
+        if (east) strip(w - east, w, pavement);
         if (edge.deck)
           for (const x of [-w, w]) {
             const c = left(x),

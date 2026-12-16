@@ -23,6 +23,9 @@ export interface RouteSpec {
 
 /** One arc (possibly straight) with a smooth, level-ended change of grade. */
 export interface StreetLink {
+  /** Signed sidewalk metres in the directed link frame, after a complete
+   * corridor survey. Zero is a genuine absence, not an inherited default. */
+  readonly walks?: readonly [left: number, right: number];
   /** An exclusive tram outlet on a shared hub, or an entire segregated section. */
   readonly transitOnly?: true;
   /** Index of the departure socket in the native-scale local array. */
