@@ -13,6 +13,7 @@ const expected=[8012,8660,3320];
 const release = [shirt,jeans,boots,"wardrobe.ara-toigo-halter-midi","wardrobe.ara-fedora01","wardrobe.ara-aviators","wardrobe.ara-sunglasses","wardrobe.ara-sunglasses-sleek",
   "wardrobe.ara-crew-tee","wardrobe.ara-long-sleeve",
   "wardrobe.ara-casual02-shorts",
+  "wardrobe.ara-shoes03",
 ];
 const six = [
   [1.60,0.06,0.08,0], [1.74,0.46,0.50,0], [1.92,0.38,0.99,0],

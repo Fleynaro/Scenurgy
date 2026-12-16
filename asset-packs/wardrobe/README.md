@@ -40,3 +40,5 @@ open-cuff tolerance is not a claim of full cloth simulation.
 [Shared eyewear registration](imported/OPTICAL_FIT.md) preserves the three source styles.
 
 [Tailored shorts](imported/lower/README.md) is a separate waist/legs choice with a six-body fit and a joint coverage correction.
+
+[Original lug-sole lace-up boots](imported/lower/FOOTWEAR.md) is an independent footwear choice, with separately verified shorts and jeans cuff combinations.

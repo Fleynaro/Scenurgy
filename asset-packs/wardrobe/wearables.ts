@@ -7,6 +7,7 @@ import {
 import { topCuts } from "./imported/tops";
 import { fit, proxy } from "./imported/fit";
 import { bottomProviders } from "./imported/lower/bottoms";
+import { newBootProvider } from "./imported/lower/boots";
 import { opticalProviders } from "./imported/eyewear-wearable";
 import maleShirt from "./imported/generated/male-casual01-shirt";
 import maleJeans from "./imported/generated/male-casual01-jeans";
@@ -65,6 +66,7 @@ const topProviders = topCuts.map(({pack,name,dye,sleeve}) => item(pack,"shirt",n
 const providers = [
   ...opticalProviders,
   ...bottomProviders,
+  newBootProvider,
   item(maleShirt,"shirt","Ara · casual collared shirt",0x484f83),
   item(maleJeans,"denim","Ara · casual dark jeans",0x26385d),
   item(boot,"leather","Ara · lace-up ankle boots",0x956437),

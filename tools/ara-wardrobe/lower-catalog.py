@@ -1,4 +1,4 @@
-"""Admit modular Ara/MakeHuman lower-body pieces from the signed CC0 archive.
+"""Admit original modular Ara/MakeHuman lower-body pieces from the signed CC0 archive.
 
 The common converter owns canonical positions, masks, proxies and atlas
 compaction. This file adds only pinned source component recipes and
@@ -25,6 +25,26 @@ OUTFITS = {
         "top": (1482,), "bottom": (0, 391),
         "slot": "body:legs", "shape": "button-front shorts",
     },
+
+}
+
+BOOTS = {
+    "id": "shoes03",
+    "sha256": "63f4bd49c3c5de6e6c9cb2d8ae5eb0e7f811f41d0e667ca5290c135bd30a093a",
+    "components": {0: 126, 108: 40, 148: 40, 188: 40, 228: 40, 268: 746,
+                   1032: 126, 1140: 40, 1180: 40, 1220: 40, 1260: 40, 1300: 746},
+    "sockComponents": (0, 1032), "slot": "body:feet",
+    "shape": "lug-sole lace-up boot stock, not the optional procedural tall shaft",
+}
+
+# These canonical decoded streams are identical despite different file/material
+# metadata. Keep colour/pattern variation on one stock geometry instead.
+DUPLICATES = {
+    "shoes01": (MEMBERS["proxies/shoes_shoes01.pack"], "shoes01"),
+    "shoes02": ("19d9cd5f66b65b0ec8b82369ec97dc51fa5588cbfa640828e8fd2b0648af97ed", "shoes02"),
+    "shoes04": ("15584e102a39cb2d763c924a07b6b761d4788b6faa74f8192f37ccaf09af124c", "shoes01"),
+    "shoes05": ("2aaf6b89347761c600b38b0d5a40fef5557ec4e16b5c6fc880a27a134fb24e2b", "shoes02"),
+    "shoes06": ("bf615074481682e6dc91f1c7e3ece0ce8805e62a9c419618d40421f72c4fbdc7", "shoes02"),
 }
 
 
@@ -69,12 +89,12 @@ def fits(meta, arrays, recipe, reorder=False):
     return faces, uv, islands
 
 
-def read_proxy(bundle, selector, recipe, catalog):
+def read_proxy(bundle, type, selector, recipe, catalog):
     """Only assets explicitly present in the pinned official catalog qualify."""
-    path = f"proxies/outfit_{selector}.pack"
-    check(any(e["id"] == selector and e["file"] == path for e in catalog["outfits"]), path)
+    path = f"proxies/{type}_{selector}.pack"
+    check(any(e["id"] == selector and e["file"] == path for e in catalog[{"outfit": "outfits", "shoes": "shoes"}[type]]), path)
     meta, arrays = unpack(member(bundle, path, recipe["sha256"]))
-    check(meta["kind"] == "outfit" and meta["id"] == selector, "Unexpected source ID " + path)
+    check(meta["kind"] == type and meta["id"] == selector, "Unexpected source ID " + path)
     return path, meta, arrays
 
 
@@ -86,7 +106,8 @@ def emit(out, selector, recipe, path, meta, arrays, faces, uv, choice, mask, rol
            "arr":compact(arrays, faces, uv, ids, mask)}
     pathout = out / (recipe["id"] + ".ts")
     with pathout.open("x", encoding="utf-8", newline="\n") as file:
-        file.write("// Generated from pinned Ara CC0 proxies; see lower-bottoms-provenance.json.\n"
+        ledger="boots" if selector == "shoes03" else "bottoms"
+        file.write(f"// Generated from pinned Ara CC0 proxies; see lower-{ledger}-provenance.json.\n"
                    "export default " + dumps(row, separators=(",", ":")) + ";\n")
     indices = {vertex for f in ids for vertex in faces[f]}
     span = [[round(func(positions[i][axis] for i in indices), 5) for func in [min, max]] for axis in range(3)]
@@ -111,8 +132,8 @@ def run(src, out, reorder, selection):
         check(meta["vertexCount"] == SAMPLES and meta["faceCount"] == 13378, "Unexpected base chart")
         body_faces = [geometry["faceVerts"][i:i+4] for i in range(0, len(geometry["faceVerts"]), 4)]
         entries = []
-        for selector, recipe in OUTFITS.items():
-            path, h, a = read_proxy(bundle, selector, recipe, catalog)
+        for selector, recipe in (OUTFITS.items() if selection != "boots" else ()):
+            path, h, a = read_proxy(bundle, "outfit", selector, recipe, catalog)
             faces, uv, islands = fits(h, a, recipe, reorder)
             top, bottom = ([n for key in recipe[k] for n in islands[key]] for k in ("top", "bottom"))
             check(sorted(top + bottom) == list(range(len(faces))), "Lost or duplicated source face")
@@ -124,9 +145,39 @@ def run(src, out, reorder, selection):
             entries.append(emit(out, selector, recipe, path, h, a, faces, uv, bottom, bottom_mask,
                                 {"bottom":list(recipe["bottom"]), "excludedTop":list(recipe["top"])}, fitted))
 
+        if selection == "boots":
+            verified = {}
+            for name, (digest, canonical) in DUPLICATES.items():
+                _, m, a = read_proxy(bundle, "shoes", name, {"sha256":digest}, catalog)
+                verified[name] = (a, m["scale"])
+                check(verified[name] == verified[canonical], "Expected exact shoe material alias")
+            recipe = BOOTS
+            path, h, a = read_proxy(bundle, "shoes", "shoes03", recipe, catalog)
+            faces, uv, islands = fits(h, a, recipe, reorder)
+            check(not any(a == material[0] and h["scale"] == material[1] for material in verified.values()),
+                  "A duplicate shoe must be a palette preset, not a new mesh")
+            mask, = masks("shoes", a["deleteVerts"], body_faces, faces, [list(range(len(faces)))], None, positions)
+            sock = [islands[x] for x in recipe["sockComponents"]]
+            # The same disconnected source island may have split UV panels
+            # appearing in multiple index runs. Derive its exact runs instead
+            # of taking a bounding span that would steal some leather faces.
+            original_ranges = []
+            for fid in sorted(i for island in sock for i in island):
+                if not original_ranges or original_ranges[-1][1] != fid:
+                    original_ranges.append([fid, fid+1])
+                else:
+                    original_ranges[-1][1] = fid+1
+            check(sum(hi - lo for lo, hi in original_ranges) == 252, "Wrong original sock face count")
+            (out/"lower-roles.ts").write_text(
+                "// Generated original shoe component roles; see lower-boots-provenance.json.\n"
+                "export const shoeSockRanges = "+dumps(original_ranges,separators=(",",":"))+" as const;\n",
+                encoding="utf-8")
+            entries.append(emit(out, "shoes03", recipe, path, h, a, faces, uv, range(len(faces)), mask,
+                                {"sockFacesHalfOpen":original_ranges}, coords(a, h["scale"], positions)))
+
     (out/f"lower-{selection}-provenance.json").write_text(dumps({
         "upstream":PIN,"archiveSha256":ARCHIVE,"license":"CC0-1.0","licenseSha256":MEMBERS["LICENSE.txt"],
-        "exactGeometryAliases":{},"entries":entries,
+        "exactGeometryAliases":{k:v[1] for k,v in DUPLICATES.items() if k!=v[1]} if selection=="boots" else {},"entries":entries,
     }, indent=2)+"\n", encoding="utf-8")
     print([(e["id"], e["quads"], e["mask"]) for e in entries])
 
@@ -136,6 +187,6 @@ if __name__ == "__main__":
     args.add_argument("archive", type=Path)
     args.add_argument("out", type=Path)
     args.add_argument("--reverse-component-order", action="store_true")
-    args.add_argument("--selection", required=True, choices=("bottoms",))
+    args.add_argument("--selection", required=True, choices=("bottoms","boots"))
     options = args.parse_args()
     run(options.archive, options.out, options.reverse_component_order, options.selection)
