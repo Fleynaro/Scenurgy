@@ -277,6 +277,7 @@ async function compareRoof(seed: number, snow: number) {
   const map = district(seed);
   const run = openVectorGeneration({ ...map, context: { ...map.context, snow, winter: snow } });
   let houses = 0, peaks = 0, delta = 0, bytes = 0, tris = 0;
+  let inns = 0, timber = 0, maxTimberGap = 0, timberTris = 0, redHome = 0;
   const roofShapes = new Set<string>();
   for (const x of [0, -1]) {
     const page = { x, z: 0 };
@@ -290,7 +291,31 @@ async function compareRoof(seed: number, snow: number) {
     expect(size).toBeLessThan(1.5 * 1024 * 1024);
     bytes += size;
     for (const home of source.instances) {
-      if (home.providerId !== "buildings.houses" || home.classId !== "house") continue;
+      if (home.classId === "tavern") {
+        // Inns share the entrance tally, not the residential roof kit.
+        // Still prove that each silhouette and its actual gate exist.
+        expect(source.instances.some(i => i.id === home.id + ":gate-path")).toBe(true);
+        expect(horizon.instances.some(i => points(i, k => k === home.id).length > 0)).toBe(true);
+        inns++;
+        continue;
+      }
+      if (home.classId !== "house") continue;
+      if (home.providerId === "russia.izba") {
+        const shot = timberRoof(home, horizon.instances);
+        timber++;
+        maxTimberGap = Math.max(maxTimberGap, shot.delta);
+        timberTris += shot.triangles;
+        const gate = source.instances.find(row => row.id === home.id + ":gate-path");
+        if (seed === 138 && gate && Math.hypot(gate.at.x - 35.4864, gate.at.z - 46.9686) < 0.01) {
+          expect(Math.hypot(gate.at.x - home.at.x, gate.at.z - home.at.z)).toBeCloseTo(0.5, 5);
+          redHome++;
+          console.log("SignedRed", JSON.stringify({ id: home.id, provider: home.providerId,
+            at: home.at, yaw: home.yaw, width: home.params?.width, depth: home.params?.depth,
+            pitch: home.params?.pitch, verge: home.params?.verge, hip: home.params?.hip, ...shot }));
+        }
+        continue;
+      }
+      expect(home.providerId).toBe("buildings.houses");
       const local = points(home, key => key.startsWith("roof.") && key.endsWith(".deck"));
       const remote = horizon.instances.flatMap(b => points(b, key => key === home.id));
       if (!remote.length || !local.length) throw Error("Unmatched roof " + home.id);
@@ -313,7 +338,13 @@ async function compareRoof(seed: number, snow: number) {
       tris += remote.length / 3;
     }
   }
-  console.log("RidgeProof", JSON.stringify({ seed, snow, houses, peaks, delta, bytes, tris }));
+  console.log("RidgeProof", JSON.stringify({ seed, snow, houses, peaks, delta, bytes, tris, inns, timber, maxTimberGap, timberTris }));
+  expect(houses + timber + inns).toBe(seed === 138 ? 39 : 20);
+  if (seed === 138) {
+    expect(timber).toBe(17);
+    expect(redHome).toBe(1);
+  }
+  expect(maxTimberGap).toBeLessThan(0.001);
   expect(roofShapes).toEqual(new Set(["hip", "gable"]));
   expect(houses).toBe(seed === 138 ? 14 : 7);
   expect(delta).toBeLessThan(0.001);
@@ -321,5 +352,36 @@ async function compareRoof(seed: number, snow: number) {
 
 it("keeps the eaves and the direction of real compact roof ridges in the skyline", async () => {
   await compareRoof(138, 0);
+  await compareRoof(138, 1);
   await compareRoof(909, 1);
 }, 30000);
+/** Izbas are not in buildings.houses. Read the native east/west finish
+ * planes at their signed peak ends and four outer eave corners, not the
+ * (intentionally lower) curved midspan or little ridge-cover steel.
+ * All owners are tested, including those off the matched camera. */
+function timberRoof(home: Instance, horizon: readonly Instance[]) {
+  const local = points(home, k => k === "roof.east" || k === "roof.west");
+  const remote = horizon.flatMap(b => points(b, key => key === home.id));
+  if (!remote.length || !local.length) throw Error("Unmatched timber roof " + home.id);
+  const base = Math.min(...local.map(v => v.y)), peak = Math.max(...local.map(v => v.y));
+  const outer = local.filter(p => p.y === peak || p.y === base);
+  const ends = new Map<number, (typeof outer)[number]>();
+  for (const v of outer) {
+    // Select extreme local Z independently in each half of each eave.
+    const x = v.x - home.at.x, z = v.z - home.at.z;
+    const c = Math.cos(home.yaw), s = Math.sin(home.yaw);
+    const across = x * c - z * s, run = x * s + z * c;
+    const key = (v.y === peak ? 4 : across < 0 ? 0 : 2) + Number(run > 0);
+    const old = ends.get(key);
+    if (!old || Math.abs(run) > Math.abs((old.x-home.at.x)*s + (old.z-home.at.z)*c))
+      ends.set(key, v);
+  }
+  expect(ends.size).toBe(6);
+  const projected = Math.max(...remote.map(v => v.y));
+  const tint = Number(home.params?.roofColour);
+  expect(remote.some(p => p.y === projected && p.rgb && [16,8,0].every((shift, i) =>
+    Math.abs((((tint >>> shift) & 255) / 255) ** 2.2 - Number(p.rgb?.[i])) < 1e-6))).toBe(true);
+  const delta = Math.max(Math.abs(peak - projected), ...Array.from(ends.values(), v =>
+    Math.min(...remote.map(t => Math.hypot(t.x - v.x, t.z - v.z, t.y - v.y)))));
+  return { delta, triangles: remote.length / 3 };
+}

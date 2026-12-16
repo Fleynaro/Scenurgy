@@ -551,8 +551,14 @@ export class Skyline {
         );
       }
     }
-    if (sheetCourses && profile?.house) {
-      const roofFrame = houseRoofSection(profile.house);
+    // The two local housing providers own different profiles. Reuse their
+    // outer section only, without native cladding, rib or chimney geometry.
+    const roofFrame = "timberRidge" in p
+      ? { form: "timber", x: Number(p.timberX), z: Number(p.timberZ),
+          rx: 0, rz: Number(p.timberRidge), hipped: p.timberHip === true,
+          gauge: 0, eave: Number(p.timberEave), peak: Number(p.timberPeak) } as const
+      : sheetCourses && profile?.house ? houseRoofSection(profile.house) : undefined;
+    if (roofFrame) {
       if (roofFrame.form !== "flat") {
         // The wall still ends at the upper course: do not stretch its windows
         // to meet a raised roof. A continuous return from the wall head to

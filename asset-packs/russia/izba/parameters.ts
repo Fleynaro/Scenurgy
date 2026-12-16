@@ -138,3 +138,21 @@ export function decodeIzba(source: unknown): Izba {
     );
   }
 }
+
+/** @param p - Decoded wall and roof controls.
+ * @param plate - Finished top of the wall, above the foundation datum.
+ * @returns Native timber roof section. Local Z runs along the ridge. The
+ * verge extends each gable, independently of the lateral eave overhang.
+ * Settling changes the middle of the ridge but never its two endpoints.
+ * Planning workers can ask for the outer profile without loading a draft. */
+export function izbaRoofSection(p: Izba, plate = p.plinth + p.floors * p.storeyHeight) {
+  const x = p.width / 2 + p.overhang,
+    z = p.depth / 2 + p.verge;
+  const hip = p.hip > 0,
+    inset = hip ? Math.max(p.verge + 0.33, p.hip * z * 0.96) : 0;
+  const ridge = z - inset,
+    slope = Math.tan((p.pitch * Math.PI) / 180),
+    rise = x * slope;
+  const edge = plate + 0.05;
+  return { x, z, hip, inset, ridge, slope, rise, edge, top: edge + rise, skin: 0.018 };
+}

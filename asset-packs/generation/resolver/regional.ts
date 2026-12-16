@@ -9,6 +9,8 @@ import {
   decodeCivic,
   decodeChurch,
   decodeIzba,
+  izbaRoofSection,
+  type Izba,
 } from "@scenurgy/russia-pack/urban/parameters";
 import type { Provider, ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
@@ -153,6 +155,7 @@ export function regionalSkyline(r: ResolveRequest): Values | undefined {
   const rise = Number(p.storeyHeight ?? p.height);
   const pitch = Number(p.bayWidth ?? width / Number(p.front ?? 3));
   const timber = stock.form === "timber-home";
+  const section = timber ? izbaRoofSection(p as Izba) : undefined;
   const parish = stock.form === "parish";
   const cap = parish ? Math.min(width, depth) * Number(p.radius) : 0;
   return {
@@ -162,6 +165,13 @@ export function regionalSkyline(r: ResolveRequest): Values | undefined {
     roofColour: Number(p.roofColour),
     glassColour: Number(p.glassColour),
     roof: timber ? "gable" : String(p.roof ?? "flat"),
+    // A private log house and a masonry cottage are independent suppliers.
+    // Snapshot the real timber eave and both ends, never a generic ridge.
+    ...(section && {
+      timberX: section.x, timberZ: section.z, timberRidge: section.ridge,
+      timberEave: section.edge + section.skin, timberPeak: section.top + section.skin,
+      timberHip: section.hip,
+    }),
     pitch: Math.tan(Number(p.pitch ?? 0) * Math.PI / 180),
     raisedBase: Number(p.plinth), aperturePitch: pitch,
     apertureSill: Number(p.sill ?? p.sillHeight ?? rise * 0.2),
