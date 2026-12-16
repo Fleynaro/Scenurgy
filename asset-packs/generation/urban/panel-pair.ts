@@ -118,11 +118,13 @@ export function panelPair(
     // Small in-ground groves occupy the frontage mouth, not the footway.
     // Their local boughs cannot overhang the roofs or contact any porch.
     const edge = z + span / 2 + 0.9;
-    const crown = Math.min(4.8, street - clearWalk - edge - 0.2);
+    // A broad habit and a narrower one share a plan, not one repeated
+    // silhouette. Grow only into a verified gap up to the street edge.
+    const crown = Math.min(side === mirror ? 7.8 : 6.4, street - clearWalk - edge - 0.2);
     if (crown >= 3.6) {
-      const t = piece("grove" + String(side), x + (draw("tree-shift") - 0.5) * 2.3,
+      const t = piece("grove" + String(side), x + (draw("tree-shift" + String(side)) - 0.5) * 2.3,
         edge + 0.5 * crown, crown, crown,
-        courtTrees(draw("tree") > 0.49, 0.37 * crown, true));
+        courtTrees((draw("tree") > 0.49) === (side === mirror), 0.37 * crown, true));
       if (t) slots.push(t);
     }
   }
@@ -172,6 +174,15 @@ export function panelPair(
   }
   // The wider wall recess can receive a low native hedge. Stagger
   // patches within the signed yard; don't put roots on the ground mesh.
+  // On a staggered section, shelter the end seat from the open back of
+  // the estate. Stay beyond the existing two shrub sockets, outside the
+  // entire wing (including its eaves), and inside this very parcel.
+  const shade = Math.min(6.4, edge - back - 0.44);
+  if (shade >= 4.1) {
+    const tree = piece("shelter", spineX + side * (4.37 + shade / 2),
+      back + 0.19 + shade / 2, shade, shade, courtTrees(true, 0.36 * shade, true));
+    if (tree) slots.push(tree);
+  }
   const covered = (lot.context.winter ?? 0) > 0.45 || (lot.context.snow ?? 0) > 0.65;
   if (!covered) {
     const x = spineX + side * 3.23;

@@ -236,3 +236,14 @@ whereas a courtyard entrance cuts only its signed side. Explicit zero
 `urbanDetail`, other eras, high-tech concrete and non-Russian streets keep
 their former pavement. A literal zero for density or cost is not a request
 for the default stone width.
+
+### Planted gaps by the stairs
+
+In modern Russian slab pairs and their L-shaped return wings the **actual**
+foundation, landing spurs and common walk define the usable planting strips.
+Broad and narrow tree habits occupy separate street gaps. Where the stagger
+leaves a full unclaimed pocket, a canopy shelters the end of the rest bay.
+A single non-colliding foliage mesh per walk adds low shrubs and loose grass
+fans on soil, with reduced fans at Mid and no additional Far geometry. It
+stays inside the walk owner's crop envelope. Snow cover, winter and authored
+exclusions suppress planting; the plan and the grade of the walk do not move.

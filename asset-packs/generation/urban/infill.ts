@@ -11,6 +11,7 @@ import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
 import { panelPair } from "./panel-pair";
+import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite } from "./regional";
 import { ruralRow } from "./medieval-rural-stock";
@@ -624,7 +625,8 @@ export async function infill(
           if (lamp) target.push(lamp);
         }
         if (kind === "public-paving" && providerId === "base.public-paving") {
-          const turf = gardenGrass(lot, instance, input.map.seed, input.lod);
+          const turf = panelBorders(lot, instance, slots, input) ??
+            gardenGrass(lot, instance, input.map.seed, input.lod);
           if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });
         }
         break;

@@ -23,11 +23,13 @@ export function courtPlanting(
 ): Instance | undefined {
   const p = paving.params,
     c = paving.context ?? lot.context;
+  const wing = soil && (paving.id === lot.id + ":panel-court:walk" ||
+    paving.id === lot.id + ":corner-court:walk");
   if (
     lod === 2 ||
     lot.bench ||
     !p ||
-    paving.id !== lot.id + (p.layout === footingLayout ? ":footing" : ":paving") ||
+    (!wing && paving.id !== lot.id + (p.layout === footingLayout ? ":footing" : ":paving")) ||
     paving.providerId !== "base.public-paving" ||
     c.region !== "russia" ||
     (c.era !== undefined && c.era !== "modern") ||
@@ -120,7 +122,7 @@ export function courtPlanting(
     const along = bed.width > bed.depth;
     const run = along ? bed.width : bed.depth;
     const span = along ? bed.depth : bed.width;
-    if (span < 1.35 || run < 3.6) continue;
+    if (span < (wing ? 1.21 : 1.35) || run < (wing ? 2.65 : 3.6)) continue;
     let state = Math.floor(dice(seed, key + String(index)) * 4294967296);
     const roll = () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -128,12 +130,14 @@ export function courtPlanting(
     };
     const across = along ? bed.z : bed.x;
     const side = (across === 0 ? 1 : Math.sign(across)) * (roll() < 0.76 ? 1 : -1);
-    const reach = Math.min(1.52, (span / 2 - 0.61) * 0.42);
-    const centre = 0.4 + (span / 2 - 0.61) * 0.5;
+    // Stair strips have no central tree sockets. Even at peak meander,
+    // 0.32 × 1.18 of the short axis fits inside its planted half-width.
+    const reach = wing ? Math.min(1.22, span * 0.32) : Math.min(1.52, (span / 2 - 0.61) * 0.42);
+    const centre = wing ? 0 : 0.4 + (span / 2 - 0.61) * 0.5;
     const length = Math.min(12, run * (0.46 + roll() * 0.42));
     const start = (run - length) * (roll() - 0.5);
     const phase = roll() * Math.PI * 2;
-    const full = span > 2.9 && roll() < vigour * (civic ? 0.9 : 1.3);
+    const full = (wing || span > 2.9) && roll() < vigour * (civic ? 0.9 : 1.3);
     const hue = 0.13 + 0.62 * roll();
     const height = (0.81 + 0.82 * roll()) * (1.06 - 0.28 * managed) * (1 - 0.62 * snow);
     const lobes = Math.min(6, Math.ceil(length / Math.max(1.35, reach * 1.33)));
@@ -160,7 +164,7 @@ export function courtPlanting(
     }
     // At most 28 primary fans per bed. Tufts spill beyond each clump;
     // trim by the support radius, never by clamping roots into a row.
-    const count = Math.min(56, Math.ceil(run * span * 0.88));
+    const count = Math.min(56, Math.ceil(run * span * (wing ? 3.3 : 0.88)));
     for (let i = 0; i < count; i++) {
       const t = roll(),
         lateral = roll(),
@@ -170,7 +174,7 @@ export function courtPlanting(
         dye = roll();
       if (chance > vigour || (lod === 1 && i % 2)) continue;
       const u = i % 3 ? start + (t - 0.5) * length : (t - 0.5) * run;
-      const v = i % 3 ? spine(t) - side * reach * (0.57 + lateral * 1.29) : (lateral - 0.5) * span;
+      const v = wing ? (lateral - 0.5) * (span - 0.63) : i % 3 ? spine(t) - side * reach * (0.57 + lateral * 1.29) : (lateral - 0.5) * span;
       const tall = i % 3 && maturity > managed * 0.69;
       const h = (tall ? 0.23 + 0.29 * maturity : 0.079 + 0.13 * maturity) * (1 - 0.59 * snow);
       const half = tall ? 0.29 + 0.13 * dye : 0.18 + 0.11 * dye;
@@ -197,9 +201,9 @@ export function courtPlanting(
   }
   if (!positions.length) return;
   return {
-    id: lot.id + (soil ? ":foundation-garden" : ":court-planting"),
+    id: wing ? paving.id + "-beds" : lot.id + (soil ? ":foundation-garden" : ":court-planting"),
     classId: "grass",
-    providerId: soil ? "generation:foundation-garden" : "generation:court-planting",
+    providerId: wing ? "generation:panel-garden" : soil ? "generation:foundation-garden" : "generation:court-planting",
     source: lot.source,
     at: paving.at,
     yaw: paving.yaw,
