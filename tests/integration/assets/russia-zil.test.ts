@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import { compileSeatedContact } from "@scenurgy/animations-pack/kinematics";
 import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
+import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import { compileDirectMechanismRig } from "@scenurgy/asset-runtime/mechanisms";
 import { decodeZil, russiaPack } from "@scenurgy/russia-pack";
 import { compileVehicleDrive, vehicleChassis } from "@scenurgy/vehicles-pack/motion";
@@ -343,4 +344,112 @@ it("keeps headlamps physically present when unpowered and uses the existing powe
     expect(mesh.positions).toEqual(lit[i]?.positions);
     expect(mesh.indices).toEqual(lit[i]?.indices);
   });
+});
+
+it("straddles the fixed painted mirror posts on both sides, independent of doors and LOD", async () => {
+  const variants = [
+    { shell: "sloping", mirror: "vertical", crew: false, cabBreadth: 1.84, crown: 1.26 },
+    { shell: "sloping", mirror: "wide", crew: true, cabBreadth: 2.17, crown: 1.66 },
+    { shell: "early", mirror: "round", crew: false, cabBreadth: 1.84, crown: 1.26 },
+    { shell: "rounded", mirror: "vertical", crew: true, cabBreadth: 2.17, crown: 1.66 },
+    { shell: "square", mirror: "wide", crew: false, cabBreadth: 2.17, crown: 1.26 },
+  ] as const;
+  type P = readonly [number, number, number];
+  type Face = readonly [P, P, P];
+  const bounds = (faces: readonly Face[]) => {
+    const v = faces.flat();
+    if (!v.length) throw Error("Missing actual mirror or support triangles");
+    return {
+      x0: Math.min(...v.map((p) => p[0])),
+      x1: Math.max(...v.map((p) => p[0])),
+      y0: Math.min(...v.map((p) => p[1])),
+      y1: Math.max(...v.map((p) => p[1])),
+      z0: Math.min(...v.map((p) => p[2])),
+      z1: Math.max(...v.map((p) => p[2])),
+    };
+  };
+  const overlaps = (a: ReturnType<typeof bounds>, b: ReturnType<typeof bounds>) =>
+    Math.min(a.x1, b.x1) >= Math.max(a.x0, b.x0) &&
+    Math.min(a.y1, b.y1) >= Math.max(a.y0, b.y0) &&
+    Math.min(a.z1, b.z1) >= Math.max(a.z0, b.z0);
+  for (const params of variants)
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await build(
+        checkedGalleryValues(card, { ...card.presets[1]?.values, ...params, lod }),
+        { geometryQuality: "standard" },
+      );
+      const slots = new Map<string, Face[]>();
+      for (const m of model.meshes) {
+        const xyz = (index: number): P => [
+          m.positions[index * 3] ?? NaN,
+          m.positions[index * 3 + 1] ?? NaN,
+          m.positions[index * 3 + 2] ?? NaN,
+        ];
+        for (const { part, firstIndex, indexCount } of m.surfaces ?? [
+          { part: m.part, firstIndex: 0, indexCount: m.indices.length },
+        ]) {
+          if (!part.includes(".mirror") && part !== "truck.cab.screen.trim") continue;
+          const list = slots.get(part) ?? [];
+          for (let i = firstIndex; i < firstIndex + indexCount; i += 3)
+            list.push([
+              xyz(m.indices[i] ?? -1),
+              xyz(m.indices[i + 1] ?? -1),
+              xyz(m.indices[i + 2] ?? -1),
+            ]);
+          slots.set(part, list);
+        }
+      }
+      const trim = slots.get("truck.cab.screen.trim") ?? [];
+      const manifest = model.mechanisms;
+      if (!manifest) throw Error("Missing cab mechanisms");
+      const motion = compileDirectMechanismRig(manifest, model.motionParents);
+      for (const side of ["left", "right"]) {
+        const root = "truck.cab." + side + ".mirror",
+          body = bounds(slots.get(root) ?? []);
+        const door = manifest.controls.find((c) => c.id === side + "FrontDoor");
+        if (!door) throw Error("Missing adjacent door control");
+        expect(door.outputs.length).toBeGreaterThan(0);
+        expect(
+          door.outputs.some(
+            (out) => out.part.startsWith(root) || out.part === "truck.cab.screen.trim",
+          ),
+        ).toBe(false);
+        const address = mechanismAddressKey(door);
+        const closed = motion.sample(new Map([[address, 0]]));
+        const open = motion.sample(new Map([[address, 1]]));
+        expect(open).not.toEqual(closed);
+        expect(
+          open.filter(
+            (pose) => pose.part.startsWith(root) || pose.part === "truck.cab.screen.trim",
+          ),
+        ).toEqual(
+          closed.filter(
+            (pose) => pose.part.startsWith(root) || pose.part === "truck.cab.screen.trim",
+          ),
+        );
+        for (const level of ["lower", "upper"]) {
+          const rod = bounds(slots.get(root + "." + level) ?? []);
+          const shoe = bounds(slots.get(root + "." + level + ".shoe") ?? []);
+          expect(overlaps(shoe, rod)).toBe(true);
+          expect(overlaps(rod, body)).toBe(true);
+          const y = (shoe.y0 + shoe.y1) / 2,
+            z = (shoe.z0 + shoe.z1) / 2;
+          const inside = trim.some(([a, b, c]) => {
+            const uy = b[1] - a[1],
+              uz = b[2] - a[2],
+              vy = c[1] - a[1],
+              vz = c[2] - a[2];
+            const qy = y - a[1],
+              qz = z - a[2],
+              det = uy * vz - uz * vy;
+            if (Math.abs(det) < 1e-10) return false;
+            const u = (qy * vz - qz * vy) / det,
+              v = (uy * qz - uz * qy) / det;
+            const x = a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0]);
+            return u >= 0 && v >= 0 && u + v <= 1 && x > shoe.x0 + 0.005 && x < shoe.x1 - 0.005;
+          });
+          expect(inside, JSON.stringify({ side, lod, params, level, shoe })).toBe(true);
+        }
+      }
+    }
 });

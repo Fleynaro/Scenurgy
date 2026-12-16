@@ -2,6 +2,34 @@ import type { Pen, Truck, V } from "@scenurgy/vehicles-pack/trucks/coachbuilder"
 import { type Plan, sides } from "./plan";
 import { press, turns } from "./press";
 
+/** Fixed painted A-post between the front door and windscreen.
+ * The lower edge is shared by the two visible A-post triangles. */
+function fixedPost(a: Plan, side: number, glassLower: V) {
+  const z = a.cowl - (a.sloping ? 0.38 : 0.084);
+  const upper: V = [side * (a.sloping ? a.sideX(a.top) : a.half), a.top, z];
+  const lower: V = [side * a.half, a.belt, z];
+  return { glassLower, upper, lower };
+}
+
+function mirrorPad(a: Plan, side: number, k: number): V {
+  const curved = a.p.screen === "panoramic" || a.p.screen === "panoramic-seam";
+  const wrap = curved ? 0.128 : a.p.screen === "split" ? 0.065 : 0;
+  const outside: V = a.sloping
+    ? [side * (a.half - 0.096), a.belt + 0.016, a.cowl - 0.04 - 0.85 * wrap]
+    : [side * (a.half - 0.054), a.belt, a.cowl + 0.06];
+  const { glassLower, upper, lower } = fixedPost(a, side, outside);
+  // Strictly interior to the existing A, upper, lower painted triangle:
+  // neither the glass plane nor the hinged leaf is used as the support.
+  const g = 0.18,
+    u = k < 0 ? 0.18 : 0.6,
+    l = 1 - g - u;
+  return [
+    g * glassLower[0] + u * upper[0] + l * lower[0],
+    g * glassLower[1] + u * upper[1] + l * lower[1],
+    g * glassLower[2] + u * upper[2] + l * lower[2],
+  ];
+}
+
 /** Ascending glass contour. Upper seal recedes by the cab rake. In the
  * panoramic option the wrap grows rapidly near the outer gaskets, allowing
  * a near-flat central view. No opaque backing is installed in the aperture.
@@ -77,22 +105,14 @@ function glazing(t: Truck, a: Plan) {
       const A = at(s, 0),
         B = at(s, 1);
       m.rod("rubber", A, B, 0.02, m.level ? 5 : 10);
+      const { upper, lower } = fixedPost(a, s, A);
       if (a.sloping) {
         // The tapered A-post closes only the curved glass edge.
-        const upper: V = [s * a.sideX(top), top, cowl - 0.38];
-        const lower: V = [s * half, belt, cowl - 0.38];
         // A wrapped windscreen makes these four corners non-coplanar.
         m.face("cab", [s, 0, 1], A, B, upper);
         m.face("cab", [s, 0, 1], A, upper, lower);
       } else {
-        m.face(
-          "cab",
-          [s, 0, 1],
-          A,
-          B,
-          [s * half, top, cowl - 0.084],
-          [s * half, belt, cowl - 0.084],
-        );
+        m.face("cab", [s, 0, 1], A, B, upper, lower);
       }
       m.beam("cab", A, B, a.sloping ? 0.043 : 0.063, 0.05);
     }
@@ -427,24 +447,25 @@ function doors(t: Truck, a: Plan) {
           press(m, "mirror", [X, y, Z - 0.03], [w - 0.022, h - 0.026, 0.009], 0.039);
         }
       },
-      1,
+      2,
     );
-    for (const k of [-1, 1])
+    for (const k of [-1, 1]) {
+      const id = root + (k < 0 ? ".lower" : ".upper");
+      const pad = mirrorPad(a, s, k);
+      // A short structural shoe straddles the fixed A-post surface.
+      // Its centre is the same authored anchor used by the arm.
+      t.box(id + ".shoe", "MirrorArm", "gear", pad, [0.064, 0.056, 0.058]);
       t.add(
-        root + (k < 0 ? ".lower" : ".upper"),
+        id,
         "MirrorArm",
         [X, y, Z],
         ["black"],
         (m) => {
-          m.rod(
-            "black",
-            [s * (half - 0.012), y + 0.19 * k, cowl - 0.035],
-            [X, y + 0.056 * k, Z],
-            0.014,
-          );
+          m.rod("black", [pad[0] + 0.016 * s, pad[1], pad[2]], [X, y + 0.056 * k, Z], 0.014);
         },
-        1,
+        2,
       );
+    }
   }
 }
 
