@@ -2,7 +2,7 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { cultivation, tilled } from "./cultivation";
 import { edgeCover, verges } from "./meadow";
 import { aggregate, aggregateTint } from "./aggregate";
-import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
+import type { Bounds, ContextAt, Instance, ProjectedMesh, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, outside, PITCH, STAGE } from "./fields";
 import { waterColumn, WATER_MAX } from "./water";
@@ -466,7 +466,7 @@ export function surfaceMeshes(
         water.face(c, b, d);
       }
     }
-  const occurrence = (classId: string, mesh: GalleryMesh): Instance => ({
+  const occurrence = (classId: string, mesh: ProjectedMesh): Instance => ({
     id: JSON.stringify(["surface", classId, min.x, min.z]),
     classId,
     providerId: "generation:relief",
@@ -480,7 +480,7 @@ export function surfaceMeshes(
       occurrence("terrain", {
         part: "terrain",
         material: "soil",
-        ...(!distant && { surfaceMap: aggregate("soil", uv) }),
+        ...(!distant && { surfaceMap: aggregate("soil", uv), groundProfile: "soil" as const }),
         // Dropping the stock entirely would brighten the entire survey
         // by a visible square at the native page boundary, even on flat land.
         color: distant ? aggregateTint("soil") : [1, 1, 1],

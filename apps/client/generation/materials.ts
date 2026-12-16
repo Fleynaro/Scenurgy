@@ -1,3 +1,4 @@
+import { EarthFinish } from "./earth-finish";
 import { MarineFinish } from "./sea";
 import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
@@ -209,7 +210,7 @@ export function surfaces(
   let hd = highDetail(quality.tier);
   // Keep only the plugins owned by each live cache entry. Dropping a page
   // must release its shaders, even during a later graphics change.
-  type Detail = MarineFinish | Microstructure | StockGrain | PhysicalSurface | WindowSurface;
+  type Detail = EarthFinish | MarineFinish | Microstructure | StockGrain | PhysicalSurface | WindowSurface;
   const plugins = new WeakMap<PBRMaterial, Detail[]>();
   function register(material: PBRMaterial, detail: Detail) {
     const set = plugins.get(material);
@@ -224,7 +225,7 @@ export function surfaces(
     for (const material of finishes.values()) {
       material.enableSpecularAntiAliasing = hd && derivatives;
       for (const plugin of plugins.get(material) ?? []) {
-        if (plugin instanceof PhysicalSurface || plugin instanceof WindowSurface)
+        if (plugin instanceof EarthFinish || plugin instanceof PhysicalSurface || plugin instanceof WindowSurface)
           plugin.setQuality(next.tier);
         else plugin.setQuality(hd);
       }
@@ -316,6 +317,7 @@ export function surfaces(
     const windows = derivatives && showsWindows(p);
     const key = [
       p.material === "marine-water",
+      p.groundProfile,
       stock,
       stock ? (p.stockStrength ?? 1) : "-",
       windows,
@@ -382,7 +384,9 @@ export function surfaces(
         material.alpha === 1 &&
         derivatives
       )
-        register(material, new StockGrain(material, map.grain, hd));
+        register(material, p.groundProfile
+          ? new EarthFinish(material, p.groundProfile, quality.tier)
+          : new StockGrain(material, map.grain, hd));
     }
     if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
     if (p.material === "marine-water" && derivatives)

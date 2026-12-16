@@ -1,3 +1,4 @@
+import { featherGarden } from "./garden-edge";
 import { gatePath, gateVisible } from "./village-gates";
 import { promenadeStock } from "./promenade-stock";
 import { courtyardAccess, type CourtGate } from "./court-access";
@@ -620,9 +621,12 @@ export async function infill(
                   kind === "public-paving",
                   pavementRise,
                 )
-              : slot.entrySpur && clearQuarterEntry(context) && providerId === "base.public-paving"
-                ? meshes.map(m => ({ ...m, color: quarterEntryColour(context, request.seed, lot.id) }))
-                : meshes,
+              : params.layout === "garden-home" && providerId === "base.public-paving" &&
+                  context.region === "russia" && (context.era === undefined || context.era === "modern")
+                ? featherGarden(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth))
+                : slot.entrySpur && clearQuarterEntry(context) && providerId === "base.public-paving"
+                  ? meshes.map(m => ({ ...m, color: quarterEntryColour(context, request.seed, lot.id) }))
+                  : meshes,
           ),
           params,
           context,

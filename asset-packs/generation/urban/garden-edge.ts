@@ -1,0 +1,110 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { PageInput, ProjectedMesh, Surface, XZ } from "../contracts";
+import { aggregateTint } from "../terrain/aggregate";
+import { fade, LandSurface, noise, PITCH, type Knot } from "../terrain/fields";
+import { soilSample } from "../terrain/surface";
+import { offset } from "./metric";
+
+type RGB = readonly [number, number, number];
+const white = [1, 1, 1] as const;
+
+/** @param field - The actual prepared terrain, including adjoining pages.
+ * @param input - The same regional sampler used by the terrain owner.
+ * @returns Linear colours on the terrain's actual two triangles, not
+ * bilinear colours or a second, independently coloured height field.
+ * Only a small set of lattice knots is needed for a complete address. */
+function parcelPigment(field: LandSurface, input: PageInput) {
+  const cache = new Map<Knot, ReturnType<typeof soilSample>>();
+  const read = (x: number, z: number) => {
+    const knot = field.knot(x, z);
+    const prior = cache.get(knot);
+    if (prior) return prior;
+    const sample = soilSample(field, knot, input.contextAt);
+    cache.set(knot, sample);
+    return sample;
+  };
+  return (p: XZ): RGB => {
+    const x = PITCH * Math.floor(p.x / PITCH), z = PITCH * Math.floor(p.z / PITCH);
+    const u = (p.x - x) / PITCH, v = (p.z - z) / PITCH;
+    const flip = u + v > 1;
+    const a = flip ? read(x + PITCH, z + PITCH) : read(x, z);
+    const b = read(x + PITCH, z), c = read(x, z + PITCH);
+    const dx = flip ? 1 - v : u, dz = flip ? 1 - u : v;
+    const mix = (i: "r" | "g" | "b") => a[i] + (b[i] - a[i]) * dx + (c[i] - a[i]) * dz;
+    return [mix("r"), mix("g"), mix("b")];
+  };
+}
+
+/** @param meshes - Admitted paving. Its walks, apron, skirt geometry,
+ * collision, roof support, part IDs and pick faces must remain untouched.
+ * @param at - Signed pad origin. @param yaw - Survey frame, radians.
+ * @param input - Current seed, LOD and district overrides.
+ * @param surface - Authoritative source of seasonal soil colours.
+ * @param width - Full plot span. @param depth - Span including the public path.
+ * @returns The same pad, with a common, weather-sensitive ground pigment
+ * across lawn and swale. No alpha cutting, decal or additional triangle.
+ * Keep the sparse distant mesh free of image stock. Terraced lots with
+ * exposed concrete walls are dressed by their own section solver. */
+export function featherGarden(
+  meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput,
+  surface: Surface, width: number, depth: number,
+): readonly ProjectedMesh[] {
+  if (!(surface instanceof LandSurface) || !(width > 0 && depth > 0)) return meshes;
+  const sample = parcelPigment(surface, input);
+  const tint = aggregateTint("soil");
+  const { seed } = input.map;
+  if (input.lod === 2) return meshes.map(m => {
+    if (m.material !== "garden-soil") return m;
+    const colors = new Float32Array(m.positions.length / 3 * 4);
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const colour = sample(offset(at, yaw, Number(m.positions[i]), Number(m.positions[i + 2])));
+      colors.set([colour[0], colour[1], colour[2], 1], i / 3 * 4);
+    }
+    return { ...m, colors, color: tint, roughness: 0.94, metallic: 0 };
+  });
+  const context = input.contextAt(at);
+  const wet = context.wetness ?? 0;
+  const season = 1 - Math.min(1, (context.snow ?? 0) * 1.85);
+  const density = season * (context.urbanDetail ?? 1);
+  // Two border texels protect minified edges. All grass strips of the
+  // lot read the SAME map. Keep the compact format at 16 KiB per plot,
+  // 64 KiB at near distance. Colour in sRGB; no painted light or shadow.
+  const n = input.lod === 0 ? 128 : 64;
+  const pixels = new Uint8Array(n * n * 4);
+  const byte = (v: number, grain: number, factor: number) =>
+    Math.max(0, Math.min(255, Math.round(255 * Math.pow(Math.max(0, v), 1 / 2.2) * grain * factor)));
+  for (let i = 0; i < n * n; i++) {
+    const u = Math.min(1, Math.max(0, (i % n - 2) / (n - 5)));
+    const v = Math.min(1, Math.max(0, (Math.floor(i / n) - 2) / (n - 5)));
+    const x = (u - 0.5) * width, z = (v - 0.5) * depth;
+    const p = offset(at, yaw, x, z);
+    const [r, g, b] = sample(p);
+    const edge = Math.min(width / 2 - Math.abs(x), depth / 2 - Math.abs(z));
+    // A loose, irregular perimeter around the tended patches; don't
+    // paint a new, equally straight boundary a metre inside the old one.
+    const parcel = noise(seed ^ 2863, p.x + p.z * 0.27, p.z, 5.1);
+    const patch = noise(seed ^ 8209, p.x, p.z, 1.9);
+    const band = 2.95 + 1.1 * parcel + 0.71 * patch;
+    const infield = (1 - fade(edge - 0.24, band)) * density;
+    const grass = infield * (0.41 + 0.16 * parcel + 0.13 * patch + 0.05 * wet);
+    const mix = (old: number, sod: number) => old + grass * (sod - old);
+    const flecks = 1 + 0.075 * noise(seed ^ 5711, p.x, p.z, 0.62) +
+      0.132 * noise(seed ^ 7211, p.x + 0.71 * p.z, p.z, 0.146);
+    const gain = 1 + (flecks - 1) * (1 - fade(edge, 1.4)) * (0.5 + 0.5 * infield);
+    pixels[4 * i] = byte(mix(r, 0.119 - 0.026 * wet), gain, tint[0]);
+    pixels[4 * i + 1] = byte(mix(g, 0.209 + 0.025 * patch), gain, tint[1]);
+    pixels[4 * i + 2] = byte(mix(b, 0.063), gain, tint[2]);
+    pixels[4 * i + 3] = 255;
+  }
+  return meshes.map(m => {
+    if (m.material !== "garden-soil") return m;
+    const uv = new Float32Array(m.positions.length / 3 * 2);
+    for (let i = 0; i < m.positions.length; i += 3) {
+      uv[i / 3 * 2] = 0.5 + Number(m.positions[i]) / width * ((n - 5) / n);
+      uv[i / 3 * 2 + 1] = 0.5 + Number(m.positions[i + 2]) / depth * ((n - 5) / n);
+    }
+    return { ...m, color: white, metallic: 0, roughness: 0.94 - 0.16 * wet * season,
+      groundProfile: "sod" as const,
+      surfaceMap: { width: n, height: n, rgba: pixels, uv, repeatV: true as const, grain: 0.71 } };
+  });
+}
