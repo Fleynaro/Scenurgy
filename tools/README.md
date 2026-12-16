@@ -18,6 +18,8 @@
 
 [Gait calibration](../asset-packs/animations/kinematics/README.md#calibrating-level-walking-and-running) compares [live procedural markers](gait-probe.ts) to [offline CMU ASF/AMC measurements](gait-reference.py). Neither tool ships with the game.
 
+[Kimodo motion import](kimodo/README.md) bakes NVIDIA SOMA animation into editable human motion scores for the Asset Browser.
+
 [World prompt authoring](world-prompt/README.md): server-only composition of the optional relay and the installed VectorMap catalog.
 
 [Models geometry audit](gallery-geometry-audit.ts) lists which installed cards expose geometry quality. Run `node node_modules/vite-node/vite-node.mjs tools/gallery-geometry-audit.ts`. This is an inventory, not visual acceptance.
