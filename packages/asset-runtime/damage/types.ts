@@ -28,27 +28,8 @@ export interface FractureDelta {
   readonly removed: number;
   /** Separately moving stock, excluded from future local picks. */
   readonly detached?: readonly DetachedSection[];
-  /** A local presentation bound refused an otherwise physical edit. */
-  readonly reason?: "rigid" | "saturated" | "restricted";
-}
-
-/** The optional in-frame observer sees a prepared, unpublished revision.
- * Its short witness rays never alter the model or issue a game event. */
-export interface FractureCandidate {
-  readonly radius: number;
-  readonly removed: number;
-  pick(origin: Vec3, direction: Vec3, maxDistance?: number): FractureHit | undefined;
-}
-
-/** Opt-in local presentation guard; without it the original assembly
- * separation and ordinary Atlas/Models behavior is unchanged. */
-export interface FracturePolicy {
-  /** No authored whole group or newly disconnected surviving geometry may leave. */
-  readonly retainAssembly?: true;
-  /** Prove the first native cut contact without carving or publishing. */
-  readonly contactOnly?: true;
-  /** Refuse an otherwise prepared revision before stock, pages or palette are changed. */
-  readonly admit?: (candidate: FractureCandidate) => boolean;
+  /** Non-throwing refusal if a contacted part cannot bend any further. */
+  readonly reason?: "rigid" | "saturated";
 }
 
 /** No change to provider buffers or durable World state. */
@@ -60,12 +41,7 @@ export interface GalleryDamageSession {
    * @param areaScale - Relative area [0.25,4], default 1. @returns Local
    * material-preserving edit with no debris and no deleted faces. */
   deform(hit: FractureHit, intensity: number, areaScale?: number): FractureDelta;
-  /** @param hit - Current model-local native pick.
-   * @param intensity - Abstract visual depth [0,1].
-   * @param radiusScale - Relative drawing footprint, not gameplay strength.
-   * @param policy - Optional pre-publication geometry admission and retention.
-   * @returns Published draw delta, or an empty physical refusal. */
-  impact(hit: FractureHit, intensity: number, radiusScale?: number, policy?: FracturePolicy): FractureDelta;
+  impact(hit: FractureHit, intensity: number, radiusScale?: number): FractureDelta;
 }
 
 /** One rigid presentation group with real material draws around a shared

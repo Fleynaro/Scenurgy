@@ -1,8 +1,8 @@
 import type { Aperture } from "./aperture";
+import { ventsPerHull } from "./plate";
 
 export const maxBreaches = 8;
-const perHull = 3;
-const puffInterval = 0.91;
+const puffInterval = 0.77;
 
 interface Vent {
   readonly index: number;
@@ -13,7 +13,7 @@ interface Vent {
 }
 type Sample = Pick<Vent, "index" | "mouth" | "age" | "seed">;
 
-/** Finite display-only emitters. No expiry while a physically admitted
+/** Finite display-only emitters. No expiry while a displayed
  * aperture remains on a live occurrence. Saturation never creates another
  * emitter or removes a fresh scene mesh. The scheduler skips missed beats. */
 export class BreachTimeline {
@@ -26,7 +26,7 @@ export class BreachTimeline {
   }
 
   add(index: number, mouth: Aperture) {
-    if (this.live.filter((v) => v.index === index).length >= perHull ||
+    if (this.live.filter((v) => v.index === index).length >= ventsPerHull ||
         this.live.some((v) => v.index === index &&
           Math.hypot(v.mouth.point[0] - mouth.point[0], v.mouth.point[1] - mouth.point[1],
             v.mouth.point[2] - mouth.point[2]) < 2 * Math.max(v.mouth.radius, mouth.radius)))
@@ -52,7 +52,7 @@ export class BreachTimeline {
   /** @param dt - Presented simulation seconds, zero during pause.
    * @param alive - Existing visible occurrence (not an asset type).
    * @param show - Current site and at most one fair global emission per frame.
-   * @param distance - Optional body distance: admit every real aperture,
+   * @param distance - Optional body distance: retain active anchors,
    * while presenting only the nearest eight independent patches. */
   frame(dt: number, alive: (index: number) => boolean, show: (site: Sample, puff: boolean) => void,
     distance: (index: number) => number = () => 0) {
@@ -73,7 +73,7 @@ export class BreachTimeline {
         if (!vent || vent.age < vent.nextPuff) continue;
         due = k;
         this.cursor = k + 1;
-        vent.nextPuff = vent.age + puffInterval + 0.21 * vent.seed;
+        vent.nextPuff = vent.age + puffInterval + 0.065 * vent.seed;
         break;
       }
     }

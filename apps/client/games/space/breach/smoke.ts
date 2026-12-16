@@ -3,15 +3,18 @@ import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import { plumeNoise, plumeStream } from "../../../gallery/rendering/plume-stream";
 import type { Vec3 } from "../physics";
+import { maxBreaches } from "./timeline";
 
-const slots = 12;
-const span = 3.3;
+// Four overlapping clouds per visible mouth. A 2.95 s cloud ends before
+// the fifth 0.77 s beat, even on a hull with the shortest cadence.
+const slots = 4 * maxBreaches;
+const span = 2.95;
 const vertexSource = `
 precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
 uniform mat4 view, projection;
-uniform vec4 centres[12], flows[12];
+uniform vec4 centres[${String(slots)}], flows[${String(slots)}];
 varying vec2 q;
 varying vec4 state;
 void main() {
@@ -23,11 +26,15 @@ void main() {
   float t=max(0.,f.w-floor(f.w))-k*0.052;
   if (t<0. || t>=1.) return;
   vec3 side=normalize(cross(f.xyz,abs(f.y)<.84?vec3(0,1,0):vec3(0,0,1)));
-  vec3 rise=cross(f.xyz,side);
+  // A small mouth in a broadside is only a couple of pixels wide.
+  // Let the jet leave along the normal, then entrain a coherent lateral
+  // eddy. An end-on view must not stack every puff over the hot centre.
+  vec3 rise=cross(side,f.xyz);
   vec3 wander=side*sin(seed*6.28)+rise*cos(seed*6.28);
-  vec3 p=c.xyz+c.w*(f.xyz*(.04+(3.9+.57*k)*t)+wander*1.07*t);
+  vec3 curl=(rise*8.6+side*2.7)*t*smoothstep(0.,.32,t);
+  vec3 p=c.xyz+c.w*(f.xyz*(.19+(8.8+.51*k)*t)+curl+wander*(.16+1.68*t));
   vec4 eye=view*vec4(p,1.);
-  float radius=c.w*(.47+(1.87+.25*seed)*t)*(1.-.13*k);
+  float radius=c.w*(.89+(3.76+.88*seed)*t)*(1.-.13*k);
   float projected=abs(projection[1][1])*radius/max(.001,abs(eye.z));
   eye.xy+=position.xy*radius*min(1.,.065/max(projected,.001));
   gl_Position=projection*eye;
@@ -47,11 +54,15 @@ void main() {
   float n=.56*texture2D(eddies,p+vec2(.020,-.045)*state.y).r+
           .31*texture2D(eddies,2.17*p+vec2(-.018,.069)*state.y).g+
           .13*texture2D(eddies,4.81*p).b;
-  float body=smoothstep(.12,.70,.50*(1.-rr)+.77*n-.12)*pow(1.-rr,.71);
-  float alpha=body*state.w*(.59-.11*state.z)*
-      smoothstep(0.,.10,state.y)*(1.-smoothstep(.35,.95,state.y));
-  vec3 ash=mix(vec3(.102,.107,.124),vec3(.52,.56,.64),smoothstep(.18,.85,n));
-  gl_FragColor=vec4(ash*alpha,alpha);
+  float body=smoothstep(.18,.80,.54*(1.-rr)+.99*n-.21)*pow(1.-rr,.65);
+  float alpha=body*state.w*(.82-.105*state.z)*
+      smoothstep(0.,.055,state.y)*(1.-smoothstep(.44,.95,state.y));
+  // Hot gas rolls into cool ash. Keep the warm end at the actual vent;
+  // no additive flash, screen-space glow or different depth group.
+  float heat=1.-smoothstep(.06,.29,state.y+(.46-n)*.19+rr*.17);
+  vec3 hot=mix(vec3(1.,.12,.011),vec3(1.47,.60,.075),smoothstep(.30,.87,n-.27*rr));
+  vec3 ash=mix(vec3(.074,.068,.084),vec3(.61,.62,.68),smoothstep(.23,.77,n));
+  gl_FragColor=vec4(mix(ash,hot,heat)*alpha,alpha);
 }
 `;
 
@@ -64,7 +75,7 @@ interface Particle {
   age: number;
 }
 
-/** Single existing scene stream, with 36 layered stages maximum. Depth
+/** Single existing scene stream, with 96 layered stages maximum. Depth
  * occlusion is real; projected fill area stays small during close flight. */
 export class BreachSmoke {
   private stream?: ReturnType<typeof plumeStream>;

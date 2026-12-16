@@ -18,7 +18,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("eco");
   await page.getByLabel("Materials").selectOption("standard");
-  await page.getByLabel("Control scheme").selectOption("legacy");
+  await expect(page.getByLabel("Control scheme")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start flight" });
   await expect(start).toBeEnabled();
   await start.click();
@@ -63,8 +63,6 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   } finally {
     await page.keyboard.up("KeyF");
   }
-  // A witnessed contact on a narrow plate can become a shallow mark
-  // instead of a cavity; only the controlled underside fixture requires a cut.
   // Boost does not require a second key, and Space can cancel all drift.
   const speed = () => canvas.getAttribute("data-speed-mps").then(Number);
   const cruise = await speed();
@@ -118,6 +116,8 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
     await capture("space-red-bolts");
     await expect.poll(() => anything("data-hits"), { timeout: 20000 }).toBeGreaterThan(5);
     await expect.poll(() => anything("data-contact-integrity")).toBeLessThan(1);
+    // A finite emitter budget must not stop further actual cuts.
+    expect(await anything("data-cuts")).toBeGreaterThan(3);
     await expect(canvas).toHaveAttribute("data-residue", "0");
     const visibleVents = await anything("data-breach-vents");
     expect(visibleVents).toBeLessThanOrEqual(3);

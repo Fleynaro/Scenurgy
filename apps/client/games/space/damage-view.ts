@@ -84,7 +84,7 @@ export class DamageView {
    * @param request - Selection including overrides, not a default lookalike.
    * @param fleet - Stable occurrence pivots across all LOD swaps.
    * @param display - Owner of atomic, cancellable replacement uploads.
-   * @param approved - A displayed edit or a retained native contact; not a speculative proxy.
+   * @param approved - Only a displayed edit; never a speculative proxy.
    * @param onStatic - Recheck a known rigid visual with no fracture metadata.
    * @param onFailure - Report an unavailable edit instead of swallowing it. */
   constructor(
@@ -222,11 +222,6 @@ export class DamageView {
       return;
     }
     this.status = "miss";
-    if (result.status === "scorch" && this.samples[i] && !this.samples[i]?.disabled) {
-      this.status = "scorch";
-      this.breaches.scorch(i, result.site, result.size);
-      if (!cue.bump) this.approved?.(i, result.site);
-    }
     if (result.status === "cut" && !this.samples[i]?.disabled) {
       const stock = this.revisions.get(i) ?? [];
       for (const { index, mesh } of result.draws) stock[index] = mesh;

@@ -8,8 +8,8 @@ import { buildFlight, retainedFlightDrives, type FlightAsset } from "@scenurgy/s
 import type { FlightLod } from "./flight-lod";
 import type { LocalView } from "./surface-contact";
 import type { SpaceSelection } from "../space-launch";
-import { markCapital } from "./breach/plate";
-import { witnessAperture, type Aperture } from "./breach/aperture";
+import { updateVents } from "./breach/plate";
+import type { Aperture } from "./breach/aperture";
 
 type Point = readonly [number, number, number];
 
@@ -34,12 +34,10 @@ type Site = { point: Point; normal: Point; part: string };
  * a zero-index mesh removes a draw without shifting future slot numbers. */
 export type CutResult =
   | { status: "miss" | "unavailable" | "static" }
-  | { status: "scorch"; site: Site; size: number }
   | {
       status: "cut";
       lod: FlightLod;
       site: Site;
-      aperture?: Aperture;
       visibleApertures?: readonly Aperture[];
       drives: ReturnType<typeof retainedFlightDrives>;
       draws: readonly { index: number; mesh: GalleryMesh }[];
@@ -142,26 +140,21 @@ export class DamageStock {
       ? sampleBump(stock, cue)
       : stock.pick(cue.ray.origin, cue.ray.direction, cue.ray.reach);
     if (!site) return { status: "miss" };
-    // This purely optical branch does not set a different hit result,
-    // loss value or score. A valid native contact may retain its hull.
-    const mark = capital && !cue.bump ? markCapital(holes, stock, site) : undefined;
-    const change = mark?.change ??
-      (cue.bump ? stock.impact(site, 0.65, 1.15) : stock.impact(site, 0.82, 1.1));
-    const local = { point: site.point, normal: site.normal, part: site.part };
-    if (mark && change.reason === "restricted")
-      return { status: "scorch", site: local, size: change.radius * 0.52 };
+    // Use the ordinary fracture operation for every real contact. Capital
+    // surface marks change only its two brush inputs, never eligibility.
+    const change = cue.bump
+      ? stock.impact(site, 0.65, 1.15)
+      : capital
+        ? stock.impact(site, 0.57, 0.25)
+        : stock.impact(site, 0.82, 1.1);
     if (!change.changed.length) return { status: "miss" };
     const draws = this.sent.has(index)
       ? change.changed
       : stock.meshes.map((mesh, index) => ({ index, mesh }));
     this.sent.add(index);
-    if (capital && cue.bump) {
-      const current = holes.flatMap((hole) => {
-        const stillOpen = witnessAperture(stock, hole, hole.brush);
-        return stillOpen ? [stillOpen] : [];
-      });
-      holes.splice(0, holes.length, ...current);
-    }
+    // The edit has already committed. These probes are for the renderer
+    // only: they cannot substitute a stain for a cut or limit future cuts.
+    if (capital) updateVents(holes, stock, cue.bump ? undefined : site, change.radius);
     const pieces: FractureShard[] = [];
     for (const section of change.detached ?? []) {
       // Only render whole released groups with shared angular motion. Large
@@ -185,8 +178,7 @@ export class DamageStock {
     return {
       status: "cut",
       lod,
-      site: local,
-      ...(mark?.aperture && { aperture: mark.aperture }),
+      site: { point: site.point, normal: site.normal, part: site.part },
       ...(capital && { visibleApertures: [...holes] }),
       draws,
       drives: retainedFlightDrives(stock.meshes, active.engines, active.exhaustShape),
