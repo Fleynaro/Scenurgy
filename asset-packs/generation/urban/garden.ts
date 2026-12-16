@@ -280,6 +280,24 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
         }
       }
     } else if (c.use === "focus") {
+      // Deduplicated public courts keep their original ring, gate and bench
+      // margins. Only the leased equipment island gets a different use.
+      if (plan === "play" && lot.quietCourtFocus && w >= 6.4 && d >= 5.5) {
+        const hand = pick("quiet-seat") < 0.5 ? -1 : 1;
+        const leafOff = Math.max(lot.context.winter ?? 0, lot.context.snow ?? 0);
+        place("quiet-island", c.x + hand * 0.62, c.z - 0.92, 3.52, 2.5, [{
+          classId: "planter",
+          params: {
+            wall: "stone", width: 2.95, depth: 1.86, height: 0.42, round: true,
+            bands: 1, ribs: 0, clumps: 10, growth: 0.58 - leafOff * 0.16,
+            spread: 0.12, flowering: 0.52 * (1 - leafOff), density: 0.78, bloom,
+          },
+        }]);
+        place("quiet-seat", c.x - hand * 0.86, c.z + 1.15, 2.65, 1.08, [{
+          classId: "bench", params: { shell: "wood", places: 3, armEnds: true, gap: 0 },
+        }], Math.PI);
+        continue;
+      }
       // Four related, independently addressable tables around a central
       // cross. The uninterrupted promenade remains outside the focus.
       if (

@@ -8,6 +8,7 @@ import type { TownGrain } from "../core/town-grain";
 import { ruralBearing } from "./medieval-rural-stock";
 import { guildFronts } from "./guild";
 import { openUse } from "./garden";
+import { balanceCourtFoci } from "./court-focus";
 import { connectWalk, type WalkLink } from "./club";
 import { riverside, type Embankment } from "./riverside";
 import { linkFronts, waysides } from "./wayside";
@@ -102,6 +103,8 @@ export interface Parcel {
   readonly returns: readonly Slot[];
   /** Within this public garden only: meet the neighbouring public through-walk. */
   readonly courtLink?: Slot;
+  /** Inferred duplicate activity focus. All surrounding public access is unchanged. */
+  readonly quietCourtFocus?: true;
   readonly centerScore: number;
   /** Envelope weight at the entrance; the same mask also grades ground and tree density. */
   readonly urbanity: number;
@@ -645,6 +648,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             joinGardens(lots, firstLot, spacing, input.map.seed, surface, (loop, bounds) =>
               clear(d, q, loop, bounds),
             );
+          balanceCourtFoci(lots, firstLot, input);
           for (let i = lots.length - 1; i >= firstLot; i--) {
             const p = lots[i];
             if (p && !touches(p.bounds, demand)) lots.splice(i, 1);

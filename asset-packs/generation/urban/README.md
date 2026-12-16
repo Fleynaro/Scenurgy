@@ -29,6 +29,19 @@ not the number of proposed buildings, floors or parcels.
 [Tram corridors and measured review](transit.md) describe in-street and
 elevated rails, platforms and overhead supply.
 
+## Adjacent public courts
+
+[The focus policy](court-focus.ts) observes the full signed bank before page
+clipping. Two eligible, physically adjacent inferred Russian play courts do
+not need identical swinging and climbing equipment. The first keeps play;
+alternate duplicate focuses use one low round planted island and a facing
+seat. Missing stations, other regions, authored fields, play obligations and
+explicit park-path contexts break the run. No contours, positions of buildings,
+gates, walkway geometry, terrain, vegetation masks or utility routes change.
+No detached or unoccupied garden is reclassified as public land. Check the
+[signed integration probes](../../../tests/integration/vector/russian-court-focus.test.ts)
+before changing eligible programme or measured fit.
+
 ## Native transport projection
 
 [Crossings](interchange.ts) take two physical block pitches (79–84 m
