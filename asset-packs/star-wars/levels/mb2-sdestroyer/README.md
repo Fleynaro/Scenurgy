@@ -123,6 +123,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
   The octagonal hole remains visible; the ring does not duplicate the
   existing deck or advertise a route. The separate recessed hardware
   and caution pattern are intentionally not implied by this shell.
+- [Central high soffit](high-soffit.ts): three original 0.80 m bands
+  give the lower face a signed area of 69.12 square metres at 15.10 m.
+  Three measured 45-degree returns meet the separate original 0.80 m
+  upper mounts and the existing ceiling. The outer edges seat against
+  the existing axial frame; matching material strips are mitered at
+  the actual stations rather than capped or extended over the middle.
+  This does not add the two distinct transverse bands or a new route.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -204,6 +211,14 @@ base and keeps the existing 15,000 limit. The W39 native Near/HD view
 (33,852 triangles, 9 draws), using the unchanged W37 framing and lights,
 shows the supported continuous rim, the opening, and the room below.
 The finish is procedural stock, not source color calibration.
+
+W40 passed 40/40 targeted numeric tests in 8.92 s. Its 22,848 original
+20 cm probes verify the lower profile and open middle; seven vertical
+witnesses verify the prior ceiling and the new sloped clearances.
+Outer axial seats, both edge levels and upward stock contacts share
+the surveyed positions without duplicate faces. The same 18 module
+triangles at each tier yield 33,870 Near and 14,778 Far overall.
+This is a static geometry check, not a character traversal check.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

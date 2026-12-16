@@ -5,6 +5,7 @@ import { ownsUprightWall, uprightFacadeOwners } from "../../../asset-packs/star-
 import { westSillModule, westSillPoint, westSillStations } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/west-sill";
 import { upperPerimeterJoins, upperPerimeterModule, upperPerimeterPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/upper-perimeter";
 import { ownsRecessWall, recessModule, recessPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/recess";
+import { highSoffitModule, highSoffitPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/high-soffit";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1506,6 +1507,131 @@ describe("private SDestroyer modular structural survey", () => {
         &&x-3456+640-z>128&&3904-x+640-z>128;
       if(visible===inHole)throw Error("Source collar coverage mismatch at "+x+","+z);
     }
+  });
+
+
+  it("restores the exact open high-bay U underside with one owner and measured mitered ceiling ties", () => {
+    const l=surveyedLayout(), q=l.highSoffits?.[0]!;
+    expect(l.highSoffits).toHaveLength(1);
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
+    const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
+    const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    const near=buildStructure(l,0),far=buildStructure(l,2);
+    const old=buildStructure({...l,highSoffits:[]},2);
+    expect(q.at).toEqual([sx(3264),sy(1216),sz(-576)]);
+    expect(far.tri-old.tri).toBe(18);
+    expect(far.tri).toBeLessThan(15000);
+    expect(near.contact).toEqual(far.contact);
+    expect(far.ports).toEqual(old.ports);
+    expect(far.mechanisms).toEqual(old.mechanisms);
+
+    type V=readonly [number,number,number];
+    type XZ=readonly [number,number];
+    const subject=(s:typeof near)=>{
+      const out:{part:string; v:V[]; n:V}[]=[];
+      for(const m of s.meshes)for(const r of m.surfaces??[])for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+        const a=[0,1,2].map(j=>m.indices[i+j]!*3);
+        if(!a.every(k=>m.positions[k+1]!>=sy(1216)-1e-5))continue;
+        const v=a.map(k=>[m.positions[k]!,m.positions[k+1]!,m.positions[k+2]!] as const);
+        out.push({part:r.part,v,n:[m.normals?.[a[0]!]??0,m.normals?.[a[0]!+1]??0,m.normals?.[a[0]!+2]??0]});
+      }
+      return out;
+    };
+    const a=subject(near),b=subject(far), prior=subject(old);
+    const parts=b.filter(t=>t.part.startsWith(q.id+"."));
+    expect(parts).toHaveLength(18);
+    expect(a.filter(t=>t.part.startsWith(q.id+"."))).toEqual(parts);
+    const mag=([p,q,r]:V[])=> {
+      const u=q!.map((v,i)=>v-p![i]!), v=r!.map((v,i)=>v-p![i]!);
+      return Math.hypot(u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!)/2;
+    };
+    const band=parts.filter(t=>t.part.includes(".plate."));
+    const bevel=parts.filter(t=>t.part.includes(".bevel."));
+    const mount=parts.filter(t=>t.part.includes(".mount."));
+    expect([band.length,bevel.length,mount.length]).toEqual([6,6,6]);
+    const down=[69.12,(2*387072+454656)*metresPerUnit**2*Math.SQRT2,60.16];
+    for(const [i,t] of [band,bevel,mount].entries())
+      expect(t.reduce((n,f)=>n+mag(f.v),0)).toBeCloseTo(down[i]!,3);
+    expect(band.every(t=>close(t.n[1],-1))).toBe(true);
+    expect(bevel.every(t=>close(t.n[1],-Math.SQRT1_2)&&t.v.every(v=>close(v[1],sy(1216))||close(v[1],sy(1408))))).toBe(true);
+    expect(mount.every(t=>close(t.n[1],0)&&t.v.every(v=>close(v[1],sy(1408))||close(v[1],sy(1472))))).toBe(true);
+    const seam=(t:typeof parts,edge:string,y:number)=>new Set(t.filter(f=>f.part.endsWith("."+edge))
+      .flatMap(f=>f.v.filter(v=>close(v[1],sy(y))).map(v=>v.join(","))));
+    for(const edge of ["west","east","rear"]){
+      const low=seam(bevel,edge,1216), top=seam(bevel,edge,1408);
+      expect(low.size).toBe(2);expect(top.size).toBe(2);
+      expect([...low].every(k=>seam(band,edge,1216).has(k))).toBe(true);
+      expect(seam(mount,edge,1408)).toEqual(top);
+    }
+
+    const specimen=[[1920,1984,-576,1600],[4544,4608,-576,1600],[1984,4544,-576,-512]] as const;
+    const areaOf=(p:XZ[])=>Math.abs(p.reduce((n,a,i)=>{const z=p[(i+1)%p.length]!;return n+a[0]*z[1]-a[1]*z[0];},0))/2;
+    const clip=(p:XZ[],a:number,b:number,c:number,d:number)=>{
+      let g=p;
+      for(const [axis,x,sign] of [[0,a,1],[0,b,-1],[1,c,1],[1,d,-1]] as const){
+        const h:XZ[]=[];
+        for(const [i,p] of g.entries()){
+          const q=g[(i+1)%g.length]!,u=(p[axis]-x)*sign,v=(q[axis]-x)*sign;
+          if(u>=0)h.push(p);
+          if((u>=0)!==(v>=0)){const k=u/(u-v);h.push([p[0]+k*(q[0]-p[0]),p[1]+k*(q[1]-p[1])]);}
+        }
+        g=h;
+      }
+      return areaOf(g);
+    };
+    const seen=new Set<string>();
+    for(const t of b)if(t.v.every(v=>close(v[1],sy(1216)))){
+      const hit=specimen.reduce((sum,[a,b,c,d])=>sum+clip(t.v.map(([x,,z])=>[x,z]),sx(a),sx(b),sz(c),sz(d)),0);
+      if(hit<=1e-5)continue;
+      expect(t.part.startsWith(q.id+".plate."),"Nonexclusive 1216 soffit: "+t.part).toBe(true);
+      seen.add(t.part);
+    }
+    expect(seen.size).toBe(3);
+
+    const height=(f:V[],[x,z]:XZ)=>{
+      const [a,b,c]=f as [V,V,V],u=b[0]-a[0],v=b[2]-a[2],s=c[0]-a[0],t=c[2]-a[2],k=u*t-v*s;
+      if(Math.abs(k)<1e-8)return null;
+      const r=((x-a[0])*t-(z-a[2])*s)/k, q=(u*(z-a[2])-v*(x-a[0]))/k;
+      if(r< -1e-7||q< -1e-7||r+q>1+1e-7)return null;
+      return a[1]+r*(b[1]-a[1])+q*(c[1]-a[1]);
+    };
+    for(let x=1928;x<4608;x+=16)for(let z=-568;z<1600;z+=16){
+      const p=[sx(x),sz(z)] as const;
+      const covered=band.some(t=>height(t.v,p)!==null);
+      const source=specimen.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
+      if(covered!==source)throw Error("Raw Y1216 soffit footprint "+x+","+z);
+    }
+    const first=(r:typeof a,x:number,z:number)=>Math.min(...r.flatMap(t=>height(t.v,[sx(x),sz(z)])??[]));
+    for(const [x,z,raw] of [[1952,920,1216],[4576,920,1216],[3264,-544,1216],
+      [2064,916,1296],[4464,916,1296],[3264,-420,1308],[3264,1500,1472]]){
+      expect(first(a,x!,z!)).toBeCloseTo(sy(raw!),4);
+      expect(first(b,x!,z!)).toBeCloseTo(sy(raw!),4);
+      expect(first(prior,x!,z!)).toBeCloseTo(sy(1472),4);
+    }
+    // Existing axial support takes the outer low edge under the original
+    // roof; newly authored mounts join that existing roof, not a new slab.
+    const seats=[[0,1920,1,-576,1600],[0,4608,-1,-576,1600],[2,-576,1,1920,4608]];
+    for(const [axis,n,sign,lo,hi] of seats)for(let i=0;i<9;i++){
+      const along=(axis===0?sz:sx)(lo!+(hi!-lo!)*(i+0.5)/9), plane=(axis===0?sx:sz)(n!);
+      expect(l.walls.some(w=>w.plane.axis===axis&&w.plane.sign===sign&&close(w.plane.at,plane)
+        &&along>w.p[0]&&along<w.p[1]&&Math.max(w.p[2],w.p[4])<sy(1216)
+        &&Math.min(w.p[3],w.p[5])>=sy(1472)-1e-8)).toBe(true);
+    }
+    for(const t of mount)for(const [x,y,z] of t.v.filter(v=>close(v[1],sy(1472)))) {
+      expect(prior.some(t=>t.n[1]< -0.9999&&close(height(t.v,[x,z])??-100,y))).toBe(true);
+    }
+  });
+
+  it("reuses a smaller high soffit at another azimuth without tying its open ends", () => {
+    const q={...surveyedLayout().highSoffits![0]!,id:"structure.high-soffit.reuse",
+      at:[3,4,5] as const,yaw:Math.PI/2,width:9,depth:7,band:.5,
+      bevelRun:1.25,bevelRise:1.25,mountRise:.25};
+    const p=highSoffitPoint(q,[0,1.5,1.75]);
+    expect(p.every((v,i)=>close(v,[4.75,5.50,5][i]!))).toBe(true);
+    const s=new Structure();highSoffitModule(s,q);
+    expect(s.draws().reduce((n,m)=>n+m.indices.length/3,0)).toBe(18);
+    expect(s.draws().flatMap(m=>m.surfaces??[]).map(r=>r.part).some(p=>p.includes(".cap."))).toBe(false);
+    expect(()=>highSoffitModule(new Structure(),{...q,bevelRun:4})).toThrow(/Invalid high soffit ring/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {
