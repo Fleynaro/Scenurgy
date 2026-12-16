@@ -4,19 +4,25 @@ import type { ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { clearWalk } from "./pockets";
 
-/** @param r - One surveyed pair of garage banks and its road-facing apron.
+/** @param r - One surveyed compact row or pair of banks and its road-facing apron.
  * @returns A single sealed branching platform. Never lay second asphalt over
  * a complete hidden rectangle. The rest of the original lease remains soil. */
 export function garageApron(r: ResolveRequest) {
-  const { width, depth, rise, apron, padWidth, padDepth, aisle } = r.params ?? {};
+  const { layout, width, depth, rise, apron, padWidth, padDepth, aisle, bankFront } = r.params ?? {};
+  const short = layout === "garage-row-apron";
   if (r.context?.region !== "russia" || r.strictEra === "medieval" || r.context.era === "medieval" ||
       typeof width !== "number" || typeof depth !== "number" || typeof apron !== "number" ||
       typeof padWidth !== "number" || typeof padDepth !== "number" || typeof aisle !== "number" ||
       !Number.isFinite(width + depth + apron + padWidth + padDepth + aisle) || rise !== 0.23 ||
-      width < 25 || width > 60 || depth > 45 || depth - apron < 26 || apron < 3.2 || apron > 6 ||
-      padWidth > width - 1 || padWidth < aisle + 9 || padDepth < 11 || padDepth > depth - apron - 8 ||
-      aisle < 7 || aisle > 8.5 ||
+      width < (short ? 16 : 25) || width > 60 || depth > 45 || depth - apron < (short ? 20 : 26) ||
+      apron < 3.2 || apron > 6 || padWidth > width - 1 ||
+      (short ? typeof bankFront !== "number" || !Number.isFinite(bankFront) ||
+        bankFront < 7.8 || bankFront > (depth - apron) / 2 - 2.2 ||
+        padDepth - bankFront < 2.1 || padDepth - bankFront > (depth - apron) / 2 - 0.1 ||
+        padWidth < 9 || aisle !== 6.4 : bankFront !== undefined ||
+        padWidth < aisle + 9 || padDepth < 11 || padDepth > depth - apron - 8 || aisle < 7 || aisle > 8.5) ||
       Object.keys(r.params ?? {}).some(key =>
+        !(short && key === "bankFront") &&
         !["layout", "width", "depth", "rise", "apron", "padWidth", "padDepth", "aisle"].includes(key)))
     return rejection(r, "conflict", "Garage access needs surveyed level banks and a continuous street table");
 
@@ -46,9 +52,12 @@ export function garageApron(r: ResolveRequest) {
   }
 
   const left = -padWidth / 2, right = -left, gap = aisle / 2;
-  const rear = -(padDepth + apron) / 2, head = (padDepth - apron) / 2;
-  const flare = head + 2.75;
   const end = depth / 2, table = end - apron, out = table + clearWalk;
+  // Straight rows need more pullout in front than slab behind. Keep the
+  // original asymmetric bearing under the row; taper only after 5.5 m.
+  const rear = short ? Number(bankFront) - padDepth - apron / 2 : -(padDepth + apron) / 2;
+  const head = short ? Number(bankFront) - apron / 2 : (padDepth - apron) / 2;
+  const flare = short ? table : head + 2.75;
   const w = width / 2;
   // The concrete deck reaches just past both rows of eaves. A wide reversing
   // strip runs down the middle and funnels into a 5.6 m service aisle.
@@ -56,7 +65,7 @@ export function garageApron(r: ResolveRequest) {
   quad(yard, gap, right, rear, head);
   quad(drive, -gap, gap, rear, head);
   quad(drive, -gap, gap, head, flare, -2.8, 2.8);
-  quad(drive, -2.8, 2.8, flare, table);
+  if (!short) quad(drive, -2.8, 2.8, flare, table);
   // Do not cut the continuous footway in half. Both foot and tyre contact
   // remain level here. Only the existing road provider lowers the kerb.
   quad(walk, -w, -2.8, table, out, -w, -1.9);
@@ -86,6 +95,7 @@ export function garageApron(r: ResolveRequest) {
   finish(yard, "service-bay", [t + 0.05, t + 0.03, t + 0.01]);
   finish(walk, "service-table", [0.63, 0.62, 0.59]);
   return assetResult(r, "base.public-paving", {
-    layout: "garage-court", width, depth, rise, apron, padWidth, padDepth, aisle,
+    layout: short ? "garage-row-apron" : "garage-court", width, depth, rise, apron, padWidth, padDepth, aisle,
+    ...(short && { bankFront }),
   }, meshes, 0, { x: 0, y: 0, z: 0 });
 }

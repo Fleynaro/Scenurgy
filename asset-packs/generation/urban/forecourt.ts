@@ -58,7 +58,7 @@ function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === restLayout) return panelRest(r);
   if (r.params?.layout === "fuel-crossing") return fuelTable(r);
-  if (r.params?.layout === "garage-court") return garageApron(r);
+  if (r.params?.layout === "garage-court" || r.params?.layout === "garage-row-apron") return garageApron(r);
   if (r.params?.layout === "service-drive")
     return serviceDrive(r, courtTurf(r.context?.snow ?? 0, false));
   if (r.params?.layout === recessLayout) return ribbonRecess(r);

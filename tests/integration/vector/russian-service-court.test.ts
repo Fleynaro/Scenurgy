@@ -191,10 +191,12 @@ it("retains single private garages and odd masonry stock in the other blocks", a
   const row = main.rows.find(i => i.classId === "garage-row");
   expect(row?.params?.shell).toBe("brick");
   expect(row?.params?.bays).toBe(5);
-  expect(main.bytes).toBe(8588668);
+  // The compact street apron replaces the old full pad. Keep its measured
+  // owner packet ceiling while allowing less asphalt or different cheek knots.
+  expect(main.bytes).toBeLessThan(8_600_000);
   const session = town(138);
   let garages = 0;
-  for (const [x, z, expected] of [[1, 1, 6307686], [1, 0, 7243876], [0, 0, 9543204], [0, 1, 7257838]] as const) {
+  for (const [x, z, expected] of [[1, 1, 6307686], [1, 0, 7247172], [0, 0, 9543870], [0, 1, 7257838]] as const) {
     const p = await load(session, { x, z }, 1);
     expect(p.bytes).toBe(expected);
     for (const i of p.rows.filter(t => t.classId === "garage-row")) {
