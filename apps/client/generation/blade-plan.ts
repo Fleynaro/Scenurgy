@@ -3,7 +3,7 @@ import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 export const TILE = 8;
 export const MAX_BLADES = 4608;
 type Bed = { minX: number; maxX: number; minZ: number; maxZ: number; y: number };
-type Site = {owner: Instance; beds: Bed[]; avoid: Bed[]; radius: number; density: number};
+type Site = {owner: Instance; beds: Bed[]; avoid: Bed[]; walks: Bed[]; fences: Bed[]; radius: number; density: number};
 export type BladeRoot = { owner: string; x: number; z: number; y: number; seed: number; height: number };
 
 // No page-local random stream. The same geographic cell keeps its exact
@@ -41,7 +41,7 @@ export function groundOwners(items: readonly Instance[]) {
     if (!beds.length) continue;
     const radius = Math.hypot(Number(owner.params.width), Number(owner.params.depth)) / 2;
     const avoid: Bed[] = [];
-    sites.push({ owner, beds, avoid, radius, density });
+    sites.push({ owner, beds, avoid, radius, density, walks: [], fences: [] });
   }
   sites.sort((a,b) => a.owner.id < b.owner.id ? -1 : a.owner.id === b.owner.id ? 0 : 1);
   return sites;
@@ -53,6 +53,11 @@ export function groundOwners(items: readonly Instance[]) {
 function exclusions(site: Site, items: readonly Instance[]) {
   const {owner, avoid} = site;
   if (avoid.length) return;
+  // Measure the actual pavement, including the side drive if present.
+  // An invisible limit between adjacent lawns is not a clipping line.
+  for (const mesh of owner.meshes) {
+    if (mesh.material === "paving" || mesh.material === "paving-edge") site.walks.push(bounds(mesh));
+  }
   const buildingID = owner.id.slice(0, -":paving".length);
   const root = buildingID + ":";
   const c = Math.cos(owner.yaw), s = Math.sin(owner.yaw);
@@ -108,6 +113,7 @@ function exclusions(site: Site, items: readonly Instance[]) {
       block.maxZ = Math.max(block.maxZ, front+.02);
     }
     avoid.push(block);
+    if (other.classId === "fence") site.fences.push(block);
     if (porch.minX <= porch.maxX) {
       porch.minZ=front-.02;
       avoid.push(porch);
@@ -121,6 +127,46 @@ const covers = (b: Bed, x: number, z: number, inset: number) =>
   x > b.minX+inset && x < b.maxX-inset && z > b.minZ+inset && z < b.maxZ-inset;
 
 type Local = Site & { c: number; s: number };
+
+const saturate = (x: number) => Math.max(0,Math.min(1,x));
+
+// Clearance in the same oriented frame as the occupied rectangles.
+// Max-norm is conservative at a corner and cheaper than a projection
+// onto every edge. This falloff never loosens the hard safety mask.
+function border(items: Bed[], u: number, v: number, span: number) {
+  let gap = span;
+  for (const b of items) gap = Math.min(gap,Math.max(b.minX-u,u-b.maxX,b.minZ-v,v-b.maxZ));
+  return saturate((span-gap)/(span-.14));
+}
+
+// Smooth interpolation in absolute space. Never seed by page, road,
+// or bed: joining plots must not reveal a mowing line across the seam.
+// Rotate each scale differently before sampling, so the grid of corners
+// cannot line up with the frustum, paving, or another band of shoots.
+function variations(seed: number, x: number, z: number) {
+  const a=Math.floor(x), b=Math.floor(z), u=x-a, v=z-b;
+  const fx=u*u*(3-2*u), fz=v*v*(3-2*v);
+  const l=seed ^ Math.imul(a,7235213), r=seed ^ Math.imul(a+1,7235213);
+  const n=Math.imul(b,4310999), s=Math.imul(b+1,4310999);
+  return ((1-fx)*random(l^n)+fx*random(r^n))*(1-fz) +
+    ((1-fx)*random(l^s)+fx*random(r^s))*fz - .5;
+}
+
+// Combine a small stand, a broken edge and independently varying vigour.
+// Do not scale the probability by height: a well-mown patch can still
+// have many shoots, and the odd uncut blade survives on worn soil.
+function grow(site: Local,u: number,v: number,x: number,z: number,seed: number,die: number,id: number) {
+  const mass = variations(seed ^ 0x752b43ac,1.03*x+.47*z,.94*z-.55*x);
+  const fringe = variations(seed ^ 0x31f64bd2,2.21*x-1.86*z,2.11*z+1.45*x);
+  const mown = border(site.walks,u,v,.76);
+  const shelter = border(site.fences,u,v,1.14)*(1-mown);
+  const cover = saturate(.205+2.9*mass+1.31*fringe+.34*shelter-.15*mown);
+  if (die >= .068+.909*cover) return 0;
+  const growth = saturate(.49+1.43*variations(seed ^ 0x488d875e,.65*x-.33*z,.78*z+.45*x)
+    +.37*fringe+.23*shelter);
+  const shoot = .066+.12*growth+.071*random(id+3)+.031*shelter;
+  return .047+(shoot-.047)*(1-.91*mown);
+}
 const blocked = (local: Local, x: number, z: number) => {
   for (const b of local.avoid) if (covers(b,x,z,-.135)) return true;
   return false;
@@ -163,25 +209,39 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
   if (!local.length) return roots;
   const address = seed ^ Math.imul(tx, 5918261) ^ Math.imul(tz, 3279583);
   for (let k = 0; k < 2304 && roots.length < MAX_BLADES/6; k++) {
-    if (k % 256 === 0) yield;
+    if (k % 128 === 0) yield;
     const cell = ((address >>> 0) + k * 397) % 2304;
     const id = address ^ Math.imul(cell, 0x9e3779b1);
     const x = x0 + (cell % 48 + random(id)) * TILE/48;
     const z = z0 + (Math.floor(cell/48) + random(id + 1)) * TILE/48;
-    const drift = Math.sin(x * 1.7 - z * .8) + Math.sin(z * 2.2 + .49 * x);
-    const chance = .44 + drift * .12 + .12*Math.sin(x*6.7 + z*4.5);
     const die = random(id + 2);
     for (const candidate of local) {
       const { owner, beds, c, s, density } = candidate;
-      if (die >= density * chance) continue;
+      if (die >= density) continue;
       const dx = x-owner.at.x, dz = z-owner.at.z;
       const u = c * dx - s * dz, v = s * dx + c * dz;
       let bed: Bed | undefined;
       for(const b of beds) if (covers(b,u,v,0)) { bed=b; break; }
       if (!bed || blocked(candidate,u,v)) continue;
       if (!covers(bed,u,v,.137) && !sharedSide(local,candidate,bed,u,v)) continue;
-      roots.push({x, z, y:owner.at.y+bed.y, seed:id, owner:owner.id,
-        height: (.061+.109*random(id+3)**2)*(1+.15*drift)});
+      const height = grow(candidate,u,v,x,z,seed,die/density,id);
+      if (height === 0) continue;
+      roots.push({x, z, y:owner.at.y+bed.y, seed:id, owner:owner.id, height});
+      // A seedling can spread sideways as well as grow upward. Redirect
+      // some of the existing quota into small neighbouring shoots only
+      // where soil is favourable. A fresh safety test is mandatory for
+      // the displaced root. Never create another site or cross a tile.
+      const sister = id ^ 0x537a7bd9;
+      if (roots.length < MAX_BLADES/6 && random(sister+7)<.61) {
+        const angle = random(sister+8)*Math.PI*2, reach = .057+.069*random(sister+9);
+        const a = reach*Math.cos(angle), b = reach*Math.sin(angle);
+        const sx=x+a, sz=z+b, su=u+c*a-s*b, sv=v+s*a+c*b;
+        if (sx>=x0 && sx<x0+TILE && sz>=z0 && sz<z0+TILE &&
+          covers(bed,su,sv,.137) && !blocked(candidate,su,sv)) {
+          const next = grow(candidate,su,sv,sx,sz,seed,.885,sister);
+          if (next > 0) roots.push({x:sx,z:sz,y:owner.at.y+bed.y,seed:sister,owner:owner.id,height:next});
+        }
+      }
       break;
     }
   }
@@ -223,7 +283,7 @@ export function bladeGeometry(roots: BladeRoot[], tx: number, tz: number) {
     const k=Math.imul(j+1,499943);
     const a=2*Math.PI*j/6+random(k)*.78, dx=Math.cos(a), dz=Math.sin(a);
     const r=.014+.034*random(k+1), h=.7+.52*random(k+2);
-    const w=.004+.002*random(k+3), lay=.022+.048*random(k+4);
+    const w=.005+.003*random(k+3), lay=.022+.048*random(k+4);
     const fresh=random(k+5);
     for (let corner=0; corner<5; corner++) {
       const t=corner<2?0:corner<4?.58:1, side=corner===4?0:corner%2===0?-1:1;

@@ -514,9 +514,16 @@ only over touching, level turf; the process never changes the page data.
 the two neighbouring plots across the river-town owner-row seam.
 
 Activation sorts pending cells by camera proximity. The presenter checks a
-**soft** 3 ms dispatch budget after every 256 candidate positions, with at
+**soft** 3 ms dispatch budget after every 128 candidate positions, with at
 most two tile uploads per visible pass. The last Babylon submission and
 first material compilation are not time-bounded. New land or a jump
 discards stale work; moving across an adjacent tile keeps the overlap
 and any still-relevant partial survey. Camera motion inside a resident
 cell never resubmits tuft buffers.
+
+The foreground lawns of Russian compact houses vary in two distinct
+world-space fields: how many shoots take root and how far they have grown.
+The actual paving and drive clearances lower the cut, while fenced edges
+can stay rough. A seam between adjoining lawns is not a walkway.
+This redistributes the available six-leaf tufts inside the existing
+8 m tile limit; it adds no layer, texture, upload type or collision.
