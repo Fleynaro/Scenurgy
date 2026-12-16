@@ -173,7 +173,13 @@ export function regionalSite(lot: Parcel, site: Context, seed: number): Parcel {
   const intensity = site.density ?? lot.density;
   const edge = lot.urbanity < 0.75 || core < 0.15;
   const district = dice(seed, JSON.stringify([lot.corridor, Math.floor(lot.block / 2), "garden-lanes"]));
-  const pockets = !lot.court && !lot.exposed && lot.roadWidth < collectorWidth &&
+  // A drawn outer district can still be a densely occupied residential
+  // belt. On fully urban ground keep its explicit (possibly inherited)
+  // intensity separate from the choice of proximity to the centre. The
+  // actual terrain fringe and purely inferred core retain their lottery.
+  const denseWard = site.centrality !== undefined && site.density !== undefined &&
+    intensity >= 0.75 && lot.urbanity >= 0.75;
+  const pockets = !denseWard && !lot.court && !lot.exposed && lot.roadWidth < collectorWidth &&
     core < 0.49 && regionalStock(site)?.cottage &&
     (edge || (intensity < 0.75 && district < (0.49 - core) * 0.58));
   const low = pockets && (!edge || district < (lot.urbanity < 0.75 ? 0.85 : 0.29));

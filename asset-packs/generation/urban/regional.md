@@ -20,6 +20,14 @@ page owner or the road across the street.
   probabilities, not an assertion that a building period implies wealth.
   Setting `density` locally below the detached-house threshold makes a
   low-rise pocket even within another district.
+- Peripheral is not synonymous with detached. An explicit centrality
+  (including a zero inherited from an enclosing area) with an explicit
+  density of at least 0.75 keeps that intensity on already urban ground
+  (urbanity ≥ 0.75). The optional garden-lane draw cannot silently change
+  it to 0.47. This does not compel a provider, open a road, or remove
+  terrain, access, stylistic or clearance checks. Country-edge, genuinely
+  sparse and seed-inferred districts keep their existing policies.
+  See [the authored district fixture](../../../tests/integration/vector/russian-density-overrides.test.ts).
 - Corridor and block identities select housing campaigns. Each serviced
   plot still has independent opportunities for renewal and different
   paint lots. A patch of wooden homes or individually finished masonry
