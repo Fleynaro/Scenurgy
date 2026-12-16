@@ -1,3 +1,4 @@
+import { laneEnvelope } from "../core/era";
 import { localWalks } from "./local-walks";
 import { weave } from "./weave";
 import { contour, precinct } from "./contour";
@@ -20,7 +21,7 @@ import {
 import type { RoadPiece, StreetLink, Sweep } from "./types";
 import { suburb } from "./suburb";
 import { townGrain, type TownGrain } from "../core/town-grain";
-import { strokes } from "./strokes";
+import { clearsStreet, strokes } from "./strokes";
 
 type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand">;
 export type SurveyInput = SurveyWindow & {
@@ -32,6 +33,9 @@ export type SurveyInput = SurveyWindow & {
   readonly surveyAt?: (center: XZ) => SurveyWindow & { readonly surface: Surface };
 };
 export const roadY = 5.08;
+/** Four 3.375 m traffic lanes, two 0.25 m shoulders and two 2 m walks
+ * in the common provider; the centre divider is paint, not a raised island. */
+const boulevardWidth = 18;
 /** A linear demand before the junctions are physically trimmed. */
 export interface Run extends Sweep {
   readonly walks?: StreetLink["walks"];
@@ -402,6 +406,10 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
       }
     }
     const design = fabric(d, input, surface);
+    const broadAvenue =
+      d.density >= 0.64 &&
+      (zone.context?.era ?? input.map.context?.era ?? "modern") === "modern" &&
+      (zone.context?.scifi ?? input.map.context?.scifi ?? 0) <= 0.65;
     const first = runs.length;
     function allowed(run: Run) {
       const { a, b, width } = run;
@@ -449,10 +457,26 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
           width,
           district: d,
         };
-        if (touches(run.bounds, demand) && allowed(run)) {
-          const walks = bearing === 2 ? undefined : localWalks(input, d, run, horizontal, horizontal ? j : i);
-          runs.push(walks ? { ...run, walks } : run);
+        if (!touches(run.bounds, demand) || !allowed(run)) continue;
+        // Only the continuous amenity-serving diagonal already elected by
+        // fabric gets the big section. Preserve station IDs and minor
+        // collectors. A squeezed leg keeps its original corridor rather
+        // than widening through a bank, reservation or Director stroke.
+        if (bearing === 2 && broadAvenue) {
+          const broad = { ...run, ...sweep(a, b, boulevardWidth / 2), width: boulevardWidth };
+          if (
+            distance(a, b) >= 4 * boulevardWidth &&
+            within(zone.points, a, b, broad.radius + 1) &&
+            !input.protectedLand?.(laneEnvelope(a, b, broad.radius, 1)) &&
+            allowed(broad) &&
+            roads.every((road) => clearsStreet(broad, road))
+          ) {
+            runs.push(broad);
+            continue;
+          }
         }
+        const walks = bearing === 2 ? undefined : localWalks(input, d, run, horizontal, horizontal ? j : i);
+        runs.push(walks ? { ...run, walks } : run);
       }
     });
     if (neighbourhood?.swaps.size) {

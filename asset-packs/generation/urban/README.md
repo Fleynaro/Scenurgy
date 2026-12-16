@@ -628,3 +628,33 @@ span the road to a real dispenser bay with a 1.96 × 4.5 m chassis,
 and exercise occupied volumes and fallback on separately authored stock.
 These are deterministic contact tests, not a frame-rate or a whole-city
 driving claim.
+
+
+### Wide boulevards and walk banks
+
+The [street survey](district.ts) uses the [existing selected diagonal](fabric.ts),
+not a second road layout, to serve busier large districts with one wider
+boulevard. Where real land, adjoining reservations or a drawn street rule
+out its 18 m clearance, that leg retains its former collector width. The
+same original stations lead into the native junction builder; a 10.6 m
+collector, a two-lane neighbourhood road and a four-lane boulevard remain
+distinct programmes. Four lanes here have a painted separating pair, not
+a simulated island, and ordinary regional finishes supply the line colours.
+An explicit Director route retains its own width. The shipped mixed city
+example illustrates the 18 m cross-town section on both sides of its
+regional seam.
+
+[The signed walk survey](local-walks.ts) is shared by modern Russian and
+American streets on supported flat ground. Low-use town edges may keep
+one raised side; inside denser blocks both pedestrian landings remain
+continuous. Cross-sections still reserve the exact original total width.
+Authored routes, mixed-profile seams, slopes, railbeds and decks keep their
+prior physical adapters. The shape and corner treatment remain the
+existing measured [Routes stock](../../routes/roadway/README.md).
+
+
+The role-based split takes inspiration from the [DOM.RF / Strelka
+street typology](https://asi.ru/library/dom-rf-standart/198974/);
+these are game profiles, not certified infrastructure standards.
+More junction families, raised planted medians and graded walk pairing
+require their own templates and continuity checks and are not implied here.

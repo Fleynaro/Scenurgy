@@ -229,7 +229,7 @@ Only its individual courses reserve planting space, not its full AABB.
 
 The street keeps the director's full corridor, not a separately expanded
 sidewalk rectangle. Ordinary unsurveyed 7, 8.8, 10.6 and 15 m streets retain
-0.95, 1.40, 1.85 and 2.00 m respectively on each side. Russian modern
+0.95, 1.40, 1.85 and 2.00 m respectively on each side. Flat modern Russian and American
 neighbourhoods also choose signed banks before road splitting. The two
 optional context sliders `walkLeftDemand` and `walkRightDemand` (0–1) use
 the **positive local grid axis**, not the camera or traffic direction.
@@ -242,15 +242,16 @@ that side; mandatory access wins over zero.
   stronger side wins. This is road geometry, not a vehicle speed limiter.
 * A 6.4 m settlement spine keeps one continuous raised walk; denser
   frontage can add the second, narrower bank.
-* An 8.8 m town street protects both 1.40 m apartment landing minima and
-  keeps at least 2.50 m per motor lane. A wider bank can narrow the asphalt,
-  but never shifts its outer reservation into the adjoining front garden.
+* An 8.8 m town street protects both 1.40 m landing minima in busy blocks and
+  keeps at least 2.50 m per motor lane. Peripheral segments can leave one
+  lightly used bank open, with the wider raised walk on the more occupied
+  side. Neither choice shifts the outer reservation into a front garden.
 
 Hub arms reverse the signed profile where needed. The metered carriageway
 axis is offset inside the original corridor; all LODs use the same width
 pair chosen before clipping, including the distant skyline projection.
 The policy does not reclassify authored roads, diagonals, collectors, rails,
-bridge decks, mixed-style edges, relief streets or other regions.
+bridge decks, mixed-style seams, relief streets or other regions.
 
 Changing the stone size never moves a house in an
 already resolved plan. Inside each walk the larger roadward kerb responds

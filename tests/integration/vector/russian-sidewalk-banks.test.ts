@@ -96,7 +96,12 @@ it("keeps each walk attached to its physical bank across observer boundaries and
   expect(forced(0, 0)).toEqual(["shared"]);
   expect(forced(1, 0)).toEqual(["left"]);
   expect(forced(0, 1)).toEqual(["right"]);
-  for (const c of [{ region: "american" as const }, { urbanDetail: 0 }, { urbanRelief: 1 }])
+  // The same signed decisions are now fed to the shared Routes builder
+  // in an explicitly modern American region as well.
+  expect(lane({ region: "american", walkLeftDemand: 1, walkRightDemand: 0 })
+    .map(course).every((kind) => kind === "left")).toBe(true);
+  expect(lane({ region: "american", walkLeftDemand: 1, walkRightDemand: 0 }).length).toBeGreaterThan(2);
+  for (const c of [{ urbanDetail: 0 }, { urbanRelief: 1 }])
     expect(lane(c)).toHaveLength(0);
 });
 

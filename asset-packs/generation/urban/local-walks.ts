@@ -1,9 +1,15 @@
 import { dice } from "../core";
 import { laneEnvelope } from "../core/era";
 import type { District, Run, SurveyInput } from "./district";
-import { address, heading, interpolate, offset } from "./metric";
+import { address, distance, heading, interpolate, offset } from "./metric";
 import { regionalAsphalt } from "./street-finish";
 import type { StreetLink } from "./types";
+import type { Context } from "../contracts";
+
+function streetRegion(c: Context) {
+  return regionalAsphalt(c) ||
+    (c.region === "american" && (c.era ?? "modern") === "modern" && (c.scifi ?? 0) <= 0.65);
+}
 
 /** @param input - Same global context resolver for road, public walk and lot.
  * @param district - Wholly generated modern street family, not a Director stroke.
@@ -12,21 +18,25 @@ import type { StreetLink } from "./types";
  * @returns Actual signed walking widths. Choose a programme for the street,
  * not for every fragment. Do not move parcels, poles or physical sockets.
  * A compact settlement can have a shared low-speed lane. In larger blocks,
- * even a detached home may already own a lowered crossing or formal through
- * walk: keep both 1.4 m landings. Never infer optional sides on an artery. */
+ * busy blocks already own crossings and formal approaches: preserve
+ * both landings there. The quieter side can disappear where a peripheral
+ * bank does not need it. Never infer optional sides on an artery. */
 export function localWalks(input: SurveyInput, district: District, run: Run,
   east: boolean, line: number): StreetLink["walks"] {
   const { width, a, b } = run;
   const read = input.contextAt;
   if (!read || (width !== 4.8 && width !== 6.4 && width !== 8.8)) return;
   const center = interpolate(a, b, 0.5), c = read(center);
-  if (!regionalAsphalt(c) || c.urbanDetail === 0 || (c.urbanRelief ?? 0) > 0) return;
+  if (!streetRegion(c) || c.urbanDetail === 0 || (c.urbanRelief ?? 0) > 0) return;
   if (input.protectedLand?.(laneEnvelope(a, b, width / 2, 0.5))) return;
   const yaw = heading(a, b), edge = width / 2;
   // An explicit mixed-region or historical seam takes the old, common fit.
   for (const q of [a, b, offset(center, yaw, -edge, 0), offset(center, yaw, edge, 0)]) {
     const site = read(q);
-    if (!regionalAsphalt(site) || site.urbanDetail === 0 || (site.urbanRelief ?? 0) > 0) return;
+    if (
+      !streetRegion(site) || site.region !== c.region || site.urbanDetail === 0 ||
+      (site.urbanRelief ?? 0) > 0
+    ) return;
   }
   const key = address(district.zone.id, "footway", east ? "east" : "north", line);
   const pick = (name: string) => dice(input.map.seed, key + name);
@@ -48,6 +58,19 @@ export function localWalks(input: SurveyInput, district: District, run: Run,
     const fit = (demand: number | undefined, preferred: boolean) => demand === undefined
       ? preferred ? 1.6 + pick(":avenue") * 0.2 : 1.4
       : 1.4 + demand * 0.25;
+    // Outside the busy core, residential drives or unused edges may
+    // leave the quiet side with no raised strip. Prefer continuity on
+    // the busier side, never omit both pedestrian connections here.
+    const outer = distance(center, district.center) > 0.66 * district.radius;
+    const smallBank = favourLeft ? rhs : lhs;
+    const request = favourLeft ? c.walkRightDemand : c.walkLeftDemand;
+    const veto = Math.max(c.centrality ?? 0, Math.min(lhs, rhs)) >= 0.64;
+    if (
+      outer && !veto &&
+      (request === 0 ||
+        (request === undefined && (c.density ?? district.density) < 0.7 &&
+          smallBank <= 0.57 && pick(":outer-town") < 0.56))
+    ) return banks(step(1.55 + 0.4 * strong), 0);
     const left = step(fit(c.walkLeftDemand, favourLeft));
     const right = step(fit(c.walkRightDemand, !favourLeft));
     if (left + right > 3.3) return favourLeft ? [step(3.3 - right), right] : [left, step(3.3 - left)];

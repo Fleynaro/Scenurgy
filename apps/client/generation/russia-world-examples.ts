@@ -226,7 +226,9 @@ const mixed: VectorMap["features"] = [
       roadWear: 0,
     },
   ),
-  road("Cross-town", 14, [
+  // Existing editor stroke, now wide enough for a real pair of lanes in
+  // both directions. The Russian/US overlay changes paint, not its width.
+  road("Cross-town", 18, [
     [-478, 20],
     [-294, 7],
     [-129, 17],

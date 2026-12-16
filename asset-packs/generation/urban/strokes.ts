@@ -54,7 +54,7 @@ export function strokes(input: SurveyInput) {
 
 /** Use the same clearance test to price a hub as to commit its arms: a
  * rejected acute-angle side street must not inflate the required cut. */
-function clears(s: Run, r: Run) {
+export function clearsStreet(s: Run, r: Run) {
   if (!touches(s.bounds, expand(r.bounds, 3))) return true;
   for (const p of [s.a, s.b]) {
     const joint = station(p);
@@ -115,7 +115,7 @@ function approach(
     });
     if (!surviving) continue;
     const fit = { ...road, ...corridor, id: address(road.id, "approach", station(a)) };
-    const kept = adj.filter((r) => clears(r, road) && clears(r, fit));
+    const kept = adj.filter((r) => clearsStreet(r, road) && clearsStreet(r, fit));
     if (!kept.length) continue;
     // A nominal distance alone cannot pay for two oblique cuts. Skip an
     // optional outlet before it consumes the last 2 m of asphalt or causes
@@ -176,7 +176,7 @@ export function stitch(
   }
   // The generated arms are snapped only at the chosen hub. A competing
   // nearly parallel arm would fold its inner sidewalk through the junction.
-  let kept = streets.filter((s) => linked.every((r) => clears(s, r)));
+  let kept = streets.filter((s) => linked.every((r) => clearsStreet(s, r)));
   // At a drawn historic quarter a terminal with no connection to the
   // street graph cannot support a row of doors. Some are two-link elbows:
   // a shared blind end alone does not connect them to a receiving street.
