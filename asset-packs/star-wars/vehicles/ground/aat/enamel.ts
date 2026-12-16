@@ -9,7 +9,7 @@ const limit = (v: number) => Math.max(0, Math.min(1, v));
 type RGB = readonly [number, number, number];
 type Role = 0 | 1 | 2 | 3;
 type Range = NonNullable<GalleryMesh["surfaces"]>[number];
-const bias: RGB = [0.024, 0.006, -0.009];
+const bias: RGB = [0.03, 0.003, -0.029];
 const alloy: RGB = [200, 198, 184];
 const deposit: RGB = [0.67, 0.45, 0.35];
 const rgb = (n: number): RGB => [(n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -67,7 +67,7 @@ function depth(x: number, z: number) {
 }
 
 export function paintAtlas(p: AatControls, quality: GalleryTextureQuality) {
-  const size = { eco: 128, standard: 256, hd: 512, ultra: 1024 }[quality];
+  const size = { eco: 128, standard: 256, hd: 1024, ultra: 2048 }[quality];
   const rgba = new Uint8Array(size * size * 4);
   const half = size / 2,
     pitch = 3.2 / p.pitch,
@@ -77,53 +77,120 @@ export function paintAtlas(p: AatControls, quality: GalleryTextureQuality) {
   for (let j = 0; j < size; j++) {
     const skirt = j >= half;
     const z = 10 * limit(((j % half) - guard) / span) - 5;
-    for (let i = 0; i < size; i++) {
+    for (let i = 0; i < half; i++) {
       const x = 8 * limit(((i % half) - guard) / span) - 4;
-      const secondary = i >= half;
-      const color = secondary ? trim : base;
       const salt = p.seed + (skirt ? 31 : 0);
       const mottling = field(x * 0.62 * pitch + z * 0.16, z * 0.59 * pitch - x * 0.19, salt) - 0.5;
       const grit = hash(i % half, j % half, salt + 4) - 0.5;
       const d = skirt ? depth(x, z) : 1;
       const front = limit((z - 1.4) / 1.28);
-      // Stretch pigment residue tangentially, not across the face.
-      // A second coherent field moves the scratch band inwards and out
-      // within a narrow interval of the measured lip.
-      const phase = x + 0.31 * (z - 2.6);
-      const streak = skirt ? field(phase * 1.31 + d * 0.13, d * 13.7, salt + 81) : 0;
-      const spread = skirt ? field(phase * 2.03, d * 2.43, salt + 15) : 0;
-      const offset = 0.064 + 0.16 * spread;
-      const band = limit(1 - Math.abs(d - offset) / (0.32 + 0.21 * spread));
-      const broken = 0.13 + 0.47 * streak + 0.4 * limit((spread - 0.21) * 1.9);
-      const fine = skirt ? field(phase * 3.2 + d * 0.66, d * 33.4, salt + 112) : 0;
-      // Dirt has no uniform visible outline. The rim carries overlapping
-      // brown/black scuffs; the upper plate remains sparsely mottled.
-      const dust =
-        p.dirt * front * band * (secondary ? 1.33 : 1.15) * broken * (0.48 + 0.62 * fine);
+      // Broken contact deposits follow the curved lip, not a
+      // continuous surface stripe. Each patch rises from one coherent
+      // footprint and disappears before the upper face.
+      const patch = field(x * 1.22 + z * 0.21, z * 0.91 - x * 0.24, salt + 81);
+      const crush = limit((patch - 0.41) * 2.65);
+      const band = limit(1 - Math.abs(d - 0.137) / (0.34 + 0.16 * patch));
+      const dust = skirt ? p.dirt * front * band * band * crush * 0.94 : 0;
+      const upperMark = skirt
+        ? 0
+        : limit((field(x * 8.4 + z * 2.19, z * 9.2 + x * 0.71, salt + 201) - 0.79) * 4) *
+          p.wear *
+          0.028;
       const whisper = field(x * 0.29 + z * 0.84, z * 0.43 - x * 0.64, salt + 8) - 0.5;
-      const tone =
-        (secondary ? 0.91 : 0.925) +
-        (mottling * 0.08 + whisper * 0.032) * p.variation +
-        grit * 0.017 -
-        dust;
       const pit = field(x * 15.73 + z * 3.19, z * 19.11 - x * 2.43, salt + 49);
       const cluster = field(x * 3.23 + z * 0.31, z * 3.14 - x * 0.37, salt + 15);
-      const lipOnly = limit(1 - Math.abs(d - 0.092) / 0.17);
-      const hard = limit((pit + cluster * 0.35 - 1.087) * 12);
-      const scuff = skirt ? hard * lipOnly * front * limit(p.wear * 2.12) : 0;
       const pin = skirt ? 0 : limit((pit + cluster * 0.21 - 1.158) * 7) * p.wear * 0.32;
-      const at = (i + j * size) * 4;
-      for (const k of [0, 1, 2] as const) {
-        const warm = bias[k];
-        const substrate = alloy[k];
-        const stain = deposit[k];
-        const paint = color[k] * (tone + warm - pin) + 26 * dust * stain;
-        rgba[at + k] = Math.round(255 * limit((paint + (substrate - paint) * scuff) / 255));
+      for (const secondary of [false, true]) {
+        const color = secondary ? trim : base;
+        const tone =
+          (secondary ? 0.91 : 0.879) +
+          (mottling * 0.096 + whisper * 0.029) * p.variation +
+          grit * 0.026 -
+          dust * (secondary ? 1.37 : 1.18) -
+          upperMark;
+        const at = (i + (secondary ? half : 0) + j * size) * 4;
+        for (const k of [0, 1, 2] as const) {
+          const warm = bias[k];
+          const stain = deposit[k];
+          const paint = color[k] * (tone + warm - pin) + 26 * dust * stain;
+          rgba[at + k] = Math.round(255 * limit(paint / 255));
+        }
+        rgba[at + 3] = 255;
       }
-      rgba[at + 3] = 255;
     }
   }
+  chips(rgba, size, p);
   return { rgba, width: size, height: size };
+}
+
+/** @param pixels - Base paint atlas. @param size - Full power-of-two
+ * extent. @param p - Wear seed/strength. Stamp a bounded list of finite
+ * irregular flecks and hairline scratches onto the apron quadrants.
+ * Work scales with their combined small footprints, not size² per mark.
+ * A distance field supplies antialiasing at the requested resolution.
+ * These are color changes only; the rim shape and lamps remain independent.
+ */
+function chips(pixels: Uint8Array, size: number, p: AatControls) {
+  if (p.wear === 0) return;
+  const half = size / 2,
+    span = half - guard * 2 - 1;
+  const sample = (a: number, b: number) => hash(a, b, p.seed + 1901);
+  const metres = 10 / span;
+  for (let cluster = 0; cluster < 15; cluster++) {
+    const group = (sample(cluster, 1) - 0.5) * 6.95;
+    const lead = depth(group, 0);
+    const margin = 0.045 + 0.31 * sample(cluster, 2);
+    for (let piece = 0; piece < 4; piece++) {
+      const k = cluster * 4 + piece;
+      if (sample(k, 3) > 0.56 + 0.1 * p.wear) continue;
+      const x = group + (sample(k, 4) - 0.5) * 0.2;
+      const z = lead - margin + (sample(k, 5) - 0.5) * 0.13;
+      const slope = (depth(x + 0.035, 0) - depth(x - 0.035, 0)) / 0.07;
+      const angle = Math.atan(slope) + (sample(k, 6) - 0.5) * 1.9;
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
+      const scratch = piece === 0;
+      const a = scratch ? 0.064 + 0.105 * sample(k, 7) : 0.013 + 0.04 * sample(k, 7);
+      const b = scratch ? 0.008 + 0.009 * sample(k, 8) : 0.009 + 0.027 * sample(k, 8);
+      const extent = a + b + metres;
+      const u = guard + (span * (x + 4)) / 8,
+        v = guard + (span * (z + 5)) / 10;
+      const du = Math.ceil((extent * span) / 8),
+        dv = Math.ceil((extent * span) / 10);
+      for (
+        let j = Math.max(guard, Math.floor(v) - dv);
+        j <= Math.min(half - guard - 1, Math.ceil(v) + dv);
+        j++
+      ) {
+        for (
+          let i = Math.max(guard, Math.floor(u) - du);
+          i <= Math.min(half - guard - 1, Math.ceil(u) + du);
+          i++
+        ) {
+          const dx = ((i - u) * 8) / span,
+            dz = ((j - v) * 10) / span;
+          const l = (dx * c + dz * s) / a,
+            q = (dz * c - dx * s) / b;
+          const outline = scratch
+            ? Math.abs(q) + 0.62 * Math.abs(l) ** 3
+            : Math.hypot(l, q) * (0.96 + 0.19 * Math.sin(5 * Math.atan2(q, l) + k));
+          const alpha =
+            limit(0.5 + (((1 - outline) * b) / metres) * 2) *
+            limit(p.wear * (scratch ? 1.32 : 1.62));
+          if (alpha === 0) continue;
+          for (const trim of [false, true]) {
+            const offset = 4 * (i + (trim ? half : 0) + (j + half) * size);
+            for (const channel of [0, 1, 2] as const) {
+              const current = pixels[offset + channel] ?? 0;
+              const exposed = alloy[channel] * (scratch ? 0.72 : 0.96);
+              const mark = trim ? alpha : alpha * 0.72;
+              pixels[offset + channel] = Math.round(current + mark * (exposed - current));
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 /** Atlas roles follow actual stock ranges. Skirt dirt does not bleed

@@ -29,12 +29,13 @@ export async function buildAat(
   const level = (geometry === "eco" ? Math.max(1, params.lod) : params.lod) as Level;
   const p: Recipe = { ...params, padLength: 1, padWidth: 1, standHeight: 0, lod: level };
   // The geometry library is intentionally cold on catalog enumeration.
-  const [{ survey, exterior, local }, { access, pivot }, { cabin }, { finishing }] =
+  const [{ survey, exterior, local }, { access, pivot }, { cabin }, { finishing }, { fascia }] =
     await Promise.all([
       import("./shell"),
       import("./hatch"),
       import("./interior"),
       import("./finish"),
+      import("./fascia"),
     ]);
   const stock = await survey(level);
   const stretch: Vec3 = [p.width, p.height, p.length];
@@ -59,6 +60,7 @@ export async function buildAat(
     },
     (m) => {
       exterior(m, stock);
+      fascia(m, geometry);
       access(m, geometry);
       cabin(m, geometry);
     },

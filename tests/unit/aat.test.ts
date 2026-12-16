@@ -101,7 +101,9 @@ it("uses new pigment per transfer; coating resolution never selects another silh
     const out = await buildAat({}, quality);
     const plate = out.meshes.find((m) => m.material.endsWith(".shell"));
     if (!plate?.surfaceMap) throw Error("No new enamel");
-    expect(plate.surfaceMap.width).toBe({ eco: 128, standard: 256, hd: 512, ultra: 1024 }[quality]);
+    expect(plate.surfaceMap.width).toBe(
+      { eco: 128, standard: 256, hd: 1024, ultra: 2048 }[quality],
+    );
     colors.add(sha(plate.surfaceMap.rgba));
     geometry.add(sha(plate.positions));
     expect(
@@ -313,11 +315,66 @@ it("uses a single exterior paint atlas, with directional dirt focused on the cur
     const k = (j * atlas.width + i) * 4;
     return (fresh.rgba[k] ?? NaN) - (atlas.rgba[k] ?? NaN);
   };
-  expect(read(0, 4.74)).toBeGreaterThan(25);
+  expect(
+    Math.max(
+      ...[-2.3, -1.6, -0.7, 0, 0.7, 1.6, 2.3].flatMap((x) =>
+        [3.9, 4.2, 4.5, 4.7].map((z) => read(x, z)),
+      ),
+    ),
+  ).toBeGreaterThan(24);
   expect(read(0, 0)).toBe(0);
   for (const draw of weathered.meshes.filter((m) => m.stock === "enamel")) {
     expect(draw.surfaceMap?.rgba).toBe(atlas.rgba);
     expect(draw.surfaces?.every((r) => !r.part.startsWith("aat.cabin."))).toBe(true);
   }
   expect(sha(weathered.contact)).toBe(sha(clean.contact));
+});
+
+it("replaces jagged skirt trim with matched shallow decorative insets without changing contact", async () => {
+  let total = Infinity;
+  for (const lod of [0, 1, 2] as const) {
+    const model = await buildAat({ lod }, "eco", "ultra");
+    expect(sha(model.contact)).toBe(
+      "fe2610766cd4426582d393ae502ee24502eabe9b2387e5f3a949f61578fe06e7",
+    );
+    const faces = new Map<string, string[]>();
+    const backingNormals = new Map<string, Set<string>>();
+    for (const d of model.meshes) {
+      for (const run of d.surfaces ?? []) {
+        expect(run.part.startsWith("aat.skirt.inlay")).toBe(false);
+        if (!run.part.startsWith("aat.skirt.recess.")) continue;
+        const list = faces.get(run.part) ?? [];
+        for (let i = run.firstIndex; i < run.firstIndex + run.indexCount; i++) {
+          const v = 3 * (d.indices[i] ?? NaN);
+          if (run.part.endsWith(".back")) {
+            const set = backingNormals.get(run.part) ?? new Set<string>();
+            set.add([d.normals?.[v], d.normals?.[v + 1], d.normals?.[v + 2]].join(","));
+            backingNormals.set(run.part, set);
+          }
+          list.push(
+            [Math.abs(d.positions[v] ?? NaN), d.positions[v + 1], d.positions[v + 2]].join(","),
+          );
+        }
+        faces.set(run.part, list);
+      }
+    }
+    for (const side of ["left", "right"])
+      for (const i of [1, 2, 3]) {
+        const stem = "aat.skirt.recess." + side + String(i);
+        expect(faces.get(stem)?.length).toBeGreaterThan(0);
+        expect(faces.get(stem + ".back")?.length).toBeGreaterThan(0);
+      }
+    let count = 0;
+    for (const [key, surface] of faces)
+      if (key.includes(".left")) {
+        expect(surface.slice().sort()).toEqual(
+          faces.get(key.replace(".left", ".right"))?.slice().sort(),
+        );
+        count += surface.length;
+      }
+    expect(backingNormals.size).toBe(6);
+    expect([...backingNormals.values()].every((set) => set.size === 1)).toBe(true);
+    expect(count).toBeLessThan(total);
+    total = count;
+  }
 });

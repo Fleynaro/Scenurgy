@@ -1,3 +1,4 @@
+import { obsoletePocket } from "./fascia";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Skin } from "../../../shared/deck-vehicle/skin";
 import type { Paint } from "../../../shared/deck-vehicle/identity";
@@ -116,6 +117,46 @@ function facet(m: Kit, paint: Paint, a: Point, b: Point, c: Point) {
     return alignment > 0.06 * area ? n : normal;
   });
 }
+/** Consecutive stock facets used to switch from black to bronze by
+ * triangle centroid. Cut the material boundary at one continuous height
+ * on the leading face. This changes neither the outside trajectory of a
+ * facet nor its place in the original contact stream. */
+function leading(m: Kit, paint: Paint, path: string, a: Point, b: Point, c: Point) {
+  const edge = 0.194;
+  const tri = [a, b, c] as const;
+  if ((path !== "skirt.lip" && path !== "skirt.belly") || tri.some((v) => v.position[2] < 2.28)) {
+    facet(m, paint, a, b, c);
+    return;
+  }
+  for (const below of [true, false]) {
+    const side = (v: Point) => (below ? edge - v.position[1] : v.position[1] - edge);
+    const poly: Point[] = [];
+    let last: Point = c;
+    for (const next of tri) {
+      const p = side(last),
+        q = side(next);
+      if (p * q < 0) {
+        const t = p / (p - q);
+        const mix = (u: Vec3, v: Vec3): Vec3 => [
+          u[0] + (v[0] - u[0]) * t,
+          u[1] + (v[1] - u[1]) * t,
+          u[2] + (v[2] - u[2]) * t,
+        ];
+        poly.push({
+          position: mix(last.position, next.position),
+          normal: mix(last.normal, next.normal),
+        });
+      }
+      if (q >= 0) poly.push(next);
+      last = next;
+    }
+    const [one, two, three, four] = poly;
+    if (one && two && three) {
+      facet(m, below ? "joint" : "trim", one, two, three);
+      if (four) facet(m, below ? "joint" : "trim", one, three, four);
+    }
+  }
+}
 /** @param m - Native skin. @param stock - Requested survey layers only.
  * The static shell proxy excludes the moving cap, so it cannot invisibly
  * obstruct the aperture. An inspection cut never changes physical stock. */
@@ -131,6 +172,7 @@ export function exterior(m: Kit, stock: Awaited<ReturnType<typeof survey>>) {
     m.partId(id, role);
   for (const { path, role, paint, tier, length, byIndex } of stock) {
     const lid = path === "roof.lid";
+    if (path.startsWith("skirt.inlay")) continue;
     const cut = m.p.section && !lid && path !== "roof.rim";
     m.partId(path, role);
     for (let i = 0; i < length; i += 3) {
@@ -138,8 +180,10 @@ export function exterior(m: Kit, stock: Awaited<ReturnType<typeof survey>>) {
         b = byIndex(i + 1),
         c = byIndex(i + 2);
       if (trace && tier === 2 && !lid) m.contact.push(...a.position, ...b.position, ...c.position);
+      if (path.startsWith("skirt.") && obsoletePocket([a.position, b.position, c.position]))
+        continue;
       if (!cut || Math.max(a.position[0], b.position[0], c.position[0]) <= 0) {
-        facet(m, paint, a, b, c);
+        leading(m, paint, path, a, b, c);
       } else if (Math.min(a.position[0], b.position[0], c.position[0]) < 0) {
         const keep: Point[] = [];
         let prev = c;
@@ -150,8 +194,8 @@ export function exterior(m: Kit, stock: Awaited<ReturnType<typeof survey>>) {
         }
         const [one, two, three, four] = keep;
         if (one && two && three) {
-          facet(m, paint, one, two, three);
-          if (four) facet(m, paint, one, three, four);
+          leading(m, paint, path, one, two, three);
+          if (four) leading(m, paint, path, one, three, four);
         }
       }
     }
