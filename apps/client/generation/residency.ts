@@ -114,6 +114,7 @@ function* build(
   old?: WindowLease,
   shadows?: ShadowGenerator,
   preview?: FacadePreview,
+  darkness?: number,
 ): Upload {
   const origin = offset(frame.center),
     toLocal = observer(frame.center);
@@ -141,7 +142,7 @@ function* build(
   for (const item of [...frame.instances, ...backdrop])
     for (const native of item.meshes) {
       const part =
-        item.providerId === PERIOD_LIGHT_PROVIDER ? create.periodFlame(native, item) : native;
+        item.providerId === PERIOD_LIGHT_PROVIDER ? create.periodFlame(native, item, darkness) : native;
       const previous = groups.get(part);
       if (previous) previous.push(item);
       else groups.set(part, [item]);
@@ -361,6 +362,7 @@ export class WindowStream {
     private readonly create: ReturnType<typeof surfaces>,
     private readonly now: () => number = () => performance.now(),
     private readonly shadows?: ShadowGenerator,
+    private readonly darkness?: (frame: FrameData) => number,
   ) {}
 
   /** @param request - Work already dispatched to the bounded Worker pool.
@@ -398,7 +400,7 @@ export class WindowStream {
         frame,
         from,
         fresh,
-        work: build(frame, this.create, fresh, from, this.shadows, preview),
+        work: build(frame, this.create, fresh, from, this.shadows, preview, this.darkness?.(frame)),
         resolve,
         reject,
       };

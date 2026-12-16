@@ -258,9 +258,11 @@ it("updates materials in place and atomically replaces a paused signed page even
     expect(generate).toHaveBeenCalledTimes(1);
     const applied = region.graphics.setGraphics({ ...settings, lod: 0 });
     expect(region.updating).toBe(true);
-    expect(region.graphics.getGraphics()).toEqual(settings);
+    const committed = region.graphics.getGraphics();
+    expect(committed).toMatchObject({ ...settings, horizon: 0, hour: request.hour });
+    expect(committed.lighting).toBeDefined();
     expect(ground.sample(x, z)?.y).toBe(0);
-    expect(generate).toHaveBeenLastCalledWith({ ...request, lod: 0 }, expect.any(Function));
+    expect(generate).toHaveBeenLastCalledWith({ ...request, lod: 0, horizon: 0 }, expect.any(Function));
     await expect(region.graphics.setGraphics(settings)).rejects.toThrow();
     for (let i = 0; i < 100 && region.updating; i++) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));

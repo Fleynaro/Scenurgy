@@ -786,3 +786,128 @@
     width: 84px;
   }
 }
+
+/* Drive and City share this scroll-safe pause drawer. The existing graphics
+ * controls and the lighting controls can be composed independently. */
+.drive-pause {
+  width: min(53rem, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+  box-sizing: border-box;
+  padding: clamp(0.9rem, 2.2vw, 1.6rem);
+  background:
+    radial-gradient(ellipse at top right, #234b4763, transparent 58%),
+    linear-gradient(155deg, #152226fa, #0a1117fc 72%);
+  border: 1px solid #94c2b743;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #000b, 0 0 0 1px #0b151a;
+  scrollbar-color: #52736f #111e25;
+}
+.drive-pause h2 {
+  font-weight: 660;
+  letter-spacing: 0.025em;
+}
+.drive-pause .drive-options {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(0.75rem, 2vw, 1.4rem);
+  margin: 0;
+}
+.drive-pause .drive-options > fieldset,
+.drive-pause .drive-lighting {
+  border: 1px solid #a1c4c126;
+  border-radius: 13px;
+  padding: 0.6rem 0.75rem 0.85rem;
+  background: #111e235e;
+}
+.drive-pause .drive-options legend,
+.drive-pause .drive-lighting legend {
+  color: #bce3d9;
+  padding: 0 0.4rem;
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
+}
+.drive-pause .drive-lighting p {
+  margin: 0 0 0.65rem;
+}
+.drive-pause .drive-light-presets,
+.drive-pause .drive-light-selects,
+.drive-pause .drive-light-sliders {
+  display: grid;
+  gap: 0.55rem;
+}
+.drive-pause .drive-light-presets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0.55rem;
+}
+.drive-pause .drive-light-presets button {
+  min-height: 37px;
+  min-width: 0;
+  padding: 0.3rem 0.2rem;
+  border: 1px solid #91aeb441;
+  background: #1830348a;
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+.drive-pause .drive-light-presets button[aria-pressed="true"] {
+  color: #dcf3ea;
+  border-color: #70baaa;
+  background: #2e6256;
+}
+.drive-pause .drive-light-selects,
+.drive-pause .drive-light-sliders {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.drive-pause .drive-light-selects label {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  align-content: center;
+  font-size: 0.83rem;
+}
+.drive-pause .drive-light-selects select {
+  width: 100%;
+  min-width: 0;
+}
+.drive-pause .drive-light-sliders label {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.18rem 0.35rem;
+  min-height: 0;
+  align-content: center;
+  padding: 0.45rem 0.4rem;
+  font-size: 0.83rem;
+  border-bottom: 1px solid #acc8c319;
+}
+.drive-pause .drive-light-sliders output {
+  color: #bfe0d8;
+  font-variant-numeric: tabular-nums;
+}
+.drive-pause .drive-light-sliders input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+}
+.drive-pause .drive-light-sliders input {
+  accent-color: #75c4b5;
+}
+.drive-pause .drive-light-sliders .drive-clouds {
+  grid-template-columns: 1fr auto;
+  min-height: 2.4rem;
+}
+.drive-pause :focus-visible {
+  outline: 2px solid #a8ead8;
+  outline-offset: 2px;
+}
+.drive-pause > div:last-child:not(.drive-options) {
+  position: sticky;
+  bottom: 0;
+  margin-top: 0.6rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #718b8d4a;
+  background: #111e24f5;
+}
+@media (max-width: 650px), (max-height: 620px) {
+  .drive-pause .drive-options { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 375px) {
+  .drive-pause .drive-light-sliders { grid-template-columns: minmax(0, 1fr); }
+}

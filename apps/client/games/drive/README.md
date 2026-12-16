@@ -255,3 +255,27 @@ costs; these captures are not mobile performance proof.
 ```sh
 npx vitest run tests/unit/drive-damage.test.ts tests/integration/assets/drive-damage-skin.test.ts tests/integration/assets/drive-closures.test.ts tests/integration/assets/drive-damage-parts.test.ts
 ```
+
+### World draw distance and time
+
+The shared AutoSim / City pause screen controls world detail, material quality,
+render scale, draw distance and time of day independently. Far is the default,
+Local draws only the resident neighbourhood, and Extended adds a larger distant
+ring. The selected distance is shared between games; the time changes only the
+current session. Distant visual pages never enter the tyre/boarding collision
+window. The playable ring stays unchanged. Applying waits for the new frame and
+the existing vehicle, player, world seed and pose stay live. If a dense map
+cannot fit the optional survey on first load, Local is used for that session.
+
+### Lighting and time of day
+
+Drive and City share Fast, Natural and Film lighting presets in the pause menu.
+Sun/moon and sky-fill multipliers, EV, contrast, tone mapping, haze, procedural
+cloud visibility and shadow sizes can also be set individually. Lighting
+presets do not change texture quality, world detail, draw distance or resolution.
+The active sky, window emission and two nearest practical street lights use
+the same world-time sample. A shadow atlas is clamped to device limits,
+retained between frames and reused on ordinary streaming updates. Only
+admitted geometry casts its static shadows; the distant scenery remains a
+visual backdrop. There is no full-screen bloom, ambient occlusion or extra
+deferred rendering pass in this profile.

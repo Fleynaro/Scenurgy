@@ -264,6 +264,8 @@ export function createStage(scene: Scene) {
     },
     /** Live incident light used by opt-in scattering finishes. */
     key,
+    fill,
+    rim,
     /** @returns Night weight for facade lighting in the current environment. */
     night: () => roomNight,
     /** @param space - Legacy ungrounded projection, e.g. a supplied cosmos.

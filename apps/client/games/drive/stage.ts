@@ -5,7 +5,6 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { createStage } from "../../gallery/rendering/stage";
 import { sampling } from "../../gallery/rendering/quality";
 import { surfaces } from "../../generation/materials";
@@ -14,6 +13,8 @@ import { initialWindow, WindowStream, type WindowLease } from "../../generation/
 import type { FrameData } from "../../generation/gateway";
 import { pageKey } from "../../generation/window";
 import { sliced } from "./stream";
+import { driveLightRig } from "./light-rig";
+import { checkedLighting, sameLighting, skyDarkness, type LightingOptions } from "./lighting";
 
 /** @param canvas - One game viewport. @param frame - First complete foreground.
  * @param signal - Loading lifetime, revoked when returning to the garage.
@@ -26,6 +27,7 @@ export async function createDriveStage(
   setup: {
     readonly materials?: DisplayOptions["materials"];
     readonly startingScaleTier?: number;
+    readonly lighting?: LightingOptions;
   } = {},
 ) {
   signal.throwIfAborted();
@@ -43,10 +45,11 @@ export async function createDriveStage(
     scene.activeCamera = camera;
     // Keep material, DPR and vehicle geometry independent. Shadows fit
     // the static world and refresh on shifts, never on every wheel tick.
-    let settings: DisplayOptions = {
+    let settings: DisplayOptions & { lighting: LightingOptions } = {
       // HD is the first tier with view-dependent depth on supported panes.
       materials: setup.materials ?? "hd",
       resolution: "auto",
+      lighting: checkedLighting(setup.lighting),
     };
     const quality = (tier: DisplayOptions["materials"]) =>
       sampling(
@@ -64,34 +67,20 @@ export async function createDriveStage(
     engine.setHardwareScalingLevel(1 / (pixelScale() * renderScale.value));
     engine.resize();
     const stage = createStage(scene);
-    const { sky } = frame;
-    const day = sky && sky.intensity > 0.45;
-    const environment = { profile: "landscape", floor: "none", sky: day ? "day" : "none" } as const;
-    stage.environment(false, environment, q);
-    stage.light(
-      sky ? (day ? "day" : "night") : "studio",
-      sky?.intensity === undefined ? 1.22 : 0.34 + 0.65 * sky.intensity,
-    );
-    if (sky) {
-      stage.key.direction = new Vector3(-sky.sun.x, -sky.sun.y, -sky.sun.z).normalize();
-      stage.key.intensity *= sky.intensity;
-      scene.clearColor = new Color4(...sky.color, 1);
-    }
-    const create = surfaces(scene, q, () =>
-      sky ? Math.max(0, Math.min(1, 1 - sky.intensity)) : stage.night(),
-    );
+    const lights = driveLightRig(scene, stage);
+    let activeFrame = frame;
+    lights.configure(frame.sky, q, settings.lighting);
+    const create = surfaces(scene, q, lights.darkness);
+    lights.prepare(frame.sky, create);
     const upload = { longestMs: 0 };
     const current = await sliced(initialWindow(frame, create), signal, upload);
     signal.throwIfAborted();
-    const stream = new WindowStream(create, undefined, stage.shadows);
+    const stream = new WindowStream(create, undefined, stage.shadows, (next) =>
+      skyDarkness(next.sky?.intensity),
+    );
     const queue = new PresentationQueue(
       engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
     );
-    for (const source of sky?.stars ?? []) {
-      const mesh = create(source);
-      mesh.isPickable = false;
-      mesh.infiniteDistance = true;
-    }
     function fit(lease: WindowLease) {
       const { center, size, span, casters } = lease;
       const map = stage.shadows.getShadowMap();
@@ -100,7 +89,13 @@ export async function createDriveStage(
       stage.shadows.frustumEdgeFalloff = 0.03;
     }
     function publish(next: FrameData, lease: WindowLease) {
+      activeFrame = next;
+      lights.publish(next, lease, quality(settings.materials), settings.lighting);
       fit(lease);
+      canvas.dataset.worldHorizon = String(next.horizon ?? 0);
+      canvas.dataset.worldHour = String(next.hour);
+      canvas.dataset.horizonCells = String(next.stats.horizon?.cells ?? 0);
+      lights.record(canvas, settings.lighting);
       canvas.dataset.worldLod = String(next.lod);
       canvas.dataset.page = pageKey(next.center);
       canvas.dataset.instances = String(next.instances.length);
@@ -121,20 +116,27 @@ export async function createDriveStage(
     record();
     const graphics: DriveDisplay = {
       current: () => settings,
-      apply({ materials, resolution }, lease) {
+      prepareSky: (next) => lights.prepare(next.sky, create),
+      cancelSky: lights.cancel,
+      apply(next, lease) {
+        const { materials, resolution } = next;
+        const lighting = checkedLighting(next.lighting);
         if (materials !== settings.materials) {
           // The cache owns both active and still-hidden stream templates.
           // No reassignment of vertex buffers, window UV charts or maps.
           const budget = quality(materials);
           create.setQuality(budget);
-          stage.environment(false, environment, budget);
+        }
+        if (materials !== settings.materials || !sameLighting(lighting, settings.lighting)) {
+          lights.configure(activeFrame.sky, quality(materials), lighting);
           fit(lease);
+          lights.record(canvas, lighting);
         }
         if (resolution !== settings.resolution) {
           renderScale.select(resolution);
           updateResolution();
         }
-        settings = { materials, resolution };
+        settings = { ...next, lighting };
         record();
       },
     };
@@ -156,12 +158,14 @@ export async function createDriveStage(
         updateResolution,
         draw() {
           stage.visibility(camera.position, camera.maxZ, true, false);
+          lights.follow(camera.position);
           scene.render();
         },
         dispose() {
           resize.disconnect();
           engine.stopRenderLoop();
           stream.cancel();
+          lights.cancel();
           queue.dispose();
           instrumentation.dispose();
           scene.dispose();

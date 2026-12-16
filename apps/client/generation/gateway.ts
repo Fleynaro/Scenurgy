@@ -107,6 +107,11 @@ export class VectorGateway {
     // Dedicated pool: no other client or root job can lose a lease here.
     this.pool.retireUnusedRealm();
   }
+  /** During initial City mount the non-active planner holds no authority over the admitted packet. */
+  releaseIdleWorkers() {
+    if (!this.active) this.pool.retireUnusedRealm();
+  }
+
   dispose() {
     this.cancel();
     this.pool.dispose();

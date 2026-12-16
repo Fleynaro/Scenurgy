@@ -478,10 +478,10 @@ export function surfaces(
   // Keep the transferred buffers immutable and preserve identities for a
   // retained page; otherwise flying would re-upload the same flame meshes.
   const flames = new WeakMap<ProjectedMesh, Map<number, ProjectedMesh>>();
-  function periodFlame(p: ProjectedMesh, instance: Instance): ProjectedMesh {
+  function periodFlame(p: ProjectedMesh, instance: Instance, darkness = night()): ProjectedMesh {
     const source = periodLamp(instance);
     if (!source || !periodEmitter(p, source.part)) return p;
-    const power = periodLightPower(source.mode, practicalDarkness(night()), source.brightness);
+    const power = periodLightPower(source.mode, practicalDarkness(darkness), source.brightness);
     const emission = source.emission * power,
       opacity = power > 0 ? 1 : 0;
     if (p.emission === emission && p.opacity === opacity) return p;

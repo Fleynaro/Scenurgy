@@ -6,7 +6,7 @@ import { createDriveStage } from "./drive/stage";
 import { sliced } from "./drive/stream";
 import { drive } from "./drive/session";
 import type { Action } from "./drive/controls";
-import type { DriveGraphicsControls } from "./drive/graphics";
+import { savedDrawDistance, type DriveGraphicsControls } from "./drive/graphics";
 import type { DriveRequest } from "./launch";
 import { cityGarage } from "./city/garage";
 import { citySpawn } from "./city/walk";
@@ -45,7 +45,8 @@ export async function startDrive(
   const { signal: external, onStatus } = options;
   external.throwIfAborted();
   if (options.world.map.mode !== "exterior") throw Error("Choose an exterior world for driving.");
-  const request = { ...options.world, radius: 1 as const, focusDetail: true };
+  // Additional distance is visual only; the existing 3 × 3 contact ring remains authoritative.
+  let request = { ...options.world, radius: 1 as const, focusDetail: true, horizon: savedDrawDistance() };
   const gateway = new VectorGateway();
   const ground = new ResidentGround();
   const lifetime = new AbortController(),
@@ -88,6 +89,12 @@ export async function startDrive(
       "triangles",
       "pixelScale",
       "worldLod",
+      "worldHorizon",
+      "worldHour",
+      "horizonCells",
+      "lightingTone",
+      "shadowSize",
+      "skyDarkness",
       "materialTier",
       "resolutionMode",
       "driveMs",
@@ -112,12 +119,24 @@ export async function startDrive(
   function notify(message: string) {
     if (!signal.aborted) onStatus(message);
   }
+  async function firstWindow() {
+    try {
+      return await gateway.generate(request, notify);
+    } catch (cause) {
+      if (signal.aborted || !request.horizon || !(cause instanceof RangeError) ||
+        cause.message !== "Survey exceeds the resident budget. Select a shorter horizon.") throw cause;
+      notify("This map needs a shorter horizon. Loading the playable area…");
+      request = { ...request, horizon: 0 };
+      return gateway.generate(request, notify);
+    }
+  }
   try {
     const [vehicle, frame] = await Promise.all([
       assemble({ ...options, boarding: options.city === true }, signal),
-      gateway.generate(request, notify),
+      firstWindow(),
     ]);
     signal.throwIfAborted();
+    if (options.city) gateway.releaseIdleWorkers();
     canvas.dataset.vehicleModel = options.model ?? "vehicles/modern-car";
     canvas.dataset.occupants = String(vehicle.crew.length);
     notify("Finding a clear starting point…");

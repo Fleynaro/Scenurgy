@@ -133,7 +133,8 @@ export function streetPracticalLights(scene: Scene, darkness: number) {
     lastY = Infinity;
   let origin: readonly [number, number] = [0, 0];
   return {
-    read(instances: readonly Instance[], current: readonly [number, number]) {
+    read(instances: readonly Instance[], current: readonly [number, number], nextDarkness = darkness) {
+      darkness = nextDarkness;
       origin = current;
       points = lampPoints(instances, darkness);
       lastX = lastZ = lastY = Infinity;

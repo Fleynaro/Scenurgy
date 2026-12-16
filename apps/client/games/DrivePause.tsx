@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { isViewingQuality } from "../gallery/rendering/quality";
-import { resolutionModes, type DriveGraphicsControls } from "./drive/graphics";
+import { DriveLighting } from "./DriveLighting";
+import { checkedLighting, sameLighting } from "./drive/lighting";
+import { distances, times, resolutionModes, type DriveGraphicsControls } from "./drive/graphics";
 
 /** Each pause edits a draft. Only Apply can stage a page; Continue and
  * Escape keep the last admitted settings. The viewport stays mounted. */
@@ -23,9 +25,9 @@ export function DrivePause({
     play.current?.focus({ preventScroll: true });
   }, []);
   const active = handle.getGraphics();
-  const rebuild = active.lod !== draft.lod;
+  const rebuild = active.lod !== draft.lod || active.horizon !== draft.horizon || active.hour !== draft.hour;
   const changed =
-    rebuild || active.materials !== draft.materials || active.resolution !== draft.resolution;
+    rebuild || active.materials !== draft.materials || active.resolution !== draft.resolution || !sameLighting(checkedLighting(active.lighting), checkedLighting(draft.lighting));
   async function apply() {
     if (busy || !changed) return;
     setBusy(true);
@@ -49,8 +51,28 @@ export function DrivePause({
   return (
     <section className="drive-note drive-pause" aria-labelledby="paused-heading">
       <h2 id="paused-heading">Paused</h2>
+      <div className="drive-options">
       <fieldset disabled={busy}>
-        <legend>Graphics</legend>
+        <legend>World and resolution</legend>
+        <label>Draw distance
+          <select value={draft.horizon ?? 3} onChange={(e) => {
+            const horizon = distances.find((value) => String(value) === e.currentTarget.value);
+            if (horizon !== undefined) revise({ ...draft, horizon });
+          }}>
+            <option value={0}>Local · best performance</option>
+            <option value={3}>Far · recommended</option>
+            <option value={5}>Extended</option>
+          </select>
+        </label>
+        <label>Time of day
+          <select value={times.some(({hour}) => hour === draft.hour) ? String(draft.hour) : "world"} onChange={(e) => {
+            const time = times.find(({hour}) => String(hour) === e.currentTarget.value);
+            if (time) revise({ ...draft, hour: time.hour });
+          }}>
+            {!times.some(({hour}) => hour === draft.hour) && <option value="world" disabled>Current world time</option>}
+            {times.map((time) => <option key={time.hour} value={time.hour}>{time.label}</option>)}
+          </select>
+        </label>
         <label>
           World detail
           <select
@@ -97,6 +119,8 @@ export function DrivePause({
           </select>
         </label>
       </fieldset>
+      <DriveLighting value={draft.lighting} onChange={(lighting) => { revise({ ...draft, lighting }); }} disabled={busy} />
+      </div>
       <p>
         HD adds depth to supported windows. Ultra HD adds a second layer. Both cost more GPU time.
       </p>

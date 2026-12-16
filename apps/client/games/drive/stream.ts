@@ -1,4 +1,4 @@
-import { checkedGraphics, type DriveDisplay, type DriveGraphicsControls } from "./graphics";
+import { checkedGraphics, saveDrawDistance, type DriveDisplay, type DriveGraphicsControls } from "./graphics";
 import { follow } from "../../generation/follow";
 import type { FrameData, VectorGateway, WindowRequest } from "../../generation/gateway";
 import type { WindowLease, WindowStream } from "../../generation/residency";
@@ -87,6 +87,7 @@ export function rollingWindow(
       .then(async (frame) => {
         controller.signal.throwIfAborted();
         await sliced(ground.prepare(frame), controller.signal);
+        args.graphics.prepareSky?.(frame);
         return frame;
       });
     return stream.prepare(candidate, lease);
@@ -97,6 +98,7 @@ export function rollingWindow(
     gateway.cancel();
     ground.cancel();
     stream.cancel();
+    args.graphics.cancelSky?.();
   }
   function publish(frame: FrameData) {
     // This runs only after both the exact CPU candidate and its warmed
@@ -112,20 +114,24 @@ export function rollingWindow(
   const unavailable = () => closed || updating;
   let range = followCurrent();
   const graphics: DriveGraphicsControls = {
-    getGraphics: () => ({ ...args.graphics.current(), lod: request.lod }),
+    getGraphics: () => ({ ...args.graphics.current(), lod: request.lod, horizon: request.horizon ?? 0, hour: request.hour }),
     async setGraphics(chosen, progress = notify) {
       if (unavailable()) throw Error("Driving graphics are unavailable.");
       const next = checkedGraphics(chosen);
-      const rebuild = next.lod !== request.lod;
+      const horizon = next.horizon ?? request.horizon ?? 0;
+      const hour = next.hour ?? request.hour;
+      const rebuild = next.lod !== request.lod || horizon !== (request.horizon ?? 0) || hour !== request.hour;
       updating = true;
       try {
         if (rebuild) {
           // Never let a speculative neighbour overwrite this transaction.
           // The old lease, including tyre support, stays live on failure.
           range.close();
-          const frame = await prepare({ ...request, lod: next.lod }, progress);
+          const frame = await prepare({ ...request, lod: next.lod, horizon, hour }, progress);
           if (closed) throw new DOMException("Drive closed.", "AbortError");
           publish(frame);
+          request = { ...request, horizon, hour };
+          saveDrawDistance(horizon);
         }
         args.graphics.apply(next, lease);
         args.invalidate();

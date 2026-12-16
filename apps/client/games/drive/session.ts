@@ -90,6 +90,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     started = false,
     dirty = true,
     held = false;
+  let pauseRefreshUntil = 0;
   let last = 0,
     lastHUD = -Infinity,
     lastPresented = 0;
@@ -205,7 +206,11 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     getGraphics: () => region.graphics.getGraphics(),
     setGraphics(settings, progress) {
       if (!paused) return Promise.reject(Error("Pause before changing graphics."));
-      return region.graphics.setGraphics(settings, progress);
+      return region.graphics.setGraphics(settings, progress).then(() => {
+        // New lighting variants may compile after the first submitted draw.
+        pauseRefreshUntil = performance.now() + 1400;
+        dirty = true;
+      });
     },
     pause(value) {
       if (!value && region.updating) return;
@@ -364,7 +369,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
           if (started && !paused && !queue.available) skipped++;
           return;
         }
-        if (started && paused && !dirty) return;
+        if (started && paused && !dirty && at >= pauseRefreshUntil) return;
         if (adapt) {
           runtime.updateResolution();
           adapt = false;
