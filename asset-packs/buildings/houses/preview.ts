@@ -65,11 +65,18 @@ function display(
     const shape = first && owners.get(first.slot);
     if (!shape) throw Error("Empty residential draw");
     const material = houses.paint(shape.finish);
-    const appearance = finishes[material];
+    // The unbroken binder beneath the omitted relief becomes the entire
+    // visible brick face, including its original exterior pigment. Keep
+    // semantic slots untouched: skinning never moves a sill or a reveal.
+    const bond = d.sheetCourses && p.cladding === "brick" &&
+      (shape.finish === "mortar" || shape.finish === "wall");
+    const appearance = finishes[bond ? houses.paint("wall") : material];
     if (!appearance) throw Error("Unresolved house finish");
     const { rgb, ...settings } = appearance;
     return {
       ...settings,
+      ...(bond && { stock: "brick" as const }),
+      ...(d.sheetCourses && shape.finish === "roof" && { stock: "panel" as const }),
       material,
       part: surfaces.length === 1 ? shape.id : shape.finish,
       surfaces,
@@ -83,12 +90,15 @@ function display(
 
 /** @param values - Complete checked editor state.
  * @param destructible - Include stock only in an opted-in flight preview.
- * @param quality - Optional close-range stock profile. @returns A fresh, transferable model.
+ * @param quality - Optional close-range stock profile.
+ * @param sheetCourses - Explicit street-only delegation of regular joints.
+ * @returns A fresh, transferable model.
  * Camera sections are presentation only and cannot mutate the resident house recipe. */
 export async function preview(
   values: GalleryValues,
   destructible = false,
   quality?: GalleryGeometryQuality,
+  sheetCourses = false,
 ): Promise<GalleryModel> {
   const { seed, lod, cutaway, ...params } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
@@ -104,7 +114,7 @@ export async function preview(
   const p = decodeHouse(params);
   // The original inspection seed path is part of all sixteen saved designs.
   const variation = await variationKey(parseWorldSeed(seed), legacyHouses.provider);
-  const d = survey(p, variation, level, true, true);
+  const d = survey(p, variation, level, true, true, sheetCourses);
   const cut = !p.unfinished && p.interior && level === 0 ? Math.min(cutaway, p.floors) : 0;
   if (cut) {
     // Compact the local stock list in place. No partial physical construction is published.

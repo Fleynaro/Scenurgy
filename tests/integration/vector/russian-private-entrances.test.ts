@@ -1,4 +1,4 @@
-import { openVectorGeneration, owner, LIMITS, type Lod, type Instance, type VectorMap }
+import { createResolver, openVectorGeneration, owner, LIMITS, type Lod, type Instance, type VectorMap }
   from "@scenurgy/generation-pack";
 import { intersects, windowBounds } from "../../../apps/client/generation/window";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
@@ -173,3 +173,80 @@ it("keeps a cropped gate mouth without pulling the whole off-window building", a
   expect(kept?.meshes[0]?.positions).toEqual(path.meshes[0]?.positions);
   expect(selected.instances.some(i => i.id === home)).toBe(false);
 }, 25000);
+
+/** The settlement supplier is shared by the near house, native Far lease
+ * and winter coat; none of those projections should reroll a different
+ * colour family, move a door, or silently evict an address. */
+async function masonryStock(seed: number, lod: Lod, snow = 0) {
+  const map = district(seed);
+  const town = openVectorGeneration({ ...map, context: { ...map.context, snow, winter: snow } });
+  const records = [];
+  const colours = [];
+  for (const page of [{ x: 0, z: 0 }, { x: -1, z: 0 }]) {
+    const result = await town.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    for (const i of result.instances) {
+      if (i.classId !== "house" || i.providerId !== "buildings.houses" || !i.params) continue;
+      const { roof, cladding, width, depth, pitch, porch, floors, plinth, storeyHeight, roofColour } = i.params;
+      expect(["hip", "gable"]).toContain(roof);
+      expect(["brick", "plaster"]).toContain(cladding);
+      expect(result.instances.some(p => p.id === i.id + ":gate-path")).toBe(true);
+      // Exercise actual submitted vertices, rather than trusting a style
+      // selector to imply there is anything above the wall plate.
+      const eave = Number(plinth) + Number(floors) * Number(storeyHeight);
+      let ridge = 0;
+      for (const m of i.meshes) {
+        for (let v = 1; v < m.positions.length; v += 3)
+          ridge = Math.max(ridge, Number(m.positions[v]) - eave);
+      }
+      expect(ridge).toBeGreaterThan(0.8);
+      records.push({ id: i.id, owner: page, at: i.at, yaw: i.yaw, width, depth,
+        roof, pitch, cladding, porch, floors });
+      colours.push(roofColour);
+    }
+  }
+  return { records, colours };
+}
+
+it("uses varied local masonry roofs over unchanged private entrances, including winter", async () => {
+  const mid = await masonryStock(138, 1);
+  const other = await masonryStock(909, 1);
+  const types = [...mid.records, ...other.records];
+  expect(mid.records).toHaveLength(14);
+  expect(other.records).toHaveLength(7);
+  expect(new Set(types.map(i => i.roof))).toEqual(new Set(["hip", "gable"]));
+  expect(new Set(types.map(i => i.cladding))).toEqual(new Set(["brick", "plaster"]));
+  expect(new Set(types.map(i => i.porch)).size).toBeGreaterThan(2);
+  expect(new Set(mid.colours).size).toBeGreaterThan(2);
+  for (const lod of [0, 2] as const) expect(await masonryStock(138, lod)).toEqual(mid);
+  const winter = await masonryStock(138, 2, 1);
+  expect(winter.records).toEqual(mid.records);
+  expect(winter.colours).not.toEqual(mid.colours);
+}, 30000);
+
+it("shares the door and ridge, not the relief cache entry, with the same manual rural cottage", async () => {
+  const ask = createResolver();
+  const cottage = {
+    id: "test-range", seed: 14241, classId: "house", lod: 0 as const,
+    context: { region: "russia" as const }, streetside: "rural" as const,
+    params: { width: 10, depth: 11, floors: 2, cladding: "brick", roof: "gable", modern: 0.54 },
+  };
+  for (const first of [true, false]) {
+    const item = { ...cottage, seed: first ? 14241 : 14242 };
+    const manual = () => ask(item);
+    const district = () => ask({ ...item, sheetCourses: true });
+    const a = first ? await manual() : await district();
+    const b = first ? await district() : await manual();
+    const [original, projected] = first ? [a, b] : [b, a];
+    if (!original?.asset || !projected?.asset) throw Error("Missing house");
+    expect(projected.asset.params).toEqual(original.asset.params);
+    const parts = (a: Instance["meshes"]) => a.flatMap(m => m.surfaces?.map(s => s.part) ?? []);
+    const full = parts(original.asset.meshes), sheet = parts(projected.asset.meshes);
+    expect(full.some(name => name.includes(".course"))).toBe(true);
+    expect(sheet.some(name => name.includes(".course") || name.includes(".seam."))).toBe(false);
+    expect(sheet).toContain("roof.ridge");
+    expect(projected.asset.meshes.some(m => m.stock === "brick")).toBe(true);
+    expect(projected.asset.meshes.some(m => m.stock === "panel")).toBe(true);
+    expect(projected.asset.anchor).toEqual(original.asset.anchor);
+  }
+});

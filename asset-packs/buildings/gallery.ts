@@ -47,3 +47,10 @@ const inspect = cards.map((card) => {
   } satisfies GalleryBuilder;
 });
 export default stagedGallery(inspect, { profile: "landscape" });
+
+/** @param values - Complete admitted exterior, seed and distance tier.
+ * @returns Same measured house for a dense street, using procedural
+ * material courses. No editable gallery recipe, level or texture override. */
+export async function streetHouse(values: GalleryValues) {
+  return (await import("./houses/preview")).preview(values, false, "standard", true);
+}

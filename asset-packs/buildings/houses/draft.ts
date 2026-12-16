@@ -81,6 +81,9 @@ export class Draft {
     readonly level: number,
     private readonly seed = 0,
     readonly interactive = false,
+    /** Neighborhood projection: material joints on a continuous shell.
+     * Do not confuse this with a lower distance or inspection tier. */
+    readonly sheetCourses = false,
   ) {}
 
   /** @param id - Stable feature path and purpose, independent of tessellation.

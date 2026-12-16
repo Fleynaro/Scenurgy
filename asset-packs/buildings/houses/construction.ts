@@ -25,6 +25,8 @@ import type { House } from "./parameters";
  * @param extended - False only for the original pinned 1.0 envelope.
  * @param level - Requested representation.
  * @param interactive - Allocate the optional live Gallery leaf groups, not a site contribution.
+ * @param sheetCourses - Keep the structural envelope and cover openings
+ * as usual but leave repetitive fine relief to the street materials.
  * @returns One transient measured draft. */
 export function survey(
   p: House,
@@ -32,8 +34,9 @@ export function survey(
   level: number,
   extended = true,
   interactive = false,
+  sheetCourses = false,
 ) {
-  const d = new Draft(level, variation, interactive);
+  const d = new Draft(level, variation, interactive, sheetCourses);
   if (p.unfinished) {
     houseFrame(d, p);
     return d;

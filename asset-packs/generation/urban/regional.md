@@ -317,3 +317,22 @@ outside this rule.
 The strip belongs to the house's original owner throughout the three native
 LODs. If the home fails to resolve, no isolated garden path is left behind.
 This is a pedestrian link, not a generated car entrance or a new speed rule.
+
+### Compact private masonry
+
+A village without a raised public forecourt can still source the common
+Houses builder from the regional [cottage palette](../../russia/private-homes/parameters.ts).
+Each compact modern Russian house offers a hipped or gabled roof and
+brick or plaster walls. Pitch, eaves, window spacing, porch projection,
+dormers and trim vary within the existing nine suppliers per arrangement.
+The local address, not the road centre, determines regional eligibility.
+The same settlement can retain timber homes and occasional inns. Snow
+recolours the roof without changing the lease or freezing the house out
+of the resolver. Explicit detail zero leaves the original stock intact.
+
+The planner requests material courses only for these inferred masonry
+addresses. This changes no street, garden path, door or page owner.
+The [native tests](../../../tests/integration/vector/russian-private-entrances.test.ts)
+compare both curb and shared-road approaches at three native distances.
+The coarse horizon preview is a separate projection, not a fourth
+interactive building.

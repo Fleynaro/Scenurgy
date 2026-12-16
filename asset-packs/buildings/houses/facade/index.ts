@@ -93,7 +93,10 @@ export function facade(d: Draft, p: House): void {
         }
         left = cut.hi;
       }
-      if (!wall.highRise && d.level === 0 && finish === "mortar") courses(wall, cuts);
+      // A district material covers the same piers up to the real cuts.
+      // Avoid drafting thousands of individual 63 cm stretcher boxes.
+      if (!d.sheetCourses && !wall.highRise && d.level === 0 && finish === "mortar")
+        courses(wall, cuts);
       if (d.level < 2) edges(wall);
     }
   }

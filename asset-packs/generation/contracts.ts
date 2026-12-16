@@ -186,6 +186,9 @@ export type ResolveRequest = Need &
     /** Resolver-owned construction limit. Never read from a vector Need. */
     strictEra?: "medieval";
     reserveLods?: true;
+    /** Only the planner may delegate fine house courses to materials.
+     * An authored need, including a rural one, keeps native relief. */
+    sheetCourses?: true;
     /** Ground-level use from the land-use plan. Never a native facade preset. */
     frontage?: "retail" | "hospitality" | "lobby" | "private" | "service";
     /** Functional setting of an inferred fixture. Exact authored stock

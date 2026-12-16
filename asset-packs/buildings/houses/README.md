@@ -18,6 +18,22 @@ Run `npx vitest run tests/unit/house-interior.test.ts tests/unit/house-facade.te
 
 The [roof geometry](roof/README.md) supplies pitched planes, gable infill, parapets and dormer openings. The [mesh writer](mesh.ts) measures a single draft, groups stock by finish and fills owned buffers. Oriented boxes use the same rotation as contact. A mirrored sheet reverses its triangle winding when its geometric normal points into the structure. Each finish retains a partition of its indices by part and slot. Validation covers the [profile matrix](../../../tests/unit/house-roof.test.ts), including ridge collapse at equal spans.
 
+### Dense street projection
+
+A compact lane can explicitly request [streetHouse](../gallery.ts). It uses the
+same metre dimensions, storeys, aperture cuts, porch, balcony, silhouette,
+roof deck and dormer cuts as the ordinary exterior. Each joint in a run of
+bricks or folded metal no longer needs a separate box. A procedural brick
+bond takes its colour from the exterior wall, not the backing mortar. The
+existing panel material carries the joints of a metal roof. No light map is
+used. Distance tiers still control structural and window detail as usual.
+
+This is **not** a new design selector. Keep using `cladding`, `wallColour`,
+`roof`, `pitch`, `overhang`, `roofColour`, `dormer`, `chimney`, `porch` and
+`balcony`. The resolver cache keys the representation separately from these
+pins; Models, an authored house and an ordinary rural setting do not request
+this projection. See the [settlement checks](../../../tests/integration/vector/russian-private-entrances.test.ts).
+
 ## Runtime and envelope
 
 [HousesBuilder](builder.ts) is a stateless worker-local SDK provider. It uses [construction](construction.ts) to survey the selected structure, pin all part datums and surface slots, reserve physical contacts and measure the budgets for three render levels. A build runs only the requested level. The permanent record includes the physical interior if enabled, so a distant view cannot remove a floor under a resident. No room mesh, trim, stair geometry or floor lining is emitted outside Near. Setting `interior: false` omits room data and contact from the recipe too, closes the entrance and removes the entry port. No furniture is generated.

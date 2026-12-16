@@ -73,6 +73,7 @@ export function createResolver(
       r.streetDistrict,
       r.streetCrossingMirror,
       r.frontage,
+      ...(r.sheetCourses ? [true] : []),
     ]);
     return cache(key, r, resolve);
   };

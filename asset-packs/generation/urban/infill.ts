@@ -14,7 +14,7 @@ import { panelCourt } from "./panel";
 import { panelPair } from "./panel-pair";
 import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
-import { attributedSite, localProgramme, regionalSite } from "./regional";
+import { attributedSite, localProgramme, regionalSite, regionalStock } from "./regional";
 import { ruralRow } from "./medieval-rural-stock";
 import { tradingRow } from "./trade";
 import { ribbonUse } from "./lodging";
@@ -354,11 +354,24 @@ function stockRequest(
     dice(input.map.seed, lot.source + ":" + kind + ":" + String(cohort)) * 0x7fffffff,
   );
 
+  // Compact settlements have no raised forecourt, so never enter the
+  // wider homestead planner. Apply its local masonry offer at the final
+  // house address, not the road or the settlement centre. Keep the same
+  // nine supplier cohorts in native pages and the skyline. A reserved
+  // timber home or an inn must never inherit these house-specific dials.
+  const finish = lot.village && id === lot.id && kind === "house" &&
+    !option.providerId && (context.urbanDetail ?? 1) > 0
+    ? regionalStock(context)?.cottage?.(context, seed) : undefined;
+  // The snow pass is allowed to change a supplier pigment, but cannot
+  // change an authored colour pin. Preserve zoning (especially floors).
+  const pins = finish ? { ...finish, mediterranean: 0 } : undefined;
+  if (pins && context.snow) delete pins.roofColour;
   const planted = kind === "tree" || kind === "shrub";
   const porch = kind === "house" || kind === "tavern";
   return {
     id,
     ...option,
+    ...(pins && { sheetCourses: true as const, params: { ...pins, ...option.params } }),
     ...(slot.streetside && { streetside: slot.streetside }),
     ...(slot.streetside && kind === "street-light" && context.region === "russia" && {streetDistrict:lot.source}),
     context,

@@ -1,7 +1,7 @@
 import { regionalSkyline } from "./regional";
 import { ruralRecipe } from "./rural";
 import { snowCover, snowyRoof } from "../terrain/season";
-import cards from "@scenurgy/buildings-pack/gallery";
+import cards, { streetHouse } from "@scenurgy/buildings-pack/gallery";
 import { decodeHouse } from "@scenurgy/buildings-pack/houses/parameters";
 import { decodeApartment } from "@scenurgy/buildings-pack/apartments/parameters";
 import { masonryRecipe } from "./masonry";
@@ -639,12 +639,11 @@ function building(stock: Stock): Provider {
       const lod = projection(params, stock.key, r.lod);
       const seed = 1 + Math.floor(dice(r.seed, "building-variation") * 99999);
       try {
-        const { meshes } = await card.build({
-          ...params,
-          seed,
-          lod,
-          cutaway: 0,
-        });
+        const values = { ...params, seed, lod, cutaway: 0 };
+        // Only compact residential infill opts into continuous wall and
+        // roof sheets. Individual gallery assets keep their full relief.
+        const { meshes } = stock.key === "houses" && r.classId === "house" && r.sheetCourses
+          ? await streetHouse(values) : await card.build(values);
         return assetResult(r, id, params, meshes, 0, { x: 0, y: 0, z: 0 });
       } catch (error) {
         if (error instanceof ContractFault && error.code === "BudgetExceeded")
