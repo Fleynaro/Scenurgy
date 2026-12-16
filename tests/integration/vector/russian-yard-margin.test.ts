@@ -558,3 +558,58 @@ it("aligns blind garden ends to both garage hands and rejects contradictory leas
     expect(r.asset).toBeUndefined();
   }
 });
+
+it("ties uphill apartment beds to native crowns rather than the graded ramp", async () => {
+  const page = { x: 1, z: 1 };
+  const run = openVectorGeneration(eastSlope(0));
+  for (const lod of [1, 0, 2] as const) {
+    const result = await run.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    const stamp = { page, lod, epoch: 1, revision: 1 };
+    const bytes = packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp));
+    expect(bytes).toBeLessThan(LIMITS.pageBytes);
+    const soil = nativeSoil(result.instances);
+    const stock = new Set<Uint8Array>();
+    let marked = 0;
+    let pads = 0, tops = 0, sides = 0, walks = 0, peak = 0;
+    for (const i of result.instances) {
+      if (i.params?.layout !== "slab-court" || !i.id.endsWith(":terrace")) continue;
+      pads++;
+      const address = Math.hypot(i.at.x - 231.26963586, i.at.z - 147.42839824) < .001;
+      for (const m of i.meshes) {
+        if (m.material !== "garden-soil") {
+          expect(m.groundProfile).toBeUndefined();
+          if (m.part.startsWith("walk")) walks++;
+          continue;
+        }
+        if (!m.colors || !m.normals) throw Error("Missing terraced soil");
+        expect(m.groundProfile).toBe(lod === 2 ? undefined : "sod");
+        if (m.surfaceMap) stock.add(m.surfaceMap.rgba);
+        for (let j = 0; j < m.positions.length; j += 3) {
+          const n = Number(m.normals[j + 1]);
+          if (Math.abs(n) < 0.1) {
+            const red = Number(m.colors[j / 3 * 4]);
+            if (Math.min(Math.abs(red - 0.345), Math.abs(red - 0.192)) > 1e-6)
+              throw Error("Lost apartment retaining face");
+            sides++;
+          }
+          if (n < 0.95) continue;
+          const c = soil(offset(i.at, i.yaw, Number(m.positions[j]), Number(m.positions[j + 2])));
+          if (!c) continue;
+          for (const k of [0, 1, 2] as const)
+            peak = Math.max(peak, Math.abs(Number(m.colors[j / 3 * 4 + k]) - c[k] * (lod === 2 ? aggregateTint("soil")[k] ** 2.2 : 1)));
+          tops++;
+          if (address) marked++;
+        }
+      }
+    }
+    console.log("RampSoil", JSON.stringify({ lod, pads, sides, tops, walks, bytes, peak, marked, maps:stock.size }));
+    expect(pads).toBeGreaterThan(3);
+    expect(walks).toBeGreaterThanOrEqual(pads * 2);
+    expect(sides).toBeGreaterThan(20);
+    expect(marked).toBeGreaterThan(2);
+    expect(tops).toBeGreaterThan(12);
+    expect(stock.size).toBe(lod === 2 ? 0 : 1);
+    expect(peak).toBeLessThan(0.000001);
+  }
+}, 28000);

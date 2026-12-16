@@ -433,3 +433,13 @@ their original width and slope. A lone or narrowed lease with no legal
 through seam at either edge serves its own gate only. Both paving and
 vegetation read the same optional signed `gardenEnd` / `isolatedWalk`
 reservation. Ownership uses the unsliced street, not the visible page.
+
+### Graded apartment lawns
+
+The terraced apartment court uses the same terrain-colour lattice as
+the flat court. Apply it before grading, not after: only the grass tops
+carry that colour; cut faces retain stone. The street apron, entrance steps,
+lane, walking paths and house-bearing deck keep their original vertices.
+Near and Mid share the soil swatch; Far retains only its mean tint.
+Test camera: **Russian city · Kama hillside gardens**, Page X 1, Z 1;
+look east at the apartment beds around (231.27, 147.43).

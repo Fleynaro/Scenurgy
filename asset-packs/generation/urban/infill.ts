@@ -602,11 +602,12 @@ export async function infill(
           continue;
         const target = slot.planting ? planting : instances;
         const settle = lot.bench && (kind === "public-paving" || kind === "fence");
-        // A terraced house takes the bed branch below, bypassing the flat
-        // garden shader. Feed that survey the surrounding soil pigment
-        // BEFORE it grades the lawn and builds the exposed retaining edge.
-        // Keep the actual porch walk, car apron, kerb and fence as supplied.
-        const crown = settle && params.layout === "garden-home" && providerId === "base.public-paving" &&
+        // The grading pass bypasses both flat lawn branches below. Feed
+        // their crowns the same terrain phase BEFORE grading the top and
+        // exposing the cut. Open apartment paths still use the supplied
+        // walks, steps and lane; only private yards get a rolled bank.
+        const crown = settle && (params.layout === "garden-home" || params.layout === "slab-court") &&
+            providerId === "base.public-paving" &&
             context.region === "russia" && (context.era === undefined || context.era === "modern")
           ? panelEdges(meshes, pivot, yaw, input, surface)
           : meshes;
