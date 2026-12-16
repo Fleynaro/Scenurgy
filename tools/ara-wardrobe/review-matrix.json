@@ -164,6 +164,18 @@
         "wardrobe.ara-shoes01"
       ],
       "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-sport-crop.jpg"
+    },
+    {
+      "id": "ara-smart-jacket",
+      "title": "Tailored jacket with inset",
+      "source": "outfit_male_casualsuit05.pack",
+      "quads": 2142,
+      "ids": [
+        "wardrobe.ara-smart-jacket",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-smart-jacket.jpg"
     }
   ]
 }

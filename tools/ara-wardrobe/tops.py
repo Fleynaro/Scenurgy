@@ -40,7 +40,7 @@ def pinned(z, name, digest):
     return c.unpack(raw)
 
 
-def run(archive, dst):
+def run(archive, dst, cuts=CUTS):
     with archive.open("rb") as stream:
         c.check(archive.stat().st_size == 74279770 and file_digest(stream, "sha256").hexdigest() == c.ARCHIVE,
                 "Not the pinned Ara archive")
@@ -54,7 +54,7 @@ def run(archive, dst):
         quads = lambda ids: [ids[k:k + 4] for k in range(0, len(ids), 4)]
         skin = quads(base["faceVerts"])
         report = []
-        for name, (key, digest, expected, lower) in CUTS.items():
+        for name, (key, digest, expected, lower) in cuts.items():
             path = "proxies/outfit_" + name + ".pack"
             c.check(any(e["id"] == name and e["file"] == path for e in catalog), "Unlisted outfit")
             h, a = pinned(z, path, digest)

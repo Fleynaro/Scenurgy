@@ -14,4 +14,6 @@
 - [Crew-neck T-shirt](ara-crew-tee/README.md) — `outfit_male_casualsuit04.pack`
 - [Cropped sport top](ara-sport-crop/README.md) — `outfit_female_sportsuit01.pack`
 
+- [Jacket with original inset](ara-smart-jacket/README.md)
+
 All proxy sheets use the same six builds and fixed scale. [Exact frame data](../../../../tools/ara-wardrobe/review-matrix.json).

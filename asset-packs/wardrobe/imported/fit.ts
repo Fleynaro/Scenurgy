@@ -9,6 +9,7 @@ import {
 import { clearUpper } from "./tops/clearance";
 import { coupleShortSleeves } from "./tops/sleeve";
 import { shaftFit } from "./shaft";
+import { tailorOuter } from "./outer/tailor";
 import { clearCuffs } from "./cuffs";
 import { drapeSkirt } from "./skirt";
 import { clearDress } from "./dress-clearance";
@@ -88,7 +89,7 @@ function opacitySafeColor(dye: unknown) {
  * a material color band with irregular staggered grain, not a fake shadow. */
 function fabric(uv: Float32Array, variant: string, dye: Vec, size: number, wear: number) {
   const rows = new Uint8Array(size*size*4);
-  const denim=variant==="denim", hide=variant==="leather";
+  const denim=variant==="denim", hide=variant==="leather", twill=variant==="suiting";
   for (let j=0;j<size;j++) for (let i=0;i<size;i++) {
     const u=i/size,v=j/size;
     const wave = Math.sin((i+2*j)*Math.PI/2)*0.022 + Math.cos((j-i)*Math.PI/3)*0.017;
@@ -96,8 +97,11 @@ function fabric(uv: Float32Array, variant: string, dye: Vec, size: number, wear:
     const fleck = (((Math.imul(i+1,19349663)^Math.imul(j+1,73856093))>>>8)&255)/255-0.5;
     const wash=denim ? (0.45+0.37*mid)*wear : hide ? 0.15*wear+0.009*mid : 0.026*mid*wear;
     const mul=1+wave*(hide?0.33:1)+fleck*(hide?0.029:0.042);
+    // A fine, repeatable 2-by-2 diagonal warp emphasises the original
+    // jacket UV construction. Keep the other material families unchanged.
+    const weave=twill?1+.029*Math.sin((i+2*j)*Math.PI/4)+.012*Math.cos((i-j)*Math.PI/2):1;
     const k=4*(j*size+i);
-    for (const d of xyz) rows[k+d]=Math.round(255*Math.max(0,Math.min(1,dye[d]*mul+(1-dye[d])*wash*0.26)));
+    for (const d of xyz) rows[k+d]=Math.round(255*Math.max(0,Math.min(1,dye[d]*mul*weave+(1-dye[d])*wash*0.26)));
     rows[k+3]=255;
   }
   return { width:size, height:size, rgba:rows, uv };
@@ -158,7 +162,10 @@ export function fit(p: Proxy, ctx: WearableFitContext, finish: string): readonly
   if (p.id === "sport-crop" || p.id === "crew-tee" || p.id === "long-sleeve")
     clearUpper(ctx,points,p.quads,p.occlusion,p.id!=="long-sleeve");
   if (p.id === "sport-crop") coupleShortSleeves(ctx,points,pose,p.occlusion);
-  if (p.id === "male-casual01-shirt" || p.id === "long-sleeve") clearCuffs(ctx,points,p.quads);
+  if (p.id === "smart-jacket" || p.id === "smart-inset")
+    clearUpper(ctx,points,p.quads,p.occlusion);
+  if (p.id === "male-casual01-shirt" || p.id === "long-sleeve" || p.id === "smart-jacket") clearCuffs(ctx,points,p.quads);
+  if (p.id==="smart-jacket") tailorOuter(ctx,points,p.quads,pose);
   if (p.id === "toigo-halter-midi") {
     drapeSkirt(ctx,joints,points,pose);
     clearDress(ctx,points,p.quads,pose);

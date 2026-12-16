@@ -181,3 +181,99 @@ it("keeps starter and dress controls and their original one-inner-top conflict",
     expect(inspect(current.meshes)).toEqual(inspect(prior.meshes));
   }
 },20_000);
+
+// A true outer layer with a detachable original shirt front. The slim
+// armhole is not a safe match for a separate full-width shirt sleeve;
+// use the existing explicit conflict path, never erase the other garment.
+const jacket=providerId("smart-jacket");
+const shirt=providerId("male-casual01-shirt");
+
+it("authenticates the original jacket and its independent outer slot",()=>{
+  const path="asset-packs/wardrobe/imported/outer/generated/";
+  const source=JSON.parse(readFileSync(path+"provenance.json","utf8")).entries[0];
+  expect(source).toMatchObject({id:"smart-jacket",quads:2142,mask:1990,omittedBottom:856,textureCopied:false});
+  expect(hash(readFileSync(path+"smart-jacket.ts"))).toBe(source.moduleSha256);
+  const p=wardrobe.find(w=>w.id===jacket);
+  expect(p?.tags).toContain("outerwear");
+  expect(p?.layer).toBe("outer");
+  expect(p?.exclusiveGroups).not.toContain("ara-inner-top");
+  expect(p?.slots).toEqual(["body:torso","body:arms"]);
+  expect(p?.exclusiveSlots).toEqual(["body:torso"]);
+  expect(p?.defaults.inset).toBe(true);
+  expect(p?.fields.find(f=>f.key==="inset")?.kind).toBe("toggle");
+  expect(outfits.find(o=>o.providers.includes(jacket))?.providers).toEqual([jacket,jeans,boots]);
+  expect(matrix.sheets.find(s=>s.id==="ara-smart-jacket")).toMatchObject({quads:2142,ids:[jacket,jeans,boots]});
+});
+for(const {id,...figure} of matrix.figures)it("keeps the source jacket removable and inspects both support layers: "+id,async()=>{
+  const signatures=new Map<string,string>();
+  for(const lod of ["near","mid","far"]){
+    const body=await buildEquipmentBody("human",{...matrix.base,...figure,lod});
+    const rig=body.model.rig;
+    const clip=humanMotion.compile(rig,{version:1,seed:202,duration:1,tracks:[
+      {kind:"pose",id:"outer-elbows",rotations:{
+         leftUpperArm:[-.27,.14,-.07],leftForearm:[-.43,0,.16],
+         rightUpperArm:[.18,-.11,.08],rightForearm:[-.41,0,-.13],chest:[.04,.14,-.01],
+      }},
+    ]});
+    const motion=posed(rig,clip.sample(.42));
+    const pieces=[jeans,boots].map(equip);
+    if(lod==="near")for(const id of [shirt,...cuts.map(([id])=>providerId(id)),providerId("toigo-halter-midi")]){
+      expect(()=>composeOutfit(body,wardrobe,[jacket,id].map(equip))).toThrow();
+      expect(()=>composeOutfit(body,wardrobe,[id,jacket].map(equip))).toThrow();
+    }
+    const snapshots=new Map<string,string>();
+    for(const enabled of [true,false]){
+      const look=[{provider:jacket,values:{texture:"256",inset:enabled}},...pieces];
+      const outfit=composeOutfit(body,wardrobe,look);
+      expect(outfit.facts?.Equipped).toBe(3);
+      const garment=outfit.meshes.filter(m=>m.part.startsWith(jacket+"/"));
+      expect(garment).toHaveLength(enabled?2:1);
+      const outer=garment.find(m=>m.part===jacket+"/garment.surface");
+      const inset=garment.find(m=>m.part===jacket+"/inset.surface");
+      if(!outer)throw Error("Missing source shell");
+      expect(outer.indices.length).toBe(6*1600);
+      if(enabled)expect(inset?.indices.length).toBe(6*542);
+      else expect(inset).toBeUndefined();
+      const stamp=garment.map(geometry).join(":");
+      const key=enabled?"jacket-inset":"jacket-open";
+      if(lod==="near")signatures.set(key,stamp);
+      else expect(stamp).toBe(signatures.get(key));
+      if(lod!=="near")continue;
+      const skin=outfit.meshes.filter(m=>!m.part.startsWith("wardrobe.")&&m.skin);
+      const lower=outfit.meshes.filter(m=>m.part.startsWith(jeans+"/"));
+      const other=outfit.meshes.filter(m=>m.part.startsWith("wardrobe.")&&!m.part.startsWith(jacket+"/"));
+      const mask=skin.map(m=>hash(m.indices)).join(":");
+      const under=other.map(geometry).join(":");
+      if(enabled){snapshots.set("mask",mask);snapshots.set("below",under);}
+      else{
+        expect(mask).toBe(snapshots.get("mask"));
+        expect(under).toBe(snapshots.get("below"));
+      }
+      for(const frame of ["bind","elbows"]){
+        const draw=(m:GalleryMesh)=>frame==="bind"?m:deform(m,rig,motion);
+        const shell=faces([draw(outer)]),front=inset?faces([draw(inset)]):[];
+        const bodyFaces=faces(skin.map(draw)),pants=faces(lower.map(draw));
+        const audit=(upper:Face[],target:Face[],support:string)=>{
+          expect(upper.length).toBeGreaterThan(0);
+          expect(target.length).toBeGreaterThan(0);
+          const ratio=body.target.stature/1.74,limit=(frame==="bind"?3:5)*ratio;
+          const result=contact(upper,target,ratio);
+          const evidence={id,cut:key,frame,support,limit,...result};
+          console.log("TOPS",JSON.stringify(evidence));
+          expect.soft(result.mm,JSON.stringify(evidence)).toBeLessThanOrEqual(limit);
+        };
+        audit(shell,bodyFaces,"skin");audit(shell,pants,"jeans");
+        if(inset){
+          audit(shell,front,"inside");
+          audit(front,bodyFaces,"inset-skin");audit(front,pants,"inset-jeans");
+        }
+      }
+    }
+    if(lod==="near"){
+      const clear=composeOutfit(body,wardrobe,pieces);
+      expect(clear.meshes.filter(m=>m.part.startsWith("wardrobe.")).map(geometry).join(":")).toBe(snapshots.get("below"));
+      const restored=composeOutfit(body,wardrobe,[equip(jacket),...pieces]);
+      expect(restored.meshes.filter(m=>m.part.startsWith(jacket+"/")).map(geometry).join(":")).toBe(signatures.get("jacket-inset"));
+    }
+  }
+},40_000);

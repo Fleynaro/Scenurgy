@@ -4,6 +4,7 @@ import {
   type OutfitPreset,
   type WearableBuilder,
 } from "@scenurgy/asset-sdk";
+import { smartOuterwear } from "./imported/outer";
 import { topCuts } from "./imported/tops";
 import { fit, proxy } from "./imported/fit";
 import { bottomProviders } from "./imported/lower/bottoms";
@@ -83,6 +84,7 @@ const providers = [
   item(fedora,"felt","Ara · fedora",0x4b423f),
   item(dress,"dress","Ara · Toigo halter midi dress",0x850305),
   ...topProviders,
+  smartOuterwear(controls),
 ] as const;
 
 export default providers;
@@ -95,4 +97,5 @@ export const outfits: readonly OutfitPreset[] = [
   {name:"Ara · Casual with fedora",providers:[...casual,source("fedora01")]},
   {name:"Ara · Toigo halter midi",providers:[source("toigo-halter-midi"),source("shoes01")]},
   ...topOutfits,
+  {name:"Ara · Jacket with inset",providers:[source("smart-jacket"),source("male-casual01-jeans"),source("shoes01")]},
 ];

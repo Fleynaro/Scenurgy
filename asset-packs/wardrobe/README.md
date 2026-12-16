@@ -29,6 +29,17 @@ borrow at most 48 percentage points from adjacent moving arm skin where
 chest cage weights would let the exposed arm penetrate during a swing.
 The authored bind shape and every other layer stay unchanged.
 
+## Outerwear
+
+`wardrobe.ara-smart-jacket` uses an original jacket and an optional front
+panel from one authored outfit. It is a separate outer torso/arms layer,
+not a replacement T-shirt. Use **Collar and shirt front** to remove or
+restore the separate sewn insert; an independent sleeved shirt is not
+admitted under this narrow cut. Other garments keep their existing rules.
+Rebuild the original source record with
+`python3 -B tools/ara-wardrobe/outer.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
+See the [review](imported/reviews/ara-smart-jacket/README.md).
+
 ## Fit comparison and source evidence
 
 See [the same-item comparison READMEs](imported/reviews/README.md).
