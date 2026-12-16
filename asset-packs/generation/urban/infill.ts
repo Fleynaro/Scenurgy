@@ -55,6 +55,7 @@ import { panelSward } from "./panel-sward";
 import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
 import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
+import { industrialCourt, workyardApproach, workyardStockFits } from "./industrial-court";
 import { civicFrontage, isLandmark } from "./civic";
 import { civicSquare, civicStockFits } from "./civic-square";
 import { siteUse } from "./worksites";
@@ -176,8 +177,8 @@ function forHousehold(lot: Parcel, slot: Slot, candidate: Kind, input: PageInput
  * @param survey - Adjacent streets and existing access already measured.
  * @param skipCivic - Retry the unmodified baseline after failed civic stock.
  * @returns Only whole automatic programmes admitted before road cuts. */
-function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false): Slot[] {
-  const slots = planFrontage(lot, input, survey, skipCivic);
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false): Slot[] {
+  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard);
   const overlap = input.landUseOverlap;
   if (!overlap || !slots.length) return slots;
   const choices = slots.flatMap(slot => {
@@ -205,7 +206,7 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false): Slot[] {
+function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
   let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
@@ -250,6 +251,10 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   if (lot.green) return spinney(lot, input.map.seed, pavementRise);
   if (lot.terraceCourt) return [...lot.terraceCourt];
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
+  if (survey && !skipWorkyard && input.landUseCovers) {
+    const court = industrialCourt(lot, input, survey);
+    if (court) return court;
+  }
   const options = zoning(lot, pick);
   const local = localProgramme(lot, input.map.seed);
   if (local && (local.classId !== "house" || options[0]?.classId === "house"))
@@ -612,7 +617,21 @@ export async function infill(
     const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
     const survey = { plan, surface, lots };
     let slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, survey)) : [];
-    let civicStock: Map<string, Asset> | undefined;
+    let certifiedStock: Map<string, Asset> | undefined;
+    if (local && slots.some(slot => slot.id === lot.id + workyardApproach)) {
+      // All three anchors have the same owner. Resolve both real thresholds
+      // and the load apron before changing any part of the street.
+      const resolved = new Map<string, Asset>();
+      for (const slot of slots) {
+        const offer = slot.options[0];
+        if (!offer) break;
+        const item = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
+        if (item.issue || !workyardStockFits(slot, item.asset)) break;
+        resolved.set(slot.id, item.asset);
+      }
+      if (resolved.size === slots.length) certifiedStock = resolved;
+      else slots = divide(lot, input, survey, false, true);
+    }
     if (local && slots[0]?.id === lot.id + ":civic-square:hall") {
       const resolved = new Map<string, Asset>();
       // A lost door or rejected slab cannot turn the host plot into an
@@ -625,7 +644,7 @@ export async function infill(
         if (verified.issue || !civicStockFits(slot, verified.asset)) break;
         resolved.set(slot.id, verified.asset);
       }
-      if (resolved.size === 3) civicStock = resolved;
+      if (resolved.size === 3) certifiedStock = resolved;
       else slots = divide(lot, input, survey, true);
     }
     if (roadOwner || local) for (const slot of slots) {
@@ -696,7 +715,7 @@ export async function infill(
         const kind = option.classId;
         const porch = kind === "house" || kind === "tavern";
         const request = stockRequest(input, lot, slot, option, context);
-        const certified = civicStock?.get(id);
+        const certified = certifiedStock?.get(id);
         const result = certified ? { asset: certified, issue: undefined } : await input.resolve(
           kind === "public-paving" && (id === lot.id + ":footing" ||
             (id === lot.id + ":paving" && request.params?.layout === "slab-court"))

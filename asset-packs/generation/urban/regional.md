@@ -381,3 +381,11 @@ A compact civic hall and public square can take a broad, deep, at-grade parcel i
 A church, designed park, construction site, hard editor exclusion, rail or absent/graded footway keeps its previous use. Before native projection the planner holds the hall, court and approach together; if any required stock is missing or does not fit, the old parcel programme survives. These placements do not alter a signed road or designate a new public right-of-way.
 
 Verification: `tests/integration/vector/russian-civic-square.test.ts` checks physical pedestrian contact in Mixed City (30691), unchanged construction and theatre in River Town (23041), a later editor exclusion and native hall fallback.
+
+### Light industry on explicitly declared working land
+
+A dry, broad Russian parcel on a retained local road can host a short working court, with a warehouse and a smaller workshop sharing one hardstand. Both use the existing Buildings industrial provider. A site and its rear/side margin must be wholly covered by the authored Industrial land-use category, not merely have a high numeric industry slider or an industrial pivot. A single signed curb ramp links to the surveyed road bank. The two loading portals and continuous paved apron occupy the original lease; the open working strip belongs to the site, not a new through street. Buildings are staggered and can mirror based on the seed. The renderer reuses the same native procedural roof and envelope controls as other Buildings assets.
+
+The first implementation admits level encounters on narrow local roads with an actual receiving bank and available clearance, not rail depots, mixed streets, water, grades or arbitrary vacant land. Required pins are retained. If either native building or the apron is unavailable, the compound and its road cut are not published. Service zoning, heavy thermal/refinery leases, old worlds, and the intensity-only legacy choices are unchanged. This is a fictional play-space layout, not a real industrial traffic or engineering certification.
+
+Verification: [native workyard tests](../../../tests/integration/vector/russian-industrial-court.test.ts) inspect two authored areas, three native LODs on the first site, signed contact at both loading portals and negative category, manual pin and stock-rejection cases.
