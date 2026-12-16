@@ -86,8 +86,9 @@ export function courtPlanting(
       const angle = (i * Math.PI * 2) / sides + phase;
       const dx = Math.cos(angle),
         dz = Math.sin(angle);
-      const width = radius * (0.91 + 0.09 * Math.sin(3 * angle + phase));
-      const h = height * (0.66 + 0.14 * Math.cos(5 * angle - phase));
+      const wobble = drifts ? 0.15 : 0.09;
+      const width = radius * ((drifts ? 0.85 : 0.91) + wobble * Math.sin(3 * angle + phase));
+      const h = height * (0.66 + (drifts ? 0.22 : 0.14) * Math.cos(5 * angle - phase));
       positions.push(
         x + dx * width * 0.78,
         base,
@@ -98,8 +99,10 @@ export function courtPlanting(
       );
       normals.push(dx, 0, dz, dx * 0.8, 0.6, dz * 0.8);
       // Only the header of the shared foliage atlas contains opaque chips.
-      const u = 0.5 + dx * 0.31;
-      uv.push(u, 0.028, u, 0.128 + dz * 0.071);
+      // Use a roughly square swatch on the low drift lobes; stretching
+      // the full width of this shallow band reads as upright streaks.
+      const u = 0.5 + dx * (drifts ? 0.065 : 0.31);
+      uv.push(u, 0.028, u, 0.128 + dz * (drifts ? 0.096 : 0.071));
       const leaf = 1 + 0.15 * Math.cos(angle * 3);
       colors.push(r, g, b, 1, r * leaf, g * leaf, b * leaf, 1);
       const a = first + i * 2,
@@ -154,6 +157,22 @@ export function courtPlanting(
     if (full) {
       patches++;
       for (let i = 0; i < lobes; i++) {
+        if (drifts) {
+          // A low thicket, not a row of topiary. Irregular satellites
+          // overlap the largest lobe. Reserve 2.10 radii at either end,
+          // and (0.65+0.84)*0.32 < 0.48 of the width on either side.
+          const scale = Math.min(reach, (length - 0.24) / 4.2);
+          const theta = phase + i * 2.4 + (roll() - 0.5) * 0.55;
+          const spread = roll();
+          const u = i ? scale * Math.sin(theta) * (0.71 + 0.51 * spread) : 0;
+          const v = i ? scale * Math.cos(theta) * (0.43 + 0.22 * spread) : 0;
+          const radius = scale * (i ? 0.54 + 0.3 * spread : 1.09);
+          const size = Math.min(height, radius * 1.39) *
+            (i ? 0.51 + roll() * 0.5 : 0.96 + roll() * 0.17);
+          const at = project(start + u, side * v);
+          crown(at.x, at.z, radius, size, roll() * 6.28, hue * 0.78 + 0.45 * roll());
+          continue;
+        }
         const t = (i + 0.27 + 0.46 * roll()) / lobes;
         const u = start + (t - 0.5) * length;
         const radius = Math.min(run / 2 - 0.13 - Math.abs(u), reach * (0.69 + roll() * 0.31));

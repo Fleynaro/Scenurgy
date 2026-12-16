@@ -158,6 +158,39 @@ for (const [seed,lod] of [[176,1],[138,1],[176,0],[138,0]] as const)
     expect(bed.params?.patches).toBe(2);
     expect(bed.at).toEqual(site.at);
     expect(bed.yaw).toBe(site.yaw);
+    // Each drift has its own lobes and grass fans. Check the native
+    // shoulders: each outer lobe must overlap the primary one's
+    // horizontal envelope, not merely stay inside the same lawn.
+    const mesh = bed.meshes[0];
+    if (!mesh) throw Error("Missing brush mesh");
+    expect(bed.params?.shrubs).toBe(12);
+    // A projected fan's upper vertex has eight distinct sloping faces
+    // radiating toward the shoulder. A double-sided herb never has these.
+    const lobes: Array<ReturnType<typeof vertex> & { radius: number }> = [];
+    for (let i = 6; i + 65 < mesh.indices.length; i += 3) {
+      const tip = mesh.indices[i + 1];
+      if (tip === undefined || !Array.from({ length: 8 }, (_,j) => j * 9).every(k =>
+        mesh.indices[i + k + 1] === tip &&
+        mesh.indices[i + k + 2] === mesh.indices[i + (k + 9) % 72])) continue;
+      const p = vertex(mesh,tip);
+      const ring = Array.from({ length:8 }, (_,j) => vertex(mesh,Number(mesh.indices[i + j * 9])));
+      if (ring.some(r => r.y >= p.y)) throw Error("Inverted shoulder");
+      lobes.push({ ...p, radius: Math.max(...ring.map(r => Math.hypot(r.x - p.x,r.z - p.z))) });
+    }
+    expect(lobes.length).toBe(12);
+    const groups = [-1,1].map(hand => {
+      const tops = lobes.filter(p => p.x * hand > 0);
+      const primary = tops[0];
+      if (!primary || tops.length !== 6) throw Error("Broken pair");
+      const across = Math.max(...tops.map(p => p.x)) - Math.min(...tops.map(p => p.x));
+      const extent = Math.max(...tops.map(p => p.z)) - Math.min(...tops.map(p => p.z));
+      const overlap = Math.min(...tops.slice(1).map(p =>
+        p.radius + primary.radius - Math.hypot(p.x - primary.x, p.z - primary.z)));
+      expect(overlap).toBeGreaterThan(0.05);
+      expect(across).toBeGreaterThan(0.68);
+      expect(extent).toBeLessThan(3);
+      return { across, extent, overlap };
+    });
     let shiftsOverHalfMetre = 0, coverMargin = Infinity, maxStep = 0;
     for (const tree of trees) {
       const slot = baseline.find(s => s.id === tree.id);
@@ -178,7 +211,10 @@ for (const [seed,lod] of [[176,1],[138,1],[176,0],[138,0]] as const)
       .filter(i => trees.includes(i)).flatMap(i => i.meshes.map(m => m.surfaceMap?.rgba.buffer)
         .filter(b => b !== undefined))).size);
     console.log("CivicLoop", JSON.stringify({ seed,lod,heights:[...heights], maxStep,coverMargin,
-      shiftsOverHalfMetre, atlases, plants:bed.params, bytes:owners.map(o => o.bytes) }));
+      shiftsOverHalfMetre, atlases, groups, plants:bed.params, bytes:owners.map(o => o.bytes) }));
+    expect(owners.map(o => o.bytes)).toEqual(seed === 176
+      ? lod === 0 ? [10996644] : [8212228]
+      : lod === 0 ? [15182354,11896502] : [7257838,8916432]);
     expect(maxStep).toBeLessThan(0.001);
     expect(coverMargin).toBeGreaterThan(0);
     expect(shiftsOverHalfMetre).toBeGreaterThanOrEqual(5);
