@@ -4,6 +4,7 @@ import {
   type OutfitPreset,
   type WearableBuilder,
 } from "@scenurgy/asset-sdk";
+import { topCuts } from "./imported/tops";
 import { fit, proxy } from "./imported/fit";
 import { opticalProviders } from "./imported/eyewear-wearable";
 import maleShirt from "./imported/generated/male-casual01-shirt";
@@ -26,7 +27,7 @@ const controls: readonly GalleryField[] = [
 
 /** One original mesh per garment or shoe pair. Compatibility follows the
  * real Ara topology/rig, not an arbitrary male/female size lock. */
-function item(pack: Record, kind: Kind, name: string, dye: number) {
+function item(pack: Record, kind: Kind, name: string, dye: number, sleeve?: "short" | "long") {
   const head=kind==="felt", foot=kind==="leather", top=kind==="shirt", full=kind==="dress";
   const skin=proxy(pack);
   const id="wardrobe.ara-"+pack.id;
@@ -34,10 +35,10 @@ function item(pack: Record, kind: Kind, name: string, dye: number) {
   const source="Original Ara / MakeHuman CC0 geometry ("+pack.source+"), separately fitted to this character.";
   const builder: WearableBuilder = {
     id, name, description:source, strategy:"skinned", category:head?"accessory":"clothing",
-    layer:head||foot?"outer":"base",
+    layer:head||foot?"outer":sleeve?"mid":"base",
     slots:head?["body:headwear"]:foot?["body:feet"]:top?["body:torso","body:arms"]:full?["body:torso","body:waist","body:legs"]:["body:waist","body:legs"],
     coverage:head?["head"]:foot?["leftFoot","rightFoot"]:top?
-      ["chest","abdomen","leftUpperArm","rightUpperArm","leftForearm","rightForearm"]:
+      ["chest","abdomen","leftUpperArm","rightUpperArm",...(sleeve!=="short"?["leftForearm","rightForearm"]:[])]:
       full?["chest","abdomen","pelvis","leftThigh","rightThigh","leftShin","rightShin"]:
       ["pelvis","leftThigh","rightThigh","leftShin","rightShin"],
     hiddenRegions:head?["hair"]:[],
@@ -54,8 +55,11 @@ function item(pack: Record, kind: Kind, name: string, dye: number) {
     build(ctx){return fit(skin,ctx,kind);},
   };
   const provider=defineWearable(builder,["humanoid"]);
-  return {...provider,fit:{...provider.fit,supportedSpecies:["ara-native"]}};
+  return {...provider,exclusiveGroups:top||full?["ara-inner-top"]:provider.exclusiveGroups,
+    fit:{...provider.fit,supportedSpecies:["ara-native"]}};
 }
+
+const topProviders = topCuts.map(({pack,name,dye,sleeve}) => item(pack,"shirt",name,dye,sleeve));
 
 const providers = [
   ...opticalProviders,
@@ -64,14 +68,17 @@ const providers = [
   item(boot,"leather","Ara · lace-up ankle boots",0x956437),
   item(fedora,"felt","Ara · fedora",0x4b423f),
   item(dress,"dress","Ara · Toigo halter midi dress",0x850305),
+  ...topProviders,
 ] as const;
 
 export default providers;
 const source = (name: string) => "wardrobe.ara-" + name;
 const casual = ["male-casual01-shirt", "male-casual01-jeans", "shoes01"].map(source);
 /** Outfit shortcuts can be dismantled into each independently selected slot. */
+const topOutfits = topProviders.map(p => ({name:p.name,providers:[p.id,source("male-casual01-jeans"),source("shoes01")]}));
 export const outfits: readonly OutfitPreset[] = [
   {name:"Ara · Casual (reference)",providers:casual},
   {name:"Ara · Casual with fedora",providers:[...casual,source("fedora01")]},
   {name:"Ara · Toigo halter midi",providers:[source("toigo-halter-midi"),source("shoes01")]},
+  ...topOutfits,
 ];

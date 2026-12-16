@@ -1,0 +1,19 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archive": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "entries": [
+    {
+      "id": "long-sleeve",
+      "source": "proxies/outfit_male_casualsuit02.pack",
+      "sha256": "b18b4dd21c7c1123722fe579237d1b4cca403e6db7d647ab813034f19d058348",
+      "moduleSha256": "abd628d2792eadb802152eb9f63d63fb14dd4261dec88c0c148ae785f625195f",
+      "quads": 1204,
+      "omittedBottom": 856,
+      "mask": 1990,
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

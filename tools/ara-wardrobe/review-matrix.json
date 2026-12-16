@@ -128,6 +128,18 @@
         "wardrobe.ara-shoes01"
       ],
       "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-toigo-halter-midi.jpg"
+    },
+    {
+      "id": "ara-long-sleeve",
+      "title": "Long-sleeve pullover",
+      "source": "outfit_male_casualsuit02.pack",
+      "quads": 1204,
+      "ids": [
+        "wardrobe.ara-long-sleeve",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-long-sleeve.jpg"
     }
   ]
 }

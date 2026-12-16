@@ -6,6 +6,7 @@ import {
   type WearableFitContext,
 } from "@scenurgy/asset-sdk";
 
+import { clearUpper } from "./tops/clearance";
 import { shaftFit } from "./shaft";
 import { clearCuffs } from "./cuffs";
 import { drapeSkirt } from "./skirt";
@@ -153,7 +154,9 @@ export function fit(p: Proxy, ctx: WearableFitContext, finish: string): readonly
       own.forEach((i,j) => { points[i] = read(fits,j); });
     }
   }
-  if (p.id === "male-casual01-shirt") clearCuffs(ctx,points,p.quads);
+  if (p.id === "long-sleeve")
+    clearUpper(ctx,points,p.quads,p.occlusion);
+  if (p.id === "male-casual01-shirt" || p.id === "long-sleeve") clearCuffs(ctx,points,p.quads);
   if (p.id === "toigo-halter-midi") {
     drapeSkirt(ctx,joints,points,pose);
     clearDress(ctx,points,p.quads,pose);

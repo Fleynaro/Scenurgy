@@ -1,6 +1,6 @@
 # Ara wardrobe · original proxy pieces
 
-Five materially distinct fit records from the pinned [Ara / MakeHuman CC0 dataset](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/LICENSE). The Quick Build recipe that displays **in casual clothes** selects
+Five initial fit records from the pinned [Ara / MakeHuman CC0 dataset](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/LICENSE). The Quick Build recipe that displays **in casual clothes** selects
 original proxies `male_casualsuit01` with `shoes01`; similar styles from the original catalog are not treated as additional release cuts ([upstream recipe](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/src/app/ui/quick-data.ts#L99-L104)). The fitted cut is shared across builds and both human anatomy controls; alternate garments are styles, not pre-baked sizes. Exact original seams and shape do not imply a copy of the upstream diffuse JPG. Native procedural materials preserve the original UV chart and are adjustable.
 
 The male shirt and jeans are two authored UV island groups. Their 84 coinciding boundary vertices retain exact original position references and skin weights. No replacement panels or triangles were made. Toigo’s halter midi dress is the intact original one-piece proxy with below-waist articulated drape. The boots retain original left/right and sock geometry as one paired item. Fedora has no native skin-deletion mask; standalone preview hides hair for this style and rejects crowns it cannot accommodate.
@@ -9,9 +9,24 @@ The pinned converter is `tools/ara-wardrobe/convert.py`. Only licensed local pro
 
 Masks are the pinned outfit's protected interior deletion set, partitioned between top and bottom by their original covered body geometry. Shoe masks stay with their own items. Removing items recomposes the saved body; it does not delete vertices permanently. Garment material controls do not change occupation or source shape. Changes in pose use the already fitted SDK 61-joint rig; fit is called by outfit/appearance builds, not per animation frame.
 
+## Additional upper cuts
+
+Use `python3 -B tools/ara-wardrobe/tops.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`
+with the same signed archive as the base importer. Compare the output against
+[the generated upper cuts](imported/tops/generated/provenance.json). Each
+cut uses its authored upper island, not a complete outfit, alternate
+sizes, texture files or a second copy of the same silhouette. Lower
+islands are not added again. Coverage follows actual sleeve length.
+These cuts use the mid channel so a previously fitted base trouser can
+contribute its exact support. Only the inner torso group is exclusive;
+outerwear remains a separate layer. Positive clearance is measured against finite, similarly oriented local triangles
+on visible skin and the lower garment. No skin-deletion mask is expanded.
+The long sleeve shares the C2 wrist correction; the cut's own original
+source mask, UVs and current actor's 61-joint binding remain in effect.
+
 ## Fit comparison and source evidence
 
-See [the five same-item comparison READMEs](imported/reviews/README.md).
+See [the same-item comparison READMEs](imported/reviews/README.md).
 Every comparison runs the original item on the six agreed different adult bodies
 at one world scale. The [source test](../../tests/integration/assets/ara-wardrobe-source.test.ts),
 [shoe layering test](../../tests/integration/assets/ara-wardrobe-shaft.test.ts) and
