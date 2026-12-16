@@ -5,7 +5,7 @@ import { foliageMap } from "../core/foliage";
 import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
 import type { Approach } from "./access";
 import { fade, noise, outside, type LandSurface } from "./fields";
-import { edgeCover, exposed, island, groveCover } from "./meadow";
+import { edgeCover, exposed, island, groveCover, mownMargin } from "./meadow";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -200,7 +200,8 @@ function orient(p: XZ, field: LandSurface, phase: number) {
 }
 
 // Above this occupancy, an unsealed-looking space may be a service court
-// or station apron. Below it the native rural strata remain in charge.
+// or station apron. Below it, modern Russian detached quarters can
+// retain a separate patch of scrub beside the native rural strata.
 const gardenDensity = (d?: number) => d !== undefined && d >= 0.32 && d <= 0.53;
 
 /** @param seed - Sketch seed. @param p - Root on the globally signed lattice.
@@ -210,8 +211,7 @@ const gardenDensity = (d?: number) => d !== undefined && d >= 0.32 && d <= 0.53;
  * block. Leave a continuous, sinuous mown strip through every stand. */
 function meadow(seed: number, p: XZ, context: Context, cover: number) {
   if (!gardenDensity(context.density) || context.era === "medieval" || !cover) return 0;
-  const bend = Math.abs(noise(seed ^ 167, p.x, p.z, 31) + 0.22 * noise(seed ^ 239, p.x, p.z, 13));
-  const path = 1 - fade(bend - 0.085, 0.115);
+  const path = mownMargin(seed, p);
   const blade = 0.42 + 0.56 * fade(0.58 - noise(seed ^ 3153, p.x, p.z, 19), 1.26);
   return path * blade * (context.urbanDetail ?? 1) * cover;
 }

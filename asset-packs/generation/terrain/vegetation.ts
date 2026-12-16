@@ -520,7 +520,7 @@ function* groveSites(
       const mask = field.landscape.survey(p);
       if (mask.relief || (mask.forest <= 0 && context.plantCover === 0))
         continue;
-      const weight = groveCover(map.seed, { ...p, ...mask }, context);
+      const weight = groveCover(map.seed, { ...p, ...mask }, context, "canopy");
       if (
         !weight ||
         dice(map.seed, id + ":occupied") >= 1.45 * weight ||
