@@ -248,6 +248,30 @@ route projection owns the zebra. A sign faces the incoming driver; no post is
 placed in the crossing. Skip ramps, flyovers, skew forks, and medieval streets.
 These are initial signal states, not a running traffic clock.
 
+A constrained **staggered T** keeps its ordinary surveyed three-arm
+paving. On Russian and American level streets, a 60–75° local feeder
+on a nearly straight, matched four-lane pair may have its zebra on the
+short feeder only. Both signed footways must supply 1.25 m at that mouth
+for the existing paired lowered-kerb stock, in either region.
+Indication posts require an actual 0.5 m incoming-side walk; a missing
+bank is not synthesized. Junction geometry, authored route lengths,
+sign style selection, and through-lane dividers remain in the regular
+route provider. The special choice skips raised/elevated, rail, uneven,
+medieval, forked and four-arm routes. It neither moves the approaches
+nor promises a turn pocket, live vehicle controls, bicycle lane,
+marked arterial crossing nearby, or a real-road design approval.
+
+The editable **Mixed city · Staggered market junctions** example
+(seed **36107**) joins separate north and south feeds **78.6 m** apart.
+Use **New World → Example**. The two T centres are around **(−44,0)** on
+the Russian side and **(34,10)** on the American side.
+Inspect from **Aerial** on signed pages **−1:0** and **0:0**, or
+use a wider survey to see both mouths along the same 18 m route.
+Its original editable strokes remain independent of that paint choice.
+[Offset T drawings in the FHWA intersection guide](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter10.htm#10.4)
+are a reference for the graph; these shape bounds are game-rendering
+conditions, not road-safety guidance.
+
 [Integration probes](../../../tests/integration/vector/street-context.test.ts)
 measure bay separation and verify crossing geometry, exclusions, traffic
 orientation, and a platform straddling the 256 m page line in opposite load

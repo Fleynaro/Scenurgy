@@ -324,7 +324,10 @@ export function projectStreet(
   // cross-section. A collector and a residential lane do not share one
   // nominal sidewalk width. Keep dimensions constant along each socket
   // pair and retain the total width, including narrow authored alleys.
-  const footway = regionalAsphalt(context) && context.urbanDetail !== 0
+  // Both sides of a fitted feeder zebra need the same lowered route
+  // stock; the country's default optical footway does not grant access.
+  const footway = (route.pairedLandings ||
+    (regionalAsphalt(context) && context.urbanDetail !== 0))
     ? {
         road: 0.135 + 0.045 * (context.density ?? 0.7),
         garden: 0.065 + 0.025 * (context.cost ?? 0.5),

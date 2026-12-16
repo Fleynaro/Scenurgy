@@ -256,6 +256,27 @@ const mixed: VectorMap["features"] = [
   ]),
 ];
 
+// Two independently editable feeders meet the same avenue at different
+// stations. Retain a gentle tangent change at both authored knots so they
+// cannot turn into unintended four-way intersections or unowned stubs.
+const staggeredMarket: VectorMap["features"] = [
+  area("Staggered-market", "city", [
+    [-246, -219], [251, -210], [222, 229], [-227, 218],
+  ]),
+  area("Eastern-district", "context", [
+    [1, -236], [284, -234], [284, 244], [1, 243],
+  ], { region: "american", cost: 0.52 }),
+  road("Market-avenue", 18, [
+    [-197, -14], [-44, 0], [34, 10], [202, 20],
+  ]),
+  road("South-market-feed", 10.6, [
+    [-44, 0], [-104, -146], [-161, -188],
+  ]),
+  road("North-workshop-feed", 10.6, [
+    [34, 10], [81, 149], [158, 199],
+  ]),
+];
+
 export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
   [
     {
@@ -277,6 +298,10 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
         { cost: 0.28, density: 0.68, warmth: 0.47, wetness: 0, roadWear: 0.22 },
         mixed,
       ),
+    },
+    {
+      name: "Mixed city · Staggered market junctions",
+      map: plan(36107, { cost: 0.36, density: 0.66, warmth: 0.47 }, staggeredMarket),
     },
     {
       name: "Russian city · Seeded market town",
