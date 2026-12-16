@@ -556,8 +556,13 @@ measured transverse and longitudinal gradients; its visual foot sinks
 nor changes the surface sampler. [Checks](../../../tests/integration/vector/native-verge-blades.test.ts)
 compare the actual submitted roots against the separate drive grid.
 
-The authored foothill case (30691, owner 2,1; **not** the gallery
-preset with the same seed) compares a normal town's 92 m outer grading
+Under **Example**, choose **Russian city · Kama hillside gardens**.
+Set **Preview window** to **Page X: 2**, **Page Z: 1**, then **Generate**.
+Look near x≈311, z≈165 for detached houses by a
+T-junction; pan east toward x≈359, z≈185 for the planted
+bank. **Mixed city** shares seed 30691 but not this plan. The paired
+[fringe test](../../../tests/integration/vector/native-verge-blades.test.ts)
+compares a normal town's 92 m outer grading
 with a compact town's 9.2 m grading (`urbanSpread: 0.08`). The inspected
 tiles have 33 / 111 permissions, or +660 / +2,220 B per page. The steepest
 sampled supporting plane in the compact case rises 31.78 cm/m; anything

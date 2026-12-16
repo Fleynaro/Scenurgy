@@ -288,4 +288,32 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
       name: "Russian city · Seeded long avenue",
       map: plan(138, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
     },
+    {
+      // Keep this after Mixed: they share a seed, not the plan. The
+      // short fringe deliberately exposes the gradient beyond the last
+      // occupied street; translating the context border would move it.
+      name: "Russian city · Kama hillside gardens",
+      map: plan(
+        30691,
+        { cost: 0.39, density: 0.42, warmth: 0.46, urbanRelief: 1, urbanSpread: 0.08 },
+        [
+          area("Kama", "city", [
+            [-322, -317],
+            [337, -317],
+            [337, 345],
+            [-322, 345],
+          ]),
+          area("Hill-district", "context", [
+            [-272, -275],
+            [291, -275],
+            [291, 294],
+            [-272, 294],
+          ], { density: 0.73, centrality: 0.44 }),
+          road("North-road", 18, [
+            [-317, 41],
+            [312, 41],
+          ]),
+        ],
+      ),
+    },
   ];
