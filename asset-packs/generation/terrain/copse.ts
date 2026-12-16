@@ -17,15 +17,16 @@ const cells = 28,
 type Shade = readonly [number, number, number];
 
 /** @param input - Owner projection. @returns At most 4 habitats × 5
- * slopes per owner. The same mesh object (not just identical arrays) is
+ * slopes per regional stock. The same mesh object (not just identical arrays) is
  * required by the Babylon resident's thin-instance grouping. Slopes are
  * local +Z, so a yaw into the fall line also rotates the whole bed. */
 function nursery(input: PageInput) {
   const stock = new Map<number, readonly GalleryMesh[]>();
   let swatch: ReturnType<typeof foliageMap> | undefined;
+  let spring: ReturnType<typeof foliageMap> | undefined;
   const near = input.lod === 0;
-  return (kind: number, slope: number) => {
-    const key = kind * 100 + Math.round(100 * slope);
+  return (kind: number, slope: number, sprigs: boolean) => {
+    const key = (sprigs ? 500 : 0) + kind * 100 + Math.round(100 * slope);
     const saved = stock.get(key);
     if (saved) return saved;
     let state = 9237 + kind * 1117;
@@ -56,14 +57,26 @@ function nursery(input: PageInput) {
       h: number,
       colour: Shade,
       tile: number,
+      shoot?: { dx: number; dz: number; twist: number },
     ) => {
       const start = pos.length / 3;
       for (const sign of [-1, 1]) {
         const u = tile * 0.25 + (sign < 0 ? 0.002 : 0.248);
         const a = x + Math.cos(angle) * sign * radius,
           b = z + Math.sin(angle) * sign * radius;
-        paint(a, b, -0.066, colour, 0.54, u, 0.996);
-        paint(a, b, h, colour, 1.15, u, 0.284);
+        if (shoot) {
+          // Split a narrow stem into a twisted spray. The root shares
+          // its terrain grade with the smaller blades around it. Offsets
+          // at the tip give the two faces different axes in 3D, even when
+          // looking straight along the axis of the original stalk.
+          const tip = angle + shoot.twist;
+          paint(x + 0.43 * (a - x), z + 0.43 * (b - z), -0.066, colour, 0.50, u, 0.996);
+          paint(x + shoot.dx + Math.cos(tip) * sign * radius,
+            z + shoot.dz + Math.sin(tip) * sign * radius, h, colour, 1.18, u, 0.284);
+        } else {
+          paint(a, b, -0.066, colour, 0.54, u, 0.996);
+          paint(a, b, h, colour, 1.15, u, 0.284);
+        }
       }
       ix.push(
         start,
@@ -97,9 +110,34 @@ function nursery(input: PageInput) {
       const bearing = roll() * Math.PI,
         tile = roll() < 0.45 ? 0 : 1;
       if (!near && i % 3 !== 0) continue;
+      if (sprigs && kind !== 0) {
+        // Exchange part of the old grass-card allowance for sprays.
+        // Keep the same scatter sequence and exact indices per plant.
+        const keep = bush ? (near ? 31 : 11) : (near ? 24 : 7);
+        if (i >= keep * (near ? 1 : 3)) continue;
+      }
       fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
     }
-    if (bush) {
+    if (sprigs && kind !== 0) {
+      // Mid uses a prefix of the same radial stems, not a second pose.
+      // Shorter peripheral sprays lean outwards; only the centre sends
+      // up tall shoots. No reversed billboard or camera yaw is involved.
+      const branches = bush ? (near ? 34 : 16) : (near ? 18 : 10);
+      for (let j = 0; j < branches; j++) {
+        const theta = 2.4 * j + roll() * 0.47;
+        const span = Math.sqrt(roll());
+        const r = (bush ? 0.58 : 0.43) * span;
+        const c = Math.cos(theta), s = Math.sin(theta);
+        const spread = 0.09 + (bush ? 0.44 : 0.29) * span;
+        const h = (low ? 0.575 : bush ? 1.54 : 1.08) * (1 - 0.37 * span - 0.10 * roll());
+        const twist = (j % 2 ? 1 : -1) * (0.31 + roll() * 0.35);
+        const radius = (bush ? 0.31 : 0.21) * (0.85 + 0.35 * roll());
+        const green: Shade = bush ? [0.19 + 0.11 * roll(), 0.34 + 0.12 * roll(), 0.082] :
+          [0.28 + roll() * 0.13, 0.39 + 0.10 * roll(), 0.119];
+        fan(r * c, r * s * 0.72, theta + 1.57 + roll() * 1.6 - 0.8, radius, h, green,
+          j % 3 === 0 ? 2 : 3, { dx: c * spread, dz: s * spread, twist });
+      }
+    } else if (bush) {
       for (let j = 0; j < 11; j++) {
         const angle = j * 2.4;
         const x = Math.cos(angle) * 0.79,
@@ -110,14 +148,14 @@ function nursery(input: PageInput) {
         fan(x * 0.64, z * 0.64, angle, 0.62, height * 0.87, [0.29, 0.39, 0.104], 2);
       }
     }
-    if (kind === 1) {
+    if (!sprigs && kind === 1) {
       for (let j = 0; j < 4; j++) {
         const x = roll() - 0.5,
           z = roll() - 0.5;
         fan(x, z, j * 2.24, 0.67, 0.55 + 0.18 * j, [0.39, 0.47, 0.173], 2);
       }
     }
-    swatch ??= foliageMap([], true);
+    const sheet = sprigs ? (spring ??= foliageMap([], "sprig")) : (swatch ??= foliageMap([], true));
     const meshes: GalleryMesh[] = [
       {
         part: bush ? "scrub" : "grasses",
@@ -129,7 +167,7 @@ function nursery(input: PageInput) {
         colors: new Float32Array(tint),
         indices: new Uint16Array(ix),
         frontFacesOnly: true,
-        surfaceMap: { ...swatch, uv: new Float32Array(uv) },
+        surfaceMap: { ...sheet, uv: new Float32Array(uv) },
       },
     ];
     stock.set(key, meshes);
@@ -330,7 +368,9 @@ export function undergrowth(
       // corner, porch or path; small gaps receive only low cut foliage.
       const open = (lawn || grove > 0) && !crowded(4);
       const kind = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
-      const meshes = stock(kind, grade.slope);
+      const sprigs = context.region === "russia" && (!context.era || context.era === "modern") &&
+        !context.winter && !context.snow;
+      const meshes = stock(kind, grade.slope, sprigs);
       // A small detail permit for the active viewer only. Keep the same
       // habitat and geographic envelope as the authored undergrowth, not
       // an extra scatter pass over every field, path or house. Cropped

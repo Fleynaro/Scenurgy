@@ -373,3 +373,13 @@ industrial zones, fields and reservations are not planting grants. All three nat
 tiers and the skyline use the same measured crown and a 20 cm buffer to
 public ways, gardens and leases. Winter keeps stems in place while leaf-off
 removes the foliage. Deep snow and winter suppress the new ground cover.
+
+### Fringe stems
+
+Summer foliage in modern Russian regions spends part of the existing verge
+grass budget on narrow, rooted shoots. The tips lean radially away from the
+centre and twist on a second axis. Mid reuses the leading stems of the Near
+cluster. Atlas tiles 2–3 contain individual twig cutouts, not a thicket per
+plane. Summer and default regional forms share their own immutable swatches;
+a mixed page can own both. The stock uses the existing cutout pass; IDs,
+signed safety clearances, snow/leaf-off exclusions and Far omission remain.

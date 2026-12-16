@@ -111,3 +111,54 @@ it("withholds the permit in winter, snow, low detail, and foreign styles",async(
     expect(result.instances.some(s=>s.params?.shoots!==undefined)).toBe(false);
   }
 },31000);
+
+// Probe the actual verge packet, not an isolated example: drought, slope,
+// road claims and the handed terrain frame still choose the stock.
+it("grows airy non-planar shoots inside the signed verge allowance", async () => {
+  const town = openVectorGeneration({ ...map, context: { ...map.context, urbanSpread: 0.08 } });
+  const tips = new Map<string, number[]>();
+  for (const lod of [1, 0] as const) {
+    const result = await town.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    const plants = result.instances.filter(i => i.providerId === "generation:edge-flora");
+    expect(new Set(plants.map(i => i.meshes[0]?.surfaceMap?.rgba)).size).toBe(1);
+    let sprouts = 0, bushes = 0, reach = 0, width = 0, lean = 1;
+    for (const plant of plants) {
+      const m = plant.meshes[0];
+      if (!m?.surfaceMap || !m.normals) throw Error("No rooted stock");
+      const { positions: p, surfaceMap: { uv } } = m;
+      const stems: number[] = [];
+      // The first two quarters are fine grasses. The last two represent
+      // individual stems, with a narrow base and a tilted, twisted tip.
+      for (let i = 0; i < p.length; i += 12) {
+        for (let j = 0; j < 4; j++)
+          reach = Math.max(reach, Math.hypot(Number(p[i + 3*j]), Number(p[i + 3*j + 2])));
+        if (Number(uv[i / 3 * 2]) < 0.5) continue;
+        const x = Number(p[i + 6]) - Number(p[i]);
+        const z = Number(p[i + 8]) - Number(p[i + 2]);
+        const dx = Number(p[i + 9]) - Number(p[i + 3]);
+        const dz = Number(p[i + 11]) - Number(p[i + 5]);
+        width = Math.max(width, Math.hypot(dx, dz));
+        // A vertical card (even if tilted as a whole) has parallel edges.
+        lean = Math.min(lean, Math.abs(x * dz - dx * z) / (Math.hypot(x, z) * Math.hypot(dx, dz)));
+        stems.push(...p.subarray(i, i + 12));
+      }
+      const count = stems.length / 12;
+      if (plant.params?.brush) bushes += count;
+      else sprouts += count;
+      const budget = plant.params?.brush ? (lod ? 108 : 260) : (lod ? 68 : 168);
+      if (m.indices.length / 3 > budget) throw Error("Growth budget");
+      if (lod === 1) tips.set(plant.id, stems);
+      else {
+        const prefix = tips.get(plant.id);
+        if (!prefix || prefix.some((v, k) => v !== stems[k])) throw Error("Stem popped between tiers");
+      }
+    }
+    console.log("VergeSprays", JSON.stringify({ lod, sprouts, bushes, reach, width, lean }));
+    expect(sprouts).toBeGreaterThan(80);
+    expect(bushes).toBeGreaterThan(80);
+    expect(lean).toBeGreaterThan(0.30);
+    expect(reach).toBeLessThan(2.04);
+    expect(width).toBeLessThan(0.75);
+  }
+}, 16000);
