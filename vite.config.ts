@@ -1,5 +1,6 @@
 import { defineConfig, runnerImport } from "vite";
 import type { PreviewServer } from "vite";
+import { localStormtrooperPreview } from "./vite.local-stormtrooper";
 import type * as LocalEndpoint from "./apps/world-host/model-prompt/local-endpoint";
 import type * as WorldEndpoint from "./tools/world-prompt/model";
 import { existsSync } from "node:fs";
@@ -56,6 +57,7 @@ const otlpProxy = {
 export default defineConfig({
   root: fileURLToPath(new URL("./apps/client", import.meta.url)),
   plugins: [
+    localStormtrooperPreview(repositoryRoot),
     {
       name: "local-model-prompt",
       apply(config, { isPreview }) {
@@ -187,6 +189,7 @@ export default defineConfig({
         ".env.*",
         "*.{crt,pem}",
         "**/.git/**",
+        "**/.scenurgy-local/**",
         "**/model-prompt/{host,operator-config,local-endpoint,world-request}.ts",
         "**/tools/world-prompt/*.ts",
       ],

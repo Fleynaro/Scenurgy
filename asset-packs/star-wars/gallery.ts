@@ -1,3 +1,4 @@
+import { localStormtrooper } from "./characters/stormtrooper/gallery";
 import { airframe } from "./spacecraft/shared/fracture/card";
 import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { cityCards } from "./city";
@@ -133,6 +134,7 @@ const cards: readonly GalleryBuilder[] = [
     profile: gear === 1 && ring === false ? "deck" : "orbit",
   })),
   ...cityCards,
+  ...localStormtrooper(),
   powerHallGallery,
   theedPalaceGallery,
   generalsQuartersGallery,
