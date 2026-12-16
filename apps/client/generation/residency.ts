@@ -5,6 +5,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
+import { terraceViews, type TerraceViews } from "./terrace-views";
 import { FacadePreview, type WarmDraw } from "./facades";
 import { observer } from "./cameras";
 import type { surfaces } from "./materials";
@@ -15,6 +16,7 @@ import { entryPathFixture, PERIOD_LIGHT_PROVIDER } from "./street-lighting";
 type Group = { part: ProjectedMesh; instances: Instance[] };
 type Binding = Map<AbstractMesh, Group>;
 export interface WindowLease {
+  readonly terraceViews?: ReadonlyMap<Instance["meshes"], Instance["meshes"]>;
   readonly survey?: { revision: number; instances: readonly Instance[] };
   /** Optional visual-only XZ reach and Y clearance. */
   readonly runway: ReturnType<typeof surveyRunway>;
@@ -138,8 +140,13 @@ function* build(
     count = 0;
   const backdrop = [...(frame.surround ?? []), ...(frame.apron ? [frame.apron] : [])];
   const horizon = new Set(backdrop.flatMap((i) => i.meshes));
-  for (const item of [...frame.instances, ...backdrop])
-    for (const native of item.meshes) {
+  const courts: TerraceViews = new Map();
+  const drawList = [...frame.instances, ...backdrop];
+  for (const [index, item] of drawList.entries()) {
+    const parts = index < frame.instances.length && frame.lod < 2
+      ? terraceViews(item, courts, old?.terraceViews)
+      : item.meshes;
+    for (const native of parts) {
       const part =
         item.providerId === PERIOD_LIGHT_PROVIDER ? create.periodFlame(native, item)
           : entryPathFixture(item) ? create.entryLens(native, item) : native;
@@ -149,6 +156,7 @@ function* build(
       triangles += part.indices.length / 3;
       if (++count % 128 === 0) yield 0;
     }
+  }
   if (!groups.size)
     throw Error("No visible objects on this page. Fit your features or request another page.");
   for (const [part, instances] of groups) {
@@ -262,6 +270,7 @@ function* build(
       ...(frame.surround && {
         survey: { revision: frame.stats.revision, instances: frame.surround },
       }),
+      ...(courts.size && { terraceViews: courts }),
       runway: surveyRunway(frame, ceiling),
       bytes,
       images,

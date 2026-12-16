@@ -544,6 +544,26 @@ the immediate camera halo. [Native checks](../../../tests/integration/vector/nat
 reconstruct leaf positions beside real one- and two-entrance apartments
 and exercise a second automatic city, winter and district opt-outs.
 
+### Render-only pairs on planted apartment terraces
+
+In the Near and Mid foreground, [terrace views](terrace-views.ts)
+submit an aligned lawn and its short continuation as a single opaque draw.
+Eligibility is per signed apartment, not per street or material name.
+The native triangle order, normals, linear colour, UVs, atlas and semantic
+face ranges survive intact. Never bridge a stair path, a cropped end, a
+different map or a transparent edge. No terrain, physical slab or
+foreground root is replaced by a bounding box.
+
+The window lease holds combined render streams only for its admitted
+sources. The next window reuses the same streams if the exact immutable
+strip array remains; no global batch cache owns evicted geometry.
+This adds CPU-side concatenation but does not add vertices, textures or
+upload bytes. It does not batch the generated grass blades. [Regression
+checks](../../../tests/integration/vector/russian-terrace-views.test.ts)
+compare native picks, material and world matrices, shadow bounds,
+packet buffers, rebase and eviction. A lower draw count alone does not
+measure a frame-rate improvement.
+
 ### Detail at an inhabited Russian town's wooded or open margin
 
 The existing undergrowth planner can grant a small, optional permit to
