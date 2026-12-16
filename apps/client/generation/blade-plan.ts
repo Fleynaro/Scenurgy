@@ -4,7 +4,7 @@ import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 
 export const TILE = 8;
 export const MAX_BLADES = 4608;
-type Bed = { minX: number; maxX: number; minZ: number; maxZ: number; y: number };
+type Bed = { minX: number; maxX: number; minZ: number; maxZ: number; y: number; slope?: ReturnType<typeof bearing> };
 type Site = {field?: Field; owner: Instance; beds: Bed[]; avoid: Bed[]; walks: Bed[]; fences: Bed[]; radius: number; density: number};
 export type BladeRoot = { gx?: number; gz?: number; owner: string; x: number; z: number; y: number; seed: number; height: number };
 
@@ -28,6 +28,45 @@ function bounds(mesh: ProjectedMesh) {
     y = Math.max(y, Number(p[n + 1]));
   }
   return { minX, maxX, minZ, maxZ, y };
+}
+
+// A graded front garden is split at the patio and at the apron. Its
+// four corners do NOT describe a bilinear surface: each half has the
+// actual slope of its own rendered triangle. Derive it from the signed
+// projection, never from smoothed normals on the retaining edges.
+function bearing(mesh: ProjectedMesh) {
+  const {positions:p, indices:i}=mesh;
+  const up = [];
+  for (let k=0; k<i.length; k+=3) {
+    const a=3*Number(i[k]), b=3*Number(i[k+1]), h=3*Number(i[k+2]);
+    const x=Number(p[a]), y=Number(p[a+1]), z=Number(p[a+2]);
+    const ux=Number(p[b])-x, uy=Number(p[b+1])-y, uz=Number(p[b+2])-z;
+    const vx=Number(p[h])-x, vy=Number(p[h+1])-y, vz=Number(p[h+2])-z;
+    const area=uz*vx-ux*vz;
+    if (!(area>1e-9)) continue;
+    const du=(vy*uz-uy*vz)/area, dv=(uy*vx-vy*ux)/area;
+    if (!(du*du+dv*dv<=.32**2)) continue;
+    up.push({x,z,y,ux,uz,vx,vz,area,du,dv});
+  }
+  return up;
+}
+
+// Re-evaluate after *every* seedling displacement. A neighbouring shoot
+// can land on the other half of a crown. Use world gradients for the
+// template shear and the same signed local frame for containment.
+function plant(bed:Bed, site:Local, u:number, v:number, root:BladeRoot) {
+  if (!bed.slope) return root;
+  for (const f of bed.slope) {
+    const x=u-f.x, z=v-f.z;
+    const a=f.vx*z-f.vz*x, b=f.uz*x-f.ux*z;
+    if (a< -1e-9 || b< -1e-9 || a+b>f.area+1e-9) continue;
+    root.y=site.owner.at.y+f.y+x*f.du+z*f.dv;
+    root.gx=site.c*f.du+site.s*f.dv;
+    root.gz=site.c*f.dv-site.s*f.du;
+    return root;
+  }
+  // No valid upper surface here. Never float a shoot above an open cut.
+  return;
 }
 
 /** @param items - Only the admitted foreground, never distant stand-ins.
@@ -57,7 +96,11 @@ export function groundOwners(items: readonly Instance[]) {
         owner.context.density===0)) continue;
     const ctx = owner.context, density = Math.min(ctx?.urbanDetail ?? 1, ctx?.plantCover ?? 1);
     if (!density || ctx?.winter || (ctx?.snow ?? 0) > 0) continue;
-    const beds = owner.meshes.filter(m => m.groundProfile === "sod").map(bounds);
+    const beds = owner.meshes.filter(m => m.groundProfile === "sod").map(mesh => {
+      const bed: Bed = bounds(mesh);
+      if (layout==="garden-home" && owner.params?.landing) bed.slope=bearing(mesh);
+      return bed;
+    });
     if (!beds.length) continue;
     const radius = Math.hypot(Number(owner.params?.width), Number(owner.params?.depth)) / 2;
     const avoid: Bed[] = [];
@@ -212,14 +255,14 @@ const blocked = (local: Local, x: number, z: number) => {
 // there really is an adjacent, same-height, same-bearing patch underneath
 // its entire reach. Never cross a differently graded lot, gate or kerb.
 function sharedSide(local: Local[], site: Local, bed: Bed, u: number, v: number) {
-  if (v<=bed.minZ+.137 || v>=bed.maxZ-.137) return false;
+  if (bed.slope || v<=bed.minZ+.137 || v>=bed.maxZ-.137) return false;
   const right = u>bed.maxX-.137;
   for (const other of local) {
     if (Math.abs(site.owner.yaw-other.owner.yaw)>1e-7) continue;
     const dx=site.owner.at.x-other.owner.at.x, dz=site.owner.at.z-other.owner.at.z;
     const du=site.c*dx-site.s*dz, dv=site.s*dx+site.c*dz;
     for (const neighbour of other.beds) {
-      if (neighbour===bed || Math.abs((other.owner.at.y+neighbour.y)-(site.owner.at.y+bed.y))>.001) continue;
+      if (neighbour.slope || neighbour===bed || Math.abs((other.owner.at.y+neighbour.y)-(site.owner.at.y+bed.y))>.001) continue;
       const gap = right ? bed.maxX+du-neighbour.minX : bed.minX+du-neighbour.maxX;
       if (Math.abs(gap)>.0001 || neighbour.maxX-neighbour.minX<.28 ||
         v+dv<=neighbour.minZ+.137 || v+dv>=neighbour.maxZ-.137) continue;
@@ -276,7 +319,9 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
       if (!covers(bed,u,v,.137) && !sharedSide(local,candidate,bed,u,v)) continue;
       const height = grow(candidate,u,v,x,z,seed,die/density,id);
       if (height === 0) continue;
-      roots.push({x, z, y:owner.at.y+bed.y, seed:id, owner:owner.id, height});
+      const parent = plant(bed,candidate,u,v,{x,z,y:owner.at.y+bed.y,seed:id,owner:owner.id,height});
+      if (!parent) continue;
+      roots.push(parent);
       // A seedling can spread sideways as well as grow upward. Redirect
       // some of the existing quota into small neighbouring shoots only
       // where soil is favourable. A fresh safety test is mandatory for
@@ -289,7 +334,10 @@ export function* stageRoots(sites: Site[], items: readonly Instance[], seed: num
         if (sx>=x0 && sx<x0+TILE && sz>=z0 && sz<z0+TILE &&
           covers(bed,su,sv,.137) && !blocked(candidate,su,sv)) {
           const next = grow(candidate,su,sv,sx,sz,seed,.885,sister);
-          if (next > 0) roots.push({x:sx,z:sz,y:owner.at.y+bed.y,seed:sister,owner:owner.id,height:next});
+          if (next > 0) {
+            const shoot=plant(bed,candidate,su,sv,{x:sx,z:sz,y:owner.at.y+bed.y,seed:sister,owner:owner.id,height:next});
+            if (shoot) roots.push(shoot);
+          }
         }
       }
       break;

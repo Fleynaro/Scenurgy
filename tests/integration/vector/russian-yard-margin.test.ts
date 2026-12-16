@@ -6,6 +6,7 @@ import { russiaWorldExamples } from "../../../apps/client/generation/russia-worl
 import { pavingProvider } from "../../../asset-packs/generation/urban/forecourt";
 import { sodBanks } from "../../../asset-packs/generation/urban/terrace";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
+import { bladeRoots, groundOwners, MAX_BLADES } from "../../../apps/client/generation/blade-plan";
 import { offset } from "../../../asset-packs/generation/urban/metric";
 import { aggregateTint } from "../../../asset-packs/generation/terrain/aggregate";
 /* eslint-enable no-restricted-imports */
@@ -332,5 +333,50 @@ for (const snow of [0, 0.9]) it("continues soil over a surveyed hillside garden;
     expect(drop).toBeGreaterThan(0.23);
     if (lod !== 2) expect(tops).toBeGreaterThan(8);
     expect(peak).toBeLessThan(1e-6);
+  }
+}, 24000);
+
+// Compare actual roots (including offset sister shoots) to AutoSim's
+// walkable triangles, not to the garden planner's own support formula.
+it("plants tilted garden beds on their physical ramp triangles", async () => {
+  const scene = eastSlope(0);
+  const session = openVectorGeneration(scene);
+  const page = {x: 2, z: 1};
+  for (const lod of [1, 0] as const) {
+    const {instances, issues} = await session.page({page, lod});
+    expect(issues).toEqual([]);
+    const sites = groundOwners(instances);
+    const apron = sites.filter(s => s.owner.params?.landing === 2.65);
+    const grid = new SurfaceGrid(pageBounds(page));
+    for (const {owner} of apron) for (const tile of owner.meshes)
+      if (tile.groundProfile === "sod") Array.from(grid.add(owner, tile));
+    const seen = new Set<string>();
+    let rooted = 0, incline = 0, worst = 0, normal = 0;
+    // Two obliquely oriented private home fronts, wholly inside the
+    // page supported by the independent contact grid.
+    for (const [x, z] of [[38, 17], [36, 22]] as const) {
+      for (let tx=x-1; tx<=x+1; tx++) for (let tz=z-1; tz<=z+1; tz++) {
+        const roots = bladeRoots(sites, instances, scene.seed, tx, tz);
+        if (roots.length*6>MAX_BLADES) throw Error("Grass upload budget");
+        for (const r of roots) {
+          if (!apron.some(s => s.owner.id === r.owner)) continue;
+          const h = grid.sample(r.x, r.z);
+          if (h?.kind !== "walk") throw Error("Outside signed garden " + r.owner);
+          const error = Math.abs(h.y-r.y);
+          worst = Math.max(worst, error);
+          normal = Math.max(normal, Math.abs((r.gx ?? 0)+h.nx/h.ny), Math.abs((r.gz ?? 0)+h.nz/h.ny));
+          rooted++;
+          if (Math.hypot(h.nx, h.nz) > 0.003) {
+            incline++;
+            seen.add(r.owner);
+          }
+        }
+      }
+    }
+    console.log("GardenBearing", JSON.stringify({lod, rooted, incline, worst, normal, houses: seen.size}));
+    expect(incline).toBeGreaterThan(120);
+    expect(seen.size).toBeGreaterThanOrEqual(2);
+    expect(worst).toBeLessThan(1e-6);
+    expect(normal).toBeLessThan(1e-6);
   }
 }, 24000);
