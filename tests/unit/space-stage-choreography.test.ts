@@ -5,6 +5,7 @@ import {wingScene} from "../../apps/client/games/space/stage-choreography";
 import {SpaceFlight,flightFormation,type SpaceEvent} from "../../apps/client/games/space/physics";
 import {Director} from "../../apps/client/games/space/broadcast/director";
 import {cleared,linked} from "../../apps/client/games/space/broadcast/moments";
+import { StageFlight, stageTurnRate } from "../../apps/client/games/space/stage-flight";
 import {StagePasses} from "../../apps/client/games/space/stage-pass";
 import type {Exchange} from "../../apps/client/games/space/battle-clock";
 
@@ -196,5 +197,56 @@ it("resolves natural no-score passes once, with no replay or false hit, on indep
     expect(hits).toBeGreaterThan(pass*4);
     expect(trace.filter(e=>e.kind==="hit").every(e=>!e.exchange?.pass)).toBe(true);
     console.log(JSON.stringify({variant:"arcade-pass",seed,hits,pass,clear}));
+  }
+});
+
+// A full repeated animation, not a dot product of a pose with the velocity
+// synthesized from that same pose. Measure travel from successive positions.
+it("eases the drawn nose into each bend, leans into the arc and levels on the straight", () => {
+  const tuning = { thrust: 74, speedLimit: 160, turnRate: 1.65, mass: 2, emission: { period: .25 } };
+  for (const sign of [-1, 1]) {
+    const wing = new StageFlight(), body = Quaternion.RotationYawPitchRoll(sign * 2.8, 0, 0);
+    const v = Vector3.Zero(), spin = Vector3.Zero(), p = Vector3.Zero();
+    const prev = Quaternion.Identity(), last = Vector3.Zero();
+    const checks = [24, 60, 120].map(hz => ({
+      stride: 120 / hz, at: p.clone(), face: body.clone(), maxAngle: 0,
+    }));
+    let maxChange = 0, peak = 0;
+    for (let tick = 1; tick <= 900; tick++) {
+      const t = tick * dt;
+      // Cross ±π, change the curve's sign and settle. Deliberately leave
+      // the old animation's free bank key on even after that last corner.
+      const bend = Math.max(0, 2 - Math.abs(t - 3));
+      const yaw = sign * (2.8 + bend * .62);
+      const tangent = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).scaleInPlace(48);
+      prev.copyFrom(body);
+      wing.step(Vector3.Zero(), tangent, Quaternion.RotationYawPitchRoll(yaw, 0, .39 * sign),
+        body, v, spin, tuning, false, dt);
+      v.scaleAndAddToRef(dt, p);
+
+      const change = body.multiply(prev.conjugate());
+      const turn = new Vector3(change.x, change.y, change.z).scaleInPlace(2 / dt);
+      maxChange = Math.max(maxChange, Vector3.Distance(last, turn) / dt);
+      last.copyFrom(turn);
+      peak = Math.max(peak, turn.length());
+      if (tick === 300) expect(sign * body.toEulerAngles().z).toBeLessThan(-.10);
+      if (tick === 540) expect(sign * body.toEulerAngles().z).toBeGreaterThan(.10);
+      for (const check of checks) {
+        if (tick % check.stride) continue;
+        const axis = Vector3.Forward().applyRotationQuaternion(Quaternion.Slerp(check.face, body, .5).normalize());
+        const travel = p.subtract(check.at);
+        if (travel.length() > 2 * check.stride * dt) {
+          const angle = Math.atan2(Vector3.Cross(axis, travel).length(), Vector3.Dot(axis, travel));
+          check.maxAngle = Math.max(check.maxAngle, angle);
+        }
+        check.at.copyFrom(p);
+        check.face.copyFrom(body);
+      }
+    }
+    expect(peak).toBeGreaterThan(.5);
+    expect(peak).toBeLessThanOrEqual(stageTurnRate(tuning.turnRate, false));
+    expect(maxChange).toBeLessThan(5);
+    expect(Math.abs(body.toEulerAngles().z)).toBeLessThan(.01);
+    for (const { maxAngle } of checks) expect(maxAngle).toBeLessThan(.008);
   }
 });
