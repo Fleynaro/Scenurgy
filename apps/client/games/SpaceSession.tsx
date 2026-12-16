@@ -4,6 +4,8 @@ import { releaseDriveLock, requestDriveLock } from "./drive/lock";
 import type { SpaceAction, SpaceHandle } from "./space/host";
 import type { GameDescriptor } from "./registry";
 import type { SpaceRequest } from "./space-launch";
+import { FlightSchemeSelector } from "./FlightSchemeSelector";
+import { flightHints, type FlightScheme } from "./space/scheme";
 
 const touchCommands: readonly [SpaceAction, string, string][] = [
   ["forward", "Thrust", "▲"],
@@ -63,12 +65,19 @@ function TouchFlight({ handle }: { handle: SpaceHandle }) {
 export function SpaceSession({
   game,
   request,
+  scheme,
+  changeScheme,
   back,
 }: {
   game: GameDescriptor;
   request: SpaceRequest;
+  scheme: FlightScheme;
+  changeScheme: (next: FlightScheme) => void;
   back: () => void;
 }) {
+  // Remapping is an input update, not a world or renderer restart.
+  const initialScheme = useRef(scheme);
+  const hints = flightHints(scheme);
   const canvas = useRef<HTMLCanvasElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   const health = useRef<HTMLSpanElement>(null);
@@ -98,6 +107,7 @@ export function SpaceSession({
         signal.throwIfAborted();
         const ready = await startSpace(target, {
           request,
+          scheme: initialScheme.current,
           signal,
           onStatus(message) {
             if (!signal.aborted) progress(message);
@@ -130,7 +140,7 @@ export function SpaceSession({
             }
             if (emitter.current) {
               emitter.current.textContent =
-                data.emitter.label + (data.emitter.count > 1 ? " · V" : "");
+                data.emitter.label + (data.emitter.count > 1 ? " · B" : "");
               emitter.current.disabled = data.emitter.count < 2;
               emitter.current.style.setProperty("--bolt", data.emitter.tint);
             }
@@ -175,16 +185,6 @@ export function SpaceSession({
     if (!handle) return;
     function escape(e: KeyboardEvent) {
       if (
-        e.code === "KeyV" &&
-        !paused &&
-        !e.repeat &&
-        (document.activeElement === canvas.current || document.activeElement === document.body)
-      ) {
-        e.preventDefault();
-        handle?.cycleEmitter();
-        return;
-      }
-      if (
         e.code !== "Escape" ||
         e.repeat ||
         e.defaultPrevented ||
@@ -201,7 +201,12 @@ export function SpaceSession({
   }, [handle, paused]);
 
   const control = (title: string, glyph: ReactNode, action: () => void, disabled = false) => (
-    <button type="button" disabled={disabled} onClick={action}>
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={action}
+      aria-keyshortcuts={title === "Camera" ? "V C" : undefined}
+    >
       {glyph}
       {title}
     </button>
@@ -264,7 +269,8 @@ export function SpaceSession({
             <span className="space-contact" ref={targetStatus} hidden />
             <button
               type="button"
-              title="Switch emitters (V)"
+              title="Switch emitters (B)"
+              aria-keyshortcuts="B"
               className="space-emitter"
               ref={emitter}
               onClick={() => {
@@ -282,10 +288,17 @@ export function SpaceSession({
           {paused ? (
             <section className="drive-note drive-pause" aria-labelledby="space-paused">
               <h2 id="space-paused">Paused</h2>
+              <FlightSchemeSelector
+                value={scheme}
+                change={(next) => {
+                  handle.setScheme(next);
+                  changeScheme(next);
+                }}
+              />
               <details className="space-controls-notes">
                 <summary>Flight controls</summary>
                 <ul>
-                  {game.controls.map((hint) => (
+                  {hints.map((hint) => (
                     <li key={hint}>{hint}</li>
                   ))}
                 </ul>
@@ -299,7 +312,7 @@ export function SpaceSession({
           )}
         </>
       )}
-      <p id="space-hints">{game.controls.join(" · ")}</p>
+      <p id="space-hints">{hints.join(" · ")}</p>
     </main>
   );
 }

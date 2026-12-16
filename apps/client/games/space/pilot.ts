@@ -66,9 +66,9 @@ export function mountPilot(
     if (!draw || mesh.subMeshes.length !== 1) throw Error("Invalid pilot draw");
     return {
       eye,
-      /** @param active - True only while inside the pilot's head. */
+      /** @param active - Hide the entire seated avatar only in cockpit view. */
       cockpit(active: boolean) {
-        draw.indexCount = active ? pilot.bodyIndices : pilot.indices.length;
+        mesh.setEnabled(!active);
       },
       dispose,
     };

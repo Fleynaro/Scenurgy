@@ -72,14 +72,25 @@ for (const [era, side, model, planet, seed] of [
     await expect(canvas).toHaveAttribute("data-era", era);
     await expect(canvas).toHaveAttribute("data-faction", side);
     await expect(canvas).toHaveAttribute("data-planet", planet);
-    await expect(canvas).toHaveAttribute("data-bodies", "17");
+    await expect(canvas).toHaveAttribute("data-bodies", "19");
     await expect(canvas).toHaveAttribute("data-player", model);
-    await expect(game.locator(".battle-field")).toHaveCount(2);
-    await expect(game.locator(".battle-marker")).toHaveCount(16);
+    await expect(game.locator(".battle-field")).toHaveCount(4);
+    await expect(game.locator(".battle-marker")).toHaveCount(18);
     const metric = async (name: string) => Number(await canvas.getAttribute("data-" + name));
     await expect.poll(async () => metric("npc-turns"), { timeout: 18000 }).toBeGreaterThan(3);
     await capture("opening");
     await expect.poll(async () => metric("fields"), { timeout: 30000 }).toBeGreaterThan(0);
+    const capitals = async () => (await canvas.getAttribute("data-capital-offsets") ?? "")
+      .split(",").map(Number);
+    const firstOffsets = await capitals();
+    expect(firstOffsets).toHaveLength(4);
+    await expect.poll(async () => {
+      const latest = await capitals();
+      return latest.length === 4 && latest.every((x, i) => Math.abs(x - (firstOffsets[i] ?? x)) > 1);
+    }, { timeout: 12000 }).toBe(true);
+    // 18 authored NPC circuits in the default stage, one stationary player.
+    await expect(canvas).toHaveAttribute("data-engine-craft", "19");
+    await expect.poll(async () => metric("lit-moving-craft")).toBeGreaterThanOrEqual(17);
     await capture("field");
     await canvas.focus();
     const before = (await metric("launches")) - (await metric("npc-turns"));
@@ -115,7 +126,7 @@ for (const [era, side, model, planet, seed] of [
     });
     await game.getByRole("button", { name: "Reset", exact: true }).click();
     await expect(canvas).toHaveAttribute("data-npc-turns", "0");
-    await expect(canvas).toHaveAttribute("data-shields", "1.000,1.000");
+    await expect(canvas).toHaveAttribute("data-shields", "1.000,1.000,1.000,1.000");
     await game.getByRole("button", { name: "Exit", exact: true }).click();
     await expect(game.locator(".battle-overlay")).toHaveCount(0);
     expect(errors).toEqual([]);

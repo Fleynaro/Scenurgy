@@ -14,15 +14,28 @@ discard the local revisions.
 
 ## Flight controls and detail
 
-Mouse motion or a drag on the viewport controls pitch and yaw. **A/D** rolls
-the hull about its nose; roll alone cannot change the flight path. **W**
-accelerates and **Shift** boosts. Releasing both holds the current speed,
-not the old world direction. **S** or **Space** takes priority over thrust,
-brakes to a stop and never selects reverse. **Z** temporarily hands the
-pointer to free look. Release to return to the nose, or **Home** to recenter.
+**Control scheme** in setup and pause stores a separate Space Flight preference.
 
-The axis layout follows the [Battlefront II PC manual, p. 4](https://eaassets-a.akamaihd.net/eahelp/manuals/swbfii-manuals_pc_GB.pdf#page=4)
-and mouse pitch/yaw in [EA's Squadrons controls](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/text-manual).
+| Layout | Thrust | Brake to zero | Boost | Free look | Roll |
+|---|---|---|---|---|---|
+| Squadrons (default) | W | S | Space | Hold L | A / D |
+| Classic | W | S or Space | Shift | Hold Z | A / D |
+
+The [Squadrons PC manual](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/text-manual)
+informs the preset, not the physics. Both use mouse or drag for pitch and
+yaw and allow attitude changes at zero speed. Releasing thrust holds speed;
+braking wins over acceleration and never reverses. The **V** camera key
+(**C** still works) cycles Chase → Cockpit → Nose. Cockpit is the actual
+eye of the seat with the avatar hidden. Droids without seats go directly
+to Nose. Use **Home** to recenter.
+
+The [Squadrons settings](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/controller-settings)
+treat throttle separately from pitch, yaw and roll and identify the middle
+throttle range as especially maneuverable. The [Star Wars Databank](https://www.starwars.com/databank/Imperial-Light-Cruiser)
+describes the light cruiser as more nimble than a Star Destroyer, and
+[describes the Vulture Droid](https://www.starwars.com/databank/vulture-droid)
+as capable of tight maneuvers. Those are comparative art-direction references,
+not equations or authentic ship performance specifications.
 The following are decisions for this sandbox, not claims about those games'
 internals:
 
@@ -39,7 +52,12 @@ internals:
 The occupied craft stays Near. Intact contacts use authored Near, Mid or Far
 drawings based on projected size, with hysteresis. The previous drawing stays up
 during off-thread preparation and sliced uploads. Pivots and collision surveys
-do not change. The contact envelope serves body collisions. For forward hits, a separate
+do not change. A compact native Far hierarchy handles close collisions with much larger
+ships (4:1 radius ratio and at least 64 m half-size). Supplying exact
+boundary faces prevents a false collision in the nose wedge or the bay.
+It is built once per stock in the fleet worker, not per actor or frame.
+Similar-size contacts still use the compound survey. Only the player
+needs collision pairs in the fleet stage. For forward hits, a separate
 indexed query uses the sight axis through the active camera and the exact
 retained geometry of each displayed contact. Empty panels, bay openings and
 deleted surfaces do not stop a bolt merely because they are inside a physics
@@ -51,7 +69,7 @@ without fracture stock can show a surface flash, not false hull-integrity
 loss. Damage presentation does not change physical motion envelopes.
 
 **F** or a captured click launches visible red fictional bolts from the
-selected craft's authored emitters. **V** or the HUD button changes banks
+selected craft's authored emitters. **B** or the HUD button changes banks
 if the builder offers more than one. Some flying models still have no
 validated visible emitter and do not fire a generic effect from the hull.
 Side banks use the model's visible orientation and are presentation-only
@@ -67,11 +85,14 @@ damage allowed to accumulate.
 
 ## Engine glow and impact residue
 
-One simulation-time brightness envelope drives both emissive outlet metal and
-the short outlet plumes. It rises over 0.28 seconds and falls over 0.48 seconds
+One simulation-time brightness envelope per occurrence drives both emissive
+outlet metal and that hull’s short outlet plumes. It rises over 0.28 seconds and falls over 0.48 seconds
 (measured between 10% and 90% of the change). Boost has a higher target than
-ordinary throttle; braking returns to idle. Unsupported hulls do not show a substitute
-halo. The depth-tested impact effect flashes and dissipates over time,
+ordinary throttle. A translating craft keeps a smaller running glow while
+coasting; a stopped craft settles to the rated idle. Movers in either fleet
+use their mounted builder-owned apertures, preserving independent spool
+at different speeds and across an intact LOD swap. An edited hull suppresses
+stale plumes until reset. No generic substitute glow for absent apertures. The depth-tested impact effect flashes and dissipates over time,
 including dispersed material after the bright phase. One bounded reusable
 draw owns residue; its shared noise and billboard helpers also serve
 Models. No stage lights are allocated per plume.
@@ -89,8 +110,10 @@ cast to [SpaceFlight](physics.ts). The training formation keeps its seven-body
 ceiling. A fleet game has a hard ceiling of 27 including the human pilot and
 two utility guests. Slots are occurrences, not model keys. A reset recreates
 the same scripted lanes, hull budgets and turns, including the initial phase.
-The clock samples a new animation segment every twelve fixed ticks, blends
-attitudes, and checks swept player contacts against each live vessel. NPCs do
+The clock samples a new animation segment every twelve fixed ticks.
+NPCs follow those poses with bounded translational acceleration and
+shortest-arc angular rates from the authored ship profile. The playable
+craft still checks swept contacts against each live vessel. NPCs do
 not solve pairwise collisions with other NPCs. Their looping tracks are set
 pieces; movement, pairing and score are independent of the camera and GPU.
 
@@ -112,7 +135,7 @@ the available fighters, previews both fleets and keeps an eligible fighter's
 look from Models. The seed sets the initial cast and animation phases.
 The [roster](battle-roster.ts) requests 2–10 computer fighters and 1–2 large
 craft **per side**, plus an optional support visitor on each side. One pilot
-joins that roster. Standard is 17 ships. Field size spreads out the cast;
+joins that roster. Standard is 19 ships, including two moving capital craft per side. Field size spreads out the cast;
 difficulty changes the pressure on your faction without changing HUD scale.
 Switching to Free flight restores the unfiltered pilot selector.
 **Resolution** defaults to Adaptive. Choose 100% for a stable review image,

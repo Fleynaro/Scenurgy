@@ -162,9 +162,10 @@ Geometry and material tiers stay separate. An installed seat enables the
 forward camera; an empty shell is not advertised as a furnished bridge. All
 scene contacts and effects are session-local and fictional.
 
-Mouse or viewport drag steers. **W** thrust, **A/D** roll, **S** or **Space**
-brake to a stop (no reverse), **Shift** boost, **C** camera, **R** restart. **Esc** releases the mouse and
-pauses. Clicking Continue can capture it again. Use **F** for the arcade visual
+Mouse or viewport drag steers. **W** thrust, **A/D** roll, **S** brakes to a
+stop (no reverse), **V** or **C** changes view, **R** restarts. **Control scheme**
+in setup or pause switches between Squadrons (**Space** boost, **L** free look)
+and Classic (**Shift** boost, **Space** also brakes, **Z** free look). **Esc** releases the mouse and pauses. Clicking Continue can capture it again. Use **F** for the arcade visual
 pulse. No real-world equipment or handling behavior is simulated.
 
 [See the actual flight and cockpit captures](space/README.md).

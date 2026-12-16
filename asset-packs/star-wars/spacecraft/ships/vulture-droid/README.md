@@ -155,3 +155,6 @@ The stroke test checks the analytical sweep of actual emitted vertices,
 relation of the sensor to the mast, contact at four planted tips, and
 exact return to horizontal. Deck tests cover the independent contact
 mesh, rotated placement, selection rays and recipes at range extrema.
+
+
+The two tagged aft fairing lenses keep their procedural geometry through all LODs. Models exposes a separate engine brightness control; Space flight spools them while translating without changing the fixed sensor palette or transforming the wings.

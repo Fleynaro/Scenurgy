@@ -52,7 +52,7 @@ export const defaultRules: BattleOptions = {
   era: "republic",
   side: "republic",
   fighters: 6,
-  capitals: 1,
+  capitals: 2,
   support: true,
   scale: 1,
   difficulty: "standard",

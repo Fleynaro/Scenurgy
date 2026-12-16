@@ -1,0 +1,110 @@
+import { expect, it } from "vitest";
+import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { battleFormation, type Battle } from "../../apps/client/games/space/battle";
+import { SpaceFlight, flightFormation, type SpaceInput } from "../../apps/client/games/space/physics";
+import { driveTick, followAttitude, followVelocity } from "../../apps/client/games/space/flight-motion";
+
+const dt = 1 / 120;
+const idle: SpaceInput = {
+  throttle: 0, yaw: 0, roll: 0, pitch: 0, brake: false, boost: false, fire: false,
+};
+const heavy = { thrust: 24, speedLimit: 104, turnRate: 0.45, mass: 220, emission: { period: 0.6 } };
+const quick = { thrust: 103, speedLimit: 347, turnRate: 2.09, mass: 1, emission: { period: 0.2 } };
+const origin = { x: 0, y: 0, z: 0 };
+const direction = ({x, y, z, w}: {x: number; y: number; z: number; w: number}) =>
+  new Vector3(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y));
+
+it("settles at true zero, slews all three axes in place, and spools continuously along the new nose", () => {
+  const world = new SpaceFlight([{ id: "pilot", position: origin, half: {x: 2, y: 1, z: 3}, profile: quick }]);
+  const run = (n: number, input: Partial<SpaceInput> = {}) => {
+    for (let i = 0; i < n; i++) world.step(dt, { ...idle, ...input });
+    const pose = world.sample()[0];
+    if (!pose) throw Error("No player pose");
+    return pose;
+  };
+  const initial = run(1, {throttle: 1});
+  expect(initial.speed).toBeGreaterThan(0);
+  expect(initial.speed).toBeLessThan(0.1);
+  const cruise = run(120, {throttle: 1}).speed;
+  expect(run(120).speed).toBeCloseTo(cruise, 10);
+  const stopped = run(250, { throttle: 1, boost: true, brake: true });
+  expect(stopped.speed).toBe(0);
+  expect(stopped.velocity).toEqual(origin);
+  const redirected = run(160, { yaw: 0.75, pitch: 0.3, roll: 0.7 });
+  expect(redirected.position).toEqual(stopped.position);
+  expect(redirected.speed).toBe(0);
+  expect(redirected.rotation).not.toEqual(stopped.rotation);
+  expect(Math.abs(redirected.bank ?? 0)).toBeGreaterThan(0.45);
+  const atRest = run(120);
+  expect(atRest.position).toEqual(stopped.position);
+  const departing = run(75, {throttle: 1});
+  const travel = Vector3.FromArray(Object.values(departing.velocity)).normalize();
+  expect(Vector3.Dot(direction(departing.rotation), travel)).toBeCloseTo(1, 9);
+  expect(departing.speed).toBeGreaterThan(0);
+  expect(departing.position).not.toEqual(stopped.position);
+});
+
+it("limits even a discontinuous stage pose request by profile, including a yaw wrap", () => {
+  const stop = { speed: 80, spool: 1.2 };
+  driveTick(stop, -1, true, false, quick, dt);
+  expect(stop.speed).toBeGreaterThan(0);
+  expect(stop.speed).toBeLessThan(80);
+  const stressed = Vector3.Zero(), nimble = Vector3.Zero(), tmp = Vector3.Zero();
+  followVelocity(stressed, new Vector3(20, 0, 20), tmp, heavy.thrust * 0.38, 3.6, dt);
+  followVelocity(nimble, new Vector3(20, 0, 20), tmp, quick.thrust * 0.86, 7, dt);
+  expect(stressed.length()).toBeCloseTo(heavy.thrust * 0.38 * dt, 10);
+  expect(nimble.length()).toBeGreaterThan(stressed.length() * 5);
+  const prior = Quaternion.RotationYawPitchRoll(Math.PI - 0.1, 0, 0);
+  const before = prior.clone();
+  const next = Quaternion.RotationYawPitchRoll(-Math.PI + 0.1, 0, 0);
+  const gap = (a: Quaternion, b: Quaternion) => 2 * Math.acos(Math.min(1, Math.abs(Quaternion.Dot(a,b))));
+  followAttitude(prior, next, 0.13, 8, dt);
+  expect(gap(before, prior)).toBeCloseTo(0.13 * dt, 8);
+  expect(gap(prior, next)).toBeLessThan(gap(before, next));
+});
+
+it("moves every capital in a four-hull cast and respects profile bounds during real simulation", () => {
+  const parts = [
+    { capital: false, ally: true, duty: "multirole", mark: origin },
+    { capital: true, ally: true, duty: "carrier", mark: origin },
+    { capital: true, ally: true, duty: "escort", mark: origin },
+    { capital: true, ally: false, duty: "destroyer", mark: origin },
+    { capital: true, ally: false, duty: "frigate", mark: origin },
+    { capital: false, ally: true, duty: "interceptor", mark: origin },
+    { capital: false, ally: false, duty: "bomber", mark: origin },
+  ] as const;
+  const battle: Battle = { parts, scale: 1, seed: 57, difficulty: "standard" };
+  const bodies = battleFormation(battle, parts.map(({capital}, i) => ({
+    id: String(i), half: capital ? [38, 35, 105] : [4, 1.5, 6], center: [0,0,0],
+    profile: capital ? heavy : quick,
+  })), (asset) => {
+    const first = flightFormation([asset], battle.seed)[0];
+    if (!first) throw Error("No fixture holder");
+    return first;
+  });
+  const sim = new SpaceFlight(bodies, undefined, "surfaces", battle);
+  const initial = sim.sample().map(({ position }) => position.x);
+  let previous = sim.sample();
+  for (let i = 0; i < 600; i++) {
+    sim.step(dt, idle);
+    const next = sim.sample();
+    for (const [j, pose] of next.entries()) {
+      const old = previous[j], part = parts[j];
+      if (!j || !old || !part || pose.disabled || old.disabled) continue;
+      const {x, y, z, w} = pose.rotation, b = old.rotation;
+      const dot = Math.abs(x*b.x + y*b.y + z*b.z + w*b.w);
+      const angular = 2 * Math.acos(Math.min(1, dot)) / dt;
+      const grade = part.capital ? heavy : quick;
+      expect(angular).toBeLessThanOrEqual(grade.turnRate * (part.capital ? 0.19 : 0.72) + 1e-5);
+      expect(Math.abs(pose.speed - old.speed)).toBeLessThanOrEqual(grade.thrust * (part.capital ? 0.38 : 0.86) * dt + 1e-6);
+    }
+    previous = next;
+  }
+  for (let i = 1; i <= 4; i++) {
+    const p = previous[i];
+    if (!p) throw Error("Expected a capital pose");
+    expect(p.speed).toBeGreaterThan(1.5);
+    expect(p.speed).toBeLessThan(15);
+    expect(Math.abs(p.position.x - (initial[i] ?? 0))).toBeGreaterThan(10);
+  }
+});

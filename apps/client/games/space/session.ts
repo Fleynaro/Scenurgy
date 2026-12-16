@@ -19,7 +19,7 @@ import {
 import type { CutResult } from "./damage-stock";
 import { FlightCamera } from "./camera";
 import { bindFlight, FlightInputs } from "./controls";
-import { flightEffects } from "./effects";
+import { flightEffects, type ExhaustFrame } from "./effects";
 import { flightDetails } from "./flight-detail";
 import { DamageView, localScar } from "./damage-view";
 import type { Fleet } from "./fleet.worker";
@@ -31,7 +31,7 @@ import { battleHud } from "./battle-hud";
 import { deployment } from "./battle-fleet";
 import { SpaceFlight, type SpaceEvent, type SpacePose } from "./physics";
 import { Signals } from "./signals";
-import { exhaustTarget, idleExhaust, spoolExhaust } from "./propulsion-light";
+import { exhaustTarget, idleExhaust, runningExhaust, spoolExhaust } from "./propulsion-light";
 
 /** @param canvas - The flight viewport. Its GL context belongs to this session.
  * @param options - Abortable UI lifetime, render budgets and HUD sink.
@@ -192,7 +192,11 @@ export async function fly(
     environment.light("studio", battle ? 1.35 : 1.14);
     mounts = await sliced<FlightMount[]>(mountFleet(scene, quality, fleet), signal);
     signal.throwIfAborted();
-    const detail = flightDetails(scene, quality, request, fleet, mounts, signal);
+    const engineLight = new Float64Array(ships.length).fill(idleExhaust);
+    const detail = flightDetails(
+      scene, quality, request, fleet, mounts, signal, undefined,
+      (i) => engineLight[i] ?? idleExhaust,
+    );
     damage = new DamageView(
       scene,
       quality,
@@ -239,13 +243,14 @@ export async function fly(
     cast = (axis) => surfaceContact(physics.sample(), ships, mounts, camera.position, axis);
     const pilot = mounts[0]?.pilot;
     const eyes = new FlightCamera(camera, player.half, player.center, pilot?.eye);
-    const input = new FlightInputs(),
+    const input = new FlightInputs(options.scheme),
       clock = new FixedClock();
-    const effects = flightEffects(scene, battle);
+    const effects = flightEffects(scene, battle, ships.length);
     const overlay = battle && battleHud(canvas, battle, ships, request, names);
     scene.onDisposeObservable.addOnce(() => overlay?.dispose());
-    // A single envelope drives both hot metal and the detached plume.
-    let engineLight = idleExhaust;
+    // Each occurrence owns one envelope shared by hot materials and its
+    // independent outlet plumes. A duplicate model can move at another speed.
+    const engineFrames: ExhaustFrame[] = [];
     smoke = impactResidue(scene);
     const sightPoint = new Vector3(),
       sightRotation = Quaternion.Identity();
@@ -367,6 +372,11 @@ export async function fly(
           emissionIndex = (emissionIndex + 1) % allEmitters.length;
           hud(performance.now(), true);
         },
+        setScheme(scheme) {
+          if (disposed || !ready || !paused) return;
+          gestures.reset();
+          input.setScheme(scheme);
+        },
         cycleCamera() {
           if (!enabled()) return;
           eyes.cycle();
@@ -389,7 +399,7 @@ export async function fly(
           detail.reset();
           physics.reset();
           for (const mount of mounts) mount.clearField?.();
-          engineLight = idleExhaust;
+          engineLight.fill(idleExhaust);
           eyes.reset();
           resetTime();
           target = -1;
@@ -515,43 +525,43 @@ export async function fly(
           if (!battle && next.disabled && !pose.disabled)
             options.onStatus("Hull disabled · R to reset");
           pose = next;
-          engineLight = spoolExhaust(
-            engineLight,
-            exhaustTarget(controls.throttle, controls.boost, controls.brake),
-            visualDt,
-          );
-          data.exhaustPower = engineLight.toFixed(4);
+          engineFrames.length = 0;
+          let litMoving = 0;
           for (let i = 0; i < mounts.length; i++) {
-            const sample = samples[i];
-            if (sample)
-              mounts[i]?.frame(
-                sample,
-                pose.position,
-                i === 0
-                  ? engineLight
-                  : battle
-                    ? Math.min(0.82, idleExhaust + sample.speed / 130)
-                    : idleExhaust,
-                visualDt,
-              );
+            const sample = samples[i], ship = ships[i], mount = mounts[i];
+            if (!sample || !ship || !mount) continue;
+            const moving = runningExhaust(sample.speed, ship.profile.speedLimit);
+            const target = !i
+              ? Math.max(moving, exhaustTarget(controls.throttle, controls.boost, controls.brake))
+              : moving;
+            const power = sample.disabled ? 0
+              : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
+            engineLight[i] = power;
+            mount.frame(sample, pose.position, power, visualDt);
+            const outlets = mount.exhausts;
+            if (!sample.disabled && outlets?.length) {
+              engineFrames.push({ outlets, pose: sample, centre: ship.center, power });
+              if (sample.speed > 0.035 && power > idleExhaust) litMoving++;
+            }
           }
+          data.exhaustPower = (engineLight[0] ?? idleExhaust).toFixed(4);
+          data.engineCraft = String(engineFrames.length);
+          data.litMovingCraft = String(litMoving);
+          data.driveMode = controls.brake ? (pose.speed > 0 ? "braking" : "stopped")
+            : controls.throttle > 0 ? (controls.boost ? "boost" : "thrust")
+              : pose.speed > 0 ? "cruise" : "stopped";
+          if (battle)
+            data.capitalOffsets = samples
+              .flatMap((s) => s.shield === undefined ? [] : [s.position.x.toFixed(3)])
+              .join(",");
           damage?.frame(samples, pose.position, visualDt);
           eyes.frame(pose, visualDt);
           detail.frame(samples, pose.position, camera);
           smoke?.frame(camera, pose.position, visualDt);
           visualDt = 0;
-          const outlets = player.exhausts;
-          data.exhausts = String(outlets?.length ?? 0);
+          data.exhausts = String(mounts[0]?.exhausts?.length ?? 0);
           data.residue = String(smoke?.active ?? 0);
-          effects.frame(
-            cues,
-            camera,
-            pose.position,
-            outlets?.length
-              ? { outlets, pose, centre: player.center, power: engineLight }
-              : undefined,
-            samples,
-          );
+          effects.frame(cues, camera, pose.position, engineFrames, samples);
           environment.visibility(camera.position, camera.maxZ, true, false);
           scene.render();
           overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);

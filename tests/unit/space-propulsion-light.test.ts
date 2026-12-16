@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   exhaustTarget,
   idleExhaust,
+  runningExhaust,
   spoolExhaust,
 } from "../../apps/client/games/space/propulsion-light";
 
@@ -34,4 +35,16 @@ it("uses the same light envelope at different frame rates and fades rather than 
     now = next;
   }
   expect(now - idleExhaust).toBeLessThan(0.11);
+});
+
+it("lights the actual moving hull progressively without tying it to the player's controls", () => {
+  expect(runningExhaust(0, 100)).toBe(idleExhaust);
+  const heavy = runningExhaust(6, 100);
+  const interceptor = runningExhaust(65, 300);
+  expect(heavy).toBeGreaterThan(idleExhaust + 0.16);
+  expect(interceptor).toBeGreaterThan(heavy);
+  const afterQuarter = spoolExhaust(idleExhaust, heavy, 0.25);
+  expect(afterQuarter).toBeGreaterThan(idleExhaust);
+  expect(afterQuarter).toBeLessThan(heavy);
+  expect(spoolExhaust(afterQuarter, idleExhaust, 1)).toBeCloseTo(idleExhaust, 2);
 });

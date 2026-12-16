@@ -15,6 +15,7 @@ import type { SpacePose, Vec3 } from "./physics";
 export interface FlightMount {
   readonly lod: FlightLod;
   readonly surfaces: GallerySurfaceIndex;
+  readonly exhausts?: Hull["exhausts"];
   readonly pilot: ReturnType<typeof mountPilot> | undefined;
   frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number): void;
   /** Stage a complete hidden drawing. Calling frame again resumes presentation. */
@@ -139,6 +140,7 @@ export function* mountHull(
       pilot,
       lod: ship.lod ?? "near",
       surfaces: index,
+      ...(ship.exhausts && { exhausts: ship.exhausts }),
       pulse(local) {
         (layer ??= shieldLayer(
           scene,
@@ -154,7 +156,7 @@ export function* mountHull(
       },
       /** @param pose - Interpolated state, never mutated here.
        * @param origin - Rebase before sending positions to the GPU.
-       * @param engineLight - Continuous presentation output; external hulls show idle.
+       * @param engineLight - Occurrence-local spool envelope used by both outlet meshes and plumes.
        * @param dt - Presented simulation seconds. */
       frame(pose: SpacePose, origin: Vec3, engineLight: number, dt: number) {
         layer?.frame(dt, pose.disabled);

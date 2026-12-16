@@ -55,6 +55,17 @@ describe("fleet admission", () => {
         }
       }
   });
+  it("launches two capital hulls per side and nineteen occurrences by default", () => {
+    expect(defaultRules.capitals).toBe(2);
+    for (const era of ["republic", "empire"] as const) {
+      const sides = eras[era];
+      const pilot = { model: "star-wars/" + (era === "republic" ? "arc-170" : "x-wing") };
+      const cast = roster({ ...defaultRules, era, side: sides[0] }, basic.seed, pilot);
+      expect(cast).toHaveLength(19);
+      for (const side of sides)
+        expect(cast.filter((p) => p.side === side && p.role === "capital")).toHaveLength(2);
+    }
+  });
   it("respects seed variation and keeps candidate-only entries out of the game", () => {
     const out = Array.from({ length: 12 }, (_, seed) =>
       JSON.stringify(admitSpaceRequest({ ...basic, seed }).contacts),

@@ -2,16 +2,19 @@ import type { SpaceRequest } from "../space-launch";
 import { assembleOnce } from "../worker-assembly";
 import type { Response } from "./fleet.worker";
 import { fly } from "./session";
+import type { FlightScheme } from "./scheme";
 export type SpaceAction = "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "fire";
 export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;
+  setScheme(scheme: FlightScheme): void;
   cycleCamera(): void;
   cycleEmitter(): void;
   press(action: SpaceAction, held: boolean): void;
   dispose(): void;
 }
 export interface SpaceOptions {
+  readonly scheme?: FlightScheme;
   readonly request: SpaceRequest;
   readonly signal: AbortSignal;
   onStatus(message: string): void;

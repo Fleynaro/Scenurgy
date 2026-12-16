@@ -41,14 +41,25 @@ const fragmentSource = `
  }
 `;
 
+export interface ExhaustFrame {
+  readonly outlets: readonly FlightExhaust[];
+  readonly pose: SpacePose;
+  readonly centre: readonly [number, number, number];
+  readonly power: number;
+}
+const maxOutlets = 20;
+
 /** @param scene - Local presentation context; no feedback into physics.
- * @returns One fixed-capacity stream. The three styles are authored cues,
- * not a per-model switch. Archive and simulation never retain particles. */
-export function flightEffects(scene: Scene, battle?: Battle) {
+ * @param battle - Story cast only, used for the existing presentation cues.
+ * @param hulls - Bounded scene body count; reserve one pooled stream across
+ * the hulls rather than a draw, light or timer per engine. */
+export function flightEffects(scene: Scene, battle?: Battle, hulls = 1) {
   // Each remote can retire exactly once. Reserve its entire brief fan of
   // hot fragments in the existing stream, never a new mesh per fragment.
   const splinters = 12;
-  const capacity = battle ? 64 * 9 + 60 + battleLimit * splinters : 24 * 9;
+  const capacity =
+    (battle ? 64 * 9 + battleLimit * splinters : 24 * 9) +
+    Math.min(battleLimit, hulls) * maxOutlets * 3;
   const mesh = new Mesh("flight.afterglow", scene);
   const material = new ShaderMaterial(
     "flight.glow",
@@ -81,6 +92,13 @@ export function flightEffects(scene: Scene, battle?: Battle) {
   data.colors = colors;
   data.uvs = uv;
   data.applyToMesh(mesh, true);
+  const draw = mesh.subMeshes[0];
+  if (!draw) throw Error("Missing pooled flight effect range");
+  // The initial global submesh delegates to its owner's bounds. Reducing
+  // its active indexCount makes it non-global, so Babylon's transparent
+  // sorter needs bounds on the submesh itself. Reuse the owner's bounds
+  // once; the additive stream has no per-frame culling or sort order.
+  draw.setBoundingInfo(mesh.getBoundingInfo());
   const u = new Vector3(),
     v = new Vector3(),
     p = new Vector3(),
@@ -120,15 +138,10 @@ export function flightEffects(scene: Scene, battle?: Battle) {
       cues: Signals,
       camera: TargetCamera,
       origin: Vec3,
-      engine?: {
-        outlets: readonly FlightExhaust[];
-        pose: SpacePose;
-        centre: readonly [number, number, number];
-        power: number;
-      },
+      engines: readonly ExhaustFrame[] = [],
       samples?: readonly SpacePose[],
     ) {
-      if (!cues.active.length && !engine?.outlets.length) {
+      if (!cues.active.length && !engines.length) {
         mesh.setEnabled(false);
         return;
       }
@@ -137,17 +150,20 @@ export function flightEffects(scene: Scene, battle?: Battle) {
       const matrix = camera.getWorldMatrix().m;
       Vector3.FromArrayToRef(matrix, 0, u);
       Vector3.FromArrayToRef(matrix, 4, v);
-      if (engine && !engine.pose.disabled) {
-        const { outlets, pose, centre, power } = engine;
+      for (const { outlets, pose, centre, power } of engines) {
+        if (pose.disabled || !outlets.length) continue;
+        const offsetX = pose.position.x - origin.x;
+        const offsetY = pose.position.y - origin.y;
+        const offsetZ = pose.position.z - origin.z;
         const { x, y, z, w } = pose.rotation;
         engineRotation.set(x, y, z, w);
-        for (let i = 0; i < Math.min(20, outlets.length); i++) {
+        for (let i = 0; i < Math.min(maxOutlets, outlets.length); i++) {
           const outlet = outlets[i];
           if (!outlet) continue;
           const [ox, oy, oz] = outlet.position;
           const radius = outlet.radius;
           p.set(ox - centre[0], oy - centre[1], oz - centre[2]);
-          p.rotateByQuaternionToRef(engineRotation, p);
+          p.rotateByQuaternionToRef(engineRotation, p).addInPlaceFromFloats(offsetX, offsetY, offsetZ);
           line.set(...outlet.direction).rotateByQuaternionToRef(engineRotation, line);
           p.addInPlaceFromFloats(
             line.x * radius * 0.52,
@@ -262,10 +278,13 @@ export function flightEffects(scene: Scene, battle?: Battle) {
           }
         }
       }
-      // Clear the unused tail; stale quads collapse instead of flashing again.
-      positions.fill(0, used * 12);
-      mesh.updateVerticesData("position", positions);
-      mesh.updateVerticesData("color", colors);
+      draw.indexCount = used * 6;
+      if (used > 0) {
+        // Fixed geometry/index buffers, with upload proportional to active
+        // apertures and effects instead of the entire 27-hull reserve.
+        mesh.getVertexBuffer("position")?.updateDirectly(positions.subarray(0, used * 12), 0);
+        mesh.getVertexBuffer("color")?.updateDirectly(colors.subarray(0, used * 16), 0);
+      }
     },
     dispose() {
       mesh.dispose();

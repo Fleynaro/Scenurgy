@@ -4,21 +4,36 @@ import type { SpaceAction, SpaceHandle } from "./host";
 import type { FlightCamera } from "./camera";
 import type { SpaceInput } from "./physics";
 
+import { defaultScheme, flightLayouts, type FlightScheme } from "./scheme";
+
 const mapping = new Map<string, SpaceAction>([
   ["KeyW", "forward"],
-  ["KeyS", "brake"],
   // Roll around local +Z; keep mouse pitch and yaw active during a bank.
   ["KeyA", "rollLeft"],
   ["KeyD", "rollRight"],
-  ["Space", "brake"],
-  ["ShiftLeft", "boost"],
-  ["ShiftRight", "boost"],
   ["KeyF", "fire"],
 ]);
 
 /** Never reuse a pedal release for a touch or captured pointer. In a
  * right-handed +Z-forward camera, screen left is the model's +X. */
 export class FlightInputs {
+  constructor(private scheme: FlightScheme = defaultScheme) {}
+
+  /** A scheme change drops held input; it cannot reinterpret a held brake. */
+  setScheme(next: FlightScheme) {
+    this.clear();
+    this.scheme = next;
+  }
+  get lookKey() {
+    return flightLayouts[this.scheme].look;
+  }
+  private action(code: string): SpaceAction | undefined {
+    const layout = flightLayouts[this.scheme];
+    for (const key of layout.boost) if (key === code) return "boost";
+    for (const key of layout.brake) if (key === code) return "brake";
+    return mapping.get(code);
+  }
+
   private readonly physical = new Set<string>();
   private readonly touch = new Set<SpaceAction>();
   private mouse = false;
@@ -52,7 +67,7 @@ export class FlightInputs {
   };
   /** @param code - Hardware key, independent of locale. @param held - Key edge. */
   key(code: string, held: boolean) {
-    const action = mapping.get(code);
+    const action = this.action(code);
     if (!action) return false;
     if (held) this.physical.add(code);
     else this.physical.delete(code);
@@ -78,7 +93,7 @@ export class FlightInputs {
   }
   private held(action: SpaceAction) {
     if (this.touch.has(action)) return true;
-    for (const key of this.physical) if (mapping.get(key) === action) return true;
+    for (const key of this.physical) if (this.action(key) === action) return true;
     return false;
   }
   /** @param dt - Admitted simulation seconds; omit to peek without consuming input.
@@ -161,14 +176,19 @@ export function bindFlight(
         doc.activeElement === doc.body ||
         doc.activeElement === null);
     if (down && (!active || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)) return;
-    if (e.code === "KeyZ") {
-      if (!e.repeat && looking !== down) freeLook(down);
+    if (down && e.repeat) {
+      if (e.code === "Space") e.preventDefault();
+      return;
+    }
+    if (e.code === input.lookKey) {
+      if (looking !== down) freeLook(down);
       if (active) e.preventDefault();
       return;
     }
     if (!input.key(e.code, down)) {
-      if (!down || e.repeat) return;
-      if (e.code === "KeyC") actions.cycleCamera();
+      if (!down) return;
+      if (e.code === "KeyC" || e.code === "KeyV") actions.cycleCamera();
+      else if (e.code === "KeyB") actions.cycleEmitter();
       else if (e.code === "KeyR") actions.reset();
       else return;
     }

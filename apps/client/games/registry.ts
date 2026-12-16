@@ -1,3 +1,5 @@
+import { defaultScheme, flightHints } from "./space/scheme";
+
 /**
  * Data-only catalogue. The vector editor must be able to link into the game
  * shell without pulling even a lazy edge to the vehicle or character packs.
@@ -35,17 +37,7 @@ export const spaceGame: GameDescriptor = {
   title: "Space flight",
   description: "Fly solo or lead a fighter into a two-fleet battle across five planetary orbits.",
   href: "/games.html?game=space",
-  controls: [
-    "W · Thrust",
-    "A D · Roll",
-    "S / Space · Brake to stop",
-    "Shift · Boost",
-    "Mouse / drag · Steer · hold Z for free look · Home to recenter",
-    "F / Click · Fire blaster",
-    "C · Change view",
-    "R · Restart flight",
-    "Esc · Release mouse and pause",
-  ],
+  controls: flightHints(defaultScheme),
 };
 
 export const cityGame: GameDescriptor = {

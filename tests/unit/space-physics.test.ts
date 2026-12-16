@@ -41,7 +41,9 @@ function run(...bodies: SpaceBody[]) {
 
 it("holds scalar cruise speed while turning and brakes negative throttle to rest", () => {
   const { flight, tick } = run(body("pilot"));
-  expect(tick(120, { throttle: 1 }).speed).toBeCloseTo(75, 5);
+  const spooled = tick(120, { throttle: 1 }).speed;
+  expect(spooled).toBeGreaterThan(69);
+  expect(spooled).toBeLessThan(75);
   const atLimit = tick(120, { throttle: 1 });
   expect(atLimit.speed).toBeCloseTo(90, 5);
   const faster = tick(120, { throttle: 1, boost: true });
@@ -51,7 +53,7 @@ it("holds scalar cruise speed while turning and brakes negative throttle to rest
   expect(turned.speed).toBeCloseTo(faster.speed, 7);
   expect(turned.velocity.x).toBeGreaterThan(170);
   expect(turned.position.x - faster.position.x).toBeGreaterThan(65);
-  const away = tick(120, { throttle: 1 });
+  const away = tick(120);
   expect(away.speed).toBeCloseTo(faster.speed, 5);
   expect(away.velocity.x).toBeGreaterThan(60);
   expect(tick(400, { brake: true }).speed).toBeLessThan(0.01);

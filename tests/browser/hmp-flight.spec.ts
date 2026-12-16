@@ -30,7 +30,7 @@ test("HMP travels from a live Models drawing into Space flight without a pilot",
   await expect(flight).toHaveAttribute("data-exhausts","16");
   await flight.focus();
   for(const bank of ["chin","cheeks","outer","all"]) {
-    await space.keyboard.press("KeyV");
+    await space.keyboard.press("KeyB");
     await expect(flight).toHaveAttribute("data-emitter",bank,{timeout:7500});
   }
   await space.keyboard.down("KeyW");

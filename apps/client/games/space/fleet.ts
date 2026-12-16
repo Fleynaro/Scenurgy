@@ -1,3 +1,4 @@
+import { buildContactShell, type ContactShell } from "./contact-shell";
 import { buildFlight, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { bindMechanisms } from "../../gallery/interactions/partition";
@@ -12,13 +13,14 @@ import { buildPilot, type Pilot } from "./pilot-asset";
 export interface Appearance {
   readonly meshes: readonly GalleryMesh[];
   readonly engines: FlightAsset["engines"];
+  readonly exhausts?: FlightAsset["exhausts"];
 }
 
 export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "hits"> &
   Appearance & {
+    readonly contactShell?: ContactShell;
     readonly lod?: FlightLod;
     readonly groups?: FlightAsset["groups"];
-    readonly exhausts?: FlightAsset["exhausts"];
   };
 export interface Fleet {
   readonly ships: readonly Hull[];
@@ -48,11 +50,11 @@ function drawing({ selection, quality, lod }: DetailRequest) {
 
 /** @param asset - Provider build, including engine circuits for this tessellation.
  * @returns Only the drawable streams, not the semantic and editing trees. */
-function appearance({ model, engines }: FlightAsset): Appearance {
+function appearance({ model, engines, exhausts }: FlightAsset): Appearance {
   const { meshes } = engines.length
     ? bindMechanisms({ meshes: model.meshes, emissionControls: engines })
     : model;
-  return { meshes, engines };
+  return { meshes, engines, exhausts };
 }
 
 /** @param request - One new band for one occurrence. @returns No new rigid proxy. */
@@ -83,17 +85,20 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     }
     const asset = await drawing({ selection, quality, lod });
     const { profile, center, half, hits, pilot } = asset;
+    // The player renders Near but all large-body contact stock is authored Far.
+    const large = request.contacts.length > 0 && Math.max(...half) >= 64;
+    const survey = large && i === 0 ? await drawing({ selection, quality, lod: "far" }) : asset;
     // Keep the same compact collision survey as before, regardless of
     // visual LOD. Only the player's frame has a mounted character.
     const hull: Hull = {
       profile,
+      ...(large && { contactShell: buildContactShell(survey.model.meshes, center, half) }),
       center,
       half,
       hits,
       lod,
       ...appearance(asset),
       ...((i === 0 || request.battle) && { groups: asset.groups }),
-      ...(i === 0 && { exhausts: asset.exhausts }),
       ...(i === 0 && pilot && { pilot }),
     };
     ships.push(hull);

@@ -2,7 +2,8 @@ import { battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { driveTick, followAttitude, followVelocity } from "./flight-motion";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
 import { maxShips, type FlightTuning, type SpaceBody, type Vec3, type Quat } from "./formation";
 
@@ -80,7 +81,10 @@ class Ship extends Hull {
   readonly previousVelocity = this.velocity.clone();
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
   private readonly axis = Vector3.Zero();
-  private driveSpeed = 0;
+  private readonly drive = { speed: 0, spool: 0 };
+  private readonly stageVelocity = Vector3.Zero();
+  private readonly stageDelta = Vector3.Zero();
+  private readonly stageRotation = Quaternion.Identity();
   private guided = false;
   private piloted = false;
   integrity = 1;
@@ -91,7 +95,19 @@ class Ship extends Hull {
    * @param tick - Current fixed step. Rejoin the animation after a contact. */
   stage(lanes: StageLanes, i: number, tick: number) {
     this.spin.setAll(0);
-    lanes.pose(i, tick, this.velocity, this.rotation, this.position);
+    lanes.pose(i, tick, this.stageVelocity, this.stageRotation, this.position);
+    // Fast and heavy craft share mechanics, but use different follow rates.
+    // Authored profile caps remain applicable outside the normal choreography.
+    const { thrust, turnRate } = this.tuning;
+    const response = this.capital ? 3.6 : 7;
+    followVelocity(
+      this.velocity, this.stageVelocity, this.stageDelta, thrust * (this.capital ? 0.38 : 0.86),
+      response, stepSeconds,
+    );
+    followAttitude(
+      this.rotation, this.stageRotation, turnRate * (this.capital ? 0.19 : 0.72),
+      response, stepSeconds,
+    );
     this.steering.stage(this.rotation);
     this.orient();
   }
@@ -137,26 +153,12 @@ class Ship extends Hull {
     // A short response time keeps small relative mouse corrections precise
     // without bypassing the builder-authored angular speed limit.
     Vector3.LerpToRef(this.helm, demand, 1 - Math.exp(-16 * stepSeconds), this.helm);
-    const { speedLimit, thrust } = this.tuning;
-    // Keep only *forward* momentum after a contact. Taking length instead
-    // would turn a sideways impact or a rebound into free forward thrust.
-    const speed = uninterrupted
-      ? this.driveSpeed
-      : Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
-    if (input.brake || input.throttle < 0) {
-      const slower = speed * Math.exp(-7 * stepSeconds);
-      this.driveSpeed = slower < 0.05 ? 0 : slower;
-    } else {
-      // Fixed-tick power, not once per angular slice. Releasing boost may
-      // coast above cruise speed, but cannot accelerate beyond that speed.
-      const power = input.boost ? 2 : 1;
-      const limit = Math.max(speed, speedLimit * power);
-      this.driveSpeed = Math.min(
-        limit,
-        speed + thrust * power * signed(input.throttle) * stepSeconds,
-      );
-    }
-    this.steering.drive(this.helm, stepSeconds, this.driveSpeed, this.velocity);
+    // Keep only forward speed after physical separation; a stopped, rolled
+    // or pitched ship cannot get a reverse impulse from a throttle command.
+    if (!uninterrupted)
+      this.drive.speed = Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
+    driveTick(this.drive, input.throttle, input.boost, input.brake, this.tuning, stepSeconds);
+    this.steering.drive(this.helm, stepSeconds, this.drive.speed, this.velocity);
   }
 
   /** Allow separation for the remainder of this swept tick. Preserve the
@@ -189,7 +191,7 @@ class Ship extends Hull {
       // A display sample may lie between ticks. Interpolating world
       // components would bend its travel away from the interpolated nose.
       const from = this.previousVelocity.length();
-      const speed = from + (this.driveSpeed - from) * t;
+      const speed = from + (this.drive.speed - from) * t;
       const { x, y, z, w } = frame.steering;
       v.set(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)).scaleInPlace(speed);
     }
@@ -283,6 +285,7 @@ export class SpaceFlight {
         ...ship.sample(1),
         profile: ship.tuning,
         half: plain(ship.half),
+        ...(body.contactShell && { contactShell: body.contactShell }),
         hits: ship.cells.map((c) => ({ center: plain(c.local), half: plain(c.half) })),
       };
     });

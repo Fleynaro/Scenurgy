@@ -95,6 +95,32 @@ export function airfoil(m: Kit, quality: Quality) {
         section(sign, (tau * (j + 1)) / count),
       );
   }
+  // Two low-set optical apertures sit at the *existing* aft fairing,
+  // not on the moving split wings or in the space between the ship and its
+  // stand. Draw in recessed-looking rings, all inside the wing silhouette.
+  for (const sign of [-1, 1]) {
+    const u = sign * 0.37;
+    const h = (1 - 0.57 * u * u) * p.height * 0.178 * p.camber;
+    const r = Math.min(0.24 * p.depth, 0.6 * h);
+    const aft = tail(u) - 0.024;
+    const c: Vec3 = [half * u, y, aft];
+    const sides = m.lod === 2 ? 8 : m.lod === 1 ? 12 : 20;
+    const port = sign < 0 ? "port" : "starboard";
+    const rim = (t: number, d: number, z: number): Vec3 => [
+      c[0] + r * d * Math.cos(t), c[1] + r * 0.78 * d * Math.sin(t), z,
+    ];
+    m.partId("body.drive." + port + ".rim", "collar");
+    for (let j = 0; j < sides; j++) {
+      const a = tau * j / sides, b = tau * (j + 1) / sides;
+      m.face("dark", [0, 0, -1], rim(a, 0.8, aft), rim(b, 0.8, aft),
+        rim(b, 1.18, aft + 0.017), rim(a, 1.18, aft + 0.017));
+    }
+    m.partId("body.drive." + port + ".light", "eye");
+    for (let j = 0; j < sides; j++) {
+      const a = tau * j / sides, b = tau * (j + 1) / sides;
+      m.face("light", [0, 0, -1], c, rim(a, 0.8, aft), rim(b, 0.8, aft));
+    }
+  }
   // Static contact follows the changing chord and centre thickness.
   for (let i = 0; i < 6; i++) {
     const t = (i - 2.5) / 3,

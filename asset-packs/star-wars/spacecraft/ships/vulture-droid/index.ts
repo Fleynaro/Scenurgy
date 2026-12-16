@@ -1,4 +1,4 @@
-import type { GalleryBuilder, GalleryGeometryQuality as Quality } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryEmissionControl, GalleryGeometryQuality as Quality } from "@scenurgy/asset-sdk";
 import { withStance } from "./stance";
 import { neck } from "./hardware";
 import type { Vec3 } from "@scenurgy/contracts";
@@ -60,7 +60,14 @@ async function inspect(
   quality: Quality = "standard",
 ) {
   const p = decodeVultureDroid({ ...patch, lod });
-  return withStance(await placeVultureDroid("vulture", [0, 0, 0], 0, lod, p, quality), p);
+  const model = withStance(await placeVultureDroid("vulture", [0, 0, 0], 0, lod, p, quality), p);
+  const power: GalleryEmissionControl = {
+    kind: "emission", id: "power", path: ["engines"], label: "Engine power",
+    durationTicks: 32, initial: 0.16, coldReflectance: 0.042,
+    parts: ["vulture.body.drive.port.light", "vulture.body.drive.starboard.light"],
+    ratings: [{ material: droid.key("finish.light"), emission: 3.25, rgb: p.lightTint }],
+  };
+  return { ...model, emissionControls: [...(model.emissionControls ?? []), power] };
 }
 
 const gallery = card<VultureDroidControls>(

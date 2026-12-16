@@ -18,6 +18,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("eco");
   await page.getByLabel("Materials").selectOption("standard");
+  await page.getByLabel("Control scheme").selectOption("legacy");
   const start = page.getByRole("button", { name: "Start flight" });
   await expect(start).toBeEnabled();
   await start.click();
@@ -29,7 +30,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await expect(canvas).toHaveAttribute("data-bodies", "2");
   await expect(canvas).toHaveAttribute("data-exhausts", "4");
   await expect(canvas).toHaveAttribute("data-display-lods", "near,near");
-  await expect(page.locator(".space-emitter")).toHaveText("All emitters · V");
+  await expect(page.locator(".space-emitter")).toHaveText("All emitters · B");
   await expect(page.locator(".space-sight")).toBeVisible();
   const startPosition = await canvas.getAttribute("data-position");
   expect(startPosition).toBeTruthy();
@@ -109,7 +110,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.keyboard.press("KeyR");
   await expect(canvas).toHaveAttribute("data-launches", "0");
   await expect(canvas).toHaveAttribute("data-emitter", "all");
-  await page.keyboard.press("KeyV");
+  await page.keyboard.press("KeyB");
   await expect(canvas).toHaveAttribute("data-emitter", "upper");
   await page.keyboard.down("KeyF");
   try {

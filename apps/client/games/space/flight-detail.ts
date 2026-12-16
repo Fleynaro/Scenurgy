@@ -53,6 +53,7 @@ async function prepare(request: DetailRequest, signal: AbortSignal): Promise<App
  * @param fleet - Immutable authority for pivots, physical bounds and contacts.
  * @param mounts - Mutable presentation slots shared with the session's draw loop.
  * @param signal - Abort on leaving flight. @param build - Asynchronous drawing provider.
+ * @param power - Current occurrence spool for atomic LOD handoffs, if mounted.
  * @returns A one-job LOD scheduler. No camera-driven changes to game state. */
 export function flightDetails(
   scene: Scene,
@@ -62,6 +63,7 @@ export function flightDetails(
   mounts: FlightMount[],
   signal: AbortSignal,
   build = prepare,
+  power: (index: number) => number = () => 0,
 ): FlightDetails {
   const slots: Slot[] = fleet.ships.map((ship, index) => {
     const shown = ship.lod ?? (index === 0 ? "near" : "far");
@@ -96,7 +98,7 @@ export function flightDetails(
     let pending: FlightMount | undefined;
     try {
       const visual: Appearance = scar
-        ? { meshes: scar, engines: [] }
+        ? { meshes: scar, engines: [], exhausts: [] }
         : await build({ selection, lod, quality: request.quality }, job.signal);
       job.signal.throwIfAborted();
       if (!visual.meshes.length) return false;
@@ -109,7 +111,7 @@ export function flightDetails(
       const pose = samples[index],
         old = mounts[index];
       if (job.signal.aborted || !origin || !pose || pose.disabled || !old) return false;
-      pending.frame(pose, origin, 0, 0);
+      pending.frame(pose, origin, power(index), 0);
       if (scar && !slot.intact) {
         old.hide();
         slot.intact = { mount: old, lod: slot.shown };

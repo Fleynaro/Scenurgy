@@ -75,8 +75,9 @@ export function castBattle(request: SpaceRequest, hulls: readonly Hull[]): Battl
  * @param battle - Optional scripted mode. @returns Identical poses for the
  * LOD survey and first game frame, without loosening the legacy body limit. */
 export function deployment(ships: readonly Hull[], seed: number, battle?: Battle) {
-  const frames = ships.map(({ profile, center, half, hits }, i) => ({
+  const frames = ships.map(({ profile, center, half, hits, contactShell }, i) => ({
     id: occurrence(i),
+    ...(contactShell && { contactShell }),
     profile,
     center,
     half,

@@ -14,7 +14,7 @@ const step = 1 / 120;
 /** @param turnRate - Radians/second from a simulated fast or slow hull.
  * @returns The same fixed-tick input-to-flight boundary as the viewport. */
 function flight(turnRate = profile.turnRate) {
-  const input = new FlightInputs();
+  const input = new FlightInputs("legacy");
   const world = new SpaceFlight([
     {
       id: "player",
@@ -122,7 +122,10 @@ describe("flight controls through the fixed clock", () => {
     expect(tick(60).velocity.z).toBe(0);
     input.key("KeyS", false);
     input.key("KeyW", true);
-    expect(tick(60).velocity.z).toBeCloseTo(80, 5);
+    // Half a second at requested boost includes a finite spool ramp.
+    const accelerating = tick(60).velocity.z;
+    expect(accelerating).toBeGreaterThan(67);
+    expect(accelerating).toBeLessThan(80);
     input.key("KeyS", true);
     expect(input.sample()).toMatchObject({ boost: false, throttle: 0, brake: true });
     const atRest = tick(240);

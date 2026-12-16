@@ -98,7 +98,8 @@ it("carries one posed pilot through origin correction, cockpit changes and dispo
       const target = Vector3.TransformCoordinates(Vector3.FromArray(place.eye), model);
       const actual = Vector3.TransformCoordinates(Vector3.FromArray(pilot.eye), pilotMatrix);
       expect(Vector3.Distance(actual, target)).toBeLessThan(0.0001);
-      expect(mesh.subMeshes[0]?.indexCount).toBe(active ? pilot.bodyIndices : pilot.indices.length);
+      expect(mesh.isEnabled()).toBe(!active);
+      expect(mesh.subMeshes[0]?.indexCount).toBe(pilot.indices.length);
       expect(mesh.getIndices()).toBe(retained);
     }
     const finish = mesh.material;

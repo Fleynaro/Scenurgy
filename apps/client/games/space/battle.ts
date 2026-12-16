@@ -130,19 +130,26 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
       // sizes of a corvette and a command ship. Offset the second row vertically.
       const span = Math.max(420, r * 2.8);
       const depth = (span + 490) * scale * (1 + row * 0.53);
-      const travel = Math.min(depth * 0.062, 120);
+      const travel = Math.min(depth * 0.118, 160);
+      const drift = Math.max(3.7, Math.min(11.5, tempo * 2));
+      // Enter almost broadside and make a long, shallow arc. The salt
+      // changes its position and curvature, not the consistency of the pose.
+      const opening = (side > 0 ? Math.PI : 0) + Math.sin(phase) * 0.5;
       return (t) => {
-        const a = phase + (t * tempo) / travel;
+        const a = opening + (t * drift) / travel;
+        const sin = Math.sin(a), cos = Math.cos(a);
+        // Facing is tangent to the drawn path; the heavy hull never appears
+        // to slide backwards while continuing to face the same direction.
+        const z = -0.56 * sin;
+        const y = -0.14 * sin;
         return {
           position: new Vector3(
-            side * depth * (row ? 0.62 : 0.395) + Math.sin(a) * travel,
-            depth * (row ? -0.245 : 0.092) + Math.cos(a) * travel * 0.24,
-            depth + Math.cos(a) * travel * 0.55,
+            side * depth * (row ? 0.62 : 0.395) + sin * travel,
+            depth * (row ? -0.245 : 0.092) + cos * travel * 0.14,
+            depth + cos * travel * 0.56,
           ),
           rotation: Quaternion.RotationYawPitchRoll(
-            -side * (1.03 + 0.15 * Math.sin(a)),
-            0.065 * Math.cos(a),
-            side * 0.12,
+            Math.atan2(cos, z), Math.atan2(-y, Math.hypot(cos, z)), side * 0.052,
           ),
         };
       };
@@ -163,8 +170,11 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
     const bias = (((lane * 7) % 19) - 9) * 4.3;
     return (t) => {
       const a = phase + t * cycle;
-      const sin = Math.sin(a),
-        cos = Math.cos(a);
+      const sin = Math.sin(a), cos = Math.cos(a);
+      // Derivative of the drawn orbit in the same units as each horizontal
+      // and vertical axis. No estimated world up, and no one-frame flip.
+      const dx = side * width * cos, dz = -width * leeway * sin;
+      const dy = 2 * rise * scale * Math.cos(a * 2 + phase);
       return {
         position: new Vector3(
           lateral + side * width * sin,
@@ -172,8 +182,7 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
           depth + width * leeway * cos,
         ),
         rotation: Quaternion.RotationYawPitchRoll(
-          Math.atan2(side * cos, -leeway * sin),
-          -0.26 * agility * Math.cos(2 * a + phase),
+          Math.atan2(dx, dz), Math.atan2(-dy, Math.hypot(dx, dz)),
           side * agility * (0.34 + 0.36 * sin),
         ),
       };

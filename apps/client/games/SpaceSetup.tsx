@@ -19,6 +19,8 @@ import { BattleSetup, OrbitSetup } from "./BattleSetup";
 import { defaultRules, pilotRoster, type BattleOptions } from "./space/battle-roster";
 import { resolutionModes, type ResolutionMode } from "./drive/graphics";
 import { SpaceSession } from "./SpaceSession";
+import { FlightSchemeSelector } from "./FlightSchemeSelector";
+import { flightHints, loadFlightScheme, saveFlightScheme, type FlightScheme } from "./space/scheme";
 
 const key = (id: string) => "star-wars/" + id;
 
@@ -31,6 +33,11 @@ export function entry(game: GameDescriptor) {
 }
 
 function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typeof readSpace> }) {
+  const [scheme, setScheme] = useState(loadFlightScheme);
+  function changeScheme(next: FlightScheme) {
+    setScheme(next);
+    saveFlightScheme(next);
+  }
   const [model, choose] = useState(
     staged?.pilot.model ??
       key(flightProfiles.find((p) => p.cockpit)?.id ?? flightProfiles[0]?.id ?? ""),
@@ -93,6 +100,8 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
       <SpaceSession
         game={game}
         request={run}
+        scheme={scheme}
+        changeScheme={changeScheme}
         back={() => {
           launch(undefined);
           requestAnimationFrame(() => start.current?.focus());
@@ -298,6 +307,7 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
               </label>
             </>
           )}
+          <FlightSchemeSelector value={scheme} change={changeScheme} />
           <OrbitSetup value={planet} change={setPlanet} />
           <div className="battle-fields">
             <label>
@@ -372,7 +382,7 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
         </section>
       </form>
       <ul className="game-keys" aria-label="Controls">
-        {game.controls.map((hint) => (
+        {flightHints(scheme).map((hint) => (
           <li key={hint}>{hint}</li>
         ))}
       </ul>
