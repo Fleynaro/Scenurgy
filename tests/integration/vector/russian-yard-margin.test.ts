@@ -380,3 +380,68 @@ it("plants tilted garden beds on their physical ramp triangles", async () => {
     expect(normal).toBeLessThan(1e-6);
   }
 }, 24000);
+
+// Swale plants are baked into the per-garden flora draw, not a second
+// walkable surface and not the camera's dynamic foreground blade field.
+it("roots radial blades along the swale without planting the gate or kerb", async () => {
+  const session = openVectorGeneration(eastSlope(0));
+  const page = { x: 2, z: 1 };
+  for (const lod of [1, 0, 2] as const) {
+    const result = await session.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    const stamp = { page, lod, epoch: 1, revision: 1 };
+    const bytes = packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp));
+    expect(bytes).toBeLessThan(LIMITS.pageBytes);
+    const layers = result.instances.filter(s => s.providerId === "generation:garden-grass");
+    if (lod === 2) {
+      expect(layers).toHaveLength(0);
+      continue;
+    }
+    const stock = new Set<Uint8Array>();
+    let tufts = 0, anchored = 0, err = 0;
+    for (const layer of layers) {
+      const key = layer.id.slice(0, -":sward".length);
+      const surface = result.instances.find(i => i.id === key + ":paving");
+      if (!surface || !surface.params) throw Error("Missing garden");
+      const grid = new SurfaceGrid(pageBounds(page));
+      for (const tile of surface.meshes) if (tile.part.startsWith("swale")) Array.from(grid.add(surface, tile));
+      const end = Number(surface.params.depth) / 2;
+      const start = end - Number(surface.params.apron) + 1.9;
+      const drive = Number(surface.params.drive);
+      const m = layer.meshes[0];
+      if (!m?.surfaceMap || layer.meshes.length !== 1) throw Error("Garden foliage draw count");
+      stock.add(m.surfaceMap.rgba);
+      const p = m.positions;
+      // Each radial spray has three shared feet and three distinct tips.
+      // Verify the actual packet stream, including its physical contact.
+      for (let j = 0; j < p.length; j += 3) {
+        if (Number(p[j + 2]) < start) continue;
+        const area = (Number(p[j+6])-Number(p[j])) * (Number(p[j+14])-Number(p[j+2])) -
+          (Number(p[j+12])-Number(p[j])) * (Number(p[j+8])-Number(p[j+2]));
+        if (!(area > 0.0001)) throw Error("Flat swale sheet");
+        for (let k=j; k<j+18; k+=3) {
+          const x = Number(p[k]), z = Number(p[k+2]);
+          if (!(z>start && z<end-0.28 && Math.abs(x-drive)>(drive ? 1.63 : 0.83)))
+            throw Error("Blocked walk or drive " + key);
+          if (Number(m.surfaceMap.uv[k / 3 * 2 + 1]) > 0.22) throw Error("Projected a blade card");
+          if ((k-j)%6 === 0) {
+            const q = offset(layer.at, layer.yaw, x, z);
+            const hit = grid.sample(q.x,q.z);
+            if (hit) {
+              err = Math.max(err, Math.abs(hit.y - (layer.at.y+Number(p[k+1])) - 0.004));
+              anchored++;
+            }
+            if (Number(p[k+4])-Number(p[k+1])<0.02) throw Error("Collapsed sedge");
+          }
+        }
+        tufts++;
+        j += 15;
+      }
+    }
+    console.log("SwaleSpray", JSON.stringify({lod, bytes, tufts, anchored, err}));
+    expect(err).toBeLessThan(1e-5);
+    expect(tufts).toBeGreaterThan(20);
+    expect(anchored).toBeGreaterThan(40);
+    expect(stock.size).toBe(1);
+  }
+}, 23000);

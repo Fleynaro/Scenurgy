@@ -79,6 +79,11 @@ export function gardenGrass(
   const pad = (x: number, z: number) =>
     lot.bench ? level(lot.bench, x, z + apron / 2) - paving.at.y : rise;
   const layer = lod === 0 ? 1 : 0.29;
+  // The grassy drainage strip is visible from the low walking camera.
+  // Keep its generated occurrence and the original probability stream;
+  // replace the edge-on cutout only in bare, modern RU garden margins.
+  const sedges = lot.context.region === "russia" && !lot.context.winter && !snow &&
+    (lot.context.era === undefined || lot.context.era === "modern");
   // A clipped, stratified set of clusters, not a mesh per blade or texel.
   // The three clipped strips on each side and back garden all share one
   // local vertex domain, bounded below the 16-bit index ceiling.
@@ -201,6 +206,28 @@ export function gardenGrass(
         ? Math.min(0.25, (z1 - z0) * 0.16 + 0.12)
         : Math.min(0.146, (wild ? 0.101 : 0.07) + h * 0.174);
       const start = xyz.length / 3;
+      if (sedges && wild) {
+        // A triangular collar shares three root vertices between three
+        // differently leaning leaves. Each narrow edge opens outwards, so
+        // even a head-on view sees separate tips rather than a paper sheet.
+        // The existing opaque hedge band supplies its procedural grain.
+        // Keep the tips within 12 cm of this already inset planting centre.
+        const radius = (bank ? 0.013 : 0.008) + 0.006 * length;
+        for (let k = 0; k < 3; k++) {
+          const angle = a + k * (2 * Math.PI / 3);
+          const b = x + radius * Math.cos(angle), d = z + radius * Math.sin(angle);
+          const bend = angle + 0.93 + (colour - 0.5) * 0.53;
+          const stride = Math.min(0.113, h * (0.16 + 0.12 * k));
+          const tip = pad(x, z) + h * (k === 0 ? 1 : k === 1 ? 0.79 : 0.65) * (bank ? 1 : 0.81);
+          const ex = Math.cos(bend), ez = Math.sin(bend);
+          vertex(b, pad(b, d) - 0.004, d, ex * 0.32, ez * 0.32, tint, 0.72);
+          vertex(x + ex * stride, tip, z + ez * stride, ex * 0.65, ez * 0.65, tint, 1.31 + 0.19 * colour);
+          const foot = start + 2 * k, next = start + 2 * ((k + 1) % 3);
+          indices.push(foot, foot + 1, next, next, foot + 1, foot);
+        }
+        clusters++;
+        continue;
+      }
       const tile = colour < 0.43 ? 0 : 0.25;
       for (const side of [-1, 1]) {
         const b = x + side * dx * span,

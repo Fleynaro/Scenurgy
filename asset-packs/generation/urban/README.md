@@ -401,3 +401,9 @@ over low turf lips (up to 25 cm). The finish fades back to stone by 38 cm;
 steeper cuts and internal retaining returns keep their own mineral colour
 and side UVs. Shading does not change winding, support or the collision grid.
 Street ownership, non-Russian plots and placement are unchanged.
+
+On bare modern Russian garden margins the drainage strip between the inner
+walk and kerb has three splayed leaves per tuft. The same signed planting
+centres, seasonal controls and single garden atlas remain in force. These
+permanent stems belong to the flora draw, not the paving collider. They
+supplement, rather than replace, the camera's short-range blade batches.
