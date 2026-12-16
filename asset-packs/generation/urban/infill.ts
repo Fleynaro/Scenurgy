@@ -52,7 +52,9 @@ import { gardenGrass } from "./sward";
 import { panelSward } from "./panel-sward";
 import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
 import { bed, sodBanks } from "./terrace";
+import { retainedFoundation, type ContactStock } from "./retained-foundation";
 import { civicFrontage, isLandmark } from "./civic";
+import { civicSquare, civicStockFits } from "./civic-square";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
@@ -148,7 +150,7 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey): Slot[] {
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
   let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
@@ -280,6 +282,15 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey): Slot[] {
       options[0] = service.option;
       slots.push(service.drive);
     }
+  }
+  // A public court comes after dedicated venues and real access leases.
+  // Only ordinary housing or an existing historic civic frontage may
+  // furnish the hall; leave shops, theatres and construction stock alone.
+  const civicHost = primary === "apartment" ||
+    (primary === "commercial" && purpose === "lobby" && local?.providerId === "russia.historic");
+  if (!skipCivic && step && survey && civicHost && !park && !landmark && !slots.length) {
+    const civic = civicSquare(input, lot, step, survey);
+    if (civic) return civic;
   }
   // Pull a private facade back by reserving a symmetric 1.7 m garden
   // margin on both sides. Native and horizon projections keep one pivot.
@@ -544,7 +555,24 @@ export async function infill(
     const garden =
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
     const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
-    const slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, { plan, surface, lots })) : [];
+    const survey = { plan, surface, lots };
+    let slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, survey)) : [];
+    let civicStock: Map<string, Asset> | undefined;
+    if (local && slots[0]?.id === lot.id + ":civic-square:hall") {
+      const resolved = new Map<string, Asset>();
+      // A lost door or rejected slab cannot turn the host plot into an
+      // orphan paved island. Reuse these exact bodies in normal projection.
+      // The planner guarantees all three anchors have the same owner.
+      for (const slot of slots.slice(0, 3)) {
+        const offer = slot.options[0];
+        if (!offer) break;
+        const verified = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
+        if (verified.issue || !civicStockFits(slot, verified.asset)) break;
+        resolved.set(slot.id, verified.asset);
+      }
+      if (resolved.size === 3) civicStock = resolved;
+      else slots = divide(lot, input, survey, true);
+    }
     if (roadOwner || local) for (const slot of slots) {
       if (!slot.gate) continue;
       const { road, cut } = slot.gate;
@@ -574,6 +602,11 @@ export async function infill(
     let panel: { instance: Instance; request: ResolveRequest } | undefined;
     let panelPaving: Instance | undefined;
     let dwelling: Asset | undefined;
+    // A natural rear garden still uses the exact provider footprints of its
+    // retained house and furniture, even when only their apron is cropped in.
+    const gradeContacts = lot.bench && lot.context.region === "russia" && !lot.terraceCourt
+      ? new Map<string, ContactStock & { reference: () => Promise<ContactStock | undefined> }>() : undefined;
+    let rearGarden: { index: number; item: Instance } | undefined;
     // A rear strip can be in the crop when the dwelling, gate and front
     // piers are out of it. Resolve those dependencies but publish only
     // their normal native demands, never enlarge the visible house.
@@ -598,7 +631,9 @@ export async function infill(
       // A path mouth alone may touch the next page. Resolve the house
       // to certify its threshold but do not publish its invisible meshes.
       const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
+      const rearSupport = gradeContacts && (id === lot.id || id === lot.id + ":dining" || id === lot.id + ":orchard");
       if (input.crop && outsideCrop && !boundarySupport &&
+        !(rearSupport && touches(input.crop, lot.bounds)) &&
         !(lot.gateRise && id === lot.id && gateVisible(lot, input.crop))) continue;
       input.signal?.throwIfAborted();
       const context = input.contextAt(at);
@@ -606,7 +641,8 @@ export async function infill(
         const kind = option.classId;
         const porch = kind === "house" || kind === "tavern";
         const request = stockRequest(input, lot, slot, option, context);
-        const result = await input.resolve(
+        const certified = civicStock?.get(id);
+        const result = certified ? { asset: certified, issue: undefined } : await input.resolve(
           kind === "public-paving" && (id === lot.id + ":footing" ||
             (id === lot.id + ":paving" && request.params?.layout === "slab-court"))
             ? fittedGround(request, dwelling) : request,
@@ -696,7 +732,25 @@ export async function infill(
           context,
           ...(contact ? { contact } : {}),
         };
+        const installedAt = !outsideCrop && target === instances ? instances.length : undefined;
         if (!outsideCrop) target.push(instance);
+        if (rearSupport && gradeContacts) {
+          const contactStock = { asset: result.asset, item: instance,
+            ...(installedAt !== undefined && { index: installedAt }) };
+          gradeContacts.set(id, { ...contactStock, reference: async () => {
+            if (input.lod === 1) return contactStock;
+            // Roof trim and table silhouettes can shrink when a supplier
+            // changes detail. Bearing always reads one measured geometry,
+            // not the current observer's triangle envelope.
+            const measured = await input.resolve({ ...request, lod: 1 });
+            if (measured.issue || measured.asset.providerId !== providerId) return;
+            const stock = measured.asset, a = stock.anchor ?? { x: 0, y: 0, z: 0 };
+            const fixedYaw = lot.yaw + (slot.turn ?? 0) - (stock.frontYaw ?? 0);
+            const ref = offset(base, fixedYaw, -a.x, -a.z);
+            return { asset: stock, item: { ...instance,
+              at: { ...ref, y: y + local.y - a.y }, yaw: fixedYaw } };
+          } });
+        }
         if (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka") {
           const signs = quarterEntryPlates(instance, request, input.lod);
           if (signs) target.push(signs);
@@ -723,7 +777,10 @@ export async function infill(
           const lamp = await periodAt(input, instance);
           if (lamp) target.push(lamp);
         }
-        if (kind === "public-paving" && providerId === "base.public-paving") {
+        if (gradeContacts && installedAt !== undefined && kind === "public-paving" &&
+          providerId === "base.public-paving" && layout === "garden-home" && id === lot.id + ":paving") {
+          rearGarden = { index: installedAt, item: instance };
+        } else if (kind === "public-paving" && providerId === "base.public-paving") {
           const turf = panelBorders(lot, instance, slots, input) ??
             (station && input.lod !== 2 && !lot.bench
               ? courtPlanting(lot, instance, input.map.seed, input.lod, undefined, fuelBeds(lot, slot, slots, input, surface))
@@ -738,6 +795,25 @@ export async function infill(
         }
         break;
       }
+    }
+    if (rearGarden && gradeContacts && lot.bench) {
+      const orchard = gradeContacts.get(lot.id + ":orchard");
+      const house = gradeContacts.get(lot.id), table = gradeContacts.get(lot.id + ":dining");
+      let restored = retainedFoundation(surface, lot.bench, rearGarden.item, house, table, orchard);
+      if (restored && table && input.lod !== 1) {
+        const referenceTable = await table.reference();
+        restored = !referenceTable ? undefined
+          : retainedFoundation(surface, lot.bench, rearGarden.item, house, referenceTable, orchard);
+      }
+      const pavement = restored?.paving ?? rearGarden.item;
+      if (restored) {
+        instances[rearGarden.index] = { ...pavement, meshes: pool(pavement.meshes) };
+        if (restored.orchardShift !== undefined && orchard?.index !== undefined)
+          instances[orchard.index] = { ...orchard.item,
+            at: { ...orchard.item.at, y: orchard.item.at.y + restored.orchardShift } };
+      }
+      const turf = gardenGrass(lot, pavement, input.map.seed, input.lod, restored?.grass);
+      if (turf) instances.push({ ...turf, meshes: pool(turf.meshes) });
     }
     if (perimeter && privateHome && privateGate) {
       const closure = await privateBoundary(perimeter, lot, privateHome, privateGate, privateFront, input);

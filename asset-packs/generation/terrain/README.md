@@ -428,3 +428,41 @@ changing the map's winter stock.
   `tests/integration/vector/russian-snow-deposition.test.ts` also covers a
   separate mixed city, leaf-off with bare ground, an authored local thaw, the
   active river, unchanged structural roofs and pavement, and collision checks.
+
+## Small retaining courses in graded private gardens
+
+[Retained private foundations](../urban/retained-foundation.ts) preserve the
+existing low-rise terrain survey, street axis, receiving path and all front
+garden strips. A wide rear lawn was previously one raised rectangle even
+when only the house and a table needed a level surface. The native terrain
+already exists below it; this pass uncovers that original, sloping soil
+rather than inventing a second ground height. Flat plans and ambiguous
+native stock retain the ordinary yard.
+
+A signable candidate uses the actual indexed house foundation, wing slab
+and porch deck after the asset has fitted its lot. Roof eaves, lamps and
+windows do not define its support envelope. A physically installed table
+gets its own small bearing course, measured against one fixed Mid supplier
+projection across observer levels. Each footing is at the original door
+datum with its toe 125 mm below the lowest native triangle it covers. More
+than 1.55 m of exposed rise, unstable water contact, excessive retained
+area and a partially occupied envelope leave the entire old deck intact.
+The native terrain is still the navigable surface outside the small courses.
+Existing fruit trees and visible grass read that same native soil where the
+old paving has gone. Traffic, front curbs, entrances and legal plot bounds
+keep their existing semantics and mesh bytes.
+
+The extra footing uses 12 triangles; an installed table may add a second
+12-triangle course, replacing the single old rear grass box. There are no
+new textures, loops over empty city area or additional plots. Same-camera
+proofs should be judged by reduced full-width yard walls, not by implying
+that every previous curb step has been fixed. Across the measured restored
+sites approximately 57–65% of the former rear fill in Kama and 64–73% in the
+Western quarter is original soil again. The existing Western right-of-way
+seam requires an independent road fix; this pass leaves its geometry exactly
+unchanged.
+
+The focused `tests/integration/vector/urban-retained-foundations.test.ts`
+checks both authored layouts, old walk/soil contacts in the actual game
+surface grid, table/house support, planted roots, fixed Near/Far footprints
+and an explicit flat override using the same editable map parameter.

@@ -373,3 +373,11 @@ The [native tests](../../../tests/integration/vector/russian-private-entrances.t
 compare both curb and shared-road approaches at three native distances.
 The coarse horizon preview is a separate projection, not a fourth
 interactive building.
+
+### A civic square on an existing street
+
+A compact civic hall and public square can take a broad, deep, at-grade parcel in an active Russian centre. The adjacent established shop must use the same retained bank. Its frontage remains unchanged; the square's own approach connects to the street instead of claiming a shortcut across the neighbouring lot. Its open middle uses native public paving, and the existing historic provider supplies the working geometry of the street-facing doorway, landing and steps. A choice of hall height and roof, the width of the court, shade and edge seating reflect the site and seed. It is a semantic civic frontage, not an assertion of a playable library interior.
+
+A church, designed park, construction site, hard editor exclusion, rail or absent/graded footway keeps its previous use. Before native projection the planner holds the hall, court and approach together; if any required stock is missing or does not fit, the old parcel programme survives. These placements do not alter a signed road or designate a new public right-of-way.
+
+Verification: `tests/integration/vector/russian-civic-square.test.ts` checks physical pedestrian contact in Mixed City (30691), unchanged construction and theatre in River Town (23041), a later editor exclusion and native hall fallback.

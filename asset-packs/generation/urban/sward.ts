@@ -1,3 +1,4 @@
+import type { RearSward } from "./retained-foundation";
 import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import type { Instance, Lod } from "../contracts";
 import { dice } from "../core";
@@ -59,6 +60,7 @@ export function gardenGrass(
   paving: Instance,
   seed: number,
   lod: Lod,
+  rearGrade?: RearSward,
 ): Instance | undefined {
   const p = paving.params;
   if (p?.layout === "play" || p?.layout === "square") return courtPlanting(lot, paving, seed, lod);
@@ -76,8 +78,11 @@ export function gardenGrass(
     apron = Number(p.apron);
   const rise = Number(p.rise);
   const warm = (lot.context.warmth ?? 0.5) > 0.62;
-  const pad = (x: number, z: number) =>
-    lot.bench ? level(lot.bench, x, z + apron / 2) - paving.at.y : rise;
+  const pad = (x: number, z: number) => {
+    const natural = rearGrade?.height(x,z);
+    return natural !== undefined && Number.isFinite(natural)
+      ? natural : lot.bench ? level(lot.bench, x, z + apron / 2) - paving.at.y : rise;
+  };
   const layer = lod === 0 ? 1 : 0.29;
   // The grassy drainage strip is visible from the low walking camera.
   // Keep its generated occurrence and the original probability stream;
@@ -192,6 +197,7 @@ export function gardenGrass(
       const z = bank
         ? z0 + (z1 - z0) * (0.5 + 0.3 * (zeta - 0.5) + 0.18 * Math.sin(x * 2.3 + key))
         : v0;
+      if (rearGrade?.blocked(x,z)) continue;
       const h = bank
         ? (0.19 + 0.16 * length + 0.15 * band) * (1 - 0.53 * snow)
         : (wild ? 0.12 + 0.21 * length : back ? 0.08 + 0.15 * length : 0.052 + 0.094 * length) *
@@ -266,6 +272,7 @@ export function gardenGrass(
           height = 0.35 + random() * 0.31;
         const angle = random() * 3.14;
         const tint: Tint = [0.84, 0.92, 0.8];
+        if (rearGrade?.blocked(x,z)) continue;
         for (let card = 0; card < (lod === 0 ? 2 : 1); card++) {
           const theta = angle + Math.PI * 0.5 * card;
           const start = xyz.length / 3;
@@ -290,6 +297,7 @@ export function gardenGrass(
     const span = x1 - x0 - 0.9;
     const n = Math.min(36, Math.max(4, Math.ceil(span / (lod === 0 ? 0.29 : 0.64))));
     const height = (back ? 0.99 : 0.49) + 0.29 * random();
+    let previous: number | undefined;
     for (let j = 0; j <= n; j++) {
       const t = j / n,
         x = x0 + 0.45 + t * span;
@@ -299,6 +307,7 @@ export function gardenGrass(
       const y = pad(x, front);
       const part = xyz.length / 3;
       const value = 0.86 + 0.28 * random();
+      if (rearGrade?.blocked(x,front)) { previous = undefined; continue; }
       for (const [z, v] of [
         [-1, -0.12],
         [-1.1, 0.71],
@@ -321,16 +330,18 @@ export function gardenGrass(
           0.042 + Math.max(v, 0) * 0.145,
         );
       }
-      if (j === 0 || j === n)
+      if (previous === undefined || j === n)
         for (let k = 1; k < 5; k++) {
-          if (j === 0) indices.push(part, part + k + 1, part + k);
+          if (previous === undefined) indices.push(part, part + k + 1, part + k);
           else indices.push(part, part + k, part + k + 1);
         }
-      if (j > 0)
+      if (previous !== undefined)
         for (let k = 0; k < 5; k++) {
           const a = part + k;
-          indices.push(a - 6, a - 5, a, a, a - 5, a + 1);
+          const prev = previous + k;
+          indices.push(prev, prev + 1, a, a, prev + 1, a + 1);
         }
+      previous = part;
     }
   }
   if (!xyz.length) return;
