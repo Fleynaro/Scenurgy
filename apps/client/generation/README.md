@@ -527,3 +527,12 @@ The actual paving and drive clearances lower the cut, while fenced edges
 can stay rough. A seam between adjoining lawns is not a walkway.
 This redistributes the available six-leaf tufts inside the existing
 8 m tile limit; it adds no layer, texture, upload type or collision.
+
+Panel apartment lawns use the same cells and dispatch quota, not another
+scatter pass. Only a signed flat Russian slab court can opt in. Nearby
+leaves are trimmed to 56% of the untended height, with a 4.3 cm floor; their horizontal extent
+still has to clear the kerb, landing, path, furniture and independent
+path-light bases. Existing lower-frequency foliage remains visible outside
+the immediate camera halo. [Native checks](../../../tests/integration/vector/native-panel-blades.test.ts)
+reconstruct leaf positions beside real one- and two-entrance apartments
+and exercise a second automatic city, winter and district opt-outs.

@@ -34,12 +34,19 @@ function bounds(mesh: ProjectedMesh) {
 export function groundOwners(items: readonly Instance[]) {
   const sites: Site[] = [];
   for (const owner of items) {
-    if (owner.classId !== "public-paving" || owner.params?.layout !== "garden-home") continue;
+    const layout=owner.params?.layout;
+    if (owner.classId !== "public-paving" ||
+        (layout!=="garden-home" && layout!=="slab-court")) continue;
+    // Flat, signed panel beds only. A sloped retaining platform is not a
+    // garden, even when its projection overlaps the outline of a plot.
+    if (layout==="slab-court" && (owner.providerId!=="base.public-paving" ||
+        owner.context?.region!=="russia" || (owner.context.era && owner.context.era!=="modern") ||
+        owner.context.density===0)) continue;
     const ctx = owner.context, density = Math.min(ctx?.urbanDetail ?? 1, ctx?.plantCover ?? 1);
     if (!density || ctx?.winter || (ctx?.snow ?? 0) > 0) continue;
     const beds = owner.meshes.filter(m => m.groundProfile === "sod").map(bounds);
     if (!beds.length) continue;
-    const radius = Math.hypot(Number(owner.params.width), Number(owner.params.depth)) / 2;
+    const radius = Math.hypot(Number(owner.params?.width), Number(owner.params?.depth)) / 2;
     const avoid: Bed[] = [];
     sites.push({ owner, beds, avoid, radius, density, walks: [], fences: [] });
   }
@@ -62,9 +69,22 @@ function exclusions(site: Site, items: readonly Instance[]) {
   const root = buildingID + ":";
   const c = Math.cos(owner.yaw), s = Math.sin(owner.yaw);
   let house = false;
+  const court=owner.params?.layout==="slab-court";
   for (const other of items) {
+    if (court && other.classId==="entry-path-light") {
+      // Entry lamps have independent spatial ownership, not a house ID
+      // suffix. Protect the entire 47 cm fixture plus the leaf reach.
+      const dx=other.at.x-owner.at.x, dz=other.at.z-owner.at.z;
+      if (dx*dx+dz*dz>(site.radius+.5)**2) continue;
+      const u=c*dx-s*dz, v=s*dx+c*dz;
+      avoid.push({minX:u-.235,maxX:u+.235,minZ:v-.235,maxZ:v+.235,y:0});
+      continue;
+    }
     if (other === owner || (other.id !== buildingID && !other.id.startsWith(root))) continue;
     if (other.classId === "grass") {
+      // Panel fans are the stationary, taller parts of this same lawn.
+      // Unlike garden hedges they contain no woody rows.
+      if (court) continue;
       // The sward provider owns low clipped hedges inside the lawn,
       // not separate furniture. Keep the two possible hedge rows clear.
       const depth=Number(owner.params?.depth)/2, front=depth-Number(owner.params?.apron);
@@ -165,7 +185,10 @@ function grow(site: Local,u: number,v: number,x: number,z: number,seed: number,d
   const growth = saturate(.49+1.43*variations(seed ^ 0x488d875e,.65*x-.33*z,.78*z+.45*x)
     +.37*fringe+.23*shelter);
   const shoot = .066+.12*growth+.071*random(id+3)+.031*shelter;
-  return .047+(shoot-.047)*(1-.91*mown);
+  const height=.047+(shoot-.047)*(1-.91*mown);
+  // Municipal lawns have a shorter cut but keep distinct lush and worn
+  // areas. Even the longest stem remains below the footpath lights.
+  return site.owner.params?.layout==="slab-court" ? Math.max(.043,.56*height) : height;
 }
 const blocked = (local: Local, x: number, z: number) => {
   for (const b of local.avoid) if (covers(b,x,z,-.135)) return true;
