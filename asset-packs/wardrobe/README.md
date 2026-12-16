@@ -44,8 +44,8 @@ See the [review](imported/reviews/ara-smart-jacket/README.md).
 
 `wardrobe.ara-work-bib` is one original pair of full-length bib overalls
 with an attached short-sleeve insert. Edit the cloth, insert, side
-fasteners and optional blank tag separately. Either imported pair of
-boots may be selected. The hard shoe upper can support the trouser cuff
+fasteners and optional blank tag separately. The two previously verified boot pairs (Shoes 01 and Shoes 03)
+may be selected for this workwear setup. The hard shoe upper can support the trouser cuff
 before the soft socks follow it; without shoes there is no boot correction.
 The procedure creates no extra rendered garment. Rebuild the signed
 source with `python3 -B tools/ara-wardrobe/workwear.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
@@ -69,3 +69,5 @@ open-cuff tolerance is not a claim of full cloth simulation.
 [Tailored shorts](imported/lower/README.md) is a separate waist/legs choice with a six-body fit and a joint coverage correction.
 
 [Original lug-sole lace-up boots](imported/lower/FOOTWEAR.md) is an independent footwear choice, with separately verified shorts and jeans cuff combinations.
+
+[Wide-sole shoes (Shoes 02)](imported/reviews/ara-shoes02/README.md) are an independent original pair, verified with shorts and the starter jeans. Workwear was not requalified for this pair.
