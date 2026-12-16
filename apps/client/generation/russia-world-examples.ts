@@ -316,6 +316,24 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
       map: plan(138, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
     },
     {
+      name: "Russian city · District sports square",
+      map: plan(151, { cost: 0.41, density: 0.72, warmth: 0.48 }, [
+        area("District-Arena", "city", [
+          [-340, -353], [310, -332], [339, -130], [311, 321], [-311, 345], [-355, 86],
+        ]),
+        road("Park-collector", 16, [[-282, 146], [281, 146]]),
+      ]),
+    },
+    {
+      name: "Russian city · Metropolitan sports esplanade",
+      map: plan(152, { cost: 0.54, density: 0.82, warmth: 0.45 }, [
+        area("Metropolitan-Arena", "city", [
+          [-496, -410], [411, -433], [505, -202], [484, 419], [-437, 432], [-510, 142],
+        ]),
+        road("Arena-boulevard", 18, [[-427, -237], [452, -222]]),
+      ]),
+    },
+    {
       // Larger urban footprint; the linear 138 town above stays compact.
       name: "Russian city · Capital avenue",
       map: plan(138, { cost: 0.45, density: 0.79, urbanDetail: 0.9 }, [

@@ -56,6 +56,7 @@ import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
+import { privateSector, privateSectorFenceMeshes } from "./private-sector";
 import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
 import { pavementRise } from "./forecourt";
 import { corners, offset, relative } from "./metric";
@@ -223,7 +224,8 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey): Slot[] {
     // ordinary programme; it never brings a public-facing row with it.
   }
   if (!park && primary === "house" && step) {
-    const home = homestead(lot, input.map.seed, step, local, input.contextAt);
+    const home = (survey && privateSector(lot, input, step, local, survey)) ??
+      homestead(lot, input.map.seed, step, local, input.contextAt);
     if (home) return home;
   }
   const shop = lot.ribbon ? options[0]?.params?.groundUse : landmark?.params?.groundUse;
@@ -614,7 +616,8 @@ export async function infill(
           issues.push({ ...result.issue, source: lot.source });
           break;
         }
-        const { providerId, meshes, params, min, max, frontYaw, anchor, contact } = result.asset;
+        const { providerId, meshes: stockMeshes, params, min, max, frontYaw, anchor, contact } = result.asset;
+        const meshes = kind === "fence" ? privateSectorFenceMeshes(id, stockMeshes) : stockMeshes;
         // A sparse BBox is not an anchor. A native trunk/base or nominal
         // origin stays at the same position if the roof, lamp head or
         // foliage changes silhouette between render tiers. Set a porch back
@@ -725,7 +728,12 @@ export async function infill(
             (station && input.lod !== 2 && !lot.bench
               ? courtPlanting(lot, instance, input.map.seed, input.lod, undefined, fuelBeds(lot, slot, slots, input, surface))
               : layout === "walk" ? loopPlanting(lot, instance, input) :
-              gardenGrass(lot, instance, input.map.seed, input.lod));
+              gardenGrass(
+                id.startsWith(lot.id + ":private-sector:") && layout === "garden-home" && id.endsWith(":paving")
+                  ? { ...lot, id:id.slice(0,-7), context, depth:Number(params.depth)-Number(params.apron) }
+                  : lot,
+                instance,input.map.seed,input.lod,
+              ));
           if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });
         }
         break;

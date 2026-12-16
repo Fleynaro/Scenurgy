@@ -37,6 +37,8 @@ export type Obligation = Readonly<{
   /** One short surveyed apron between the compound gate and the outer kerb. */
   approach?: Readonly<{
     at: XZ; width: number; depth: number; yaw: number;
+    /** Wider street-side opening, metres; `width` stays the native gate width. */
+    precinct?: Readonly<{ mouth: number }>;
     /** Original authored corridor for a fitted automatic venue only. */
     stadiumStreet?: Readonly<{ id: string; width: number }>;
   }>;

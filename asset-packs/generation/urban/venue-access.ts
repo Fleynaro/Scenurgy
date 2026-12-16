@@ -18,6 +18,20 @@ export function russianVenue(context: Context | undefined) {
     !context.urbanRelief && context.density !== 0;
 }
 
+/** @param apron - Surveyed gate-to-kerb approach in world metres.
+ * @returns Convex reservation, narrow at the original stadium gate and
+ * wider at the public street. Allow only 12 cm of fitting play at either lip. */
+export function precinctBoundary(apron: Apron): readonly XZ[] {
+  const opening = (apron.precinct?.mouth ?? apron.width) / 2;
+  const gate = apron.width / 2, length = apron.depth / 2 + 0.12;
+  return [
+    offset(apron.at, apron.yaw, -gate, -length),
+    offset(apron.at, apron.yaw, gate, -length),
+    offset(apron.at, apron.yaw, opening, length),
+    offset(apron.at, apron.yaw, -opening, length),
+  ];
+}
+
 /** @param apron - Source-pinned automatic venue, not a user stock request.
  * @returns One ungraded authored road span long enough to host the whole
  * original mouth away from a socket, drive saddle, bend or stacked route. */
@@ -34,7 +48,7 @@ export function venueStreetPiece(apron: Apron, pieces: readonly RoadPiece[]) {
     if (!a || !b || Math.abs(a.y-b.y)>0.001) return false;
     const x = relative(apron.at, apron.yaw, offset(p.at, p.yaw, a.x, a.z));
     const y = relative(apron.at, apron.yaw, offset(p.at, p.yaw, b.x, b.z));
-    const margin = apron.width * 0.5 + 2;
+    const margin = (apron.precinct?.mouth ?? apron.width) * 0.5 + 2;
     return Math.abs(x.z-centre)<0.002 && Math.abs(y.z-centre)<0.002 &&
       Math.min(x.x,y.x)<-margin && Math.max(x.x,y.x)>margin;
   });
@@ -43,7 +57,7 @@ export function venueStreetPiece(apron: Apron, pieces: readonly RoadPiece[]) {
 
 type Face = readonly [Point,Point,Point];
 type Socket = { z:number; y:number };
-type Row = { x:number; venue:Socket; street:Socket };
+type Row = { x:number; streetX:number; venue:Socket; street:Socket };
 const EPS = 1e-6;
 const step = 0.002;
 
@@ -56,7 +70,8 @@ function upward(a:Point,b:Point,c:Point) {
 function courses(body:Shell, apron:Apron, route:boolean) {
   const result:Face[]=[];
   const pivot=relative(apron.at,apron.yaw,body.at), turn=body.yaw-apron.yaw;
-  const angle=Math.cos(turn), cross=Math.sin(turn), half=apron.width/2, end=apron.depth/2;
+  const angle=Math.cos(turn), cross=Math.sin(turn);
+  const half=(route ? apron.precinct?.mouth ?? apron.width : apron.width)/2, end=apron.depth/2;
   for(const m of body.meshes)for(const part of m.surfaces??[]){
     if(route?!(m.material==="routes:walk" ||
         m.material==="routes:kerb" && part.part.endsWith(".street-lip")):
@@ -123,7 +138,7 @@ function grade(a:Point,b:Point,c:Point) {
 
 function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]|undefined {
   const positions:number[]=[],normals:number[]=[],indices:number[]=[];
-  const top=(row:Row,p:Socket):Point=>({x:row.x,z:p.z,y:p.y-datum});
+  const top=(x:number,p:Socket):Point=>({x,z:p.z,y:p.y-datum});
   const lower=(p:Point):Point=>({...p,y:bottom-datum});
   function quad(a:Point,b:Point,c:Point,d:Point) {
     const at=positions.length/3;
@@ -145,7 +160,8 @@ function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]
   }
   const end:(readonly [Point,Point])[]=[];
   for(let i=1;i<rows.length;i++){
-    const a=rows[i-1]!,b=rows[i]!,p=top(a,a.venue),q=top(a,a.street),r=top(b,b.street),s=top(b,b.venue);
+    const a=rows[i-1]!,b=rows[i]!;
+    const p=top(a.x,a.venue),q=top(a.streetX,a.street),r=top(b.streetX,b.street),s=top(b.x,b.venue);
     if(!upward(p,q,r)||!upward(p,r,s)||grade(p,q,r)>0.12||grade(p,r,s)>0.12||!quad(p,q,r,s))return;
     end.push([p,q],[s,r]);
   }
@@ -168,26 +184,42 @@ function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]
     ]}];
 }
 
-/** @returns One finished course between two existing, ordered lips. Its
- * bearing shell ends at the measured ground, not in air. Small plan
- * corrections must not escape the old owner's set of affected pages. */
+/** @param apron - Surveyed axis, native gate width and optional wider public mouth.
+ * @param venue - Actual supported stadium apron triangles.
+ * @param walkway - Actual signed receiving street geometry, not an inferred kerb line.
+ * @param ground - Shared terrain and wet-footprint field.
+ * @param reserved - World-page ownership already granted to the complete approach.
+ * @param datum - Pedestrian stock origin in world metres.
+ * @param admit - Checks the actual footprint against local use and protection.
+ * @returns One supported course between two ordered native lips. A precinct
+ * fans out to a broad city footway without widening the original stadium
+ * gate. Neither mode may extend to a page outside the accepted reservation. */
 export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Surface,
   reserved:Bounds, datum:number, admit:(walk:readonly XZ[])=>boolean) {
-  if(apron.width<2.1 || apron.width>6 || apron.depth<3 || apron.depth>8)return;
+  const mouth=apron.precinct?.mouth ?? apron.width;
+  if(apron.width<2.1 || apron.width>6 || apron.depth<3 ||
+    apron.depth>(apron.precinct?16:8) || mouth<apron.width || mouth>18)return;
   const v=courses(venue,apron,false),w=courses(walkway,apron,true);
   if(!v.length||!w.length)return;
-  const half=apron.width/2,end=apron.depth/2;
+  const half=apron.width/2, streetHalf=mouth/2, end=apron.depth/2, flare=mouth/apron.width;
+  // Transform native street vertices into the gate's station domain. Each
+  // row retains two different lateral coordinates; both endpoint profiles
+  // thus keep all their native breaks when the quad strip fans out.
   const pins=[-half,half];
-  for(const faces of [v,w])for(const face of faces)for(const p of face)
-    if(p.x>-half+EPS&&p.x<half-EPS)pins.push(p.x);
+  for(const [faces, scale] of [[v,1],[w,flare]] as const)
+    for(const face of faces)for(const p of face){
+      const x=p.x/scale;
+      if(x>-half+EPS&&x<half-EPS)pins.push(x);
+    }
   const stations=pins.sort((a,b)=>a-b).filter((p,i,a)=>i===0||p-a[i-1]!>0.0002);
-  if(stations.length>18)return;
+  if(stations.length>(apron.precinct?32:18))return;
   const sample=(x:number)=>{
-    const venue=edge(v,x,-end,false),street=edge(w,x,end,true);
+    const streetX=x*flare;
+    const venue=edge(v,x,-end,false),street=edge(w,streetX,end,true);
     if(!venue||!street||Math.abs(venue.z+end)>0.17||Math.abs(street.z-end)>0.17||
       Math.max(venue.y,street.y)-Math.min(venue.y,street.y)>0.08||
       Math.min(venue.y,street.y)<datum+0.075||Math.max(venue.y,street.y)>datum+0.38)return;
-    return {x,venue,street};
+    return {x,streetX,venue,street};
   };
   const rows:Row[]=[];
   for(const x of stations){
@@ -202,11 +234,12 @@ export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Sur
     }
     rows.push(row);
   }
-  const edgePoints=rows.flatMap(row=>[offset(apron.at,apron.yaw,row.x,row.venue.z),offset(apron.at,apron.yaw,row.x,row.street.z)]);
+  const edgePoints=rows.flatMap(row=>[offset(apron.at,apron.yaw,row.x,row.venue.z),
+    offset(apron.at,apron.yaw,row.streetX,row.street.z)]);
   const joined=boundsOf(edgePoints), first=rows[0]!,last=rows.at(-1)!;
   const lo=Math.min(...rows.map(row=>row.venue.z)),hi=Math.max(...rows.map(row=>row.street.z));
   const groundLoop=[offset(apron.at,apron.yaw,-half,lo),offset(apron.at,apron.yaw,half,lo),
-    offset(apron.at,apron.yaw,half,hi),offset(apron.at,apron.yaw,-half,hi)];
+    offset(apron.at,apron.yaw,streetHalf,hi),offset(apron.at,apron.yaw,-streetHalf,hi)];
   if(!samePages(reserved,joined)||!admit(groundLoop))return;
   const soil=ground.bearing?.(groundLoop);
   if(!soil||soil.max-soil.min>0.033||Math.abs(soil.max-datum)>0.025||

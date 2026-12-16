@@ -26,7 +26,7 @@ import {
 import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
 import { offset } from "../urban/metric";
 import { streetGrade } from "../urban/street-lift";
-import { russianVenue, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
+import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
 import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
@@ -189,7 +189,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   // One bounded vector query for the complete transit catchment. This
   // is not page() recursion and never resolves a model or waits on plan().
   let sites: readonly Reservation[] = [];
-  function transitAt(bounds: Bounds) {
+  function transitAt(bounds: Bounds, reservations = sites) {
     if (!prepared) throw new Error("Cannot survey an invalid drawing");
     const map = prepared.featuresFor(bounds);
     const surface = surfaceFor(map, survey);
@@ -198,8 +198,54 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       map,
       bounds,
       surface,
-      reservations: [...caveReservations(map, surface), ...sites, ...claims(bounds)],
+      reservations: [...caveReservations(map, surface), ...reservations, ...claims(bounds)],
     };
+  }
+  /** @param reservations - Exact civic and other placements tested in this survey.
+   * @param signal - Cancelled page/admission request, never starts a second job.
+   * @returns A bounded native host resolver which rechecks the signed road
+   * owner; neither provisional planning nor the far page can synthesize a curb. */
+  function ingress(reservations: readonly Reservation[], signal?: AbortSignal): VenueStreet {
+    const drawing = prepared;
+    return async (apron, lod) => {
+      const host = apron.stadiumStreet;
+      if (!drawing || !host || signal?.aborted) return;
+      const contextAt = drawing.contextAt;
+      function inspect(point: XZ) {
+        const source = surveyAt(point);
+        if (streetGrade(source.map, source.surface)) return;
+        const input: PageInput = {
+          page: owner(point), map: source.map, bounds: source.bounds, lod, resolve,
+          contextAt, ...protection,
+          reservations: [...source.reservations, ...reservations],
+          ...(signal && { signal }),
+        };
+        const routes = streets({ ...input, surveyAt, transitAt: b => transitAt(b, reservations) }, source.surface);
+        const p = venueStreetPiece(apron, routes.pieces);
+        return p && !routes.heritage.has(p.id) ? p : undefined;
+      }
+      const centre = offset(apron.at, apron.yaw, 0, (apron.depth + host.width) / 2);
+      const read = inspect(centre);
+      if (!read) return;
+      const piece = inspect(read.at);
+      if (!piece || read.id !== piece.id || JSON.stringify(read.route) !== JSON.stringify(piece.route) ||
+          read.yaw !== piece.yaw || read.at.y !== piece.at.y) return;
+      const context = (protection.streetContextAt ?? drawing.contextAt)(piece.at);
+      if (!russianVenue(context)) return;
+      const road = await resolve({
+        id: piece.id, classId: "road", seed: drawing.map.seed, route: piece.route, context, lod,
+        ...(context.roadWear || context.wetness ? { routeTransform: { x: piece.at.x, z: piece.at.z, yaw: piece.yaw } } : {}),
+        ...(signal && { signal }),
+      });
+      if (road.asset?.providerId === "routes:network")
+        return { at: piece.at, yaw: piece.yaw, meshes: road.asset.meshes };
+      return undefined;
+    };
+  }
+  /** @param walk - Actual exterior plate envelope after native fitting.
+   * @returns Whether this optional modern precinct preserves local land-use intent. */
+  function admitsVenue(walk: readonly XZ[]) {
+    return walk.every(p => russianVenue(prepared?.contextAt(p))) && !prepared?.protectedLand?.(walk);
   }
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal): ReturnType<typeof placeRequired> {
@@ -254,7 +300,11 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       }
       return { surface: site.surface, blocked: exact ? site.authored : site.allStreets() };
     }
-    const work = placeRequired(prepared, siteFor, resolve, signal, defaults);
+    const work = placeRequired(prepared, siteFor, resolve, signal, defaults,
+      async ({ approach, surface, bounds, ground, venue, reservations }) => {
+        const host = await ingress(reservations, signal)(approach, 2);
+        return !!host && !!stadiumEntry(approach, venue, host, surface, bounds, ground, admitsVenue);
+      });
     prepass = work;
     try {
       const result = await work;
@@ -393,42 +443,9 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           );
           return packet(address, bounds, [level]);
         }
-        // Build only the signed host road at a venue entrance. It may be
-        // owned by a different page than the stands. Both observer and
-        // owner's survey must select the same ungraded authored span.
-        const venueRoad: VenueStreet = async (apron, lod) => {
-          const host = apron.stadiumStreet;
-          if (!host) return;
-          function inspect(point: XZ) {
-            const source = surveyAt(point);
-            if (streetGrade(source.map, source.surface)) return;
-            const input: PageInput = {
-              page: owner(point), map: source.map, bounds: source.bounds, lod, resolve,
-              contextAt: request.contextAt, ...protection,
-              reservations: [...source.reservations, ...sites],
-              ...(signal && { signal }),
-            };
-            const routes = streets({ ...input, surveyAt, transitAt }, source.surface);
-            const p = venueStreetPiece(apron, routes.pieces);
-            return p && !routes.heritage.has(p.id) ? p : undefined;
-          }
-          const centre = offset(apron.at, apron.yaw, 0, (apron.depth + host.width) / 2);
-          const read = inspect(centre);
-          if (!read) return;
-          const piece = inspect(read.at);
-          if (!piece || read.id !== piece.id || JSON.stringify(read.route) !== JSON.stringify(piece.route) ||
-              read.yaw !== piece.yaw || read.at.y !== piece.at.y) return;
-          const context = (protection.streetContextAt ?? request.contextAt)(piece.at);
-          if (!russianVenue(context)) return;
-          const road = await resolve({
-            id: piece.id, classId: "road", seed: map.seed, route: piece.route, context, lod,
-            ...(context.roadWear || context.wetness ? { routeTransform: { x: piece.at.x, z: piece.at.z, yaw: piece.yaw } } : {}),
-            ...(signal && { signal }),
-          });
-          if (road.asset?.providerId === "routes:network")
-            return { at: piece.at, yaw: piece.yaw, meshes: road.asset.meshes };
-          return undefined;
-        };
+        // The plaza and the compact legacy approach share a signed native
+        // receiver. Recheck after all unrelated site leases are present.
+        const venueRoad = ingress(sites, signal);
         const required = await projectRequired(
           committedPlan,
           address,
@@ -438,7 +455,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           signal,
           defaults ? {
             ground: surface, road: venueRoad,
-            admit: (walk) => walk.every(p => russianVenue(request.contextAt(p))) && !prepared.protectedLand?.(walk),
+            admit: admitsVenue,
           } : undefined,
         );
         if (signal?.aborted) return stop();

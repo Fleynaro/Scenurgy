@@ -30,10 +30,13 @@ export function houseDepth(seed: number, id: string, depth: number) {
  * @param step - Common finished grade.
  * @param local - Optional timber residence nominated for this private plot.
  * @param contextAt - Optional final regional check under a secondary building.
+ * @param split - An already surveyed walk-only subdivision. Keep stock and gardens,
+ * but its separate continuous perimeter owns fences and no unleased vehicle cut.
  * @returns A buildable detached garden home or no override on a shallow,
  * inaccessible, historic or urban plot. Keep the primary pivot unchanged
  * so even a garage across a page boundary belongs to its original owner. */
-export function homestead(lot: Parcel, seed: number, step: number, local?: Kind, contextAt?: ContextAt): Slot[] | undefined {
+export function homestead(lot: Parcel, seed: number, step: number, local?: Kind,
+  contextAt?: ContextAt, split = false): Slot[] | undefined {
   const { id, at, yaw, width, depth, context, verge, kerbReach } = lot;
   if (
     lot.village ||
@@ -43,7 +46,7 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind,
     context.era === "medieval" ||
     width < 14 ||
     depth < 20 ||
-    (!lot.bench && lot.urbanity >= 0.75 && lot.density >= 0.6 && lot.centerScore >= 0.23)
+    (!split && !lot.bench && lot.urbanity >= 0.75 && lot.density >= 0.6 && lot.centerScore >= 0.23)
   )
     return;
   const detail = context.urbanDetail ?? 1;
@@ -70,12 +73,12 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind,
   const wing = width >= 21 && pick("bay") > 0.5 ? 4.1 : 3.65;
   const timber = !lot.bench && local?.classId === "house" && !!local.providerId;
   const finishes = cottage(lot, seed);
-  const garage = !timber && width >= 9 + 2 * (wing + 0.55) && pick("garage") < 0.83;
+  const garage = !split && !timber && width >= 9 + 2 * (wing + 0.55) && pick("garage") < 0.83;
   const hand = pick("hand") < 0.5 ? -1 : 1;
   const maxWidth = Math.min(15.2, width - 2 * (garage ? wing + 0.55 : 1.35));
   const main = Math.floor(90 + 10 * (maxWidth - 9) * (0.28 + 0.72 * pick("span"))) / 10;
   const length = houseDepth(seed, id, depth);
-  const offer = finishes && !garage ? sideGarage(lot, seed, hand, main, length, step) : undefined;
+  const offer = !split && finishes && !garage ? sideGarage(lot, seed, hand, main, length, step) : undefined;
   const address = offer && contextAt?.(offer.slot.at);
   const shed = offer && address?.region === context.region &&
     (address?.era === "modern" || address?.era === undefined) ? offer : undefined;
@@ -204,7 +207,7 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind,
       },
     ]);
   }
-  const fenced = pick("edge") < detail * (finishes ? 0.88 : warm ? 0.73 : 0.48);
+  const fenced = !split && pick("edge") < detail * (finishes ? 0.88 : warm ? 0.73 : 0.48);
   for (const s of [-1, 1]) {
     const tag = s < 0 ? "west" : "east";
     const inner = halfPath + 0.09;
@@ -245,7 +248,7 @@ export function homestead(lot: Parcel, seed: number, step: number, local?: Kind,
     }
   }
   const band = apron - clearWalk - 0.28;
-  if (detail > 0 && lot.station % 2 === 0)
+  if (!split && detail > 0 && lot.station % 2 === 0)
     place("light", -hand * (width / 2 - 1.21), depth / 2 + clearWalk + band / 2, 1.7, band, [
       { classId: "street-light" },
     ]);

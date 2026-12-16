@@ -4,8 +4,8 @@ import type { Area, Bounds, Line, XZ } from "../contracts";
 import { boundsOf, dice, pointInPolygon } from "../core/geometry";
 import type { Obligation, Prepared } from "../core/prepare";
 import { compareId, expand, featureBounds, featureWidth, spatialIndex } from "../core/spatial";
-import { corners, heading, offset } from "./metric";
-import { russianVenue } from "./venue-access";
+import { corners, heading, occupies, offset, sweep, within } from "./metric";
+import { precinctBoundary, russianVenue } from "./venue-access";
 
 const surveyLimit = 18;
 const maxCities = 20;
@@ -37,6 +37,11 @@ export function stadiumObligations(world: Prepared): Obligation[] {
     f.kind === "area" && (f.role === "lake" ||
       f.role === "sea" || f.role === "forest" || f.role === "field")
       ? [{ bounds: featureBounds(f), value: f }] : []));
+  const strokes = spatialIndex(map.features.flatMap((f) =>
+    f.kind === "line" && (f.role === "road" || f.role === "tram" || f.role === "river")
+      ? [{ bounds: featureBounds(f), value: f }] : []));
+  const authoredVenues = map.features.filter(f =>
+    f.kind === "point" && f.role === "object" && f.need?.classId === "stadium");
   const leases: Obligation[] = [];
   for (const town of towns.slice(0, maxCities)) {
     const bounds = boundsOf(town.points);
@@ -48,7 +53,8 @@ export function stadiumObligations(world: Prepared): Obligation[] {
         dice(map.seed, town.id + ":stadium-opportunity") >= 0.34) continue;
     const centre = middle(bounds);
     const r = contextAt(centre);
-    if (!modernVenue(r)) continue;
+    if (!modernVenue(r) || authoredVenues.some(f =>
+      f.kind === "point" && pointInPolygon(f.at, town.points))) continue;
     const id = JSON.stringify(["stadium", town.id]);
     const seed = Math.floor(65536 * dice(map.seed, id + ":appearance"));
     const params = decodeStadium({
@@ -67,30 +73,61 @@ export function stadiumObligations(world: Prepared): Obligation[] {
           // intensely residential, expensive centre just because a line runs through it.
           if (Math.hypot(centre.x - kerb.x, centre.z - kerb.z) < span * 0.2) return [];
           return [1, -1].map((side) => ({
-            kerb, road, yaw: heading(a, b) + side * Math.PI / 2,
+            kerb, road, segment: i, yaw: heading(a, b) + side * Math.PI / 2,
             rank: dice(map.seed, JSON.stringify([id, road.id, i, t, side])),
           }));
         });
       })).sort((a, b) => a.rank - b.rank || compareId(a.road, b.road));
-    for (const row of candidates.slice(0, surveyLimit)) {
-      const r = featureWidth(row.road) / 2;
-      const at = offset(row.kerb, row.yaw, 0, -r - entryDepth - site.depth / 2);
-      const apron = offset(at, row.yaw, 0, site.depth / 2 + entryDepth / 2);
-      const lot = corners(at, row.yaw, site.width + 2, site.depth + 2);
-      if (![at, apron, ...lot].every((p) => pointInPolygon(p, town.points) && modernVenue(contextAt(p)))) continue;
-      if (protectedLand?.(lot) || excluded(expand(boundsOf(lot), 2)).length) continue;
-      leases.push({
-        id, source: town.id, priority: town.priority ?? 0, optional: true,
-        streetPriority: "before-local-layout",
-        need: { classId: "stadium", providerId: "buildings.stadium", params, yaw: row.yaw },
-        points: [at], area: town,
-        approach: {
-          at: apron, width: 4, depth: entryDepth, yaw: row.yaw,
-          ...(russianVenue(contextAt(apron)) && { stadiumStreet: { id: row.road.id, width: featureWidth(row.road) } }),
-        },
-      });
-      break;
+    const queue = candidates.slice(0, surveyLimit);
+    // A public waiting space belongs to the city-scale collector, not each
+    // sports shell. Keep the compact site as a single fallback subject to the
+    // original lottery and fit; placement commits at most one copy of this id.
+    const civic = span >= 530 && size >= 300000 && russianVenue(r) &&
+      (r.density ?? 0.78) >= 0.67 && (r.urbanDetail ?? 1) >= 0.72;
+    const metropolitan = span >= 775 && (r.density ?? 0.78) >= 0.78;
+    function propose(precinct: boolean): Obligation | undefined {
+      for (const row of queue) {
+        const streetWidth = featureWidth(row.road);
+        if (precinct && streetWidth < 16) continue;
+        const depth = precinct ? metropolitan ? 16 : 12 : entryDepth;
+        const at = offset(row.kerb, row.yaw, 0, -streetWidth / 2 - depth - site.depth / 2);
+        const apron = offset(at, row.yaw, 0, site.depth / 2 + depth / 2);
+        const lot = corners(at, row.yaw, site.width + 2, site.depth + 2);
+        if (![at, apron, ...lot].every(p => pointInPolygon(p, town.points) && modernVenue(contextAt(p)))) continue;
+        if (protectedLand?.(lot) || excluded(expand(boundsOf(lot), 2)).length) continue;
+        const approach = {
+          at: apron, width: 4, depth, yaw: row.yaw,
+          ...(russianVenue(contextAt(apron)) && { stadiumStreet: { id: row.road.id, width: streetWidth } }),
+          ...(precinct && { precinct: { mouth: metropolitan ? 16 : 12 } }),
+        };
+        if (precinct) {
+          const footprint = precinctBoundary(approach);
+          // Walkers cannot cross an admitted rail/water/other road to reach
+          // this plaza. The selected straight segment may touch its mouth;
+          // its neighbouring bends, including in the same stroke, may not.
+          if (!approach.stadiumStreet || footprint.some((p, i) =>
+            !russianVenue(contextAt(p)) || !modernVenue(contextAt(p)) ||
+            !within(town.points, p, footprint[(i + 1) % footprint.length] ?? p, 0.01)) ||
+            protectedLand?.(footprint) || excluded(boundsOf(footprint)).length ||
+            strokes(boundsOf(footprint)).some(f => f.points.some((a, i) => {
+              const b = f.points[i + 1];
+              return !!b && !(f.id === row.road.id && i === row.segment) &&
+                occupies(footprint, sweep(a, b, featureWidth(f) / 2 + 0.05));
+            }))) continue;
+        }
+        return {
+          id, source: town.id, priority: town.priority ?? 0, optional: true,
+          streetPriority: "before-local-layout",
+          need: { classId: "stadium", providerId: "buildings.stadium", params, yaw: row.yaw },
+          points: [at], area: town, approach,
+        };
+      }
+      return undefined;
     }
+    const enlarged = civic ? propose(true) : undefined;
+    if (enlarged) leases.push(enlarged);
+    const compact = propose(false);
+    if (compact) leases.push(compact);
   }
   return leases;
 }

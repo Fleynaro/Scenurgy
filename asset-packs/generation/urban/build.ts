@@ -13,6 +13,8 @@ import { streets } from "./network";
 import { infill } from "./infill";
 import { directTraffic, realizeTraffic } from "./traffic";
 import { planUtilities, realizeUtilities } from "./utilities";
+import { LandSurface } from "../terrain/fields";
+import { snowDrifts, type SnowRoad } from "../terrain/snowdrift";
 
 /**
  * @param input - Immutable worker request, owning rectangle and registry.
@@ -30,6 +32,8 @@ export async function buildUrban(
   const grade = streetGrade(input.map, surface);
   const { pieces, paved, issues } = plan;
   const instances: Instance[] = [];
+  const winterRoads: SnowRoad[] | undefined =
+    input.lod !== 2 && surface instanceof LandSurface && surface.landscape.hasSeasonalSnow ? [] : undefined;
   const { pavement: reservations, layout } = publicWay(plan, input, surface);
   // Lease crossings first. A rendered road on a neighbour's page cannot
   // guess at a garage mouth from the local visible building instances.
@@ -137,6 +141,7 @@ export async function buildUrban(
     if (overhead)
       instances.push(...(await realizeUtilities(input, piece, overhead)));
     const { providerId, meshes, params, contact } = result.asset;
+    if (classId === "road") winterRoads?.push({ piece, ...(cuts && { drives: cuts }) });
     // A neighbouring viewer pays only for hubs whose *whole native*
     // clearance might reach its window. Do not guess an angle-dependent
     // cut radius from the centre or cull independent signals/wires with
@@ -206,6 +211,10 @@ export async function buildUrban(
       instances.push(...(replacements.get(occurrence.id) ?? [occurrence]));
   } else instances.push(...district.instances);
   reservations.push(...district.reservations);
+  if (winterRoads && surface instanceof LandSurface) {
+    const snow = snowDrifts(input,surface,winterRoads,[...input.reservations,...reservations]);
+    if (snow) instances.push(snow);
+  }
   issues.push(...district.issues);
   for (const page of district.dependencies)
     dependencies.set(JSON.stringify(page), page);

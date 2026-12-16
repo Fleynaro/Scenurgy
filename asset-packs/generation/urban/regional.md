@@ -349,6 +349,12 @@ The strip belongs to the house's original owner throughout the three native
 LODs. If the home fails to resolve, no isolated garden path is left behind.
 This is a pedestrian link, not a generated car entrance or a new speed rule.
 
+### Divided edge gardens
+
+On sufficiently broad, deep and flat Russian plots already selected for detached housing, an asymmetric subdivision can keep two independent homes instead of spending the whole frontage on one. Its two trimmed gardens remain in the original reservation. Distinct rear depths leave a discontinuous edge to existing vegetation; the strip between fences is planted space, not a road or a second public route. Both private paths reach a retained native sidewalk on the same road. No subdivision is placed at a village gate, on slopes, over water or historic claims, on unsupported banks, in a dense core, or across page ownership. Other sites continue to use their existing house and road rules.
+
+The planner reuses `homestead.ts`, its native `garden-home` pavement and the same izba/cottage stock. A closed native fence course returns to the front entrance on each side; adjacent mesh chunks share one physical post. These small plots do not admit vehicle access, and they do not replace wider houses and garages elsewhere in the row. `urbanDetail: 0` and non-Russian local overrides leave the original plan intact.
+
 ### Compact private masonry
 
 A village without a raised public forecourt can still source the common

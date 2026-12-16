@@ -26,6 +26,13 @@ server-side; do not put API keys in client code.
 
 ## Author a document
 
+- **District sports square** (seed 151) and **Metropolitan sports esplanade**
+  (seed 152) use editable city areas and existing authored collector strokes.
+  Look at signed pages (-1, 0) and (1, -3), respectively, with neighbouring
+  pages shown so you can follow the existing street footway into the stadium.
+  No stadium or plaza object is pinned in either drawing: the provider and
+  [physical access check](../../../asset-packs/generation/urban/README.md#sports-precincts)
+  select one optional venue on suitable land and width.
 - Start with an editable example, clear it or choose **Exterior** /
   **Interior**. Changing modes creates an empty plan. Undo restores the
   previous drawing. No example name is sent to generation.

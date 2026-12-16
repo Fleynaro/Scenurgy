@@ -399,3 +399,32 @@ cluster. Atlas tiles 2–3 contain individual twig cutouts, not a thicket per
 plane. Summer and default regional forms share their own immutable swatches;
 a mixed page can own both. The stock uses the existing cutout pass; IDs,
 signed safety clearances, snow/leaf-off exclusions and Far omission remain.
+
+## Russian winter land cover: deposited snow
+
+The regional winter pass adds physical silhouette, not a second base terrain
+or a white covering on the road. It reads the established winter ground,
+cleared carriageways and canopy/roof settings. `snow` is the deposited amount;
+`winter` still means leaf-off and can be set independently. A higher-priority
+local `snow:0` keeps a thawed district, path apron or bank clear without
+changing the map's winter stock.
+
+- Plowed heaps follow a settled, straight **footway's actual side**. Empty
+  sides, elevated decks, ramps, tram alignment, junction tails and active
+  driveway openings receive none. Width, height, grit and spacing vary; the
+  meshes start outside the full native pavement and outside other claims.
+- The second formation is wind-shaped cover on dry commons and inland river
+  terraces. Its rounded lobes and softer colour do not run out into shallow
+  stage or across a protected/wet bank. Both shapes use a complete oriented
+  terrain-bearing rectangle and fixed wet/season survey at both observer levels.
+- Terrain, roofs, active paths and boat-water boundaries keep their positions
+  and colliders. Snow's 45 mm buried lip is ornamental, not a new walkable
+  plane. The renderer lights the mesh's actual normals and neutral procedural
+  pigment. This layer does not change route geometry or travel.
+- Caps: 12 plowed and 8 wind piles in at most two batches per page; at most
+  3,840 Near or 960 Mid triangles, no Far geometry, no standalone texture atlas.
+  At page borders the unbroken ordinary seasonal blanket remains.
+  River Town (23041, page 2,0): 4 plowed + 3 wind, 896 Near / 224 Mid triangles.
+  `tests/integration/vector/russian-snow-deposition.test.ts` also covers a
+  separate mixed city, leaf-off with bare ground, an authored local thaw, the
+  active river, unchanged structural roofs and pavement, and collision checks.

@@ -334,6 +334,39 @@ A [court walk](court-walk.md) can close a short break in an existing pedestrian
 apron, including one in front of an occupied apartment. A through sidewalk on
 the opposite side of the road does not qualify as a connection.
 
+### Sports precincts
+
+[Venue siting](venue-siting.ts) can offer one regional sports square beside an
+existing authored surface collector in a suitable modern Russian city. The
+editable **District sports square** and **Metropolitan sports esplanade**
+drawings demonstrate 12 m and 16 m receiving mouths, each flaring from a real
+4 m stadium gate. The sports bowl is the independent shared stadium builder.
+City size, local density, era, exposure, protected use, native street and the
+seeded venue opportunity all constrain the offer; a small town does not pay
+for a regional arena, and an explicitly pinned stadium remains under the
+director's control.
+
+[Native entry fitting](venue-access.ts) measures both signed walk edges,
+keeps every native section break, and admits the plaza atomically before
+local lot and planting leases can occupy the space. The surface and bearing
+shell are generated in world metres with no baked lighting. A broad offer
+with no connected native receiving path falls back to the original short
+approach when that site fits; a grade, bridge, other road, river, authored
+green use or unsupported sidewalk never becomes a painted link. The area
+and contacts in the two layouts are exercised through the production worker
+entry by [the sports-precinct regression](../../../tests/integration/vector/russian-sports-precinct.test.ts).
+
+The seed-152 fixture replans one inferred neighbourhood loop behind the arena:
+the new north connection is farther west, but all 134 common nodes stay in
+their previous connected component and no new dead end appears in the
+12 surveyed owner pages. The six native spans of the authored 18 m boulevard
+keep identical geometry inputs. This is a residential-scale stadium, not a
+professional match-day or crowd simulation.
+
+The precinct planning reference is the documented pedestrian
+[axes and esplanades at Luzhniki](https://www.mos.ru/upload/documents/files/6234/AktHoroshevskoeshosse24052024g.pdf#page=26),
+not a reproduction of that venue or its plan.
+
 ### Metropolitan avenue
 
 In a dense modern Russian city, one wider central diagonal can use six

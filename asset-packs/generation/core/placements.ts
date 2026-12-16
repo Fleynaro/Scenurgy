@@ -1,7 +1,7 @@
 import { corners as streetCorners } from "../urban/metric";
 import { industrialObligations } from "../urban/industry-siting";
 import { stadiumObligations } from "../urban/venue-siting";
-import { russianVenue, stadiumEntry, type VenueStreet } from "../urban/venue-access";
+import { precinctBoundary, russianVenue, stadiumEntry, type VenueStreet } from "../urban/venue-access";
 import type {
   Asset,
   Bounds,
@@ -22,6 +22,16 @@ import type { Obligation, Prepared } from "./prepare";
 import { compareId, touches } from "./spatial";
 
 type AssetEnvelope = Omit<Asset, "meshes">;
+type Approach = NonNullable<Obligation["approach"]>;
+/** A precinct is not leased until the production road and gate both certify its mouth. */
+export type QualifyPrecinct = (site: Readonly<{
+  approach: Approach;
+  surface: Surface;
+  bounds: Bounds;
+  ground: number;
+  venue: Pick<Asset, "meshes"> & { at: XYZ; yaw: number };
+  reservations: readonly Reservation[];
+}>) => Promise<boolean>;
 
 type RequiredPlacement = Readonly<{
   obligation: Obligation;
@@ -179,6 +189,7 @@ export async function placeRequired(
   resolve: Resolve,
   signal?: AbortSignal,
   inferIndustry = true,
+  qualifyPrecinct?: QualifyPrecinct,
 ): Promise<RequiredPlan> {
   const inferred = inferIndustry ? [...industrialObligations(compiled), ...stadiumObligations(compiled)] : [];
   if (!compiled.obligations.length && !inferred.length) return emptyPlan;
@@ -190,6 +201,9 @@ export async function placeRequired(
     (a, b) => Number(!!a.optional) - Number(!!b.optional) || Number(!!a.area) - Number(!!b.area) || b.priority - a.priority || compareId(a, b),
   );
   for (const o of obligations) {
+    // Two surveyed layouts can offer the same civic occurrence. A successful
+    // precinct consumes its compact fallback; no second owner can emit it.
+    if (o.approach && placements.some(p => p.obligation.id === o.id)) continue;
     if (signal?.aborted)
       return { placements: [], failures: [failure(o, "cancelled", "Placement was cancelled.")] };
     // A free world point or quota has no wall normal or bearing plane.
@@ -217,7 +231,8 @@ export async function placeRequired(
     let declined: Issue | undefined;
     const perAsset = new Map<
       string,
-      { asset: AssetEnvelope; issue?: never } | { issue: Issue; asset?: never }
+      { asset: AssetEnvelope; venueMeshes?: Asset["meshes"]; issue?: never } |
+      { issue: Issue; asset?: never }
     >();
     for (const point of o.points) {
       if (signal?.aborted) break;
@@ -262,6 +277,7 @@ export async function placeRequired(
           const { classId, providerId, params, min, max, frontYaw, anchor, bearingRadius } =
             geometry.asset;
           result = {
+            ...(o.approach?.precinct && { venueMeshes: geometry.asset.meshes }),
             asset: {
               classId,
               providerId,
@@ -309,7 +325,8 @@ export async function placeRequired(
       }
       if (
         blocked.some((r) => overlaps(r.bounds, bounds)) ||
-        placements.some((p) => overlaps(p.reservation.bounds, bounds))
+        placements.some((p) => overlaps(p.reservation.bounds, bounds) ||
+          (p.obligation.approach?.precinct && p.service && overlaps(p.service.reserve.bounds, bounds)))
       )
         continue;
       const profile = surface.bearing?.(
@@ -328,14 +345,26 @@ export async function placeRequired(
       let service: RequiredPlacement["service"];
       if (o.approach) {
         const stub = o.approach;
-        const loop = streetCorners(stub.at, stub.yaw, stub.width, stub.depth);
+        const loop = stub.precinct ? precinctBoundary(stub) :
+          streetCorners(stub.at, stub.yaw, stub.width, stub.depth);
         const y = surface.bearing?.(loop);
         if (!y || y.min < -1e-6 || y.max - y.min > 0.2 || Math.abs(y.max - ground) > 0.2)
           continue;
         // Trim epsilon keeps the positive contact with the existing kerb
         // without telling the street planner to remove the road itself.
         const reserve = { id: o.id + ":service", bounds: boundsOf(loop) };
-        if (placements.some(p=>overlaps(p.reservation.bounds,reserve.bounds))) continue;
+        if (placements.some(p=>overlaps(p.reservation.bounds,reserve.bounds) ||
+          (stub.precinct && p.service && overlaps(p.service.reserve.bounds,reserve.bounds)))) continue;
+        if (stub.precinct) {
+          const meshes = result.venueMeshes;
+          if (!meshes || !qualifyPrecinct || !await qualifyPrecinct({
+            approach: stub, surface, bounds: reserve.bounds, ground: y.max,
+            venue: { at, yaw, meshes },
+            reservations: [...placements.flatMap(p => p.service
+              ? [p.reservation,p.service.reserve] : [p.reservation]), { id:o.id,bounds },reserve],
+          })) continue;
+          if (signal?.aborted) break;
+        }
         service = { reserve, ground: y.max };
       }
       placements.push({
@@ -444,9 +473,14 @@ export async function projectRequired(
         id: reserve.id, source: p.obligation.source,
         classId: "public-paving", providerId: "base.public-paving",
         at: { ...at, y: ground }, yaw, meshes: fitted.meshes,
-        params: { width, depth, rise: fitted.rise, fittedVenue: true },
+        params: { width, depth, rise: fitted.rise, fittedVenue: true,
+          ...(approach.precinct && { publicMouth: approach.precinct.mouth }) },
       });
       else {
+        // A broad civic site has no detached or optimistic mesh fallback.
+        // If a later saved projection cannot certify the same two lips, do
+        // not present an isolated arena as an accessible civic precinct.
+        if (approach.precinct) continue;
         const stub = await resolve({
           id: reserve.id, classId: "public-paving", providerId: "base.public-paving",
           seed: p.request.seed, lod, params: { width, depth, rise: 0.12 },

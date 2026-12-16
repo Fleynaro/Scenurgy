@@ -118,7 +118,7 @@ export function privateBoundaryPlan(lot: Parcel, slots: readonly Slot[], neighbo
  * the terminal uprights. @returns All original indices except complete
  * duplicate pier ranges. Unreferenced vertices keep the native UV frame:
  * they do not draw, collide, or acquire a second semantic owner. */
-function withoutPosts(m: GalleryMesh, posts: readonly number[]): GalleryMesh | undefined {
+export function withoutPosts(m: GalleryMesh, posts: readonly number[]): GalleryMesh | undefined {
   const pieces = m.surfaces;
   if (!pieces?.some(s => posts.some(p => s.part.startsWith("pier." + p + ".")))) return m;
   const keep = pieces.filter(s => !posts.some(p => s.part.startsWith("pier." + p + ".")));
