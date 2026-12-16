@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { ladderModule, measuredCatwalkLadders, type Ladder } from "./ladders";
 import { deckSupport, measuredSupports, type DeckSupport } from "./supports";
 import { surveyedCeilings } from "./ceilings";
 import { splitOpening } from "./doors";
@@ -73,6 +74,7 @@ export type Layout = Readonly<{
   rigged?: ReadonlySet<string>;
   roof?: readonly import("./systems").Soffit[];
   posts?: readonly DeckSupport[];
+  ladders?: readonly Ladder[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -333,6 +335,7 @@ export function surveyedLayout(): Layout {
     junction: measuredJunction(metresPerUnit, surveyOrigin),
     roof: surveyedCeilings(metresPerUnit, surveyOrigin),
     posts: measuredSupports(metresPerUnit, surveyOrigin),
+    ladders: measuredCatwalkLadders(metresPerUnit, surveyOrigin),
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -429,6 +432,7 @@ export function buildStructure(layout: Layout, lod: Detail) {
   if (layout.junction) junctionModule(w, layout.junction, lod);
   for (const c of layout.roof ?? []) soffitModule(w, c);
   for (const p of layout.posts ?? []) deckSupport(w, p);
+  for (const q of layout.ladders ?? []) ladderModule(w, q, lod);
   const lights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const controlled = layout.gates
     .filter((g) => layout.rigged?.has(g.id))

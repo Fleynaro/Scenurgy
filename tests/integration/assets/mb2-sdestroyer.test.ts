@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/ladders";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -743,6 +744,132 @@ describe("private SDestroyer modular structural survey", () => {
     expect(caps).toBe(8);
     expect(risers).toBe(14);
     expect(topArea).toBeCloseTo(27552 * metresPerUnit ** 2, 4);
+  });
+
+
+  it("finds only the three real catwalk ladders and connects supported landings", async () => {
+    const l = surveyedLayout(), ladders = l.ladders ?? [];
+    const near = buildStructure(l, 0), far = buildStructure(l, 2);
+    expect(ladders).toHaveLength(3);
+    expect(near.contact).toEqual(far.contact);
+    expect(near.ports).toHaveLength(26);
+    expect(near.ports.some((p) => p.part.startsWith("structure.ladder"))).toBe(false);
+    expect(near.mechanisms.controls.some((c) => c.outputs.some((p) => p.part.includes("ladder")))).toBe(false);
+    const source = [[1728, -3624, 0], [2368, -2984, Math.PI / 2], [3752, -1728, Math.PI / 2]];
+    const at = (x: number, y: number, z: number): readonly [number, number, number] => [
+      (x - surveyOrigin[0]) * metresPerUnit, (y - surveyOrigin[1]) * metresPerUnit,
+      (z - surveyOrigin[2]) * metresPerUnit,
+    ];
+    const contactTouches = (p: typeof ladders[number], u: number, h: number, v0: number, v1: number) => {
+      const [x, y, z] = ladderPoint(p, [u, h, 0]), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+      const map = (i: number): readonly [number, number, number] => {
+        const a = far.contact[i]! - x, b = far.contact[i + 2]! - z;
+        return [a * c + b * s, far.contact[i + 1]! - y, b * c - a * s];
+      };
+      for (let i = 0; i < far.contact.length; i += 9) {
+        const [ax, ay, az] = map(i), [bx, by, bz] = map(i + 3), [cx, cy, cz] = map(i + 6);
+        const dx = bx - ax, dy = by - ay, ex = cx - ax, ey = cy - ay;
+        const den = dx * ey - dy * ex;
+        if (Math.abs(den) <= 1e-9) continue;
+        const a = (-ax * ey + ay * ex) / den, b = (-ay * dx + ax * dy) / den;
+        if (a < -1e-7 || b < -1e-7 || a + b > 1 + 1e-7) continue;
+        const hit = az + a * (bz - az) + b * (cz - az);
+        if (hit > v0 && hit < v1) return true;
+      }
+      return false;
+    };
+    for (const [i, p] of ladders.entries()) {
+      const [x, z, yaw] = source[i]!;
+      expect(p.at).toEqual(at(x!, 8, z!));
+      expect(p.yaw).toBeCloseTo(yaw!, 10);
+      expect(p.landing).toBeCloseTo(3.2, 10);
+      expect(p.railRise).toBeCloseTo(3.3, 10);
+      expect(2 * (p.railHalfSpacing - p.railRadiusAcross)).toBeCloseTo(0.6, 10);
+      const rungs = new Map<string, number[]>();
+      let feet = 0, rails = 0;
+      for (const m of near.meshes)
+        for (const r of m.surfaces ?? []) {
+          if (!r.part.startsWith(p.id + ".")) continue;
+          if (r.part.includes(".foot.")) feet++;
+          if (r.part.includes(".rail.")) rails++;
+          if (r.part.includes(".rung.")) {
+            const y: number[] = [];
+            for (let k = r.firstIndex; k < r.firstIndex + r.indexCount; k++) y.push(m.positions[3 * m.indices[k]! + 1]!);
+            expect(y.length).toBeGreaterThan(15);
+            rungs.set(r.part, [Math.min(...y), Math.max(...y)]);
+          }
+        }
+      expect(feet).toBe(2);
+      expect(rails).toBe(2);
+      expect(rungs.size).toBe(7);
+      for (let n = 0; n < 7; n++) {
+        const [bottom, top] = rungs.get(p.id + ".rung.r" + n)!;
+        expect(bottom).toBeCloseTo((48 + n * 32 - 8) * metresPerUnit, 5);
+        expect(top).toBeCloseTo((56 + n * 32 - 8) * metresPerUnit, 5);
+      }
+      for (const u of [-0.18, 0, 0.18]) {
+        const land = ladderPoint(p, [u, p.landing, 0.24]);
+        expect(hasDeck(l, land[0], land[2], land[1]), p.id + " walk contact").toBe(true);
+        expect(contactTouches(p, u, p.landing + 0.06, -0.24, 0.24), p.id + " clear top inlet").toBe(false);
+      }
+      for (const u of [-p.railHalfSpacing, p.railHalfSpacing]) {
+        const foot = ladderPoint(p, [u, 0, -0.075]);
+        expect(hasDeck(l, foot[0], foot[2], foot[1]), p.id + " foot seat").toBe(true);
+      }
+      expect(contactTouches(p, 0, p.firstRung, -0.18, 0.06), p.id + " real contact rung").toBe(true);
+      expect(contactTouches(p, 0, p.firstRung + p.rungPitch / 2, -0.18, 0.06), p.id + " free rung gap").toBe(false);
+    }
+    const contract = await structuralContract(l, near.meshes, near.contact, near.ports, 0);
+    expect(contract.construction.parts.filter((p) => p.type.endsWith(".ladder-rung"))).toHaveLength(21);
+  });
+
+  it("reuses the ladder stock at a different orientation and pitch", () => {
+    const stock = surveyedLayout().ladders![0]!;
+    const w = new Structure(), custom = { ...stock, id: "structure.ladder.custom", at: [2, 1, -3] as const,
+      yaw: Math.PI, rungPitch: 0.34, rungCount: 8, landing: 3.3, railRise: 3.5 };
+    ladderModule(w, custom);
+    expect(ladderPoint(custom, [0, custom.landing, 0.5])).toEqual([2, 4.3, -3.5]);
+    expect(new Set(w.draws().flatMap(m => m.surfaces?.map(s => s.part).filter(p => p.includes(".rung.")) ?? [])).size).toBe(8);
+    expect(() => ladderModule(w, { ...custom, rungPitch: 0.02 })).toThrow(/ladder envelope/);
+  });
+
+  it("reduces only the Far ladder radial draw, not its semantic parts, extrema or contact", () => {
+    const l = surveyedLayout(), [near, mid, far] = ([0, 1, 2] as const).map((lod) => buildStructure(l, lod));
+    if (!near || !mid || !far) throw Error("Missing geometry tier");
+    const gather = (draw: typeof near) => {
+      const parts = new Map<string, { min: number[]; max: number[]; triangles: number }>();
+      for (const m of draw.meshes) for (const r of m.surfaces ?? []) {
+        if (!r.part.startsWith("structure.ladder.") || r.part.includes(".foot.")) continue;
+        const stat = parts.get(r.part) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], triangles: 0 };
+        for (let k = r.firstIndex; k < r.firstIndex + r.indexCount; k++) {
+          const v = 3 * m.indices[k]!;
+          for (const axis of [0, 1, 2] as const) {
+            stat.min[axis] = Math.min(stat.min[axis]!, m.positions[v + axis]!);
+            stat.max[axis] = Math.max(stat.max[axis]!, m.positions[v + axis]!);
+          }
+        }
+        stat.triangles += r.indexCount / 3;
+        parts.set(r.part, stat);
+      }
+      return parts;
+    };
+    const a = gather(near), b = gather(mid), c = gather(far);
+    expect(a.size).toBe(27);
+    expect(a).toEqual(b);
+    expect(c.size).toBe(a.size);
+    let saved = 0;
+    for (const [name, n] of a) {
+      const f = c.get(name)!;
+      expect(f.min).toEqual(n.min);
+      expect(f.max).toEqual(n.max);
+      expect(n.triangles).toBe(name.includes(".rail.") ? 36 : 24);
+      expect(f.triangles).toBe(name.includes(".rail.") ? 24 : 16);
+      saved += n.triangles - f.triangles;
+    }
+    expect(saved).toBe(240);
+    expect(near.contact).toEqual(far.contact);
+    expect(mid.contact).toEqual(far.contact);
+    expect(far.tri).toBeLessThan(15000);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

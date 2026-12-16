@@ -51,6 +51,14 @@ not a claim that all vertical circulation or every wall is reconstructed.
   of 0.76 square metres is owned by the existing service-room ceiling.
   The additional union area is 5,385.305 square metres. A support is not
   a climbing surface or a proof of access; no stairs or lift are inferred.
+- [Catwalk ladders](ladders.ts): the L-walk has two original end ladders;
+  the straight walk has one on the east end and none on the west.
+  Each is a reusable passive assembly of two seated feet, two shaped
+  rails and seven 0.10 m round rungs at 0.40 m pitch. The 3.20 m
+  landing and 3.30 m rail tops are measured, not inferred.
+  Near/Mid retain 12 radial sections with analytic normals. Only the
+  Far draw uses eight; cardinal extrema and 12-section static
+  contact remain unchanged. No climb action or route is advertised.
 - [Service fittings](systems.ts), [packageable cargo](cargo.ts) and
   [a separate G-passage assembly](junction.ts): swept pipe and six
   supported mounts, octagonal light coffer and finite practical
@@ -100,8 +108,13 @@ Babylon 1440×900 Near/HD. The jamb no longer draws two overlapping
 surfaces; the plinth reads as stock with a real upper edge. The section
 remains sparsely furnished and is not production art approval.
 
-Still absent: full sloped shell and all upper volumes, a verified access
-route to the upper walks, physical perforated gratings, 14 of 17 named
+W20 passed 26/26 targeted tests in 4.78 s, including the exact three
+ladder seats/landings, open center and between-rung clearance, shared
+contact and semantic geometry at every LOD. Reducing only Far saved 240
+triangles, retaining the existing strict 15,000-triangle total limit.
+
+Still absent: full sloped shell and all upper volumes, gameplay climbing or
+traversal to the upper walks, physical perforated gratings, 14 of 17 named
 cargo entities, six source usable entities and five of seven source
 static props. Real collision while opening/closing is not implemented. No claim
 of complete scene fidelity, production visuals, physical mobile

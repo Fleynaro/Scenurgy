@@ -110,6 +110,7 @@ export type PanelJoins = Readonly<{
   lowU?: readonly [number, number];
   highU?: readonly [number, number];
   coveredBottom?: boolean;
+  coveredBack?: boolean;
 }>;
 
 export class Structure {
@@ -174,6 +175,18 @@ export class Structure {
     this.tri(id, paint, a, b, c, true);
   }
 
+  /** Preserve the same validated Float32 contact surface when the Far
+   * representation no longer draws the full authored radial section. */
+  contactOnlyFace(a0: Vec3, b0: Vec3, c0: Vec3) {
+    const upload = ([x, y, z]: Vec3): Vec3 => [Math.fround(x), Math.fround(y), Math.fround(z)];
+    const a = upload(a0), b = upload(b0), c = upload(c0);
+    if (![...a, ...b, ...c].every(Number.isFinite)) throw new RangeError("Non-finite contact face");
+    const [ax, ay, az] = difference(b, a), [bx, by, bz] = difference(c, a);
+    if (Math.hypot(ay*bz-az*by, az*bx-ax*bz, ax*by-ay*bx) < 1e-10)
+      throw new RangeError("Degenerate contact face");
+    this.contact.push(...a, ...b, ...c);
+  }
+
   /** One triangle of decorative stock, explicitly separate from contact. */
   facet(id: string, paint: Paint, a: Vec3, b: Vec3, c: Vec3) {
     this.tri(id, paint, a, b, c, false);
@@ -193,11 +206,12 @@ export class Structure {
     paint: Paint,
     points: readonly [Vec3, Vec3, Vec3, Vec3],
     normals: readonly [Vec3, Vec3, Vec3, Vec3],
+    solid = false,
   ) {
     const [a, b, c, d] = points,
       [na, nb, nc, nd] = normals;
-    this.tri(id, paint, a, b, c, false, [na, nb, nc]);
-    this.tri(id, paint, a, c, d, false, [na, nc, nd]);
+    this.tri(id, paint, a, b, c, solid, [na, nb, nc]);
+    this.tri(id, paint, a, c, d, solid, [na, nc, nd]);
   }
 
   /** Extrude a 2D profile behind its visible plane. flip selects the handedness
@@ -227,7 +241,7 @@ export class Structure {
       this.tri(id, material, i, flip ? l : k, flip ? k : l, solid);
     };
     q(F[0], F[1], F[2], F[3]);
-    q(B[3], B[2], B[1], B[0]);
+    if (!joins?.coveredBack) q(B[3], B[2], B[1], B[0]);
     if (!joins?.coveredBottom) q(F[1], F[0], B[0], B[1]);
     const exposed = (lo: number, hi: number, cut?: readonly [number, number]) => {
       const spans: readonly (readonly [number, number])[] = cut

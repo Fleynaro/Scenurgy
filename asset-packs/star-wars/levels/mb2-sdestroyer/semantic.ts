@@ -47,6 +47,9 @@ const roles = [
   "gate-sill",
   "ledge-body",
   "ledge-cap",
+  "ladder-rail",
+  "ladder-rung",
+  "ladder-foot",
   "coffer-rim",
   "coffer-lens",
   "support-foot",
@@ -115,6 +118,8 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "ladder":
+      return p.includes("rung") ? "ladder-rung" : p.includes("rail") ? "ladder-rail" : "ladder-foot";
     case "plinth":
       return p.includes("cap") ? "ledge-cap" : "ledge-body";
     case "gate":
