@@ -1,0 +1,662 @@
+import { describe, expect, it } from "vitest";
+import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
+import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
+import { surveyOrigin } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
+import {
+  levelSymbols,
+  structuralContract,
+} from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/semantic";
+import { validateMechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
+import { matchPassageEndpoint } from "@scenurgy/levels-pack";
+import {
+  alternateLayout,
+  buildStructure,
+  surveyedLayout,
+  sockets,
+  metresPerUnit,
+  recoverSurveyProfile,
+} from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
+import {
+  conduitNormal,
+  elbows,
+} from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/systems";
+import {
+  Structure,
+  wallModule,
+} from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/modules";
+import type { Layout } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
+
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-5;
+function hasDeck(l: Layout, x: number, z: number, y: number) {
+  return l.floors.some((f) => {
+    if (!close(f.y, y)) return false;
+    const [a, b, c, d, e, g] = f.p;
+    if (x < a - 1e-6 || x > b + 1e-6) return false;
+    const t = (x - a) / (b - a);
+    return z >= c + (e - c) * t - 1e-6 && z <= d + (g - d) * t + 1e-6;
+  });
+}
+
+describe("private SDestroyer modular structural survey", () => {
+  it("canonicalizes only a survey-rounding inversion, rejecting crossed module edges", () => {
+    const station = [13.2, 13.804547125, 0, 2.5, 1.1727273125, 1.1727272875] as const;
+    const p = recoverSurveyProfile(station);
+    expect(p[4]).toBe(p[5]);
+    expect((p[4] + p[5]) / 2).toBeCloseTo((station[4] + station[5]) / 2, 12);
+    expect(() => recoverSurveyProfile([0, 2, 0, 2, 2.1, 2])).toThrow(/edges cross/);
+    expect(() =>
+      wallModule(
+        new Structure(),
+        "cross",
+        station,
+        { axis: 0, at: 0, sign: 1 },
+        "bulkhead",
+        0.12,
+        0,
+      ),
+    ).toThrow(/Invalid bulkhead module/);
+  });
+  it("keeps the source datum, gate bearings and original upper deck altitude", () => {
+    const l = surveyedLayout();
+    expect(l.gates).toHaveLength(13);
+    expect(l.gates.filter((g) => close(g.width, 4.8))).toHaveLength(2);
+    expect(l.gates.filter((g) => close(g.width, 2.4))).toHaveLength(11);
+    const a = l.gates[0]!;
+    expect(a.at).toEqual([(3264 - 3552) * metresPerUnit, 0, (-608 + 2008) * metresPerUnit]);
+    expect(a.axis).toBe(2);
+    const b = l.gates.find((g) => g.id.endsWith("d0159"))!;
+    expect(b.at).toEqual([(4660 - 3552) * metresPerUnit, 0, (-2712 + 2008) * metresPerUnit]);
+    expect(b.axis).toBe(0);
+    expect(l.floors.filter((d) => close(d.y, 3.2)).length).toBeGreaterThan(2);
+  });
+  it("places five two-pitch ramps with exact metre ties and no overlap at the station", () => {
+    const l = surveyedLayout();
+    expect(l.ramps).toHaveLength(10);
+    for (let i = 0; i < 5; i++) {
+      const a = l.ramps[2 * i]!,
+        b = l.ramps[2 * i + 1]!;
+      expect(
+        close(a.at[0], b.at[0]) &&
+          close(a.at[1] + a.rise, b.at[1]) &&
+          close(a.at[2] - a.run, b.at[2]),
+      ).toBe(true);
+      expect(close(a.width, 2.4) && close(b.width, 2.4)).toBe(true);
+      expect(b.at[1] + b.rise).toBeCloseTo(3.1, 10);
+    }
+  });
+  it("places real floor on both sides of every gate, including source steps", () => {
+    const l = surveyedLayout();
+    for (const g of l.gates)
+      for (const span of [-0.3, 0, 0.3]) {
+        const [x, y, z] = g.at,
+          dx = g.axis === 0 ? span : 0,
+          dz = g.axis === 2 ? span : 0;
+        expect(
+          hasDeck(l, x + dx, z + dz, y) || hasDeck(l, x + dx, z + dz, y + metresPerUnit * 4),
+          g.id,
+        ).toBe(true);
+      }
+  });
+  it("delegates each coincident jamb and lintel surface to one owner", () => {
+    const l = surveyedLayout();
+    const occupies = (p: readonly number[], u: number, y: number) => {
+      const [a, b, lo0, hi0, lo1, hi1] = p as readonly [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      if (u <= a + 1e-6 || u >= b - 1e-6) return false;
+      const f = (u - a) / (b - a);
+      return y > lo0 + (lo1 - lo0) * f + 1e-6 && y < hi0 + (hi1 - hi0) * f - 1e-6;
+    };
+    for (const g of l.gates) {
+      const u = g.at[g.axis === 0 ? 2 : 0],
+        y = g.at[1],
+        half = g.width / 2;
+      const atFrame = l.walls.filter(
+        (w) =>
+          w.plane.axis === g.axis && Math.abs(w.plane.at - g.at[g.axis]) <= g.depth / 2 + 0.0001,
+      );
+      for (const side of [-1, 1])
+        for (const h of [0.08, 0.9, 2.2]) {
+          expect(
+            atFrame.some((w) => occupies(w.p, u + side * (half + 0.057), y + h)),
+            g.id,
+          ).toBe(false);
+        }
+      for (const sample of [u - half * 0.8, u, u + half * 0.8]) {
+        expect(
+          atFrame.some((w) => occupies(w.p, sample, y + g.height + 0.08)),
+          g.id,
+        ).toBe(false);
+      }
+    }
+  });
+  it("matches the measured crown without adding a foot route to the gate", () => {
+    const l = surveyedLayout(),
+      [nose, cap] = l.cowls;
+    expect(nose && cap).toBeDefined();
+    if (!nose || !cap) throw new Error("No crown modules");
+    expect(nose.width).toBeCloseTo(5.6, 10);
+    expect(nose.at[1] + nose.rise).toBeCloseTo(cap.at[1], 10);
+    expect(nose.at[2] - nose.run).toBeCloseTo(cap.at[2], 10);
+    expect(nose.at[1] - nose.depth).toBeGreaterThan(2.5);
+    expect(cap.run).toBeCloseTo(0.2, 10);
+    expect(buildStructure(l, 2).ports.some((p) => p.part.includes("cowl"))).toBe(false);
+  });
+  it("fits the surveyed conduit and light into their actual ceiling datum", () => {
+    const plan = surveyedLayout(),
+      sys = plan.systems!;
+    const q = sys.conduit,
+      a = elbows(q, 4),
+      b = elbows(q, 16);
+    expect(a[0]).toEqual(b[0]);
+    expect(a.at(-1)).toEqual(b.at(-1));
+    expect(a[1]?.at).toEqual(b[1]?.at);
+    const [x, y, z] = q.bendCentre;
+    expect(a[1]?.at).toEqual([x, y, z + q.radius]);
+    expect(a.at(-2)?.at).toEqual([x + q.radius, y, z]);
+    expect(q.ceilingY).toBeCloseTo(4.7, 10);
+    expect(q.ceilingY - (y + q.radius)).toBeCloseTo(0.2, 10);
+    const [x0, x1, z0, z1] = sys.soffit.p;
+    for (const [x, y, z] of q.supports) {
+      expect(x > x0 && x < x1 && z > z0 && z < z1).toBe(true);
+      expect(y + q.radius < sys.soffit.y).toBe(true);
+    }
+    const near = buildStructure(plan, 0),
+      far = buildStructure(plan, 2);
+    expect(near.lights).toEqual(far.lights);
+    expect(near.lights).toHaveLength(2);
+    expect(near.lights.every((s) => s.at[1] < sys.coffer.lensY)).toBe(true);
+    expect(
+      near.meshes.some((m) =>
+        (m.surfaces ?? []).some((s) => s.part.includes("structure.pipe.elbow.hanger.h5.plate")),
+      ),
+    ).toBe(true);
+    expect(
+      near.meshes.some((m) =>
+        (m.surfaces ?? []).some((s) => s.part === "structure.luminaire.workroom.lens"),
+      ),
+    ).toBe(true);
+  });
+  it("uses analytic tube normals without changing contacts or caps", () => {
+    const l = surveyedLayout(),
+      n = buildStructure(l, 0),
+      pipe = n.meshes.find((x) => x.material.endsWith("-conduit"))!;
+    expect(pipe).toBeDefined();
+    const [x, y, z] = l.systems!.conduit.start;
+    let seen = 0;
+    for (let i = 0; i < pipe.positions.length; i += 3) {
+      if (!close(pipe.positions[i]!, x)) continue;
+      const u = pipe.positions[i + 1]! - y,
+        v = pipe.positions[i + 2]! - z,
+        R = Math.hypot(u, v);
+      expect(R).toBeCloseTo(0.4, 5);
+      expect(pipe.normals?.[i]).toBeCloseTo(0, 6);
+      expect(pipe.normals?.[i + 1]).toBeCloseTo(u / R, 5);
+      expect(pipe.normals?.[i + 2]).toBeCloseTo(v / R, 5);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(64);
+    const ring = elbows(l.systems!.conduit, 4)[1]!;
+    expect(conduitNormal(ring, 0, 32)).toEqual(conduitNormal(ring, 32, 32));
+    expect(n.lights).toEqual(buildStructure(l, 2).lights);
+  });
+  it("fits the authored cargo extents while retaining the approach", () => {
+    const l = surveyedLayout(),
+      r = buildStructure(l, 0),
+      nearGate = l.gates.find((g) => g.id.endsWith("0175"))!;
+    const seen = l.cargo ?? [];
+    expect(seen.map((c) => c.id.slice(-4))).toEqual(["0191", "0192", "0193"]);
+    for (const c of seen) {
+      const lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity];
+      for (const m of r.meshes)
+        for (const a of m.surfaces ?? []) {
+          if (!a.part.startsWith(c.id + ".")) continue;
+          for (let i = a.firstIndex; i < a.firstIndex + a.indexCount; i++)
+            for (let k = 0; k < 3; k++) {
+              const p = m.positions[3 * (m.indices[i] ?? NaN) + k] ?? NaN;
+              lo[k] = Math.min(lo[k] ?? Infinity, p);
+              hi[k] = Math.max(hi[k] ?? -Infinity, p);
+            }
+        }
+      const [x, y, z] = c.at;
+      expect(lo[0]).toBeCloseTo(x - c.width * 0.5, 5);
+      expect(hi[0]).toBeCloseTo(x + c.width * 0.5, 5);
+      expect(lo[1]).toBeCloseTo(y, 5);
+      expect(hi[1]).toBeCloseTo(y + c.height, 5);
+      expect(lo[2]).toBeCloseTo(z - c.depth * 0.5, 5);
+      expect(hi[2]).toBeCloseTo(z + c.depth * 0.5, 5);
+      expect(hasDeck(l, x, z, 0) || hasDeck(l, x, z, 0.05)).toBe(true);
+      expect(nearGate.at[2] - (hi[2] ?? Infinity)).toBeGreaterThan(3);
+    }
+  });
+  it("checks original far lens edge has noncoincident solid depths", () => {
+    const l = surveyedLayout(),
+      coffer = l.systems!.coffer;
+    const targetX = (coffer.border[0]![0] + coffer.border[1]![0]) * 0.5 + 0.037;
+    const rimZ = (coffer.border[0]![1] + coffer.lens[0]![1]) * 0.5;
+    const nearLensZ = coffer.lens[0]![1] + 0.031;
+    const out = buildStructure(l, 0);
+    const sample = (x: number, z: number) => {
+      const cuts: { y: number; part: string }[] = [];
+      for (const m of out.meshes)
+        for (const r of m.surfaces ?? []) {
+          if (!r.part.startsWith(coffer.id) && !r.part.startsWith("structure.soffit")) continue;
+          for (let t = r.firstIndex; t < r.firstIndex + r.indexCount; t += 3) {
+            const i = (m.indices[t] ?? NaN) * 3,
+              j = (m.indices[t + 1] ?? NaN) * 3,
+              k = (m.indices[t + 2] ?? NaN) * 3;
+            const ax = m.positions[i] ?? NaN,
+              ay = m.positions[i + 1] ?? NaN,
+              az = m.positions[i + 2] ?? NaN;
+            const ux = (m.positions[j] ?? NaN) - ax,
+              uy = (m.positions[j + 1] ?? NaN) - ay,
+              uz = (m.positions[j + 2] ?? NaN) - az;
+            const vx = (m.positions[k] ?? NaN) - ax,
+              vy = (m.positions[k + 1] ?? NaN) - ay,
+              vz = (m.positions[k + 2] ?? NaN) - az;
+            const d = ux * vz - uz * vx;
+            if (Math.abs(d) < 1e-8) continue;
+            const f = ((x - ax) * vz - (z - az) * vx) / d,
+              g = (ux * (z - az) - uz * (x - ax)) / d;
+            if (f > 1e-6 && g > 1e-6 && f + g < 1 - 1e-6)
+              cuts.push({ y: ay + f * uy + g * vy, part: r.part });
+          }
+        }
+      return cuts.sort((a, b) => a.y - b.y);
+    };
+    const a = sample(targetX, rimZ),
+      b = sample(targetX, nearLensZ);
+    expect(a[0]?.part).toContain(".rim.");
+    expect(a[0]?.y).toBeCloseTo(coffer.underY, 5);
+    expect(b[0]?.part.endsWith(".lens")).toBe(true);
+    expect(b[0]?.y).toBeCloseTo(coffer.lensY, 5);
+    expect(a.every((c, i) => i === 0 || c.y - (a[i - 1]?.y ?? 0) > 0.09)).toBe(true);
+    expect(b.every((c, i) => i === 0 || c.y - (b[i - 1]?.y ?? 0) > 0.09)).toBe(true);
+  });
+  it("keeps the surveyed 0270–0276 corner floor and eye-level links open", () => {
+    const l = surveyedLayout(),
+      plan = l.junction!,
+      m = buildStructure(l, 2);
+    expect(plan.ceiling).toHaveLength(3);
+    expect(plan.strips).toHaveLength(2);
+    expect(plan.ceiling.every((s) => close(s.y, 2.5))).toBe(true);
+    expect(plan.strips.every((s) => close(s.lensY, 2.4))).toBe(true);
+    const [i, r] = plan.strips;
+    expect(i!.p[1]).toBe(r!.p[0]);
+    const stations = plan.walkingCentreline;
+    for (let i = 1; i < stations.length; i++) {
+      const a = stations[i - 1]!,
+        b = stations[i]!;
+      for (let j = 0; j <= 16; j++) {
+        const s = j / 16,
+          x = a[0] + (b[0] - a[0]) * s,
+          z = a[2] + (b[2] - a[2]) * s;
+        expect(hasDeck(l, x, z, 0)).toBe(true);
+      }
+      const roomContact = m.contact,
+        dx = b[0] - a[0],
+        dz = b[2] - a[2];
+      const start = [a[0], 1.6, a[2]] as const;
+      for (let k = 0; k < roomContact.length; k += 9) {
+        const x0 = roomContact[k]!,
+          y0 = roomContact[k + 1]!,
+          z0 = roomContact[k + 2]!;
+        const ux = roomContact[k + 3]! - x0,
+          uy = roomContact[k + 4]! - y0,
+          uz = roomContact[k + 5]! - z0;
+        const vx = roomContact[k + 6]! - x0,
+          vy = roomContact[k + 7]! - y0,
+          vz = roomContact[k + 8]! - z0;
+        const qx = -dz * vy,
+          qy = dz * vx - dx * vz,
+          qz = dx * vy,
+          det = ux * qx + uy * qy + uz * qz;
+        if (Math.abs(det) < 1e-9) continue;
+        const sx = start[0] - x0,
+          sy = start[1] - y0,
+          sz = start[2] - z0;
+        const u = (sx * qx + sy * qy + sz * qz) / det;
+        const px = sy * uz - sz * uy,
+          py = sz * ux - sx * uz,
+          pz = sx * uy - sy * ux,
+          v = (dx * px + dz * pz) / det;
+        const t = (vx * px + vy * py + vz * pz) / det;
+        if (t > 1e-6 && t < 1 - 1e-6 && u >= -1e-7 && v >= -1e-7 && u + v <= 1 + 1e-7)
+          throw new Error(
+            "Unexpected structural contact at surveyed corridor turn: segment " +
+              i +
+              " fraction " +
+              t,
+          );
+      }
+    }
+  });
+  it("opens and closes both measured paired hatches in the native typed reducer", () => {
+    const l = surveyedLayout(),
+      near = buildStructure(l, 0),
+      far = buildStructure(l, 2);
+    expect(near.mechanisms).toEqual(far.mechanisms);
+    expect(near.mechanisms.controls.map((c) => c.path)).toEqual([["d0270"], ["d0276"]]);
+    const owners = new Set(
+      near.meshes.flatMap((m) => (m.surfaces ?? []).map((s) => s.sourcePart ?? s.part)),
+    );
+    validateMechanismManifest(near.mechanisms, owners);
+    for (const ctl of near.mechanisms.controls) {
+      const state = createMechanismState(near.mechanisms),
+        id = ctl.path?.[0],
+        g = l.gates.find((q) => q.id.endsWith(id ?? "not-a-gate"))!;
+      const i = g.axis === 0 ? 2 : 0,
+        u = g.at[i],
+        leaves = ctl.outputs.filter((a) => a.part.includes(".leaf."));
+      expect(leaves).toHaveLength(2);
+      expect(state.read(ctl, 0).current).toBe(1);
+      expect(owners.has(g.id + ".indicator")).toBe(true);
+      const check = (when: number, expectedOpen: boolean) => {
+        const poses = state.poses(when);
+        for (const [j, leaf] of leaves.entries()) {
+          const d = poses.find((p) => p.part === leaf.part)?.translation ?? [0, 0, 0];
+          expect(Math.abs(d[g.axis]) + Math.abs(d[1])).toBeLessThan(1e-9);
+          const x = near.meshes
+            .filter((m) => m.part === leaf.part)
+            .flatMap((m) =>
+              Array.from(m.positions)
+                .filter((_, k) => k % 3 === i)
+                .map((v) => v + d[i]),
+            );
+          expect(x.length).toBeGreaterThan(30);
+          const low = Math.min(...x),
+            high = Math.max(...x),
+            side = j === 0 ? -1 : 1;
+          const insideAperture = high > u - g.width * 0.5 && low < u + g.width * 0.5;
+          if (expectedOpen) expect(insideAperture).toBe(false);
+          else {
+            expect(insideAperture).toBe(true);
+            expect(low < u + side * g.width * 0.26 && high > u + side * g.width * 0.26).toBe(true);
+          }
+        }
+      };
+      check(0, true);
+      state.setTarget(ctl, 0, 10);
+      expect(state.read(ctl, 10 + Math.round(ctl.durationTicks / 2)).current).toBeCloseTo(0.5, 4);
+      check(10 + ctl.durationTicks, false);
+      state.setTarget(ctl, 1, 10 + ctl.durationTicks);
+      check(10 + ctl.durationTicks * 2, true);
+      const other = near.mechanisms.controls.find((a) => a !== ctl)!;
+      expect(state.read(other, 10 + ctl.durationTicks * 2).current).toBe(1);
+    }
+    expect(near.contact).toEqual(far.contact);
+  });
+  it("retains the original overhead volumes at three source heights", () => {
+    const l = surveyedLayout(),
+      roof = l.roof!;
+    const volumes = new Set(roof.map((s) => s.id.split(".")[2]));
+    expect(volumes.size).toBe(8);
+    expect(roof).toHaveLength(24);
+    expect(new Set(roof.map((s) => s.id)).size).toBe(roof.length);
+    expect([...new Set(roof.map((s) => Number(s.y.toFixed(3))))].sort((a, b) => a - b)).toEqual([
+      4.7, 8.7, 18.3,
+    ]);
+    const area = roof.reduce((sum, s) => {
+      const [a, b, c, d, e, f] = s.p;
+      return sum + (b - a) * (d - c + f - e) * 0.5;
+    }, 0);
+    expect(area).toBeCloseTo(34465952 * metresPerUnit * metresPerUnit, 6);
+    expect(l.ramps.map((r) => r.at).every((q) => q[1] < 4.7)).toBe(true);
+    expect(l.junction?.ceiling.every((c) => c.y < 4.7)).toBe(true);
+  });
+  it("keeps the full Y8/Y12 footprint signature independent from the new ceiling stock", () => {
+    const l = surveyedLayout(),
+      W = 316,
+      H = 627,
+      cell = 16,
+      sx = 1024,
+      sz = -7024;
+    const expected = new Uint8Array(W * H),
+      actual = new Uint8Array(W * H);
+    const mark = (
+      bits: Uint8Array,
+      x0: number,
+      x1: number,
+      z0: number,
+      z1: number,
+      test: (x: number, z: number) => boolean,
+    ) => {
+      const xMin = Math.max(0, Math.floor((x0 - sx) / cell)),
+        xMax = Math.min(W - 1, Math.floor((x1 - sx) / cell));
+      const zMin = Math.max(0, Math.floor((z0 - sz) / cell)),
+        zMax = Math.min(H - 1, Math.floor((z1 - sz) / cell));
+      for (let x = xMin; x <= xMax; x++)
+        for (let z = zMin; z <= zMax; z++)
+          if (test(sx + (x + 0.5) * cell, sz + (z + 0.5) * cell)) bits[z * W + x] = 1;
+    };
+    // Independent polygon half-plane test over the frozen source station
+    // rows. It does not use the module's floor predicate or storage order.
+    for (const [y, paint, a, b, c, d, e, f] of surveyedStationRows) {
+      if (y !== 8 && y !== 12) continue;
+      const corners = [
+        [a, c],
+        [b, e],
+        [b, f],
+        [a, d],
+      ] as const;
+      mark(expected, a, b, Math.min(c, e), Math.max(d, f), (x, z) =>
+        corners.every(([u, v], i) => {
+          const [p, q] = corners[(i + 1) % 4]!;
+          return (p - u) * (z - v) - (q - v) * (x - u) >= -1e-5;
+        }),
+      );
+    }
+    // The built plans are already metre-space. Reverse the transform
+    // before comparison with the original 20 cm origin-aligned lattice.
+    const X = (x: number) => x / metresPerUnit + surveyOrigin[0];
+    const Z = (z: number) => z / metresPerUnit + surveyOrigin[2];
+    for (const d of l.floors) {
+      if (d.id.endsWith(".threshold") || !(close(d.y, 0) || close(d.y, 0.05))) continue;
+      const [a, b, c, e, f, g] = d.p,
+        x0 = X(a),
+        x1 = X(b);
+      mark(actual, x0, x1, Math.min(Z(c), Z(f)), Math.max(Z(e), Z(g)), (x, z) => {
+        if (x < x0 - 1e-6 || x > x1 + 1e-6) return false;
+        const v = Z(c + ((f - c) * (x - x0)) / (x1 - x0)),
+          w = Z(e + ((g - e) * (x - x0)) / (x1 - x0));
+        return z >= v - 1e-6 && z <= w + 1e-6;
+      });
+    }
+    expect(expected.reduce((a, b) => a + b, 0)).toBe(122675);
+    let mismatch = 0;
+    for (let i = 0; i < expected.length; i++) if (expected[i] !== actual[i]) mismatch++;
+    expect(mismatch).toBe(0);
+  });
+  it("owns each coplanar ceiling strip once across the room junctions", () => {
+    const l = surveyedLayout();
+    const roof = [
+      ...(l.roof ?? []),
+      ...(l.junction?.ceiling ?? []),
+      ...(l.systems ? [l.systems.soffit] : []),
+    ];
+    type P2 = readonly [number, number];
+    const polygon = ([a, b, c, d, e, f]: readonly [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]): P2[] => [
+      [a, c],
+      [b, e],
+      [b, f],
+      [a, d],
+    ];
+    const side = ([x, y]: P2, [u, v]: P2, [s, t]: P2) => (u - x) * (t - y) - (v - y) * (s - x);
+    const overlap = (a: P2[], b: P2[]) => {
+      let poly = a;
+      for (let i = 0; i < b.length; i++) {
+        const p = b[i]!,
+          q = b[(i + 1) % b.length]!,
+          out: P2[] = [];
+        for (let j = 0; j < poly.length; j++) {
+          const r = poly[j]!,
+            s = poly[(j + 1) % poly.length]!,
+            d = side(p, q, r),
+            e = side(p, q, s);
+          if (d >= -1e-12) out.push(r);
+          if (d >= -1e-12 !== e >= -1e-12 && Math.abs(d - e) > 1e-14) {
+            const t = d / (d - e);
+            out.push([r[0] + (s[0] - r[0]) * t, r[1] + (s[1] - r[1]) * t]);
+          }
+        }
+        poly = out;
+      }
+      return (
+        Math.abs(
+          poly.reduce((sum, [x, z], i) => {
+            const [u, v] = poly[(i + 1) % poly.length]!;
+            return sum + x * v - z * u;
+          }, 0),
+        ) / 2
+      );
+    };
+    for (let i = 0; i < roof.length; i++)
+      for (let j = i + 1; j < roof.length; j++) {
+        const a = roof[i]!,
+          b = roof[j]!;
+        if (close(a.y, b.y))
+          expect(overlap(polygon(a.p), polygon(b.p)), a.id + " " + b.id).toBeLessThan(1e-7);
+      }
+  });
+  it("seats five surveyed posts against both floor and catwalk without inventing a route", () => {
+    const l = surveyedLayout(),
+      posts = l.posts ?? [];
+    expect(posts).toHaveLength(5);
+    for (const p of posts) {
+      const [x, y, z] = p.at;
+      expect(hasDeck(l, x, z, 0)).toBe(true);
+      expect(hasDeck(l, x, z, 3.2)).toBe(true);
+      for (const deck of l.floors.filter((f) => close(f.y, 3.2)))
+        expect(deck.y - deck.depth).toBeCloseTo(y + p.deckUnderside, 10);
+      expect(p.postSeparation - p.postWidth).toBeCloseTo(0.2, 10);
+    }
+    const m = buildStructure(l, 0);
+    expect(m.ports.some((p) => p.part.startsWith("structure.support."))).toBe(false);
+    expect(m.meshes.some((k) => k.surfaces?.some((r) => r.part.endsWith("s4.bearing")))).toBe(true);
+  });
+  it("makes structural part IDs and port owners independent of batching", async () => {
+    const a = surveyedLayout();
+    const data = buildStructure(a, 0);
+    const reverse = { ...a, floors: [...a.floors].reverse(), walls: [...a.walls].reverse() };
+    const fromReverse = buildStructure(reverse, 0);
+    const all = (x: typeof data) =>
+      [...new Set(x.meshes.flatMap((m) => m.surfaces?.map((p) => p.part) ?? []))].sort();
+    expect(all(data)).toEqual(all(fromReverse));
+    const { construction, geometry } = await structuralContract(
+      a,
+      data.meshes,
+      data.contact,
+      data.ports,
+      0,
+    );
+    const ids = new Set(construction.parts.map((x) => x.id));
+    const keys = new Set(levelSymbols.map((x) => x.id));
+    expect(construction.attachments).toHaveLength(26);
+    expect(construction.attachments.every((x) => ids.has(x.part))).toBe(true);
+    expect(
+      construction.parts.every((x) => keys.has(x.type) && (!x.parent || ids.has(x.parent))),
+    ).toBe(true);
+    expect(
+      construction.slots.every(
+        (x) => ids.has(x.part) && keys.has(x.appearance) && keys.has(x.substance),
+      ),
+    ).toBe(true);
+    expect(geometry.reduce((a, b) => a + b.indices.length / 3, 0)).toBe(data.tri);
+    expect(new Set(construction.parts.map((p) => p.id)).size).toBe(construction.parts.length);
+    for (const p of construction.parts) expect(p.pose.position.every(Number.isFinite)).toBe(true);
+    const alt = alternateLayout(),
+      other = buildStructure(alt, 1);
+    const x = await structuralContract(alt, other.meshes, other.contact, other.ports, 1);
+    expect(x.construction.attachments).toHaveLength(6);
+    expect(x.construction.lods[1]?.exactParts.length).toBeGreaterThan(10);
+  });
+  it("provides opposing native square passage ports independent of LOD", () => {
+    const l = surveyedLayout(),
+      g = l.gates[1]!,
+      a = sockets(g, -1),
+      b = sockets(g, 1);
+    expect(close(Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]), g.depth)).toBe(true);
+    expect(close(Math.abs(a.yaw - b.yaw), Math.PI)).toBe(true);
+    const run = {
+      id: "proof",
+      a,
+      b,
+      from: "a",
+      to: "b",
+      turn: 0,
+      length: g.depth,
+      steps: 0,
+      door: "none" as const,
+      open: true,
+      finish: {} as never,
+    };
+    expect(matchPassageEndpoint(a, run)).toBe(0);
+    expect(matchPassageEndpoint(b, run)).toBe(1);
+    expect(() => matchPassageEndpoint({ ...a, width: a.width + 0.01 }, run)).toThrow(
+      /does not fit/,
+    );
+    const near = buildStructure(l, 0),
+      mid = buildStructure(l, 1),
+      far = buildStructure(l, 2);
+    expect(near.ports).toHaveLength(26);
+    expect(near.ports).toEqual(far.ports);
+    expect(mid.tri).toBeLessThan(near.tri);
+    expect(far.tri).toBeLessThan(mid.tri);
+    expect(near.contact).toEqual(far.contact);
+    expect(far.tri).toBeLessThan(15_000);
+    for (const m of near.meshes) {
+      expect(m.positions.every(Number.isFinite) && m.normals?.every(Number.isFinite)).toBe(true);
+      let idx = 0;
+      for (const r of m.surfaces ?? []) {
+        if (r.firstIndex !== idx || !r.part.startsWith("structure.") || r.indexCount % 3 !== 0)
+          throw new Error("Invalid semantic coverage");
+        idx += r.indexCount;
+      }
+      expect(idx).toBe(m.indices.length);
+      expect(m.indices.every((i) => i < m.positions.length / 3)).toBe(true);
+      for (let i = 0; i < m.indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((j) => {
+          const k = 3 * (m.indices[i + j] ?? NaN);
+          return [m.positions[k]!, m.positions[k + 1]!, m.positions[k + 2]!] as const;
+        }) as [[number, number, number], [number, number, number], [number, number, number]];
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+        const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+        if (
+          !(
+            Math.hypot(
+              u[1] * v[2] - u[2] * v[1],
+              u[2] * v[0] - u[0] * v[2],
+              u[0] * v[1] - u[1] * v[0],
+            ) >= 1e-10
+          )
+        )
+          throw new Error("Degenerate face in upload");
+      }
+    }
+  });
+  it("emits the same module families in a different layout", () => {
+    const t = alternateLayout(),
+      a = buildStructure(t, 0);
+    const b = buildStructure(surveyedLayout(), 0);
+    expect(t.gates.map((g) => g.width)).toEqual([3.6, 4, 3.05]);
+    expect(a.ports).toHaveLength(6);
+    expect(a.tri).toBeLessThan(b.tri / 8);
+    for (const tag of [".deck.", ".wall.", ".gate."]) {
+      expect(a.meshes.some((m) => m.surfaces?.some((r) => r.part.includes(tag)))).toBe(true);
+      expect(b.meshes.some((m) => m.surfaces?.some((r) => r.part.includes(tag)))).toBe(true);
+    }
+  });
+});

@@ -1,0 +1,270 @@
+import {
+  type AssetConstruction,
+  type AssetPart,
+  type GeometryBatch,
+  type GalleryMesh,
+  type AttachmentPort,
+  type SurfaceSlot,
+} from "@scenurgy/asset-sdk";
+import { parseLocalId, parseSymbol, type SymbolDefinition, type Vec3 } from "@scenurgy/contracts";
+import type { Detail, Paint } from "./modules";
+import type { Layout } from "./layout";
+
+const key = (s: string) => parseSymbol("star-wars:mb2-level." + s, "");
+const local = (s: string) => parseLocalId(s, "");
+const materialPrefix = "star-wars:mb2-structure-";
+const rotation = [0, 0, 0, 1] as const;
+const kinds = {
+  apron: "alloy",
+  plate: "alloy",
+  grate: "alloy",
+  sill: "coated-steel",
+  bulkhead: "coated-steel",
+  frame: "alloy",
+  "gate-leaf": "coated-steel",
+  "cargo-olive": "coated-steel",
+  "cargo-charcoal": "coated-steel",
+  conduit: "alloy",
+  diffuser: "diffuser",
+  light: "diffuser",
+} as const satisfies Record<Paint, string>;
+const roles = [
+  "assembly",
+  "deck-stock",
+  "wall-panel",
+  "mount-rib",
+  "ceiling-stock",
+  "ramp-stock",
+  "ramp-channel",
+  "gate",
+  "gate-frame",
+  "gate-leaf",
+  "marker",
+  "mechanical-indicator",
+  "gate-sill",
+  "coffer-rim",
+  "coffer-lens",
+  "support-foot",
+  "support-upright",
+  "support-tie",
+  "support-bearing",
+  "pipe-run",
+  "pipe-coupling",
+  "pipe-hanger",
+  "cargo-body",
+  "cargo-lid",
+  "cargo-skid",
+  "cargo-fitting",
+] as const;
+type Role = (typeof roles)[number];
+
+/** Vocabulary for the private module contract. This does not modify the
+ * existing public or pinned Star Wars catalog. The eventual registration
+ * must add this roster in the current-version pack only. */
+export const levelSymbols: readonly SymbolDefinition[] = [
+  ...roles.map((label): SymbolDefinition => ({ id: key("part." + label), kind: "type", label })),
+  ...Array.from(
+    new Set(Object.values(kinds)),
+    (label): SymbolDefinition => ({ id: key("substance." + label), kind: "value", label }),
+  ),
+  ...Object.keys(kinds).map(
+    (p): SymbolDefinition => ({ id: parseSymbol(materialPrefix + p, ""), kind: "value", label: p }),
+  ),
+  { id: key("protected-shell"), kind: "value", label: "Protected fixed level shell" },
+];
+
+/** Stable deterministic key for a surveyed occurrence. Coordinate samples
+ * are frozen import station data, not worker emit order. The collision check
+ * in the layout compiler rejects accidental duplicate occurrence addresses. */
+export function surveyPartKey(values: readonly number[]): string {
+  const serialized = values.join(",");
+  let h = 14695981039346656037n;
+  for (let i = 0; i < serialized.length; i++) {
+    h = BigInt.asUintN(64, (h ^ BigInt(serialized.charCodeAt(i))) * 1099511628211n);
+  }
+  return h.toString(36);
+}
+function roleOf(id: string): Role {
+  const p = id.split(".");
+  if (p[0] !== "structure") throw Error("No structured asset scope for " + id);
+  switch (p[1]) {
+    case undefined:
+      return "assembly";
+    case "deck":
+      return "deck-stock";
+    case "wall":
+      return p.includes("rib") ? "mount-rib" : p.includes("marker") ? "marker" : "wall-panel";
+    case "ceiling":
+    case "soffit":
+    case "cowl":
+      return "ceiling-stock";
+    case "ramp":
+      return p.includes("register")
+        ? "marker"
+        : p.includes("channel")
+          ? "ramp-channel"
+          : "ramp-stock";
+    case "gate":
+      if (p.length === 3) return "gate";
+      if (p.includes("leaf")) return "gate-leaf";
+      if (p.includes("indicator")) return "mechanical-indicator";
+      if (p.includes("threshold")) return "gate-sill";
+      return "gate-frame";
+    case "junction":
+      return p.includes("roof")
+        ? "ceiling-stock"
+        : p.includes("lens")
+          ? "coffer-lens"
+          : "coffer-rim";
+    case "luminaire":
+      return p.includes("lens") ? "coffer-lens" : "coffer-rim";
+    case "pipe":
+      if (p.includes("collar")) return "pipe-coupling";
+      return p.includes("hanger") ? "pipe-hanger" : "pipe-run";
+    case "support":
+      return p.includes("foot")
+        ? "support-foot"
+        : p.includes("upright")
+          ? "support-upright"
+          : p.includes("tie")
+            ? "support-tie"
+            : "support-bearing";
+    case "cargo":
+      if (p.includes("skid")) return "cargo-skid";
+      if (p.includes("lid")) return "cargo-lid";
+      return p.includes("body") ? "cargo-body" : "cargo-fitting";
+    default:
+      throw Error("Missing level module role for " + id);
+  }
+}
+type Extent = { min: [number, number, number]; max: [number, number, number] };
+const empty = (): Extent => ({
+  min: [Infinity, Infinity, Infinity],
+  max: [-Infinity, -Infinity, -Infinity],
+});
+/** Add only finite authored vertices. Never publish an empty gate or part
+ * as a spurious visible surface; logical apertures have an explicit origin. */
+function enclose(b: Extent, v: Float32Array, i: number) {
+  for (const a of [0, 1, 2] as const) {
+    const x = v[i + a] ?? NaN;
+    if (!Number.isFinite(x)) throw Error("Invalid component bound");
+    b.min[a] = Math.min(b.min[a], x);
+    b.max[a] = Math.max(b.max[a], x);
+  }
+}
+const middle = (b: Extent): Vec3 => [
+  (b.min[0] + b.max[0]) / 2,
+  (b.min[1] + b.max[1]) / 2,
+  (b.min[2] + b.max[2]) / 2,
+];
+
+/** Construction and geometry for the private recipe receipt. No build work,
+ * asset publication, texture generation or main-thread environment changes
+ * happen here. The collider digest describes only stationary construction. */
+export async function structuralContract(
+  plan: Layout,
+  meshes: readonly GalleryMesh[],
+  contact: Float32Array<ArrayBuffer>,
+  attachments: readonly AttachmentPort[],
+  lod: Detail,
+): Promise<{ construction: AssetConstruction; geometry: readonly GeometryBatch[] }> {
+  const bounds = empty(),
+    measured = new Map<string, Extent>(),
+    slots = new Map<string, SurfaceSlot>();
+  const geometry = meshes.map((m, i): GeometryBatch => {
+    const paint = m.material.startsWith(materialPrefix)
+      ? (m.material.slice(materialPrefix.length) as Paint)
+      : undefined;
+    if (!paint || !Object.hasOwn(kinds, paint) || !m.normals || !m.surfaces?.length)
+      throw Error("Unclassified structural draw");
+    let previous = 0;
+    for (const r of m.surfaces) {
+      if (
+        r.firstIndex !== previous ||
+        r.indexCount % 3 !== 0 ||
+        r.firstIndex + r.indexCount > m.indices.length
+      )
+        throw Error("Incomplete surface proof");
+      const b = measured.get(r.part) ?? empty();
+      for (let k = r.firstIndex; k < r.firstIndex + r.indexCount; k++) {
+        const vertex = m.indices[k];
+        if (vertex === undefined) throw Error("Missing bound vertex");
+        enclose(b, m.positions, 3 * vertex);
+        enclose(bounds, m.positions, 3 * vertex);
+      }
+      const old = slots.get(r.slot);
+      const appearance = parseSymbol(m.material, "");
+      if (old && (old.part !== r.part || old.appearance !== appearance))
+        throw Error("Mixed material slot " + r.slot);
+      measured.set(r.part, b);
+      slots.set(r.slot, {
+        id: r.slot,
+        part: local(r.part),
+        appearance,
+        substance: key("substance." + kinds[paint]),
+        optical: { kind: "opaque" },
+      });
+      previous = r.firstIndex + r.indexCount;
+    }
+    if (previous !== m.indices.length) throw Error("Unowned geometry");
+    return {
+      id: local("structure.draw.d" + i),
+      positions: m.positions,
+      normals: m.normals,
+      indices: m.indices,
+      surfaces: m.surfaces,
+      mapping: { kind: "triplanar", metresPerUnit: 1 },
+    };
+  });
+  const root = local("structure"),
+    centres = new Map<string, Vec3>([[root, [0, 0, 0]]]);
+  for (const g of plan.gates) centres.set(g.id, g.at);
+  for (const [part, extent] of measured) centres.set(part, middle(extent));
+  const parts: AssetPart[] = Array.from(centres, ([part, centre]) => {
+    const chain = part.split(".");
+    chain.pop();
+    while (chain.length && !centres.has(chain.join("."))) chain.pop();
+    const parent = chain.join("."),
+      at = centres.get(parent) ?? [0, 0, 0];
+    const position: Vec3 = [centre[0] - at[0], centre[1] - at[1], centre[2] - at[2]];
+    return {
+      id: local(part),
+      type: key("part." + roleOf(part)),
+      ...(parent ? { parent: local(parent) } : {}),
+      pose: { position, rotation },
+    };
+  });
+  for (const a of attachments) if (!centres.has(a.part)) throw Error("Unowned native passage");
+  const areas = await crypto.subtle.digest("SHA-256", contact);
+  const digest = Array.from(new Uint8Array(areas), (x) => x.toString(16).padStart(2, "0")).join("");
+  const ids = attachments.map((a) => a.id);
+  const construction: AssetConstruction = {
+    schemaVersion: 1,
+    accuracy: "conservative",
+    bounds,
+    body: { kind: "static" },
+    parts,
+    slots: [...slots.values()],
+    attachments,
+    supports: [],
+    colliders: [
+      {
+        id: local("structure.contact"),
+        part: root,
+        response: "solid",
+        pose: { position: [0, 0, 0], rotation },
+        shape: { kind: "mesh", digest },
+      },
+    ],
+    fracture: { kind: "none", reason: key("protected-shell") },
+    lods: [0, 0.044, 0.09].map((deviation, level) => ({
+      level,
+      deviation,
+      ports: ids,
+      maxBytes: 8 * 1024 * 1024,
+      maxTriangles: 45000,
+      exactParts: level === lod ? [...measured.keys()].map(local) : [],
+    })),
+  };
+  return { construction, geometry };
+}

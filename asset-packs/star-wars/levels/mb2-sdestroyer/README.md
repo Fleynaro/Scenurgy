@@ -1,0 +1,90 @@
+# SDestroyer modular level study
+
+**Private local checkpoint; not a complete map, registered Models card,
+or redistributable asset.** The source had no ownership or license metadata.
+Keep source and derivative files local until per-map rights are confirmed.
+The builder does not load the GLB, other source meshes, original image
+textures, lightmaps, UVs, vertex colours, or animated controllers.
+
+## Survey and units
+
+The source GLB 2.0 has 57 nodes and 54 meshes. The main scene is flattened
+into material batches; original door pairs have separate nodes. This
+checkpoint uses measured _placements and dimensions_, not the original
+triangle topology. The source remains in its right-handed Y-up frame.
+Subtract [3552, 8, -2008] and use 0.0125 metres per source unit: 200 source
+units for the measured 2.5 m visual door stock. This is an artist
+calibration, not a unit declaration in the source.
+
+Project selected deck faces at source Y=8/12/264 and major facade planes
+along X/Z. A planar sweep splits at edge crossings and stations, resolves
+coplanar exposures in grate/apron/plate/sill order, and merges adjacent
+linear intervals. Short off-axis structure intentionally remains for a
+later pass. Floor/wall stock IDs key the frozen survey coordinates rather
+than the emit or draw order. A quantized closed tip is normalized only in
+the survey adapter; independent modules still reject crossed edges.
+
+Main-deck and threshold tests compare both masks at every 20 cm sample:
+122,675 occupied cells match the selected original structural finishes,
+with zero differences. Two deliberately modelled gate sills bridge the
+original gaps beneath the wide shutter leaves and are tracked separately
+from that ground-mask comparison. A read-only eye-level source atlas
+identified 18 sections of at least 4 square metres. All 13 gate pairs have
+ground on both sides. The samples at 0167 belong to the same connected
+section in this bounded atlas; do not force a false division. This is
+not a claim that all vertical circulation or every wall is reconstructed.
+
+## Reusable assembly
+
+- [Panels and frames](modules.ts): independent trapezoidal floors,
+  perpendicular bulkheads, slopes, gates and cowls. Real backing extends
+  away from the measured visible surface. Near ribs and emissive markers
+  are reduced progressively at Mid and Far without changing contacts.
+- [Main layout](layout.ts): 11 clear passages at 2.4 m and two at 4.8 m;
+  26 opposing native Levels attachments. Five two-pitch inclines and the
+  measured 0.20 m return above 0175 are separate shapes. The return is
+  not a walkable upper corridor. The alternative T-shaped layout builds
+  from the same reusable deck, wall and opening modules.
+- [Ceilings](ceilings.ts) and [supports](supports.ts): eight measured
+  high/low zones, 24 structural slabs, and five framed columns joining
+  main floor to the two 3.2 m catwalk areas. One original coplanar overlap
+  of 0.76 square metres is owned by the existing service-room ceiling.
+  The additional union area is 5,385.305 square metres. A support is not
+  a climbing surface or a proof of access; no stairs or lift are inferred.
+- [Service fittings](systems.ts), [packageable cargo](cargo.ts) and
+  [a separate G-passage assembly](junction.ts): swept pipe and six
+  supported mounts, octagonal light coffer and finite practical
+  light positions, three original cargo placements with manufactured
+  lids and skids, and the measured 0270-to-0276 elbow with its two
+  strip lenses. Appearance uses procedural stock and no baked lighting.
+- [Doors](doors.ts): independent native reversibly sliding leaf ownership
+  for 0270 and 0276. The recreated ornamental drive follows measured
+  bind extents, not recovered game animation. Numeric layout tests keep
+  the adjoining wall and static contact stock unchanged. A live Babylon
+  preview showed the actual closure of 0270; dynamic World collision,
+  persistent actions, and a controller for the other 11 openings remain
+  out of scope.
+- [Private construction contract](semantic.ts): per-part roles, relative
+  stock poses, typed opaque finish slots separated from material
+  substance, native ports, protected fixed shell classification, and
+  bounded single-LOD geometry with a contact digest. The vocabulary is
+  intentionally not registered in the public pack at this checkpoint.
+
+## Evidence and limitations
+
+Run `npx vitest run tests/integration/assets/mb2-sdestroyer.test.ts` from
+a normal installed checkout. W14 passed all 19 targeted tests in 2.98 s:
+floor mask, ceiling area and exclusive ownership, supports and ports,
+semantic IDs under reordered draws, alternate assembly, no degenerate
+uploaded triangles, real LOD complexity and shared contacts, gate
+clearances, and native controller endpoint/reversal/isolation. The W14
+test run was numeric only. A private W09 HD inspection showed the cargo
+room, and later W11/W13 native previews showed the elbow and actual
+closing state. These previews are review evidence, not a final art signoff.
+
+Still absent: full sloped shell and all upper volumes, a verified access
+route to the upper walks, physical perforated gratings, 14 of 17 named
+cargo entities, six source usable entities and seven source static
+props. Real collision while opening/closing is not implemented. No claim
+of complete scene fidelity, production visuals, physical mobile
+performance or redistributability follows from this checkpoint.
