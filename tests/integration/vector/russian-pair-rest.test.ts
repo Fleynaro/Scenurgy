@@ -43,7 +43,7 @@ it("joins the actual 138 courtyard with no step and houses a board bench without
   if (!seat) throw Error("Missing measured bench");
   expect(seat.params?.shell).toBe("wood");
   expect(seat.params?.places).toBe(3);
-  const buildings = result.instances.filter((i) => i.id.startsWith(stem + "block"));
+  const buildings = result.instances.filter((i) => i.classId === "apartment" && i.id.startsWith(stem + "block"));
   expect(buildings).toHaveLength(2);
   const grid = new SurfaceGrid(result.bounds);
   for (const i of [rest, walk]) for (const mesh of i.meshes) Array.from(grid.add(i, mesh));

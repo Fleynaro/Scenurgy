@@ -45,7 +45,7 @@ function inspect(rows: readonly Instance[], position: XZ) {
   if (!walk) throw Error("Missing common neighbourhood footway");
   const group = walk.id.slice(0, -4);
   const apron = rows.find((i) => i.id === group + "street");
-  const blocks = rows.filter((i) => i.id.startsWith(group + "block"));
+  const blocks = rows.filter((i) => i.classId === "apartment" && i.id.startsWith(group + "block"));
   expect(blocks).toHaveLength(2);
   if (!apron || !blocks[0] || !blocks[1]) throw Error("The full housing and street plan is indivisible.");
   const edge = local(walk, apron.at).z + Number(apron.params?.depth) / 2;
