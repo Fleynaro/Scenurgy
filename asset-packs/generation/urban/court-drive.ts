@@ -11,12 +11,19 @@ import { clearWalk } from "./pockets";
  * profile meets adjacent door landings without a step in either direction.
  * This is a short reversing court, not a through road or a turning circle. */
 export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, number]) {
-  const { width, depth, side, rise, apron } = r.params ?? {};
+  const { width, depth, side, rise, apron, shortCourt } = r.params ?? {};
+  // The head of a three-house block is bounded by the rear walk. Reserve
+  // a complete 6.4 m bay plus at least 7 m of approach before the apron;
+  // an ordinary side wing retains its full-depth 26 m admission floor.
   if (r.strictEra === "medieval" || r.context?.era === "medieval" ||
     width !== 5.6 || rise !== 0.23 || typeof depth !== "number" || typeof apron !== "number" ||
-    !Number.isFinite(depth + apron) || depth < 26 || depth > 45 || apron < 3 || apron > 7 ||
+    !Number.isFinite(depth + apron) || apron < 3 || apron > 7 ||
+    (shortCourt === true
+      ? depth < 18 || depth - apron < 13.4 || depth > 26 || r.context?.region !== "russia" ||
+        (r.context.era !== undefined && r.context.era !== "modern")
+      : shortCourt !== undefined || depth < 26 || depth > 45) ||
     (side !== 1 && side !== -1) ||
-    Object.keys(r.params ?? {}).some((k) => !["layout", "width", "depth", "side", "rise", "apron"].includes(k)))
+    Object.keys(r.params ?? {}).some((k) => !["layout", "width", "depth", "side", "rise", "apron", "shortCourt"].includes(k)))
     return rejection(r, "conflict", "Service court requires a surveyed vehicle crossing");
   const meshes: GalleryMesh[] = [];
   const h = width / 2, back = -depth / 2, end = -back, threshold = end - apron;
@@ -123,6 +130,6 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
   finish(walk, "service-table", [0.63, 0.62, 0.59]);
   finish(green, "service-verge", turf);
   return assetResult(r, "base.public-paving", {
-    layout: "service-drive", width, depth, side, rise, apron,
+    layout: "service-drive", width, depth, side, rise, apron, ...(shortCourt && { shortCourt }),
   }, meshes, 0, { x: 0, y: 0, z: 0 });
 }

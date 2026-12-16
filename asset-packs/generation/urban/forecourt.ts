@@ -2,6 +2,7 @@ import { loopKeys, loopRings, readLoop } from "./grove-loop";
 import { loopSlab } from "./loop-slab";
 import { gateLayout, gatePaving } from "./village-gates";
 import { quayAccessPaving } from "./quay-access-paving";
+import { lowerRiverPaving, lowerWalkLayout } from "./lower-river-paving";
 import { clearQuarterEntry, quarterEntryColour } from "./quarter-entrances";
 import { parkLayout, parkPaving } from "./park-walk-paving";
 import { promenadePaving } from "./promenade-paving";
@@ -55,6 +56,7 @@ function forecourt(r: ResolveRequest) {
   if (r.params?.layout === gateLayout) return gatePaving(r);
   if (r.params?.layout === parkLayout) return parkPaving(r);
   if (r.params?.layout === "quay-access") return quayAccessPaving(r);
+  if (r.params?.layout === lowerWalkLayout) return lowerRiverPaving(r);
   if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === restLayout) return panelRest(r);
   if (r.params?.layout === "fuel-crossing") return fuelTable(r);

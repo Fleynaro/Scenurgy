@@ -185,6 +185,28 @@ A cold skyline does not substitute for a packet or a rendered street.
 See [the review plan](../../../docs/RUSSIAN_WORLD_STYLE_PLAN.md) for the
 mixed and seasonal editor cases.
 
+### Three-building service yards
+
+On the last residential address of a bank, some deep, wide plots can
+trade a single frontage or a pedestrian pair for three independent
+buildings. Only a higher-density modern Russian panel campaign can offer
+this layout. Retain the walk-up pair, detached houses and ordinary infill
+elsewhere. A cost-dependent renewal mix can put the lift block at the
+back or beside the road, or retain an entirely low-rise group. The two
+setbacks, offset rear bar, approach bend and planting pockets follow
+the map seed and address, not the current page or detail level.
+
+Four real stair approaches lead to two side paths and a common back walk.
+A separate S-shaped lane starts at a signed, lowered public crossing
+and leads to a 5.6 × 6.4 m reversing bay; this is neither a through route
+nor a full turning circle. Only the lane gets road grip. The footpaths
+run independently along the verge and behind the bay. Each building has
+its own small footing rather than a single paving slab under the block.
+Missing sidewalks, existing reservations, incompatible local context and
+insufficient room veto the layout instead of discarding one stair or
+borrowing another parcel. See `russian-residential-block.test.ts` for
+native ramp, walkway, obstacle and page-boundary measurements.
+
 ### Inward housing pairs on the panel belt
 
 A long plot on a surveyed residential sidewalk can instead take two perpendicular

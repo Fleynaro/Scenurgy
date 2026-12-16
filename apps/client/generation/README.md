@@ -604,3 +604,25 @@ sampled supporting plane in the compact case rises 31.78 cm/m; anything
 above 32 cm/m is skipped. Mid and Near share the same placement list.
 This is a dry bank check, not evidence of dense grass across the whole
 terrain or a measurement of GPU frame rate.
+
+### Lower river paths on an already connected bank
+
+A Russian waterfront can descend from a public upper promenade to a real
+lower walking terrace. The inward start is the centre of an admitted
+upper bank panel with an accepted city-side gate, not a projected road
+stroke or an empty plot. The water-side leg turns until it follows the
+surveyed bank. Its whole footprint and ground planes are measured;
+a reserve, an occupied verge, an unsupported steep face and a blocked
+or disconnected approach leave natural terrain instead. Width follows
+the district's riverfront strength and detail. The modest built heel
+supports the paved grade rather than reshaping the river or flooding a
+road. It meets the existing bevel without adding a step. This coarse
+gameplay slope check is not a real-world accessibility certificate.
+
+On **River Town** (23041) inspect native **X: 2, Z: 0**, around
+**(350.59, 124.37)**, looking north along the west bank. The new physical
+descent reaches the next page without a duplicate owner. Near and Mid
+retain the same surveyed joints. The layout adds a reachable turning
+walk, not a second bridge or a connected path to every lower riverbank.
+Existing upper walks, route widths, authored water levels and bridges
+retain their original ownership.

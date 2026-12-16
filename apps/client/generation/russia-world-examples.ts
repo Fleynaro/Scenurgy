@@ -316,6 +316,15 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
       map: plan(138, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
     },
     {
+      // Larger urban footprint; the linear 138 town above stays compact.
+      name: "Russian city · Capital avenue",
+      map: plan(138, { cost: 0.45, density: 0.79, urbanDetail: 0.9 }, [
+        area("Editor-Witness", "city", [
+          [-550, -550], [550, -550], [550, 550], [-550, 550],
+        ]),
+      ]),
+    },
+    {
       // Keep this after Mixed: they share a seed, not the plan. The
       // short fringe deliberately exposes the gradient beyond the last
       // occupied street; translating the context border would move it.

@@ -12,7 +12,7 @@ import { exposurePalette, roadExposure, type RoadSurfaceLook } from "../exposure
 import { markings } from "../markings";
 import { planNetwork } from "./plan";
 import type { RoadNetwork } from "./plan";
-import { addHub } from "./hub";
+import { addHub, hubPavedFootprint } from "./hub";
 import type { Mouth } from "./hub";
 import { measuredWidth, shaftCell, verifyOverpasses } from "./verify";
 import type { Cell } from "./verify";
@@ -20,6 +20,25 @@ import type { Cell } from "./verify";
 export { planNetwork, readNetwork } from "./plan";
 export type { RoadNetwork, RoadNode, RoadLink } from "./plan";
 export { measuredWidth } from "./verify";
+
+/** @param graph - The same editable cross-sections as the road builder.
+ * @returns Ground sectors filled at the clipped mouths, without building meshes. */
+export function junctionPavedFootprint(graph: RoadNetwork, edits: RoadEdits = {}) {
+  const plan = planNetwork(graph, roadSettings(edits));
+  const mouths = new Map<string, Mouth[]>();
+  for (const { edge, from, to, ports } of plan.spans) {
+    for (const [end, node] of [["start", from], ["end", to]] as const) {
+      if (!node.radius) continue;
+      const list = mouths.get(node.id) ?? [];
+      list.push({ edge: edge.id, strips: ports.filter((p) => p.id === end || p.id.startsWith(end + ".")) });
+      mouths.set(node.id, list);
+    }
+  }
+  return plan.nodes.flatMap((node) => {
+    const outlets = mouths.get(node.id);
+    return outlets ? hubPavedFootprint(node, outlets) : [];
+  });
+}
 
 /**
  * @param graph - Admitted XYZ network, solved in a single asset frame.

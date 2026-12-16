@@ -334,6 +334,19 @@ A [court walk](court-walk.md) can close a short break in an existing pedestrian
 apron, including one in front of an occupied apartment. A through sidewalk on
 the opposite side of the road does not qualify as a connection.
 
+### Metropolitan avenue
+
+In a dense modern Russian city, one wider central diagonal can use six
+3.25 m through lanes (24 m including shoulders and 2 m walks). The planner
+checks a fixed five-block window before clipping to a page. Only the centre
+three arms widen; at either end the existing four-lane road continues and a
+real pair of collector legs serves the junction. The same clearance check
+protects authored roads and reservations. Parcel admission uses the actual
+paved gateway corners as well as radial sweeps, so no worksite fence can
+occupy the widened footway. Small towns, steep and wet cuts,
+and older neighbourhoods keep their existing streets and bridge approaches.
+The editable **Russian city · Capital avenue** example exposes this hierarchy.
+
 ### Bridgehead walks
 
 A [high-bank landing](riverside.ts) requires two connected native street

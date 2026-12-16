@@ -3,6 +3,7 @@ import { hubOutlets, railDeck } from "./rail-deck";
 import {
   planNetwork,
   projectInterchange,
+  junctionPavedFootprint,
   roadSettings,
   type RoadLink,
   type RoadNetwork,
@@ -124,6 +125,12 @@ function verifyTransfers(route: RouteSpec) {
     }
     if (!reached.has(from)) throw new RangeError("Motor ramp has no return route");
   }
+}
+
+/** The same snapped corner sectors as the native renderer. The fan
+ * includes paved land between radial strips; it isn't a painted shoulder. */
+export function streetJunctionFootprint(route: RouteSpec, context: Context) {
+  return junctionPavedFootprint(graph(route, context), finish(context, route));
 }
 
 function marketTown(context?: Context) {

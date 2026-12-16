@@ -16,7 +16,7 @@ import { estateGardens } from "./estate-garden";
 import { ribbon } from "./ribbon";
 import { vacantRibbonPockets } from "./ribbon-pocket";
 import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
-import { boundsOf, dice } from "../core";
+import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { surveyBench, type Bench } from "./terrace";
 import { panelTerrace } from "./panel-terrace";
@@ -24,9 +24,10 @@ import { houseDepth } from "./homestead";
 import { pavementRise } from "./forecourt";
 import { cells, type District } from "./district";
 import { collectorWidth } from "./interchange";
-import { address, corners, distance, interpolate, occupies, offset } from "./metric";
+import { address, corners, cut, distance, interpolate, occupies, offset } from "./metric";
 import { clearWalk, type Slot } from "./pockets";
 import type { streets } from "./network";
+import { streetJunctionFootprint } from "./projection";
 
 type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
@@ -132,6 +133,16 @@ function side(a: XZ, b: XZ, p: XZ) {
   return ((b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)) / distance(a, b);
 }
 
+/** A plot edge may cross a native corner even if both endpoints are clear. */
+function sectorOverlap(lot: readonly XZ[], sector: readonly XZ[]) {
+  if (lot.some((p) => pointInPolygon(p, sector)) || sector.some((p) => pointInPolygon(p, lot)))
+    return true;
+  return lot.some((p, i) => sector.some((q, j) => {
+    const a = lot[(i + lot.length - 1) % lot.length], b = sector[(j + sector.length - 1) % sector.length];
+    return !!(a && b && cut(a, p, b, q));
+  }));
+}
+
 /** @param plan - Locally expanded streets including hand-drawn alignments.
  * @param input - Required reservations, context and page of interest.
  * @param surface - Graded land and channel banks.
@@ -139,8 +150,19 @@ function side(a: XZ, b: XZ, p: XZ) {
  * not the diagonal street's whole AABB or the flyover's bounding rectangle. */
 function clearance(plan: Plan, input: PageInput, surface: Surface) {
   const roadIndex = spatialIndex(plan.paved.map(({ run }) => ({ bounds: run.bounds, value: run })));
+  // A wide six-lane junction cannot reserve only its individual link sweeps:
+  // diagonal apron sectors between those links are part of the street, too.
+  // Leave the established straight frontage and older junction tiers alone.
+  const cornerIndex = spatialIndex(plan.pieces.flatMap((piece) => {
+    if (piece.classId !== "junction" || !piece.route.links.some((l) => l.width >= 24))
+      return [];
+    return streetJunctionFootprint(piece.route, input.contextAt(piece.at)).map((sector) => {
+      const value = sector.map(([x, , z]) => offset(piece.at, piece.yaw, x, z));
+      return { bounds: boundsOf(value), value };
+    });
+  }));
   return (d: District, q: Quad, loop: readonly XZ[], bounds: Bounds, kerb = 0, across = 0) => {
-    if (!d.fringe.plot(loop, bounds)) return false;
+    if (!d.fringe.plot(loop, bounds) || cornerIndex(bounds).some((sector) => sectorOverlap(loop, sector))) return false;
     if (input.reservations.some((r) => touches(r.bounds, bounds))) return false;
     if (
       roadIndex(bounds).some((run) => {

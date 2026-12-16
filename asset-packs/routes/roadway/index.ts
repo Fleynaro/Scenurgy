@@ -92,6 +92,7 @@ export async function buildRoadway(
 export {
   buildInterchange,
   projectInterchange,
+  junctionPavedFootprint,
   planNetwork,
   readNetwork,
   measuredWidth,

@@ -79,6 +79,50 @@ function continuous(mouths: ReturnType<typeof outlet>[]) {
   if (angleCos > -0.5) return;
   return { a, b, p, q, angleCos };
 }
+const orderedMouths = (node: PlannedNode, mouths: readonly Mouth[]) =>
+  mouths.map((mouth) => outlet(node, mouth)).sort((a, b) => a.heading - b.heading);
+
+/** Native perimeter fan, before adding any render-only kerb detail. */
+function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMouths>) {
+  const c = node.at;
+  for (const [i, a] of arms.entries()) {
+    const b = arms[(i + 1) % arms.length];
+    if (!b) throw new RangeError("Missing adjacent mouth");
+    yield { tag: a.source.edge, a: a.left, b: a.right, opening: true };
+    const turn = b.heading - a.heading + (i === arms.length - 1 ? tau : 0);
+    const trimA = angle(a.heading, bearing(sub(a.right.outer, c)));
+    const trimB = angle(b.heading, bearing(sub(b.left.outer, c)));
+    if (turn - trimA + trimB < 0.001)
+      throw new RangeError("Overlapping clipped mouths: enlarge setback at " + node.id);
+    const start = angle(a.heading, bearing(sub(a.right.inner, c))) + a.heading;
+    const stop = a.heading + turn + angle(b.heading, bearing(sub(b.left.inner, c)));
+    // A reflex angle must be split, while an ordinary rectangular street
+    // keeps its straight kerb. Interior samples sit inside the clipping radius.
+    const pieces = stop - start < Math.PI - 0.01 ? 1 : Math.ceil((stop - start) / (Math.PI / 5));
+    let previous = a.right;
+    for (let j = 1; j <= pieces; j++) {
+      const t = j / pieces,
+        yaw = start + (stop - start) * t;
+      const width = a.right.width * (1 - t) + b.left.width * t;
+      const axis: Point = [Math.sin(yaw), 0, Math.cos(yaw)];
+      const inside = Math.max(0.25, node.radius * 0.85 - width);
+      const next =
+        j === pieces
+          ? b.left
+          : { inner: shift(c, axis, inside), outer: shift(c, axis, inside + width), width };
+      yield { tag: a.source.edge + "." + String(j), a: previous, b: next, opening: false };
+      previous = next;
+    }
+  }
+}
+
+/** @returns The same physical ground sectors emitted by the hub,
+ * including the pavement between otherwise disconnected radial strips. */
+export function hubPavedFootprint(node: PlannedNode, mouths: readonly Mouth[]) {
+  return Array.from(junctionSectors(node, orderedMouths(node, mouths)),
+    ({ a, b }) => [node.at, a.outer, b.outer] as const);
+}
+
 /** @param skin - Local assembly. @param node - Hub ownership and elevation.
  * @param mouths - Trimmed approaches. @param p - Shared wearing course.
  * @param footway - Optional edge profile shared by every approach.
@@ -97,7 +141,7 @@ export function addHub(
   cells: Cell[],
   footway?: Footway,
 ) {
-  const arms = mouths.map((a) => outlet(node, a)).sort((a, b) => a.heading - b.heading);
+  const arms = orderedMouths(node, mouths);
   const bend = continuous(arms);
   const id = "hub." + node.id;
   const first = skin.contact.length;
@@ -157,35 +201,7 @@ export function addHub(
       );
     }
   };
-  for (const [i, a] of arms.entries()) {
-    const b = arms[(i + 1) % arms.length];
-    if (!b) throw new RangeError("Missing adjacent mouth");
-    fill(a.source.edge, a.left, a.right, true);
-    const turn = b.heading - a.heading + (i === arms.length - 1 ? tau : 0);
-    const trimA = angle(a.heading, bearing(sub(a.right.outer, c)));
-    const trimB = angle(b.heading, bearing(sub(b.left.outer, c)));
-    if (turn - trimA + trimB < 0.001)
-      throw new RangeError("Overlapping clipped mouths: enlarge setback at " + node.id);
-    const start = angle(a.heading, bearing(sub(a.right.inner, c))) + a.heading;
-    const stop = a.heading + turn + angle(b.heading, bearing(sub(b.left.inner, c)));
-    // A reflex angle must be split, while an ordinary rectangular street
-    // keeps its straight kerb. Interior samples sit inside the clipping radius.
-    const pieces = stop - start < Math.PI - 0.01 ? 1 : Math.ceil((stop - start) / (Math.PI / 5));
-    let previous = a.right;
-    for (let j = 1; j <= pieces; j++) {
-      const t = j / pieces,
-        yaw = start + (stop - start) * t;
-      const width = a.right.width * (1 - t) + b.left.width * t;
-      const axis: Point = [Math.sin(yaw), 0, Math.cos(yaw)];
-      const inside = Math.max(0.25, node.radius * 0.85 - width);
-      const next =
-        j === pieces
-          ? b.left
-          : { inner: shift(c, axis, inside), outer: shift(c, axis, inside + width), width };
-      fill(a.source.edge + "." + String(j), previous, next, false);
-      previous = next;
-    }
-  }
+  for (const { tag, a, b, opening } of junctionSectors(node, arms)) fill(tag, a, b, opening);
   if (bend) {
     // A and B face out of the hub. Along A→B the lateral axes are
     // therefore -A.right and +B.right. Their offset lines intersect at

@@ -3,6 +3,7 @@ import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { roadY } from "./district";
 import { quayAccess } from "./quay-access";
+import { lowerRiverwalks } from "./lower-riverwalk";
 import { riverPromenades } from "./river-promenade";
 import type { Parcel } from "./frontage";
 import { address, corners, distance, occupies, offset, sweep } from "./metric";
@@ -134,5 +135,7 @@ export function promenades(
   });
   const avenues = runs.filter(p => p.roadWidth > 0);
   const banks = runs.filter(p => p.roadWidth === 0);
-  return banks.length ? avenues.concat(quayAccess([...plots, ...avenues], banks, plan, input, surface)) : runs;
+  if (!banks.length) return runs;
+  const settled = quayAccess([...plots, ...avenues], banks, plan, input, surface);
+  return avenues.concat(settled, lowerRiverwalks(settled, [...plots, ...avenues], plan, input, surface));
 }

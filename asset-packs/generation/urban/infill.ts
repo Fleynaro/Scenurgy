@@ -20,6 +20,7 @@ import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
 import { panelPair } from "./panel-pair";
+import { residentialBlock } from "./residential-block";
 import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite, regionalStock } from "./regional";
@@ -233,8 +234,11 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey): Slot[] {
   if (step && lot.panelPairFront && local && options[0] === local &&
       !park && !landmark && purpose === "private" &&
       (local.providerId === "russia.khrushchyovka" || local.providerId === "russia.brezhnevka")) {
-    const pair = panelPair(lot, input, step,
-      (slot, choice) => stockRequest(input, lot, slot, choice, input.contextAt(slot.at)));
+    const request = (slot: Slot, choice: Kind) =>
+      stockRequest(input, lot, slot, choice, input.contextAt(slot.at));
+    // A drive lease and three certified envelopes are all-or-nothing.
+    // The existing pedestrian pairs still have first refusal on leftovers.
+    const pair = residentialBlock(lot, input, step, request) ?? panelPair(lot, input, step, request);
     if (pair) return pair;
   }
   const boundary: Plan | undefined =

@@ -45,6 +45,47 @@ export function servicedBy(
   });
 }
 
+/** @param lot - Admitted ground along one real local street.
+ * @param input - Effective district and actual street context.
+ * @param at - Anchor of the residential programme behind the cut.
+ * @param lane - Centre of the independently leased drive.
+ * @param mouth - Surveyed point on the correct retained sidewalk.
+ * @param side - Hand of the S-curve, distinct from the road's own bank.
+ * @returns One cut at the signed longitudinal station, or no lease.
+ * A side wing and an inward three-house block require identical clearance
+ * from poles, intersections, page seams and a missing public sidewalk. */
+export function residentialGate(
+  lot: Parcel, input: PageInput, at: XZ, lane: XZ, mouth: XZ, side: -1 | 1,
+): CourtGate | undefined {
+  const road = lot.driveFront;
+  if (!road) return;
+  const q = relative(road.at, road.yaw, mouth);
+  const section = road.route.links[0], a = road.route.nodes[0], b = road.route.nodes[1];
+  if (!a || !b || !section || Math.abs(Math.abs(q.x) - section.width / 2) > 0.0001 ||
+    // The 32 m observer halo must include the entire decision on
+    // the road owner's page even when the drive itself is next door.
+    Math.abs(q.z) > 27 || Math.min(q.z - a.z, b.z - q.z) < 6) return;
+  // Signed sidewalk profiles may keep only one bank. The elevation of
+  // the internal table is valid only at an actual receiving footway;
+  // a missing or too narrow bank must not register a fake kerb ramp.
+  const bank = q.x < 0 ? -1 : 1;
+  const streetContextAt = input.streetContextAt ?? input.contextAt;
+  const walking = allocate(section, streetContextAt(road.at));
+  const receiving = bank < 0 ? walking.walkLeft : walking.walkRight;
+  if ((receiving ?? 0) < 1.4) return;
+  const posts = planUtilities(road, input.map.seed, streetContextAt);
+  if (posts?.posts.some((p) => distance(p, q) < 3.1)) return;
+  for (const p of [at, lane, mouth, road.at]) {
+    const c = input.contextAt(p);
+    if (c.region !== "russia" || (c.era !== undefined && c.era !== "modern") ||
+        (c.urbanDetail ?? 1) <= 0 || (c.density ?? lot.density) < 0.58 ||
+        (c.industry ?? 0) >= 0.45) return;
+  }
+  return {
+    side, road: road.id, cut: { station: q.z - a.z, side: bank },
+  };
+}
+
 /** @param lot - Entire registered plot. @param option - Admitted housing campaign.
  * @param request - Shared uncut inventory request; do not re-roll the corner.
  * @param input - Effective masks and service pole survey.
@@ -68,32 +109,9 @@ export function courtyardAccess(
   const shift = side * (lot.pavingWidth - allowance) / 2;
   const lane = offset(lot.at, lot.yaw, shift, apron / 2);
   const mouth = offset(lane, lot.yaw, 0, length / 2);
-  const q = relative(road.at, road.yaw, mouth);
-  const section = road.route.links[0], a = road.route.nodes[0], b = road.route.nodes[1];
-  if (!a || !b || !section || Math.abs(Math.abs(q.x) - section.width / 2) > 0.0001 ||
-    // The 32 m observer halo must include the entire decision on
-    // the road owner's page even when the drive itself is next door.
-    Math.abs(q.z) > 27 || Math.min(q.z - a.z, b.z - q.z) < 6) return;
-  // Signed sidewalk profiles may keep only one bank. The elevation of
-  // the internal table is valid only at an actual receiving footway;
-  // a missing or too narrow bank must not register a fake kerb ramp.
-  const bank = q.x < 0 ? -1 : 1;
-  const streetContextAt = input.streetContextAt ?? input.contextAt;
-  const walking = allocate(section, streetContextAt(road.at));
-  const receiving = bank < 0 ? walking.walkLeft : walking.walkRight;
-  if ((receiving ?? 0) < 1.4) return;
-  const posts = planUtilities(road, input.map.seed, streetContextAt);
-  if (posts?.posts.some((p) => distance(p, q) < 3.1)) return;
   const at = offset(lot.at, lot.yaw, -side * allowance / 2, 0);
-  for (const p of [at, lane, mouth, road.at]) {
-    const c = input.contextAt(p);
-    if (c.region !== "russia" || (c.era !== undefined && c.era !== "modern") ||
-        (c.urbanDetail ?? 1) <= 0 || (c.density ?? lot.density) < 0.58 ||
-        (c.industry ?? 0) >= 0.45) return;
-  }
-  const gate: CourtGate = {
-    side, road: road.id, cut: { station: q.z - a.z, side: bank },
-  };
+  const gate = residentialGate(lot, input, at, lane, mouth, side);
+  if (!gate) return;
   // A narrower side parcel still closes the corners. Resetting width
   // alone could silently change an automatic return to a straight slab.
   const modules = Math.min(10, Math.floor((width - 3) / 3.05));
