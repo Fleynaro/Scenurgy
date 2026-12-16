@@ -51,6 +51,7 @@ import { transferCorridorCards } from "./levels/invisible-hand/transfer-corridor
 import { turboliftGallery } from "./levels/invisible-hand/turbolifts";
 import { walkInConsoleGallery } from "./props/invisible-hand/walk-in-console";
 import { handGallery } from "./props/invisible-hand";
+import { theedCityCards } from "./levels/naboo/theed-city";
 import { theedPalaceGallery } from "./levels/naboo/theed-palace";
 import palaceInteriors, { palaceComponentCards } from "./levels/naboo/theed-palace/interiors";
 import { palaceGallery } from "./props/theed-palace";
@@ -128,6 +129,7 @@ const cards: readonly GalleryBuilder[] = [
   ...cityCards,
   powerHallGallery,
   theedPalaceGallery,
+  ...theedCityCards,
   generalsQuartersGallery,
   observationRouteGallery,
   commandBridgeSceneGallery,

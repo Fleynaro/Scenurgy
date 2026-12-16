@@ -24,3 +24,10 @@ Use the package exports, not repository paths. The existing subpaths under
 `@scenurgy/star-wars-pack/levels/` are `theed-palace`, `naboo-hangar`,
 `theed-palace-interiors`, `theed-palace-interiors/materials` and
 `theed-power-core`. The [export map](../../package.json) points them to this tree.
+
+## Theed canal quarter (local experiment)
+
+[Theed city](theed-city/README.md) is a separate outdoor route. It does not
+replace the palace, its interiors or their historical recipe pins. Select
+`star-wars/theed-city` in Models or compose the parts via
+`@scenurgy/star-wars-pack/levels/theed-city`.

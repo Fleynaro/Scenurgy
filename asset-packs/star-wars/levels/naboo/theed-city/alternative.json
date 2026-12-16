@@ -1,0 +1,12 @@
+{
+ "version":1,
+ "frames":[
+  {"pack":"star-wars","model":"theed-city-canal","file":"terrace.jpg","quality":"hd","camera":[-1.3,2.1,1.9,2.1,3.15,11.7,1.08]},
+  {"pack":"star-wars","model":"theed-city-canal","file":"gate.jpg","quality":"hd","camera":[0.9,1.73,34,9,2.95,42.6,0.97]},
+  {"pack":"star-wars","model":"theed-city-canal","file":"overhead.jpg","quality":"hd","camera":[53,68,3,16,1.5,36,0.95]},
+  {"pack":"star-wars","model":"theed-city-canal","preset":1,"file":"alternate.jpg","quality":"hd","camera":[-53,68,3,-16,1.5,36,0.95]},
+  {"pack":"star-wars","model":"theed-city-canal","file":"loggia.jpg","quality":"hd","camera":[12.4,1.8,46.1,19,2.55,52.8,1.09]},
+  {"pack":"star-wars","model":"theed-city-canal","file":"plaza.jpg","quality":"hd","camera":[27.8,4.45,61.4,32.9,6.5,71.1,1.07]},
+  {"pack":"star-wars","model":"theed-city-canal","file":"canal.jpg","quality":"hd","camera":[3.3,5.4,-3.2,1.8,3.2,10.8,0.94]}
+ ]
+}
