@@ -4,6 +4,7 @@ import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPr
 import { ownsUprightWall, uprightFacadeOwners } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/supports";
 import { westSillModule, westSillPoint, westSillStations } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/west-sill";
 import { upperPerimeterJoins, upperPerimeterModule, upperPerimeterPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/upper-perimeter";
+import { ownsRecessWall, recessModule, recessPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/recess";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -1326,6 +1327,185 @@ describe("private SDestroyer modular structural survey", () => {
     expect(upperPerimeterPoint(q,[3.5,0.45,3.5]).every((a,i)=>close(a,[5.5,3.45,0.5][i]!))).toBe(true);
     expect(w.draws().reduce((s,m)=>s+m.indices.length/3,0)).toBe(16);
     expect(()=>upperPerimeterModule(new Structure(),{...q,tongue:{offset:3,width:2,projection:1}})).toThrow(/Invalid passive perimeter/);
+  });
+
+
+  it("restores the exact recessed hangar floor and all eight continuous inward bearings without closing its upper gap", () => {
+    const l=surveyedLayout(), q=l.recesses?.[0]!;
+    expect(l.recesses).toHaveLength(1);
+    const sx=(u:number)=>(u-surveyOrigin[0])*metresPerUnit;
+    const sy=(u:number)=>(u-surveyOrigin[1])*metresPerUnit;
+    const sz=(u:number)=>(u-surveyOrigin[2])*metresPerUnit;
+    expect(q.at).toEqual([sx(3680),sy(-512),sz(320)]);
+    expect(q.at[1]+q.rise).toBeCloseTo(-0.4,8);
+    expect(q.liningDepth).toBeCloseTo(0.12,8);
+    const near=buildStructure(l,0),far=buildStructure(l,2);
+    const oldWalls=[
+      [0,1,3456,128,512], [0,-1,3904,128,512],
+      [2,1,0,3584,3776], [2,-1,640,3584,3776],
+    ].map(([axis,sign,plane,a,b],i)=>{
+      const along=axis===0?sz:sx, orth=axis===0?sx:sz;
+      return {id:"structure.wall.previous-recess."+i,paint:"bulkhead" as const,depth:0.12,
+        p:[along(a!),along(b!),sy(-512),sy(-24),sy(-512),sy(-24)] as const,
+        plane:{axis:axis as 0|2,sign:sign as 1|-1,at:orth(plane!)}};
+    });
+    for(const e of oldWalls) {
+      expect(ownsRecessWall(q,e.plane,e.p,e.depth)).toBe(true);
+      expect(ownsRecessWall(q,{...e.plane,sign:e.plane.sign===1?-1:1},e.p,e.depth)).toBe(false);
+      expect(ownsRecessWall(q,e.plane,[e.p[0],e.p[1]-.02,e.p[2],e.p[3],e.p[4],e.p[5]],e.depth)).toBe(false);
+      expect(ownsRecessWall(q,e.plane,e.p,2*e.depth)).toBe(false);
+    }
+    expect(l.walls.some(e=>ownsRecessWall(q,e.plane,e.p,e.depth))).toBe(false);
+    const old=buildStructure({...l,recesses:[],walls:[...l.walls,...oldWalls]},2);
+    expect(far.tri-old.tri).toBe(24);
+    expect(far.tri).toBeLessThan(15000);
+    expect(near.contact).toEqual(far.contact);
+    expect(far.ports).toEqual(old.ports);
+    expect(far.mechanisms).toEqual(old.mechanisms);
+
+    type P=readonly [number, number, number];
+    const raw=([x,y,z]:P):P=>[Math.round(x/metresPerUnit+surveyOrigin[0]),
+      Math.round(y/metresPerUnit+surveyOrigin[1]),Math.round(z/metresPerUnit+surveyOrigin[2])];
+    const triangles=(subject:typeof far)=>{
+      const out:{id:string;p:P[];n:P}[]=[];
+      for(const m of subject.meshes)for(const r of m.surfaces??[]) {
+        for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+          const v=[0,1,2].map(j=>3*m.indices[i+j]!);
+          const p=v.map(t=>[m.positions[t]!,m.positions[t+1]!,m.positions[t+2]!] as const);
+          out.push({id:r.part,p,n:[m.normals?.[v[0]!]??0,m.normals?.[v[0]!+1]??0,m.normals?.[v[0]!+2]??0]});
+        }
+      }
+      return out;
+    };
+    const area=([a,b,c]:P[])=>{
+      const u=b!.map((v,i)=>v-a![i]!),v=c!.map((v,i)=>v-a![i]!);
+      return Math.hypot(u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!)/2;
+    };
+    const expected=[[3584,0],[3776,0],[3904,128],[3904,512],[3776,640],[3584,640],[3456,512],[3456,128]] as const;
+    for(const built of [near,far]) {
+      const tris=triangles(built), shell=tris.filter(t=>t.id.startsWith(q.id+"."));
+      expect(shell).toHaveLength(72);
+      const base=shell.filter(t=>t.id.endsWith(".floor")&&t.p.every(v=>close(v[1],sy(-512))));
+      expect(base).toHaveLength(2);
+      expect(base.every(t=>t.n[1]>0.999999)).toBe(true);
+      expect(base.reduce((n,t)=>n+area(t.p),0)).toBeCloseTo(50.4,4);
+      expect([...new Set(base.flatMap(t=>t.p.map(v=>raw(v).join(","))))].sort()).toEqual(
+        ["3440,-512,-16","3440,-512,656","3920,-512,-16","3920,-512,656"].sort());
+      const walls=shell.filter(t=>t.id.endsWith(".lining"));
+      expect(walls).toHaveLength(16);
+      expect(walls.reduce((n,t)=>n+area(t.p),0)).toBeCloseTo((2*4.8+2*2.4+4*1.6*Math.SQRT2)*6.1,3);
+      for(const [i,[x,z]] of expected.entries()){
+        const [a,b]=expected[(i+1)%8]!, dx=a-x,dz=b-z,len=Math.hypot(dx,dz);
+        const stock=walls.filter(t=>t.id===q.id+".side."+i+".lining");
+        expect(stock).toHaveLength(2);
+        expect([...new Set(stock.flatMap(t=>t.p.map(v=>raw(v).join(","))))].sort()).toEqual(
+          [[x,-512,z],[x,-24,z],[a,-512,b],[a,-24,b]].map(v=>v.join(",")).sort());
+        expect(stock.every(t=>close(t.n[0],-dz/len)&&close(t.n[1],0)&&close(t.n[2],dx/len))).toBe(true);
+        // A second full axial cap or partial wall face in the same rectangle
+        // would count here. Shared line-only edges do not meet the plane test.
+        if(!dx||!dz){
+          const axis=dx===0?0:2, other=axis===0?2:0;
+          const plane=axis===0?x:z, ends=axis===0?[z,b]:[x,a];
+          const min=Math.min(...ends),max=Math.max(...ends);
+          const dup=tris.filter(t=>t.p.map(raw).every(v=>v[axis]===plane)
+            &&t.p.map(raw).every(v=>v[1]>=-512&&v[1]<=-24&&v[other]>=min&&v[other]<=max)
+            &&(axis===0?t.n[0]*-dz/len:t.n[2]*dx/len)>0.99999);
+          expect(dup.map(t=>t.id)).toEqual(stock.map(t=>t.id));
+        }
+      }
+      expect(shell.filter(t=>t.id.endsWith(".rim"))).toHaveLength(0);
+      const upper=shell.filter(t=>t.id.endsWith(".upper-liner"));
+      expect(upper).toHaveLength(16);
+      expect(upper.every(t=>t.p.every(v=>v[1]>=sy(-24)-1e-5&&v[1]<=1e-5)&&close(t.n[1],0))).toBe(true);
+      expect(shell.every(t=>t.p.every(v=>v[1]<=1e-5))).toBe(true);
+    }
+    // Original Y8 main deck touches the rectangle but does not bridge it.
+    for (const x of [3472,3680,3888]) for (const z of [24,320,620])
+      expect(hasDeck(l,sx(x),sz(z),0)).toBe(false);
+    for (const [x,z] of [[3424,320],[3936,320],[3680,-32],[3680,672]])
+      expect(hasDeck(l,sx(x!),sz(z!),0)).toBe(true);
+  });
+
+  it("reuses the chamfer well at another angle and validates backing without filling its entrance", () => {
+    const original=surveyedLayout().recesses![0]!, w=new Structure();
+    const q={...original,id:"structure.recess.reuse",at:[4,-3,1] as const,yaw:Math.PI/2,
+      width:5,length:7,corner:1.2,rise:2.8,liningDepth:0.18,floorFlange:0.25,collar:undefined};
+    const point=recessPoint(q,[1.3,2.8,-3.5]);
+    expect(point.every((v,i)=>close(v,[0.5,-0.2,-0.3][i]!))).toBe(true);
+    recessModule(w,q);
+    const surfaces=w.draws().flatMap(m=>(m.surfaces??[]).filter(r=>r.part.includes(".rim")));
+    expect(surfaces).toHaveLength(8);
+    expect(w.draws().reduce((n,m)=>n+m.indices.length/3,0)).toBe(60);
+    expect(()=>recessModule(new Structure(),{...q,floorFlange:0.12})).toThrow(/Invalid chamfered recess/);
+    expect(()=>recessModule(new Structure(),{...q,corner:2.6})).toThrow(/Invalid chamfered recess/);
+  });
+
+
+  it("seats the actual level-height collar on the deck with one owner and preserves the octagonal opening", () => {
+    const l=surveyedLayout(), q=l.recesses![0]!, v=buildStructure(l,2);
+    const sx=(u:number)=>(u-surveyOrigin[0])*metresPerUnit;
+    const sz=(u:number)=>(u-surveyOrigin[2])*metresPerUnit;
+    expect(q.collar?.rise).toBeCloseTo(0.4,9);
+    const old=buildStructure({...l,recesses:[{...q,collar:undefined}]},2);
+    expect(v.tri-old.tri).toBe(12);
+    expect(v.ports).toEqual(old.ports);
+    expect(v.mechanisms).toEqual(old.mechanisms);
+
+    type P=readonly [number,number];
+    const areaOf=(f:P[])=>Math.abs(f.reduce((s,[x,z],i)=>{
+      const [u,w]=f[(i+1)%f.length]!;
+      return s+x*w-z*u;
+    },0))/2;
+    const clip=(face:P[])=>{
+      let poly=face;
+      for(const [axis,edge,sign] of [[0,sx(3440),1],[0,sx(3920),-1],[1,sz(-16),1],[1,sz(656),-1]] as const){
+        const cut:P[]=[];
+        for(const [i,a] of poly.entries()){
+          const b=poly[(i+1)%poly.length]!, u=(a[axis]-edge)*sign, v=(b[axis]-edge)*sign;
+          if(u>=0)cut.push(a);
+          if((u>=0)!==(v>=0)){const k=u/(u-v);cut.push([a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])]);}
+        }
+        poly=cut;
+      }
+      return poly;
+    };
+    const collars:P[][]=[];
+    let total=0;
+    const stem=q.id+".side.", joins=new Map<string,Set<string>>();
+    for(const m of v.meshes)for(const r of m.surfaces??[])for(let j=r.firstIndex;j<r.firstIndex+r.indexCount;j+=3){
+      const idx=[0,1,2].map(i=>3*m.indices[j+i]!);
+      if(r.part.startsWith(stem)&&(r.part.endsWith(".lining")||r.part.endsWith(".upper-liner"))) {
+        const at=joins.get(r.part)??new Set<string>();
+        for(const i of idx)if(close(m.positions[i+1]!,-0.4))
+          at.add([m.positions[i]!,m.positions[i+1]!,m.positions[i+2]!].join(","));
+        joins.set(r.part,at);
+      }
+      if(!idx.every(i=>close(m.positions[i+1]!,0)))continue;
+      const t=idx.map(i=>[m.positions[i]!,m.positions[i+2]!] as const);
+      const a=areaOf(clip(t));if(a<=1e-5)continue;
+      expect(r.part.startsWith(q.id+".collar."),"Nonexclusive top collar: "+r.part).toBe(true);
+      expect(m.normals?.[idx[0]!+1]).toBeCloseTo(1,6);
+      total+=a;collars.push(t);
+    }
+    expect(collars).toHaveLength(12);
+    expect(total).toBeCloseTo(10.72,4);
+    for(let i=0;i<8;i++){
+      const a=joins.get(stem+i+".lining"), b=joins.get(stem+i+".upper-liner");
+      expect(a?.size).toBe(2);
+      expect(b).toEqual(a);
+    }
+    const edge=([x,z]:P,[u,v]:P,[a,b]:P)=>(u-x)*(b-z)-(v-z)*(a-x);
+    for(let x=3448;x<3920;x+=16)for(let z=-8;z<656;z+=16){
+      const point=[sx(x),sz(z)] as const;
+      const visible=collars.some(f=>{
+        const a=f.map((u,i)=>edge(u,f[(i+1)%3]!,point));
+        return a.every(v=>v>=-1e-7)||a.every(v=>v<=1e-7);
+      });
+      // Derived solely from the raw signed source opening, not the module.
+      const inHole=x>3456&&x<3904&&z>0&&z<640&&x-3456+z>128&&3904-x+z>128
+        &&x-3456+640-z>128&&3904-x+640-z>128;
+      if(visible===inHole)throw Error("Source collar coverage mismatch at "+x+","+z);
+    }
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

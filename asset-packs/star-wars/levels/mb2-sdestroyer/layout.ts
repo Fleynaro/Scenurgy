@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { measuredRecess, ownsRecessWall, recessModule, type Recess } from "./recess";
 import { measuredUpperPerimeter, upperPerimeterJoins, upperPerimeterModule, type UpperPerimeter } from "./upper-perimeter";
 import { measuredWestSillBand, westSillModule, type WestSillBand } from "./west-sill";
 import { budgetLevelPracticals, factoryLightModule, factoryPractical, measuredFactoryLights, type FactoryLight } from "./factory-lights";
@@ -83,6 +84,7 @@ export type Layout = Readonly<{
   factoryLights?: readonly FactoryLight[];
   westSills?: readonly WestSillBand[];
   upperPerimeters?: readonly UpperPerimeter[];
+  recesses?: readonly Recess[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -232,6 +234,7 @@ export function surveyedLayout(): Layout {
   }
   const posts = measuredSupports(metresPerUnit, surveyOrigin);
   const highBay = measuredUpperPerimeter(metresPerUnit, surveyOrigin);
+  const recess = measuredRecess(metresPerUnit, surveyOrigin);
   const stock: Wall[] = walls.flatMap(([axis, sign, h, paint, ...row]) => {
     const plane: Plane = {
       axis: axis === 0 ? 0 : 2,
@@ -243,6 +246,8 @@ export function surveyedLayout(): Layout {
     // When the typed upright owns an exact, same-facing face and contains
     // the entire wall backing, do not mount a second coplanar moulding.
     if (posts.some((p) => ownsUprightWall(p, plane, front, stockDepth))) return [];
+    // Matched axial faces are emitted once by the continuous chamfer lining.
+    if (ownsRecessWall(recess, plane, front, stockDepth)) return [];
     let pieces = [front];
     for (const g of gates) {
       const y = g.at[1],
@@ -357,6 +362,7 @@ export function surveyedLayout(): Layout {
     factoryLights: measuredFactoryLights(metresPerUnit, surveyOrigin),
     westSills: [measuredWestSillBand(metresPerUnit, surveyOrigin)],
     upperPerimeters: [highBay],
+    recesses: [recess],
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -458,6 +464,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.factoryLights ?? []) factoryLightModule(w, p, lod);
   for (const p of layout.westSills ?? []) westSillModule(w, p);
   for (const p of layout.upperPerimeters ?? []) upperPerimeterModule(w, p);
+  for (const p of layout.recesses ?? []) recessModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

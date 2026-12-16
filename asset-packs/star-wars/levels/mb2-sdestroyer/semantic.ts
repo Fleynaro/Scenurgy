@@ -58,6 +58,12 @@ const roles = [
   "west-sill-toe-wall",
   "upper-perimeter-stock",
   "upper-perimeter-underside",
+  "recess-base",
+  "recess-lining",
+  "recess-backing",
+  "recess-rim",
+  "recess-collar",
+  "recess-upper-liner",
   "light-standard",
   "light-standard-brace",
   "light-standard-housing",
@@ -130,6 +136,10 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "recess":
+      return p.includes("floor") ? "recess-base" : p.includes("rim") ? "recess-rim"
+        : p.includes("collar") ? "recess-collar" : p.includes("upper-liner") ? "recess-upper-liner"
+        : p.includes("back") ? "recess-backing" : "recess-lining";
     case "upper-perimeter":
       return p.includes("under") ? "upper-perimeter-underside" : "upper-perimeter-stock";
     case "west-sill":

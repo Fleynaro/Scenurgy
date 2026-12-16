@@ -116,6 +116,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
   The source floor-looking face beyond the Z1728 deck seam is a
   non-solid *skies/normallight* proxy, used also on walls and ceilings,
   not the original solid *Floor_Hangar*. It remains an opening.
+- [Chamfered hangar recess](recess.ts): a 6.00 by 8.40 m stock base
+  reaches the exact original -6.50 m datum, with four axial bearings and
+  four actual 45-degree sides. A 0.40 m inward return attaches the liner
+  to the single 10.72 square metre upper collar at main-deck height.
+  The octagonal hole remains visible; the ring does not duplicate the
+  existing deck or advertise a route. The separate recessed hardware
+  and caution pattern are intentionally not implied by this shell.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -186,6 +193,17 @@ upright faces, and 26 existing attachment ports. The net Far change is
 the authentic exterior void reads dark rather than as a rendered
 lower deck. Only the top and upright bearings are seen from that view;
 the downward surface was verified numerically rather than visually.
+
+W36 passed 37/37 numeric checks in 8.43 s for the original floor and
+inward lining. Its W37 shot still showed an artificial dark gap around
+the lining because the original upper collar was missing. W38 passed
+38/38 in 8.41 s: the surveyed collar has one signed owner, all 1,260 raw
+top probes match the open centre and each of the eight bearing joints
+matches both adjacent surfaces. Far adds 24 triangles vs the pre-recess
+base and keeps the existing 15,000 limit. The W39 native Near/HD view
+(33,852 triangles, 9 draws), using the unchanged W37 framing and lights,
+shows the supported continuous rim, the opening, and the room below.
+The finish is procedural stock, not source color calibration.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named
