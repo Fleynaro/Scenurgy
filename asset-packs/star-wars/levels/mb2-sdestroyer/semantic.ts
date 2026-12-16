@@ -52,6 +52,10 @@ const roles = [
   "ladder-foot",
   "catwalk-guard-rail",
   "catwalk-guard-upright",
+  "light-standard",
+  "light-standard-brace",
+  "light-standard-housing",
+  "light-standard-lens",
   "coffer-rim",
   "coffer-lens",
   "support-foot",
@@ -120,6 +124,9 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "factory-light":
+      return p.includes("lens") ? "light-standard-lens" : p.includes("brace") ? "light-standard-brace"
+        : p.includes("housing") ? "light-standard-housing" : "light-standard";
     case "guard":
       return p.includes("rail") ? "catwalk-guard-rail" : "catwalk-guard-upright";
     case "ladder":

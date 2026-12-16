@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/ladders";
+import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPractical } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -959,6 +960,82 @@ describe("private SDestroyer modular structural survey", () => {
       expect(minimumArea).toBeGreaterThan(0.00001);
     }
     expect(n.contact).toEqual(far.contact);
+  });
+
+
+  it("seats four surveyed bent light standards and welds all Far lens silhouettes", async () => {
+    const l=surveyedLayout(), units=l.factoryLights ?? [], near=buildStructure(l,0), far=buildStructure(l,2);
+    const x=(v:number)=>(v-surveyOrigin[0])*metresPerUnit, z=(v:number)=>(v-surveyOrigin[2])*metresPerUnit;
+    const expected=[
+      [2944,-2624,Math.PI/4],[2944,-2176,-Math.PI/4],[2496,-2176,-3*Math.PI/4],[2496,-2624,3*Math.PI/4],
+    ] as const;
+    expect(units).toHaveLength(4);
+    expect(near.contact).toEqual(far.contact);
+    expect(far.ports).toEqual(near.ports);
+    for(const [i,p] of units.entries()){
+      const [u,v,yaw]=expected[i]!, [c,s]=[Math.cos(yaw),Math.sin(yaw)];
+      expect(p.at).toEqual([x(u),0,z(v)]);
+      expect(p.yaw).toBeCloseTo(yaw,12);
+      for(const a of [-0.34,0,0.34])for(const b of [-0.23,0,0.23]){
+        const q=factoryLightPoint(p,[a,0,b]);
+        expect(hasDeck(l,q[0],q[2],0),p.id+" physical foot receiver").toBe(true);
+      }
+      const rows=(built:typeof near)=>built.meshes.flatMap(m=>(m.surfaces??[]).flatMap(r=>r.part.startsWith(p.id+".")?[{m,r}]:[]));
+      const closeStock=rows(near), distStock=rows(far);
+      expect(closeStock.some(({r})=>r.part.endsWith(".lens.upper"))).toBe(true);
+      expect(closeStock.some(({r})=>r.part.endsWith(".lens.lower"))).toBe(true);
+      expect(distStock.reduce((n,{r})=>n+r.indexCount/3,0)).toBe(8);
+      expect(distStock).toHaveLength(2);
+      const vertices=({m,r}:typeof distStock[number])=>{
+        const result=new Set<string>();
+        for(let j=r.firstIndex;j<r.firstIndex+r.indexCount;j++){
+          const k=3*m.indices[j]!;
+          result.add([m.positions[k],m.positions[k+1],m.positions[k+2]].join(","));
+        }
+        return result;
+      };
+      const stem=vertices(distStock.find(({r})=>r.part.endsWith(".silhouette"))!);
+      const lens=vertices(distStock.find(({r})=>r.part.endsWith(".lens.lower"))!);
+      expect([...lens].filter(v=>stem.has(v))).toHaveLength(2);
+      let highest=-Infinity,minV=Infinity,maxV=-Infinity,minU=Infinity,maxU=-Infinity;
+      for(const {m,r} of closeStock) for(let j=r.firstIndex;j<r.firstIndex+r.indexCount;j++){
+        const k=3*m.indices[j]!, x=m.positions[k]!-p.at[0], zz=m.positions[k+2]!-p.at[2];
+        const hu=c*x-s*zz,hv=s*x+c*zz;
+        minU=Math.min(hu,minU);maxU=Math.max(hu,maxU);minV=Math.min(hv,minV);maxV=Math.max(hv,maxV);
+        highest=Math.max(highest,m.positions[k+1]!);
+      }
+      const limits=[-53.625,53.984375,-24.703125,24.703125,192.328125];
+      for(const [k,v] of [minU,maxU,minV,maxV,highest].entries())
+        expect(v,"Float32 source envelope to 0.05 mm").toBeCloseTo(limits[k]!*metresPerUnit,4);
+      expect(near.mechanisms.controls.some(c=>c.outputs.some(p=>p.part.includes("factory-light")))).toBe(false);
+    }
+    expect(far.tri).toBeLessThan(15000);
+    const contract=await structuralContract(l,near.meshes,near.contact,near.ports,0);
+    expect(contract.construction.parts.filter(p=>p.type.endsWith(".light-standard-housing"))).toHaveLength(4);
+  });
+
+  it("selects two genuine local hangar lights deterministically without spending on every lens", () => {
+    const l=surveyedLayout(), p=l.factoryLights!;
+    const x=(v:number)=>(v-surveyOrigin[0])*metresPerUnit, z=(v:number)=>(v-surveyOrigin[2])*metresPerUnit;
+    const center=[x(2720),1.35,z(-2400)] as const;
+    const candidates=p.map(factoryPractical);
+    for(const c of candidates){
+      expect(c.beam).toBeDefined();
+      const [dx,dy,dz]=c.beam!.direction;
+      expect(Math.hypot(dx,dy,dz)).toBeCloseTo(1,12);
+      expect(dy).toBeLessThan(-0.9);
+      expect((center[0]-c.at[0])*dx+(center[2]-c.at[2])*dz).toBeGreaterThan(0);
+      expect(c.at[1]).toBeLessThan(p[0]!.lowerLens[0][1]);
+    }
+    const a=buildStructure(l,0,center).lights, b=buildStructure(l,2,center).lights;
+    expect(a).toHaveLength(2);
+    expect(a).toEqual(b);
+    expect(a.every(c=>c.id?.startsWith("structure.factory-light."))).toBe(true);
+    expect(budgetLevelPracticals(center,[...candidates].reverse())).toEqual(budgetLevelPracticals(center,candidates));
+    expect(budgetLevelPracticals([x(40),0,z(40)],candidates)).toHaveLength(0);
+    const w=new Structure();
+    factoryLightModule(w,{...p[0]!,id:"structure.factory-light.alternate",at:[2,1,3],yaw:0},0);
+    expect(w.draws().some(d=>d.surfaces?.some(s=>s.part.endsWith(".lens.upper")))).toBe(true);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

@@ -88,6 +88,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
   wall reveal with one inward face at each jamb and under the soffit;
   the native 0.20 m door datum/ports and 2.40 m opening do not change.
   No controller is added for this opening.
+- [Factory light standards](factory-lights.ts): restores four surveyed
+  inward-facing standards with a flexibly instanced leaning body, two
+  approximate illuminated covers, and original floor locations.
+  Far uses one eight-triangle silhouette and a joined optical rim per
+  prop; contact remains unchanged. The preview can opt into a shared
+  two-light pool of genuine directional sources selected by viewpoint.
+  No fixture is interactive and no light is baked.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -127,9 +134,16 @@ W24 compared the new Near rail silhouettes in the exact W21 camera and
 preview lighting. That frame has 33,904 triangles and 25 draw calls.
 It does not verify Far visually or the eventual in-game camera.
 
+W25 passed 30/30 targeted tests in 6.68 s. It checked all four exact
+mounting transforms, physical feet, source envelope, welded Far heads,
+the existing Far cap, and bounded lighting without a change to the
+default service-room inspection. W26 showed all four standards and two
+actual pools in one 1440×900 Near/HD hangar capture (34,280 triangles,
+25 draws); there were no additional fill or atmosphere passes.
+
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named
-cargo entities, six source usable entities and five of seven source
+cargo entities, six source usable entities and one of seven source
 static props. Real collision while opening/closing is not implemented. No claim
 of complete scene fidelity, production visuals, physical mobile
 performance or redistributability follows from this checkpoint.

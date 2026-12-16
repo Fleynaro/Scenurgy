@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { budgetLevelPracticals, factoryLightModule, factoryPractical, measuredFactoryLights, type FactoryLight } from "./factory-lights";
 import { catwalkGuardModule, measuredCatwalkGuards, type CatwalkGuard } from "./catwalk-guards";
 import { ladderModule, measuredCatwalkLadders, type Ladder } from "./ladders";
 import { deckSupport, measuredSupports, type DeckSupport } from "./supports";
@@ -77,6 +78,7 @@ export type Layout = Readonly<{
   posts?: readonly DeckSupport[];
   ladders?: readonly Ladder[];
   guards?: readonly CatwalkGuard[];
+  factoryLights?: readonly FactoryLight[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -339,6 +341,7 @@ export function surveyedLayout(): Layout {
     posts: measuredSupports(metresPerUnit, surveyOrigin),
     ladders: measuredCatwalkLadders(metresPerUnit, surveyOrigin),
     guards: measuredCatwalkGuards(metresPerUnit, surveyOrigin),
+    factoryLights: measuredFactoryLights(metresPerUnit, surveyOrigin),
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -402,7 +405,7 @@ export function alternateLayout(): Layout {
 /** Build either surveyed or newly authored placements through one geometry
  * path. Ports and contacts are emitted from the same admitted dimensions,
  * independently of material quality and selected representation. */
-export function buildStructure(layout: Layout, lod: Detail) {
+export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   if (lod !== 0 && lod !== 1 && lod !== 2) throw new RangeError("Unknown map representation");
   const w = new Structure();
   for (const floor of layout.floors)
@@ -437,7 +440,11 @@ export function buildStructure(layout: Layout, lod: Detail) {
   for (const p of layout.posts ?? []) deckSupport(w, p);
   for (const q of layout.ladders ?? []) ladderModule(w, q, lod);
   for (const q of layout.guards ?? []) catwalkGuardModule(w, q, lod);
-  const lights = layout.systems ? cofferLights(layout.systems.coffer) : [];
+  for (const p of layout.factoryLights ?? []) factoryLightModule(w, p, lod);
+  const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
+  const lights = lightEye
+    ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])
+    : serviceLights;
   const controlled = layout.gates
     .filter((g) => layout.rigged?.has(g.id))
     .map((g) => splitOpening(g, lod));
