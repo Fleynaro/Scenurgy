@@ -522,3 +522,22 @@ The cut under one of these lots and the swept paths, safety surface,
 rest areas and approaches remain physical. The parcel is still a land
 reservation, not a visible boundary drawn on the lawn. See the
 [site checks](../../../tests/integration/vector/russian-yard-margin.test.ts).
+
+### A planted loop between two public entrances
+
+On a retained modern Russian footway the `walk` programme may curve around
+a central stand of trees. This needs at least 32.5 m across the plot and
+27 m behind the approach. It does not convert a ramp, through path,
+cross-street return, pocket or play yard. Low-detail or explicitly cleared
+sites keep their straight walks.
+
+- `leftBow` and `rightBow` are local lateral distances in metres, resolved
+  independently from the same address and capped by run and planting space.
+- `leftSeat` and `rightSeat` are normalized stops measured from the back
+  cross-path. Zero means no turnout. A passing bay follows an existing
+  table; it is not a request to add another table or move the rear seats.
+
+Entrances remain 2.45 m wide. The two paths, three soil beds and fitted
+shade envelopes share twelve longitudinal spans, identical at all LODs.
+The slab owner keeps the whole cross-section even when a tree is on the
+next page. See [native sections and owner checks](../../../tests/integration/vector/russian-grove-loop.test.ts).

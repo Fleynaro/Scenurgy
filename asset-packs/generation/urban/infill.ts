@@ -1,3 +1,4 @@
+import { groveLoop } from "./grove-loop";
 import { featherGarden, panelEdges } from "./garden-edge";
 import { gatePath, gateVisible } from "./village-gates";
 import { promenadeStock } from "./promenade-stock";
@@ -258,7 +259,9 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   // margin on both sides. Native and horizon projections keep one pivot.
   if (!park) slots.unshift({ id, at, width, depth: boundary ? depth - 3.4 : depth, options, step });
   const layout = park ?? boundary;
-  if (layout) slots.push(...gardenStock(lot, layout, input.map.seed, step));
+  const stock = layout ? gardenStock(lot, layout, input.map.seed, step) : [];
+  const loop = layout === "walk" ? groveLoop(lot, input, stock) : undefined;
+  slots.push(...(loop?.stock ?? stock));
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
   if (step) {
@@ -291,6 +294,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
             depth: length,
             rise: step,
             ...(layout && { layout, apron: verge + lot.kerbReach }),
+            ...loop?.paving,
             ...court?.paving,
           },
         },

@@ -1,3 +1,4 @@
+import { walkFrame } from "./grove-loop";
 import { regionalStock } from "./regional";
 import type { ResolveRequest } from "../contracts";
 import { dice } from "../core";
@@ -119,13 +120,12 @@ export function garden(plan: Plan, width: number, depth: number): Plot[] {
   } else if (plan === "walk") {
     // A shaded U promenade with two separate entrances, one on each side
     // of the central bed. Both connect to the same clear through walk.
-    const bed = Math.max(1.55, x * 0.28),
-      outer = bed + 2.45;
+    const { bed, outer, start } = walkFrame(width, depth);
     add("rest", -x, x, -z, -z + 2.35);
-    add("path", -x, x, -z + 2.35, -z + 5.05);
-    pair("path", bed, outer, -z + 5.05, z);
-    add("lawn", -bed, bed, -z + 5.05, z);
-    pair("lawn", outer, x, -z + 5.05, z);
+    add("path", -x, x, -z + 2.35, start);
+    pair("path", bed, outer, start, z);
+    add("lawn", -bed, bed, start, z);
+    pair("lawn", outer, x, start, z);
   } else {
     // The focus is its own reserved island surrounded by >2 m of paved
     // clearance. The court has a wider gate for play and service access.

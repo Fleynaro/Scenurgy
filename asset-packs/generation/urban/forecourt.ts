@@ -1,3 +1,5 @@
+import { loopKeys, loopRings, readLoop } from "./grove-loop";
+import { loopSlab } from "./loop-slab";
 import { gateLayout, gatePaving } from "./village-gates";
 import { quayAccessPaving } from "./quay-access-paving";
 import { clearQuarterEntry, quarterEntryColour } from "./quarter-entrances";
@@ -12,7 +14,7 @@ import { lawnMap } from "./sward";
 import { makeBeveledBox } from "@scenurgy/base-pack";
 import { parseLocalId } from "@scenurgy/contracts";
 import { gardenTiles, halfDrive, halfPath } from "./yard";
-import { garden, plans } from "./garden";
+import { garden, plans, type Plot } from "./garden";
 import { aggregate } from "../terrain/aggregate";
 import { snowCover } from "../terrain/season";
 import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
@@ -84,6 +86,7 @@ function forecourt(r: ResolveRequest) {
   if (
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
+        !(style === "walk" && loopKeys.some(key => k === key)) &&
         !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear" ||
           k === "walkLeft" || k === "walkRight" || k === "frontWalk" || k === "restSide")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
@@ -135,6 +138,10 @@ function forecourt(r: ResolveRequest) {
       "unsupported",
       "Public paving needs a finite 1–60 m by 1–45 m footprint and 5–25 cm rise",
     );
+  const bent = style === "walk" && r.params && loopKeys.some(key => key in (r.params ?? {}));
+  const loop = bent && r.params ? readLoop(r.params, width, depth - pull, r.context) : undefined;
+  if (bent && !loop) return rejection(r, "conflict", "Walk curvature exceeds its measured garden");
+  const rings = loop ? loopRings(loop, width, depth - pull) : undefined;
   const historic = r.context?.era === "medieval";
   const widthOfKerb = historic ? 0.22 : 0.28;
   const meshes: GalleryMesh[] = [];
@@ -148,16 +155,18 @@ function forecourt(r: ResolveRequest) {
     colour: readonly [number, number, number],
     kerb: boolean,
     turf = false,
+    longitudinal?: Plot,
   ) {
     const id = parseLocalId(name, "/paving");
-    const block = makeBeveledBox({
+    const block = rings && longitudinal ? loopSlab(id, longitudinal, rings, pull, size[1])
+      : makeBeveledBox({
       id,
       slot: id,
       size,
       materialScale: 1,
       // Internal courses meet on a shared plane. At neighbourhood LOD,
       // cutting a bevel along each hidden edge wastes most of a pad's faces.
-      radius: footing || court || landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
+      radius: loop || footing || court || landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
       steps: 1,
       pose: { position: [x, size[1] * 0.5, z], rotation: [0, 0, 0, 1] },
     });
@@ -359,6 +368,7 @@ function forecourt(r: ResolveRequest) {
         colour,
         false,
         planted,
+        p.use === "lawn" || (p.use === "path" && p.x !== 0) ? p : undefined,
       );
     }
   }
@@ -412,7 +422,7 @@ function forecourt(r: ResolveRequest) {
   return assetResult(
     r,
     "base.public-paving",
-    { width, depth, rise, ...(style && { layout: style, apron: pull }) },
+    { width, depth, rise, ...(style && { layout: style, apron: pull }), ...loop },
     meshes,
     0,
     {
