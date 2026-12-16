@@ -6,6 +6,7 @@ import { caveReservations, prepareExcavations, surfaceFor } from "@scenurgy/gene
 import { frontages, publicWay, relative, streets } from "@scenurgy/generation-pack/urban";
 import { expect, it } from "vitest";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 /* eslint-disable no-restricted-imports -- Inspect a signed bank and native plot ownership without a new public API. */
 import { prepareMap } from "../../../asset-packs/generation/core/prepare";
@@ -145,11 +146,20 @@ function overlapArea(walk: readonly XZ[], property: readonly XZ[]) {
   }, 0)) / 2;
 }
 
-it("joins a signed high bank to an actual sidewalk, leaving unsupported ends closed", async () => {
+// Preserve the former through-spur as an independently authored street.
+// Do not make crossing rights depend on the new gallery preset ending at a T.
+const withSpur: VectorMap = {
+  ...map,
+  features: map.features.map(f => f.kind === "line" && f.id === "Main-boulevard"
+    ? { ...f, points: [...f.points, { x: 346, z: 51 }] } : f),
+};
+
+it.each([["explicit spur", withSpur], ["T junction", map]] as const)(
+  "joins a signed high bank to an actual sidewalk: %s", async (_name, drawing) => {
   const page = { x: 2, z: 0 }, lod = 1;
-  const { plan, layout, surface, lots } = survey(map, page);
+  const { plan, layout, surface, lots } = survey(drawing, page);
   const links = lots.filter(l => l.quayAccess && owner(l.at).x === page.x && owner(l.at).z === page.z);
-  const neighbours = [survey(map, { x: 2, z: -1 }), survey(map, { x: 2, z: 1 })];
+  const neighbours = [survey(drawing, { x: 2, z: -1 }), survey(drawing, { x: 2, z: 1 })];
   const allLots = [...new Map([...lots, ...neighbours.flatMap(n => n.lots)].map(p => [p.id, p])).values()];
   const jointOwner = neighbours.some(n => n.lots.some(p => links.some(l =>
     l.id === p.id && JSON.stringify(l.quayAccess) === JSON.stringify(p.quayAccess))));
@@ -161,7 +171,7 @@ it("joins a signed high bank to an actual sidewalk, leaving unsupported ends clo
   expect(closed.length).toBeGreaterThan(0);
   const cleared = { ...layout, contextAt: (p: XZ) => ({ ...layout.contextAt(p), riverfront: 0 }) };
   expect(quayAccess([], banks, plan, cleared, surface).some(p => p.quayAccess)).toBe(false);
-  const session = openVectorGeneration(map);
+  const session = openVectorGeneration(drawing);
   const result = await session.page({ page, lod });
   expect(result.issues).toEqual([]);
   for (const link of links) {
@@ -219,7 +229,13 @@ it("joins a signed high bank to an actual sidewalk, leaving unsupported ends clo
     }
   }
   const capped = result.instances.filter(i => i.params?.capEnd || i.params?.capStart);
-  expect(capped.length).toBeGreaterThan(0);
+  if (drawing === withSpur) {
+    expect(capped.length).toBeGreaterThan(0);
+    const road = new SurfaceGrid(result.bounds);
+    for (const i of result.instances) if (i.classId === "road" || i.classId === "junction")
+      for (const m of i.meshes) Array.from(road.add(i, m));
+    expect(road.sample(339, 51)?.kind).toBe("road");
+  } else expect(capped).toHaveLength(0);
   for (const cap of capped) {
     const mesh = cap.meshes.find(m => m.part === "avenue-walk");
     if (!mesh) throw Error("Missing terminating walk");
@@ -227,3 +243,73 @@ it("joins a signed high bank to an actual sidewalk, leaving unsupported ends clo
     if (cap.params?.capEnd) expect(mesh.positions[8 * 9 + 2]).toBeCloseTo(4.18, 6);
   }
 }, 20_000);
+
+it("ends the gallery boulevard on the quay, not across the planted west-bank walk", async () => {
+  const examples = russiaWorldExamples.filter(e => e.map.seed === 23041);
+  expect(examples).toHaveLength(2);
+  const page = { x: 2, z: 0 };
+  for (const { map: town } of examples) {
+    const session = openVectorGeneration(town);
+    for (const lod of [0, 1, 2] as const) {
+      const result = await session.page({ page, lod });
+      expect(result.issues).toEqual([]);
+      const stamp = { page, lod, revision: 1, epoch: 1 };
+      const bytes = packetBytes(readPacket({ result, stamp, elapsedMs: 0 }, stamp));
+      expect(bytes).toBeLessThanOrEqual(LIMITS.pageBytes);
+      const road = new SurfaceGrid(result.bounds), walk = new SurfaceGrid(result.bounds);
+      const ramps: { start: XZ; end: XZ; from: XZ; into: XZ }[] = [];
+      const slope = new SurfaceGrid(result.bounds);
+      const courses: number[] = [];
+      for (const i of result.instances) {
+        if (i.classId === "road" || i.classId === "junction") {
+          for (const m of i.meshes) Array.from(road.add(i, m));
+        }
+        if (i.classId !== "public-paving") continue;
+        if (i.params?.layout === "quay-access") {
+          const apron = i.meshes.find(m => m.part === "quay-accessible-ramp");
+          if (!apron) throw Error("Expected physical ramp on the built bank");
+          Array.from(slope.add(i, apron));
+          const p = apron.positions;
+          const center = (j: number) => offset(i.at, i.yaw,
+            (Number(p[j * 18]) + Number(p[j * 18 + 3])) / 2,
+            (Number(p[j * 18 + 2]) + Number(p[j * 18 + 5])) / 2);
+          ramps.push({ start: center(0), end: center(12), from: center(1), into: center(11) });
+        }
+        if (i.params?.layout !== "promenade" || !i.id.includes("upper-bank")) continue;
+        courses.push(Math.round(i.at.z));
+        for (const m of i.meshes) if (m.part === "avenue-walk") Array.from(walk.add(i, m));
+      }
+      console.log("WestBank", JSON.stringify({ lod, winter: town.context?.winter, bytes, courses, ramps }));
+      // A T with a real drivable approach and both riverside exits.
+      for (const [x, z] of [[301, 51], [324, 51], [323, 28], [323, 75]] as const)
+        expect(road.sample(x, z)?.kind).toBe("road");
+      expect(road.sample(339, 51)).toBeUndefined();
+      // West bank of the 42 m Sikora segment (410,-53) -> (383,97).
+      // Follow the actual path, not its green heel or the terrain beneath
+      // it. Both shoulders and the central lane must clear the old spur.
+      const bankSlope = 27 / 150;
+      for (let z = 31; z <= 68; z += 0.25) for (const dx of [-0.68, 0, 0.68]) {
+        const x = 410 - bankSlope * (z + 53) - 46.29 * Math.hypot(1, bankSlope) + dx;
+        const surface = walk.sample(x, z);
+        expect(surface?.kind, "quay continuity at " + z).toBe("walk");
+        expect(surface?.y).toBeCloseTo(5.04, 4);
+        expect(road.sample(x, z)).toBeUndefined();
+      }
+      // Probe each side of both physical joins; inspecting only the
+      // signed footprint would miss a disconnected or hovering sleeve.
+      expect(ramps).toHaveLength(2);
+      for (const { start, end, from, into } of ramps) {
+        for (const [row, edge, neighbor, y] of [[walk, start, from, 5.04], [road, end, into, 5.23]] as const) {
+          const d = Math.hypot(edge.x - neighbor.x, edge.z - neighbor.z);
+          const dx = 0.03 * (edge.x - neighbor.x) / d, dz = 0.03 * (edge.z - neighbor.z) / d;
+          const outer = row.sample(edge.x + dx, edge.z + dz);
+          const inner = slope.sample(edge.x - dx, edge.z - dz);
+          expect(outer?.kind).toBe("walk");
+          expect(outer?.y).toBeCloseTo(y, 4);
+          expect(inner?.kind).toBe("walk");
+          expect(Math.abs(Number(inner?.y) - y)).toBeLessThan(0.002);
+        }
+      }
+    }
+  }
+}, 30000);

@@ -123,10 +123,10 @@ const riverTown: VectorMap["features"] = [
     [-83, 6],
     [61, 18],
     [177, 11],
-    // Leave both the boulevard bend and the downstream T-junction their full paved mouths.
+    // The boulevard joins the quay road at a T. Its continuation to the
+    // water is a public walk, not a four-lane stub across the bank.
     [288, 52],
     [324, 51],
-    [346, 51],
   ]),
   road("Station-street", 11, [
     [-164, -255],
