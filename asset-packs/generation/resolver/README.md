@@ -32,6 +32,21 @@ in template identity. Explicit stock parameters win; direct catalog requests
 without a street role retain their ordinary preset selection. The urban planner
 owns siting and clearance; this adapter only knows how to configure builders.
 
+### Regional panel upkeep
+
+[Panel stock](regional-stock.ts) separates age, refurbishment, deposits and
+maintenance in modern Russian walk-ups and lift slabs. A district's budget
+affects the likelihood of work, not whether each particular building looks
+pristine or neglected. Both inexpensive addresses in good condition and
+worn affluent addresses remain possible. Builder defaults and explicit material
+pins still apply through the native codec, and neither road wear nor local
+wetness is inferred from building maintenance.
+
+The [focused cohort and native construction fixture](../../../tests/integration/vector/russian-panel-upkeep.test.ts)
+checks the old non-Russian and non-panel formulas, clean/worn counterexamples
+and the physical wall finish with a fixed indexed shell. No new materials,
+textures, draw calls, placement rules or façade decorations are added.
+
 ### Period restrictions
 
 An isolated catalog is for inspection. A generated exterior instead requests

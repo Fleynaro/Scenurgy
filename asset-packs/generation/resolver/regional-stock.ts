@@ -43,9 +43,20 @@ export function design(r: ResolveRequest, form: Form): Values {
   const w = r.maxWidth ?? 34,
     d = r.maxDepth ?? 26;
   const cost = r.context?.cost ?? 0.44;
-  const wear = Math.round((0.06 + (1 - cost) * 0.45 + 0.17 * sample("upkeep")) * 100) / 100;
+  const restored = sample("repairs") < 0.09 + 0.64 * cost;
+  const localPanel = (form === "walk-up" || form === "lift-slab") &&
+    r.context?.region === "russia" && (r.context.era === undefined || r.context.era === "modern");
+  // Original construction age is not a measure of upkeep. Let work orders,
+  // orientation-independent deposits and owner-by-owner maintenance overlap
+  // across district budgets. Keep the old recipe for non-regional stock.
+  const wear = Math.round((localPanel ?
+    Math.max(0, 0.075 + 0.60 * sample("upkeep") + 0.10 * (1 - cost) -
+      (restored ? 0.13 + 0.06 * sample("repaint-age") : 0)) :
+    0.06 + (1 - cost) * 0.45 + 0.17 * sample("upkeep")) * 100) / 100;
   const age = Math.round((0.27 + 0.61 * sample("patina")) * 100) / 100;
-  const grime = Math.round((wear * 0.7 + age * 0.21) * 100) / 100;
+  const grime = Math.round((localPanel ?
+    0.04 + 0.55 * wear + 0.20 * age + 0.12 * sample("local-deposits") :
+    wear * 0.7 + age * 0.21) * 100) / 100;
   const maintenance = { wear, age, grime };
   const wet = snowCover(r.context?.snow ?? 0, 0.21 + 0.33 * sample("shedding"));
   const dense = r.frontage !== undefined && r.context?.region === "russia" &&
@@ -57,7 +68,6 @@ export function design(r: ResolveRequest, form: Form): Values {
     sample("sheet-metal") < 0.45;
   const roofColour = snowyRoof(pick("roofing", painted ? metal : roofs), wet);
   const brick = sample("stock") < 0.23;
-  const restored = sample("repairs") < 0.09 + 0.64 * cost;
   const finish = brick ? "brick" : restored ? "plaster" : "concrete";
   const facing = pick("cover", brick ? masonry : restored ? refaced : panel);
   const accent = pick("trim", accents);
