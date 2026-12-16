@@ -164,3 +164,84 @@ test("live fleet glides through a stationary turn, cockpit and control remap", a
   await expect(scheme).toHaveValue("legacy",budget);
   expect(errors).toEqual([]);
 });
+
+test("free flight keeps throttle, spends boost and drifts across an in-flight layout switch", async ({ page }, info) => {
+  test.setTimeout(95000);
+  const budget = { timeout: 12000 };
+  await page.setViewportSize({ width: 1152, height: 680 });
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/games.html?game=space");
+  await page.getByLabel("Pilot ship").selectOption("star-wars/x-wing");
+  await page.getByLabel("First nearby ship").selectOption("");
+  await page.getByLabel("Second nearby ship").selectOption("");
+  await page.getByLabel("Ship geometry").selectOption("standard");
+  await page.getByLabel("Materials").selectOption("hd");
+  await page.getByLabel("Resolution").selectOption("100");
+  const scheme = page.getByLabel("Control scheme");
+  await scheme.selectOption("squadrons");
+  await page.getByRole("button", { name: "Start flight" }).click();
+  const canvas = page.getByLabel("Space flight viewport", { exact: true });
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 55000 });
+  const snap = () => canvas.evaluate((node) => ({
+    throttle: Number(node.dataset.throttle), speed: Number(node.dataset.speedMps),
+    charge: Number(node.dataset.boostCharge), mode: node.dataset.driveMode,
+    heading: node.dataset.attitude?.split(",").map(Number),
+    motion: node.dataset.velocity?.split(",").map(Number),
+    position: node.dataset.position,
+  }));
+  await canvas.focus();
+  await page.keyboard.down("KeyW");
+  await expect(canvas).toHaveAttribute("data-throttle", "1.0000", budget);
+  await page.keyboard.up("KeyW");
+  const released = await snap();
+  await expect.poll(async () => (await snap()).speed, budget).toBeGreaterThan(released.speed + 5);
+  expect((await snap()).throttle).toBe(1);
+  await page.keyboard.press("Space");
+  await expect(canvas).toHaveAttribute("data-drive-mode", "boost", budget);
+  await expect.poll(async () => (await snap()).charge, budget).toBeLessThan(0.93);
+  await page.keyboard.press("Escape");
+  await expect(scheme).toHaveValue("squadrons", budget);
+  const paused = await snap();
+  await scheme.selectOption("legacy");
+  expect(await snap()).toEqual(paused);
+  await page.getByRole("button", { name: "Continue flight" }).click();
+  await expect(canvas).toHaveAttribute("data-paused", "false", budget);
+  await page.keyboard.down("KeyX");
+  await expect(canvas).toHaveAttribute("data-drive-mode", "drift", budget);
+  const before = await snap();
+  if (await canvas.evaluate((node) => node.ownerDocument.pointerLockElement === node)) {
+    await canvas.dispatchEvent("mousemove", { movementX: -200, movementY: 0 });
+  } else {
+    await page.mouse.move(580, 335);
+    await page.mouse.down();
+    await page.mouse.move(380, 335);
+    await page.mouse.up();
+  }
+  await expect.poll(async () => Math.abs((await snap()).heading?.[1] ?? 0), budget)
+    .toBeGreaterThan(0.13);
+  const slide = await snap();
+  expect(slide.mode).toBe("drift");
+  expect(slide.motion?.[0]).toBeCloseTo(before.motion?.[0] ?? NaN, 2);
+  expect(slide.speed).toBeLessThan(before.speed);
+  expect(slide.position).not.toBe(before.position);
+  expect(slide.charge).toBe(before.charge);
+  await expect(page.locator(".space-drive")).toContainText("drift", budget);
+  const body = await page.screenshot({ type: "jpeg", quality: 96 });
+  if (process.env.FLEET_FRAMES)
+    await writeFile(process.env.FLEET_FRAMES + "/layout-drift.jpg", body);
+  await info.attach("drift", { body, contentType: "image/jpeg" });
+  await page.keyboard.up("KeyX");
+  await expect.poll(async () => (await snap()).motion?.[0], budget).toBeGreaterThan(20);
+  await page.keyboard.press("Digit1");
+  await expect(canvas).toHaveAttribute("data-engine-power", "engines", budget);
+  await expect.poll(async () => (await snap()).charge, budget).toBeGreaterThan(slide.charge);
+  await page.keyboard.down("Space");
+  await expect(canvas).toHaveAttribute("data-speed-mps", "0.000", budget);
+  await page.keyboard.up("Space");
+  expect((await snap()).throttle).toBe(0);
+  console.log("Shared flight drive", { released, paused, before, slide, stop: await snap() });
+  expect(errors).toEqual([]);
+});

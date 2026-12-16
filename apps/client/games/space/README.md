@@ -16,15 +16,24 @@ discard the local revisions.
 
 **Control scheme** in setup and pause stores a separate Space Flight preference.
 
-| Layout | Thrust | Brake to zero | Boost | Free look | Roll |
+| Layout | Throttle + / − | Toggle boost | Hold during boost to drift | Free look | Roll |
 |---|---|---|---|---|---|
-| Squadrons (default) | W | S | Space | Hold L | A / D |
-| Classic | W | S or Space | Shift | Hold Z | A / D |
+| Squadrons (default) | W / S | Space | Shift | Hold L | A / D |
+| Classic | W / S (Space also down) | Shift | X | Hold Z | A / D |
 
-The [Squadrons PC manual](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/text-manual)
-informs the preset, not the physics. Both use mouse or drag for pitch and
-yaw and allow attitude changes at zero speed. Releasing thrust holds speed;
-braking wins over acceleration and never reverses. The **V** camera key
+Both use the **same flight model** and mouse or drag for pitch and yaw.
+The [EA PC controls](https://www.ea.com/able/resources/star-wars/star-wars-squadrons/pc/text-manual)
+informed the default bindings. Release W or S to **keep the throttle setting**:
+actual speed catches up with the command. Hold S to stop; no reverse. A tap
+on boost spends stored power, another tap or throttling down cancels it.
+During boost hold the drift key and turn: the nose can point away from
+the direction of travel. Release to regain normal steering. The lower-left
+instruments show commanded throttle, actual speed, reserve, mode and focus.
+Press **1** (including numpad) to prioritize engines and replenish boost;
+**4** goes back to balanced. Touch: ▲/▼, ⇈, Drift, Eng and Bal. Layout
+changes clear unsettled controls without restarting motion or reserve.
+
+The **V** camera key
 (**C** still works) cycles Chase → Cockpit → Nose. Cockpit is the actual
 eye of the seat with the avatar hidden. Droids without seats go directly
 to Nose. Use **Home** to recenter. Press **Esc** → **Flight controls** to
@@ -42,10 +51,24 @@ not equations or authentic ship performance specifications.
 The following are decisions for this sandbox, not claims about those games'
 internals:
 
-- The live pilot carries a nonnegative scalar speed. After each turn the
-  solver uses it along the new nose, even at zero throttle. A contact can
-  separate the hulls physically; the next tick keeps only forward speed.
-  Other ships can keep drifting and spinning independently.
+- [Motive discusses engine power and drift](https://www.starwars.com/news/7-insights-and-things-to-know-about-star-wars-squadrons).
+  The fixed 120 Hz solver uses a continuous lever with twice as much travel
+  through 40–60%. Pitch and yaw peak at half throttle **and** half cruise.
+  Stationary turns remain possible at 35% of the hull turn cap, full cruise
+  gets 78%, boost 65%; bank is independent. A moving lever cannot instantly
+  turn a stationary ship into the most agile one.
+- A full reserve from launch lasts 8 s. Engine focus replenishes an empty
+  reserve in 12 s following a 0.6 s delay; balanced does not replenish it.
+  This is an engine-only power choice, not three-system energy redistribution.
+  Actual rates, reserve and response curves are Scenurgy tuning, not EA data.
+- Outside slides the pilot travels along the nose. A drift cuts boost,
+  preserves and decays the last world velocity for up to 2.6 s, and restores
+  full pitch/yaw authority. A smooth 0.65 s blend returns the path to the nose.
+  Collision sweeps and interpolated displays use the sliding velocity. A bump
+  ends the slide so a stale vector cannot overwrite separation impulses.
+- [Equal-time keyboard replays](../../../../tests/unit/space-scheme.test.ts)
+  compare complete flight samples across layouts. The [live browser regression](../../../../tests/browser/space-flight-layout.spec.ts)
+  covers pause, remapping, a change of heading while sliding, recharge and stop.
 - The chase camera eases only longitudinal roll and distance. A mouse
   gesture uses the visible bank at receipt, not a later bank as the queued
   angle drains. Cockpit and nose modes follow the actual airframe.

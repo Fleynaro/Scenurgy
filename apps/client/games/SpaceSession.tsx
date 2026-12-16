@@ -8,11 +8,14 @@ import { FlightSchemeSelector } from "./FlightSchemeSelector";
 import { flightHints, type FlightScheme } from "./space/scheme";
 
 const touchCommands: readonly [SpaceAction, string, string][] = [
-  ["forward", "Thrust", "▲"],
-  ["brake", "Brake", "Stop"],
+  ["forward", "Increase throttle", "▲"],
+  ["brake", "Decrease throttle", "▼"],
   ["rollLeft", "Roll left", "↶"],
   ["rollRight", "Roll right", "↷"],
-  ["boost", "Boost", "⇈"],
+  ["boost", "Toggle boost", "⇈"],
+  ["drift", "Hold to drift while boosting", "Drift"],
+  ["engines", "Charge boost", "Eng"],
+  ["balanced", "Balance power", "Bal"],
   ["fire", "Fire fictional blaster", "Fire"],
 ];
 
@@ -80,6 +83,10 @@ export function SpaceSession({
   const hints = flightHints(scheme);
   const canvas = useRef<HTMLCanvasElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
+  const drive = useRef<HTMLDivElement>(null);
+  const throttle = useRef<HTMLSpanElement>(null);
+  const charge = useRef<HTMLSpanElement>(null);
+  const phase = useRef<HTMLSpanElement>(null);
   const health = useRef<HTMLSpanElement>(null);
   const camera = useRef<HTMLSpanElement>(null);
   const sight = useRef<HTMLDivElement>(null);
@@ -115,6 +122,16 @@ export function SpaceSession({
           onFrame(data) {
             if (signal.aborted) return;
             if (speed.current) speed.current.textContent = String(Math.round(data.speed));
+            const { mode, throttle: lever, power, charge: energy } = data.drive;
+            const gas = Math.round(lever * 100) + "%", reserve = Math.ceil(energy * 100) + "%";
+            drive.current?.style.setProperty("--lever", gas);
+            drive.current?.style.setProperty("--reserve", reserve);
+            if (throttle.current) throttle.current.textContent = gas;
+            if (charge.current) charge.current.textContent = reserve;
+            if (phase.current) {
+              phase.current.textContent = data.health > 0 ? mode + " · " + power : "disabled";
+              phase.current.dataset.mode = mode;
+            }
             if (health.current) health.current.textContent = String(Math.round(data.health * 100));
             if (camera.current) camera.current.textContent = data.camera;
             if (targetStatus.current) {
@@ -267,6 +284,11 @@ export function SpaceSession({
             </strong>
             <span ref={camera}>Chase</span> · Hull <span ref={health}>100</span>
             %
+            <div className="space-drive" ref={drive} aria-label="Engine status">
+              <span>Throttle</span><i /><span ref={throttle}>0%</span>
+              <span>Boost</span><i /><span ref={charge}>100%</span>
+              <span ref={phase}>stopped · balanced</span>
+            </div>
             <span className="space-contact" ref={targetStatus} hidden />
             <button
               type="button"

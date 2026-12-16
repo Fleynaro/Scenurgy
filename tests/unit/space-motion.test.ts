@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { battleFormation, type Battle } from "../../apps/client/games/space/battle";
 import { SpaceFlight, flightFormation, type SpaceInput } from "../../apps/client/games/space/physics";
-import { driveTick, followAttitude, followVelocity } from "../../apps/client/games/space/flight-motion";
+import { createDrive, driveTick, followAttitude, followVelocity } from "../../apps/client/games/space/flight-motion";
 
 const dt = 1 / 120;
 const idle: SpaceInput = {
@@ -25,8 +25,12 @@ it("settles at true zero, slews all three axes in place, and spools continuously
   const initial = run(1, {throttle: 1});
   expect(initial.speed).toBeGreaterThan(0);
   expect(initial.speed).toBeLessThan(0.1);
-  const cruise = run(120, {throttle: 1}).speed;
-  expect(run(120).speed).toBeCloseTo(cruise, 10);
+  const accelerating = run(120, {throttle: 1});
+  expect(accelerating.drive?.throttle).toBe(1);
+  const released = run(120);
+  expect(released.speed).toBeGreaterThan(accelerating.speed);
+  expect(released.drive?.throttle).toBe(1);
+  expect(run(240).speed).toBeCloseTo(quick.speedLimit, 10);
   const stopped = run(250, { throttle: 1, boost: true, brake: true });
   expect(stopped.speed).toBe(0);
   expect(stopped.velocity).toEqual(origin);
@@ -45,8 +49,8 @@ it("settles at true zero, slews all three axes in place, and spools continuously
 });
 
 it("limits even a discontinuous stage pose request by profile, including a yaw wrap", () => {
-  const stop = { speed: 80, spool: 1.2 };
-  driveTick(stop, -1, true, false, quick, dt);
+  const stop = { ...createDrive(), speed: 80, spool: 1.2 };
+  driveTick(stop, { throttle: -1, boost: true, brake: false }, quick, dt);
   expect(stop.speed).toBeGreaterThan(0);
   expect(stop.speed).toBeLessThan(80);
   const stressed = Vector3.Zero(), nimble = Vector3.Zero(), tmp = Vector3.Zero();

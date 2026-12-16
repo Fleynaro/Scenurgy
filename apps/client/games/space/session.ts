@@ -165,8 +165,8 @@ export async function fly(
   signal.throwIfAborted();
   function playerPose(samples: ReturnType<typeof physics.sample>) {
     const p = samples[0];
-    if (!p) throw Error("Missing player pose.");
-    return p;
+    if (!p?.drive) throw Error("Missing player drive.");
+    return { ...p, drive: p.drive };
   }
   const engine = new Engine(canvas, false, { stencil: false, preserveDrawingBuffer: false });
   try {
@@ -292,6 +292,12 @@ export async function fly(
         const { x, y, z } = pose.position;
         data.position = [x, y, z].map((v) => v.toFixed(3)).join(",");
         data.speedMps = pose.speed.toFixed(3);
+        data.velocity = [pose.velocity.x, pose.velocity.y, pose.velocity.z]
+          .map((v) => v.toFixed(3)).join(",");
+        data.throttle = pose.drive.throttle.toFixed(4);
+        data.boostCharge = pose.drive.charge.toFixed(4);
+        data.enginePower = pose.drive.power;
+        data.driveMode = pose.disabled ? "disabled" : pose.drive.mode;
         data.integrity = pose.integrity.toFixed(3);
         data.events = String(cues.events);
         if (battle) {
@@ -349,6 +355,7 @@ export async function fly(
           ...(sight && { sight }),
           ...(targetName && targetHealth !== undefined && { targetName, targetHealth }),
           speed: pose.speed,
+          drive: pose.drive,
           health: pose.integrity,
           camera: eyes.name,
           paused,
@@ -460,7 +467,6 @@ export async function fly(
         try {
           const at = performance.now();
           queue.poll(at);
-          const controls = input.sample();
           if (enabled()) {
             const seconds = last ? Math.max(0, (at - last) / 1000) : 0;
             last = at;
@@ -531,8 +537,11 @@ export async function fly(
             const sample = samples[i], ship = ships[i], mount = mounts[i];
             if (!sample || !ship || !mount) continue;
             const moving = runningExhaust(sample.speed, ship.profile.speedLimit);
+            // Display accepted thrust, not a held or already exhausted button.
+            const { mode, throttle } = pose.drive;
+            const boost = mode === "boost";
             const target = !i
-              ? Math.max(moving, exhaustTarget(controls.throttle, controls.boost, controls.brake))
+              ? Math.max(moving, exhaustTarget(boost ? 1 : throttle, boost, mode === "braking" || mode === "drift"))
               : moving;
             const power = sample.disabled ? 0
               : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
@@ -547,9 +556,6 @@ export async function fly(
           data.exhaustPower = (engineLight[0] ?? idleExhaust).toFixed(4);
           data.engineCraft = String(engineFrames.length);
           data.litMovingCraft = String(litMoving);
-          data.driveMode = controls.brake ? (pose.speed > 0 ? "braking" : "stopped")
-            : controls.throttle > 0 ? (controls.boost ? "boost" : "thrust")
-              : pose.speed > 0 ? "cruise" : "stopped";
           if (battle)
             data.capitalOffsets = samples
               .flatMap((s) => s.shield === undefined ? [] : [s.position.x.toFixed(3)])

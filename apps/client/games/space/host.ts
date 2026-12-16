@@ -2,8 +2,11 @@ import type { SpaceRequest } from "../space-launch";
 import { assembleOnce } from "../worker-assembly";
 import type { Response } from "./fleet.worker";
 import { fly } from "./session";
+import type { DriveReadout } from "./flight-motion";
 import type { FlightScheme } from "./scheme";
-export type SpaceAction = "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "fire";
+export type SpaceAction =
+  | "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "drift"
+  | "engines" | "balanced" | "fire";
 export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;
@@ -20,6 +23,7 @@ export interface SpaceOptions {
   onStatus(message: string): void;
   onFrame(data: {
     speed: number;
+    drive: Readonly<DriveReadout>;
     health: number;
     camera: string;
     paused: boolean;
