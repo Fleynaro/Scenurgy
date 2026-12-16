@@ -179,11 +179,37 @@ not a claim that all vertical circulation or every wall is reconstructed.
   measured wall attachment in all three LODs. The change adds 528 Near,
   480 Mid and 108 Far triangles without more batches or changes to
   static contact, passage, or local lights. Rendering not verified.
+- [East service-side wall](splayed-wall.ts): a separate original 45-degree
+  room boundary from (4824, -3416) to (5208, -3032) in the source XZ frame,
+  seated between the current floor at Y=8 and the 4.70 m finished head.
+  The recessed primary surface covers 31.905 square metres. Independent
+  lower and upper bands project 0.283 m and retain signed mitred
+  returns; all five exposed surfaces total 47.704 square metres.
+  The upper and lower bands do not receive decorative caps behind the
+  adjoining axial walls or close the middle recess at the forward plane.
+  The shared procedural PBR stock and 12 triangles at each tier add no
+  batch, light, attachment or gameplay behaviour.
+
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
   bounded single-LOD geometry with a contact digest. The vocabulary is
   intentionally not registered in the public pack at this checkpoint.
+
+## Completion checklist
+
+| Original group | Evidence in this private branch | Still needed before accepting the whole level |
+| --- | --- | --- |
+| Principal deck and 13 main openings | Original ground-mask samples and 26 native mouths; east service-side diagonal has a separate source witness | Finish other off-axis room boundaries and certify adjacent room and gate approach dimensions; run a complete first-person traversal only after the level is installed |
+| High bays, hangar and exterior void | Eight major ceiling zones, central and west U members, aft beams, down-facing strips and the original open perimeter | Remaining independent transverse shell runs, oversized pipe layout and upper volumes; distinguish sky-only proxies from actual backing |
+| Upper landings and service recess | Two supported catwalks, three source ladders, original lower collar and open upper ledge | No verified gameplay climbing, controller or path to the high U ledge; retain the open void rather than creating access |
+| Props and controls | A small subset of source cargo, fixtures and instrument contexts, and two preview-controlled gates | Remaining named props, independent procedural finishes, other door control state and dynamic World collision; no public/default registry entry |
+| Reuse, detail and review | Four tests in the independent T-landed [fixture](../../../../tests/integration/assets/mb2-sdestroyer-alternate.test.ts), signed source checks, and scoped Native Near/HD evidence | A multi-view pass of the final assembled original and user visual acceptance; the fixture is not a finished level or avatar traversal proof |
+
+The two high window panes and their narrow approach sills are distinct
+source candidates, not an observed climb route. The material labeled
+skies/normallight is not adequate evidence for any additional deck.
+
 
 ## Evidence and limitations
 

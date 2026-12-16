@@ -12,6 +12,7 @@ import { dockRevealJoins, dockRevealModule, dockRevealPoint } from "../../../ass
 import { hangarShoulderJoins, hangarShoulderModule, hangarShoulderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-shoulder";
 import { hangarStripModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-strip";
 import { aftHangarFixtureJoins, aftHangarFixtureModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-aft-fixture";
+import { splayedWallModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/splayed-wall";
 import { wallSconceModule, wallSconcePoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/wall-sconce";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
@@ -2143,7 +2144,8 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
-    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[]}, q=l.hangarShoulders![0]!;
+    // Historical W52 triangle baseline excludes geometries added by later receipts.
+    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[],splayedWalls:[]}, q=l.hangarShoulders![0]!;
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
@@ -2294,7 +2296,8 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("fits only the eight measured two-sided light troughs to their actual ribs at every LOD", async () => {
-    const l={...surveyedLayout(),hangarAftFixtures:[],wallSconces:[]};
+    // Keep the historical contact suffix isolated from later stock.
+    const l={...surveyedLayout(),hangarAftFixtures:[],wallSconces:[],splayedWalls:[]};
     const bare={...l,hangarStrips:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
@@ -2432,7 +2435,8 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("installs only the signed aft one-sided lights with their original four open bearings", async () => {
-    const l={...surveyedLayout(),wallSconces:[]}, bare={...l,hangarAftFixtures:[]};
+    // Keep the historical contact suffix isolated from later stock.
+    const l={...surveyedLayout(),wallSconces:[],splayedWalls:[]}, bare={...l,hangarAftFixtures:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
     type V=readonly[number,number,number];
@@ -2649,6 +2653,131 @@ describe("private SDestroyer modular structural survey", () => {
     expect(()=>wallSconceModule(new Structure(),{...q,lensRatio:.7},0)).toThrow(/Invalid wall sconce recipe/);
   });
   
+
+  it("restores the original east splayed room wall, with signed trim and independent tier budgets", () => {
+    type Point = readonly [number, number, number];
+    type Triangle = readonly [Point, Point, Point];
+    const layout = surveyedLayout(), key = "structure.wall.splayed-east-side";
+    expect(layout.splayedWalls?.map(w => w.id)).toEqual([key]);
+    const raw = ([x, y, z]: Point): Point => [
+      (x-surveyOrigin[0])*metresPerUnit, (y-surveyOrigin[1])*metresPerUnit,
+      (z-surveyOrigin[2])*metresPerUnit,
+    ];
+    // Indexed source primitives 75/3/72 establish the three signed wall
+    // planes. Material 2 gives the two horizontal reveals, not another wall.
+    const expected = [
+      ["recess", 2, 31.90465796713703, [Math.SQRT1_2,0,-Math.SQRT1_2]],
+      ["plinth", 2, 4.652762620207483, [Math.SQRT1_2,0,-Math.SQRT1_2]],
+      ["header", 2, 7.311484117468902, [Math.SQRT1_2,0,-Math.SQRT1_2]],
+      ["plinth.return", 4, 1.935, [0,1,0]],
+      ["header.return", 2, 1.9, [0,-1,0]],
+    ] as const;
+    const subtract = (a: Point, b: Point): Point => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = ([x,y,z]: Point,[a,b,c]: Point): Point => [y*c-z*b,z*a-x*c,x*b-y*a];
+    const dot = ([x,y,z]: Point,[a,b,c]: Point) => x*a+y*b+z*c;
+    const normal = ([a,b,c]: Triangle) => cross(subtract(b,a),subtract(c,a));
+    /** Test one real signed plane and bounded triangle, including edge seats. */
+    const covers = (t: Triangle, p: Point, sign: Point) => {
+      const n = normal(t), len = Math.hypot(...n);
+      if (dot(n,sign) < .9999*len || Math.abs(dot(n,subtract(p,t[0]))) > 2e-6*len) return false;
+      return t.every((a,i) => {
+        const b=t[(i+1)%3]!, edge=subtract(b,a);
+        return dot(cross(edge,subtract(p,a)),n) >= -2e-6*len*Math.hypot(...edge);
+      });
+    };
+    const contactFaces = (c: Float32Array): Triangle[] => {
+      const at = (i: number): Point => [c[i]!,c[i+1]!,c[i+2]!];
+      return Array.from({length:c.length/9},(_,i) => [at(i*9),at(i*9+3),at(i*9+6)]);
+    };
+
+    for (const tier of [0,1,2] as const) {
+      const before = buildStructure({...layout,splayedWalls:[]},tier);
+      const built = buildStructure(layout,tier);
+      expect(built.tri-before.tri).toBe(12);
+      expect(built.tri).toBeLessThan(tier===2?15000:35000);
+      expect(built.meshes).toHaveLength(before.meshes.length);
+      expect(built.ports).toEqual(before.ports);
+      expect(built.mechanisms).toEqual(before.mechanisms);
+      expect(built.lights).toEqual(before.lights);
+      const bytes = (a: ArrayBufferView) => Buffer.from(a.buffer,a.byteOffset,a.byteLength);
+      expect(bytes(built.contact.subarray(0,before.contact.length)).equals(bytes(before.contact))).toBe(true);
+      const added = new Map<string,Triangle[]>();
+      for (const [i,m] of built.meshes.entries()) {
+        // The procedural coverage draw and ordinary opaque grate share
+        // a material key, so compare the immutable ordered draw streams.
+        const original=before.meshes[i]!;
+        expect([m.material,m.part]).toEqual([original.material,original.part]);
+        expect(m.surfaces!.slice(0,original.surfaces!.length)).toEqual(original.surfaces);
+        expect(bytes(m.positions.subarray(0,original.positions.length)).equals(bytes(original.positions))).toBe(true);
+        expect(bytes(m.indices.subarray(0,original.indices.length)).equals(bytes(original.indices))).toBe(true);
+        expect(bytes(m.normals!.subarray(0,original.normals!.length)).equals(bytes(original.normals!))).toBe(true);
+        for(const span of m.surfaces!.slice(original.surfaces!.length)){
+          expect(span.part.startsWith(key+".")).toBe(true);
+          const faces: Triangle[] = [];
+          const at = (i: number): Point => {
+            const j=m.indices[i]!*3;
+            return [m.positions[j]!,m.positions[j+1]!,m.positions[j+2]!];
+          };
+          for(let i=span.firstIndex;i<span.firstIndex+span.indexCount;i+=3)
+            faces.push([at(i),at(i+1),at(i+2)]);
+          added.set(span.part.slice(key.length+1),faces);
+        }
+      }
+      expect(added.size).toBe(expected.length);
+      for(const [name,count,area,sign] of expected){
+        const faces = added.get(name)!;
+        expect(faces).toHaveLength(count);
+        let coveredArea=0;
+        for(const t of faces){
+          const n=normal(t), len=Math.hypot(...n);
+          expect(dot(n,sign)/len).toBeCloseTo(1,6);
+          coveredArea+=len/2;
+        }
+        expect(coveredArea,name).toBeCloseTo(area,5);
+      }
+      const mark=(t: Triangle)=>t.flat().join(",");
+      expect(contactFaces(built.contact.subarray(before.contact.length)).map(mark).sort())
+        .toEqual([...added.values()].flat().map(mark).sort());
+      const base = contactFaces(before.contact);
+      for (const f of [0,.15625,.3125,.5,.75,1]) {
+        const x=4824+384*f,z=-3416+384*f;
+        const u=4848+376*f,v=-3424+376*f;
+        for (const [a,b] of [[x,z],[u,v]] as const) {
+          expect(base.some(t=>covers(t,raw([a,8,b]),[0,1,0])),"original floor support").toBe(true);
+          expect(base.some(t=>covers(t,raw([a,384,b]),[0,-1,0])),"existing ceiling seat").toBe(true);
+        }
+        const middle=raw([x,196,z]), side=[Math.SQRT1_2,0,-Math.SQRT1_2] as const;
+        expect(base.some(t=>covers(t,middle,side)),"no preexisting angled wall").toBe(false);
+        expect(added.get("recess")!.some(t=>covers(t,middle,side)),"recess is solid").toBe(true);
+      }
+      expect(base.some(t=>covers(t,raw([4824,196,-3416]),[1,0,0])),"axial start bearing").toBe(true);
+      // The visible gap between the two projecting bands is a recess, not
+      // an opening at this plane and not a complete closure at the front.
+      const recessMouth=raw([5036,180,-3236]);
+      expect([...added.values()].flat().some(t=>covers(t,recessMouth,[Math.SQRT1_2,0,-Math.SQRT1_2])))
+        .toBe(false);
+    }
+  });
+
+  it("reuses the splayed wall dimensions at another yaw without copied placement or miter bodies", () => {
+    const o = {
+      id:"structure.wall.alternate-recess", at:[-17,2,11] as const, yaw:Math.PI/7,
+      length:3.4,height:3.1,plinthHeight:.25,headerHeight:.51,inset:.35,frontLead:.2,
+      coats:["bulkhead","frame","bulkhead"] as const,
+    };
+    const w=new Structure();
+    splayedWallModule(w,o);
+    expect(w.contact).toHaveLength(10*9);
+    const x=-17+3.4*Math.cos(Math.PI/7),
+      z=11-3.4*Math.sin(Math.PI/7);
+    expect(w.contact.some((k,i)=>i%3===0 && close(k,x) && close(w.contact[i+1]!,5.1)
+      && close(w.contact[i+2]!,z))).toBe(true);
+    expect(()=>splayedWallModule(new Structure(),{...o,lowerMiters:[[1,.2],[0,.1]]}))
+      .toThrow(/Crossed splayed wall returns/);
+    expect(()=>splayedWallModule(new Structure(),{...o,headerHeight:3}))
+      .toThrow(/Invalid splayed wall dimensions/);
+  });
+
   it("provides opposing native square passage ports independent of LOD", () => {
     const l = surveyedLayout(),
       g = l.gates[1]!,
