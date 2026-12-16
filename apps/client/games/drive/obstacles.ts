@@ -2,6 +2,7 @@ import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
+import { fuelContact } from "./fuel-contact";
 import { pitch } from "./surface";
 
 type Placed = Instance & { readonly contact?: Readonly<{ kind: "breakaway"; speed: number }> };
@@ -158,6 +159,17 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       cover.include(-plan.width / 2, plan.eave - 0.8, -plan.depth / 2);
       cover.include(plan.width / 2, plan.top + 0.2, plan.depth / 2);
       yield cover.at(item, JSON.stringify([item.id, "cover"]));
+      return;
+    }
+    case "filling-station": {
+      const fit = fuelContact(item);
+      if (!fit) break;
+      for (const { key, min, max } of fit.boxes) {
+        const extent = new Envelope();
+        extent.include(...min);
+        extent.include(...max);
+        yield extent.at(item, JSON.stringify([item.id, "fuel", key]));
+      }
       return;
     }
     case "tree": {

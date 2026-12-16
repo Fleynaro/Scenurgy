@@ -1,4 +1,5 @@
 import type { Bounds, Instance, ProjectedMesh, XZ } from "@scenurgy/generation-pack";
+import { fuelContact } from "./fuel-contact";
 import type { GroundPoint } from "./contact";
 
 /** One cell covers two 4 m terrain spans. All subsequent wheel/contact lookups
@@ -68,7 +69,9 @@ export class SurfaceGrid {
   /** @param item - Aliased source occurrence. @param mesh - One draw.
    * Yields between small fixed groups, never a terrain build on every tick. */
   *add(item: Instance, mesh: ProjectedMesh): Generator<void> {
-    const kind = layer(item, mesh);
+    const floor = fuelContact(item)?.slab;
+    const pad = floor?.mesh === mesh ? floor : undefined;
+    const kind = pad ? "road" : layer(item, mesh);
     if (!kind) return;
     const { positions: p, indices: i } = mesh;
     const c = Math.cos(item.yaw),
@@ -80,8 +83,9 @@ export class SurfaceGrid {
     // the packed corners, not just their indices.
     const same = (a: number, b: number) =>
       p[a] === p[b] && p[a + 1] === p[b + 1] && p[a + 2] === p[b + 2];
-    for (let k = 0; k < i.length; k += 3) {
-      if (k && k % 384 === 0) yield;
+    const start = pad?.start ?? 0;
+    for (let k = start; k < (pad?.end ?? i.length); k += 3) {
+      if (k > start && (k - start) % 384 === 0) yield;
       const a = 3 * Number(i[k]),
         b = 3 * Number(i[k + 1]),
         h = 3 * Number(i[k + 2]);

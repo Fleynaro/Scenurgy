@@ -11,7 +11,8 @@ import {
   PERIOD_FRONTAGES,
   type Permit,
 } from "./period-sites";
-import { garageCourt, type GarageSurvey } from "./garage-court";
+import { fuelAccess, type FuelSurvey } from "./fuel-access";
+import { garageCourt } from "./garage-court";
 import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
@@ -141,7 +142,7 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function divide(lot: Parcel, input: PageInput, survey?: GarageSurvey): Slot[] {
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey): Slot[] {
   const { id, yaw, depth, verge } = lot;
   let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
@@ -198,7 +199,7 @@ function divide(lot: Parcel, input: PageInput, survey?: GarageSurvey): Slot[] {
   if (landmark && !park) options.unshift(landmark);
   const primary = options[0]?.classId ?? "house";
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
-  if (site) return site;
+  if (site) return survey?.lots ? fuelAccess(lot, input, site, survey) ?? site : site;
   if (!landmark && !park && local) {
     const yard = garageYard(lot, input.map.seed, step);
     if (yard) return survey ? garageCourt(lot, input, yard, survey) ?? yard : yard;
@@ -402,7 +403,7 @@ function stockRequest(
 /** @param lot - Exact same site as the active generator.
  * @param input - Local survey. @returns Unbuilt candidates; a tree across
  * the page line belongs to its root, not to the centre of the parcel. */
-export function* massingOptions(lot: Parcel, input: PageInput, survey?: GarageSurvey) {
+export function* massingOptions(lot: Parcel, input: PageInput, survey?: FuelSurvey) {
   for (const slot of divide(lot, input, survey)) {
     const first = slot.options[0]?.classId;
     if (
@@ -519,11 +520,11 @@ export async function infill(
     const garden =
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
     const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
-    const slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, { plan, surface })) : [];
+    const slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, { plan, surface, lots })) : [];
     if (roadOwner || local) for (const slot of slots) {
       if (!slot.gate) continue;
       const { road, cut } = slot.gate;
-      // Garage courts register their own centreline, not a house return.
+      // Fuel and garage courts register their own centreline, not a house return.
       // A halo observer must never submit the owner's cut a second time.
       if (!roadOwner && !plan.pieces.some(p => p.id === road && inBounds(input.bounds, p.at))) continue;
       const bank = drives.get(road) ?? [];

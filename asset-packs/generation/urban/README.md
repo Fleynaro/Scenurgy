@@ -584,3 +584,33 @@ Before the garage change at `e7318a81`, its Mid/Near owner measured
 10,926,742. The unaffected seed 138 retained both owner snapshots
 (7,257,838 and 8,916,432 Mid, 15,182,354 and 11,896,502 Near). Packet
 lengths describe these fixtures, not a claim about frame rate.
+
+### Surveyed filling-station approach
+
+Existing filling stations are retained. A modern Russian automatic
+forecourt can receive one driveway only when a retained ordinary road
+and the actual pump aisle meet on the same owner. Reject hidden wedges,
+wet or sloping support, utility conflicts, uncertain walk allocation and
+nearby access reservations. The existing public footway keeps its width
+and upper edge. The 3.8 m cut lowers the inner kerb, with a continuous
+2.3 m pedestrian table behind it. Tram-front sites are not re-sited or
+silently removed by this rule. Authored stations do not enter this
+automatic socket survey.
+
+AutoSim reads only the surveyed floor triangles and solid part ranges
+for the complete, known filling-station provider. Bays remain open while
+the island kerbs, columns, dispensers, kiosk, overhead canopy and price
+sign remain real blockers. Incomplete station inventory and unrelated
+providers keep their prior conservative envelope. Slab triangles do not
+register a road or spawn lane.
+
+For the existing ordinary-road location in seed 176, the cut meets
+the 1.85 m native public walk, with a 150 mm rise from the road
+to the court. The pump floor is 15 mm above that landing. The
+[geometry tests](../../../tests/integration/vector/russian-fuel-mouth.test.ts)
+verify actual contacts in all three native tiers and exact retained
+tram-owner packets. The separate [Drive checks](../../../tests/integration/vector/russian-fuel-drive.test.ts)
+span the road to a real dispenser bay with a 1.96 × 4.5 m chassis,
+and exercise occupied volumes and fallback on separately authored stock.
+These are deterministic contact tests, not a frame-rate or a whole-city
+driving claim.
