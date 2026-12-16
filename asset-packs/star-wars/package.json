@@ -79,6 +79,7 @@
     "./spacecraft/hmp-droid-gunship": "./spacecraft/ships/hmp-droid-gunship/index.ts",
     "./spacecraft/cr90": "./spacecraft/ships/cr90/index.ts",
     "./spacecraft/acclamator": "./spacecraft/ships/acclamator/index.ts",
+    "./spacecraft/mc80": "./spacecraft/ships/mon-cal/index.ts",
     "./spacecraft/eta-2-jedi-starfighter": "./spacecraft/ships/eta-2-jedi-starfighter/index.ts",
     "./spacecraft/tie-pod": "./spacecraft/shared/tie/index.ts",
     "./spacecraft/tie-fighter": "./spacecraft/ships/tie-fighter/index.ts",

@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-bow.png",
+      "camera": [1120, 635, 1800, 0, 0, -115, 0.48],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-stern.png",
+      "camera": [-1040, 307, -1897, 0, 0, -67, 0.461],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-belly.png",
+      "camera": [-1290, -890, 1030, 0, 0, -40, 0.653],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-aft.png",
+      "camera": [-444, 945, -1780, 0, 0, -60, 0.522],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-bay.png",
+      "camera": [342, 18, 410, 97, 0, 359, 0.447],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 1,
+      "file": "mc80-open.png",
+      "camera": [342, 18, 410, 97, 0, 359, 0.447],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-far.png",
+      "camera": [1120, 635, 1800, 0, 0, -115, 0.48],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "far"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-top.png",
+      "camera": [30, 1790, 106, 0, 0, -11, 0.77],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-bank.png",
+      "camera": [-355, 35, -1487, 0, 0, -481, 0.403],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-reference-0.png",
+      "camera": [2090, 1020, 3320, 0, 0, -100, 0.171],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-reference-1.png",
+      "camera": [-1990, 619, -3600, 0, 0, -160, 0.179],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mc80",
+      "preset": 0,
+      "file": "mc80-reference-9.png",
+      "camera": [-1990, 940, -2160, 0, 0, -75, 0.257],
+      "quality": "hd",
+      "geometryQuality": "high",
+      "values": {
+        "lod": "near"
+      }
+    }
+  ]
+}
