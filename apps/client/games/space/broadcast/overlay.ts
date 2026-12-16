@@ -132,11 +132,20 @@ export function television(
           caption.dataset.chapter = String(story.started);
           caption.dataset.beat = story.beat;
           caption.dataset.subject = String(shot.subject);
+          if(story.cleared) {
+            caption.dataset.pass = `${story.cleared.from}:${story.cleared.to}`;
+            caption.dataset.passAt = story.cleared.at.toFixed(3);
+          } else {
+            delete caption.dataset.pass;
+            delete caption.dataset.passAt;
+          }
         } else if (caption.dataset.pair !== undefined) {
           delete caption.dataset.pair;
           delete caption.dataset.chapter;
           delete caption.dataset.beat;
           delete caption.dataset.subject;
+          delete caption.dataset.pass;
+          delete caption.dataset.passAt;
         }
         change(
           title,

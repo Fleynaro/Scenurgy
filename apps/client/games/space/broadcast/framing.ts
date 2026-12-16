@@ -58,6 +58,24 @@ export class CameraRig {
     return p.z>0 && Math.abs(p.y)<margin
       && Math.abs(p.x)<margin*this.camera.getEngine().getAspectRatio(this.camera);
   };
+  /** True only when the two already-mounted live drawings have a readable
+   * exterior axis. A tiny distant silhouette or a degenerate vertical
+   * bearing must not be advertised as a clear on-screen near miss. */
+  readonly twoShot=(from:number,to:number,a:SpacePose,b:SpacePose)=>{
+    if(from===to || a.disabled || b.disabled || !a.integrity || !b.integrity ||
+      !this.mounts[from]?.lod || !this.mounts[to]?.lod) return false;
+    const lead=this.ships[from], reply=this.ships[to];
+    if(!lead || !reply) return false;
+    const size=Math.min(Math.max(...lead.half),Math.max(...reply.half));
+    const dx=b.position.x-a.position.x,dy=b.position.y-a.position.y,dz=b.position.z-a.position.z;
+    const distance=Math.hypot(dx,dy,dz);
+    const screenHeight=this.camera.getEngine().getRenderHeight();
+    // Conservative exterior separation expressed in existing drawing radii
+    // plus a lower screen-space bound on the smaller hull.
+    return Number.isFinite(distance) && Number.isFinite(size) && size>0 &&
+      distance>Math.max(2,size*0.42) && Math.hypot(dx,dz)>distance*0.12 &&
+      distance/size<Math.min(58,screenHeight/14);
+  };
   clear() {
     this.glass?.inside(false);
     this.glass = undefined;
@@ -185,6 +203,7 @@ export class CameraRig {
       // the streak. A reverse keeps both actors in the same screen order.
       const offset=story?.beat==="Reverse" ? Math.PI-0.81
         : pulling ? 0.87+0.38*ease
+        : story?.beat==="Clear" ? 1.04+0.10*ease
         : story?.beat==="Pursuit" ? 0.76+0.09*ease : 0.89+0.14*ease;
       this.track(p,sign*offset,0.12+0.05*drift,this.reduced?0:0.045*sign,dt);
     } else if(wide) {
@@ -238,6 +257,13 @@ export class CameraRig {
     // frame without holding the camera back on a stale point.
     const stroke=shot.streak;
     const fraction=stroke ? (now-stroke.born)/stroke.duration : 1;
+    if(stroke?.end && fraction>=0 && fraction<1) {
+      const {start,end}=stroke;
+      const u=Math.max(0,fraction-0.055);
+      p.set(start.x+(end.x-start.x)*u-origin.x,start.y+(end.y-start.y)*u-origin.y,start.z+(end.z-start.z)*u-origin.z);
+      p.rotateByQuaternionToRef(this.inverse,p);
+      include();
+    }
     if(story?.burst) {
       p.set(story.burst.x-origin.x,story.burst.y-origin.y,story.burst.z-origin.z);
       p.rotateByQuaternionToRef(this.inverse,p);
@@ -258,7 +284,7 @@ export class CameraRig {
           pose.position.y - origin.y,
           pose.position.z - origin.z,
         );
-        if(stroke && stroke.to===i && fraction>=0 && fraction<1) {
+        if(stroke && !stroke.end && stroke.to===i && fraction>=0 && fraction<1) {
           const start=stroke.start;
           eye.set(start.x-origin.x,start.y-origin.y,start.z-origin.z);
           Vector3.LerpToRef(eye,p,Math.max(0,fraction-0.055),eye);

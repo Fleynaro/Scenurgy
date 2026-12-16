@@ -187,6 +187,7 @@ export function flightEffects(scene: Scene, battle?: Battle, hulls = 1) {
         }
       }
       for (const { event, style, radius, lifetime, age, bolts } of cues.active) {
+        if (event.kind === "pass") continue; // resolved no-score cue never flashes
         const start = event.position;
         const x = start.x - origin.x,
           y = start.y - origin.y,
@@ -201,9 +202,10 @@ export function flightEffects(scene: Scene, battle?: Battle, hulls = 1) {
           // draws the travel from each actual emitter without adding hits.
           for (const { start: muzzle, end: initial } of bolts ?? []) {
             let end: Vec3 = initial;
-            // The far end stays attached to the animated token through the
-            // last frame. This ribbon cannot affect score or the player input.
-            if (recipient && anchor) {
+            // Ordinary decorative hits keep their old animated destination.
+            // A pass keeps the original launch-time picture point: the wing
+            // may move aside, but the decorative streak never follows it.
+            if (recipient && anchor && !exchange?.pass) {
               const r = recipient.rotation,
                 b = recipient.position;
               engineRotation.set(r.x, r.y, r.z, r.w);

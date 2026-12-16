@@ -199,11 +199,39 @@ faction admission, the full 27-body bound and field recycling.
 Run `npx playwright test tests/browser/space-battle.spec.ts --workers=1`
 for the [live games and Models entry paths](../../../../tests/browser/space-battle.spec.ts).
 
-The [stage lanes](battle-lanes.ts) distinguish quick crossings, broad gunship
-passes and slow support routes. At 10 Hz a bounded reservation pass selects
+The [stage lanes](battle-lanes.ts) run in the same game under either Pilot or
+[Observe](broadcast/README.md). [Small craft](stage-choreography.ts) rotate
+three seeded sweep shapes, ease their progress and sometimes bank through
+a side step before returning to their lane. Their authored paths use the
+seed, arena time and fictional hull profiles, never a target, an exchange
+or the camera. A visible bank does not itself prove a miss; the existing
+game still settles the independent timed score cue. Support visitors keep
+their broad slow loops and the existing capital routes are unchanged.
+[Wing-stage tests](../../../../tests/unit/space-stage-choreography.test.ts)
+check tangent continuity, curve variety and the independence of motion from
+the selected mode.
+
+The physical follower and the reservation rules are unchanged. At 10 Hz a bounded reservation pass selects
 alternate height tiers near crowded cards, easing rather than snapping between
 them. A badly damaged small craft briefly peels away and rejoins without
 healing; capitals remain in distant lanes. [Paired exchanges](battle-clock.ts)
 prefer fresh matchups and cap incoming player-facing turns. These are rules for
 game tokens; not navigation, vehicle interception or a continuous NPC
 collision solver.
+
+### Authored no-score pass
+
+An NPC game's art track exists before any exchange and is identical with a
+pilot or observer. For two already-assigned small NPC tokens, the board clock
+may admit one no-score pass during the increasing part of a wing flourish.
+Two samples of the existing animation identify the same cycle and advancing
+envelope, not a destination or another actor. At most one per authored cycle
+per wing and at least 1.8 match seconds between passes across the complete
+board preserve ordinary exchanges. This is a fictional score exception,
+not a flight, hit-testing, aiming, or real evasive solver.
+
+A pass streak retains its original drawing point instead of following the
+recipient. Its terminal event neither edits HP nor generates impact effects.
+The camera can hold the same occurrence pair and show a Clear beat only
+after it observes the real game resolution. It never initiates a move,
+changes the event, or claims another actor or a missing cockpit was shown.

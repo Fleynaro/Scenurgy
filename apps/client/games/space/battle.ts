@@ -1,4 +1,6 @@
 import { stageTurnRate } from "./stage-flight";
+import { wingScene } from "./stage-choreography";
+import type { FlourishPhase } from "./stage-pass";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { FormationAsset, SpaceBody, Vec3 } from "./formation";
 
@@ -102,7 +104,10 @@ interface Key {
   readonly velocity: Vector3;
   readonly rotation: Quaternion;
 }
-export type Track = (seconds: number) => Key;
+export type Track = ((seconds: number) => Key) & {
+  /** A read-only marker of pre-authored motion, not an inbound game command. */
+  readonly flourish?: (seconds: number) => FlourishPhase | undefined;
+};
 
 /** @param battle - Static roster. @param ships - Aligned player-first surveys.
  * @returns Periodic, bounded stage animations independent of camera and damage.
@@ -128,6 +133,9 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
   return ships.map((ship, i) => {
     const part = battle.parts[i];
     if (!part) throw Error("Missing fleet role.");
+    // The same cast gives the same nonpilot curves in Fleet and Observe.
+    // Reserve the ordinal before replacing the possible player route.
+    const lane = part.capital ? -1 : lanes++;
     if (i === pilotSlot(battle)) return () => ({ position: Vector3.Zero(), velocity: Vector3.Zero(), rotation: Quaternion.Identity() });
     const side = part.ally ? -1 : 1;
     const { half } = ship,
@@ -198,7 +206,6 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
         };
       };
     }
-    const lane = lanes++;
     const civilian = utility(part.duty);
     const quick = part.duty === "interceptor";
     const broad = part.duty === "bomber" || part.duty === "gunship";
@@ -214,6 +221,18 @@ export function tracks(battle: Battle, ships: readonly SpaceBody[]): Track[] {
     // this performer can physically follow. Reserve steering for tier changes.
     const cycle = Math.min(tempo / width, turn * leeway * 0.78);
     const bias = (((lane * 7) % 19) - 9) * 4.3;
+    if (!civilian) {
+      const family = ((palette + lane) % 3) as 0 | 1 | 2;
+      return wingScene({
+        family, side, width, depth, pace:tempo, turn,
+        bias:bias*scale, rise:rise*scale, laneAspect:leeway, phase,
+        shapePhase:2*Math.PI*draw(battle.seed,i,-30),
+        movePhase:2*Math.PI*draw(battle.seed,i,-31),
+        drift:draw(battle.seed,i,-32),
+        step:(quick ? .10 : broad ? .066 : .083)+.025*draw(battle.seed,i,-33),
+        bank:quick ? 1 : broad ? .36 : .63,
+      });
+    }
     return (t) => {
       const a = phase + t * cycle;
       const sin = Math.sin(a), cos = Math.cos(a);

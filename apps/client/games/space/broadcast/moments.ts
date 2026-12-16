@@ -3,7 +3,7 @@ import type { SpaceEvent, SpacePose, Vec3 } from "../physics";
 
 /** Only rendered cue fields are observed. Nothing here contacts the clock or solver. */
 export interface Cue {
-  readonly event: Pick<SpaceEvent, "kind" | "exchange" | "field"> & Partial<Pick<SpaceEvent,"position" | "id">>;
+  readonly event: Pick<SpaceEvent, "kind" | "exchange" | "field"> & Partial<Pick<SpaceEvent,"position" | "end" | "id">>;
   readonly age: number;
 }
 
@@ -13,9 +13,15 @@ export interface Pair {
   readonly from: number;
   readonly to: number;
 }
+export interface PassReceipt extends Pair {
+  /** Position in the native presentation clock, never wall time. */
+  readonly at: number;
+}
 export interface Story extends Pair {
-  readonly beat: "Crossing" | "Pursuit" | "On board" | "Reverse" | "Release" | "Loss" | "Flyby" | "Breakaway" | "Flash";
+  readonly beat: "Crossing" | "Pursuit" | "On board" | "Reverse" | "Release" | "Loss" | "Flyby" | "Breakaway" | "Flash" | "Clear";
   readonly started: number;
+  /** The actual actor pair and time that let the director name Clear. */
+  readonly cleared?: PassReceipt;
   /** A brief subjective reaction is distinct from seeing the other ship.
    * Keep the original contact point; it is not attached to the actor. */
   readonly reaction?: Vec3;
@@ -77,7 +83,7 @@ export function opening(
     const short = distance < 180*battle.scale;
     if(patient && (!wing || (!pursuit && !both && (!short || first<0.44)))) continue;
     const score = (wing ? 6 : left.capital && right.capital ? 2 : 0)
-      + (pursuit ? 3 : 0) + (short ? 1 : 0)
+      + (pursuit ? 3 : 0) + (short ? 1 : 0) + (e.pass && wing ? 0.7 : 0)
       + (both ? 1.8 : 0) + (cabin(e.from) && first>0.88 ? 1.4 : 0)
       + (cabin(e.to) && second>0.88 ? 1.2 : 0)
       - (previous && linked(previous,e) ? 3 : 0) - 2*age/e.duration;
@@ -96,6 +102,27 @@ export function continues(pair: Pair, now: number,cues:readonly Cue[],after:numb
     && ((event.kind==="launch" && age<event.exchange.duration) || event.kind==="hit"));
 }
 
+
+/** Only an actual no-score resolution from the current pair can close a
+ * chapter as Clear. A bank, ordinary launch or another pair never qualifies. */
+export function cleared(pair: Pair, now:number, cues:readonly Cue[], after:number) {
+  return cues.find(({event,age})=>event.kind==="pass" && event.exchange?.pass
+    && linked(pair,event.exchange) && Number.isFinite(age) && age>=0 && age<0.35
+    && now-age>after+0.001);
+}
+
+/** @returns Only a recent real no-score event on a native game occurrence.
+ * Reject missing or mismatched IDs even if both captions use the same hull. */
+export function passReceipt(cue: Cue, now: number, poses: readonly SpacePose[]): PassReceipt | undefined {
+  const { event, age } = cue, e = event.exchange;
+  const at = now-age;
+  if(event.kind!=="pass" || event.field || !e?.pass || e.from===e.to ||
+    !Number.isFinite(at) || at<0 || age<0 || age>=0.40 ||
+    !event.id || poses[e.to]?.id!==event.id || !poses[e.from] ||
+    !event.position || ![event.position.x,event.position.y,event.position.z].every(Number.isFinite))
+    return undefined;
+  return {from:e.from,to:e.to,at};
+}
 
 /** @param pair - Two already established subjects.
  * @param poses - Occurrences in the mounted scene.
@@ -121,4 +148,38 @@ export function reaction(
     return {subject:e.to, other:e.from, bit, point:event.position};
   }
   return undefined;
+}
+
+/** Camera-only editorial opportunity during a neutral wide view. Prefer
+ * a pulse that will leave the frame soonest, without consulting the game
+ * clock about future events. An actual settlement is still required. */
+export function passOpener(
+  battle: Battle, poses: readonly SpacePose[], cues: readonly Cue[],
+  twoShot: (from:number,to:number,a:SpacePose,b:SpacePose)=>boolean,
+  opened: WeakSet<NonNullable<Cue["event"]["exchange"]>>,
+) {
+  let best: { exchange: NonNullable<Cue["event"]["exchange"]>; remaining: number;
+    beat: "Crossing" | "Pursuit" } | undefined;
+  for (const {event,age} of cues) {
+    const e=event.exchange;
+    if(event.kind!=="launch" || !e?.pass || event.field || opened.has(e) ||
+       !event.position || !event.end || !event.id ||
+       !Number.isFinite(age) || age<0 || age>0.26 || !Number.isFinite(e.duration)) continue;
+    const remaining=e.duration-age;
+    if(remaining<0.31) continue;
+    if(best) {
+      const order=remaining-best.remaining || e.from-best.exchange.from || e.to-best.exchange.to;
+      if(order>=0) continue;
+    }
+    const a=poses[e.from], b=poses[e.to];
+    const left=battle.parts[e.from], right=battle.parts[e.to];
+    if(!a?.integrity || !b?.integrity || a.disabled || b.disabled ||
+       event.id!==a.id || a.id===b.id || !left || !right || left.ally===right.ally ||
+       left.capital || right.capital || utility(left.duty) || utility(right.duty) ||
+       ![event.position.x,event.position.y,event.position.z,event.end.x,event.end.y,event.end.z]
+        .every(Number.isFinite) || !twoShot(e.from,e.to,a,b)) continue;
+    const pursuit=windowCosine(a,b)>0.85 && windowCosine(b,a)<-0.5;
+    best={ exchange:e, remaining, beat:pursuit?"Pursuit":"Crossing" };
+  }
+  return best;
 }

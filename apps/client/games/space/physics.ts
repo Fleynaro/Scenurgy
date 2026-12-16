@@ -58,10 +58,10 @@ export interface SpacePose {
   readonly disabled: boolean;
 }
 
-/** One presentation cue. Launch spans position→end; the remaining kinds
- * use the affected instance ID, world contact and its outward normal. */
+/** One presentation cue. Launch spans position→end; a pass has no impact.
+ * Other kinds use the affected instance ID, world contact and its normal. */
 export interface SpaceEvent {
-  readonly kind: "launch" | "hit" | "bump" | "disabled";
+  readonly kind: "launch" | "hit" | "bump" | "disabled" | "pass";
   readonly id: string;
   readonly position: Vec3;
   readonly direction: Vec3;
@@ -471,6 +471,16 @@ export class SpaceFlight {
       slot = this.battle?.parts[cue.to];
     if (!actor?.integrity || !slot) return;
     const point = mark(actor, slot.mark);
+    if (cue.pass) {
+      // A terminal story marker, not an impact. Preserve the original HP
+      // and leave cut, field, spark, smoke and debris code entirely alone.
+      const at = plain(point);
+      this.events.push({
+        kind: "pass", id: actor.id, position: at, end: at,
+        direction: { x: 0, y: 0, z: 0 }, exchange: cue,
+      });
+      return;
+    }
     const normal = point.subtract(actor.position).normalize();
     this.damage(actor, "hit", point, normal, cue.loss, cue);
   };

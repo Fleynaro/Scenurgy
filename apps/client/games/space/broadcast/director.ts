@@ -1,6 +1,8 @@
 import { draw, utility, type Battle } from "../battle";
 import type { SpacePose, Vec3 } from "../physics";
-import { continues, linked, opening, reaction, windowCosine, type Cue, type Pair, type Story } from "./moments";
+import { continues, linked, opening, passOpener, passReceipt, reaction, windowCosine, type Cue, type Pair, type PassReceipt, type Story } from "./moments";
+
+type Pulse = NonNullable<Cue["event"]["exchange"]>;
 
 export type Angle = "Fleet" | "Capital" | "Wing" | "Cockpit" | "Exchange";
 export interface Shot {
@@ -12,8 +14,9 @@ export interface Shot {
   readonly duration: number;
   /** A cut in a live sequence, not a second simulation or a scripted replay. */
   readonly story?: Story;
-  /** A rendered streak's birth point and moving destination bounds. */
-  readonly streak?: {readonly start:Vec3; readonly born:number; readonly duration:number; readonly to:number};
+  /** A decorative streak's birth point and either a fixed picture end
+   * or the visible receiving drawing's bounds. */
+  readonly streak?: {readonly start:Vec3; readonly born:number; readonly duration:number; readonly to:number; readonly end?:Vec3};
 }
 
 const length = { Fleet: 2.45, Capital: 3.2, Wing: 2.9, Cockpit: 2.1, Exchange: 2.2 };
@@ -26,11 +29,21 @@ export class Director {
   private lastSide = false;
   private lastIndex = -1;
   private requested = false;
+  private streakEvent: Cue["event"] | undefined;
   private finished = false;
   private wideAt = 0;
   private chapters = 0;
   private previous: Pair | undefined;
   private seen = 0;
+  private heard = new WeakSet<Cue["event"]>();
+  private opened = new WeakSet<Pulse>();
+  /** A promoted two-shot is paid off by its own pulse, not by an older
+   * receipt or another event between the same two performers. */
+  private promoted: { exchange: Pulse; due: number; landed?: PassReceipt } | undefined;
+  private readonly recentPasses: PassReceipt[] = [];
+
+  /** Bounded read-only observer trace; never inputs to the fixed clock. */
+  get passReceipts(): readonly PassReceipt[] { return this.recentPasses; }
   private readonly modelsShown = new Map<Angle, string>();
   constructor(
     private readonly battle: Battle,
@@ -45,8 +58,13 @@ export class Director {
   /** Restart may reuse occurrence IDs, so discard even the last pair. */
   reset() {
     this.current = this.previous = undefined;
+    this.streakEvent = undefined;
     this.sequence = this.wideAt = this.chapters = this.seen = 0;
     this.modelsShown.clear();
+    this.heard = new WeakSet();
+    this.opened = new WeakSet();
+    this.promoted = undefined;
+    this.recentPasses.length = 0;
     this.lastSide = this.requested = this.finished = false;
     this.lastIndex = -1;
   }
@@ -56,6 +74,8 @@ export class Director {
    * @param cues - The very same transient exchanges as the beam renderer.
    * @param cabin - True only with a live, mounted Near station.
    * @param final - A neutral closing view follows the last capital loss.
+   * @param twoShot - The native rig confirms both mounted occurrences fit
+   * a readable exterior separation. No native rig means no Clear cut.
    * @returns A stable cut until an edit or a safety fallback. */
   frame(
     now: number,
@@ -63,38 +83,66 @@ export class Director {
     cues: readonly Cue[],
     cabin: (i: number, pose?:SpacePose, partner?:SpacePose, hold?:boolean) => boolean,
     final = false,
+    twoShot?: (from: number, to: number, a: SpacePose, b: SpacePose) => boolean,
   ): Shot {
+    for(const cue of cues) {
+      if(this.heard.has(cue.event)) continue;
+      const pass=passReceipt(cue,now,poses);
+      if(!pass) continue;
+      this.heard.add(cue.event);
+      if(this.recentPasses.length>=12) this.recentPasses.shift();
+      this.recentPasses.push(pass);
+      if(this.promoted && this.promoted.exchange===cue.event.exchange &&
+         Math.abs(pass.at-this.promoted.due)<0.05) this.promoted.landed=pass;
+    }
     const alive = (i: number) => !!poses[i]?.integrity && !poses[i]?.disabled;
     const current=this.current;
     // Keep an active stroke within the aperture while both actors move.
     // Replacing metadata is not a cut; the lens and elapsed hold continue.
     const stroke = (story:Story) => {
+      let first: { event: Cue["event"]; view: NonNullable<Shot["streak"]> } | undefined;
       for(const {event,age} of cues) {
         const e=event.exchange;
+        if(this.promoted && e!==this.promoted.exchange) continue;
         if(e && event.kind==="launch" && event.position && linked(e,story)
-           && age>=0 && age<e.duration)
-          return {start:event.position,born:now-age,duration:e.duration,to:e.to};
+           && age>=0 && age<e.duration) {
+          // Signals retains this actual event object for its lifetime.
+          // Reuse its first observed address/clock exactly across lens edits;
+          // a new pulse has its own identity even on the same display socket.
+          const view=(this.streakEvent===event && this.current?.streak) || {
+            start:event.position,born:now-age,duration:e.duration,to:e.to,
+            ...(e.pass && event.end && {end:event.end}),
+          };
+          const shown={event,view};
+          if(e.pass && event.end) return shown;
+          first??=shown;
+        }
       }
-      return undefined;
+      return first;
     };
     const recent = current?.story && stroke(current.story);
-    if(current && recent && recent.start!==current.streak?.start)
-      this.current={...current,streak:recent};
+    if(current && recent && recent.event!==this.streakEvent) {
+      this.streakEvent=recent.event;
+      this.current={...current,streak:recent.view};
+    }
     const old = this.current;
     const manual = this.requested;
     const closing = final && !this.finished;
     this.requested = false;
     this.finished = final;
     const { parts, seed } = this.battle;
-    const compose = (angle: Angle, subject = -1, other = -1, story?: Story, duration?: number) => {
+    const compose = (angle: Angle, subject = -1, other = -1, story?: Story,
+      duration?: number, promotion?: { exchange: Pulse; remaining: number }) => {
+      this.promoted=promotion ? {exchange:promotion.exchange,due:now+promotion.remaining} : undefined;
       const n = this.sequence++;
       const streak=story && stroke(story);
+      this.streakEvent=streak?.event;
       this.current = {
         angle, subject, other, at: now,
         sign: story && story.started===old?.story?.started ? old.sign : draw(seed, n, -43) < 0.5 ? -1 : 1,
         duration: duration ?? length[angle] + draw(seed, n, -44) * 0.44,
         ...(story && {story}),
-        ...(streak && {streak}),
+        ...(streak && {streak:streak.view}),
       };
       if(angle==="Fleet"){this.wideAt=now; this.chapters=0;}
       const model = this.models[subject];
@@ -112,6 +160,18 @@ export class Director {
     const scene=old.story;
     const valid = (old.subject<0 || alive(old.subject)) && (old.other<0 || alive(old.other))
       && (old.angle!=="Cockpit" || cabin(old.subject));
+    // Do not wait out a wide shot while the only readable pass expires.
+    // No ongoing chapter, manual choice or final shot may be displaced.
+    if(!manual && !final && !scene && old.angle==="Fleet" && age>=1.9 && twoShot) {
+      const offer=passOpener(this.battle,poses,cues,twoShot,this.opened);
+      if(offer) {
+        const {from,to}=offer.exchange;
+        this.opened.add(offer.exchange);
+        this.previous={from,to};
+        this.seen=0; this.chapters++;
+        return compose("Wing",from,to,{from,to,started:now,beat:offer.beat},offer.remaining,offer);
+      }
+    }
     if(scene && !manual) {
       const {from,to,started,beat}=scene;
       if(beat==="Loss") return age<old.duration ? old : compose("Fleet");
@@ -128,6 +188,11 @@ export class Director {
         }
         return compose("Fleet");
       }
+      if(beat==="Clear") {
+        // A closing view of the original pair keeps the result readable;
+        // do not immediately jump to another actor after the flourish.
+        return age<old.duration ? old : compose("Exchange",to,from,{from,to,started,beat:"Release"},1.2);
+      }
       if(beat==="Release" || beat==="Breakaway") {
         if(age<old.duration) return old;
         if(this.chapters>=2 || now-this.wideAt>=10) return compose("Fleet");
@@ -135,6 +200,36 @@ export class Director {
         const a=poses[from], b=poses[to];
         if(!a || !b) return compose("Fleet");
         const left=windowCosine(a,b), right=windowCosine(b,a);
+        const canShow=twoShot?.(from,to,a,b)===true;
+        if(this.promoted) {
+          const {landed,due}=this.promoted;
+          if(!canShow || now>due+0.18) return compose("Fleet");
+          if(!landed || age<0.31 || now<landed.at) return old;
+          return compose("Exchange",to,from,{from,to,started,beat:"Clear",cleared:landed},1.42);
+        }
+        // A matched result may arrive during a cosmetic insert or subjective
+        // turn. Let the brief shot register, then retain the same axis; don't
+        // wait a full normal cockpit hold and miss the real settlement.
+        const floor=beat==="Flash"?0.22:old.angle==="Cockpit"?0.32:0.33;
+        let pass: PassReceipt | undefined;
+        if(canShow && age>=floor && now-started<5.70) {
+          for(let i=this.recentPasses.length-1;i>=0;i--) {
+            const p=this.recentPasses[i];
+            if(p && linked(scene,p) && p.at>=started && p.at>=old.at-0.10 &&
+              now-p.at>=0 && now-p.at<0.40) {pass=p; break;}
+          }
+        }
+        if(pass) return compose("Exchange",pass.to,pass.from,{
+          from,to,started,beat:"Clear",cleared:pass,
+        },1.42);
+        // Keep a readable existing exterior when the same pair has a real
+        // live no-score streak. Do not label it Clear before it resolves, or
+        // interrupt this useful view for a competing ordinary hit/insert.
+        if(canShow && valid && old.angle!=="Cockpit" && beat!=="Flash" &&
+           now-started<5.70 && age<old.duration+0.51 &&
+           cues.some(({event,age:time})=>event.kind==="launch" && event.exchange?.pass &&
+              linked(scene,event.exchange) && time>=0 && time<event.exchange.duration &&
+              now-time>=started-0.30)) return old;
         const first=old.subject===from;
         const seat=old.angle==="Cockpit";
         const obscured=seat && !scene.reaction && ((first ? left : right)<0.45

@@ -78,6 +78,13 @@ export class StageLanes {
     });
   }
 
+  /** @param i - Fictional board piece. @param at - Match seconds.
+   * @returns The existing wing animation marker, never reserved lane offsets
+   * or interpolated actor/partner positions. Visitors and capitals have none. */
+  flourish(i: number, at: number) {
+    return this.cast[i]?.track.flourish?.(at);
+  }
+
   /** @param i - Cast occurrence. @returns Whether its short scenery-side
    * withdrawal should defer a turn. Remaining hull score is not reset. */
   withdrawn(i: number) {

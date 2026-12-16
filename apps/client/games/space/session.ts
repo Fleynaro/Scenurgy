@@ -342,6 +342,9 @@ export async function fly(
           data.subject = String(shot?.subject ?? -1);
           data.shotAt = (shot?.at ?? 0).toFixed(3);
           data.elapsed = physics.elapsed.toFixed(3);
+          // Same read-only HUD diagnostics as camera/elapsed; participants
+          // and presentation clocks let a capture distinguish missed edits.
+          data.observePasses = JSON.stringify(director.edit.passReceipts);
           director.screen.frame(shot, samples, physics.elapsed, paused, physics.verdict);
           options.onObservePause?.(paused);
           return;
@@ -615,7 +618,7 @@ export async function fly(
               .join(",");
           damage?.frame(samples, pose.position, visualDt);
           if (director) {
-            const shot = director.edit.frame(physics.elapsed, samples, cues.active, director.rig.cabin, !!physics.verdict);
+            const shot = director.edit.frame(physics.elapsed, samples, cues.active, director.rig.cabin, !!physics.verdict, director.rig.twoShot);
             director.rig.frame(shot, physics.elapsed, samples, pose.position);
           } else {
             // Like the existing chase view, the shot is not a physical
