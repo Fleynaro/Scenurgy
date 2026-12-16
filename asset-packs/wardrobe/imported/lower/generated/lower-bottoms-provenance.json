@@ -1,0 +1,47 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archiveSha256": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "exactGeometryAliases": {},
+  "entries": [
+    {
+      "id": "casual02-shorts",
+      "selector": "female_casualsuit02",
+      "source": "proxies/outfit_female_casualsuit02.pack",
+      "sourceSha256": "10c5d17bc165b51a65ac9d46e09a1a9afb0cef4fa06be377bceb03e79e11b707",
+      "moduleSha256": "0bbd4eb5ccb0f4821c0c2eee8272f82615b33a7cc07729f52d60259cdc51d21b",
+      "sourceQuads": 2744,
+      "quads": 1482,
+      "vertices": 1565,
+      "mask": 310,
+      "roles": {
+        "bottom": [
+          0,
+          391
+        ],
+        "excludedTop": [
+          1482
+        ]
+      },
+      "boundsDecimetres": [
+        [
+          -2.02817,
+          2.08254
+        ],
+        [
+          -1.04558,
+          1.19639
+        ],
+        [
+          -1.0985,
+          1.4775
+        ]
+      ],
+      "slot": "body:legs",
+      "shape": "button-front shorts",
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

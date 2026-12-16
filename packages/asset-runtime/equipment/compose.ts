@@ -15,6 +15,7 @@ import {
 import { ContractFault } from "@scenurgy/contracts";
 import { indexSurfaces, maskBody } from "./surfaces";
 import { occlude } from "./occlusion";
+import { guardJoinOcclusion } from "./join-occlusion";
 import { inspectOutfit, isTriple } from "./inspect";
 import { rigidMounts } from "./occupied";
 
@@ -180,8 +181,13 @@ export function composeOutfit(
   const covered = new Set(
     hidden.flatMap((id) => (Object.hasOwn(body.regions, id) ? (body.regions[id] ?? []) : [])),
   );
-  const exposed=occlude(body,ordered);
-  const result = exposed.flatMap((mesh) => maskBody(mesh, covered));
+  const joins = ordered.some(({provider})=>{
+    const slot=provider.occlusionJoin?.neighborSlot;
+    return slot!==undefined&&ordered.some(other=>other.provider!==provider&&other.provider.slots.includes(slot));
+  });
+  const exposedBefore=joins?undefined:occlude(body,ordered);
+  const fitParts = new Map<WearableProvider, readonly GalleryMesh[]>();
+  const outfitDraws: GalleryMesh[] = [];
   const fit = rigidMounts(body, prepared, meshes);
   const worn = new Map<string, { order: number; draws: readonly GalleryMesh[] }[]>();
   for (const { provider, id, values, offsets, order } of prepared) {
@@ -220,6 +226,7 @@ export function composeOutfit(
       return (masks.get(mesh.fitRegion) ?? -1) <= order;
     });
     rigid?.verify(visible);
+    if(joins)fitParts.set(provider,visible);
     for (const slot of provider.slots) {
       if (!body.slots.includes(slot)) continue;
       const layers = worn.get(slot) ?? [];
@@ -230,7 +237,7 @@ export function composeOutfit(
       // Slots remain local to one item. Part keys qualify exact pick owners
       // and draw groups alike, even when independently authored names match.
       const prefix = id + "/";
-      result.push({
+      outfitDraws.push({
         ...mesh,
         part: prefix + mesh.part,
         ...(mesh.surfaces
@@ -239,9 +246,11 @@ export function composeOutfit(
       });
     }
   }
+  const guard=joins?guardJoinOcclusion(body,fitParts):undefined;
+  const exposed=exposedBefore??occlude(body,ordered,guard);
   return {
     ...body.model,
-    meshes: result,
+    meshes: [...exposed.flatMap(mesh=>maskBody(mesh,covered)), ...outfitDraws],
     facts: { ...body.model.facts, Equipped: ordered.length, "Hidden body parts": covered.size },
   };
 }

@@ -87,6 +87,19 @@ export interface WearableFitContext {
   shellScale?(mesh: GalleryMesh): Float32Array | undefined;
 }
 
+/** Local physical protection of the skin at two modular outfit edges.
+ * Not a whole-body replace/hide switch, and never runs during animation. */
+export interface WearableOcclusionJoin {
+  /** Real body landmark that anchors the seam, e.g. hips. */
+  readonly anchor: string;
+  /** Other occupied slot with independent cloth coverage. */
+  readonly neighborSlot: string;
+  /** Native anatomical owner keys permitted to recover originals. */
+  readonly regions: readonly string[];
+  /** Signed local height interval relative to a 1.74 m wearer. */
+  readonly verticalBand: readonly [number, number];
+}
+
 /** Trusted provider installed locally. Only data descriptors and item values
  * cross the worker boundary; provider code never becomes a save format. */
 export interface WearableBuilder
@@ -149,6 +162,9 @@ export interface WearableBuilder
    * Resolve edge protection in the article's authoring chart first. These
    * IDs augment (and never stand in for) explicit whole-region masks. */
   occlusion?(body: EquipmentBody, values: GalleryValues): readonly number[] | Uint16Array;
+  /** Verify this local seam against the actual fitted pair before applying
+   * their source masks. Without a matching admitted neighbor, use the mask. */
+  readonly occlusionJoin?: WearableOcclusionJoin;
   /** @param context - Admitted inputs and exact wearer surface.
    * @returns Nonempty bound PBR draws in body space with local semantic IDs.
    * Throw on unsupported fit; do not substitute a static mannequin. */
@@ -262,6 +278,7 @@ export function defineWearable(
     ...(builder.occupied ? { occupied: builder.occupied } : {}),
     ...(presets ? { presets } : {}),
     ...(builder.occlusion ? { occlusion: builder.occlusion } : {}),
+    ...(builder.occlusionJoin ? { occlusionJoin: builder.occlusionJoin } : {}),
     build: (context) => builder.build(context),
   };
 }

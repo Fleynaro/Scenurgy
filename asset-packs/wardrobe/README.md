@@ -38,3 +38,5 @@ open-cuff tolerance is not a claim of full cloth simulation.
 [Original Ara Aviators](imported/reviews/ara-aviators/README.md) is a sixth optional item. It uses the separate Ara character-export grant and is not a MakeHuman proxy. It does not change starter outfits.
 
 [Shared eyewear registration](imported/OPTICAL_FIT.md) preserves the three source styles.
+
+[Tailored shorts](imported/lower/README.md) is a separate waist/legs choice with a six-body fit and a joint coverage correction.
