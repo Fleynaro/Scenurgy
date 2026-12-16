@@ -25,12 +25,14 @@ export function linkCommercial(pin: PackPin): InstalledProvider {
       const p = decodeCommercial(source);
       if (
         !current &&
-        (p.purpose === "sports" || (p.purpose === "market" && p.marketRoof !== "enclosed"))
+        (p.signScript === "cyrillic" || p.purpose === "sports" ||
+          (p.purpose === "market" && p.marketRoof !== "enclosed"))
       )
         throw new ContractFault(
           "InvalidAsset",
           "/commercial/purpose",
-          "This assembly requires Buildings 1.4",
+          p.signScript === "cyrillic" ? "Cyrillic storefronts require Buildings 1.4" :
+            "This assembly requires Buildings 1.4",
         );
       return p;
     },

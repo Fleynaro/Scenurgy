@@ -172,6 +172,22 @@ room assignment. Returns and rear walls do not inherit a shopfront. This
 distinguishes a mixed-use address from a fully commercial building; it
 does not create an accessible shop or replace modeled floor plans.
 
+The optional `signScript` changes only the procedural lettering of a shop
+or café sign, not its door, canopy, windows, glazing, materials or usage.
+Latin is the implicit historical default. An explicit Latin override stays
+in the authored record, while old records without this new field are left
+as-is. Modern Russian **measured** retail and hospitality frontages opt into
+unbranded Cyrillic categories. Ordinary offices, houses, historical native
+providers and isolated directly authored properties do not acquire a new
+shop use. Explicit assignments override the automatic choice.
+
+[The signed 101 street check](../../../tests/integration/vector/russian-storefront-signs.test.ts)
+compares the existing two retail doors and sign meshes against the same
+prior scene, across all three native tiers. Door anchors, walking samples,
+the canopy, installed texture inventory and street meshes are unchanged.
+On these two sites the combined owner delta is +904 bytes Near and +832
+bytes Mid/Far, for the changed stroke ranges only; this is not a frame rate.
+
 The [course calculator](../courses.ts) supplies the native openings and
 the horizon with one pitch, pane width fraction and sill/header pair per
 storey type. The distant representation repeats that regular module on

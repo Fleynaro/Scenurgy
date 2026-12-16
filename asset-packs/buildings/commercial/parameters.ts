@@ -159,7 +159,8 @@ const schema = {
   ...colours,
 };
 /** Complete, immutable input to every stage. Units and inclusive domains live above. */
-export type Commercial = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Complete = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Commercial = Omit<Complete, "signScript"> & { readonly signScript?: Complete["signScript"] };
 
 /** @param source - Sparse admitted assignments, or complete detached data on restore.
  * @returns Complete scalar assignments in a stable order. Reject extras before applying defaults
@@ -179,6 +180,9 @@ export function decodeCommercial(source: unknown): Commercial {
   const values: Record<string, number | string | boolean> = {};
   for (const [key, field] of Object.entries(schema)) {
     const v: unknown = Object.hasOwn(source, key) ? Reflect.get(source, key) : field.initial;
+    // Latin was the implicit historical representation. Do not change old
+    // records, provider keys or packet bytes just to spell out that default.
+    if (key === "signScript" && !Object.hasOwn(source, key)) continue;
     if (
       field.kind === "range" &&
       typeof v === "number" &&

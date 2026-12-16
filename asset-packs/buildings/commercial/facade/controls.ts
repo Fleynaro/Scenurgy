@@ -26,6 +26,7 @@ export const facadeControls = {
     "diner",
     "grill",
   ),
+  signScript: choice("Storefront lettering", "latin", "cyrillic"),
   glazing: range("Window area", 0.65),
   rhythm: range("Bay frequency", 0.5),
   curtainWall: range("Continuous glazing", 0.25),

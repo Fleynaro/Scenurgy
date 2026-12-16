@@ -417,6 +417,12 @@ function controls(r: ResolveRequest, stock: Stock): Values {
         ...vertical,
         purpose,
         groundUse,
+        // Localise a real admitted public frontage, not every building in a
+        // Russian zone. Pins and galleries retain their old default, and an
+        // explicit lettering choice always wins when native controls merge.
+        ...(display && c.region === "russia" && (c.era === undefined || c.era === "modern") &&
+          r.frontage !== undefined && r.maxWidth !== undefined && r.maxDepth !== undefined &&
+          { signScript: "cyrillic" }),
         storefront: display ? 0.68 + 0.28 * sample("shopfront") : 0,
         // Sheltered eating fronts take a deeper valance; retain a shade-free
         // tail for colder shopfronts. Never dress the service wall.

@@ -1,3 +1,4 @@
+import { cyrillic3x5 } from "@scenurgy/base-pack";
 import type { Draft, V } from "../../houses/draft";
 
 interface Chart {
@@ -11,18 +12,26 @@ interface Chart {
 
 const retail = ["BAKERY", "DELI", "BOOKS", "MARKET"] as const;
 const food = ["CAFE", "BISTRO", "DINER", "GRILL"] as const;
+const cyrillic: Readonly<Partial<Record<string, string>>> = {
+  BAKERY: "ПЕКАРНЯ", DELI: "ЕДА", BOOKS: "КНИГИ", MARKET: "МАГАЗИН",
+  CAFE: "КАФЕ", BISTRO: "БИСТРО", DINER: "СТОЛОВАЯ", GRILL: "ГРИЛЬ",
+};
 
 /**
  * @param use - Reserved frontage, not the occupation of upper floors.
  * @param roll - Stable fraction per doorway, independent of the tessellation.
  * @param pin - Optional authored tenant within a compatible programme.
+ * @param script - Local sign script, independent of paint and entrances.
  * @returns A non-branded shop name or no retail sign on private/service walls.
  */
-export function tenantName(use: string, roll: number, pin = "auto"): string | undefined {
+export function tenantName(
+  use: string, roll: number, pin = "auto", script: "latin" | "cyrillic" = "latin",
+): string | undefined {
   if (use !== "retail" && use !== "hospitality") return;
   const pool: readonly string[] = use === "retail" ? retail : food;
   const label = pin.toUpperCase();
-  return pool.includes(label) ? label : pool[Math.floor(roll * pool.length)];
+  const word = pool.includes(label) ? label : pool[Math.floor(roll * pool.length)];
+  return script === "cyrillic" && word ? cyrillic[word] ?? word : word;
 }
 
 // A small single-stroke alphabet. A…C are the top three stations of a 3-by-5
@@ -88,7 +97,8 @@ export function legend(
   const ink = lit ? "light" : "trim";
   const outward: V = [Math.sin(yaw), 0, Math.cos(yaw)];
   for (let i = 0; i < text.length; i++) {
-    const paths = strokes[text.charAt(i)];
+    const char = text.charAt(i);
+    const paths = strokes[char] ?? cyrillic3x5[char];
     if (!paths) throw new Error("Unsupported storefront letter");
     const key = id + ".letter" + String(i);
     for (const path of paths.split(" ")) {

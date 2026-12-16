@@ -19,7 +19,7 @@ export function sign(
 ): void {
   const { d, p, edge, length } = wall;
   if (!p.signage) return;
-  const tenant = tenantName(p.groundUse, d.random(edge.id + ".occupant"), p.tenant);
+  const tenant = tenantName(p.groundUse, d.random(edge.id + ".occupant"), p.tenant, p.signScript);
   const text = tenant ?? p.purpose.toUpperCase();
   const id = edge.id + ".sign";
   const span = Math.min(
