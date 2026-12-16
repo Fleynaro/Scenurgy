@@ -1,3 +1,4 @@
+import { groveShade, loopPlanting } from "./grove-shade";
 import { groveLoop } from "./grove-loop";
 import { featherGarden, panelEdges } from "./garden-edge";
 import { gatePath, gateVisible } from "./village-gates";
@@ -261,7 +262,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   const layout = park ?? boundary;
   const stock = layout ? gardenStock(lot, layout, input.map.seed, step) : [];
   const loop = layout === "walk" ? groveLoop(lot, input, stock) : undefined;
-  slots.push(...(loop?.stock ?? stock));
+  slots.push(...(loop ? groveShade(lot, input, loop.stock) : stock));
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
   if (step) {
@@ -676,7 +677,8 @@ export async function infill(
         }
         if (kind === "public-paving" && providerId === "base.public-paving") {
           const turf = panelBorders(lot, instance, slots, input) ??
-            gardenGrass(lot, instance, input.map.seed, input.lod);
+            (layout === "walk" ? loopPlanting(lot, instance, input) :
+              gardenGrass(lot, instance, input.map.seed, input.lod));
           if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });
         }
         break;

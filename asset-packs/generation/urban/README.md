@@ -541,3 +541,15 @@ Entrances remain 2.45 m wide. The two paths, three soil beds and fitted
 shade envelopes share twelve longitudinal spans, identical at all LODs.
 The slab owner keeps the whole cross-section even when a tree is on the
 next page. See [native sections and owner checks](../../../tests/integration/vector/russian-grove-loop.test.ts).
+
+In temperate, planted loop gardens the native park trees can form small
+groups of compact spreading or upright deciduous crowns. They share a
+bark texture, not a pigment. Each varied root position stays with its
+original page and the fitted crown must stay within its original cell.
+Native tier fallback still applies where a crown would overhang.
+
+An eligible median may carry two offset shrub drifts. They fit the
+narrowest crossed sections and leave the centre clear for the roots.
+These are one non-blocking occurrence on the real planted surface at
+Near and Mid, not a new support. Far, snow-covered and fully dormant
+gardens omit this understorey. Seating and table stops are independent.

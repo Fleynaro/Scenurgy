@@ -11,6 +11,7 @@ import { footingLayout } from "./parcel-ground";
  * @param seed - World seed, independent of crop, page and camera.
  * @param lod - Keep the same crowns and primary fans at Mid; no Far draw.
  * @param soil - Retained soil behind a fitted house, in the foundation frame.
+ * @param drifts - Narrow offsets in the same certified curved median, not independent plots.
  * @returns A single non-blocking understorey on physical lawn tiles. Never
  * combine this geometry with the pavement used for foot and tyre support.
  */
@@ -20,6 +21,7 @@ export function courtPlanting(
   seed: number,
   lod: Lod,
   soil?: readonly Plot[],
+  drifts?: readonly Plot[],
 ): Instance | undefined {
   const p = paving.params,
     c = paving.context ?? lot.context;
@@ -57,7 +59,8 @@ export function courtPlanting(
     colors: number[] = [];
   const uv: number[] = [],
     indices: number[] = [];
-  const beds = soil ?? (p.layout === "play" || p.layout === "square"
+  const strip = wing || drifts;
+  const beds = soil ?? drifts ?? (p.layout === "play" || p.layout === "square"
     ? garden(p.layout, width, depth - apron) : []);
   if (!beds.length) return;
   const key = lot.id + ":brush:";
@@ -116,7 +119,7 @@ export function courtPlanting(
     if (
       bed.use !== "lawn" ||
       (!soil && !paving.meshes.some((m) =>
-        m.material === "garden-soil" && m.part === "lawn" + String(index)))
+        m.material === "garden-soil" && m.part === "lawn" + String(drifts ? 4 : index)))
     )
       continue;
     const along = bed.width > bed.depth;
@@ -130,14 +133,14 @@ export function courtPlanting(
     };
     const across = along ? bed.z : bed.x;
     const side = (across === 0 ? 1 : Math.sign(across)) * (roll() < 0.76 ? 1 : -1);
-    // Stair strips have no central tree sockets. Even at peak meander,
+    // Stair strips and median drifts exclude the tree sockets. Even at peak,
     // 0.32 × 1.18 of the short axis fits inside its planted half-width.
-    const reach = wing ? Math.min(1.22, span * 0.32) : Math.min(1.52, (span / 2 - 0.61) * 0.42);
-    const centre = wing ? 0 : 0.4 + (span / 2 - 0.61) * 0.5;
+    const reach = strip ? Math.min(1.22, span * 0.32) : Math.min(1.52, (span / 2 - 0.61) * 0.42);
+    const centre = strip ? 0 : 0.4 + (span / 2 - 0.61) * 0.5;
     const length = Math.min(12, run * (0.46 + roll() * 0.42));
     const start = (run - length) * (roll() - 0.5);
     const phase = roll() * Math.PI * 2;
-    const full = (wing || span > 2.9) && roll() < vigour * (civic ? 0.9 : 1.3);
+    const full = (strip || span > 2.9) && roll() < vigour * (civic ? 0.9 : 1.3);
     const hue = 0.13 + 0.62 * roll();
     const height = (0.81 + 0.82 * roll()) * (1.06 - 0.28 * managed) * (1 - 0.62 * snow);
     const lobes = Math.min(6, Math.ceil(length / Math.max(1.35, reach * 1.33)));
@@ -174,7 +177,7 @@ export function courtPlanting(
         dye = roll();
       if (chance > vigour || (lod === 1 && i % 2)) continue;
       const u = i % 3 ? start + (t - 0.5) * length : (t - 0.5) * run;
-      const v = wing ? (lateral - 0.5) * (span - 0.63) : i % 3 ? spine(t) - side * reach * (0.57 + lateral * 1.29) : (lateral - 0.5) * span;
+      const v = strip ? (lateral - 0.5) * (span - 0.63) : i % 3 ? spine(t) - side * reach * (0.57 + lateral * 1.29) : (lateral - 0.5) * span;
       const tall = i % 3 && maturity > managed * 0.69;
       const h = (tall ? 0.23 + 0.29 * maturity : 0.079 + 0.13 * maturity) * (1 - 0.59 * snow);
       const half = tall ? 0.29 + 0.13 * dye : 0.18 + 0.11 * dye;

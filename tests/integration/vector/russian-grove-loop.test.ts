@@ -1,9 +1,13 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { LIMITS, openVectorGeneration, owner, pageBounds, type Instance } from "@scenurgy/generation-pack";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
 /* eslint-disable no-restricted-imports -- Inspect the emitting provider, not a second garden layout. */
 import { pavingProvider } from "../../../asset-packs/generation/urban/forecourt";
+import * as frontage from "../../../asset-packs/generation/urban/frontage";
+import { gardenStock } from "../../../asset-packs/generation/urban/garden";
+import { groveLoop } from "../../../asset-packs/generation/urban/grove-loop";
+import { groveShade } from "../../../asset-packs/generation/urban/grove-shade";
 import { offset, relative } from "../../../asset-packs/generation/urban/metric";
 /* eslint-enable no-restricted-imports */
 
@@ -82,9 +86,11 @@ function stations(meshes: readonly Mesh[], width: number, depth: number, apron: 
   return { ordered, normal };
 }
 
-for (const seed of [176, 138])
-  it("keeps both public mouths, shade, tables and all signed owners, seed " + String(seed), async () => {
-    const page = { x: 0, z: 1 }, lod = 1 as const;
+const leafy = (i: Instance) => i.meshes.some(m => m.surfaces?.some(s => s.part.endsWith("-fan")));
+
+for (const [seed,lod] of [[176,1],[138,1],[176,0],[138,0]] as const)
+  it("keeps both public mouths, shade, tables and all signed owners, seed " + String(seed) + " LOD " + String(lod), async () => {
+    const page = { x: 0, z: 1 };
     const world = openVectorGeneration(mapFor(seed));
     const gather = async (x: number) => {
       const page = { x, z: 1 };
@@ -95,7 +101,10 @@ for (const seed of [176, 138])
       expect(bytes).toBeLessThanOrEqual(LIMITS.pageBytes);
       return { result, bytes };
     };
+    const observer = vi.spyOn(frontage, "frontages");
     const primary = await gather(0);
+    const calls = observer.mock.calls.slice(), surveys = observer.mock.results.slice();
+    observer.mockRestore();
     const at = seed === 176 ? { x: 23.526, z: 168.889 } : { x: 9.393, z: 155.063 };
     const site = primary.result.instances.find(i => i.params?.layout === "walk" &&
       Math.hypot(i.at.x - at.x, i.at.z - at.z) < 0.01);
@@ -129,8 +138,59 @@ for (const seed of [176, 138])
     expect(count("tree")).toBe(seed === 176 ? 14 : 15);
     expect(count("park-table")).toBe(seed === 176 ? 1 : 0);
     expect(count("bench")).toBe(3);
+    const n = surveys.findIndex(s => s.type === "return" && s.value.some(l => l.id === root));
+    const survey = surveys[n], input = calls[n]?.[1];
+    const lot = survey?.type === "return" ? survey.value.find(l => l.id === root) : undefined;
+    if (!lot || !input) throw Error("Missing original signed lot");
+    const stock = gardenStock(lot, "walk", seed, Number(p.rise));
+    const baseline = groveLoop(lot, input, stock)?.stock;
+    if (!baseline) throw Error("Missing original leases");
+    const shifts = groveShade(lot, input, baseline);
+    expect(groveShade(lot, input, baseline)).toEqual(shifts);
+    for (const disabled of [{plantCover:0},{warmth:0.92},{parkPaths:0},{region:"american"}] as const) {
+      expect(groveShade({ ...lot, context: { ...lot.context, ...disabled } }, input, baseline)).toBe(baseline);
+    }
+    const trees = members.filter(i => i.classId === "tree");
+    const heights = new Set(trees.map(i => Number(i.params?.height)));
+    const beds = owners.flatMap(o => o.result.instances.filter(i => i.id === root + ":court-planting"));
+    const bed = beds[0];
+    if (beds.length !== 1 || !bed || bed.classId !== "grass") throw Error("Missing or doubled planted bed");
+    expect(bed.params?.patches).toBe(2);
+    expect(bed.at).toEqual(site.at);
+    expect(bed.yaw).toBe(site.yaw);
+    let shiftsOverHalfMetre = 0, coverMargin = Infinity, maxStep = 0;
+    for (const tree of trees) {
+      const slot = baseline.find(s => s.id === tree.id);
+      if (!slot) throw Error("Unsigned planting cell");
+      expect(owner(tree.at)).toEqual(owner(slot.at));
+      const shift = relative(slot.at,lot.yaw,tree.at);
+      if (Math.hypot(shift.x,shift.z) >= 0.5) shiftsOverHalfMetre++;
+      if (!leafy(tree)) throw Error("Bare summer crown " + tree.id);
+      maxStep = Math.max(maxStep, Math.abs(tree.at.y - site.at.y - Number(p.rise)));
+      // Include the outermost native leaves, not just the trunk below eye level.
+      for (const m of tree.meshes) for (let j = 0; j < m.positions.length / 3; j++) {
+        const v = vertex(m,j);
+        const q = relative(slot.at, lot.yaw, offset(tree.at, tree.yaw, v.x, v.z));
+        coverMargin = Math.min(coverMargin, slot.width / 2 - Math.abs(q.x), slot.depth / 2 - Math.abs(q.z));
+      }
+    }
+    const atlases = owners.map(o => new Set(o.result.instances
+      .filter(i => trees.includes(i)).flatMap(i => i.meshes.map(m => m.surfaceMap?.rgba.buffer)
+        .filter(b => b !== undefined))).size);
+    console.log("CivicLoop", JSON.stringify({ seed,lod,heights:[...heights], maxStep,coverMargin,
+      shiftsOverHalfMetre, atlases, plants:bed.params, bytes:owners.map(o => o.bytes) }));
+    expect(maxStep).toBeLessThan(0.001);
+    expect(coverMargin).toBeGreaterThan(0);
+    expect(shiftsOverHalfMetre).toBeGreaterThanOrEqual(5);
+    expect(heights.size).toBeGreaterThan(1);
+    expect(Math.max(...atlases)).toBe(1);
+    expect(members.filter(i => i.at.x < 0).length).toBe(seed === 176 ? 0 : 3);
+    if (lod === 1) {
+      const oldBytes = seed === 176 ? [7894952] : [6922752,8614136];
+      for (const [j,o] of owners.entries()) expect(o.bytes).toBeLessThanOrEqual(1.05 * Number(oldBytes[j]));
+    }
     let clearance = Infinity;
-    for (const i of members) {
+    for (const i of [...members,bed]) {
       for (const m of i.meshes)
         for (let j = 0; j < m.positions.length / 3; j++) {
           const v = vertex(m, j);
@@ -138,7 +198,18 @@ for (const seed of [176, 138])
           const q = relative(site.at, site.yaw, offset(i.at, i.yaw, v.x, v.z));
           const k = ordered.findIndex(([z]) => z >= q.z);
           const a = ordered[k-1], b = ordered[k];
-          if (!a || !b) continue;
+          if (!a || !b) {
+            if (i === bed || i.classId === "tree") throw Error("Outside the planted reach");
+            continue;
+          }
+          if (i === bed) {
+            const t = (q.z - a[0]) / (b[0] - a[0]);
+            const l = a[1][2], h = b[1][2];
+            if (!l || !h || q.x < l[0] + t * (h[0]-l[0]) + 0.27 ||
+                q.x > l[1] + t * (h[1]-l[1]) - 0.27 ||
+                Math.abs(q.x) < 2.4 || v.y < Number(p.rise) - 0.009)
+              throw Error("Disconnected drift or root overlap");
+          }
           for (const side of [1,3]) {
             const l = a[1][side], h = b[1][side];
             if (!l || !h) throw Error("Missing path");
@@ -155,9 +226,28 @@ for (const seed of [176, 138])
       if (!replay.asset) throw Error("Lost winter deck");
       expect(verify(replay.asset.meshes).ordered).toEqual(ordered);
     }
-    console.log("CivicLoop", JSON.stringify({ seed, at, normal, clearance, p, tables:count("park-table"),
+    console.log("CivicLoop", JSON.stringify({ seed, lod, at, normal, clearance, p, tables:count("park-table"),
       trees:count("tree"), bytes:owners.map(o => o.bytes), west:members.filter(i => i.at.x < 0).length }));
   }, 24000);
+
+it("drops leaves in winter and never emits a distant or dormant drift", async () => {
+  const map = mapFor(176);
+  for (const lod of [1,2] as const) {
+    const cold = { ...map, context: { ...map.context, winter: 1, snow: 0.78 } };
+    const world = openVectorGeneration(lod === 1 ? cold : map);
+    const page = await world.page({page:{x:0,z:1},lod});
+    expect(page.issues).toEqual([]);
+    const site = page.instances.find(i => i.params?.leftBow === 3 && i.params?.layout === "walk");
+    if (!site) throw Error("Missing signed loop");
+    const root = site.id.replace(/:paving$/, "");
+    expect(page.instances.some(i => i.id === root + ":court-planting")).toBe(false);
+    if (lod === 1) {
+      const trees = page.instances.filter(i => i.id.startsWith(root + ":garden:") && i.classId === "tree");
+      expect(trees.length).toBe(14);
+      expect(trees.some(leafy)).toBe(false);
+    }
+  }
+}, 18000);
 
 it("does not bend narrower gardens or replay under an incompatible site", async () => {
   const result = await openVectorGeneration(mapFor(101)).page({page:{x:1,z:1},lod:1});
