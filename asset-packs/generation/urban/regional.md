@@ -301,3 +301,19 @@ walk, at most its outside metre can be used. Otherwise stop at the street
 socket. An approach that no longer fits both stairs is not a candidate.
 The test samples walking support on **both** sides of the complete physical
 lip, since the corner outside the last stair can still overrun a turning lane.
+
+### Compact house gates
+
+A small modern Russian settlement does not acquire an urban square pad.
+A separate clearance pass can extend a retained plot by 40 cm up to a
+matching signed road. On rejection the original house stays; no extra path
+is admitted. A short gate walk starts at the admitted front wall, not
+at the middle of an estimated bounding box. Its porch end stands 30 mm
+above the soil. The other end flares into either a raised walk (230 mm)
+or the shared asphalt edge itself (80 mm). Terminal curves, tram tracks,
+grades, heritage roads, other regions and explicit detail-off wards stay
+outside this rule.
+
+The strip belongs to the house's original owner throughout the three native
+LODs. If the home fails to resolve, no isolated garden path is left behind.
+This is a pedestrian link, not a generated car entrance or a new speed rule.

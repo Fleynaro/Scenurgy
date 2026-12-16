@@ -1,3 +1,4 @@
+import { gateRise } from "./village-gates";
 import { promenades } from "./promenade";
 import { parkWalks } from "./park-walk";
 import { servicedBy, type CourtGate } from "./court-access";
@@ -104,6 +105,8 @@ export interface Parcel {
   readonly urbanity: number;
   readonly density: number;
   readonly bounds: Bounds;
+  /** Measured signed street edge for an accepted compact threshold. */
+  readonly gateRise?: 0.08 | 0.23;
   readonly village: boolean;
   /** Secondary entrance along a mews, never a driveway onto a raised ramp. */
   readonly court: boolean;
@@ -463,6 +466,20 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             let pavingWidth = width,
               kerbReach = 0,
               retained = bounds;
+            let gate: 0.08 | 0.23 | undefined;
+            if (village && !court && Math.abs(surface.groundAt(at) - 5) < 0.001) {
+              const rise = gateRise(plan.pieces, start, yaw, roadWidth, context, plan.heritage);
+              if (rise) {
+                // Claim the missing forty centimetres only after a second
+                // exact collision pass. Keep the original plot on rejection.
+                const lease = corners(offset(center, yaw, 0, 0.2), yaw, width, verge + depth + 0.4);
+                const full = boundsOf(lease);
+                if (clear(d, q, lease, full, roadWidth) && !input.protectedLand?.(lease)) {
+                  retained = full;
+                  gate = rise;
+                }
+              }
+            }
             const farm = context.era === "medieval" && context.tradition === "rural-croft";
             if (farm) {
               // The normal 40 cm clearance would strand a cart walk short of
@@ -561,6 +578,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
             const panelPairFront = builtUp && kerbReach && !relief && width >= 30.5 && depth >= 28
               ? driveFront ?? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth, 17.5) : undefined;
             const parcel: Parcel = {
+              ...(gate && { gateRise: gate }),
               ...(driveFront && { driveFront }),
               ...(panelPairFront && { panelPairFront: true as const }),
               ...(green && { green: true as const }),

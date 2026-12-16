@@ -1,3 +1,4 @@
+import { gatePath, gateVisible } from "./village-gates";
 import { promenadeStock } from "./promenade-stock";
 import { courtyardAccess, type CourtGate } from "./court-access";
 import {
@@ -534,11 +535,12 @@ export async function infill(
       }
       // The same clearance test below rejects any slot protrusion > 0.1 mm.
       // Its circumcircle includes asymmetric anchors at any frontage yaw.
-      if (
-        input.crop &&
-        !touches(input.crop, expand(pointBounds(at), Math.hypot(width, depth) / 2 + 0.001))
-      )
-        continue;
+      const outsideCrop = input.crop &&
+        !touches(input.crop, expand(pointBounds(at), Math.hypot(width, depth) / 2 + 0.001));
+      // A path mouth alone may touch the next page. Resolve the house
+      // to certify its threshold but do not publish its invisible meshes.
+      if (input.crop && outsideCrop &&
+        !(lot.gateRise && id === lot.id && gateVisible(lot, input.crop))) continue;
       input.signal?.throwIfAborted();
       const context = input.contextAt(at);
       for (const option of options) {
@@ -590,7 +592,7 @@ export async function infill(
           yaw,
           providerId,
           classId: kind,
-          meshes: pool(
+          meshes: outsideCrop ? meshes : pool(
             settle
               ? bed(
                   meshes,
@@ -609,12 +611,17 @@ export async function infill(
           context,
           ...(contact ? { contact } : {}),
         };
-        target.push(instance);
+        if (!outsideCrop) target.push(instance);
         if (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka") {
           const signs = quarterEntryPlates(instance, request, input.lod);
           if (signs) target.push(signs);
         }
         if (id === lot.id) dwelling = result.asset;
+        if (lot.gateRise && id === lot.id) {
+          const gate = await gatePath(instance, lot, input);
+          if (gate && "result" in gate) instances.push({ ...gate.result, meshes: pool(gate.result.meshes) });
+          else if (gate) issues.push({ ...gate.issue, source: lot.source });
+        }
         if (input.lod !== 2 && context.region === "russia") {
           if (id === lot.id && (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka"))
             panel = { instance, request };
