@@ -493,3 +493,30 @@ experiment. The optional branch integrates both the horizontal span and
 the per-row footprint before changing glass coverage; it does not change
 daylight, trim shading, row heights or the ordinary non-House optical
 profile.
+
+### Foreground grass on admitted garden-home soil
+
+[Display-only clumps](blade-field.ts) sit on the measured turf of ungraded
+modern Russian private homes. The field follows the camera in absolute 8 m
+cells. Standard, HD and Ultra use the same geometry on Near and Mid; Eco,
+Far, winter, snow, a zero local plant/detail budget and a distant aerial
+view do not add this layer. Static garden shrubs and the worker vegetation
+remain independent. This is not a general scatter over arbitrary terrain,
+hillsides, public pavements or terrain colliders.
+
+The [planner](blade-plan.ts) retains a three-by-three maximum. Within a
+cell, at most 768 transforms reuse one template of six curved blades,
+an envelope of 124,416 triangles and 457,380 bytes for all nine cells
+before frustum culling (typed streams only, excluding GPU/driver overhead).
+The aperture is kept clear. Planting can continue into an adjacent garden
+only over touching, level turf; the process never changes the page data.
+[Checks](../../../tests/integration/vector/native-sprigs.test.ts) include
+the two neighbouring plots across the river-town owner-row seam.
+
+Activation sorts pending cells by camera proximity. The presenter checks a
+**soft** 3 ms dispatch budget after every 256 candidate positions, with at
+most two tile uploads per visible pass. The last Babylon submission and
+first material compilation are not time-bounded. New land or a jump
+discards stale work; moving across an adjacent tile keeps the overlap
+and any still-relevant partial survey. Camera motion inside a resident
+cell never resubmits tuft buffers.

@@ -1,3 +1,4 @@
+import { bladeField } from "../../generation/blade-field";
 import type { DisplayOptions, DriveDisplay } from "./graphics";
 import { RenderScale } from "./render-scale";
 import { SceneInstrumentation } from "@babylonjs/core/Instrumentation/sceneInstrumentation";
@@ -60,6 +61,7 @@ export async function createDriveStage(
     // on a handset must not also multiply its pixel workload.
     const pixelScale = () => quality(canvas.clientWidth <= 700 ? "eco" : "standard").scale;
     const q = quality(settings.materials);
+    const blades = bladeField(scene, q.tier);
     const renderScale = new RenderScale(setup.startingScaleTier);
     engine.setHardwareScalingLevel(1 / (pixelScale() * renderScale.value));
     engine.resize();
@@ -100,6 +102,7 @@ export async function createDriveStage(
       stage.shadows.frustumEdgeFalloff = 0.03;
     }
     function publish(next: FrameData, lease: WindowLease) {
+      blades.admit(next, lease.origin);
       fit(lease);
       canvas.dataset.worldLod = String(next.lod);
       canvas.dataset.page = pageKey(next.center);
@@ -127,6 +130,7 @@ export async function createDriveStage(
           // No reassignment of vertex buffers, window UV charts or maps.
           const budget = quality(materials);
           create.setQuality(budget);
+          blades.quality(budget.tier);
           stage.environment(false, environment, budget);
           fit(lease);
         }

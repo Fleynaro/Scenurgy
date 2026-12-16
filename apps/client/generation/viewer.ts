@@ -1,3 +1,4 @@
+import { bladeField } from "./blade-field";
 import { ambientPlume, type AmbientOutlet } from "../gallery/rendering/ambient-plume";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
@@ -124,6 +125,10 @@ export function present(
       entryExperiment,
     );
     let lease = install(frame, create);
+    const blades = bladeField(scene, q.tier, wake, remaining => {
+      if (remaining) canvas.dataset.bladePending = String(remaining);
+      else if (canvas.dataset.bladePending) delete canvas.dataset.bladePending;
+    });
     const outletSmoke = ambientPlume(scene, 0);
     const stream = new WindowStream(create, undefined, stage.shadows);
     const stars = (sky?.stars ?? []).map((part) => {
@@ -139,6 +144,7 @@ export function present(
       // Signed placement owns the asset; the scene only rebases and rotates
       // the same local sockets as the installed building meshes.
       const region = lease.origin;
+      blades.admit(frame, region);
       for (const instance of frame.instances) {
         if (!instance.outlets?.length) continue;
         const { at, yaw } = instance,
@@ -364,6 +370,7 @@ export function present(
             Math.min(0.9, scene.activeCamera.position.y * 0.0038),
           );
         scene.render();
+        if (blades.pending) dirty = Math.max(dirty, 1);
         if (settled || firstReady) queue.submit(at);
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
