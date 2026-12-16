@@ -72,3 +72,8 @@ The [rail fixture](train-fixture.ts) links the [train pack](../../../asset-packs
 [flush entrances](flush-entrance.test.ts), [ground approaches](ground-approach.test.ts) and
 [solid paving](level-pavement.test.ts) verify shared geometric primitives independently
 of a world generator.
+
+[Space fixture checks](space-fixtures.test.ts) exercise the Venator's
+three real drawing tiers, [per-engine light separation](space-fixture-lighting.test.ts),
+the [game boundary and reset](space-fixture-stage.test.ts), the final shield
+receipt, sibling aliases, deterministic replay and independent score state.

@@ -1,6 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { bindMechanisms } from "../../gallery/interactions/partition";
+import { lightDrawing } from "./fixtures/lights";
 import type { sampling } from "../../gallery/rendering/quality";
 import { sliced } from "../drive/stream";
 import type { SpaceRequest } from "../space-launch";
@@ -104,10 +104,10 @@ export function flightDetails(
     let pending: FlightMount | undefined;
     try {
       const visual: Appearance = scar
-        ? { ...scar.drives, meshes: scar.drives.engines.length
-              ? bindMechanisms({ meshes: scar.meshes, emissionControls: scar.drives.engines }).meshes
-              : scar.meshes }
-        : await build({ selection, lod, quality: request.quality }, job.signal);
+        ? { ...scar.drives, ...lightDrawing(scar.meshes, scar.drives.engines, ship.fixtures) }
+        : await build({
+            selection, lod, quality: request.quality, ...(ship.fixtures && { namedDrives: true }),
+          }, job.signal);
       job.signal.throwIfAborted();
       if (!visual.meshes.length) return false;
       // Slicing keeps uploads off the simulation tick. The candidate is hidden

@@ -1,3 +1,4 @@
+import type { FixtureLabel } from "./fixtures/ledger";
 import type { ContactShell } from "./contact-shell";
 
 /** Immutable game units, local +Y up and +Z forward. */
@@ -25,6 +26,8 @@ export interface FlightTuning {
 
 /** Unscaled rigid proxy. The pivot is the measured centre, not the authoring origin. */
 export interface SpaceBody {
+  /** Optional identity binding from the battle launch survey. Not a collision proxy. */
+  readonly fixtures?: readonly FixtureLabel[];
   /** Shared stable local contact drawing for a large vessel. */
   readonly contactShell?: ContactShell;
   readonly id: string;

@@ -1,6 +1,7 @@
 import { battleFormation, type Battle, type Part } from "./battle";
 import { roster } from "./battle-roster";
 import { flightFormation, type Vec3 } from "./formation";
+import { centreFixtures } from "./fixtures/ledger";
 import { occurrence } from "./signals";
 import type { Hull } from "./fleet";
 import type { SpaceRequest } from "../space-launch";
@@ -84,9 +85,14 @@ export function deployment(ships: readonly Hull[], seed: number, battle?: Battle
     hits,
   }));
   if (!battle) return flightFormation(frames, seed);
-  return battleFormation(battle, frames, (ship) => {
+  const bodies = battleFormation(battle, frames, (ship) => {
     const body = flightFormation([ship], seed)[0];
     if (!body) throw Error("Missing fleet occurrence.");
     return body;
+  });
+  return bodies.map((body, i) => {
+    const source = ships[i];
+    if (!source?.fixtures?.length || !battle.parts[i]?.capital) return body;
+    return { ...body, fixtures: centreFixtures(source.fixtures, source.center) };
   });
 }

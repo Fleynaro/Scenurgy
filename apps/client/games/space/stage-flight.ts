@@ -19,6 +19,8 @@ export class StageFlight {
   /** World motion added by the swept collision solver, separate from thrust. */
   private readonly residual = Vector3.Zero();
   private speed = 0;
+  /** Capture only once at the transition from the normal stage path. */
+  private lastPose?: { readonly rotation: Quaternion; readonly speed: number };
 
   /** @returns Whether display interpolation may use the hull's forward axis. */
   get aligned() {
@@ -42,7 +44,9 @@ export class StageFlight {
    * @param spin - Contact angular velocity in world radians/s.
    * @param tuning - Authored speed, thrust and turn limits.
    * @param capital - Heavy craft steer and settle more slowly.
-   * @param dt - Fixed game step in seconds (not a draw interval). */
+   * @param dt - Fixed game step in seconds (not a draw interval).
+   * @param coda - Optional terminal art cue: normalized remaining pace
+   * and absolute local pitch in radians, only once all named drives are dark. */
   step(
     error: Vector3,
     tangent: Vector3,
@@ -53,6 +57,7 @@ export class StageFlight {
     tuning: FlightTuning,
     capital: boolean,
     dt: number,
+    coda?: { readonly pace: number; readonly pitch: number },
   ) {
     const response = capital ? 3.6 : 7;
     const acceleration = tuning.thrust * (capital ? 0.38 : 0.86);
@@ -66,7 +71,18 @@ export class StageFlight {
     }
     const pace = this.command.length();
     let alignment = 1;
-    if (pace > 1e-9) {
+    let coast: number | undefined;
+    if (coda) {
+      // Hold the last course or ease the bow down. The ordinary follower's
+      // acceleration limits and contact residual still apply below. Neither
+      // a distant lane point nor a fresh frame can restart this departure.
+      const start = this.lastPose ??= { rotation: rotation.clone(), speed: this.speed };
+      Quaternion.RotationYawPitchRollToRef(0, coda.pitch, 0, this.goal);
+      start.rotation.multiplyToRef(this.goal, this.goal);
+      followAttitude(rotation, this.goal, stageTurnRate(tuning.turnRate, capital), response, dt);
+      this.forward.set(0, 0, 1).applyRotationQuaternionToRef(rotation, this.forward);
+      coast = start.speed * coda.pace;
+    } else if (pace > 1e-9) {
       const { x, y, z } = this.command;
       attitude.toEulerAnglesToRef(this.euler);
       Quaternion.RotationYawPitchRollToRef(
@@ -78,9 +94,10 @@ export class StageFlight {
       // course is behind the nose; never assign a backward drive speed.
       alignment = Math.max(0, Math.min(1, Vector3.Dot(this.forward, this.command) / pace));
     } else this.forward.set(0, 0, 1).applyRotationQuaternionToRef(rotation, this.forward);
-    const desired = Math.min(tuning.speedLimit, pace) * alignment * alignment;
+    const desired = coast ?? Math.min(tuning.speedLimit, pace) * alignment * alignment;
     const step = acceleration * dt;
     this.speed += Math.max(-step, Math.min(step, (desired - this.speed) * -Math.expm1(-response * dt)));
+    if (coast === 0 && this.speed < 0.00001) this.speed = 0;
     this.forward.scaleToRef(this.speed, velocity);
 
     // A bump carries sideways motion and tumble. Damp, don't reset them on

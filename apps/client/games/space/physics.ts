@@ -3,6 +3,7 @@ import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
 import { FlightManeuver, type TrickControls, type TrickView } from "./maneuvers";
+import { FixtureLedger } from "./fixtures/ledger";
 import { StageFlight } from "./stage-flight";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
@@ -51,6 +52,8 @@ export interface SpacePose {
   readonly drive?: Readonly<DriveReadout>;
   /** Only a capital ship in the fleet game carries a field. */
   readonly shield?: number;
+  /** Occurrence-local art roots, independent of the currently uploaded LOD. */
+  readonly offline?: readonly string[];
   readonly integrity: number;
   readonly disabled: boolean;
 }
@@ -109,6 +112,7 @@ class Ship extends Hull {
   integrity = 1;
   shield = 0;
   capital = false;
+  fixtures?: FixtureLedger;
 
   /** @param lanes - Authored NPC stage only. @param i - Non-player occurrence.
    * @param tick - Current fixed step. Never read the pose of another ship. */
@@ -124,6 +128,7 @@ class Ship extends Hull {
     motion.step(
       point.subtractInPlace(this.position), tangent, bank, this.rotation,
       this.velocity, this.spin, this.tuning, this.capital, stepSeconds,
+      this.fixtures?.coda(tick),
     );
     this.steering.stage(this.rotation);
     this.orient();
@@ -277,6 +282,7 @@ class Ship extends Hull {
       } }),
       integrity: this.integrity,
       ...(this.capital && { shield: this.shield }),
+      ...(this.fixtures && { offline: this.fixtures.disabled }),
       disabled: this.integrity === 0,
     };
   }
@@ -361,6 +367,7 @@ export class SpaceFlight {
       return {
         ...ship.sample(1),
         profile: ship.tuning,
+        ...(body.fixtures?.length && { fixtures: body.fixtures }),
         half: plain(ship.half),
         ...(body.contactShell && { contactShell: body.contactShell }),
         hits: ship.cells.map((c) => ({ center: plain(c.local), half: plain(c.half) })),
@@ -378,6 +385,9 @@ export class SpaceFlight {
     for (const [i, ship] of this.ships.entries()) {
       ship.capital = !!this.battle?.parts[i]?.capital;
       ship.shield = ship.capital ? 1 : 0;
+      const labels = this.initial[i]?.fixtures;
+      if (this.battle && ship.capital && labels?.length)
+        ship.fixtures = new FixtureLedger(labels, this.battle.seed, i);
     }
     this.cooldown.clear();
     this.tick = this.nextFlash = 0;
@@ -543,29 +553,33 @@ export class SpaceFlight {
 
   /** @param index - Approved remote occurrence.
    * @param position - Exact current rendered point. @param normal - Surface normal.
+   * @param owner - Already picked semantic surface owner (battle only).
    * The accepted event goes through the same post-step queue as a bump.
    * No frame-bound mesh edits or state changes inside worker callbacks. */
-  confirm(index: number, position: Vector3, normal: Vector3) {
+  confirm(index: number, position: Vector3, normal: Vector3, owner?: string) {
     const body = this.ships[index];
     if (!this.pilot || this.contactMode !== "surfaces" || index < 1 || !body?.integrity || this.verdict) return;
     if (this.battle?.parts[index]?.ally) return;
-    this.surfaceLoss(body, position, normal);
+    this.surfaceLoss(body, position, normal, owner);
   }
 
-  private surfaceLoss(body: Ship, end: Vector3, normal: Vector3) {
+  /** @param body - Existing occurrence. @param end - Confirmed game contact.
+   * @param normal - Display normal. @param owner - Exact source part, if known. */
+  private surfaceLoss(body: Ship, end: Vector3, normal: Vector3, owner?: string) {
     // A capital model must not vanish after a fighter-sized handful of
     // game cues. The pack's mass is an authored relative class, not kg.
     const grade = Math.max(0, Math.log2(body.tuning.mass / 4));
     const durability = 1 + Math.min(20, grade * grade * 0.6);
     // Battle damage has its own explicit shield and class instead of using
     // mass a second time (which would make heavy profiles practically immortal).
-    this.damage(body, "hit", end, normal, this.battle ? 0.22 : 0.2 / durability);
+    this.damage(body, "hit", end, normal, this.battle ? 0.22 : 0.2 / durability, undefined, owner);
   }
 
   /** @param ship - Affected occurrence. @param kind - Effect origin.
    * @param at - World contact. @param n - Outward surface direction.
    * @param loss - Arcade fraction, not fracture energy. Disable once.
-   * @param exchange - Optional NPC turn, used to distinguish HUD feedback. */
+   * @param exchange - Optional NPC turn, used to distinguish HUD feedback.
+   * @param owner - Existing surface label. Never inferred from a score or position. */
   private damage(
     ship: Ship,
     kind: "hit" | "bump",
@@ -573,6 +587,7 @@ export class SpaceFlight {
     n: Vector3,
     loss: number,
     exchange?: Exchange,
+    owner?: string,
   ) {
     if (this.verdict || !ship.integrity) return;
     const part = this.battle?.parts[this.ships.indexOf(ship)];
@@ -580,6 +595,9 @@ export class SpaceFlight {
     if (charge) {
       ship.shield = charge.shield;
       loss = charge.hull;
+      // Read the receipt, not the resulting shield: the last shield event
+      // is still fully absorbed. The optional mesh worker is not a second turn.
+      if (owner && kind === "hit") ship.fixtures?.apply(owner, charge, this.tick);
     }
     const position = plain(at);
     const event = {

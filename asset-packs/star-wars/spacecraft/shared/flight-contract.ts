@@ -71,6 +71,8 @@ export interface FlashBank {
  * bells baked into one draw, or orient a parked rotating keel downwards. */
 export type ExhaustShape = "aft" | "down" | "row" | "arc";
 export interface FlightDrawing {
+  /** Loaded only in the assembly worker, never when listing the launch menu. */
+  readonly fixtures?: () => Promise<readonly import("./flight-fixtures").FixtureBinding[]>;
   readonly exhaust?: (values: GalleryValues) => ExhaustShape;
   /** No entry, or an omitted optical part, means no such effect. */
   readonly flashes?: (values: GalleryValues) => readonly FlashBank[];

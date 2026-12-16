@@ -12,6 +12,7 @@ const drawing: FlightDrawing = {
       paired: true,
       parts: [1, 2, 3, 4].map((station) => side + "Turret" + String(station) + "Slide"),
     })),
+  fixtures: async () => (await import("./flight-fixtures")).venatorFixtures,
   frame: "venator",
   profile: {
     id: "venator",

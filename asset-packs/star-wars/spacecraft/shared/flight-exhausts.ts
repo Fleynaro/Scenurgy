@@ -6,6 +6,9 @@ import type { ExhaustShape } from "./flight-contract";
  * source. Position and radius are builder metres; direction is an outward
  * unit vector. RGB describes the hot finish even in a cold drawing. */
 export interface FlightExhaust {
+  /** Optional optical source. Ordinary independent outlets retain this
+   * address through concentric-sample reduction and subsequent mesh cuts. */
+  readonly owner?: string;
   readonly position: Vec3;
   readonly direction: Vec3;
   readonly radius: number;
@@ -156,7 +159,7 @@ export function projectExhausts(
         }
         const patch = new Patch();
         patch.include(m, first, count);
-        result.push(...outlets(patch, rgb, shape === "down"));
+        for (const e of outlets(patch, rgb, shape === "down")) result.push({ ...e, owner: part });
       };
       if (m.surfaces?.length)
         for (const s of m.surfaces)

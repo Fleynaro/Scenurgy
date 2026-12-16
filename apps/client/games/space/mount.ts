@@ -11,6 +11,7 @@ import type { sampling } from "../../gallery/rendering/quality";
 import { surfaces } from "../../generation/materials";
 import type { Fleet, Hull } from "./fleet";
 import { mountPilot } from "./pilot";
+import { FixtureLights } from "./fixtures/lights";
 import { driveLenses, type LensDraw } from "./drive-smoke/lens";
 import type { SpacePose, Vec3 } from "./physics";
 
@@ -175,6 +176,9 @@ export function* mountHull(
     }
     const pilot = occupied && station && crew ? mountPilot(scene, hull, station, crew, panes) : undefined;
     const engines = ship.engines;
+    // Only opt-in fleet pieces use persistent named domains. Fighter
+    // failures remain per-mounted lens masks, independent of these IDs.
+    const lights = ship.fixtures?.length ? new FixtureLights(ship.exhausts ?? []) : undefined;
     let previousPower = -1,
       previousHealth = 1,
       previousFailed = 0;
@@ -192,7 +196,7 @@ export function* mountHull(
       lod: ship.lod ?? "near",
       surfaces: index,
       get darkLensMask() { return previousFailed & installedLenses; },
-      ...(ship.exhausts && { exhausts: ship.exhausts }),
+      get exhausts() { return lights?.outlets ?? ship.exhausts; },
       pulse(local) {
         (layer ??= shieldLayer(
           scene,
@@ -244,8 +248,9 @@ export function* mountHull(
           // it is not a throttle threshold and does not drive the plume.
           256 * engineLight * (0.45 + 0.55 * integrity),
         );
-        if (power !== previousPower || failed !== previousFailed) {
-          for (const c of engines) bank.set(c, power / 256, failed);
+        const changed = lights?.update(pose.offline);
+        if (changed || power !== previousPower || failed !== previousFailed) {
+          for (const c of engines) bank.set(c, lights?.brightness(c, power / 256) ?? power / 256, failed);
           previousPower = power;
           previousFailed = failed;
         }

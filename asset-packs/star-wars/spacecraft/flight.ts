@@ -11,6 +11,8 @@ import { airframe } from "./shared/fracture/card";
 import { liveSpacecraft } from "./shared/systems";
 import { astromechDefaults } from "./shared/astromech-well";
 import { flightDrawing } from "./flight-catalog";
+import { projectFixtures, type FlightFixture } from "./shared/flight-fixtures";
+export type { FlightFixture } from "./shared/flight-fixtures";
 import { projectedFlashes } from "./shared/flight-flashes";
 import { projectExhausts, type FlightExhaust } from "./shared/flight-exhausts";
 export { retainedFlightDrives, type FlightExhaust } from "./shared/flight-exhausts";
@@ -38,6 +40,8 @@ export interface FlightOptions {
 /** All locations refer to the same raw builder frame. A host that chooses to
  * fly around the box centre must also subtract it from the eye and seat. */
 export interface FlightAsset extends FlightBounds {
+  /** Optional, semantic and immutable. Mutable scores belong to each game piece. */
+  readonly fixtures?: readonly FlightFixture[];
   readonly groups: readonly FlightGroup[];
   readonly profile: FlightProfile;
   readonly model: GalleryModel;
@@ -129,6 +133,7 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   const exhaustShape = drawing.exhaust?.(values);
   return {
     profile: drawing.profile,
+    ...(drawing.fixtures && { fixtures: projectFixtures(model.meshes, await drawing.fixtures()) }),
     groups: projectedFlashes(model.meshes, drawing.flashes?.(values), drawing.profile.emission),
     model,
     center,

@@ -242,7 +242,7 @@ export async function fly(
       const site = mounts[index]?.surfaces.pick(ray.origin, ray.direction, ray.reach);
       if (!site) return;
       const { position, direction } = worldContact(sample, ship.center, site.point, site.normal);
-      physics.confirm(index, position, direction);
+      physics.confirm(index, position, direction, site.part);
       // The game score already settled on the visible surface. An optional
       // expensive visual revision can never cause a second health change.
       if (!sample.shield && damage?.free) damage.enqueue(contact);
@@ -595,9 +595,10 @@ export async function fly(
             const power = sample.disabled ? 0
               : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
             engineLight[i] = power;
-            const outlets = mount.exhausts;
-            const failed = failedDriveMask(ship.profile, sample, outlets, request.seed, battle?.parts[i]?.capital);
+            const failed = failedDriveMask(ship.profile, sample, mount.exhausts, request.seed, battle?.parts[i]?.capital);
             mount.frame(sample, pose.position, power, visualDt, failed);
+            // The mount may retire a named outlet on this very frame.
+            const outlets = mount.exhausts;
             if (!sample.disabled && outlets?.length) {
               engineFrames.push({ outlets, pose: sample, centre: ship.center, power, ...(failed && { failed }) });
               if (failed) failedCraft.push(i + ":" + failed);

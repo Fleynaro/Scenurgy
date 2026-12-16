@@ -1,7 +1,7 @@
 import { buildContactShell, type ContactShell } from "./contact-shell";
 import { buildFlight, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { bindMechanisms } from "../../gallery/interactions/partition";
+import { lightDrawing } from "./fixtures/lights";
 import type { SpaceRequest, SpaceSelection } from "../space-launch";
 import { contactLod, type FlightLod } from "./flight-lod";
 import { castBattle, deployment } from "./battle-fleet";
@@ -23,6 +23,8 @@ export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "
     readonly contactShell?: ContactShell;
     readonly lod?: FlightLod;
     readonly groups?: FlightAsset["groups"];
+    /** From the stable survey, never from the currently displayed distance. */
+    readonly fixtures?: FlightAsset["fixtures"];
   };
 export interface Fleet {
   readonly ships: readonly Hull[];
@@ -30,6 +32,8 @@ export interface Fleet {
   readonly pilot?: Pilot;
 }
 export interface DetailRequest {
+  /** Private presentation contract; never accepted from a launch payload. */
+  readonly namedDrives?: boolean;
   readonly selection: SpaceSelection;
   readonly quality: SpaceRequest["quality"];
   readonly lod: FlightLod;
@@ -51,18 +55,16 @@ function drawing({ selection, quality, lod }: DetailRequest) {
 }
 
 /** @param asset - Provider build, including engine circuits for this tessellation.
+ * @param namedDrives - Opt in only for per-occurrence fleet lights.
  * @returns Only the drawable streams, not the semantic and editing trees. */
-function appearance({ model, engines, exhausts }: FlightAsset): Appearance {
-  const { meshes } = engines.length
-    ? bindMechanisms({ meshes: model.meshes, emissionControls: engines })
-    : model;
-  return { meshes, engines, exhausts };
+function appearance({ model, engines, exhausts, fixtures }: FlightAsset, namedDrives = false): Appearance {
+  return { ...lightDrawing(model.meshes, engines, namedDrives ? fixtures : undefined), exhausts };
 }
 
 /** @param request - One new band for one occurrence. @returns No new rigid proxy. */
 export async function drawContact(request: DetailRequest) {
   const asset = await drawing(request);
-  return { ...appearance(asset), ...(request.lod === "near" && asset.pilot && { station:asset.pilot }) };
+  return { ...appearance(asset, request.namedDrives), ...(request.lod === "near" && asset.pilot && { station:asset.pilot }) };
 }
 
 /** @param request - Player first, followed by independently placed contacts.
@@ -101,7 +103,8 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
       half,
       hits,
       lod,
-      ...appearance(asset),
+      ...appearance(asset, !!request.battle && !!survey.fixtures?.length),
+      ...(request.battle && survey.fixtures?.length && { fixtures: survey.fixtures }),
       ...((i === occupied || request.battle) && { groups: asset.groups }),
       ...(i === occupied && pilot && { pilot }),
     };
@@ -129,7 +132,9 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
       contactLod(Math.hypot(...ship.half), Math.hypot(x, y, z), 0.98);
     if (lod !== "far") {
       const key = selection.model + ":" + lod;
-      const visual = cooked.get(key) ?? (await drawContact({ selection, quality, lod }));
+      const visual = cooked.get(key) ?? (await drawContact({
+        selection, quality, lod, ...(ship.fixtures && { namedDrives: true }),
+      }));
       if (request.battle) cooked.set(key, visual);
       if (standby && visual.station) stations.add(part.ally);
       ships[index] = { ...ship, ...visual, lod };

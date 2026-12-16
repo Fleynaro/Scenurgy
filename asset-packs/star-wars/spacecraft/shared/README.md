@@ -41,3 +41,8 @@ for independent nested rigid parts: each leaf has one writer, a parent
 link carries its pose, and a transient stroke returns without resetting
 the ancestors. A stationary footing is not a moving part. Damage remains
 a separate inspection state; restore the authored pose before entering it.
+
+[Flight fixture projection](flight-fixtures.ts) maps optional, authored root
+IDs to real indexed drawing points. Fine-detail aliases stay semantic.
+The [Venator binding](../ships/venator/flight-fixtures.ts) is loaded with the
+provider, not by the launch menu. Shared assets never own an actor score.

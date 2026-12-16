@@ -124,6 +124,9 @@ exercise the same rear drive casing and adjacent empty space at all three LODs.
 
 ## Fleet stage rules
 
+[Fixture labels](fixtures/README.md) connect named drawing parts to
+occurrence-local visual state without retaining mesh buffers in the clock.
+
 [Battle](battle.ts) and [the arcade clock](battle-clock.ts) provide an opt-in
 cast to [SpaceFlight](physics.ts). The training formation keeps its seven-body
 ceiling. A fleet game has a hard ceiling of 27 including the human pilot and
