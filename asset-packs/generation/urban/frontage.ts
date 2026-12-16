@@ -1,7 +1,7 @@
 import { gateRise } from "./village-gates";
 import { promenades } from "./promenade";
 import { parkWalks } from "./park-walk";
-import { servicedBy, type CourtGate } from "./court-access";
+import { reachesSidewalk, servicedBy, type CourtGate } from "./court-access";
 import type { RoadPiece } from "./types";
 import { hillFronts } from "./hill";
 import type { TownGrain } from "../core/town-grain";
@@ -101,8 +101,9 @@ export interface Parcel {
   readonly kerbReach: number;
   /** At-grade connections to a side street, paid for by terminal plots only. */
   readonly returns: readonly Slot[];
-  /** Within this public garden only: meet the neighbouring public through-walk. */
-  readonly courtLink?: Slot;
+  /** Within one station only: meet the neighbouring public through-walk.
+   * A pedestrian repair on an occupied apron cannot confer new building rights. */
+  readonly courtLink?: Slot & { readonly accessOnly?: true };
   /** Inferred duplicate activity focus. All surrounding public access is unchanged. */
   readonly quietCourtFocus?: true;
   readonly centerScore: number;
@@ -215,20 +216,22 @@ function meet(at: XZ, heading: number, sideSign: number, span: number, edge: Qua
 
 /** @param lots - Ordered candidates from one court bank, not across streets.
  * @param start - Start of the current row. @param pitch - Signed station spacing.
- * @param seed - Original seed selecting land use. @param surface - Actual elevations.
+ * @param input - Original zoning, seed and historic restrictions.
+ * @param plan - Final trimmed road sockets. @param surface - Actual elevations.
  * @param available - Test the entire extension against the same vetoes as the site.
  *
- * A narrower garden may leave a short, unbuilt end of its own station
+ * A narrower garden or apartment frontage may leave a short, unbuilt end of its own station
  * between the entrance walk and the next sidewalk. Never infer permission
  * to cross a missing neighbour. The adjacent through-walk must reach the
  * boundary already, with a verified direct return to a retained street.
  * Early exits keep this independent of detail, render order or snow.
  */
-function joinGardens(
+function joinCourtWalks(
   lots: Parcel[],
   start: number,
   pitch: number,
-  seed: number,
+  input: PageInput,
+  plan: Plan,
   surface: Surface,
   available: (loop: readonly XZ[], bounds: Bounds) => boolean,
 ) {
@@ -237,7 +240,9 @@ function joinGardens(
     const p = lots[i];
     if (!p || p.returns.length || p.context.era === "medieval") continue;
     const width = (pitch - p.pavingWidth) / 2;
-    if (width < 1 || width > 8 || !openUse(p, seed)) continue;
+    if (width < 1 || width > 8) continue;
+    const occupied = !openUse(p, input.map.seed);
+    if (occupied && p.context.region !== "russia") continue;
     for (const side of [1, -1]) {
       // Station numbers advance along the negative local X axis.
       const j = i - side,
@@ -260,6 +265,7 @@ function joinGardens(
       const loop = corners(at, p.yaw, width, clearWalk);
       const extent = boundsOf(loop);
       if (!available(loop, extent)) continue;
+      if (occupied && !reachesSidewalk(p, next, exit, loop, input, surface, plan)) continue;
       const y = surface.groundAt(at);
       if (
         Math.abs(bearing(p) - y) > 0.0001 ||
@@ -274,6 +280,7 @@ function joinGardens(
         ...p,
         bounds: boundsOf([p.bounds.min, p.bounds.max, ...loop]),
         courtLink: {
+          ...(occupied && { accessOnly: true as const }),
           id: p.id + ":court-walk",
           at,
           width,
@@ -645,7 +652,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
         }
         if (court && lots.length > firstLot) {
           if (lots.length - firstLot >= 2)
-            joinGardens(lots, firstLot, spacing, input.map.seed, surface, (loop, bounds) =>
+            joinCourtWalks(lots, firstLot, spacing, input, plan, surface, (loop, bounds) =>
               clear(d, q, loop, bounds),
             );
           balanceCourtFoci(lots, firstLot, input);

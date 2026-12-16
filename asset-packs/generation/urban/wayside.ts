@@ -52,7 +52,13 @@ export function conflict(p: Parcel, other: Parcel) {
   if (other.returns.length) return true;
   const a = boundary(p),
     b = boundary(other);
-  return !(apart(a, b) || apart(b, a));
+  if (!(apart(a, b) || apart(b, a))) return true;
+  // A diagonal site may clear both lots but cross the short public link.
+  // Reserve only that strip, not all the grass in its expanded world AABB.
+  const link = other.courtLink;
+  if (!link?.accessOnly) return false;
+  const strip = { at: link.at, yaw: other.yaw, w: link.width / 2, d: link.depth / 2 };
+  return !(apart(a, strip) || apart(strip, a));
 }
 
 /** @param pieces - Native links after bridge and junction solving.

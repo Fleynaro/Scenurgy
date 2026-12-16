@@ -330,6 +330,10 @@ The bare walking surface has no end kerb or bevel. At neighbourhood LOD
 the internal paving courses also omit hidden bevels, while the exposed
 kerb keeps its rounded edge. This is a geometry budget, not fewer plots.
 
+A [court walk](court-walk.md) can close a short break in an existing pedestrian
+apron, including one in front of an occupied apartment. A through sidewalk on
+the opposite side of the road does not qualify as a connection.
+
 ### Bridgehead walks
 
 A [high-bank landing](riverside.ts) requires two connected native street

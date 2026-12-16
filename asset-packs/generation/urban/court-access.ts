@@ -1,11 +1,12 @@
 import { regionalOffer, regionalSkyline } from "../resolver/regional";
-import type { PageInput, ResolveRequest, XZ } from "../contracts";
-import { distance, offset, relative } from "./metric";
+import type { PageInput, ResolveRequest, Surface, XZ } from "../contracts";
+import { corners, distance, offset, relative } from "./metric";
 import type { Kind, Slot } from "./pockets";
 import { planUtilities } from "./utilities";
 import { roadY } from "./district";
 import type { Parcel } from "./frontage";
 import type { RoadPiece } from "./types";
+import type { streets } from "./network";
 import { allocate } from "./projection";
 
 const allowance = 5.6;
@@ -112,4 +113,59 @@ export function courtyardAccess(
       params: { layout: "service-drive", side, width: allowance, depth: length, rise, apron } }],
   };
   return { adjusted, drive, option: { ...option, params } };
+}
+
+/** @param home - Occupied, cut-back frontage which owns the missing strip.
+ * @param next - Contiguous full-pitch neighbour; only its public apron is used.
+ * @param exit - Existing tapered footway at the opposite end of that apron.
+ * @param loop - New strip within the home station, already checked for fit.
+ * @param input - Same land restrictions as infill. @param surface - Native grade.
+ * @param plan - Retained road pieces, not the sketch or width of a nearby hub.
+ * @returns True if BOTH tips of the existing return touch the same real walk.
+ * A missing bank, utility pole or trimmed end invalidates the entire extension.
+ */
+export function reachesSidewalk(
+  home: Parcel, next: Parcel, exit: Slot, loop: readonly XZ[],
+  input: PageInput, surface: Surface, plan: Pick<ReturnType<typeof streets>, "pieces" | "heritage">,
+): boolean {
+  const local = (p: XZ) => {
+    const c = input.contextAt(p);
+    return c.region === "russia" && (c.era === undefined || c.era === "modern") &&
+      (c.density ?? home.density) > 0.53 && (c.industry ?? 0) < 0.45 &&
+      (surface.urbanReliefAt?.(p) ?? 0) === 0;
+  };
+  if (!loop.every(local) || input.protectedLand?.(loop)) return false;
+  for (const lot of [home, next]) {
+    const pad = offset(lot.at, lot.yaw, 0, lot.verge / 2);
+    if (lot.exposed || lot.urbanity < 0.75 || lot.density <= 0.53 ||
+        !local(lot.at) || !local(pad) ||
+        input.protectedLand?.(corners(pad, lot.yaw, lot.pavingWidth, lot.depth + lot.verge))) return false;
+  }
+  const { side, skew } = exit.options[0]?.params ?? {};
+  if ((side !== 1 && side !== -1) || typeof skew !== "number" || !local(exit.at)) return false;
+  // The slot stores the maximum width, not the length on its centreline.
+  // Its two far tips use opposite ends of the shear in the paving builder.
+  const tip = (s: number) => offset(exit.at, next.yaw,
+    side * (exit.width / 2 - Math.max(0, -s * skew)), s * exit.depth / 2);
+  const a = tip(-1), b = tip(1);
+  if (!local(a) || !local(b)) return false;
+  const read = input.streetContextAt ?? input.contextAt;
+  return plan.pieces.some((piece) => {
+    const { at, route, yaw } = piece;
+    const link = route.links[0];
+    if (piece.classId !== "road" || route.links.length !== 1 || !link ||
+        link.use || link.transitOnly || link.deck || link.bend || link.crossing ||
+        route.tram?.length || route.turnHeads?.length || plan.heritage.has(piece.id) ||
+        Math.abs(at.y - roadY) > 1e-5) return false;
+    const from = route.nodes[link.from], to = route.nodes[link.to];
+    if (!from || !to || from.x || to.x || from.y || to.y) return false;
+    const p = relative(at, yaw, a), q = relative(at, yaw, b);
+    if (Math.abs(p.x - q.x) > 1e-5 || Math.abs(Math.abs(p.x) - link.width / 2) > 1e-5) return false;
+    const low = Math.min(p.z, q.z), high = Math.max(p.z, q.z);
+    if (low < from.z + 0.2 || high > to.z - 0.2) return false;
+    const bank = allocate(link, read(at));
+    if (((p.x < 0 ? bank.walkLeft : bank.walkRight) ?? 0) < 1.4) return false;
+    return !planUtilities(piece, input.map.seed, read)?.posts.some(post =>
+      post.x * p.x > 0 && post.z >= low - 0.5 && post.z <= high + 0.5);
+  });
 }

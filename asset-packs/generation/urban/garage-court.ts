@@ -146,9 +146,9 @@ export function formerGarageGarden(lot: Parcel, input: PageInput, yard: Slot[], 
     slots.push({ id: id + ":garden:" + tag, at: offset(at, yaw, x, z),
       width: w, depth: d, options, step: rise, streetside: "square" });
   }
-  function paving(tag: string, x: number, z: number, w: number, d: number) {
+  const paving = (tag: string, x: number, z: number, w: number, d: number) => {
     place(tag, x, z, w, d, [{ classId: "public-paving", params: { width: w, depth: d, rise: step, side: 1, skew: 0 } }]);
-  }
+  };
   paving("walk", 0, half + apron / 2, lot.pavingWidth, apron);
   paving("branch", entranceX, half - reach / 2, branchWidth, reach);
   paving("landing", restX, stop - turnoutDepth / 2, turnout, turnoutDepth);

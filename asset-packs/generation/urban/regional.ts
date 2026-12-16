@@ -44,7 +44,9 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
     // residence between two transit platforms.
     return;
   }
-  if (!lot.kerbReach && !lot.returns.length && !lot.courtLink) return;
+  // A repaired pedestrian seam is not a new street address. In particular
+  // a standing apartment keeps its existing footprint and stair position.
+  if (!lot.kerbReach && !lot.returns.length && (!lot.courtLink || lot.courtLink.accessOnly)) return;
   if (width < 15 || depth < 16) return;
 
   const frontage = !lot.court && !!lot.kerbReach;
