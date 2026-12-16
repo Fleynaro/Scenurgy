@@ -176,6 +176,28 @@
         "wardrobe.ara-shoes01"
       ],
       "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-smart-jacket.jpg"
+    },
+    {
+      "id": "ara-work-bib",
+      "title": "Work overalls with inset",
+      "source": "outfit_male_worksuit01.pack",
+      "quads": 3493,
+      "ids": [
+        "wardrobe.ara-work-bib",
+        "wardrobe.ara-shoes03"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-work-bib.jpg"
+    },
+    {
+      "id": "ara-shoes03",
+      "title": "Lug-sole lace-up boots",
+      "source": "shoes_shoes03.pack",
+      "quads": 2064,
+      "ids": [
+        "wardrobe.ara-work-bib",
+        "wardrobe.ara-shoes03"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-shoes03.jpg"
     }
   ]
 }

@@ -40,6 +40,17 @@ Rebuild the original source record with
 `python3 -B tools/ara-wardrobe/outer.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
 See the [review](imported/reviews/ara-smart-jacket/README.md).
 
+## Workwear
+
+`wardrobe.ara-work-bib` is one original pair of full-length bib overalls
+with an attached short-sleeve insert. Edit the cloth, insert, side
+fasteners and optional blank tag separately. Either imported pair of
+boots may be selected. The hard shoe upper can support the trouser cuff
+before the soft socks follow it; without shoes there is no boot correction.
+The procedure creates no extra rendered garment. Rebuild the signed
+source with `python3 -B tools/ara-wardrobe/workwear.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
+See [the comparison and receipt](imported/reviews/ara-work-bib/README.md).
+
 ## Fit comparison and source evidence
 
 See [the same-item comparison READMEs](imported/reviews/README.md).

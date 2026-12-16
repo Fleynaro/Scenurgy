@@ -187,6 +187,9 @@ export function composeOutfit(
   const fitParts = new Map<WearableProvider, readonly GalleryMesh[]>();
   const outfitDraws: GalleryMesh[] = [];
   const fit = rigidMounts(body, prepared, meshes);
+  // One-off support from an explicitly enrolled item, independent of
+  // build order. The short-lived cache never enters a model or a save.
+  let supports: Map<string, Pick<GalleryMesh, "positions" | "indices">> | undefined;
   const worn = new Map<string, { order: number; draws: readonly GalleryMesh[] }[]>();
   for (const { provider, id, values, offsets, order } of prepared) {
     signal?.throwIfAborted();
@@ -197,6 +200,25 @@ export function composeOutfit(
       values,
       joint,
       meshes,
+      rigidSupport(slot) {
+        if (!body.slots.includes(slot)) return [];
+        const result: Pick<GalleryMesh, "positions" | "indices">[] = [];
+        for (const neighbor of prepared) {
+          const other = neighbor.provider;
+          if (neighbor.id === id || !other.rigidSupport || !other.slots.includes(slot)) continue;
+          supports ??= new Map();
+          const prior = supports.get(neighbor.id);
+          if (prior) { result.push(prior); continue; }
+          const view = other.rigidSupport(body, neighbor.values);
+          const { indices, positions } = view;
+          if (!positions.length || positions.length % 3 || !indices.length || indices.length % 3 ||
+              !positions.every(Number.isFinite) || indices.some(i => i >= positions.length / 3))
+            throw Error("Invalid wearable support from " + neighbor.id);
+          supports.set(neighbor.id, view);
+          result.push(view);
+        }
+        return result;
+      },
       worn(slot) {
         return (worn.get(slot) ?? []).flatMap(layer => layer.order < order ? layer.draws : []);
       },

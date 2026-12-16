@@ -67,4 +67,5 @@ function socks(mesh: GalleryMesh, source: Proxy, ctx: WearableFitContext): reado
 }
 
 /** The true original lug stock, distinct from the ankle starter boot. */
-export const newBootProvider=provider(bootsSource,"boots","Ara · lug-sole lace-up boots",0x37312c,socks);
+export const newBootProvider=provider(bootsSource,"boots","Ara · lug-sole lace-up boots",0x37312c,socks,
+  id=>!shoeSockRanges.some(([lo,hi])=>id>=lo&&id<hi));

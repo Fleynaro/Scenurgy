@@ -16,4 +16,8 @@
 
 - [Jacket with original inset](ara-smart-jacket/README.md)
 
+- [Work overalls](ara-work-bib/README.md)
+
+- [Lug-sole boots with workwear](ara-shoes03/README.md)
+
 All proxy sheets use the same six builds and fixed scale. [Exact frame data](../../../../tools/ara-wardrobe/review-matrix.json).

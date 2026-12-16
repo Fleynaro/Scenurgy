@@ -2,7 +2,7 @@ import {
   defineWearable,
   type GalleryField, type GalleryMesh, type WearableBuilder, type WearableFitContext,
 } from "@scenurgy/asset-sdk";
-import { fit, proxy, type Proxy } from "../fit";
+import { fit, proxy, rigidProxy, type Proxy } from "../fit";
 
 type MeshSource = Parameters<typeof proxy>[0];
 type LowerKind = "shorts" | "skirt" | "boots";
@@ -24,6 +24,7 @@ const fields: readonly GalleryField[] = [
 export function provider(
   stock: MeshSource, kind: LowerKind, name: string, dye: number,
   organize?: (mesh:GalleryMesh, source:Proxy, context:WearableFitContext)=>readonly GalleryMesh[],
+  hardFace?:(sourceQuad:number)=>boolean,
 ){
   const source=proxy(stock), foot=kind==="boots";
   const id="wardrobe.ara-"+stock.id;
@@ -42,6 +43,7 @@ export function provider(
       {name:"Olive",description:"The same source cloth or leather. No duplicate geometry.",
        values:{...defaults,dye:0x555641,roughness:foot?70:94,wear:foot?22:35}},
     ],
+    ...(hardFace?{rigidSupport:(body:WearableFitContext["body"])=>rigidProxy(source,body,hardFace)}:{}),
     occlusion:()=>source.occlusion,
     ...(kind==="shorts"?{occlusionJoin:{
       anchor:"hips",neighborSlot:"body:torso",regions:["abdomen","pelvis","leftThigh","rightThigh"],

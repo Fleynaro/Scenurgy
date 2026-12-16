@@ -82,6 +82,10 @@ export interface WearableFitContext {
    * visible draws from strictly earlier admitted physical layers only.
    * Use for local underlap adaptation, never mutate or retain them. */
   worn?(slot: string): readonly GalleryMesh[];
+  /** @param slot - Declared channel to query before a later draw can exist.
+   * @returns Borrowed, immutable hard surfaces only. No materials or contacts
+   * derived from other garments. Do not mutate, render or persist the views. */
+  rigidSupport?(slot: string): readonly Pick<GalleryMesh, "positions" | "indices">[];
   /** @param mesh - One of this job's compact cuts.
    * @returns Shared seam factors within the provider's allowed compression, or no correction. */
   shellScale?(mesh: GalleryMesh): Float32Array | undefined;
@@ -168,6 +172,10 @@ export interface WearableBuilder
   /** Verify this local seam against the actual fitted pair before applying
    * their source masks. Without a matching admitted neighbor, use the mask. */
   readonly occlusionJoin?: WearableOcclusionJoin;
+  /** @returns Optional pre-fit hard envelope in this body's bind frame.
+   * Must exactly match the indexed rigid portion of the final draw.
+   * No context, recursive fit, soft socks, render material or skin palette. */
+  rigidSupport?(body: EquipmentBody, values: GalleryValues): Pick<GalleryMesh, "positions" | "indices">;
   /** @param context - Admitted inputs and exact wearer surface.
    * @returns Nonempty bound PBR draws in body space with local semantic IDs.
    * Throw on unsupported fit; do not substitute a static mannequin. */
@@ -280,6 +288,7 @@ export function defineWearable(
     ...(description !== undefined ? { description } : {}),
     ...(builder.occupied ? { occupied: builder.occupied } : {}),
     ...(presets ? { presets } : {}),
+    ...(builder.rigidSupport ? { rigidSupport: builder.rigidSupport } : {}),
     ...(builder.occlusion ? { occlusion: builder.occlusion } : {}),
     ...(builder.occlusionJoin ? { occlusionJoin: builder.occlusionJoin } : {}),
     build: (context) => builder.build(context),

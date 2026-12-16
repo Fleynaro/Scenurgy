@@ -27,7 +27,7 @@ function smooth(t:number){
  * Select the furthest outer fabric on the same short ray; never use
  * the opposite side of a fold as a direction to pull the shell inward.
  */
-function fabricSections(scale:number){
+export function fabricSections(scale:number,outwardOnly=false){
   const pitch=.038*scale, reach=.066*scale;
   const bins=new Map<number,Tri[]>();
   const key=(x:number,y:number,z:number)=>(x*1024+y)*1024+z;
@@ -59,7 +59,8 @@ function fabricSections(scale:number){
     for(const {a,u,v,arm} of above){
       if(Math.abs(limb-arm)>.74)continue;
       const k=cross(d,v),det=dot(u,k);
-      if(Math.abs(det)<1e-11)continue;
+      // Positive outward dot corresponds to a negative triple product.
+      if(Math.abs(det)<1e-11||(outwardOnly&&det>0))continue;
       const q=sub(p,a),s=dot(q,k)/det;
       if(s< -1e-7||s>1+1e-7)continue;
       const r=cross(q,u),t=dot(d,r)/det;

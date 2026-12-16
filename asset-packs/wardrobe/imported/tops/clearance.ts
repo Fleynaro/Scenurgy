@@ -1,4 +1,4 @@
-import type { WearableFitContext } from "@scenurgy/asset-sdk";
+import type { GalleryMesh,WearableFitContext } from "@scenurgy/asset-sdk";
 import { shaftSections } from "../shaft";
 import { araBinding } from "@scenurgy/characters-pack/ara-binding";
 
@@ -29,7 +29,8 @@ const cross=(a:Point,b:Point):Point=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[
  * Pull only locally penetrating cloth away from indexed skin and lower layers.
  * All LODs share the same worst-contact support, never three differently
  * fitted garments. This runs at equip, not on every sampled animation frame. */
-export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Array,mask:Uint16Array, short=false) {
+export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Array,mask:Uint16Array, short=false,
+  additional:readonly GalleryMesh[]=[] ) {
   const body=araBinding(ctx.body), height=ctx.body.target.stature/1.74;
   const cell=.023*height, air=.006*height, limit=.030*height, edge=.013*height;
   // Exact distance to each finite segment via squared edge coordinates.
@@ -78,6 +79,8 @@ export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Arr
       "leftUpperArm","rightUpperArm","leftForearm","rightForearm"])
     surface(chart.points,body.triangles(name,level),hidden);
   for(const draw of ctx.worn?.("body:legs")??[])surface(draw.positions,draw.indices);
+  // Original sewn upper insert, separate from any prior worn layers.
+  for(const draw of additional)surface(draw.positions,draw.indices);
   const faces:IDs[]=[],neighbors=points.map(()=>new Set<number>());
   for(let k=0;k<quads.length;k+=4){
     const a=read(quads,k),b=read(quads,k+1),c=read(quads,k+2),d=read(quads,k+3);

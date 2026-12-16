@@ -6,6 +6,7 @@ import {
   type WearableFitContext,
 } from "@scenurgy/asset-sdk";
 
+import { settleCuffs } from "./workwear/cuffs";
 import { clearUpper } from "./tops/clearance";
 import { coupleShortSleeves } from "./tops/sleeve";
 import { shaftFit } from "./shaft";
@@ -107,13 +108,7 @@ function fabric(uv: Float32Array, variant: string, dye: Vec, size: number, wear:
   return { width:size, height:size, rgba:rows, uv };
 }
 
-/** @param p - Original proxy piece and corner UVs. @param ctx - Actual
- * morphed 61-bone wearer. @param finish - Native material family.
- * @returns Only this source component, with reference-weighted skin.
- * Platform representations initially retain upstream authored quads at
- * every LOD. A simplifier is a separate later version, not hidden fallback. */
-export function fit(p: Proxy, ctx: WearableFitContext, finish: string): readonly GalleryMesh[] {
-  const body = araBinding(ctx.body);
+function rulers(p:Proxy,body:ReturnType<typeof araBinding>){
   const scale = xyz.map(d => {
     const ruler = p.scale[d];
     if (!ruler) return body.scale;
@@ -121,6 +116,46 @@ export function fit(p: Proxy, ctx: WearableFitContext, finish: string): readonly
     if (!(width>0)) throw Error("Invalid pinned proxy ruler");
     return Math.abs(body.point(i)[d]-body.point(j)[d])/width;
   });
+  return scale;
+}
+
+/** @param wearer - One assembled native body at the requested LOD.
+ * @param hard - A signed source-face classifier excluding flexible socks.
+ * @returns A transient compact, untextured envelope for a neighboring cuff.
+ * Same barycentrics, original scale rulers and diagonals as fit(). Do not
+ * create the heavyweight UV/normal splits, pose buffers, or material maps. */
+export function rigidProxy(p:Proxy,wearer:WearableFitContext["body"],hard:(id:number)=>boolean){
+  const body=araBinding(wearer), scale=rulers(p,body);
+  const seen=new Map<number,number>(), positions:number[]=[],indices:number[]=[];
+  function corner(i:number) {
+    const v=read(p.quads,i),existing=seen.get(v);
+    if(existing!==undefined)return existing;
+    const index=seen.size;
+    seen.set(v,index);
+    const x=[0,0,0] as [number,number,number], k=v*3;
+    for(const a of xyz){
+      const anchor=body.point(read(p.refs,k+a)), w=read(p.weights,k+a);
+      for(const d of xyz)x[d]+=anchor[d]*w;
+    }
+    for(const d of xyz)positions.push(x[d]+read(p.offsets,k+d)*read(scale,d));
+    return index;
+  }
+  for(const [i,id] of p.sourceFaces.entries()){
+    if(!hard(id))continue;
+    const a=corner(4*i),b=corner(4*i+1),c=corner(4*i+2),d=corner(4*i+3);
+    indices.push(a,b,c,a,c,d);
+  }
+  return {positions:Float32Array.from(positions),indices:Uint32Array.from(indices)};
+}
+
+/** @param p - Original proxy piece and corner UVs. @param ctx - Actual
+ * morphed 61-bone wearer. @param finish - Native material family.
+ * @returns Only this source component, with reference-weighted skin.
+ * Platform representations initially retain upstream authored quads at
+ * every LOD. A simplifier is a separate later version, not hidden fallback. */
+export function fit(p: Proxy, ctx: WearableFitContext, finish: string, supports?:readonly GalleryMesh[]): readonly GalleryMesh[] {
+  const body = araBinding(ctx.body);
+  const scale = rulers(p,body);
   const joints = new Map(ctx.body.model.rig.joints.map(({id},i)=>[id,i]));
   const points: Vec[] = [];
   const pose: {j:number; w:number}[][] = [];
@@ -162,6 +197,14 @@ export function fit(p: Proxy, ctx: WearableFitContext, finish: string): readonly
   if (p.id === "sport-crop" || p.id === "crew-tee" || p.id === "long-sleeve")
     clearUpper(ctx,points,p.quads,p.occlusion,p.id!=="long-sleeve");
   if (p.id === "sport-crop") coupleShortSleeves(ctx,points,pose,p.occlusion);
+  if (p.id === "work-insert") {
+    clearUpper(ctx,points,p.quads,p.occlusion,true);
+    coupleShortSleeves(ctx,points,pose,p.occlusion);
+  }
+  if (p.id === "work-bib") {
+    clearUpper(ctx,points,p.quads,p.occlusion,false,supports);
+    settleCuffs(ctx,points,p.quads,pose);
+  }
   if (p.id === "smart-jacket" || p.id === "smart-inset")
     clearUpper(ctx,points,p.quads,p.occlusion);
   if (p.id === "male-casual01-shirt" || p.id === "long-sleeve" || p.id === "smart-jacket") clearCuffs(ctx,points,p.quads);

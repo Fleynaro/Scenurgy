@@ -1,0 +1,28 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archive": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "entries": [
+    {
+      "id": "work-bib",
+      "sha256": "939423d31dc743aa9f82552dbed978f7c337653d6dfd458a84569d338bf210af",
+      "source": "proxies/outfit_male_worksuit01.pack",
+      "moduleSha256": "c71c693c04947f8530e69fbf6c1c84cb3aba9cda9470079113aac7f683409493",
+      "quads": 2445,
+      "mask": 2746,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "work-insert",
+      "sha256": "939423d31dc743aa9f82552dbed978f7c337653d6dfd458a84569d338bf210af",
+      "source": "proxies/outfit_male_worksuit01.pack",
+      "moduleSha256": "b7ad8c947debc89b02fbddb561143f3b35cfcaadf68b5d0a0527c91eec6c699e",
+      "quads": 1048,
+      "mask": 0,
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

@@ -4,9 +4,10 @@ import {
   type OutfitPreset,
   type WearableBuilder,
 } from "@scenurgy/asset-sdk";
+import { workwear } from "./imported/workwear";
 import { smartOuterwear } from "./imported/outer";
 import { topCuts } from "./imported/tops";
-import { fit, proxy } from "./imported/fit";
+import { fit, proxy, rigidProxy } from "./imported/fit";
 import { bottomProviders } from "./imported/lower/bottoms";
 import { newBootProvider } from "./imported/lower/boots";
 import { opticalProviders } from "./imported/eyewear-wearable";
@@ -64,6 +65,9 @@ function item(pack: Record, kind: Kind, name: string, dye: number, sleeve?: "sho
       {name:"Graphite",description:"Same source cut and UVs, charcoal procedural finish.",
         values:{...defaults,dye:0x3c4249,wear:kind==="denim"?34:6}},
     ],
+    // The two cloth sock islands begin at original quad 1408.
+    ...(pack===boot?{rigidSupport:(body:Parameters<typeof rigidProxy>[1])=>
+      rigidProxy(skin,body,id=>id<1408)}:{}),
     occlusion:()=>skin.occlusion,
     build(ctx){return fit(skin,ctx,kind);},
   };
@@ -85,6 +89,7 @@ const providers = [
   item(dress,"dress","Ara · Toigo halter midi dress",0x850305),
   ...topProviders,
   smartOuterwear(controls),
+  workwear(controls),
 ] as const;
 
 export default providers;
@@ -97,5 +102,6 @@ export const outfits: readonly OutfitPreset[] = [
   {name:"Ara · Casual with fedora",providers:[...casual,source("fedora01")]},
   {name:"Ara · Toigo halter midi",providers:[source("toigo-halter-midi"),source("shoes01")]},
   ...topOutfits,
+  {name:"Ara · Work overalls",providers:[source("work-bib"),source("shoes03")]},
   {name:"Ara · Jacket with inset",providers:[source("smart-jacket"),source("male-casual01-jeans"),source("shoes01")]},
 ];
