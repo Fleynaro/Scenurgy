@@ -453,3 +453,20 @@ lane, walking paths and house-bearing deck keep their original vertices.
 Near and Mid share the soil swatch; Far retains only its mean tint.
 Test camera: **Russian city · Kama hillside gardens**, Page X 1, Z 1;
 look east at the apartment beds around (231.27, 147.43).
+
+[Terrace trees](terrace-tree.ts) reserve at most one compact deciduous
+crown per admitted apartment. A world-seeded opening and the lesser of
+`plantCover` and `urbanDetail` leave other beds clear. Do not fit an
+undersized substitute onto a narrow bed or an authored route. The native
+trunk rests on the actual triangular top, not a bilinear grade or the
+pre-construction hillside. Keep the whole measured canopy inside the lawn,
+at least 21 cm short of the approach and kerb. Neighbouring stair cores
+retain clear routes to the public walk. The two habits can share a neutral
+bark chart without losing their separate silhouettes or foliage colours.
+
+[Native checks](../../../tests/integration/vector/russian-terrace-tree.test.ts)
+sample the occupied grass faces, compare all three native tiers and
+Horizon stem centres, and exercise winter loss of foliage and an explicit
+zero-plant control. In the same Kama case, inspect the upright by
+(226.40, 140.51). This planting is specific to graded apartment fronts;
+it does not extend flat courts or populate empty parcels indiscriminately.

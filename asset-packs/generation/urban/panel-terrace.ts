@@ -5,6 +5,7 @@ import type { Parcel } from "./frontage";
 import { corners, offset, distance, relative } from "./metric";
 import { directTraffic } from "./traffic";
 import type { RoadPiece } from "./types";
+import { terraceTree } from "./terrace-tree";
 import { panelTiles, shoulder } from "./panel";
 import type { Slot } from "./pockets";
 import { attributedSite, localProgramme } from "./regional";
@@ -108,7 +109,8 @@ export function panelTerrace(lot: Parcel, input: PageInput, surface: Surface, ri
   const ends = kerbLimits(lot, street, pieces, heritage);
   if (!ends) return;
   const trim = { ...ends, span: Math.min(span, block + 1.36), rear: Math.max(0, (depth - run) / 2 - 2.35) };
-  if (!panelTiles(span, depth + apron, apron, garden, axes, trim)) return;
+  const tiles = panelTiles(span, depth + apron, apron, garden, axes, trim);
+  if (!tiles) return;
   const bench = surveyBench(surface, at, yaw, span, depth, apron, run, rise,
     { landing, lane: depth / 2 - shoulder });
   if (!bench) return;
@@ -126,5 +128,7 @@ export function panelTerrace(lot: Parcel, input: PageInput, surface: Surface, ri
         layout: "slab-court", width: span, depth: depth + apron, rise, apron, garden, axes, ...trim,
       }}] },
   ];
+  const tree = terraceTree(lot, input, bench, tiles, apron);
+  if (tree) terraceCourt.push(tree);
   return { ...lot, bench, terraceCourt };
 }
