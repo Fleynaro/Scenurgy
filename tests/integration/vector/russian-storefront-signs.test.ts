@@ -10,8 +10,8 @@ import { tenantName } from "../../../asset-packs/buildings/commercial/facade/let
 import { decodeCommercial } from "../../../asset-packs/buildings/commercial/parameters";
 
 const lots = [
-  {id:JSON.stringify(["streets","~auto:0:0:region","parcel",-1,0,"n",0]),x:40.73,z:56.29},
-  {id:JSON.stringify(["streets","~auto:0:0:region","parcel",0,1,"e",0]),x:123.83,z:56.32},
+  {id:JSON.stringify(["streets","~auto:0:0:region","parcel",-1,0,"n",0]),x:40.73,z:56.29,glyphs:7,indices:168},
+  {id:JSON.stringify(["streets","~auto:0:0:region","parcel",0,1,"e",0]),x:123.83,z:56.32,glyphs:3,indices:90},
 ] as const;
 const angles = [0,1,2] as const;
 const legs = [
@@ -102,6 +102,7 @@ function inspect(i:Instance, installed: readonly Instance[]) {
     contact.push([number(p.y),p.kind,number(d)]);
   }
   expect(contact.some((p)=>p[1]==="walk")).toBe(true);
+  expect(contact.some((p)=>p[1]==="road")).toBe(true);
   expect(Math.abs(Number(contact[0]?.[0])-(i.at.y+bottom.bottom))).toBeLessThan(.23);
   // Reports the current state, not a claim of enterable shop interiors.
   // A zero finding on this known street is a probe error, not a new opening.
@@ -128,11 +129,18 @@ it("keeps shop entrances and localises only selected public tenants", async () =
       expect(item.params?.groundUse).toBe("retail");
       expect(item.at.x).toBeCloseTo(loc.x,2);
       expect(item.at.z).toBeCloseTo(loc.z,2);
-      return inspect(item,installed);
+      const stock=inspect(item,installed);
+      // These are the actual projected МАГАЗИН / ЕДА outlines, not just a
+      // parameter flag. Check the expected emitted ranges on every tier.
+      expect(stock.signScript).toBe("cyrillic");
+      expect(stock.panes).toBe(loc.glyphs);
+      expect(stock.strokes).toBe(loc.indices);
+      return stock;
     });
     fixtures.push({lod,bytes:p.bytes,shops,roads:sum(p.instances.filter(x=>x.classId==="road"||x.classId==="junction").map(capture))});
   }
   const controls=[];
+  const observedControls=new Set<string>();
   for(const [seed, at] of legs) {
     const p=await page(town(seed),at,1);
     // Nearby historic and civic suppliers and ordinary private homes must
@@ -140,8 +148,17 @@ it("keeps shop entrances and localises only selected public tenants", async () =
     const chosen=p.instances.filter(i=>i.providerId==="russia.historic"||i.providerId==="russia.civic-commercial"||
       i.classId==="house"||i.classId==="garage-row");
     expect(chosen.length).toBeGreaterThan(0);
+    for(const i of chosen) {
+      expect(i.params?.signScript).toBeUndefined();
+      if(seed===176) observedControls.add(i.providerId);
+      if(seed===138) observedControls.add(i.classId);
+    }
     controls.push({seed,at,units:chosen.map(i=>[i.id,i.params?.signScript??"latin",capture(i)])});
   }
+  expect(observedControls).toContain("russia.historic");
+  expect(observedControls).toContain("russia.civic-commercial");
+  expect(observedControls).toContain("house");
+
   const resolve=createResolver([],{domain:"exterior"});
   const pinned=[];
   for(const region of ["american","russia"] as const) {
@@ -152,64 +169,61 @@ it("keeps shop entrances and localises only selected public tenants", async () =
     expect(result.asset.params.signScript).toBeUndefined();
     const asset={...result.asset,at:{x:0,y:5,z:0},id:request.id,yaw:0} as Instance;
     pinned.push({region,params:asset.params,geometry:capture(asset)});
-    if(process.env.SHOP_BASE) {
-      const ascii=await resolve({...request,params:{...request.params,signScript:"latin"}});
-      if(!ascii.asset)throw Error("Explicit Latin override no longer admitted: "+JSON.stringify(ascii.issue));
-      const same={...ascii.asset,at:asset.at,yaw:asset.yaw,id:asset.id} as Instance;
-      const {signScript,...without}=same.params??{};
-      expect(signScript).toBe("latin");
-      expect(without).toEqual(asset.params);
-      expect(capture(same)).toBe(capture(asset));
-      if(region==="russia") {
-        const explicit=await resolve({...request,params:{...request.params,signScript:"cyrillic"}});
-        if(!explicit.asset)throw Error("Missing explicit Cyrillic storefront: "+JSON.stringify(explicit.issue));
-        const forced={...explicit.asset,at:asset.at,yaw:asset.yaw,id:asset.id} as Instance;
-        const {signScript:script,...otherwise}=forced.params??{};
-        expect(script).toBe("cyrillic");
-        expect(otherwise).toEqual(asset.params);
-        expect(geometry(forced,leaf)).toEqual(geometry(asset,leaf));
-        expect(geometry(forced,marks)).not.toEqual(geometry(asset,marks));
+    const ascii=await resolve({...request,params:{...request.params,signScript:"latin"}});
+    if(!ascii.asset)throw Error("Explicit Latin override no longer admitted: "+JSON.stringify(ascii.issue));
+    const same={...ascii.asset,at:asset.at,yaw:asset.yaw,id:asset.id} as Instance;
+    const {signScript,...without}=same.params??{};
+    expect(signScript).toBe("latin");
+    expect(without).toEqual(asset.params);
+    expect(capture(same)).toBe(capture(asset));
+    if(region==="russia") {
+      const explicit=await resolve({...request,params:{...request.params,signScript:"cyrillic"}});
+      if(!explicit.asset)throw Error("Missing explicit Cyrillic storefront: "+JSON.stringify(explicit.issue));
+      const forced={...explicit.asset,at:asset.at,yaw:asset.yaw,id:asset.id} as Instance;
+      const {signScript:script,...otherwise}=forced.params??{};
+      expect(script).toBe("cyrillic");
+      expect(otherwise).toEqual(asset.params);
+      expect(geometry(forced,leaf)).toEqual(geometry(asset,leaf));
+      expect(geometry(forced,marks)).not.toEqual(geometry(asset,marks));
+    }
+  }
+  // An archived pre-localization snapshot is useful for historical A/B
+  // checking, but a normal checkout always tests its current native stock.
+  const destination=process.env.SHOP_RESULT;
+  const reference=process.env.SHOP_BASE;
+  const made={fixtures,controls,pinned};
+  if(destination) writeFileSync(destination,JSON.stringify(made));
+  if(reference) {
+    const old=JSON.parse(readFileSync(reference,"utf8")) as typeof made;
+    expect(controls).toEqual(old.controls);
+    // Both sides of the reference are packet JSON. In-memory -0 on a stock
+    // envelope axis serialises as 0 and is not a new physical parameter.
+    expect(JSON.parse(JSON.stringify(pinned))).toEqual(old.pinned);
+    for(const [k,i] of fixtures.entries()) {
+      const b=old.fixtures[k];
+      if(!b) throw Error("Missing baseline tier");
+      expect(i.roads).toBe(b.roads);
+      expect(i.bytes).toBeLessThanOrEqual(b.bytes*1.015);
+      for (const [j,a] of i.shops.entries()) {
+        const o=b.shops[j];
+        if(!o) throw Error("Missing baseline address");
+        const {signScript,letters,strokes,panes,...fixed}=a;
+        const {signScript:prev,letters:oldLetters,strokes:oldStrokes,panes:oldPanes,...rest}=o;
+        expect(JSON.parse(JSON.stringify(fixed))).toEqual(rest);
+        expect(prev).toBe("latin");
+        expect(signScript).toBe("cyrillic");
+        expect(letters).not.toBe(oldLetters);
+        expect(panes).toBeGreaterThanOrEqual(3);
+        expect(strokes).toBeLessThanOrEqual(3 * oldStrokes);
+        console.log("ShopProof", i.lod, a.id, {strokeIndices:[oldStrokes,strokes], glyphRanges:[oldPanes,panes],
+          slot:[i.bytes,b.bytes], doorWidth:a.door.width, walkY:a.contact[0]?.[0]});
       }
     }
   }
-  const destination=process.env.SHOP_RESULT;
-  const reference=process.env.SHOP_BASE;
-  if(!destination)throw Error("Missing retained comparison file");
-  const made={fixtures,controls,pinned};
-  writeFileSync(destination,JSON.stringify(made));
-  if(!reference) {
-    expect(fixtures.every(i=>i.shops.every(j=>j.signScript==="latin"))).toBe(true);
-    expect(tenantName("retail",0,"bakery")).toBe("BAKERY");
-    console.log("ShopProof", "BASE", fixtures.map(({lod,bytes,shops})=>({lod,bytes,shops:shops.map(s=>[s.door,s.strokes,s.panes])})));
-    return;
-  }
-  const old=JSON.parse(readFileSync(reference,"utf8")) as typeof made;
-  expect(controls).toEqual(old.controls);
-  // Both sides of the reference are packet JSON. In-memory -0 on a stock
-  // envelope axis serialises as 0 and is not a new physical parameter.
-  expect(JSON.parse(JSON.stringify(pinned))).toEqual(old.pinned);
-  for(const [k,i] of fixtures.entries()) {
-    const b=old.fixtures[k];
-    if(!b) throw Error("Missing baseline tier");
-    expect(i.roads).toBe(b.roads);
-    expect(i.bytes).toBeLessThanOrEqual(b.bytes*1.015);
-    for (const [j,a] of i.shops.entries()) {
-      const o=b.shops[j];
-      if(!o) throw Error("Missing baseline address");
-      const {signScript,letters,strokes,panes,...fixed}=a;
-      const {signScript:prev,letters:oldLetters,strokes:oldStrokes,panes:oldPanes,...rest}=o;
-      expect(JSON.parse(JSON.stringify(fixed))).toEqual(rest);
-      expect(prev).toBe("latin");
-      expect(signScript).toBe("cyrillic");
-      expect(letters).not.toBe(oldLetters);
-      expect(panes).toBeGreaterThanOrEqual(3);
-      expect(strokes).toBeLessThanOrEqual(3 * oldStrokes);
-      console.log("ShopProof", i.lod, a.id, {strokeIndices:[oldStrokes,strokes], glyphRanges:[oldPanes,panes],
-        slot:[i.bytes,b.bytes], doorWidth:a.door.width, walkY:a.contact[0]?.[0]});
-    }
-  }
+
   // The regular data schema still serialises Latin defaults exactly.
   // TypeScript validates against the revised native optional control.
+  expect(tenantName("retail",0,"bakery")).toBe("BAKERY");
   expect(tenantName("retail",0,"bakery","cyrillic")).toBe("ПЕКАРНЯ");
   expect(tenantName("hospitality",0,"cafe","cyrillic")).toBe("КАФЕ");
   expect(tenantName("private",0,"bakery","cyrillic")).toBeUndefined();
