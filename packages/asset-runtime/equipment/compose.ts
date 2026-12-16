@@ -15,7 +15,7 @@ import {
 import { ContractFault } from "@scenurgy/contracts";
 import { indexSurfaces, maskBody } from "./surfaces";
 import { occlude } from "./occlusion";
-import { guardJoinOcclusion } from "./join-occlusion";
+import { guardJoinOcclusion, joinsWith } from "./join-occlusion";
 import { inspectOutfit, isTriple } from "./inspect";
 import { rigidMounts } from "./occupied";
 
@@ -181,10 +181,8 @@ export function composeOutfit(
   const covered = new Set(
     hidden.flatMap((id) => (Object.hasOwn(body.regions, id) ? (body.regions[id] ?? []) : [])),
   );
-  const joins = ordered.some(({provider})=>{
-    const slot=provider.occlusionJoin?.neighborSlot;
-    return slot!==undefined&&ordered.some(other=>other.provider!==provider&&other.provider.slots.includes(slot));
-  });
+  const joins = ordered.some(({provider})=>provider.occlusionJoin&&
+    ordered.some(other=>joinsWith(provider,other.provider)));
   const exposedBefore=joins?undefined:occlude(body,ordered);
   const fitParts = new Map<WearableProvider, readonly GalleryMesh[]>();
   const outfitDraws: GalleryMesh[] = [];

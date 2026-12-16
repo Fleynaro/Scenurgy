@@ -1,3 +1,4 @@
+import sport from "./generated/sport-crop";
 import crew from "./generated/crew-tee";
 import long from "./generated/long-sleeve";
 
@@ -9,4 +10,5 @@ import long from "./generated/long-sleeve";
 export const topCuts = [
   { pack: long, name: "Ara · Long-sleeve pullover", dye: 0x344755, sleeve: "long" },
   { pack: crew, name: "Ara · Crew-neck T-shirt", dye: 0x984831, sleeve: "short" },
+  { pack: sport, name: "Ara · Cropped sport top", dye: 0x16706e, sleeve: "short" },
 ] as const;

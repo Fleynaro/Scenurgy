@@ -18,6 +18,10 @@ import dress from "./imported/generated/toigo-halter-midi";
 type Record = Parameters<typeof proxy>[0];
 type Kind = "shirt" | "denim" | "leather" | "felt" | "dress";
 
+// Pair only the audited waist profile with the open-hem pass. A dye, fabric
+// or slot does not prove a compatible rise. Existing shorts own their seam.
+const openWaist="ara-waist-exposure-recovery";
+
 const controls: readonly GalleryField[] = [
   { key:"dye", label:"Material dye", group:"Material", kind:"range", min:0,max:0xffffff,step:1,display:"color" },
   { key:"roughness", label:"Roughness", group:"Material", kind:"range", min:35,max:100,step:1,unit:"%" },
@@ -45,7 +49,13 @@ function item(pack: Record, kind: Kind, name: string, dye: number, sleeve?: "sho
       ["pelvis","leftThigh","rightThigh","leftShin","rightShin"],
     hiddenRegions:head?["hair"]:[],
     incompatibleRegions:head?["crown"]:[],
-    tags:["ara-original","ara-native",kind, pack.source],
+    tags:["ara-original","ara-native",kind,pack.source,...(pack===maleJeans?[openWaist]:[])],
+    ...(pack.id==="sport-crop"?{occlusionJoin:{
+      anchor:"hips",neighborSlot:"body:waist",neighborTag:openWaist,
+      // Follow both garment edges. The crop ends at the lower ribs; a short
+      // shirt/shorts band misses the back of a high athletic hem.
+      regions:["abdomen","pelvis","leftThigh","rightThigh","chest"],verticalBand:[.01,.355] as const,
+    }}:{}),
     anchors:[], clearance:0.003, thickness:0.004,
     defaults, fields:controls,
     presets:[

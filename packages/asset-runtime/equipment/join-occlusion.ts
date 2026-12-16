@@ -61,6 +61,13 @@ function region(
   };
 }
 
+/** Use exactly the same pair predicate for admission and surface recovery. */
+export function joinsWith(owner:WearableProvider,other:WearableProvider):boolean{
+  const spec=owner.occlusionJoin;
+  return !!spec&&owner!==other&&other.slots.includes(spec.neighborSlot)&&
+    (spec.neighborTag===undefined||other.tags.includes(spec.neighborTag));
+}
+
 /** Restore only candidate triangles from the two participating piece masks
  * which straddle an uncovered radial section, without revealing any skin
  * known to pass in front of either piece. A face wholly covered by cloth
@@ -76,7 +83,7 @@ export function guardJoinOcclusion(
     const spec=provider.occlusionJoin;
     if(!spec)continue;
     const hip=body.anchors[spec.anchor]?.at;
-    const partners=[...current].filter(([p,mesh])=>p!==provider&&mesh.length&&p.slots.includes(spec.neighborSlot));
+    const partners=[...current].filter(([p,mesh])=>mesh.length&&joinsWith(provider,p));
     if(!hip||!draws.length||partners.length!==1)continue;
     const paired=partners[0];
     if(!paired)continue;

@@ -152,6 +152,18 @@
         "wardrobe.ara-shoes01"
       ],
       "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-crew-tee.jpg"
+    },
+    {
+      "id": "ara-sport-crop",
+      "title": "Cropped sport top",
+      "source": "outfit_female_sportsuit01.pack",
+      "quads": 862,
+      "ids": [
+        "wardrobe.ara-sport-crop",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-sport-crop.jpg"
     }
   ]
 }

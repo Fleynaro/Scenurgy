@@ -21,6 +21,8 @@ type Witness = {
   readonly waistband: number;
   readonly gap: number;
   readonly unsupported: number;
+  /** Local height of the final sample of a longest missing-skin segment. */
+  readonly unsupportedTo: number|undefined;
   readonly topStandOff: number | undefined;
   readonly lowerStandOff: number | undefined;
 };
@@ -54,7 +56,9 @@ export function auditWaistJoin(data:Data,frame:Frame,stature:number,mode:Mode){
     const angle=k*2*Math.PI/n;
     const radial=mix(frame,Math.sin(angle),0,Math.cos(angle));
     const dir=scaled(radial,-1), reach=0.45*stature;
-    const samples=Array.from({length:145},(_,i)=>{
+    // A high-cropped hem may start above the closed-shirt window. Sample
+    // through the ribs so a high cut cannot silently produce zero witnesses.
+    const samples=Array.from({length:mode==="intentionally-open"?233:145},(_,i)=>{
       const height=(i-55)*step;
       const p=add(add(frame.origin,scaled(frame.up,height)),scaled(radial,reach));
       // Deliberately include shell reverses: a confirmed backdrop gap must
@@ -66,16 +70,16 @@ export function auditWaistJoin(data:Data,frame:Frame,stature:number,mode:Mode){
     const top=samples.find(s=>s.top), low=samples.filter(s=>s.lower).at(-1);
     if(!top||!low||!top.top||!low.lower)continue;
     const gap=Math.max(0,top.height-low.height-step);
-    let unsupported=0,current=0;
+    let unsupported=0,current=0,unsupportedTo:number|undefined;
     for(const s of samples){
       if(s.height<=low.height||s.height>=top.height||!s.bare||s.exposed){
         current=0;
         continue;
       }
       current+=step;
-      unsupported=Math.max(unsupported,current);
+      if(current>unsupported){unsupported=current;unsupportedTo=s.height;}
     }
-    rows.push({angle:k*360/n,upper:top.height,waistband:low.height,gap,unsupported,
+    rows.push({unsupportedTo,angle:k*360/n,upper:top.height,waistband:low.height,gap,unsupported,
       topStandOff:top.bare&&top.bare.distance-top.top.distance,
       lowerStandOff:low.bare&&low.bare.distance-low.lower.distance});
   }

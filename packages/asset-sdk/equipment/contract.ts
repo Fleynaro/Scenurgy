@@ -94,6 +94,9 @@ export interface WearableOcclusionJoin {
   readonly anchor: string;
   /** Other occupied slot with independent cloth coverage. */
   readonly neighborSlot: string;
+  /** Optional capability the adjoining cut must explicitly advertise. The
+   * slot alone does not distinguish different rise or waist profiles. */
+  readonly neighborTag?: string;
   /** Native anatomical owner keys permitted to recover originals. */
   readonly regions: readonly string[];
   /** Signed local height interval relative to a 1.74 m wearer. */

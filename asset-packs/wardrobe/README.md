@@ -24,6 +24,11 @@ on visible skin and the lower garment. No skin-deletion mask is expanded.
 The long sleeve shares the C2 wrist correction; the cut's own original
 source mask, UVs and current actor's 61-joint binding remain in effect.
 
+The short sports hem deliberately shows the waist. Its medial sleeve can
+borrow at most 48 percentage points from adjacent moving arm skin where
+chest cage weights would let the exposed arm penetrate during a swing.
+The authored bind shape and every other layer stay unchanged.
+
 ## Fit comparison and source evidence
 
 See [the same-item comparison READMEs](imported/reviews/README.md).

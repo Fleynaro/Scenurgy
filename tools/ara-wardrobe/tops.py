@@ -12,6 +12,8 @@ import convert as c
 # expected size. This is *vertex* connectivity, not a height/UV cutoff.
 # Only one lower island per outfit. A component may own disjoint ranges.
 CUTS = {
+    "female_sportsuit01": ("sport-crop", "eb9f15c553465057d1f2719feb114836bf07d9ca1540e3e691c8981b86d2fe16",
+                           {0: 862, 822: 856}, 822),
     "male_casualsuit04": ("crew-tee", "e58f1a51bce30b66f147f180374d57e061798ac8950c12dba76da4204bb6877c",
                           {0: 764, 764: 856}, 764),
     "male_casualsuit02": ("long-sleeve", "b18b4dd21c7c1123722fe579237d1b4cca403e6db7d647ab813034f19d058348",

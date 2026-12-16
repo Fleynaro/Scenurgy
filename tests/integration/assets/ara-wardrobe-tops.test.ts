@@ -9,6 +9,7 @@ import wardrobe, { outfits } from "@scenurgy/wardrobe-pack/wearables";
 import { crossings, deform, faces, nearestIndex, posed, type Point } from "../../../tools/ara-wardrobe/geometry-check";
 
 const cuts = [
+  ["sport-crop", 862, 620],
   ["crew-tee", 764, 1272],
   ["long-sleeve", 1204, 1990],
 ] as const;
@@ -44,7 +45,7 @@ it("selects distinct original upper islands, not recolours or copied bottoms", (
     expect(provider?.exclusiveSlots??[]).not.toContain("body:torso");
     expect(provider?.layer).toBe("mid");
     expect(provider?.slots).toEqual(["body:torso","body:arms"]);
-    expect(provider?.coverage.includes("leftForearm")).toBe(String(id)==="long-sleeve");
+    expect(provider?.coverage.includes("leftForearm")).toBe(id==="long-sleeve");
     const ids=[name,jeans,boots];
     expect(outfits.some(o => o.providers.join() === ids.join())).toBe(true);
     expect(matrix.sheets.find(s=>s.id==="ara-"+id)).toMatchObject({quads, ids, source:source.source.slice(8)});
