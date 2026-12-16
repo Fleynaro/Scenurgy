@@ -1,0 +1,91 @@
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { parseLocalId } from "@scenurgy/contracts";
+import type { ResolveRequest } from "../contracts";
+import { assetResult, rejection } from "../resolver/assets";
+import { clearWalk } from "./pockets";
+
+/** @param r - One surveyed pair of garage banks and its road-facing apron.
+ * @returns A single sealed branching platform. Never lay second asphalt over
+ * a complete hidden rectangle. The rest of the original lease remains soil. */
+export function garageApron(r: ResolveRequest) {
+  const { width, depth, rise, apron, padWidth, padDepth, aisle } = r.params ?? {};
+  if (r.context?.region !== "russia" || r.strictEra === "medieval" || r.context.era === "medieval" ||
+      typeof width !== "number" || typeof depth !== "number" || typeof apron !== "number" ||
+      typeof padWidth !== "number" || typeof padDepth !== "number" || typeof aisle !== "number" ||
+      !Number.isFinite(width + depth + apron + padWidth + padDepth + aisle) || rise !== 0.23 ||
+      width < 25 || width > 60 || depth > 45 || depth - apron < 26 || apron < 3.2 || apron > 6 ||
+      padWidth > width - 1 || padWidth < aisle + 9 || padDepth < 11 || padDepth > depth - apron - 8 ||
+      aisle < 7 || aisle > 8.5 ||
+      Object.keys(r.params ?? {}).some(key =>
+        !["layout", "width", "depth", "rise", "apron", "padWidth", "padDepth", "aisle"].includes(key)))
+    return rejection(r, "conflict", "Garage access needs surveyed level banks and a continuous street table");
+
+  type Batch = { p: number[]; i: number[]; n: number[] };
+  type Point = readonly [number, number];
+  const batch = (): Batch => ({ p: [], i: [], n: [] });
+  const walk = batch(), drive = batch(), yard = batch();
+  const rim = new Map<string, readonly [Point, Point]>();
+  const top = rise, bottom = -0.03;
+  // Station endpoints share exact coordinates across material boundaries.
+  // Cancel opposite half-edges first, then close just the exposed perimeter.
+  function quad(b: Batch, l: number, h: number, z: number, to: number, a = l, c = h) {
+    const face: Point[] = [[l, z], [a, to], [c, to], [h, z]];
+    for (const y of [top, bottom]) {
+      const i = b.p.length / 3;
+      for (const [x, f] of face) {
+        b.p.push(x, y, f);
+        b.n.push(0, y === top ? 1 : -1, 0);
+      }
+      if (y === top) b.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+      else b.i.push(i, i + 2, i + 1, i, i + 3, i + 2);
+    }
+    for (const [j, p] of face.entries()) {
+      const q = face[(j + 1) % 4];
+      if (q && !rim.delete(JSON.stringify([q, p]))) rim.set(JSON.stringify([p, q]), [p, q]);
+    }
+  }
+
+  const left = -padWidth / 2, right = -left, gap = aisle / 2;
+  const rear = -(padDepth + apron) / 2, head = (padDepth - apron) / 2;
+  const flare = head + 2.75;
+  const end = depth / 2, table = end - apron, out = table + clearWalk;
+  const w = width / 2;
+  // The concrete deck reaches just past both rows of eaves. A wide reversing
+  // strip runs down the middle and funnels into a 5.6 m service aisle.
+  quad(yard, left, -gap, rear, head);
+  quad(yard, gap, right, rear, head);
+  quad(drive, -gap, gap, rear, head);
+  quad(drive, -gap, gap, head, flare, -2.8, 2.8);
+  quad(drive, -2.8, 2.8, flare, table);
+  // Do not cut the continuous footway in half. Both foot and tyre contact
+  // remain level here. Only the existing road provider lowers the kerb.
+  quad(walk, -w, -2.8, table, out, -w, -1.9);
+  quad(walk, -2.8, 2.8, table, out, -1.9, 1.9);
+  quad(walk, 2.8, w, table, out, 1.9, w);
+  quad(walk, -w, -1.9, out, end);
+  quad(drive, -1.9, 1.9, out, end);
+  quad(walk, 1.9, w, out, end);
+  for (const [[ax, az], [bx, bz]] of rim.values()) {
+    const i = walk.p.length / 3, dx = bx - ax, dz = bz - az, span = Math.hypot(dx, dz);
+    walk.p.push(ax, top, az, ax, bottom, az, bx, bottom, bz, bx, top, bz);
+    walk.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    for (let j = 0; j < 4; j++) walk.n.push(-dz / span, 0, dx / span);
+  }
+  const meshes: GalleryMesh[] = [];
+  function finish(b: Batch, name: string, color: readonly [number, number, number]) {
+    const part = parseLocalId(name, "/paving");
+    meshes.push({
+      part, material: name, stock: b === walk ? "paving" : "asphalt",
+      color, metallic: 0, roughness: 0.9,
+      positions: new Float32Array(b.p), normals: new Float32Array(b.n), indices: new Uint32Array(b.i),
+      surfaces: [{ part, slot: part, firstIndex: 0, indexCount: b.i.length }],
+    });
+  }
+  const t = 0.51 + (r.context.snow ?? 0) * 0.18 - (r.context.wetness ?? 0) * 0.13;
+  finish(drive, "service-lane", [t, t - 0.01, t - 0.03]);
+  finish(yard, "service-bay", [t + 0.05, t + 0.03, t + 0.01]);
+  finish(walk, "service-table", [0.63, 0.62, 0.59]);
+  return assetResult(r, "base.public-paving", {
+    layout: "garage-court", width, depth, rise, apron, padWidth, padDepth, aisle,
+  }, meshes, 0, { x: 0, y: 0, z: 0 });
+}

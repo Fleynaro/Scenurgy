@@ -6,6 +6,7 @@ import { clearQuarterEntry, quarterEntryColour } from "./quarter-entrances";
 import { parkLayout, parkPaving } from "./park-walk-paving";
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
+import { garageApron } from "./garage-apron";
 import { serviceDrive } from "./court-drive";
 import { panelRest, restLayout } from "./pair-rest";
 import { panelTiles } from "./panel";
@@ -55,6 +56,7 @@ function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "quay-access") return quayAccessPaving(r);
   if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === restLayout) return panelRest(r);
+  if (r.params?.layout === "garage-court") return garageApron(r);
   if (r.params?.layout === "service-drive")
     return serviceDrive(r, courtTurf(r.context?.snow ?? 0, false));
   if (r.params?.layout === recessLayout) return ribbonRecess(r);

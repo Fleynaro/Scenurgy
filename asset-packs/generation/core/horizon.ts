@@ -87,7 +87,7 @@ export function horizon(
         roofColour: 0x626566,
       });
   for (const lot of lots)
-    for (const { slot, options } of massingOptions(lot, input)) {
+    for (const { slot, options } of massingOptions(lot, input, { plan: network, surface })) {
       signal?.throwIfAborted();
       for (const option of options) {
         if (option.classId === "tree") {

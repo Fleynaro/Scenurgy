@@ -212,9 +212,20 @@ for (const [seed,lod] of [[176,1],[138,1],[176,0],[138,0]] as const)
         .filter(b => b !== undefined))).size);
     console.log("CivicLoop", JSON.stringify({ seed,lod,heights:[...heights], maxStep,coverMargin,
       shiftsOverHalfMetre, atlases, groups, plants:bed.params, bytes:owners.map(o => o.bytes) }));
-    expect(owners.map(o => o.bytes)).toEqual(seed === 176
-      ? lod === 0 ? [10996644] : [8212228]
-      : lod === 0 ? [15182354,11896502] : [7257838,8916432]);
+    // The garden and the separately redeveloped garage share the 176
+    // page. Snapshot the planting itself, not unrelated road tessellation.
+    // Keep the old high-water mark as well as the independent Mid cap.
+    const fans = seed === 176 ? (lod === 0 ? 47 : 22) : (lod === 0 ? 51 : 21);
+    expect(bed.meshes).toHaveLength(1);
+    expect(bed.params?.fans).toBe(fans);
+    expect(mesh.positions.length).toBe(3 * (12 * 17 + fans * 4));
+    expect(mesh.indices.length).toBe(3 * (12 * 24 + fans * 4));
+    if (seed === 176) {
+      expect(owners).toHaveLength(1);
+      expect(owners[0]?.bytes).toBeLessThanOrEqual(lod === 0 ? 10996644 : 8212228);
+    } else {
+      expect(owners.map(o => o.bytes)).toEqual(lod === 0 ? [15182354,11896502] : [7257838,8916432]);
+    }
     expect(maxStep).toBeLessThan(0.001);
     expect(coverMargin).toBeGreaterThan(0);
     expect(shiftsOverHalfMetre).toBeGreaterThanOrEqual(5);

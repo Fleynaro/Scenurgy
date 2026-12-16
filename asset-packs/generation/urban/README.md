@@ -553,3 +553,34 @@ narrowest crossed sections and leave the centre clear for the roots.
 These are one non-blocking occurrence on the real planted surface at
 Near and Mid, not a new support. Far, snow-covered and fully dormant
 gardens omit this understorey. Seating and table stops are independent.
+
+### Opposed service garages
+
+Only an already admitted modern Russian cooperative on an unencumbered
+level street can turn inward. Six or eight existing doors become two
+numbered banks without adding new cells. The pavement, banks and road
+must have the same owner; ambiguous ownership, insufficient ground,
+posts at the mouth or a missing street keep the ordinary solution.
+Private cottage garages and short rows keep their existing plan.
+
+In the paired layout the central reversing strip allows 5.5 m of straight
+backing from each door. A 5.6 m approach leads to a 3.8 m lowered opening.
+The 1.9 m internal through-walk crosses that approach at the existing
+landing level. It is not a change in public footway width. Beyond it,
+the signed street builder lowers only the kerb; neither the driving lane
+nor street graph moves. A street cut does not create a new traffic route.
+
+[Contact checks](../../../tests/integration/vector/russian-service-court.test.ts)
+measure the actual three native tiers in the two stock towns. On owner
+(0, 1) the sealed top in seed 176 drops from 1,372.05 to 565.60 m²,
+and the six-bay site in 101 from 876.88 to 450.34 m². Both install a
+1.4 m public ramp rising 0.15 m. Door sweeps are surveyed against the
+existing garage hinge model, not an assertion of interactive city doors.
+Seasonal pigments and procedural stock are independent of gate clearance.
+
+The garden sharing the first page still has its own exact mesh checks.
+Before the garage change at `e7318a81`, its Mid/Near owner measured
+8,212,228 / 10,996,644 bytes. Afterwards it measured 8,166,218 /
+10,926,742. The unaffected seed 138 retained both owner snapshots
+(7,257,838 and 8,916,432 Mid, 15,182,354 and 11,896,502 Near). Packet
+lengths describe these fixtures, not a claim about frame rate.
