@@ -185,6 +185,9 @@ export type ResolveRequest = Need &
       z: number;
       yaw: number;
       verticalPostfit?: true;
+      /** Planner-only: fit will discard candidate water unless the entire
+       * native road bed is unchanged. Never delegate water to a warped mesh. */
+      verifyLevelBed?: true;
     }>;
     /** Resolver-owned construction limit. Never read from a vector Need. */
     strictEra?: "medieval";

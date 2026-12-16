@@ -113,6 +113,7 @@ describe("orthogonal asphalt conditions", () => {
     if (!pool || !pool.surfaces)
       throw Error("Test did not exercise a real filled rut");
     for (const { firstIndex, indexCount } of pool.surfaces) {
+      expect(indexCount).toBe(36);
       const v = Number(pool.indices[firstIndex]) * 3,
         x = Number(pool.positions[v]),
         y = Number(pool.positions[v + 1]),
@@ -286,7 +287,8 @@ describe("orthogonal asphalt conditions", () => {
     const triangles = (r: Run) =>
       r.meshes.reduce((n, m) => n + m.indices.length / 3, 0);
     expect(triangles(near) - triangles(clean)).toBeLessThanOrEqual(
-      48 * 70 + 78 * 9,
+      // 38 support faces + 24 exposed aggregate + 12 optical water.
+      48 * 74 + 78 * 9,
     );
   });
 });

@@ -1,5 +1,6 @@
 import { EarthFinish } from "./earth-finish";
 import { MarineFinish } from "./sea";
+import { RutFinish } from "./rut-finish";
 import { hasVertexAlpha } from "./channels";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { periodLightPower } from "@scenurgy/indoor-props-pack/period-lights/profile";
@@ -218,7 +219,14 @@ export function surfaces(
   let hd = highDetail(quality.tier);
   // Keep only the plugins owned by each live cache entry. Dropping a page
   // must release its shaders, even during a later graphics change.
-  type Detail = EarthFinish | MarineFinish | Microstructure | StockGrain | PhysicalSurface | WindowSurface;
+  type Detail =
+    | EarthFinish
+    | MarineFinish
+    | RutFinish
+    | Microstructure
+    | StockGrain
+    | PhysicalSurface
+    | WindowSurface;
   const plugins = new WeakMap<PBRMaterial, Detail[]>();
   function register(material: PBRMaterial, detail: Detail) {
     const set = plugins.get(material);
@@ -325,6 +333,7 @@ export function surfaces(
     const windows = derivatives && showsWindows(p);
     const key = [
       p.material === "marine-water",
+      p.material === "routes:puddle",
       p.groundProfile,
       stock,
       stock ? (p.stockStrength ?? 1) : "-",
@@ -399,6 +408,9 @@ export function surfaces(
     if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
     if (p.material === "marine-water" && derivatives)
       register(material, new MarineFinish(material, night, hd));
+    if (p.material === "routes:puddle" && derivatives) {
+      register(material, new RutFinish(material, scene, night, hd));
+    }
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
     const wear = bindWeathering(material, p, stock);
     if (stock && derivatives)

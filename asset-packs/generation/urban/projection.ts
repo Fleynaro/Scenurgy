@@ -9,7 +9,7 @@ import {
   type RoadEdits,
   type RoadSurfaceLook,
 } from "@scenurgy/routes-pack/roadway";
-import type { Context, Lod } from "../contracts";
+import type { Context, Lod, ResolveRequest } from "../contracts";
 import type { RouteSpec, StreetLink } from "./types";
 
 /**
@@ -248,10 +248,7 @@ export function finish(context: Context, route?: RouteSpec, seed = 0): RoadEdits
 
 /** The world owner passes an already admitted pose, never an object control
  * or a signed-page index. Horizontal ownership is determined before lift. */
-interface StreetAppearanceAddress {
-  readonly seed: number;
-  readonly routeTransform?: RoadSurfaceLook["world"] & { readonly verticalPostfit?: true };
-}
+type StreetAppearanceAddress = Pick<ResolveRequest, "seed" | "routeTransform">;
 
 /** A trimmed assembly shares one material context evaluated on its real
  * owner. Neither array/iteration order nor a far observer changes it. No
@@ -285,7 +282,7 @@ function surfaceLook(
       repairTone: 0.87 - 0.08 * roadWear,
     }),
     world,
-    ...(world.verticalPostfit && { pooling: false as const }),
+    ...(world.verticalPostfit && !world.verifyLevelBed && { pooling: false as const }),
   };
 }
 

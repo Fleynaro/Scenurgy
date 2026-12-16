@@ -47,6 +47,23 @@ export function streetGrade(map: VectorMap, surface: Surface) {
     };
   }
   const at = (p: XZ) => sample(p.x, p.z).y;
+  /** @param piece - One trimmed owner before its additive terrain fit.
+   * @returns Eligibility to inspect (not grant) native standing water.
+   * Keep the major-corridor, tram, junction and deck exclusions. A circle
+   * around the full local section plus the longest 32 m bank approach
+   * conservatively protects both signed ends, even on an oblique reach. */
+  function localBed(piece: RoadPiece) {
+    const { route, classId, at } = piece;
+    const link = route.links[0];
+    if (classId !== "road" || route.links.length !== 1 || !link || link.width >= 17 ||
+        link.use || link.bend || link.crossing || link.deck || link.transitOnly ||
+        route.tram?.length || route.turnHeads?.length) return false;
+    const a = route.nodes[link.from], b = route.nodes[link.to];
+    if (!a || !b || a.y !== b.y) return false;
+    const reach = Math.max(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z)) + link.width / 2;
+    return surface.wetDistance(at) > reach + 32;
+  }
+
   // The entire section, stripes, posts and walkway have to observe the
   // same frame. Moving only the centreline would leave a gap across its
   // width. Never edit the provider's prototype buffers or surface ranges.
@@ -56,7 +73,17 @@ export function streetGrade(map: VectorMap, surface: Surface) {
     const c = Math.cos(piece.yaw),
       s = Math.sin(piece.yaw);
     let peak = 0;
+    // Hold water out of lifting and the slope statistic entirely. The native
+    // road draw includes each rut's rim, skirt and floor at every LOD. Unlike
+    // a centre or endpoint check, the existing fit sees both edges and all
+    // intervening stations. Any change drains this entire owner, never one
+    // triangle of a pool. No extra lift samples or contact edits.
+    let water = false, bed = false, shifted = false;
     const fitted = meshes.map((mesh) => {
+      if (mesh.material === "routes:puddle") {
+        water = true;
+        return mesh;
+      }
       let positions: Float32Array | undefined, normals: Float32Array | undefined;
       const p = mesh.positions;
       for (let i = 0; i < p.length; i += 3) {
@@ -79,10 +106,17 @@ export function streetGrade(map: VectorMap, surface: Surface) {
         normals[i + 1] = ny / len;
         normals[i + 2] = nz / len;
       }
+      if (mesh.material === "routes:road") {
+        bed = true;
+        if (positions) shifted = true;
+      }
       return positions ? { ...mesh, positions, ...(normals && { normals }) } : mesh;
     });
-    return { meshes: fitted, at: { ...center, y: center.y + dy }, grade: Math.sqrt(peak) };
+    const output = water && (!bed || shifted || dy !== 0)
+      ? fitted.filter((mesh) => mesh.material !== "routes:puddle")
+      : fitted;
+    return { meshes: output, at: { ...center, y: center.y + dy }, grade: Math.sqrt(peak) };
   }
-  return { at, fit };
+  return { at, fit, localBed };
 }
 export type StreetGrade = ReturnType<typeof streetGrade>;

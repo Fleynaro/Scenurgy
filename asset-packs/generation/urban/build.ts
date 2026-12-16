@@ -96,6 +96,10 @@ export async function buildUrban(
     const context = plan.heritage.has(id)
       ? { ...ambient, era: "medieval" }
       : ambient;
+    // A neighbouring hill enables the fitter even on untouched streets.
+    // Only its measured tyre bed, not the map flag, can certify level water.
+    const verifyLevelBed = grade && context.wetness && context.roadWear &&
+      regionalAsphalt(context) && grade.localBed(piece);
     const result = await input.resolve({
       id,
       classId,
@@ -108,6 +112,7 @@ export async function buildUrban(
               z: at.z,
               yaw,
               ...(grade && { verticalPostfit: true as const }),
+              ...(verifyLevelBed && { verifyLevelBed: true as const }),
             },
           }
         : {}),

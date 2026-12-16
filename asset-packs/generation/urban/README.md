@@ -98,6 +98,20 @@ The [skyline](skyline.ts) receives the same base pigments and dampening without
 adding paint draws. [Native probes](../../../tests/integration/vector/street-finishes.test.ts)
 cover all detail levels, mixed approaches, expected paint, support and transfer.
 
+A relief-enabled drawing is not necessarily sloped at every street. On a
+wet, worn modern Russian local street the [terrain fit](street-lift.ts)
+keeps a native horizontal rut fill **only** if the owner stays at its
+original height and every indexed carriageway vertex retains both height
+and slope. A single lifted verge-side lane drains the whole owner. The
+water itself never participates in the fit, grade statistic or tyre surface.
+This exception does not apply to major streets (17 m or wider), banks,
+turn heads, rail, bridge or intersection pieces. Routes still owns all
+wear, lane clearance and moisture thresholds. Within the measured waterline,
+four small seeded inward notches break out the profile of each optical fill.
+It remains one opaque draw per road; the client uses its existing lighting
+plus sky-coloured, view-dependent sheen without a reflection camera. See the
+[signed page and support tests](../../../tests/integration/vector/region-road-surface.test.ts).
+
 Run `npm exec vitest run tests/unit/vector-urban.test.ts`. The
 [probes](../../../tests/unit/vector-urban.test.ts) trace the native
 optical triangles, test the through routes with and without the ramps,

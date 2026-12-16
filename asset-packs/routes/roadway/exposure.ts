@@ -100,7 +100,7 @@ export function exposurePalette(
       substance: "aggregate",
       roughness: 0.97 - 0.21 * w,
     },
-    puddle: { color: 0x474239, substance: "water", roughness: 0.11 },
+    puddle: { color: 0x454441, substance: "water", roughness: 0.11 },
   };
 }
 function hash(a: number, b: number, c: number) {
@@ -272,8 +272,27 @@ export function fillRutWater(
     return [a[0] + (b[0] - a[0]) * at, level, a[2] + (b[2] - a[2]) * at];
   });
   const centre: Point = [floor[0], level, floor[2]];
-  for (const [i, a] of polygon.entries()) {
-    const b = polygon[(i + 1) % polygon.length];
-    if (b) road.skin.tri(id, "puddle", centre, a, b);
+  // Runoff breaks against a small rough shoulder rather than tracing
+  // a regular coin. Work strictly inside each original waterline wedge:
+  // neither the pavement mesh nor a point over its rim may be changed.
+  const inset = (p: Point, q: number): Point => [
+    centre[0] + q * (p[0] - centre[0]),
+    level,
+    centre[2] + q * (p[2] - centre[2]),
+  ];
+  const lip = polygon.map((p, i) => inset(p, 0.91 + 0.06 * treat.random(59 + i)));
+  const bankPhase = treat.random(73) < 0.5 ? 0 : 1;
+  for (const [i, a] of lip.entries()) {
+    const b = lip[(i + 1) % lip.length];
+    if (!b) continue;
+    if (i % 2 === bankPhase) {
+      const t = 0.27 + 0.46 * treat.random(79 + i);
+      const edge: Point = [a[0] + t * (b[0] - a[0]), level, a[2] + t * (b[2] - a[2])];
+      const breakPoint = inset(edge, 0.71 + 0.23 * treat.random(89 + i));
+      road.skin.tri(id, "puddle", centre, a, breakPoint);
+      road.skin.tri(id, "puddle", centre, breakPoint, b);
+    } else {
+      road.skin.tri(id, "puddle", centre, a, b);
+    }
   }
 }
