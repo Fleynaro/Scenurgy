@@ -33,3 +33,8 @@ The [AT-AT survey](at-at-remake/README.md) reconstructs a neutral bind pose from
 The [HAVw A6 converter](juggernaut/README.md) prepares the user-supplied noncommercial transport shell for the Star Wars pack without importing maps.
 
 [Standalone Ara 3D Gen](ara/README.md) is an optional externally cached reference viewer. Neither its checkout nor its dependencies are Scenurgy workspaces.
+
+## Ara geometry authorship
+
+[The offline Ara body converter](ara-geometry/README.md) reproduces the pinned
+CC0 source geometry and rig bindings. It does not install a runtime provider.

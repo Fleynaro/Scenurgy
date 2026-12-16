@@ -133,3 +133,9 @@ The rig has 61 deforming joints. The lumbar and cervical pivots split long trunk
 **Human · Procedural · Rowan** · 37,692 triangles.
 
 [HD settings and reproduction](../README.md#historical-native-models-review)
+
+## Ara source preparation
+
+[Pinned Ara source geometry](generated/provenance.json) is staged separately
+from a Models or gameplay migration. See the [offline converter](../../../tools/ara-geometry/README.md)
+for reproduction and [source licence](generated/LICENSE.txt) for credits.
