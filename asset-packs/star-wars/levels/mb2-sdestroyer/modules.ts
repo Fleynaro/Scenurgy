@@ -70,6 +70,8 @@ const stock = {
   "soffit-mount": { color: [0.267, 0.284, 0.325], roughness: 0.95, metallic: 0,
     stock: "metal", stockStrength: 0.24, weathering: 0.12 },
   "ledge-cap": { color: [0.31, 0.35, 0.40], roughness: 0.61, metallic: 0.49, stock: "metal", stockStrength: 0.27 },
+  // Self-lit ceramic diffuser only. Gallery stage light budgeting is unchanged.
+  "hangar-strip": { color: [0.82, 0.86, 0.9], roughness: 0.95, metallic: 0, emission: 0.56 },
   "panel-glass": { color: [0.025, 0.065, 0.075], roughness: 0.32, metallic: 0.15 },
   "panel-pixel": { color: [0.24, 0.76, 0.60], roughness: 0.48, metallic: 0, emission: 0.77 },
   "gate-leaf": {

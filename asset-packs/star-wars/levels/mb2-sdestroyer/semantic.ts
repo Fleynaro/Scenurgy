@@ -28,6 +28,7 @@ const kinds = {
   "gate-leaf": "coated-steel",
   "panel-glass": "display-cover",
   "panel-pixel": "diffuser",
+  "hangar-strip": "diffuser",
   "cargo-olive": "coated-steel",
   "cargo-charcoal": "coated-steel",
   conduit: "alloy",
@@ -76,6 +77,8 @@ const roles = [
   "hangar-shoulder-lip",
   "hangar-shoulder-bevel",
   "hangar-shoulder-mount",
+  "hangar-strip-splay",
+  "hangar-strip-lens",
   "dock-fascia",
   "dock-splay",
   "light-standard",
@@ -152,6 +155,8 @@ function roleOf(id: string): Role {
           : "ramp-stock";
     case "hangar-shoulder":
       return p.includes("bevel") ? "hangar-shoulder-bevel" : p.includes("mount") ? "hangar-shoulder-mount" : "hangar-shoulder-lip";
+    case "hangar-strip":
+      return p.includes("lens") ? "hangar-strip-lens" : "hangar-strip-splay";
     case "dock-reveal":
       return p.includes("splay") ? "dock-splay" : "dock-fascia";
     case "service-grate":

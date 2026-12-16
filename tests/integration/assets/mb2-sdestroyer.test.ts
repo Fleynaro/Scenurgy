@@ -10,6 +10,7 @@ import { serviceCornerModule, serviceCornerPoint } from "../../../asset-packs/st
 import { boundServiceGrate, serviceGratePoint, serviceGratePreview } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/service-grate";
 import { dockRevealJoins, dockRevealModule, dockRevealPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dock-reveal";
 import { hangarShoulderJoins, hangarShoulderModule, hangarShoulderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-shoulder";
+import { hangarStripModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-strip";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -2139,7 +2140,7 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
-    const l=surveyedLayout(), q=l.hangarShoulders![0]!;
+    const l={...surveyedLayout(),hangarStrips:[]}, q=l.hangarShoulders![0]!;
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
@@ -2287,6 +2288,144 @@ describe("private SDestroyer modular structural survey", () => {
       .toEqual({lowU:[.85,.95]});
     expect(hangarShoulderJoins(alt,{axis:0,at:1.2,sign:1},[-4.55,-1,.85,.95,.85,.95],.12)).toBeUndefined();
     expect(()=>hangarShoulderModule(w,{...alt,span:1})).toThrow(/Invalid open hangar shoulder/);
+  });
+
+  it("fits only the eight measured two-sided light troughs to their actual ribs at every LOD", async () => {
+    const l=surveyedLayout();
+    const bare={...l,hangarStrips:[]};
+    const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
+    const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
+    const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
+    // Source witnesses independent from the installed centre/width recipe.
+    const expected=[
+      [1240,4392,-3596,-3572,-3548,-3524],
+      [1176,4392,-3084,-3060,-3036,-3012],
+      [1176,4392,-2572,-2548,-2524,-2500],
+      [1176,4392,-2060,-2036,-2012,-1988],
+      [1176,4392,-1548,-1524,-1500,-1476],
+      [2176,4352,124,148,172,196],
+      [2176,4352,636,660,684,708],
+      [2176,4352,1148,1172,1196,1220],
+    ] as const;
+    expect(l.hangarStrips).toHaveLength(8);
+    const all=[0,1,2].map(n=>buildStructure(l,n as 0|1|2,[0,1.65,0]));
+    let crossLod:Float32Array|undefined;
+    for(const [lod,built] of all.entries()){
+      const prior=buildStructure(bare,lod as 0|1|2,[0,1.65,0]);
+      const alongRib=(z:number,left:number,right:number,sign:number)=>l.walls.filter(w=>
+        w.plane.axis===2 && w.plane.sign===sign && close(w.plane.at,sz(z))
+          && close(w.p[0],sx(left)) && close(w.p[1],sx(right))
+          && close(w.p[2],sy(1432)) && close(w.p[4],sy(1432)));
+      const lensDraws=built.meshes.filter(m=>m.material==="star-wars:mb2-structure-hangar-strip");
+      expect(lensDraws).toHaveLength(1);
+      expect(built.meshes).toHaveLength(prior.meshes.length+1);
+      const lens=lensDraws[0]!;
+      expect(lens.surfaces).toHaveLength(8);
+      expect(lens.indices.length).toBe(48);
+      expect(lens.emission).toBeGreaterThan(0);
+      expect(lens).toMatchObject({metallic:0,roughness:.95});
+      expect(lens.surfaceMap).toBeUndefined();
+      expect(lens.unlit).toBeUndefined();
+      expect(lens.colors).toBeUndefined();
+      expect(lens.opacity).toBeUndefined();
+      expect(built.ports).toEqual(prior.ports);
+      expect(built.mechanisms).toEqual(prior.mechanisms);
+      expect(built.lights).toEqual(prior.lights);
+      expect(built.tri-prior.tri).toBe(48);
+      expect(built.contact.slice(0,prior.contact.length)).toEqual(prior.contact);
+      expect(built.contact.length-prior.contact.length).toBe(48*9);
+      expect(built.tri).toBeLessThan(lod===2?15000:35000);
+      const existing=built.meshes.filter(m=>m!==lens);
+      const identity=(m:(typeof existing)[number])=>[m.part,m.material,m.surfaces?.[0]?.part];
+      expect(existing.map(identity)).toEqual(prior.meshes.map(identity));
+      for(const [index,saved] of prior.meshes.entries()){
+        const current=existing[index]!;
+        expect(current.positions.slice(0,saved.positions.length)).toEqual(saved.positions);
+        expect(current.normals?.slice(0,saved.normals?.length)).toEqual(saved.normals);
+        expect(current.indices.slice(0,saved.indices.length)).toEqual(saved.indices);
+        expect(current.surfaces?.slice(0,saved.surfaces?.length)).toEqual(saved.surfaces);
+        if(saved.material!=="star-wars:mb2-structure-bulkhead")expect(current.positions.length).toBe(saved.positions.length);
+      }
+      if(!crossLod)crossLod=built.contact;
+      else expect(built.contact).toEqual(crossLod);
+      const sum=[0,0,0];
+      const authoredContact:number[]=[];
+      for(const [i,[start,end,a,b,c,d]] of expected.entries()){
+        const o=l.hangarStrips![i]!;
+        const r0=alongRib(a,start,end,-1),r1=alongRib(d,start,end,1);
+        expect(r0).toHaveLength(1);
+        expect(r1).toHaveLength(1);
+        const L=(x:number,z:number,y:number)=>[sx(x),sy(y),sz(z)] as const;
+        const upperWest0=L(start,a,1432),upperWest1=L(end,a,1432);
+        const upperEast0=L(start,d,1432),upperEast1=L(end,d,1432);
+        const lowerWest0=L(start,b,1408),lowerWest1=L(end,b,1408);
+        const lowerEast0=L(start,c,1408),lowerEast1=L(end,c,1408);
+        const traced=[
+          [".splay.left",[upperWest0,upperWest1,lowerWest1,lowerWest0],[0,-Math.SQRT1_2,-Math.SQRT1_2]],
+          [".splay.right",[lowerEast0,lowerEast1,upperEast1,upperEast0],[0,-Math.SQRT1_2,Math.SQRT1_2]],
+          [".lens",[lowerWest0,lowerWest1,lowerEast1,lowerEast0],[0,-1,0]],
+        ] as const;
+        for(const [f,[suffix,[v0,v1,v2,v3],normal]] of traced.entries()){
+          const part=o.id+suffix;
+          const m=f===2?lens:built.meshes.find(m=>m.material==="star-wars:mb2-structure-bulkhead")!;
+          const own=m.surfaces?.filter(r=>r.part===part)??[];
+          expect(own).toHaveLength(1);
+          const r=own[0]!;
+          expect(r.indexCount).toBe(6);
+          const coords=[v0,v1,v2,v0,v2,v3].flat().map(Math.fround);
+          const actual:number[]=[];
+          for(let index=r.firstIndex;index<r.firstIndex+6;index++){
+            const offset=m.indices[index]!*3;
+            actual.push(...m.positions.slice(offset,offset+3));
+            expect(m.normals?.slice(offset,offset+3).every((n,i)=>close(n,normal[i]!))).toBe(true);
+          }
+          // Order expresses the signed faces, not just an unsigned extent.
+          expect(actual).toEqual(coords);
+          authoredContact.push(...actual);
+          for(let index=0;index<18;index+=9){
+            const u=actual.slice(index+3,index+6).map((v,i)=>v-actual[index+i]!);
+            const v=actual.slice(index+6,index+9).map((v,i)=>v-actual[index+i]!);
+            sum[f]=sum[f]!+Math.hypot(u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!)/2;
+          }
+        }
+        // Each upper edge must actually land on both uploaded forward rib
+        // faces, not just on matching descriptive wall bounds.
+        for(const [wall,edge] of [[r0[0]!,[upperWest0,upperWest1]],[r1[0]!,[upperEast0,upperEast1]]] as const){
+          const m=built.meshes.find(m=>m.surfaces?.some(r=>r.part===wall.id))!;
+          const r=m.surfaces!.find(r=>r.part===wall.id)!;
+          const points=Array.from(m.indices.slice(r.firstIndex,r.firstIndex+r.indexCount),index=>m.positions.slice(3*index,3*index+3));
+          for(const pin of edge)expect(points.some(p=>p.every((v,i)=>v===Math.fround(pin[i]!)))).toBe(true);
+        }
+      }
+      expect(sum[2]).toBeCloseTo(84.54,3);
+      expect(sum[0]!+sum[1]!).toBeCloseTo(239.11524,3);
+      expect(Float32Array.from(authoredContact)).toEqual(built.contact.slice(prior.contact.length));
+      // Both incompatible aft positions retain the previous geometry; no
+      // inferred stock and no glow beyond the eight admitted source strips.
+      expect(lens.positions.every((v,i)=>i%3!==2||v<sz(2100))).toBe(true);
+    }
+    const representative=all[2]!;
+    const {construction}=await structuralContract(l,representative.meshes,representative.contact,representative.ports,2);
+    expect(construction.parts.filter(p=>p.type.endsWith(".hangar-strip-lens"))).toHaveLength(8);
+    expect(construction.parts.filter(p=>p.type.endsWith(".hangar-strip-splay"))).toHaveLength(16);
+  });
+
+  it("builds a different rotated light-trough section with no end caps", () => {
+    const o={id:"structure.hangar-strip.alternate",at:[1,3,7] as const,yaw:Math.PI/2,
+      length:4,opening:.75,lens:.45,drop:.22,surround:"frame",face:"hangar-strip"} as const;
+    const w=new Structure();
+    hangarStripModule(w,o);
+    expect(w.contact).toHaveLength(54);
+    const draws=w.draws();
+    expect(draws).toHaveLength(2);
+    const lens=draws.find(m=>m.material.endsWith("-hangar-strip"))!;
+    expect(lens.positions.slice(0,3)).toEqual(Float32Array.from([.775,2.78,7]));
+    expect(Math.min(...Array.from(lens.positions).filter((_,i)=>i%3===2))).toBe(3);
+    const entries=w.contact;
+    for(let i=0;i<entries.length;i+=9)
+      expect(entries[i+2]===entries[i+5]&&entries[i+2]===entries[i+8]).toBe(false);
+    expect(()=>hangarStripModule(new Structure(),{...o,lens:o.opening})).toThrow(/Invalid hangar strip section/);
+    expect(()=>hangarStripModule(new Structure(),{...o,drop:0})).toThrow(/Invalid hangar strip section/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

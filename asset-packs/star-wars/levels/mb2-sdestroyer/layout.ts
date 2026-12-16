@@ -5,6 +5,7 @@ import { consoleModule, measuredEastConsoles, type Console } from "./east-consol
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
 import { hangarShoulderJoins, hangarShoulderModule, measuredHangarShoulder, type HangarShoulder } from "./hangar-shoulder";
+import { hangarStripModule, measuredHangarStrips, type HangarStrip } from "./hangar-strip";
 import { dockRevealJoins, dockRevealModule, measuredEastDockReveal, type DockReveal } from "./dock-reveal";
 import { boundServiceGrate, measuredServiceGrate, preserveGrateContact, serviceGratePreview, serviceGrateRim, type ServiceGrate } from "./service-grate";
 import { measuredServiceCorners, serviceCornerModule, type ServiceCorner } from "./service-corner";
@@ -95,6 +96,7 @@ export type Layout = Readonly<{
   serviceGrates?: readonly ServiceGrate[];
   dockReveals?: readonly DockReveal[];
   hangarShoulders?: readonly HangarShoulder[];
+  hangarStrips?: readonly HangarStrip[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -383,6 +385,7 @@ export function surveyedLayout(): Layout {
     serviceGrates: [measuredServiceGrate(metresPerUnit,surveyOrigin)],
     dockReveals: [eastDock],
     hangarShoulders: [westHangarShoulder],
+    hangarStrips: measuredHangarStrips(metresPerUnit, surveyOrigin),
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -494,6 +497,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.serviceCorners ?? []) serviceCornerModule(w, p);
   for (const p of layout.dockReveals ?? []) dockRevealModule(w, p);
   for (const p of layout.hangarShoulders ?? []) hangarShoulderModule(w, p);
+  for (const p of layout.hangarStrips ?? []) hangarStripModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

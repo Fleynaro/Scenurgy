@@ -147,6 +147,22 @@ not a claim that all vertical circulation or every wall is reconstructed.
   returns of the 32.56 square metre shallow lower perimeter leave the
   inner sky opening exposed. No lower floor, imported map or UV,
   baked light, new route or World transparency change is implied.
+- [West hangar shoulder](hangar-shoulder.ts): original 43.40 by 42.80 m envelope.
+  The asymmetric plates, sloped returns and mounts use the
+  shared procedural matte batches. The ten rib ends abut
+  the eastern mount without closing the opposite end.
+- [Recessed hangar strips](hangar-strip.ts): eight measured west and
+  central troughs, each 0.90 m wide across the existing lower rib edges,
+  with a 0.30 m recess to the 0.30 m self-lit lens. Independent length,
+  aperture, lens width, descent and orientation define geometry only;
+  there is no generated end cap, copied optical texture, baked light or
+  additional dynamic light. The two differently profiled aft positions
+  are not included. W54a passed 50/50 structural tests: all eight lenses
+  and their bevels cover 323.655 square metres, with 48 extra triangles
+  and a single added draw. W55 shows the five west strips in the same
+  1440-by-900 Near/HD camera as W53; the three central strips are outside
+  the frame. The two preview lights and pixels below the rims match W53.
+  This confirms self-emission and seating, not lighting the whole hangar.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
