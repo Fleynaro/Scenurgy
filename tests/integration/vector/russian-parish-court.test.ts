@@ -6,6 +6,8 @@ import { prepareMap } from "../../../asset-packs/generation/core/prepare";
 import { massingOptions } from "../../../asset-packs/generation/urban/infill";
 import { distance, offset, relative } from "../../../asset-packs/generation/urban/metric";
 import { parishCourt } from "../../../asset-packs/generation/urban/parish/court";
+import { parishPlanting } from "../../../asset-packs/generation/urban/parish/planting";
+import { extent } from "../../../asset-packs/generation/urban/parish/joins";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
 
 const key=(p:XZ)=>p.x+":"+p.z;
@@ -61,6 +63,37 @@ const walk=(m:ProjectedMesh,p:string)=>m.material==="routes:walk"||
   (m.material==="routes:kerb"&&p.endsWith(".street-lip"));
 const nativePublic=(i:Instance)=>i.providerId==="routes:network"&&
   (i.classId==="road"||i.classId==="junction");
+
+/** Project the real leaf triangles into the same approximate elevated sightline
+ * as the editor. Count the union in physical square metres to reject tall
+ * but nearly empty twig envelopes without snapshotting renderer pixels. */
+function foliageCover(i:Instance):number {
+  type Point=readonly [number,number];
+  const direction={x:.26,z:-.65}, screenRight={x:.93,z:.37};
+  const step=.05, cells=new Set<string>();
+  for(const mesh of i.meshes) {
+    const vertex=(index:number):Point=>{
+      const at=Number(mesh.indices[index])*3;
+      const p=offset({x:0,z:0},i.yaw,Number(mesh.positions[at]),Number(mesh.positions[at+2]));
+      return [screenRight.x*p.x+screenRight.z*p.z,
+        direction.x*p.x+direction.z*p.z+.68*Number(mesh.positions[at+1])];
+    };
+    const side=(a:Point,b:Point,x:number,y:number)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+    for(const surface of mesh.surfaces??[]) {
+      if(!/-leaf-\d+$/u.test(surface.part))continue;
+      for(let k=surface.firstIndex;k<surface.firstIndex+surface.indexCount;k+=3) {
+        const a=vertex(k),b=vertex(k+1),c=vertex(k+2);
+        const xmin=Math.ceil(Math.min(a[0],b[0],c[0])/step),xmax=Math.floor(Math.max(a[0],b[0],c[0])/step);
+        const ymin=Math.ceil(Math.min(a[1],b[1],c[1])/step),ymax=Math.floor(Math.max(a[1],b[1],c[1])/step);
+        for(let x=xmin;x<=xmax;x++)for(let y=ymin;y<=ymax;y++) {
+          const signs=[side(a,b,x*step,y*step),side(b,c,x*step,y*step),side(c,a,x*step,y*step)];
+          if(signs.every(v=>v>=-eps)||signs.every(v=>v<=eps))cells.add(x+":"+y);
+        }
+      }
+    }
+  }
+  return cells.size*step*step;
+}
 
 it.each([1,2] as const)("joins the real parish and working public footway at native LOD %s",async(lod)=>{
   const vector=russiaWorldExamples.find(e=>e.name==="Mixed city · American and Russian districts")?.map;
@@ -198,33 +231,81 @@ it.each([1,2] as const)("joins the real parish and working public footway at nat
   expect(boxes[0]!.maxX).toBeLessThan(-1.56);
   expect(boxes[1]!.minX).toBeGreaterThan(1.56);
   expect(boxes.every(p=>p.minZ>toe.hi+2&&p.maxZ<toe.hi+(measurements[1]?.offset??0)-2)).toBe(true);
-  const plants=instances.filter(i=>i.id.startsWith(church.id+":parish:plant:"));
-  if(lod===1)expect(plants.length).toBeGreaterThanOrEqual(2);
-  else expect(plants).toHaveLength(0);
-  let plantTriangles=0;
+  const oldPlants=instances.filter(i=>i.id.startsWith(church.id+":parish:plant:"));
+  const plants=instances.filter(i=>i.id.startsWith(church.id+":parish:drift:"));
+  expect(instances.filter(i=>i.id.startsWith(church.id+":parish:bed:"))).toEqual([]);
+  expect(plants.some(i=>i.meshes.some(m=>m.material==="garden-soil"))).toBe(false);
+  const body=extent(church);
+  if(!body)throw Error("Native church measures no envelope");
+  expect(oldPlants).toHaveLength(0);
+  const shrubs=plants.filter(i=>i.classId==="shrub"), sedge=plants.filter(i=>i.classId==="grass");
+  const cover=shrubs.map(foliageCover);
+  if(lod===1) {
+    expect(shrubs).toHaveLength(3);
+    expect(shrubs.filter(i=>i.id.includes(":flank"))).toHaveLength(2);
+    expect(sedge.length).toBeGreaterThanOrEqual(1);
+    expect(sedge.length).toBeLessThanOrEqual(3);
+    expect(Math.max(...shrubs.map(i=>Number(i.params?.height)))-
+      Math.min(...shrubs.map(i=>Number(i.params?.height)))).toBeGreaterThan(.19);
+    expect(Math.min(...cover)).toBeGreaterThan(.16);
+    expect(cover.reduce((sum,v)=>sum+v,0)).toBeGreaterThan(.92);
+    const flank=shrubs.filter(i=>i.id.includes(":flank"));
+    expect(distance(flank[0]!.at,flank[1]!.at)).toBeGreaterThan(1.9);
+    expect(distance(flank[0]!.at,flank[1]!.at)).toBeLessThan(2.65);
+  } else expect(plants).toHaveLength(0);
+  const facadeParts=church.meshes.flatMap(m=>(m.surfaces??[]).map(s=>s.part));
+  expect(facadeParts.filter(part=>/^nave\.(?:south|north|east).*door/u.test(part))).toEqual([]);
+  let plantTriangles=0, leafTriangles=0;
+  const growth=[];
   for (const plant of plants) {
-    expect(plant.classId).toBe("shrub");
-    let bottom=Infinity,top=-Infinity;
+    let minX=Infinity,maxX=0,minZ=Infinity,maxZ=-Infinity,bottom=Infinity,top=-Infinity;
     for(const m of plant.meshes) {
       plantTriangles+=m.indices.length/3;
+      leafTriangles+=(m.surfaces??[]).filter(p=>/-leaf-\d+$|^blade-\d+$/u.test(p.part)).reduce((sum,p)=>sum+p.indexCount/3,0);
       for(let i=0;i<m.positions.length;i+=3) {
         const local=relative(church.at,church.yaw,
           offset(plant.at,plant.yaw,Number(m.positions[i]),Number(m.positions[i+2])));
-        expect(Math.abs(local.x)).toBeGreaterThan(1.58);
-        expect(Math.abs(local.x)).toBeLessThan(trial.lot.width/2-.30);
-        expect(local.z).toBeGreaterThan(toe.hi+.01);
-        expect(local.z).toBeLessThan(Math.min(...boxes.map(b=>b.minZ)));
+        minX=Math.min(minX,Math.abs(local.x)); maxX=Math.max(maxX,Math.abs(local.x));
+        minZ=Math.min(minZ,local.z);maxZ=Math.max(maxZ,local.z);
         const y=plant.at.y+Number(m.positions[i+1]);
         bottom=Math.min(bottom,y);top=Math.max(top,y);
       }
     }
-    expect(bottom).toBeLessThanOrEqual(plant.at.y+0.002);
-    expect(top).toBeGreaterThan(plant.at.y+0.20);
-    expect(top).toBeLessThan(plant.at.y+1.37);
+    expect(maxX).toBeLessThan(trial.lot.width/2-.25);
+    expect(minZ).toBeGreaterThan(-trial.lot.depth/2+.39);
+    expect(maxZ).toBeLessThan(Math.min(...boxes.map(b=>b.minZ))-.034);
+    if(plant.id.includes(":flank")) {
+      expect(minX).toBeGreaterThan(body.x+.7);
+      expect(maxZ).toBeLessThan(toe.hi-.31);
+    } else {
+      expect(minX).toBeGreaterThan(3.15);
+      expect(minZ).toBeGreaterThan(toe.hi+.42);
+    }
+    expect(bottom).toBeLessThanOrEqual(plant.at.y+0.008);
+    expect(top).toBeGreaterThan(plant.at.y+0.12);
+    expect(top).toBeLessThan(plant.at.y+1.55);
+    growth.push({child:plant.id.slice(church.id.length+8),width:n(maxX-minX),height:n(top-bottom)});
   }
-  expect(plantTriangles).toBeLessThan(15_000);
-  console.log("GARDEN "+JSON.stringify({lod,plants:plants.length,plantTriangles,gate:n(boxes[1]!.minX-boxes[0]!.maxX),
-    seats:instances.filter(i=>i.id===church.id+":parish:seat").length}));
+  expect(plantTriangles).toBeLessThan(14_000);
+  if(lod===1) {
+    expect(leafTriangles).toBeGreaterThan(1_100);
+    const garden={church,lot:trial.lot,bodyHalf:body.x+.42,rear:body.low-.42,toe:toe.hi,
+      fence:Math.min(...boxes.map(b=>b.minZ)),seatSide:(-1 as const),hasSeat:true};
+    const nope=async()=>{throw Error("An unsuitable side envelope must not ask for nursery stock");};
+    expect(await parishPlanting(trial.layout,trial.surface,{region:"russia",plantCover:0},garden,nope)).toBeUndefined();
+    expect(await parishPlanting(trial.layout,{...trial.surface,bearing:()=>({min:4.8,max:5.2})},
+      {region:"russia",urbanDetail:1},garden,nope)).toBeUndefined();
+    const dormant:number[]=[];
+    await parishPlanting(trial.layout,trial.surface,{region:"russia",urbanDetail:1,winter:1},garden,
+      async(_tag,classId,_x,_z,_w,_d,_y,params)=>{
+        if(classId==="shrub")dormant.push(Number(params.density));
+        return undefined;
+      });
+    expect(dormant.length).toBeGreaterThan(0);
+    expect(dormant.every(v=>v===0)).toBe(true);
+  }
+  console.log("GARDEN "+JSON.stringify({lod,plants:plants.length,cover:cover.map(n),plantTriangles,leafTriangles,growth,
+    gate:n(boxes[1]!.minX-boxes[0]!.maxX),seats:instances.filter(i=>i.id===church.id+":parish:seat").length}));
 
   // These negatives share the real church and plot. Removing the native
   // public receiver or shrinking the deed must not fabricate fence/path.

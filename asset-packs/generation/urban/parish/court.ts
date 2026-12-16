@@ -5,6 +5,7 @@ import { gardenWall } from "../garden-wall";
 import { corners, distance, offset, relative } from "../metric";
 import type { RoadPiece } from "../types";
 import { extent, joins, slab } from "./joins";
+import { parishPlanting } from "./planting";
 
 /** The certified church and its ordinary signed lot, never a nominal class offer. */
 export type ParishLease = Readonly<{ church: Instance; lot: Parcel }>;
@@ -134,7 +135,10 @@ export async function parishCourt(input: PageInput, surface: Surface, plan: read
     const a=restX-restWidth/2,b=restX+restWidth/2;
     flare.push(square("parish-seat-landing",a,b,restZ-1.45,restZ+1.45)); result.push(tenant);
   }
-  if (input.lod<2 && (use.plantCover??1)>0 && (use.snow??0)<0.72 && (use.winter??0)<0.9) {
+  const garden=await parishPlanting(input,surface,use,{church,lot,bodyHalf:bedHalf,rear:bedRear,
+    toe,fence:fenceZ,seatSide:restSide,hasSeat:!!tenant},placement);
+  if (garden) result.push(...garden);
+  else if (input.lod<2 && (use.plantCover??1)>0 && (use.snow??0)<0.72 && (use.winter??0)<0.9) {
     // A few irregular low drifts in natural ground, not a hard rectangular
     // lawn. Neither footprint may intersect gate, foundation or seat bay.
     for (const side of [-1,1]) {

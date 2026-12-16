@@ -15,6 +15,20 @@ stone bearing replace the large anonymous slab, leaving natural soil exposed.
 The two low iron wings and piers flank a continuously open entry inside the lot.
 An optional resting bay or low shrubs must fit beside the route.
 
+[Layered planting](planting.ts) looks beyond the measured drip apron for a wide,
+dry flank, without offering a lateral door or path. Two compact broadleaf crowns meet on the wider flank; a single lower
+frontage crown and a few seeded three-dimensional sedges keep the banks
+asymmetric. All of them grow on the existing signed terrain: there is no extra
+soil mesh, ground tint, decal or turf boundary. The bench
+and existing rail keep their original anchors. Lateral clearance, source region,
+shallow slope, true supporting terrain and signed ownership must all pass; no
+new land reservation or crop-dependent routing is created. Compact forecourts
+use the earlier reserved low shrubs, explicit zero plant cover vetoes the new
+layer, seasonal controls withdraw leaves and blooms, and native Far omits the
+pocket while keeping the existing access. The planted path edges and real rest
+destination discussed in [the Vasyunino assessment](https://www.mos.ru/upload/documents/files/6319/GIKEVasunino20230407sECP0407sECP.pdf#page=22)
+are an analogy for the visual composition, not imported measurements.
+
 No sideways service gate or private fence policy is inferred. With a dropped,
 absent, graded, remote-owner or obstructed sidewalk, a cramped parcel or
 unfit stock, keep the previous ordinary open pad. Planting and ornament may be
