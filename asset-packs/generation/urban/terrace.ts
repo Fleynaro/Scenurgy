@@ -32,6 +32,7 @@ export function level(b: Bench, x: number, z: number) {
  * @param depth - Garden plus house, excluding through walk.
  * @param apron - Kerb strip depth. @param length - Native house depth.
  * @param step - Finished footway offset.
+ * @param panel - Optional real stair-to-spur seam and beginning of the public lane.
  * @returns A dry, close-fit retaining plinth or no admissible terrace.
  * Sample the interior, not just a point under the door. Refuse abrupt
  * relief, cut-ins or a driveway too steep for its measured clear length. */
@@ -44,10 +45,12 @@ export function surveyBench(
   apron: number,
   length: number,
   step: number,
+  panel?: { landing: number; lane: number },
 ): Bench | undefined {
-  const edge = depth / 2,
-    street = edge + apron,
-    landing = length / 2 - 0.5 + 2.65;
+  const rear = depth / 2,
+    edge = panel?.lane ?? rear,
+    street = rear + apron,
+    landing = panel?.landing ?? (length / 2 - 0.5 + 2.65);
   if (edge - landing < 2.5) return;
   const read = (x: number, z: number) => surface.groundAt(offset(at, yaw, x, z));
   const left = read(-width / 2, street) + step,
@@ -57,7 +60,7 @@ export function surveyBench(
   // Clip all underlying field triangles. A ridge between four apparently
   // safe corner samples must never pierce the finished slab.
   const support = surface.bearing?.(
-    corners(offset(at, yaw, 0, (landing - edge) / 2), yaw, width, edge + landing),
+    corners(offset(at, yaw, 0, (landing - rear) / 2), yaw, width, rear + landing),
   );
   if (!support) return;
   const { max: high, min: low } = support;
@@ -65,7 +68,7 @@ export function surveyBench(
   if (
     !Number.isFinite(deck + left + right + low) ||
     high - low > 1.42 ||
-    Math.max(Math.abs(left - deck), Math.abs(right - deck)) > (edge - landing) * 0.16
+    Math.max(Math.abs(left - deck), Math.abs(right - deck)) > (edge - landing) * (panel ? 0.085 : 0.16)
   )
     return;
   const bench = { deck, landing, edge, street, width, left, right, toe: low - 0.16 };

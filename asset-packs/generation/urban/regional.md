@@ -247,3 +247,35 @@ A single non-colliding foliage mesh per walk adds low shrubs and loose grass
 fans on soil, with reduced fans at Mid and no additional Far geometry. It
 stays inside the walk owner's crop envelope. Snow cover, winter and authored
 exclusions suppress planting; the plan and the grade of the walk do not move.
+
+### Walk-up and lift blocks on a surveyed grade
+
+A hand-drawn city with urban relief may contain a denser modern Russian
+residential overlay. The overlay can ask for apartments without flattening
+the underlying town. This is **not** a change to the terrain mask: a flat
+or automatically generated town does not acquire hills from this option.
+
+On eligible streets the ordinary district draw may nominate a four/five
+storey stair block or an eight/nine storey lift block. [Survey the full
+bearing course](panel-terrace.ts) again using the selected supplier's actual
+entrance axes and tread depth, not the detached-house footing. Only accept
+one or two level stair landings, enough ground for a path, at most 1.42 m of
+bearing relief and at most 8.5% rise along either approach edge. A blind
+retaining course reaches below the low side. The public footway keeps its
+own cross-street level. If the survey fails, keep the already admissible
+detached lot. No roads are carved into cliffs and there is no implied
+vehicle crossing or second stepped courtyard on these plots.
+
+[Native fixtures](../../../tests/integration/vector/russian-panel-grade.test.ts)
+exercise the single and double stairs, including a real sidewalk owned by a
+neighbouring page. They measure support and walking triangles, not only a
+plan slope or a projected pivot. Flat, American and over-steep controls
+guard the boundary of this incremental rule.
+
+A wide retained base does not imply an equally wide sidewalk. Intersect
+each outside edge of the public courses separately with the serving street.
+Where a matching straight, uncontrolled junction arm continues the same
+walk, at most its outside metre can be used. Otherwise stop at the street
+socket. An approach that no longer fits both stairs is not a candidate.
+The test samples walking support on **both** sides of the complete physical
+lip, since the corner outside the last stair can still overrun a turning lane.

@@ -81,7 +81,8 @@ function forecourt(r: ResolveRequest) {
   if (
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
-        !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear")) &&
+        !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear" ||
+          k === "walkLeft" || k === "walkRight")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     )) ||
@@ -238,11 +239,16 @@ function forecourt(r: ResolveRequest) {
     );
   }
   if (court) {
-    const { span, rear } = r.params ?? {};
+    const { span, rear, walkLeft, walkRight } = r.params ?? {};
+    if ((walkLeft !== undefined || walkRight !== undefined) &&
+        (typeof walkLeft !== "number" || typeof walkRight !== "number" || span === undefined))
+      return rejection(r, "conflict", "A graded street must supply both ends and a fitted seat");
     if ((span !== undefined || rear !== undefined) &&
         (typeof span !== "number" || typeof rear !== "number"))
       return rejection(r, "conflict", "Panel support needs both width and rear offset");
-    const trim = typeof span === "number" && typeof rear === "number" ? { span, rear } : undefined;
+    const trim = typeof span === "number" && typeof rear === "number"
+      ? { span, rear, ...(typeof walkLeft === "number" && typeof walkRight === "number" &&
+          { walkLeft, walkRight }) } : undefined;
     const tiles = typeof axes === "number" && typeof setback === "number"
       ? panelTiles(width, depth, pull, setback, axes, trim) : undefined;
     if (!tiles || typeof axes !== "number" || typeof setback !== "number")

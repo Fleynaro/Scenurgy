@@ -17,6 +17,7 @@ import type { Bounds, Context, PageInput, Surface, XZ } from "../contracts";
 import { boundsOf, dice } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { surveyBench, type Bench } from "./terrace";
+import { panelTerrace } from "./panel-terrace";
 import { houseDepth } from "./homestead";
 import { pavementRise } from "./forecourt";
 import { cells, type District } from "./district";
@@ -83,6 +84,8 @@ export interface Parcel {
   readonly pavingWidth: number;
   /** Surveyed physical courses only on opted-in residential grades. */
   readonly bench?: Bench;
+  /** A level bar and its sloping, signed court; never reuse a detached bench. */
+  readonly terraceCourt?: readonly Slot[];
   /** Infill opening onto an existing drawn street, never onto an upper deck. */
   readonly ribbon?: true;
   /** A skipped ribbon vacancy with two certified public sidewalk mouths. */
@@ -557,7 +560,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               ? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth) : undefined;
             const panelPairFront = builtUp && kerbReach && !relief && width >= 30.5 && depth >= 28
               ? driveFront ?? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth, 17.5) : undefined;
-            (green ? greens : lots).push({
+            const parcel: Parcel = {
               ...(driveFront && { driveFront }),
               ...(panelPairFront && { panelPairFront: true as const }),
               ...(green && { green: true as const }),
@@ -588,7 +591,13 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface): Parce
               village,
               court,
               exposed: axial && Math.abs(j + 0.5) < 1,
-            });
+            };
+            const street = bench && !green && context.region === "russia" &&
+              servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth, 17.5);
+            const terrace = street
+              ? panelTerrace(parcel, input, surface, pavementRise, street, plan.pieces, plan.heritage)
+              : undefined;
+            (green ? greens : lots).push(terrace ?? parcel);
             break;
           }
         }

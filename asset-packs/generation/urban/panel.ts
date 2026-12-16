@@ -9,7 +9,7 @@ import { clearWalk, type Slot } from "./pockets";
 // pedestrian mews) and a 90 cm inside margin for handcart access.
 // This is never advertised as a motor road, nor does it invite traffic
 // to drive through a park or a courtyard wall.
-const shoulder = 0.9;
+export const shoulder = 0.9;
 const half = 1.2;
 const kerb = 0.12;
 
@@ -82,12 +82,12 @@ type Course = {
 /** @param width - Width of pad. @param depth - Full length including apron.
  * @param apron - Public portion. @param garden - Setback to outermost toe.
  * @param axes - Distance to each entrance, zero for a single centred door.
- * @param trim - Optional fitted width and rear release of the building seat.
+ * @param trim - Fitted seat, rear release and measured ends of street-facing paving.
  * @returns Interior-disjoint slabs in native pad metres. The 12 cm kerb
  * itself is cut at each real stair, never placed over a continuous decal. */
 export function panelTiles(
   width: number, depth: number, apron: number, garden: number, axes: number,
-  trim?: { span: number; rear: number },
+  trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number },
 ) {
   const plan = bays(width, axes);
   const { span, rear } = trim ?? { span: width, rear: 0 };
@@ -96,6 +96,10 @@ export function panelTiles(
       rear < 0 || rear > (depth - apron) / 2 - 2) return;
   if (!plan || !Number.isFinite(apron + garden) || apron < 2.5 || apron > 7 ||
       garden < 1.5 || garden > (depth - apron) / 2 - 1) return;
+  const leftEdge = trim?.walkLeft ?? width / 2, rightEdge = trim?.walkRight ?? width / 2;
+  // Both independent approach strips retain their complete clear width.
+  if (!Number.isFinite(leftEdge + rightEdge) || Math.min(leftEdge, rightEdge) < axes + half + 0.2 ||
+      Math.max(leftEdge, rightEdge) > width / 2) return;
   const row: Course[] = [];
   const front = depth / 2 - apron;
   const toe = front - garden, lane = front - shoulder, walk = front + clearWalk;
@@ -111,7 +115,7 @@ export function panelTiles(
       add("kerb", left, right, lane - kerb, lane);
     }
   }
-  add("asphalt", -width / 2, width / 2, lane, walk);
-  add("walk", -width / 2, width / 2, walk, depth / 2);
+  add("asphalt", -leftEdge, rightEdge, lane, walk);
+  add("walk", -leftEdge, rightEdge, walk, depth / 2);
   return row;
 }

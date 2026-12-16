@@ -179,6 +179,7 @@ function divide(lot: Parcel, input: PageInput): Slot[] {
   if (lot.estateGarden) return estateGardenStock(lot, input.map.seed, pavementRise);
   if (lot.ribbonPocket) return ribbonPocketStock(lot, input.map.seed, pavementRise);
   if (lot.green) return spinney(lot, input.map.seed, pavementRise);
+  if (lot.terraceCourt) return [...lot.terraceCourt];
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   const options = zoning(lot, pick);
   const local = localProgramme(lot, input.map.seed);
