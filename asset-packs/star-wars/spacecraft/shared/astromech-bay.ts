@@ -7,7 +7,7 @@ import { astromechAnchor, astromechBay, type AstromechControls } from "./astrome
 /** @param aircraft - Checked airframe projection with an empty service well.
  * @param p - Optional resident controls, independent of the airframe.
  * @param lip - World-scaled lip in ship-local space. @param k - Uniform model scale.
- * @param lod - Current representation. @returns One independent resident
+ * @param lod - Current representation. @param edition - Legacy installed stock or the exact standalone recipe/tier. @returns One independent resident
  * or the untouched empty well. The provider owns all droid features, paints,
  * contact points and simplification; no surrogate hemisphere or baked pixels.
  * The mount is reusable in a World by placing the original provider separately. */
@@ -17,22 +17,24 @@ export function withAstromech(
   lip: Vec3,
   k: number,
   lod: number,
+  edition: "installed" | "standalone" = "installed",
 ): GalleryModel {
   if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Invalid astromech LOD");
   if (!p.astromech) return aircraft;
   const recipe = astromechRecipes.find(([name]) => name.split("-")[0] === p.droidSeries);
   if (!recipe) throw RangeError("Unknown astromech recipe");
+  const standalone = edition === "standalone";
   const floor = astromechAnchor(lip, k),
     resident: GalleryMesh[] = [];
   const { mount, construction } = placeDroid(
     resident,
-    // The entire resident is about 7% of the host length. Even at close
-    // airframe views, the mid droid retains pickable lenses and the crown.
-    lod === 0 ? 1 : 2,
+    // Existing carriers keep their adaptor tiers. The source Eta card can
+    // opt into the detailed standalone builder, selected once at native LOD.
+    standalone ? lod : lod === 0 ? 1 : 2,
     "astromech",
     { id: "resident", at: [0, 0, 0], yaw: 0 },
     {
-      ...(p.droidSeries === "R2" ? {} : recipe[2]),
+      ...(!standalone && p.droidSeries === "R2" ? {} : recipe[2]),
       ...(p.customEnamel ? { accent: p.droidAccent } : {}),
       headTurn: p.domeTurn,
       thirdFoot: false,
