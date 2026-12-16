@@ -154,8 +154,8 @@ export function fit(p: Proxy, ctx: WearableFitContext, finish: string): readonly
       own.forEach((i,j) => { points[i] = read(fits,j); });
     }
   }
-  if (p.id === "long-sleeve")
-    clearUpper(ctx,points,p.quads,p.occlusion);
+  if (p.id === "crew-tee" || p.id === "long-sleeve")
+    clearUpper(ctx,points,p.quads,p.occlusion,p.id!=="long-sleeve");
   if (p.id === "male-casual01-shirt" || p.id === "long-sleeve") clearCuffs(ctx,points,p.quads);
   if (p.id === "toigo-halter-midi") {
     drapeSkirt(ctx,joints,points,pose);

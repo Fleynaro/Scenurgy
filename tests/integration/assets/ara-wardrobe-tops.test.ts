@@ -9,6 +9,7 @@ import wardrobe, { outfits } from "@scenurgy/wardrobe-pack/wearables";
 import { crossings, deform, faces, nearestIndex, posed, type Point } from "../../../tools/ara-wardrobe/geometry-check";
 
 const cuts = [
+  ["crew-tee", 764, 1272],
   ["long-sleeve", 1204, 1990],
 ] as const;
 const matrix: {

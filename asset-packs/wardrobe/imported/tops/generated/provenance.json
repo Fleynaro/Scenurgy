@@ -5,6 +5,17 @@
   "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
   "entries": [
     {
+      "id": "crew-tee",
+      "source": "proxies/outfit_male_casualsuit04.pack",
+      "sha256": "e58f1a51bce30b66f147f180374d57e061798ac8950c12dba76da4204bb6877c",
+      "moduleSha256": "fcba6b96b9726735fae5d1fd3e5e364125019be33ceb66da46b67a47133639d3",
+      "quads": 764,
+      "omittedBottom": 856,
+      "mask": 1272,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
       "id": "long-sleeve",
       "source": "proxies/outfit_male_casualsuit02.pack",
       "sha256": "b18b4dd21c7c1123722fe579237d1b4cca403e6db7d647ab813034f19d058348",

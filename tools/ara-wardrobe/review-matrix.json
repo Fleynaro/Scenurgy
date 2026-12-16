@@ -140,6 +140,18 @@
         "wardrobe.ara-shoes01"
       ],
       "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-long-sleeve.jpg"
+    },
+    {
+      "id": "ara-crew-tee",
+      "title": "Crew-neck T-shirt",
+      "source": "outfit_male_casualsuit04.pack",
+      "quads": 764,
+      "ids": [
+        "wardrobe.ara-crew-tee",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-crew-tee.jpg"
     }
   ]
 }

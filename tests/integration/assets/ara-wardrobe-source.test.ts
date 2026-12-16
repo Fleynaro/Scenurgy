@@ -11,7 +11,7 @@ const shirt="wardrobe.ara-male-casual01-shirt", jeans="wardrobe.ara-male-casual0
 const sourcePins=[shirt,jeans,boots].map(provider=>({provider,values:{texture:"256"}}));
 const expected=[8012,8660,3320];
 const release = [shirt,jeans,boots,"wardrobe.ara-toigo-halter-midi","wardrobe.ara-fedora01","wardrobe.ara-aviators","wardrobe.ara-sunglasses","wardrobe.ara-sunglasses-sleek",
-  "wardrobe.ara-long-sleeve",
+  "wardrobe.ara-crew-tee","wardrobe.ara-long-sleeve",
   "wardrobe.ara-casual02-shorts",
 ];
 const six = [

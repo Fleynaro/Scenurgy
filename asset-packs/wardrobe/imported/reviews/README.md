@@ -11,5 +11,6 @@
 - [Cat-eye](ara-sunglasses-sleek/README.md) · original Ara `sunglasses_sleek` optical registration.
 
 - [Long-sleeve pullover](ara-long-sleeve/README.md) — `outfit_male_casualsuit02.pack`
+- [Crew-neck T-shirt](ara-crew-tee/README.md) — `outfit_male_casualsuit04.pack`
 
 All proxy sheets use the same six builds and fixed scale. [Exact frame data](../../../../tools/ara-wardrobe/review-matrix.json).

@@ -29,7 +29,7 @@ const cross=(a:Point,b:Point):Point=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[
  * Pull only locally penetrating cloth away from indexed skin and lower layers.
  * All LODs share the same worst-contact support, never three differently
  * fitted garments. This runs at equip, not on every sampled animation frame. */
-export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Array,mask:Uint16Array) {
+export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Array,mask:Uint16Array, short=false) {
   const body=araBinding(ctx.body), height=ctx.body.target.stature/1.74;
   const cell=.023*height, air=.006*height, limit=.030*height, edge=.013*height;
   // Exact distance to each finite segment via squared edge coordinates.
@@ -144,7 +144,7 @@ export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Arr
     if(!at)throw Error("Missing upper garment landmark: "+id);
     return at;
   }
-  function band(origin:Point,tip:Point,regions:string[],lower:number,upper:number,span:number){
+  function band(origin:Point,tip:Point,regions:string[],lower:number,upper:number,span:number,arm=false){
     const axis=minus(tip,origin),length=dot(axis,axis);
     if(!(length>.001))throw Error("Invalid garment axis");
     const selected=new Map<number,Point>(),probes:{p:Point;ids:readonly number[]}[]=[];
@@ -172,9 +172,16 @@ export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Arr
       const shell=regions.map(part=>({positions:chartPoints,indices:body.triangles(part,level)}));
       const values=shaftSections(shell,origin,tip,samples);
       for(const [j,h] of values.entries()){
-        if(!h||h.depth< -.006*height||h.depth>.030*height)continue;
+        if(!h||h.depth>.030*height)continue;
+        // At an open short sleeve the medial lip sweeps towards the exposed
+        // upper arm when the wearer swings the elbow. Reserve a little more
+        // ease only there, in the current local arm frame (never by body ID).
+        const outward=unit(minus(h.original,h.center));
+        const towardBody=arm&&short?Math.max(0,-Math.sign(origin[0])*outward[0]):0;
+        const ease=(.006+.0055*towardBody)*height;
+        if(h.depth< -ease)continue;
         for(const i of read(probes,j).ids)
-          demand.set(i,Math.max(demand.get(i)??0,h.depth+.006*height));
+          demand.set(i,Math.max(demand.get(i)??0,h.depth+ease));
       }
     }
     for(const [i,d] of demand){
@@ -187,6 +194,6 @@ export function clearUpper(ctx:WearableFitContext,points:Point[],quads:Uint16Arr
   band(neck,add(neck,unit(minus(head,neck)),.36*height),["neck","chest"],-.12,.36,.125);
   for(const side of ["left","right"]){
     band(anchor(side+"UpperArm"),anchor(side+"Forearm"),
-      [side+"UpperArm",side+"Forearm"],.16,1.05,.105);
+      [side+"UpperArm",side+"Forearm"],.16,1.05,.105,true);
   }
 }
