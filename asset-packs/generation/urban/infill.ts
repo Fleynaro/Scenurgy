@@ -54,6 +54,7 @@ import { civicFrontage, isLandmark } from "./civic";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
+import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
 import { pavementRise } from "./forecourt";
 import { corners, offset, relative } from "./metric";
 import type { streets } from "./network";
@@ -552,6 +553,12 @@ export async function infill(
     let panel: { instance: Instance; request: ResolveRequest } | undefined;
     let panelPaving: Instance | undefined;
     let dwelling: Asset | undefined;
+    // A rear strip can be in the crop when the dwelling, gate and front
+    // piers are out of it. Resolve those dependencies but publish only
+    // their normal native demands, never enlarge the visible house.
+    const perimeter = privateBoundaryPlan(lot, slots, lots, plan.paved, input, surface);
+    let privateHome: Instance | undefined, privateGate: Instance | undefined;
+    const privateFront: Instance[] = [];
     for (const slot of slots) {
       const { at, id, width, depth, options } = slot;
       if (!inBounds(input.bounds, at)) {
@@ -569,7 +576,8 @@ export async function infill(
           : expand(pointBounds(at), Math.hypot(width, depth) / 2 + 0.001));
       // A path mouth alone may touch the next page. Resolve the house
       // to certify its threshold but do not publish its invisible meshes.
-      if (input.crop && outsideCrop &&
+      const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
+      if (input.crop && outsideCrop && !boundarySupport &&
         !(lot.gateRise && id === lot.id && gateVisible(lot, input.crop))) continue;
       input.signal?.throwIfAborted();
       const context = input.contextAt(at);
@@ -673,10 +681,13 @@ export async function infill(
         }
         if (id === lot.id) dwelling = result.asset;
         if (lot.gateRise && id === lot.id) {
-          const gate = await gatePath(instance, lot, input);
-          if (gate && "result" in gate) instances.push({ ...gate.result, meshes: pool(gate.result.meshes) });
-          else if (gate) issues.push({ ...gate.issue, source: lot.source });
+          const gate = await gatePath(instance, lot, input, !!perimeter);
+          if (gate && "result" in gate) {
+            if (gate.visible) instances.push({ ...gate.result, meshes: pool(gate.result.meshes) });
+            if (perimeter) { privateHome = instance; privateGate = gate.result; }
+          } else if (gate?.visible) issues.push({ ...gate.issue, source: lot.source });
         }
+        if (boundarySupport && kind === "fence") privateFront.push(instance);
         if (input.lod !== 2 && context.region === "russia") {
           if (id === lot.id && (providerId === "russia.khrushchyovka" || providerId === "russia.brezhnevka"))
             panel = { instance, request };
@@ -697,6 +708,10 @@ export async function infill(
         }
         break;
       }
+    }
+    if (perimeter && privateHome && privateGate) {
+      const closure = await privateBoundary(perimeter, lot, privateHome, privateGate, privateFront, input);
+      instances.push(...closure.map(i => ({ ...i, meshes: pool(i.meshes) })));
     }
     if (planting.length === 2) instances.push(...planting);
     if (panel && panelPaving) {

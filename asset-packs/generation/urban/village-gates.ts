@@ -49,8 +49,12 @@ export function gateVisible(lot: Parcel, crop: Bounds, start = 1, width = 1.9) {
 /** Use the admitted native front wall. Both stock families put the front
  * door on centre and the porch extends outwards from that threshold. Keep
  * this short spur on the house's owner page; no detached slabs after a
- * failed supplier, and no new pavement along the neighbour's garden. */
-export async function gatePath(home: Instance, lot: Parcel, input: PageInput) {
+ * failed supplier, and no new pavement along the neighbour's garden.
+ * @param home - Built threshold. @param lot - Original signed street frame.
+ * @param input - Immutable owner request. @param certify - Resolve the same
+ * physical path for its rear-fence dependency without sending cropped paving.
+ * @returns The built spur and whether its own narrow crop admits it. */
+export async function gatePath(home: Instance, lot: Parcel, input: PageInput, certify = false) {
   if (!lot.gateRise || !home.context || !eligible(home.context) || Math.abs(home.at.y - 5) > 0.001 ||
     home.yaw !== lot.yaw || (home.classId !== "house" && home.classId !== "tavern")) return;
   const p = home.params;
@@ -65,7 +69,8 @@ export async function gatePath(home: Instance, lot: Parcel, input: PageInput) {
   if (start < 1 || start > end - 4.5) return;
   const id = lot.id + ":gate-path";
   const width = home.classId === "tavern" ? 1.86 : 1.18 + 0.38 * dice(input.map.seed, id);
-  if (input.crop && !gateVisible(lot, input.crop, start, width)) return;
+  const visible = !input.crop || gateVisible(lot, input.crop, start, width);
+  if (!visible && !certify) return;
   const req: ResolveRequest = {
     id, classId: "public-paving", providerId: "base.public-paving",
     context: home.context, lod: input.lod, seed: input.map.seed,
@@ -73,13 +78,13 @@ export async function gatePath(home: Instance, lot: Parcel, input: PageInput) {
     ...(input.signal && { signal: input.signal }),
   };
   const response = await input.resolve(req);
-  if (response.issue) return response;
+  if (response.issue) return { ...response, visible };
   const { meshes, providerId, params } = response.asset;
   const result: Instance = {
     id, source: lot.source, context: home.context, at: { ...lot.at, y: 5 }, yaw: lot.yaw,
     classId: req.classId, providerId, params, meshes,
   };
-  return { result };
+  return { result, visible };
 }
 
 /** One low ribbon on the actual soil. A small flared mouth at the public

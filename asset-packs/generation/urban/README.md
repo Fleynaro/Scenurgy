@@ -682,3 +682,31 @@ street typology](https://asi.ru/library/dom-rf-standart/198974/);
 these are game profiles, not certified infrastructure standards.
 More junction families, raised planted medians and graded walk pairing
 require their own templates and continuity checks and are not implied here.
+
+### Compact private garden boundaries
+
+[Private boundaries](private-boundary.ts) can close the side and rear
+edges of an automatic compact modern Russian house that already has its
+two front fence sections and a measured [kerb-to-door path](village-gates.ts).
+The existing opening remains fully usable; the feature never changes public
+sidewalks, driveways, houses or terrain. Existing solid sheet or timber fronts
+provide the two outer pier sockets. Lighter wood palings or open metal bars
+return along the two sides and the rear using the native [fence
+supplier](../../streetscape/fence/README.md). Every join has one upright
+owner, including corners and native five-bay course breaks. Mid uses
+[solid square rail and paling sections](private-fence-stock.ts) derived from
+the exact extents of their native parts; it neither hides bars nor flattens
+the opening into an opaque sheet. Near keeps the bevelled top rails,
+original posts and shoes, using square sections only on the thin lower
+rails and pickets. The existing front panels and Far remain native stock.
+
+The first eligibility scope is flat, dry, same-page compact plots. Planting
+shoulders, mixed reservations, steep ground, another plot or public course,
+and missing front/gate stock reject the whole return. Native skirts remain
+part of the existing street or paving, not a new foundation. The boundary is
+part of generated geometry; no new moving gate control or gameplay collider
+is installed here. As with other visual fixtures, built polygon support, not
+a map label, is the authority. The slope-hosted detached gardens and actual
+welded mesh are outside this increment. See the [native yard
+test](../../../tests/integration/vector/russian-private-boundary.test.ts)
+for clearance, ownership, crop and LOD evidence.
