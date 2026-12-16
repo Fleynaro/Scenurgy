@@ -1,6 +1,6 @@
 import { wearableConflict } from "@scenurgy/asset-sdk";
 import type { GalleryValues, WearableProvider } from "@scenurgy/asset-sdk";
-import { acceptsKey, checkedValues, readSettings } from "./catalog";
+import { acceptsKey, checkedValues, priorPackKey, readSettings } from "./catalog";
 import type { Card, Catalog } from "./catalog";
 
 /** Catalog names and field schemas can cross threads. Never transfer a provider's code. */
@@ -45,12 +45,43 @@ export function piece(card: Garment): Piece {
   };
 }
 
+export const originalAraWearableTag = "ara-original";
+
+/** @param body - A real body card. @param garment - A registered wearable card.
+ * @returns Source eligibility only; composeOutfit still performs the physical fit checks.
+ * Original Ara mesh bindings and legacy wardrobe are intentionally distinct. */
+export function canWear(body: Card, garment: Garment): boolean {
+  if (!body.acceptsEquipment) return false;
+  if (body.equipmentWearableTag)
+    return !garment.deprecated && garment.tags.includes(body.equipmentWearableTag);
+  return !garment.tags.includes(originalAraWearableTag);
+}
+
+/** @param catalog - Installed cards. @param garment - The wearable being previewed.
+ * @returns A source-compatible mannequin; prefer the same generation when available. */
+export function fittingBody(catalog: Catalog, garment: Garment): Card | undefined {
+  const candidates = catalog.items.filter((card) => canWear(card, garment));
+  return candidates.find((c) => !!c.deprecated === !!garment.deprecated) ?? candidates[0];
+}
+
+/** @param catalog - Installed garments. @param body - Active real body.
+ * @returns Pinned editable pieces from its declared starter recipe, not substitute models. */
+export function starterOutfit(catalog: Catalog, body: Card): Piece[] {
+  if (!body.acceptsEquipment) return [];
+  return (body.equipmentDefaults ?? []).map((id) => {
+    const card = catalog.items.find((c) => isGarment(c) && c.wearable.id === id);
+    if (!card || !isGarment(card) || !canWear(body, card))
+      throw Error("Starter item unavailable for " + body.name + ": " + id);
+    return piece(card);
+  });
+}
+
 /** @param catalog - Complete cloneable metadata.
  * @param entry - Trusted initial card or worker thumbnail target.
  * @param preset - Resolved index on the linked card, not on its fallback body.
  * @returns The same real body and settings for a card's cover, spin and first live view. */
 export function initialLook(catalog: Catalog, entry: Card, preset = 0): Look {
-  const body = entry.wearable ? catalog.items.find((c) => c.acceptsEquipment) : entry;
+  const body = isGarment(entry) ? fittingBody(catalog, entry) : entry;
   if (!body) throw Error("Install a compatible character builder first.");
   const linkedValues = entry.presets[preset]?.values ?? entry.presets[0]?.values;
   return {
@@ -65,7 +96,9 @@ export function initialLook(catalog: Catalog, entry: Card, preset = 0): Look {
         ).outfit.map((p) =>
           p.provider === entry.wearable.id && linkedValues ? { ...p, values: linkedValues } : p,
         )
-      : [],
+      : body.equipDefaultsOnOpen
+        ? starterOutfit(catalog, body)
+        : [],
   };
 }
 
@@ -162,10 +195,23 @@ export function saveLook(look: Look) {
  * @param data - Parsed settings. @returns A complete history entry, never a partial import.
  * Accept a different body only within the equipment workbench. Never silently drop missing clothes. */
 export function readLook(catalog: Catalog, item: Card, data: unknown): Look {
+  // An old file may name the now-replaced canonical builder. Only an explicit import
+  // into its archived editor may reclaim that name; URLs and favorites stay canonical.
+  const previous = priorPackKey(item);
+  if (
+    previous &&
+    data &&
+    typeof data === "object" &&
+    !Array.isArray(data) &&
+    "builder" in data &&
+    data.builder === previous
+  )
+    data = { ...data, builder: item.key };
   if (!item.acceptsEquipment || !data || typeof data !== "object" || !("builder" in data)) {
     return { key: item.key, values: readSettings(item, data), outfit: [] };
   }
-  const body = catalog.items.find((c) => c.acceptsEquipment && acceptsKey(c, data.builder));
+  const requested = data.builder;
+  const body = catalog.items.find((c) => c.acceptsEquipment && acceptsKey(c, requested));
   if (!body) throw Error("Character builder is not installed.");
   if (!("version" in data) || data.version !== 2)
     return { key: body.key, values: readSettings(body, data), outfit: [] };
@@ -193,6 +239,7 @@ export function readLook(catalog: Catalog, item: Card, data: unknown): Look {
       throw Error("Invalid wearable settings.");
     const card = pieces.find((c) => c.wearable.id === p.provider);
     if (!card) throw Error("A wearable in this outfit is not installed.");
+    if (!canWear(body, card)) throw Error(card.name + " is not available for " + body.name + ".");
     if (
       p.providerVersion !== card.wearable.providerVersion ||
       p.parameterSchema !== card.wearable.parameterSchema

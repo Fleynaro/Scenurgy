@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { composeOutfit } from "@scenurgy/asset-runtime";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
 import patrol from "@scenurgy/star-wars-pack/wearables";
 
 it("transfers asymmetric instep weights to both boots, keeping the sole and toe box rigid", async () => {

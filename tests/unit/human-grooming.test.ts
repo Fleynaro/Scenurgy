@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
-import { headHeight, parameters } from "@scenurgy/characters-pack/parameters";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
+import { headHeight, parameters } from "@scenurgy/characters-deprecated-pack/parameters";
 import type { GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 
 /**

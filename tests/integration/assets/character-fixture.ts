@@ -14,7 +14,7 @@ import {
   type charactersManifest1_2Motion,
   type charactersManifest1_2Species,
   type charactersManifest1_3,
-} from "@scenurgy/characters-pack";
+} from "@scenurgy/characters-deprecated-pack";
 import { linkWorkerAssetRegistry } from "../../../apps/client/assets/committed/worker-asset-registry";
 
 export const humanBudget = { work: 128, triangles: 50000, bytes: 8 * 1024 * 1024 };

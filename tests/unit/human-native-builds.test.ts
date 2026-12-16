@@ -1,5 +1,5 @@
-import { defaults } from "@scenurgy/characters-pack";
-import { atlas, Sculpt } from "@scenurgy/characters-pack/studio-native";
+import { defaults } from "@scenurgy/characters-deprecated-pack";
+import { atlas, Sculpt } from "@scenurgy/characters-deprecated-pack/studio-native";
 import { expect, it } from "vitest";
 
 type Point = ReturnType<Sculpt["position"]>;

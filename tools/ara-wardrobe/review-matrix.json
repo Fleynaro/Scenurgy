@@ -1,0 +1,133 @@
+{
+  "camera": [
+    1.06,
+    1.1,
+    3.45,
+    0,
+    0.96,
+    0,
+    0.65
+  ],
+  "render": {
+    "pack": "characters",
+    "model": "human",
+    "lod": "near",
+    "quality": "hd",
+    "light": "studio",
+    "clip": "idle",
+    "phase": 0.24
+  },
+  "base": {
+    "hair": "crop",
+    "maturity": 0,
+    "african": 0.25,
+    "asian": 0.25,
+    "caucasian": 0.25
+  },
+  "figures": [
+    {
+      "id": "slim",
+      "height": 1.6,
+      "fat": 0.06,
+      "muscle": 0.08,
+      "femininity": 0
+    },
+    {
+      "id": "reference",
+      "height": 1.74,
+      "fat": 0.46,
+      "muscle": 0.5,
+      "femininity": 0
+    },
+    {
+      "id": "athlete",
+      "height": 1.92,
+      "fat": 0.38,
+      "muscle": 0.99,
+      "femininity": 0
+    },
+    {
+      "id": "petite",
+      "height": 1.48,
+      "fat": 0.06,
+      "muscle": 0.1,
+      "femininity": 1
+    },
+    {
+      "id": "sports",
+      "height": 1.68,
+      "fat": 0.32,
+      "muscle": 0.83,
+      "femininity": 1
+    },
+    {
+      "id": "full",
+      "height": 1.82,
+      "fat": 0.94,
+      "muscle": 0.15,
+      "femininity": 1
+    }
+  ],
+  "sheets": [
+    {
+      "id": "ara-male-casual01-shirt",
+      "title": "Casual collared shirt",
+      "source": "outfit_male_casualsuit01.pack",
+      "quads": 4006,
+      "ids": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-male-casual01-shirt.jpg"
+    },
+    {
+      "id": "ara-male-casual01-jeans",
+      "title": "Casual dark jeans",
+      "source": "outfit_male_casualsuit01.pack",
+      "quads": 4330,
+      "ids": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-male-casual01-jeans.jpg"
+    },
+    {
+      "id": "ara-shoes01",
+      "title": "Lace-up ankle boots",
+      "source": "shoes_shoes01.pack",
+      "quads": 1660,
+      "ids": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-shoes01.jpg"
+    },
+    {
+      "id": "ara-fedora01",
+      "title": "Fedora",
+      "source": "hat_fedora01.pack",
+      "quads": 622,
+      "ids": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-fedora01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-fedora01.jpg"
+    },
+    {
+      "id": "ara-toigo-halter-midi",
+      "title": "Toigo halter midi dress",
+      "source": "outfit_toigo_halter_dress_midi.pack",
+      "quads": 2592,
+      "ids": [
+        "wardrobe.ara-toigo-halter-midi",
+        "wardrobe.ara-shoes01"
+      ],
+      "acceptedImage": "asset-packs/wardrobe/imported/reviews/ara-toigo-halter-midi.jpg"
+    }
+  ]
+}

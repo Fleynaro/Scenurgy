@@ -127,6 +127,9 @@ export default function ModelViewer({
   }));
   const { look } = edit;
   const item = catalog.items.find((card) => card.key === look.key) ?? entry;
+  // A wearable link renders its wearer, not the linked card. Recompute after every
+  // body switch, loaded draft and removal instead of keeping the initial URL's badge.
+  const deprecated = item.deprecated || look.outfit.some((p) => cards.get(p.provider)?.deprecated);
   const [focus, select] = useState("");
   const selected =
     look.outfit.find((p) => p.provider === focus) ?? look.outfit.at(-1);
@@ -510,6 +513,7 @@ export default function ModelViewer({
       className={"model-viewer gallery" + (full ? " expanded" : "")}
       ref={root}
       data-model={entry.key}
+      data-deprecated={deprecated || undefined}
       data-range={range}
       data-character={item.acceptsEquipment ? displayed?.look.key : undefined}
       data-fitting-actor={displayed?.fitting?.actor}
@@ -529,7 +533,10 @@ export default function ModelViewer({
           <Icon name="back" size={17} />
           <span>Models</span>
         </a>
-        <h1>{item.name}</h1>
+        <h1>
+          {item.name}
+          {deprecated && <span className="deprecated-badge">deprecated</span>}
+        </h1>
         <span className="pack-tag">{packName(item.pack)}</span>
         <button
           className="compact-btn"

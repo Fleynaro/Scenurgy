@@ -32,5 +32,5 @@ Only the 13,380 visible vertices enter the body triangle streams. The other
 keeps the source IDs at 26,756 / 12,400 / 4,800 triangles. The importer records
 61 Scenurgy joint bindings, not a new game skeleton.
 
-This checkpoint supplies source only. The existing Models and gameplay
-defaults, cuts, animations and runtime dependencies do not change.
+These tools remain offline. For the installed native character and its
+builder, see the [character pack](../../asset-packs/characters/README.md).

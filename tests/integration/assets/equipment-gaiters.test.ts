@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { composeOutfit } from "@scenurgy/asset-runtime";
-import cards from "@scenurgy/characters-pack/gallery";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
+import cards from "@scenurgy/characters-deprecated-pack/gallery";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
 import type { GalleryMesh, GalleryModel, WearablePoint } from "@scenurgy/asset-sdk";
-import wardrobe, { outfits } from "@scenurgy/wardrobe-pack/wearables";
+import wardrobe, { outfits } from "@scenurgy/wardrobe-deprecated-pack/wearables";
 import armor from "@scenurgy/star-wars-pack/wearables";
 
 const id = "wardrobe.gaiters";

@@ -18,7 +18,7 @@ test("mixes multiple species, edits clothing and retains the animated face on a 
     await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
     return Number(await status.getAttribute("data-triangles"));
   };
-  await page.goto("/models.html?model=characters%2Fspecies");
+  await page.goto("/models.html?model=characters-deprecated%2Fspecies");
   await ready();
   await button("Browse 36 presets").click();
   const presets = page.getByRole("group", { name: "Preset previews" });

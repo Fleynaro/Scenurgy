@@ -5,6 +5,7 @@ import {
   wearableLayers,
   validateLocalPose,
   type EquipmentBody,
+  type GalleryMesh,
   type GalleryModel,
   type OutfitItem,
   type WearableProvider,
@@ -13,6 +14,7 @@ import {
 } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { indexSurfaces, maskBody } from "./surfaces";
+import { occlude } from "./occlusion";
 import { inspectOutfit, isTriple } from "./inspect";
 import { rigidMounts } from "./occupied";
 
@@ -178,8 +180,10 @@ export function composeOutfit(
   const covered = new Set(
     hidden.flatMap((id) => (Object.hasOwn(body.regions, id) ? (body.regions[id] ?? []) : [])),
   );
-  const result = body.model.meshes.flatMap((mesh) => maskBody(mesh, covered));
+  const exposed=occlude(body,ordered);
+  const result = exposed.flatMap((mesh) => maskBody(mesh, covered));
   const fit = rigidMounts(body, prepared, meshes);
+  const worn = new Map<string, { order: number; draws: readonly GalleryMesh[] }[]>();
   for (const { provider, id, values, offsets, order } of prepared) {
     signal?.throwIfAborted();
     const rigid = fit(provider, id);
@@ -189,6 +193,9 @@ export function composeOutfit(
       values,
       joint,
       meshes,
+      worn(slot) {
+        return (worn.get(slot) ?? []).flatMap(layer => layer.order < order ? layer.draws : []);
+      },
       shellScale(draw) {
         const factors = scale(draw, layers);
         if (factors?.some((k) => k < 1 - provider.fit.compression))
@@ -213,6 +220,12 @@ export function composeOutfit(
       return (masks.get(mesh.fitRegion) ?? -1) <= order;
     });
     rigid?.verify(visible);
+    for (const slot of provider.slots) {
+      if (!body.slots.includes(slot)) continue;
+      const layers = worn.get(slot) ?? [];
+      layers.push({ order, draws: visible });
+      worn.set(slot, layers);
+    }
     for (const mesh of visible) {
       // Slots remain local to one item. Part keys qualify exact pick owners
       // and draw groups alike, even when independently authored names match.

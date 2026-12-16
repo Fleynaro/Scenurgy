@@ -40,6 +40,43 @@ export function acceptsKey(item: Card, key: unknown): boolean {
   return typeof key === "string" && (key === item.key || !!item.previousKeys?.includes(key));
 }
 
+const archivedSuffix = "-deprecated";
+
+/** @param pack - Trusted directory slug. @param marker - Optional opt-in inside an active pack.
+ * @returns Only cloneable metadata. Archiving an entire pack covers body and wearable cards alike. */
+export function lifecycle(pack: string, marker?: boolean) {
+  if (!optionalFlag(marker)) throw Error("Invalid gallery lifecycle flag");
+  return marker || pack.endsWith(archivedSuffix) ? { deprecated: true } : {};
+}
+
+/** @param item - Card from a renamed directory.
+ * @returns The historical key before a whole pack moved, not an override for a live builder. */
+export function priorPackKey(item: Pick<Card, "pack" | "id">): string | undefined {
+  if (!item.pack.endsWith(archivedSuffix)) return;
+  const source = item.pack.slice(0, -archivedSuffix.length);
+  return source ? source + "/" + item.id : undefined;
+}
+
+/** @param items - All cards, after resolving explicit aliases.
+ * @returns Alias old bookmarks only when no current builder or explicit alias claims the key.
+ * Never register duplicate providers or redirect a canonical URL to an obsolete model. */
+export function archiveAliases(items: readonly Card[]): Card[] {
+  const reserved = new Set(items.flatMap((c) => [c.key, ...(c.previousKeys ?? [])]));
+  return items.map((item) => {
+    const key = priorPackKey(item);
+    return key && !reserved.has(key)
+      ? { ...item, previousKeys: [...(item.previousKeys ?? []), key] }
+      : item;
+  });
+}
+
+/** @param items - Installed cards, in pack order.
+ * @returns Preferred performer for the shortcut, retaining an old rig if it is the only one. */
+export function animationCard(items: readonly Card[]): Card | undefined {
+  const current = items.filter((item) => item.rigged && !item.deprecated);
+  return current.find((item) => item.featured) ?? current[0] ?? items.find((item) => item.rigged);
+}
+
 type Loader = () => Promise<{ default: readonly GalleryBuilder[] }>;
 
 /** @param slug - Stable pack directory key. @returns The display name used on filters and cards. */
@@ -153,6 +190,15 @@ export async function discover(
           typeof builder.build !== "function"
         )
           throw Error("Incomplete or duplicate builder");
+        if (
+          (builder.equipDefaultsOnOpen !== undefined &&
+            (builder.equipDefaultsOnOpen !== true ||
+              !builder.equipmentBody ||
+              !builder.equipmentDefaults?.length)) ||
+          (builder.equipmentWearableTag !== undefined &&
+            (!builder.equipmentBody || !/^[a-z0-9-]+$/u.test(builder.equipmentWearableTag)))
+        )
+          throw Error("Invalid equipment starter or source restriction.");
         const names = new Set<string>();
         for (const field of builder.fields) {
           if (names.has(field.key) || !field.key || field.key === "__proto__")
@@ -203,6 +249,7 @@ export async function discover(
           presets,
           tags,
           heavy: !!heavy,
+          ...lifecycle(pack, builder.deprecated),
           ...(typeof builder.buildGeometry === "function" ? { geometryQuality: true } : {}),
           ...(typeof builder.buildInspection === "function"
             ? {
@@ -215,6 +262,12 @@ export async function discover(
                 acceptsEquipment: true as const,
                 equipmentOmitFields: builder.equipmentOmitFields ?? [],
                 equipmentDefaults: builder.equipmentDefaults ?? [],
+                ...(builder.equipmentWearableTag
+                  ? { equipmentWearableTag: builder.equipmentWearableTag }
+                  : {}),
+                ...(builder.equipDefaultsOnOpen === true
+                  ? { equipDefaultsOnOpen: true as const }
+                  : {}),
               }
             : {}),
           ...(builder.rigged === true ? { rigged: true } : {}),
@@ -251,7 +304,7 @@ export async function discover(
     if (!Array.isArray(keys)) return item;
     return { ...item, previousKeys: keys.filter((old: string) => owners.get(old) === item.key) };
   });
-  return { builders, catalog: { items: cards, warnings } };
+  return { builders, catalog: { items: archiveAliases(cards), warnings } };
 }
 
 export interface Summary {
@@ -384,13 +437,14 @@ export function curated(items: readonly Card[]): Card[] {
   const order = new Map<string, number>();
   return items
     .map((item) => {
-      const group = item.pack + String(!!item.heavy);
+      const group = item.pack + String(!!item.heavy) + String(!!item.deprecated);
       const rank = order.get(group) ?? 0;
       order.set(group, rank + 1);
       return { item, rank };
     })
     .sort(
       (a, b) =>
+        Number(!!a.item.deprecated) - Number(!!b.item.deprecated) ||
         Number(!!a.item.heavy) - Number(!!b.item.heavy) ||
         a.rank - b.rank ||
         Number(!!b.item.featured) - Number(!!a.item.featured) ||
@@ -407,6 +461,7 @@ export function matches(item: Card, query: string): boolean {
     item.description,
     item.key,
     item.category,
+    item.deprecated ? "deprecated" : "",
     ...item.tags,
     ...item.presets.flatMap((p) => [p.name, p.description]),
     ...item.fields.flatMap((f) => [

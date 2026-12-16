@@ -1,32 +1,21 @@
-# Wardrobe
+# Ara wardrobe · original proxy pieces
 
-[All asset packs](../README.md) · [Public providers and outfits](wearables.ts) · [Geometry checks](../../tests/integration/assets/equipment-packs.test.ts)
+Five materially distinct fit records from the pinned [Ara / MakeHuman CC0 dataset](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/LICENSE). The Quick Build recipe that displays **in casual clothes** selects
+original proxies `male_casualsuit01` with `shoes01`; similar styles from the original catalog are not treated as additional release cuts ([upstream recipe](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/src/app/ui/quick-data.ts#L99-L104)). The fitted cut is shared across builds and both human anatomy controls; alternate garments are styles, not pre-baked sizes. Exact original seams and shape do not imply a copy of the upstream diffuse JPG. Native procedural materials preserve the original UV chart and are adjustable.
 
-Choose **City commuter** on a human for all six pieces or **Off duty** for the tee, trousers and trainers. Both presets expand into independent selections. Remove a jacket without changing the tee; swap the trainers for a boot from another provider. Each builder declares its controls and material defaults at source.
+The male shirt and jeans are two authored UV island groups. Their 84 coinciding boundary vertices retain exact original position references and skin weights. No replacement panels or triangles were made. Toigo’s halter midi dress is the intact original one-piece proxy with below-waist articulated drape. The boots retain original left/right and sock geometry as one paired item. Fedora has no native skin-deletion mask; standalone preview hides hair for this style and rejects crowns it cannot accommodate.
 
-In [Outfit](../../apps/client/gallery/README.md#retained-outfit-body), **Remove** drops the selected provider, not the actor. While any layer remains, an unchanged body reuses its neutral rig and refits the remaining layers. The [installed-provider matrix](../../tests/integration/assets/retained-wardrobe.test.ts) checks the actual indexed skin draws before and after removing each piece.
+The pinned converter is `tools/ara-wardrobe/convert.py`. Only licensed local proxy meshes and their original per-corner UVs, per-axis deformation rulers, original face IDs and body masks are repacked, not the Ara editor or its texture files. Runtime imports a native binding interface of the character package, not Ara's code. Each of a garment vertex's source points is read from the current 19,158-sample morphed body cage. Its residual offsets follow the corresponding current measured scales. Authored geometry is retained in all three character LODs in this initial import; do not report a garment-specific simplification where none has been approved.
 
-- [City](city/README.md): skinned textiles, garment openings and footwear.
-- [Gaiters](gaiters/README.md): open calf sleeves over exposed skin or trousers, with independent bindings and inlaid tape.
-- [Travel](travel/README.md): a fitted daypack and shoulder straps.
-- [Eyewear](eyewear/README.md): glasses with separate frame and lens surfaces.
+Masks are the pinned outfit's protected interior deletion set, partitioned between top and bottom by their original covered body geometry. Shoe masks stay with their own items. Removing items recomposes the saved body; it does not delete vertices permanently. Garment material controls do not change occupation or source shape. Changes in pose use the already fitted SDK 61-joint rig; fit is called by outfit/appearance builds, not per animation frame.
 
-The package imports only the SDK. Its registration surface is `@scenurgy/wardrobe-pack/wearables`. No body implementation or gallery registry is involved. Fit inputs use metres in the body's bind frame, +X towards the wearer's left, +Y up, +Z forward. [Notions](notions.ts) holds the shared cloth finishes and geometry queries. Skin weights stay on the caller's rig. Rigid additions follow declared joints. The runtime namespaces individual surface ranges by item ID; material batches are not picking identities.
+## Fit comparison and source evidence
 
-Run `npx vitest run tests/integration/assets/equipment-packs.test.ts` at the repository root. A five-view bind-pose review of the assembled City commuter human measured 49,572 / 24,175 / 7,384 triangles including the body at near / mid / far. These are reference samples, not ceilings for all morphologies or mobile performance claims. The tests inspect emitted triangle winding and pick ranges, not animated cloth collisions or optical visibility in World.
-
-## Native Models review
-
-Each card uses the registered, fitted body. The daypack is seen from behind, eyewear at eye level and footwear near the floor. These camera poses belong to the capture plan only; they do not pin a pose or replace the independent outfit controls.
-
-![Passage • daypack · Fjord in the shared studio](travel/context-backpack.jpg)
-
-[7 capture recipes](context-review.json) · 7 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 43,356 triangles. The maximum observed scene draw count was 24. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
-
-From the repository root, pass a **new** output directory:
-
-```sh
-node tools/provider-fixtures/asset-review.mjs review-wardrobe asset-packs/wardrobe/context-review.json
-```
-
-Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.
+See [the five same-item comparison READMEs](imported/reviews/README.md).
+Every comparison runs the original item on the six agreed different adult bodies
+at one world scale. The [source test](../../tests/integration/assets/ara-wardrobe-source.test.ts),
+[shoe layering test](../../tests/integration/assets/ara-wardrobe-shaft.test.ts) and
+[contact audit](../../tests/integration/assets/ara-wardrobe-contact.test.ts) are
+separate from visual acceptance. The contact audit measures actual indexed
+triangles in both directions, including posed body and clothing. Its bounded
+open-cuff tolerance is not a claim of full cloth simulation.

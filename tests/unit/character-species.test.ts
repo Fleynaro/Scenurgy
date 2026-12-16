@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { defaults } from "@scenurgy/characters-pack/parameters";
+import { defaults } from "@scenurgy/characters-deprecated-pack/parameters";
 import {
   profiles,
   speciesIds,
@@ -8,7 +8,7 @@ import {
   resolveSpecies,
   traitsOf,
   mixFields,
-} from "@scenurgy/characters-pack/species";
+} from "@scenurgy/characters-deprecated-pack/species";
 
 /** @param input - Arbitrarily ordered public inputs. @returns The resolved
  * anatomy and its physical channel values through the package boundary. */

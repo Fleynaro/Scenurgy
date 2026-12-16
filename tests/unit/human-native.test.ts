@@ -2,16 +2,16 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import { faceChannels, defaults } from "@scenurgy/characters-pack";
-import gallery from "@scenurgy/characters-pack/gallery";
-import { studioStock } from "@scenurgy/characters-pack/studio-authoring";
-import { atlas, Sculpt, drape, inspectNative } from "@scenurgy/characters-pack/studio-native";
+import { faceChannels, defaults } from "@scenurgy/characters-deprecated-pack";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
+import { studioStock } from "@scenurgy/characters-deprecated-pack/studio-authoring";
+import { atlas, Sculpt, drape, inspectNative } from "@scenurgy/characters-deprecated-pack/studio-native";
 import {
   resolveSpecies,
   speciesParameters,
   mixFields,
   speciesIds,
-} from "@scenurgy/characters-pack/species";
+} from "@scenurgy/characters-deprecated-pack/species";
 import { checkedValues, measure } from "../../apps/client/gallery/catalog";
 import { RigPlayer } from "../../apps/client/gallery/rendering/rig";
 import { expect, it } from "vitest";

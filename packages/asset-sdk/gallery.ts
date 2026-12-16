@@ -94,6 +94,10 @@ export interface GalleryBuilder {
   readonly equipmentOmitFields?: readonly string[];
   /** Optional installed selections offered by this body when entering the outfit editor. */
   readonly equipmentDefaults?: readonly string[];
+  /** Wearable gallery tag required by this body, including imported and previewed outfits. */
+  readonly equipmentWearableTag?: string;
+  /** Initial views show the installed starter outfit as editable pieces instead of embedded clothing. */
+  readonly equipDefaultsOnOpen?: true;
   /** Unique within a pack. Use lowercase letters, digits and hyphens. */
   readonly id: string;
   /** Former full pack/builder keys for reading bookmarks, favorites and settings.
@@ -122,6 +126,8 @@ export interface GalleryBuilder {
   readonly heavy?: boolean;
   /** Highlight a representative object on a pack's first row. Does not override heavy loading. */
   readonly featured?: boolean;
+  /** Superseded but still usable. Presentation only: not a disable switch or a change to saved data. */
+  readonly deprecated?: boolean;
   readonly fields: readonly GalleryField[];
   readonly presets: readonly GalleryPreset[];
   /** Optional packaged render for the card, from this builder (never a reference photograph).

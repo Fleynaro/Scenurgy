@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { canonicalHash } from "@scenurgy/contracts";
-import { charactersManifest, charactersManifest1_3 } from "@scenurgy/characters-pack";
+import { charactersManifest, charactersManifest1_3 } from "@scenurgy/characters-deprecated-pack";
 import { characterFixture } from "./character-fixture";
 import { geometryDigest } from "./starship-probes";
 

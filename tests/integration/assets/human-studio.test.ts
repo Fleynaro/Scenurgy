@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
-import { defaults, characterEyes } from "@scenurgy/characters-pack";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
+import { defaults, characterEyes } from "@scenurgy/characters-deprecated-pack";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 import {
   compiledSections,
   projectStudio,
   studioStock,
-} from "@scenurgy/characters-pack/studio-authoring";
+} from "@scenurgy/characters-deprecated-pack/studio-authoring";
 
 /** @param model - Mounted gallery payload. @param part - Logical surface.
  * @returns Referenced triangles only; renderer batches may include adjacent

@@ -1,4 +1,4 @@
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 import { checkedValues } from "../../apps/client/gallery/catalog";
 import { expect, it } from "vitest";
 

@@ -25,6 +25,17 @@ export interface EquipmentAnchor {
 /** A materialised body and its provider-owned fitting vocabulary. No species
  * enum: unrelated wearers can implement exactly the regions they support. */
 export interface EquipmentBody {
+  /** Optional provider-owned, structured-cloneable reference chart. Not part
+   * of a replay recipe or a render packet. A source ID is stable across
+   * LODs. Unrendered points after visibleCount are construction witnesses.
+   * entries are keyed by semantic surface owner, in its drawn corner order. */
+  readonly sourceChart?: {
+    readonly id:string;
+    readonly points:Float32Array|Float64Array;
+    readonly scale:number;
+    readonly visibleCount:number;
+    readonly entries:Readonly<Record<string, readonly number[] | Uint16Array>>;
+  };
   /** Actual fitting target admitted by planWearableComposition. */
   readonly target: CharacterAppearanceTarget;
   /** Installed slot vocabulary for this body, or the canonical SDK catalog. */
@@ -67,6 +78,10 @@ export interface WearableFitContext {
   /** @param region - Region on this body. @returns Exactly its indexed skin,
    * compacted with matching sparse morphs and weight palette. Missing data throws. */
   meshes(region: string): readonly GalleryMesh[];
+  /** @param slot - Canonical channel on this wearer. @returns Borrowed
+   * visible draws from strictly earlier admitted physical layers only.
+   * Use for local underlap adaptation, never mutate or retain them. */
+  worn?(slot: string): readonly GalleryMesh[];
   /** @param mesh - One of this job's compact cuts.
    * @returns Shared seam factors within the provider's allowed compression, or no correction. */
   shellScale?(mesh: GalleryMesh): Float32Array | undefined;
@@ -128,6 +143,12 @@ export interface WearableBuilder
   readonly defaults: GalleryValues;
   /** Optional complete editor examples. */
   readonly presets?: readonly GalleryPreset[];
+  /** @param body - Admitted local binding; read-only.
+   * @param values - Validated controls for this individual article.
+   * @returns Final visible-source IDs occluded at all incident triangles.
+   * Resolve edge protection in the article's authoring chart first. These
+   * IDs augment (and never stand in for) explicit whole-region masks. */
+  occlusion?(body: EquipmentBody, values: GalleryValues): readonly number[] | Uint16Array;
   /** @param context - Admitted inputs and exact wearer surface.
    * @returns Nonempty bound PBR draws in body space with local semantic IDs.
    * Throw on unsupported fit; do not substitute a static mannequin. */
@@ -240,6 +261,7 @@ export function defineWearable(
     ...(description !== undefined ? { description } : {}),
     ...(builder.occupied ? { occupied: builder.occupied } : {}),
     ...(presets ? { presets } : {}),
+    ...(builder.occlusion ? { occlusion: builder.occlusion } : {}),
     build: (context) => builder.build(context),
   };
 }

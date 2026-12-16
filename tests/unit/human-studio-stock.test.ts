@@ -1,6 +1,6 @@
-import { studioStock } from "@scenurgy/characters-pack/studio-authoring";
+import { studioStock } from "@scenurgy/characters-deprecated-pack/studio-authoring";
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 
 /** @param stream - A flattened numeric attribute.
  * @param i - Valid component offset. @returns Its value, not a fallback zero. */

@@ -1,41 +1,75 @@
-import { defineWearable } from "@scenurgy/asset-sdk";
-import type { OutfitPreset, WearableProvider } from "@scenurgy/asset-sdk";
-import { city } from "./city/builder";
-import { Glasses } from "./eyewear/builder";
-import { Gaiters } from "./gaiters/builder";
-import { Backpack } from "./travel/builder";
+import {
+  defineWearable,
+  type GalleryField,
+  type OutfitPreset,
+  type WearableBuilder,
+} from "@scenurgy/asset-sdk";
+import { fit, proxy } from "./imported/fit";
+import maleShirt from "./imported/generated/male-casual01-shirt";
+import maleJeans from "./imported/generated/male-casual01-jeans";
+import boot from "./imported/generated/shoes01";
+import fedora from "./imported/generated/fedora01";
+import dress from "./imported/generated/toigo-halter-midi";
 
-/** Independent build-time discovery; the composed preset is not an atomic suit. */
-const providers: readonly WearableProvider[] = [
-  ...city,
-  new Glasses(),
-  new Backpack(),
-  new Gaiters(),
-].map((builder) => defineWearable(builder, ["humanoid"]));
+type Record = Parameters<typeof proxy>[0];
+type Kind = "shirt" | "denim" | "leather" | "felt" | "dress";
+
+const controls: readonly GalleryField[] = [
+  { key:"dye", label:"Material dye", group:"Material", kind:"range", min:0,max:0xffffff,step:1,display:"color" },
+  { key:"roughness", label:"Roughness", group:"Material", kind:"range", min:35,max:100,step:1,unit:"%" },
+  { key:"wear", label:"Dye wash", group:"Material", kind:"range", min:0,max:100,step:1,unit:"%" },
+  { key:"texture", label:"Procedural texture size", group:"Material", kind:"select", options:[
+    {value:"256",label:"Eco"},{value:"512",label:"Standard"},{value:"1024",label:"HD"},
+  ] },
+];
+
+/** One original mesh per garment or shoe pair. Compatibility follows the
+ * real Ara topology/rig, not an arbitrary male/female size lock. */
+function item(pack: Record, kind: Kind, name: string, dye: number) {
+  const head=kind==="felt", foot=kind==="leather", top=kind==="shirt", full=kind==="dress";
+  const skin=proxy(pack);
+  const id="wardrobe.ara-"+pack.id;
+  const defaults={dye, roughness:foot?64:86, wear:kind==="denim"?56:9, texture:"512"};
+  const source="Original Ara / MakeHuman CC0 geometry ("+pack.source+"), separately fitted to this character.";
+  const builder: WearableBuilder = {
+    id, name, description:source, strategy:"skinned", category:head?"accessory":"clothing",
+    layer:head||foot?"outer":"base",
+    slots:head?["body:headwear"]:foot?["body:feet"]:top?["body:torso","body:arms"]:full?["body:torso","body:waist","body:legs"]:["body:waist","body:legs"],
+    coverage:head?["head"]:foot?["leftFoot","rightFoot"]:top?
+      ["chest","abdomen","leftUpperArm","rightUpperArm","leftForearm","rightForearm"]:
+      full?["chest","abdomen","pelvis","leftThigh","rightThigh","leftShin","rightShin"]:
+      ["pelvis","leftThigh","rightThigh","leftShin","rightShin"],
+    hiddenRegions:head?["hair"]:[],
+    incompatibleRegions:head?["crown"]:[],
+    tags:["ara-original","ara-native",kind, pack.source],
+    anchors:[], clearance:0.003, thickness:0.004,
+    defaults, fields:controls,
+    presets:[
+      {name:"Original cut",description:source,values:defaults},
+      {name:"Graphite",description:"Same source cut and UVs, charcoal procedural finish.",
+        values:{...defaults,dye:0x3c4249,wear:kind==="denim"?34:6}},
+    ],
+    occlusion:()=>skin.occlusion,
+    build(ctx){return fit(skin,ctx,kind);},
+  };
+  const provider=defineWearable(builder,["humanoid"]);
+  return {...provider,fit:{...provider.fit,supportedSpecies:["ara-native"]}};
+}
+
+const providers = [
+  item(maleShirt,"shirt","Ara · casual collared shirt",0x484f83),
+  item(maleJeans,"denim","Ara · casual dark jeans",0x26385d),
+  item(boot,"leather","Ara · lace-up ankle boots",0x956437),
+  item(fedora,"felt","Ara · fedora",0x4b423f),
+  item(dress,"dress","Ara · Toigo halter midi dress",0x850305),
+] as const;
+
 export default providers;
-
-/** The editor can replace any piece; no cross-pack or body implementation references. */
+const source = (name: string) => "wardrobe.ara-" + name;
+const casual = ["male-casual01-shirt", "male-casual01-jeans", "shoes01"].map(source);
+/** Outfit shortcuts can be dismantled into each independently selected slot. */
 export const outfits: readonly OutfitPreset[] = [
-  {
-    name: "City commuter",
-    providers: [
-      "wardrobe.tee",
-      "wardrobe.jacket",
-      "wardrobe.trousers",
-      "wardrobe.runners",
-      "wardrobe.glasses",
-      "wardrobe.backpack",
-    ],
-  },
-  { name: "Off duty", providers: ["wardrobe.tee", "wardrobe.trousers", "wardrobe.runners"] },
-  {
-    name: "Alpine trail",
-    providers: [
-      "wardrobe.tee",
-      "wardrobe.trousers",
-      "wardrobe.runners",
-      "wardrobe.gaiters",
-      "wardrobe.backpack",
-    ],
-  },
+  {name:"Ara · Casual (reference)",providers:casual},
+  {name:"Ara · Casual with fedora",providers:[...casual,source("fedora01")]},
+  {name:"Ara · Toigo halter midi",providers:[source("toigo-halter-midi"),source("shoes01")]},
 ];

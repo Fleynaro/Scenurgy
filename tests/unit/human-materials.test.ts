@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 import { measure } from "../../apps/client/gallery/catalog";
 
 it("keeps grain on skin, fabric on clothing and a validated near-only chart on combed fibres", async () => {
