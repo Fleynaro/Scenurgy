@@ -12,6 +12,7 @@ import { dockRevealJoins, dockRevealModule, dockRevealPoint } from "../../../ass
 import { hangarShoulderJoins, hangarShoulderModule, hangarShoulderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-shoulder";
 import { hangarStripModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-strip";
 import { aftHangarFixtureJoins, aftHangarFixtureModule } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/hangar-aft-fixture";
+import { wallSconceModule, wallSconcePoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/wall-sconce";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -2142,7 +2143,7 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
-    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[]}, q=l.hangarShoulders![0]!;
+    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[]}, q=l.hangarShoulders![0]!;
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
@@ -2293,7 +2294,7 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("fits only the eight measured two-sided light troughs to their actual ribs at every LOD", async () => {
-    const l={...surveyedLayout(),hangarAftFixtures:[]};
+    const l={...surveyedLayout(),hangarAftFixtures:[],wallSconces:[]};
     const bare={...l,hangarStrips:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
@@ -2431,7 +2432,7 @@ describe("private SDestroyer modular structural survey", () => {
   });
 
   it("installs only the signed aft one-sided lights with their original four open bearings", async () => {
-    const l=surveyedLayout(), bare={...l,hangarAftFixtures:[]};
+    const l={...surveyedLayout(),wallSconces:[]}, bare={...l,hangarAftFixtures:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
     type V=readonly[number,number,number];
@@ -2571,6 +2572,83 @@ describe("private SDestroyer modular structural survey", () => {
     expect(()=>aftHangarFixtureModule(new Structure(),{...test,seat:{...test.seat,upperV:.11}})).toThrow(/Invalid one-sided hangar bearing/);
   });
 
+  it("seats six independent original aft bracket lamps without adding contacts, parts for glow cards or local lights", () => {
+    const l=surveyedLayout(),bare={...l,wallSconces:[]};
+    const scale=(n:number,axis:number)=>(n-surveyOrigin[axis]!)*metresPerUnit;
+    expect(l.wallSconces?.map(o=>o.id)).toEqual(["west","east"].flatMap(side=>
+      [1968,2352,2736].map(z=>"structure.wall-sconce."+side+".z"+z)));
+    const anchorY=scale(830.28125,1);
+    for(const lod of [0,1,2] as const){
+      const before=buildStructure(bare,lod,[0,1.65,0]),after=buildStructure(l,lod,[0,1.65,0]);
+      expect(after.contact).toEqual(before.contact);
+      expect(after.ports).toEqual(before.ports);
+      expect(after.mechanisms).toEqual(before.mechanisms);
+      expect(after.lights).toEqual(before.lights);
+      expect(after.tri-before.tri).toBe([528,480,108][lod]);
+      expect(after.tri).toBeLessThan(lod===2?15000:35000);
+      expect(after.meshes).toHaveLength(before.meshes.length);
+      for(const [i,o] of l.wallSconces!.entries()){
+        const sign=i<3?1:-1, wall=scale(i<3?1856:4672,0), z=scale([1968,2352,2736][i%3]!-.46875*sign,2);
+        expect(o.at.every((c,i)=>close(c,[wall,anchorY,z][i]!))).toBe(true);
+        const host=l.walls.filter(w=>w.plane.axis===0&&w.plane.sign===sign&&close(w.plane.at,wall)
+          &&w.p[0]<z-o.span/2&&w.p[1]>z+o.span/2
+          &&w.p[2]<anchorY&&w.p[4]<anchorY&&w.p[3]>anchorY+o.rise&&w.p[5]>anchorY+o.rise);
+        expect(host).toHaveLength(1);
+        const draw=after.meshes.find(m=>m.surfaces?.some(s=>s.part===host[0]!.id))!;
+        expect(draw.surfaces?.filter(p=>p.part===host[0]!.id).some(p=>{
+          const idx=draw.indices[p.firstIndex]!*3;
+          return close(draw.positions[idx]!,wall)&&close(draw.normals![idx]!,sign);
+        })).toBe(true);
+        const seen:string[]=[], vertices:number[][]=[]; let optical=0,touch=0;
+        for(const m of after.meshes)for(const s of m.surfaces??[]){
+          if(!s.part.startsWith(o.id+"."))continue;
+          seen.push(s.part.slice(o.id.length+1));
+          for(let j=s.firstIndex;j<s.firstIndex+s.indexCount;j+=3){
+            const ks=[0,1,2].map(k=>3*m.indices[j+k]!);
+            const pp=ks.map(k=>Array.from(m.positions.slice(k,k+3)));
+            vertices.push(...pp);
+            // No false luminous projection, hidden backface or inverted diode.
+            expect(pp.every(p=>close(p[0]!,wall))).toBe(false);
+            touch+=pp.filter(p=>close(p[0]!,wall)).length;
+            if(s.part===o.id+".lens"){
+              optical++;
+              expect(m.emission).toBeGreaterThan(0);
+              expect(m.normals![ks[0]!]!*sign).toBeGreaterThan(.3);
+              expect(m.normals![ks[0]!+1]).toBeLessThan(-.3);
+            }else expect(m.emission??0).toBe(0);
+          }
+        }
+        expect(new Set(seen)).toEqual(new Set(lod===2?["shade","lens"]:
+          ["mount-left","mount-right","tie-left","tie-right","shade","lens"]));
+        expect(touch).toBeGreaterThanOrEqual(4);
+        expect(optical).toBe(2);
+        expect(vertices.every(v=>(v[0]!-wall)*sign>=-1e-5)).toBe(true);
+        const extent=[0,1,2].map(i=>vertices.map(p=>p[i]!));
+        expect(Math.min(...extent[0]!.map(p=>(p-wall)*sign))).toBeCloseTo(0,5);
+        expect(Math.max(...extent[0]!.map(p=>(p-wall)*sign))).toBeCloseTo(o.depth,5);
+        expect(Math.min(...extent[1]!)).toBeCloseTo(anchorY,5);
+        expect(Math.max(...extent[1]!)).toBeCloseTo(anchorY+o.rise,5);
+        expect(Math.min(...extent[2]!)).toBeCloseTo(z-o.span/2,5);
+        expect(Math.max(...extent[2]!)).toBeCloseTo(z+o.span/2,5);
+      }
+    }
+  });
+  it("reuses the optical body in a shorter rotated alternate bay without extra contacts", () => {
+    const layout=alternateLayout(), base=buildStructure(layout,2);
+    const q={...surveyedLayout().wallSconces![0]!,id:"structure.wall-sconce.reuse",
+      at:[0,.8,1] as const,yaw:Math.PI/6,span:1.01,rise:.24,depth:.22,lensRatio:.43};
+    const w=new Structure();
+    wallSconceModule(w,q,0);
+    expect(w.contact).toHaveLength(0);
+    expect(w.draws().reduce((n,m)=>n+m.indices.length/3,0)).toBe(88);
+    expect(wallSconcePoint(q,[0,0,.22]).every((v,i)=>close(v,[.11,.8,1+.22*Math.cos(Math.PI/6)][i]!))).toBe(true);
+    const built=buildStructure({...layout,wallSconces:[q]},2);
+    expect(built.contact).toEqual(base.contact);
+    expect(built.tri-base.tri).toBe(18);
+    expect(built.ports).toEqual(base.ports);
+    expect(()=>wallSconceModule(new Structure(),{...q,lensRatio:.7},0)).toThrow(/Invalid wall sconce recipe/);
+  });
+  
   it("provides opposing native square passage ports independent of LOD", () => {
     const l = surveyedLayout(),
       g = l.gates[1]!,

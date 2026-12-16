@@ -15,6 +15,7 @@ import { measuredRecess, ownsRecessWall, recessModule, type Recess } from "./rec
 import { measuredUpperPerimeter, upperPerimeterJoins, upperPerimeterModule, type UpperPerimeter } from "./upper-perimeter";
 import { measuredWestSillBand, westSillModule, type WestSillBand } from "./west-sill";
 import { budgetLevelPracticals, factoryLightModule, factoryPractical, measuredFactoryLights, type FactoryLight } from "./factory-lights";
+import { wallSconceModule, measuredWallSconces, type WallSconce } from "./wall-sconce";
 import { catwalkGuardModule, measuredCatwalkGuards, type CatwalkGuard } from "./catwalk-guards";
 import { ladderModule, measuredCatwalkLadders, type Ladder } from "./ladders";
 import { deckSupport, measuredSupports, ownsUprightWall, type DeckSupport } from "./supports";
@@ -99,6 +100,7 @@ export type Layout = Readonly<{
   hangarShoulders?: readonly HangarShoulder[];
   hangarStrips?: readonly HangarStrip[];
   hangarAftFixtures?: readonly AftHangarFixture[];
+  wallSconces?: readonly WallSconce[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -389,6 +391,7 @@ export function surveyedLayout(): Layout {
     hangarShoulders: [westHangarShoulder],
     hangarStrips: measuredHangarStrips(metresPerUnit, surveyOrigin),
     hangarAftFixtures: measuredAftHangarFixtures(metresPerUnit, surveyOrigin),
+    wallSconces: measuredWallSconces(metresPerUnit, surveyOrigin),
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -509,6 +512,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.hangarShoulders ?? []) hangarShoulderModule(w, p);
   for (const p of layout.hangarStrips ?? []) hangarStripModule(w, p);
   for (const p of aft) aftHangarFixtureModule(w, p);
+  for (const p of layout.wallSconces??[]) wallSconceModule(w,p,lod);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

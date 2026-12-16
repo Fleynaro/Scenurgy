@@ -169,6 +169,16 @@ not a claim that all vertical circulation or every wall is reconstructed.
   add a second bevel, floor, back, end cap or cast light. Shared ship
   geometry keeps its own surfaces, except the covered synthetic rib end
   caps ceded to the four bearing fronts. Native verification pending.
+- [Aft wall sconces](wall-sconce.ts): six surveyed wall-mounted fixtures
+  in two mirrored rows of three, independent of the larger overhead
+  strips. Each repeated lamp is reconstructed from a reusable angled
+  profile, two wall-seated clips and a separate optical surface, not the
+  original triangles. The coarser Far profile retains the measured
+  extents, wall seating and light-facing slope. The detached source glow
+  cards are omitted. W58 passed all 54 structural tests, including
+  measured wall attachment in all three LODs. The change adds 528 Near,
+  480 Mid and 108 Far triangles without more batches or changes to
+  static contact, passage, or local lights. Rendering not verified.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and

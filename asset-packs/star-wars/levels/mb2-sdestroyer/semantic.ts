@@ -83,6 +83,9 @@ const roles = [
   "hangar-aft-emissive-return",
   "hangar-aft-lens",
   "hangar-aft-splay",
+  "wall-sconce-shade",
+  "wall-sconce-bracket",
+  "wall-sconce-lens",
   "dock-fascia",
   "dock-splay",
   "light-standard",
@@ -164,6 +167,9 @@ function roleOf(id: string): Role {
     case "hangar-aft-fixture":
       return p.includes("lens") ? "hangar-aft-lens" : p.includes("bearing")
         ? "hangar-aft-bearing" : p.includes("return") ? "hangar-aft-emissive-return" : "hangar-aft-splay";
+    case "wall-sconce":
+      return p.includes("lens") ? "wall-sconce-lens" : p.includes("shade")
+        ? "wall-sconce-shade" : "wall-sconce-bracket";
     case "dock-reveal":
       return p.includes("splay") ? "dock-splay" : "dock-fascia";
     case "service-grate":
