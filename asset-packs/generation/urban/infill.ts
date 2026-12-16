@@ -602,6 +602,14 @@ export async function infill(
           continue;
         const target = slot.planting ? planting : instances;
         const settle = lot.bench && (kind === "public-paving" || kind === "fence");
+        // A terraced house takes the bed branch below, bypassing the flat
+        // garden shader. Feed that survey the surrounding soil pigment
+        // BEFORE it grades the lawn and builds the exposed retaining edge.
+        // Keep the actual porch walk, car apron, kerb and fence as supplied.
+        const crown = settle && params.layout === "garden-home" && providerId === "base.public-paving" &&
+            context.region === "russia" && (context.era === undefined || context.era === "modern")
+          ? panelEdges(meshes, pivot, yaw, input, surface)
+          : meshes;
         const metric = relative(lot.at, lot.yaw, pivot);
         const instance: Instance = {
           id,
@@ -613,7 +621,7 @@ export async function infill(
           meshes: outsideCrop ? meshes : pool(
             settle
               ? bed(
-                  meshes,
+                  crown,
                   lot.bench,
                   metric.x,
                   metric.z,

@@ -119,6 +119,12 @@ export function bed(
     if (colors) {
       const crown = [...m.color.map((c) => Math.pow(c, 2.2)), 1];
       for (let i = 0; i < colors.length; i += 4) colors.set(crown, i);
+      // Terrain-tinted lawns carry a second, linear factor at the
+      // native lattice phase. Far has no map: its mean material tint
+      // is already included above. Cut faces below stay neutral.
+      if (m.colors) {
+        for (let i = 0; i < colors.length; i++) colors[i] = Number(colors[i]) * Number(m.colors[i]);
+      }
     }
     for (let i = 0; i < p.length; i += 3) {
       const u = x + Number(p[i]),

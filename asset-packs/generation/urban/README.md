@@ -387,3 +387,13 @@ checks the native provider against installed courses. The [river-town
 check](../../../tests/integration/vector/russian-yard-margin.test.ts)
 also compares the five-storey entrance beds to independent summer and winter
 terrain vertices. This is not an overhaul of all public or industrial yards.
+
+### Terraced garden homes on the Russian fringe
+
+A modern Russian garden that occupies a surveyed bench uses the same soil
+phase on its **crown** before [grading](terrace.ts). Near and Mid share
+the terrain aggregate rather than using a separate dark grass print for
+each plot. Far keeps the mean tint. The solver still defines every grade
+and retaining edge: do not lower the house, ramp or walk to hide a seam.
+Vertical cut faces retain their mineral colours and side UVs. This is not
+a change to street ownership, non-Russian plots or the placement envelope.

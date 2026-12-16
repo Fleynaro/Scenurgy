@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { LIMITS, openVectorGeneration, type Instance } from "@scenurgy/generation-pack";
+import { LIMITS, openVectorGeneration, type Instance, type VectorMap } from "@scenurgy/generation-pack";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
 /* eslint-disable no-restricted-imports -- Compare actual native geometry to the uncoloured paving provider. */
@@ -188,3 +188,89 @@ for (const winter of [false, true]) it("ties panel borders to native soil; winte
     expect(phase).toBeLessThan(0.00001);
   }
 }, 25000);
+
+// The east edge is outside the dense zone. Its garden homes have a
+// landing and a graded drive instead of the river town's flat apron.
+function eastSlope(snow: number): VectorMap {
+  const loop = (a: number, b: number, c: number, d: number) =>
+    [{ x: a, z: b }, { x: c, z: b }, { x: c, z: d }, { x: a, z: d }];
+  return {
+    seed: 30691, version: 1, mode: "exterior",
+    context: {
+      region: "russia", era: "modern", urbanDetail: 0.85, warmth: 0.46, urbanSpread: 0.08,
+      cost: 0.39, density: 0.42, urbanRelief: 1, ...(snow && { winter: 1, snow }),
+    },
+    features: [
+      { id: "Kama", kind: "area", role: "city", points: loop(-322, -317, 337, 345) },
+      { id: "Hill-district", kind: "area", role: "context", points: loop(-272, -275, 291, 294),
+        context: { density: 0.73, centrality: 0.44 } },
+      { id: "North-road", kind: "line", role: "road", width: 18,
+        points: [{ x: -317, z: 41 }, { x: 312, z: 41 }] },
+    ],
+  };
+}
+
+for (const snow of [0, 0.9]) it("continues soil over a surveyed hillside garden; snow=" + String(snow), async () => {
+  const run = openVectorGeneration(eastSlope(snow));
+  const page = { x: 2, z: 1 };
+  for (const lod of [1, 0, 2] as const) {
+    const result = await run.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    const stamp = { page, lod, epoch: 1, revision: 1 };
+    const bytes = packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp));
+    expect(bytes).toBeLessThan(LIMITS.pageBytes);
+    const plots = result.instances.filter(x => x.providerId === "base.public-paving" &&
+      x.params?.layout === "garden-home" && x.params.landing === 2.65);
+    const soil = nativeSoil(result.instances);
+    const stock = new Set<Uint8Array>();
+    let tops = 0, sides = 0, paths = 0, peak = 0, drop = 0;
+    for (const plot of plots) {
+      for (const m of plot.meshes) {
+        if (m.material !== "garden-soil") {
+          expect(m.groundProfile).toBeUndefined();
+          if (m.part.startsWith("path")) paths++;
+          continue;
+        }
+        if (!m.colors || !m.normals) throw Error("Missing survey finish");
+        if (m.surfaceMap) stock.add(m.surfaceMap.rgba);
+        expect(m.groundProfile).toBe(lod === 2 ? undefined : "sod");
+        let low = Infinity, high = -Infinity;
+        for (let p = 0; p < m.positions.length; p += 3) {
+          const v = p / 3;
+          const y = Number(m.positions[p + 1]);
+          const normal = Number(m.normals[p + 1]);
+          if (Math.abs(normal) < 0.1) {
+            // Neither the soil map nor winter snow may paint a green
+            // or white stripe down a vertical concrete retaining wall.
+            const red = Number(m.colors[v * 4]);
+            if (Math.min(Math.abs(red - 0.345), Math.abs(red - 0.192)) > 1e-6)
+              throw Error("Lost retaining face");
+            if (m.surfaceMap && Math.abs(Number(m.surfaceMap.uv[v * 2 + 1]) - y * 0.72) > 1e-5)
+              throw Error("Retaining UV no longer follows the cut");
+            low = Math.min(low, y);
+            high = Math.max(high, y);
+            sides++;
+            continue;
+          }
+          if (normal < 0.95 || lod === 2) continue;
+          const c = soil(offset(plot.at, plot.yaw, Number(m.positions[p]), Number(m.positions[p + 2])));
+          if (!c) continue;
+          for (const k of [0, 1, 2] as const) {
+            const target = c[k];
+            peak = Math.max(peak, Math.abs(Number(m.colors[v * 4 + k]) - target));
+          }
+          tops++;
+        }
+        drop = Math.max(drop, high - low);
+      }
+    }
+    console.log("BenchSoil", JSON.stringify({ lod, snow, plots: plots.length, bytes, tops, sides, peak, paths, drop }));
+    expect(plots.length).toBeGreaterThanOrEqual(2);
+    expect(stock.size).toBe(lod === 2 ? 0 : 1);
+    expect(sides).toBeGreaterThan(64);
+    expect(paths).toBeGreaterThanOrEqual(plots.length);
+    expect(drop).toBeGreaterThan(0.23);
+    if (lod !== 2) expect(tops).toBeGreaterThan(8);
+    expect(peak).toBeLessThan(1e-6);
+  }
+}, 24000);
