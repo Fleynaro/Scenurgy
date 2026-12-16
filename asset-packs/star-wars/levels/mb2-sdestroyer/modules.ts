@@ -59,6 +59,16 @@ const stock = {
     stock: "metal",
     stockStrength: 0.25,
   },
+  // These three cool-grey paints are independent procedural recipes.
+  // Their rounded sRGB means follow surveyed albedo observations, not
+  // the source image mapping, vertex lighting or artwork. The gallery
+  // converts this sRGB input to linear before applying dynamic lights.
+  "soffit-plate": { color: [0.303, 0.318, 0.356], roughness: 0.96, metallic: 0,
+    stock: "panel", stockStrength: 0.28, weathering: 0.14 },
+  "soffit-return": { color: [0.199, 0.209, 0.232], roughness: 0.97, metallic: 0,
+    stock: "enamel", stockStrength: 0.32, weathering: 0.12 },
+  "soffit-mount": { color: [0.267, 0.284, 0.325], roughness: 0.95, metallic: 0,
+    stock: "metal", stockStrength: 0.24, weathering: 0.12 },
   "ledge-cap": { color: [0.31, 0.35, 0.40], roughness: 0.61, metallic: 0.49, stock: "metal", stockStrength: 0.27 },
   "panel-glass": { color: [0.025, 0.065, 0.075], roughness: 0.32, metallic: 0.15 },
   "panel-pixel": { color: [0.24, 0.76, 0.60], roughness: 0.48, metallic: 0, emission: 0.77 },

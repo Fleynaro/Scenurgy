@@ -1634,6 +1634,64 @@ describe("private SDestroyer modular structural survey", () => {
     expect(()=>highSoffitModule(new Structure(),{...q,bevelRun:4})).toThrow(/Invalid high soffit ring/);
   });
 
+
+  it("keeps the three surveyed soffit finish families procedural and geometry-invariant", () => {
+    const l=surveyedLayout(), q=l.highSoffits![0]!;
+    const prior={...l,highSoffits:[{...q,underside:"bulkhead",returnFinish:"frame",mountFinish:"frame"} as const]};
+    const byPart=(built:ReturnType<typeof buildStructure>)=>{
+      const slots=new Map<string,{positions:number[]; normals:number[]}>();
+      for(const m of built.meshes)for(const r of m.surfaces??[]){
+        if(!r.part.startsWith(q.id+"."))continue;
+        const a={positions:[] as number[],normals:[] as number[]};
+        for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i++){
+          const k=m.indices[i]!*3;
+          a.positions.push(...m.positions.slice(k,k+3));
+          a.normals.push(...m.normals!.slice(k,k+3));
+        }
+        expect(slots.has(r.part)).toBe(false);slots.set(r.part,a);
+      }
+      return [...slots].sort((a,b)=>a[0].localeCompare(b[0]));
+    };
+    const source=[
+      [".plate.","soffit-plate",[77.14,81.12,90.75]],
+      [".bevel.","soffit-return",[50.81,53.33,59.28]],
+      [".mount.","soffit-mount",[67.96,72.48,82.91]],
+    ] as const;
+    for(const lod of [0,1,2] as const){
+      const before=buildStructure(prior,lod), after=buildStructure(l,lod);
+      expect(after.tri).toBe(before.tri);
+      expect(after.contact).toEqual(before.contact);
+      expect(after.ports).toEqual(before.ports);
+      expect(after.mechanisms).toEqual(before.mechanisms);
+      expect(after.lights).toEqual(before.lights);
+      expect(byPart(after)).toEqual(byPart(before));
+      const luma:number[]=[];
+      for(const [role,paint,mean] of source){
+        const draws=after.meshes.filter(m=>m.material==="star-wars:mb2-structure-"+paint);
+        expect(draws).toHaveLength(1);
+        const d=draws[0]!, surfaces=d.surfaces??[];
+        expect(surfaces).toHaveLength(3);
+        expect(surfaces.every(r=>r.part.startsWith(q.id+".")&&r.part.includes(role))).toBe(true);
+        expect(d.indices.length/3).toBe(6);
+        expect(d.metallic).toBe(0);
+        expect(d.roughness).toBeGreaterThanOrEqual(0.94);
+        expect(d.roughness).toBeLessThanOrEqual(1);
+        expect(d.stock).toBeDefined();
+        expect(d.surfaceMap).toBeUndefined();
+        expect(d.flow).toBeUndefined();
+        expect(d.colors).toBeUndefined();
+        expect(d.unlit).toBeUndefined();
+        expect(d.emission??0).toBe(0);
+        for(const [i,c] of d.color.entries())expect(Math.abs(c-mean[i]!/255)).toBeLessThan(.003);
+        luma.push(d.color[0]*.2126+d.color[1]*.7152+d.color[2]*.0722);
+      }
+      expect(luma[1]!/luma[0]!).toBeGreaterThan(0.60);
+      expect(luma[1]!/luma[0]!).toBeLessThan(0.68);
+      expect(luma[2]!/luma[0]!).toBeGreaterThan(0.86);
+      expect(luma[2]!/luma[0]!).toBeLessThan(0.93);
+    }
+  });
+
   it("provides opposing native square passage ports independent of LOD", () => {
     const l = surveyedLayout(),
       g = l.gates[1]!,

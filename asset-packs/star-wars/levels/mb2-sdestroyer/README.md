@@ -130,6 +130,10 @@ not a claim that all vertical circulation or every wall is reconstructed.
   the existing axial frame; matching material strips are mitered at
   the actual stations rather than capped or extended over the middle.
   This does not add the two distinct transverse bands or a new route.
+  The underside, darker bevel and brighter mount keep separate matte
+  procedural coatings. Their relative cool greys use measured aggregate
+  source albedos only; no source image, UV, colour array or baked lighting
+  is required by the builder.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -219,6 +223,14 @@ Outer axial seats, both edge levels and upward stock contacts share
 the surveyed positions without duplicate faces. The same 18 module
 triangles at each tier yield 33,870 Near and 14,778 Far overall.
 This is a static geometry check, not a character traversal check.
+
+W42 passed 41/41 tests in 9.96 s. The three finish batches preserve the
+exact position, normal and contact arrays and all native ports and
+mechanisms at every LOD. The matched W41/W43 Babylon 1440 by 900
+Near/HD views keep the same two preview lights, exposure and framing.
+The ceiling assembly reads as attached in W43; unaffected ceiling and
+wall pixel witnesses remain the same. The three distinct finishes
+raise visible draws from 9 to 12 without an added triangle or bitmap.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

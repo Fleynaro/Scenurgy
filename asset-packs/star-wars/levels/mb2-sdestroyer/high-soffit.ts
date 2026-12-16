@@ -14,6 +14,7 @@ export type HighSoffit = Readonly<{
   mountRise: number;
   underside: Paint;
   returnFinish: Paint;
+  mountFinish: Paint;
 }>;
 
 export function highSoffitPoint(o: HighSoffit, [u,y,v]: Vec3): Vec3 {
@@ -52,9 +53,10 @@ export function highSoffitModule(w: Structure,o: HighSoffit) {
   Q("bevel.east",coat,P(inside,0,band),P(inside,0,depth),P(neck,bevelRise,depth),P(neck,bevelRise,front));
   Q("bevel.rear",coat,P(-inside,0,band),P(inside,0,band),P(neck,bevelRise,front),P(-neck,bevelRise,front));
 
-  Q("mount.west",coat,P(-neck,bevelRise,front),P(-neck,high,front),P(-neck,high,depth),P(-neck,bevelRise,depth));
-  Q("mount.east",coat,P(neck,bevelRise,front),P(neck,bevelRise,depth),P(neck,high,depth),P(neck,high,front));
-  Q("mount.rear",coat,P(-neck,bevelRise,front),P(neck,bevelRise,front),P(neck,high,front),P(-neck,high,front));
+  const mount=o.mountFinish;
+  Q("mount.west",mount,P(-neck,bevelRise,front),P(-neck,high,front),P(-neck,high,depth),P(-neck,bevelRise,depth));
+  Q("mount.east",mount,P(neck,bevelRise,front),P(neck,bevelRise,depth),P(neck,high,depth),P(neck,high,front));
+  Q("mount.rear",mount,P(-neck,bevelRise,front),P(neck,bevelRise,front),P(neck,high,front),P(-neck,high,front));
 }
 
 export function measuredHighSoffit(scale: number, origin: Vec3): HighSoffit {
@@ -64,6 +66,6 @@ export function measuredHighSoffit(scale: number, origin: Vec3): HighSoffit {
     at:[m(3264-origin[0]),m(1216-origin[1]),m(-576-origin[2])],
     yaw:0,width:m(2688),depth:m(2176),band:m(64),
     bevelRun:m(192),bevelRise:m(192),mountRise:m(64),
-    underside:"bulkhead",returnFinish:"frame",
+    underside:"soffit-plate",returnFinish:"soffit-return",mountFinish:"soffit-mount",
   };
 }
