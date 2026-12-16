@@ -3,6 +3,7 @@ import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels
 import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPractical } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
 import { ownsUprightWall, uprightFacadeOwners } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/supports";
 import { westSillModule, westSillPoint, westSillStations } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/west-sill";
+import { upperPerimeterJoins, upperPerimeterModule, upperPerimeterPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/upper-perimeter";
 import { consoleFrame } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/east-console";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import { decks as surveyedStationRows } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/survey";
@@ -660,8 +661,12 @@ describe("private SDestroyer modular structural survey", () => {
     expect(portal.depth).toBeCloseTo(0.2, 10);
     expect(sockets(portal, -1).at[2]).toBeCloseTo(z - 0.1, 10);
     expect(sockets(portal, 1).at[2]).toBeCloseTo(z + 0.1, 10);
-    expect(l.walls.filter((w) => w.joins?.coveredBottom)).toHaveLength(2);
-    expect(l.walls.filter((w) => w.joins?.lowU || w.joins?.highU)).toHaveLength(4);
+    const frameOwners=l.walls.filter(w=>w.plane.axis===portal.axis
+      &&close(Math.abs(w.plane.at-z),depth/2)
+      &&w.p[0]<=x+half+1e-7&&w.p[1]>=x-half-1e-7);
+    expect(frameOwners.filter((w) => w.joins?.coveredBottom
+      &&close(w.p[2],y+rise)&&close(w.p[4],y+rise))).toHaveLength(2);
+    expect(frameOwners.filter((w) => w.joins?.lowU || w.joins?.highU)).toHaveLength(4);
     type P2 = readonly [number, number];
     const clippedArea = (start: P2[], bounds: readonly [number, number, number, number]) => {
       let poly = start;
@@ -1193,6 +1198,134 @@ describe("private SDestroyer modular structural survey", () => {
     expect(w.draws().reduce((n,m)=>n+m.indices.length/3,0)).toBe(16);
     expect(()=>westSillModule(new Structure(),{...q,bevelRun:0})).toThrow(/Invalid west sill/);
     expect(()=>westSillModule(new Structure(),{...q,approaches:[{at:0,span:1},{at:0.3,span:1}]})).toThrow(/Overlapping/);
+  });
+
+
+  it("restores the exact high U ledge and tongue at both elevations with one owner and an open middle", () => {
+    const l=surveyedLayout(), roof=l.upperPerimeters?.[0]!;
+    expect(l.upperPerimeters).toHaveLength(1);
+    const near=buildStructure(l,0), far=buildStructure(l,2);
+    const sx=(u:number)=>(u-surveyOrigin[0])*metresPerUnit;
+    const sy=(u:number)=>(u-surveyOrigin[1])*metresPerUnit;
+    const sz=(u:number)=>(u-surveyOrigin[2])*metresPerUnit;
+    expect(roof.at).toEqual([sx(3264),sy(512),sz(1728)]);
+    expect(roof.width).toBeCloseTo(35.2,10);
+    expect(roof.depth).toBeCloseTo(16,10);
+    expect(roof.at[1]+roof.rise).toBeCloseTo(7.1,10);
+    const joined=l.walls.filter(w=>upperPerimeterJoins(roof,w.plane,w.p,w.depth)!==undefined);
+    const bearings=joined.filter(w=>w.joins?.coveredTop);
+    const above=joined.filter(w=>!w.joins?.coveredTop);
+    expect(above).toHaveLength(20);
+    expect(above.every(w=>w.joins?.coveredBottom&&close(w.p[2],sy(576))&&close(w.p[4],sy(576))
+      &&Math.max(w.p[3],w.p[5])>sy(576))).toBe(true);
+    for(const w of above)expect(upperPerimeterJoins(roof,w.plane,w.p,roof.width+roof.depth)).toBeUndefined();
+    // This wall bottom straddles the genuine rear boundary when inset:
+    // no portion of this cap is ceded by the full-footprint predicate.
+    const edge={axis:2,at:sz(3007),sign:-1} as const;
+    const straddle=[sx(2112),sx(2144),sy(576),sy(704),sy(576),sy(704)] as const;
+    expect(upperPerimeterJoins(roof,edge,straddle,0.12)).toBeUndefined();
+    expect(bearings).toHaveLength(6);
+    expect(bearings.every(w=>w.joins?.coveredTop&&w.joins?.coveredBottom
+      &&close(w.p[2],sy(512))&&close(w.p[4],sy(512))&&close(w.p[3],sy(576))&&close(w.p[5],sy(576)))).toBe(true);
+    for(const w of bearings) {
+      // Would extend beyond the one measured stock band: no cap is ceded.
+      expect(upperPerimeterJoins(roof,w.plane,w.p,5)).toBeUndefined();
+    }
+    const ids=new Set(joined.map(w=>w.id));
+    const oldLayout={...l,upperPerimeters:[],walls:l.walls.map(w=>ids.has(w.id)?{...w,joins:{}}:w)};
+    const old=buildStructure(oldLayout,2);
+    expect(old.tri-far.tri).toBe(48);
+    expect(far.ports).toEqual(old.ports);
+    expect(far.mechanisms).toEqual(old.mechanisms);
+    expect(near.contact).toEqual(far.contact);
+    expect(far.tri).toBeLessThan(15000);
+    type XZ=readonly [number,number];
+    const blocks=[[1856,1968,1728,2896],[4560,4672,1728,2896],[1856,4672,2896,3008],[3152,3376,2704,2896]] as const;
+    const side=([x,y]:XZ,[a,b]:XZ,[c,d]:XZ)=>(a-x)*(d-y)-(b-y)*(c-x);
+    const clipArea=(start:XZ[], x0:number,x1:number,z0:number,z1:number)=>{
+      let g=start;
+      for(const [axis,edge,sign] of [[0,x0,1],[0,x1,-1],[1,z0,1],[1,z1,-1]] as const){
+        const out:XZ[]=[];
+        for(let i=0;i<g.length;i++){
+          const a=g[i]!, b=g[(i+1)%g.length]!, u=(a[axis]-edge)*sign, v=(b[axis]-edge)*sign;
+          if(u>=0)out.push(a);
+          if((u>=0)!==(v>=0)){const f=u/(u-v);out.push([a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])]);}
+        }
+        g=out;
+      }
+      return Math.abs(g.reduce((s,v,i)=>{const n=g[(i+1)%g.length]!;return s+v[0]*n[1]-v[1]*n[0];},0))*0.5;
+    };
+    for(const [y,sign] of [[sy(512),-1],[sy(576),1]] as const){
+      const faces:XZ[][]=[], owners=new Set<string>();
+      let area=0;
+      for(const m of near.meshes)for(const r of m.surfaces??[])for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+        const v=[0,1,2].map(j=>3*m.indices[i+j]!);
+        if(!v.every(k=>close(m.positions[k+1]!,y)))continue;
+        const T=v.map(k=>[m.positions[k]!,m.positions[k+2]!] as const);
+        const intersection=blocks.reduce((s,[a,b,c,d])=>s+clipArea(T,sx(a),sx(b),sz(c),sz(d)),0);
+        if(intersection<1e-5)continue;
+        expect(r.part.startsWith(roof.id+"."),
+          "Unexpected cap overlap "+r.part+" at Y="+y+" over "+intersection+" m²").toBe(true);
+        expect(m.normals?.[v[0]!+1]).toBeCloseTo(sign,6);
+        area+=intersection;
+        faces.push(T);owners.add(r.part);
+      }
+      expect(faces).toHaveLength(8);
+      expect(owners.size).toBe(4);
+      expect(area).toBeCloseTo(620032*metresPerUnit**2,3);
+      let filled=0;
+      for(let x=1848;x<4681;x+=16)for(let z=1720;z<3018;z+=16){
+        const p=[sx(x),sz(z)] as const;
+        const found=faces.some(t=>{
+          const a=t.map((v,i)=>side(v,t[(i+1)%3]!,p));
+          return a.every(t=>t>=-1e-8)||a.every(t=>t<=1e-8);
+        });
+        const original=blocks.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d);
+        if(found!==original)throw Error("Upper ledge coverage mismatch "+x+","+z);
+        if(found)filled++;
+      }
+      expect(filled).toBe(2422);
+    }
+    // Independent control: restored old wall meshes expose twenty conflicting
+    // downward caps at the *top* of the plate. Their untouched vertical faces
+    // reproduce the exact attachments to the new cap, not an adjacent gap.
+    const aboveIds=new Set(above.map(w=>w.id));
+    const stockFaces=(stock:typeof far)=>{
+      const vertical:string[]=[], lower:{id:string; area:number; yNormal:number}[]=[];
+      for(const m of stock.meshes)for(const r of m.surfaces??[]) {
+        if(!aboveIds.has(r.part))continue;
+        for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+          const a=[0,1,2].map(j=>3*m.indices[i+j]!);
+          const pts=a.map(k=>[m.positions[k]!,m.positions[k+1]!,m.positions[k+2]!] as const);
+          if(!close(pts[0]![1],pts[1]![1])||!close(pts[1]![1],pts[2]![1])){
+            vertical.push(r.part+" "+pts.flat().join(","));continue;
+          }
+          if(!pts.every(v=>close(v[1],sy(576))))continue;
+          const T=pts.map(([x,,z])=>[x,z] as const);
+          const area=blocks.reduce((s,[a,b,c,d])=>s+clipArea(T,sx(a),sx(b),sz(c),sz(d)),0);
+          lower.push({id:r.part,area,yNormal:m.normals?.[a[0]!+1]??0});
+        }
+      }
+      return {vertical:vertical.sort(),lower};
+    };
+    const original=stockFaces(old), authored=stockFaces(far);
+    expect(new Set(original.lower.map(v=>v.id)).size).toBe(20);
+    expect(original.lower).toHaveLength(40);
+    expect(original.lower.every(v=>v.area>0.0239&&v.yNormal < -0.999999)).toBe(true);
+    expect(original.lower.reduce((s,v)=>s+v.area*v.yNormal,0)).toBeCloseTo(-0.96,4);
+    expect(authored.lower).toHaveLength(0);
+    expect(authored.vertical.length).toBeGreaterThan(80);
+    expect(authored.vertical).toEqual(original.vertical);
+  });
+
+  it("reuses passive upper stock with independent azimuth, rise and offset", () => {
+    const o=surveyedLayout().upperPerimeters![0]!, w=new Structure();
+    const q={...o,id:"structure.upper-perimeter.reuse",at:[2,3,4] as const,
+      yaw:Math.PI/2,width:7,depth:3.5,side:0.6,rear:0.6,rise:0.45,tongue:{offset:0.6,width:1.2,projection:0.9}};
+    upperPerimeterModule(w,q);
+    expect(upperPerimeterPoint(q,[3.5,0.45,3.5]).every((a,i)=>close(a,[5.5,3.45,0.5][i]!))).toBe(true);
+    expect(w.draws().reduce((s,m)=>s+m.indices.length/3,0)).toBe(16);
+    expect(()=>upperPerimeterModule(new Structure(),{...q,tongue:{offset:3,width:2,projection:1}})).toThrow(/Invalid passive perimeter/);
   });
 
   it("provides opposing native square passage ports independent of LOD", () => {

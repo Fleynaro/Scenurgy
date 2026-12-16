@@ -110,6 +110,7 @@ export type PanelJoins = Readonly<{
   lowU?: readonly [number, number];
   highU?: readonly [number, number];
   coveredBottom?: boolean;
+  coveredTop?: boolean;
   coveredBack?: boolean;
 }>;
 
@@ -257,7 +258,7 @@ export class Structure {
     };
     for (const [lo, hi] of exposed(q0, q1, joins?.highU))
       q(lift(v, hi, 0), lift(v, lo, 0), lift(v, lo, depth), lift(v, hi, depth));
-    q(F[3], F[2], B[2], B[3]);
+    if (!joins?.coveredTop) q(F[3], F[2], B[2], B[3]);
     for (const [lo, hi] of exposed(p0, p1, joins?.lowU))
       q(lift(u, lo, 0), lift(u, hi, 0), lift(u, hi, depth), lift(u, lo, depth));
   }

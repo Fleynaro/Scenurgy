@@ -107,6 +107,15 @@ not a claim that all vertical circulation or every wall is reconstructed.
   wall. This band keeps the sky opening unfilled and adds no paths,
   doors or invented end caps. The adjacent tapered window sections
   are independent source pieces, not implied by this band.
+- [Upper bay perimeter](upper-perimeter.ts): original 35.20 m by 16.00 m
+  U stock with a centre tongue and independently configurable axis and
+  depth. Paired upward and downward faces sit at 7.10 m and 6.30 m.
+  The plates own each full exposed contact once, keeping six underside
+  bearings and twenty correctly seated upright wall fragments. No
+  new route, stock below the central opening, or fake access is added.
+  The source floor-looking face beyond the Z1728 deck seam is a
+  non-solid *skies/normallight* proxy, used also on walls and ceilings,
+  not the original solid *Floor_Hangar*. It remains an opening.
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -166,6 +175,17 @@ panel ownership, cross-tier contact and an alternative orientation. W32
 showed the supported full band and all three ramps in one native Near/HD
 frame (34,068 triangles, 9 visible draws) with two review lamps; no sky
 or invented closure was rendered. This is not a game traversal check.
+
+W34 passed 35/35 targeted numeric tests in 7.92 s. The two source cap
+planes each occupy 96.88 square metres; negative controls preserve
+0.960 square metres of measured counterfactual duplicate trim for the
+test only. The final mesh holds the exact centre opening, byte-identical
+upright faces, and 26 existing attachment ports. The net Far change is
+48 fewer triangles. W35 used one native 1440 by 900 Near/HD view
+(34,020 triangles, 8 draws, 2 preview lights). With preview sky off,
+the authentic exterior void reads dark rather than as a rendered
+lower deck. Only the top and upright bearings are seen from that view;
+the downward surface was verified numerically rather than visually.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
 traversal to the upper walks, calibrated tread finish, 14 of 17 named

@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { measuredUpperPerimeter, upperPerimeterJoins, upperPerimeterModule, type UpperPerimeter } from "./upper-perimeter";
 import { measuredWestSillBand, westSillModule, type WestSillBand } from "./west-sill";
 import { budgetLevelPracticals, factoryLightModule, factoryPractical, measuredFactoryLights, type FactoryLight } from "./factory-lights";
 import { catwalkGuardModule, measuredCatwalkGuards, type CatwalkGuard } from "./catwalk-guards";
@@ -81,6 +82,7 @@ export type Layout = Readonly<{
   guards?: readonly CatwalkGuard[];
   factoryLights?: readonly FactoryLight[];
   westSills?: readonly WestSillBand[];
+  upperPerimeters?: readonly UpperPerimeter[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -229,6 +231,7 @@ export function surveyedLayout(): Layout {
     });
   }
   const posts = measuredSupports(metresPerUnit, surveyOrigin);
+  const highBay = measuredUpperPerimeter(metresPerUnit, surveyOrigin);
   const stock: Wall[] = walls.flatMap(([axis, sign, h, paint, ...row]) => {
     const plane: Plane = {
       axis: axis === 0 ? 0 : 2,
@@ -280,7 +283,9 @@ export function surveyedLayout(): Layout {
       .map(recoverSurveyProfile)
       .filter(positive)
       .map((p): Wall => {
-        const joins = revealJoins(gates, plane, p);
+        const frame = revealJoins(gates, plane, p);
+        const highBaySeat = upperPerimeterJoins(highBay, plane, p, stockDepth);
+        const joins = frame || highBaySeat ? { ...frame, ...highBaySeat } : undefined;
         return {
           id: "structure.wall.s" + surveyPartKey([axis, sign, h, paint, ...row]) + ".r" + surveyPartKey(p),
           p, plane, depth: stockDepth, paint: paint === 0 ? "bulkhead" : "frame",
@@ -351,6 +356,7 @@ export function surveyedLayout(): Layout {
     guards: measuredCatwalkGuards(metresPerUnit, surveyOrigin),
     factoryLights: measuredFactoryLights(metresPerUnit, surveyOrigin),
     westSills: [measuredWestSillBand(metresPerUnit, surveyOrigin)],
+    upperPerimeters: [highBay],
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -451,6 +457,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const q of layout.guards ?? []) catwalkGuardModule(w, q, lod);
   for (const p of layout.factoryLights ?? []) factoryLightModule(w, p, lod);
   for (const p of layout.westSills ?? []) westSillModule(w, p);
+  for (const p of layout.upperPerimeters ?? []) upperPerimeterModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye
     ? budgetLevelPracticals(lightEye, [...serviceLights, ...(layout.factoryLights ?? []).map(factoryPractical)])

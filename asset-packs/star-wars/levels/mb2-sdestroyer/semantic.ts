@@ -56,6 +56,8 @@ const roles = [
   "west-sill-cheek",
   "west-sill-shelf",
   "west-sill-toe-wall",
+  "upper-perimeter-stock",
+  "upper-perimeter-underside",
   "light-standard",
   "light-standard-brace",
   "light-standard-housing",
@@ -128,6 +130,8 @@ function roleOf(id: string): Role {
         : p.includes("channel")
           ? "ramp-channel"
           : "ramp-stock";
+    case "upper-perimeter":
+      return p.includes("under") ? "upper-perimeter-underside" : "upper-perimeter-stock";
     case "west-sill":
       return p.includes("cheek") ? "west-sill-cheek" : p.includes("shelf") ? "west-sill-shelf"
         : p.includes("ramp") ? "ramp-stock" : p.includes("toe-panel") ? "west-sill-toe-wall" : "west-sill-bevel";
