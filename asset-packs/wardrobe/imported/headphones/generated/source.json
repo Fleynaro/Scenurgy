@@ -1,0 +1,140 @@
+{
+  "pin": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "id": "headphones",
+  "label": "Over-ear headphones",
+  "source": "src/core/garments/trades.ts",
+  "blob": "14c82c216fe8e5a6593943500edea77779fe1e5a",
+  "sourceSha256": "321a855a8624ddbe192c4e5f8de30af913ffc2c84b3495c21d2cbe0c4e09da99",
+  "glbSha256": "b570386d7907c7f451c0998751584dae70e5f708f497a2ada2a6c6423835f661",
+  "sourceData": {
+    "catalog.json": "1bddfa1c401c26f7c59896420626940198e656048ae20302d430bc569eaddf6c",
+    "base.pack": "5601a457a91e76c20ae11e02623724bcbf4d81dce58a3e039ae50decd67f296e",
+    "targets.pack": "295500ca4d477cf74f0d2e39a85f2b090543005c591459032a1bf4384191ab12",
+    "LICENSE.txt": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1"
+  },
+  "sourceLicenseSha256": "eb7c553424755856c7003c126019fe05bb3647e8d09e4b53cadff40edfe5739b",
+  "reference": {
+    "gender": 1,
+    "age": 0.5,
+    "muscle": 0.5,
+    "weight": 0.5,
+    "height": 0.5,
+    "proportions": 0.7,
+    "attractiveness": 0.5,
+    "african": 0.34,
+    "asian": 0.33,
+    "caucasian": 0.33,
+    "breastSize": 0.5,
+    "breastFirmness": 0.5,
+    "modifiers": {}
+  },
+  "bodyRefs": {
+    "crown": 0.9125689506530762,
+    "chin": 0.6807380199432373,
+    "headZ": 0.10715730114335609
+  },
+  "masks": false,
+  "skin": false,
+  "images": false,
+  "geometryUnchangedByDye": true,
+  "groups": [
+    {
+      "id": "shell",
+      "name": "Headphones",
+      "parts": [
+        {
+          "id": "cup.left",
+          "first": 0,
+          "vertices": 196,
+          "start": 0,
+          "quads": 168,
+          "sides": 28,
+          "stations": 7
+        },
+        {
+          "id": "cup.right",
+          "first": 196,
+          "vertices": 196,
+          "start": 168,
+          "quads": 168,
+          "sides": 28,
+          "stations": 7
+        },
+        {
+          "id": "arch",
+          "first": 392,
+          "vertices": 200,
+          "start": 336,
+          "quads": 192,
+          "sides": 8,
+          "stations": 25
+        }
+      ],
+      "vertices": 592,
+      "quads": 528,
+      "drawable": 944,
+      "zeroArea": 112,
+      "finish": {
+        "color": "#17181b",
+        "roughness": 0.4,
+        "metalness": 0
+      },
+      "fingerprints": {
+        "positions": "84e6cf4e5a8d83ff9ab79d05a3cfdd2369c04b29ffcf7d79729d2b30fb2e268c",
+        "faceVerts": "75e600f61a424aff68603253d5d309823b8000e9020a228a3218e0cb34ce8b97",
+        "faceUVs": "8b1cb439ec16be6cbc5eca04281a5ba336f44117bceb11b97b07615acde014e5",
+        "faceSizes": "e9cc9fa617c89d31da8c64a6c560b7a252f48fe4c37776390332c24ba1f1f556",
+        "uvs": "89a52639249e26491a98278cfb4e955d8855d4cd89913fd371e746bb1b2cb2b4"
+      }
+    },
+    {
+      "id": "pads",
+      "name": "Headphone pads",
+      "parts": [
+        {
+          "id": "seal.left",
+          "first": 0,
+          "vertices": 260,
+          "start": 0,
+          "quads": 250,
+          "sides": 10,
+          "stations": 26
+        },
+        {
+          "id": "seal.right",
+          "first": 260,
+          "vertices": 260,
+          "start": 250,
+          "quads": 250,
+          "sides": 10,
+          "stations": 26
+        },
+        {
+          "id": "crown.pad",
+          "first": 520,
+          "vertices": 104,
+          "start": 500,
+          "quads": 96,
+          "sides": 8,
+          "stations": 13
+        }
+      ],
+      "vertices": 624,
+      "quads": 596,
+      "drawable": 1192,
+      "zeroArea": 0,
+      "finish": {
+        "color": "#2b2d31",
+        "roughness": 0.75,
+        "metalness": 0
+      },
+      "fingerprints": {
+        "positions": "8ad1e15cc752f93fa79812488d54622197f0732427957a3ac36470b77af07fa3",
+        "faceVerts": "beb5cd8f8a880d832f2fcff10d860473fb4d7fa5ffa741ede84b2acb289a9005",
+        "faceUVs": "74395068d12c5495095d1df57966c7222fbbf1179bc57bfe3420f57fcaaf63d6",
+        "faceSizes": "997f0e711065c191d4290873ce817a9c2a8b0eafde27637765976a650f12b136",
+        "uvs": "7134a43c1bedf61d6a2d056a8f55fa96b58ea1904b6954edb047bd28b18cbfd2"
+      }
+    }
+  ]
+}

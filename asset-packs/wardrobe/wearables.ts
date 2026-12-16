@@ -1,3 +1,4 @@
+import araHeadphones from "./imported/headphones";
 import { leatherGloves } from "./imported/gloves";
 import { wristBangles } from "./imported/bangles";
 import {
@@ -84,6 +85,7 @@ const topProviders = topCuts.map(({pack,name,dye,sleeve}) => item(pack,"shirt",n
 
 const providers = [
   ...opticalProviders,
+  araHeadphones,
   ...bottomProviders,
   newBootProvider,
   wideSoleShoeProvider,

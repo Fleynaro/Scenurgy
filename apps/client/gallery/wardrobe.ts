@@ -57,10 +57,23 @@ export function canWear(body: Card, garment: Garment): boolean {
   return !garment.tags.includes(originalAraWearableTag);
 }
 
+/** This installed semantic tag affects a fresh wearable preview only.
+ * It never rewrites the hairstyle of an existing, saved or explicit body. */
+export const araShortHairPreviewTag = "ara-preview-short-hair";
+
+function compatiblePreviewPreset(body: Card, garment: Garment) {
+  return garment.tags.includes(araShortHairPreviewTag)
+    ? body.presets.find((p) => p.values.hair === "buzz" || p.values.hair === "bald")
+    : body.presets[0];
+}
+
 /** @param catalog - Installed cards. @param garment - The wearable being previewed.
- * @returns A source-compatible mannequin; prefer the same generation when available. */
+ * @returns A real source-compatible mannequin with any required installed preview preset. */
 export function fittingBody(catalog: Catalog, garment: Garment): Card | undefined {
-  const candidates = catalog.items.filter((card) => canWear(card, garment));
+  const shortHair = garment.tags.includes(araShortHairPreviewTag);
+  const candidates = catalog.items.filter(
+    (card) => canWear(card, garment) && (!shortHair || compatiblePreviewPreset(card, garment)),
+  );
   return candidates.find((c) => !!c.deprecated === !!garment.deprecated) ?? candidates[0];
 }
 
@@ -86,7 +99,7 @@ export function initialLook(catalog: Catalog, entry: Card, preset = 0): Look {
   const linkedValues = entry.presets[preset]?.values ?? entry.presets[0]?.values;
   return {
     key: body.key,
-    values: entry.wearable ? (body.presets[0]?.values ?? {}) : (linkedValues ?? {}),
+    values: isGarment(entry) ? (compatiblePreviewPreset(body, entry)?.values ?? {}) : (linkedValues ?? {}),
     outfit: isGarment(entry)
       ? fitting(
           new Map(catalog.items.filter(isGarment).map((c) => [c.wearable.id, c])),
