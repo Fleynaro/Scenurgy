@@ -3,14 +3,14 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Asset, ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { clearWalk, type Slot } from "./pockets";
-import { longEstatePockets } from "./long-estate-pockets";
+import { estateThroatLead, estateThroatMouth, longEstatePockets } from "./long-estate-pockets";
 import { aggregate } from "../terrain/aggregate";
 import { snowCover } from "../terrain/season";
 
 /** Internal profile of a signed housing compound, never an editor preset. */
 export const estateParkingLayout = "estate-parking";
 export const longCourtLayout = "long-estate-parking";
-export const longCourtLead = 2.16;
+export const longCourtLead = estateThroatLead;
 export const longCourtMinimum = 32.64;
 export const estateParkingRise = .23;
 export const estateAisle = 6.04;
@@ -136,18 +136,22 @@ export function longParkingPaving(r:ResolveRequest){
       ...(up&&{normals:new Float32Array(pos.length).map((_,i)=>i%3===1?1:0)}),
       surfaces:[{part,slot:part,firstIndex:0,indexCount:idx.length}]});
   }
-  emit("estate-drive","service-lane",[g-.037,g-.048,g-.056],[tile(0,edge.stop,-half,half),tile(street,walkEdge,-1.9,1.9),
-    [[entrance,top,-1.9],[entrance,top,1.9],[0,top,half],[0,top,-half]]],true);
+  const mouth=estateThroatMouth;
+  emit("estate-drive","service-lane",[g-.037,g-.048,g-.056],[tile(0,edge.stop,-half,half),tile(street,walkEdge,-mouth,mouth),
+    [[entrance,top,-mouth],[entrance,top,mouth],[0,top,half],[0,top,-half]]],true);
   emit("estate-walk-crossing","service-table",[.62,.60,.58],
-    [tile(walkEdge,entrance,-2.8,2.8),tile(street,walkEdge,-2.8,-1.9),tile(street,walkEdge,1.9,2.8)],true);
+    [tile(walkEdge,entrance,-2.8,2.8),tile(street,walkEdge,-2.8,-mouth),tile(street,walkEdge,mouth,2.8)],true);
   emit("estate-bays","service-bay",[g+.020,g+.012,g-.004],edge.parking,true,"asphalt");
   emit("estate-flush-shoulder","service-bay",[g+.037,g+.006,g-.039],edge.shoulders,true,"gravel",true);
   emit("estate-turning-cheek","service-lane",[g-.025,g-.040,g-.056],edge.turn,true);
   const cover=.86*snowCover(snow,.57);
   emit("estate-pocket-soil","garden-soil",[.29+.48*cover,.415+.38*cover,.237+.56*cover],edge.ground,false,undefined,true);
   emit("estate-pocket-curb","estate-weathered-kerb",[.59,.563,.51],edge.curbs,false,"concrete");
+  // Only the two tight entry faces become a permeable graded shoulder.
+  // Keep the outside structural slab walls, markings and drivable chart.
+  emit("estate-throat-batter","estate-compacted-gravel",[g-.034,g-.063,g-.104],edge.batter,false,"gravel",true);
   emit("estate-edge","estate-asphalt-edge",[.30,.287,.26],
-    [wall(0,-5.70,28.10,-5.70),wall(28.10,5.70,0,5.70),wall(entrance,-1.9,0,-half),wall(0,half,entrance,1.9)],false);
+    [wall(0,-5.70,28.10,-5.70),wall(28.10,5.70,0,5.70)],false);
   if(markings!==0)emit("estate-stall-lines","estate-stall-lines",[.84,.82,.754],f.paint,true);
   return assetResult(r,"base.public-paving",{layout,run,apron,bays:10,rise:top,aisle:estateAisle,
     stallWidth:estateBayWidth,stallLength:estateBayLength,edgeVariant,...(markings!==undefined&&{markings})},meshes,0,{x:0,y:0,z:0});

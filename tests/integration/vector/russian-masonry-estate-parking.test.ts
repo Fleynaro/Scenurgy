@@ -2,6 +2,7 @@ import { legacyCourtFeatures } from "./estate-court-fixture";
 import { expect, it } from "vitest";
 import { LIMITS, openVectorGeneration, owner, type Instance, type VectorMap, type XZ } from "@scenurgy/generation-pack";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 // eslint-disable-next-line no-restricted-imports -- native signed parcel addresses and world metre transforms.
 import { address, corners, offset, relative } from "../../../asset-packs/generation/urban/metric";
@@ -244,6 +245,61 @@ it.each(spacious)("ten long-estate bays are drivable with nine occupied neighbou
   expect(triangles(turf).reduce((n,f)=>n+f.area,0)).toBeGreaterThan(18);
   const curbPolys=triangles(kerb).filter(f=>f.ys.every(y=>y>.251)).map(f=>f.shape);
   expect(curbPolys.length).toBeGreaterThan(8);
+  const batter=deck.meshes.find(m=>m.part==="estate-throat-batter");
+  const skirt=deck.meshes.find(m=>m.part==="estate-edge");
+  expect(batter?.stock).toBe("gravel");
+  expect(batter?.indices.length).toBe(60);
+  if(!batter)throw Error("A real soil-to-road transition must be constructed.");
+  // Even the short shoulder end run-outs must stay within the same
+  // geometric grade acceptance as SurfaceGrid, not create invisible gaps.
+  let highestGrade=0;
+  for(let i=0;i<batter.indices.length;i+=3){
+    const base=3*Number(batter.indices[i]),nextVertex=3*Number(batter.indices[i+1]),lastVertex=3*Number(batter.indices[i+2]);
+    const d=(j:number,k:number)=>Number(batter.positions[j+k])-Number(batter.positions[base+k]);
+    const ux=d(nextVertex,0),uy=d(nextVertex,1),uz=d(nextVertex,2),vx=d(lastVertex,0),vy=d(lastVertex,1),vz=d(lastVertex,2);
+    const ny=uz*vx-ux*vz;
+    expect(ny).toBeGreaterThan(1e-5);
+    highestGrade=Math.max(highestGrade,Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx)/ny);
+  }
+  expect(highestGrade).toBeLessThan(1.8);
+  expect(skirt?.indices.length).toBe(12);
+  for(let i=2;i<(skirt?.positions.length??0);i+=3)
+    expect(pivot-Number(skirt?.positions[i])).toBeGreaterThanOrEqual(-1e-5);
+  // March a boot across each end of the exact old self-shadow and over
+  // both signed banks. The native lane must meet a monotonically falling
+  // actual triangulated shoulder without a gap or abrupt step.
+  const imported=new SurfaceGrid({min:{x:-128,z:-384},max:{x:256,z:0}});
+  for(const draw of deck.meshes)Array.from(imported.add(deck,draw));
+  let shoulderContacts=0;
+  let minFall=1;
+  let nativeSlopes=0;
+  for(const s of [-1.50,-1.10,-.87,-.65,-.29])for(const hand of [-1,1]){
+    const edge=1.9+(6.04/2-1.9)*(1+s/lead);
+    const inside=p(s,hand*(edge-.012));
+    const lane=native.sample(inside.x,inside.z,5.23);
+    expect(lane?.kind).toBe("road");
+    expect(lane?.y).toBeCloseTo(5.23,4);
+    let last=lane?.y??0;
+    for(let d=.012;d<.298;d+=.024){
+      const on=p(s,hand*(edge+d)),found=imported.sample(on.x,on.z,5.23);
+      const full=native.sample(on.x,on.z,5.23);
+      // Where the receiving public path extends over an outer shoulder,
+      // it must remain intact rather than being carved to match the fill.
+      expect(full?.kind).toBe("walk");
+      if(Math.abs((full?.y??0)-(found?.y??0))<1e-4)nativeSlopes++;
+      expect(found?.kind,JSON.stringify({seed:w.seed,s,hand,d,found})).toBe("walk");
+      const y=found?.y??0;
+      expect(y).toBeLessThan(last+1e-6);
+      expect(last-y).toBeLessThan(.028);
+      expect(y).toBeGreaterThan(5.035);
+      last=y;shoulderContacts++;
+    }
+    const fall=(lane?.y??0)-last;
+    expect(fall,JSON.stringify({seed:w.seed,s,hand,fall})).toBeGreaterThan(.043);
+    minFall=Math.min(minFall,fall);
+  }
+  expect(shoulderContacts).toBe(120);
+  expect(nativeSlopes).toBeGreaterThan(30);
   const errors:string[]=[];
   let road=0,walk=0,feet=0;
   function probe(move:readonly Pose[],others:readonly(readonly XZ[])[],threshold=false){
@@ -311,7 +367,7 @@ it.each(spacious)("ten long-estate bays are drivable with nine occupied neighbou
   }
   expect(road).toBeGreaterThan(16500);
   console.log("SPACIOUS_NATIVE",JSON.stringify({seed:w.seed,page:w.page,receiver:w.receiver,
-    params,parking:deck.parking,bytes,road,walk,feet,actualFacade:homes.map(h=>h.at)}));
+    params,parking:deck.parking,bytes,road,walk,feet,shoulderContacts,minFall,nativeSlopes,highestGrade,actualFacade:homes.map(h=>h.at)}));
 },45000);
 
 it("without a broad high-detail lease the native smaller U remains and larger demand isn't sold as parking",async()=>{

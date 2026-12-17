@@ -9,6 +9,7 @@ export type CourtFace = readonly [CourtPoint,CourtPoint,CourtPoint,CourtPoint];
 type Bank = -1|1;
 const banks=[-1,1] as const;
 const edge=5.70, aisle=3.02, rise=.23;
+export const estateThroatLead=2.16, estateThroatMouth=1.9;
 // The production vehicle test independently measures wheel and body motion
 // against these courses. No fixture poses or world locations enter generation.
 const lastTire=31.05, safeBodyEnd=31.9;
@@ -27,13 +28,40 @@ function soil(lo:number,hi:number,bank:Bank,wanted:readonly[number,number]):Cour
   return strip(lo,hi,bank,wanted[0],wanted[1],edge,edge,.035);
 }
 
+/** @param bank Signed side of the private taper. @param from First planted
+ * inlet course. @param to Last planted inlet course. @returns Graded mineral
+ * fill between the existing asphalt and the pocket, with no second lip.
+ * Share both horizontal seams with the lane/table and undisturbed soil. */
+function throatBatter(bank:Bank,from:number,to:number):CourtFace[] {
+  const lip=(s:number)=>estateThroatMouth+(aisle-estateThroatMouth)*(1+s/estateThroatLead);
+  const cuts:readonly (readonly[s:number,toe:number,y:number])[]=[
+    [-estateThroatLead,2.8,rise],
+    // Blend into the existing high table without a contact-culling slope.
+    [-estateThroatLead+.11,2.35,.145],
+    [from,2.35,.035],[to,3.54,.035],
+    [-.18,aisle+.69,.022],[0,aisle+.70,rise],
+  ];
+  const pieces:CourtFace[]=[];
+  for(const [i,left] of cuts.entries()){
+    const right=cuts[i+1];if(!right)break;
+    const [s0,q0,y0]=left,[s1,q1,y1]=right;
+    const a=strip(s0,s1,bank,lip(s0),lip(s1),q0,q1);
+    // Upper ridge remains the native lane at .23 m. The outer two
+    // corners meet the existing inlet soil and keep runoff outside the lane.
+    const low=(v:CourtPoint,y:number):CourtPoint=>[v[0],y,v[2]];
+    pieces.push(bank>0?[a[0],low(a[1],y0),low(a[2],y1),a[3]]
+      :[low(a[0],y0),a[1],a[2],low(a[3],y1)]);
+  }
+  return pieces;
+}
+
 /** @param run - Available surveyed straight course in metres. @param seed -
  * The resolver's stable stock seed. @returns Occupied asphalt, flush open
  * shoulders, bearing garden soil and interrupted concrete curbs. The vehicle
  * spine never cuts through a bed. Granular strips are flush with the aisle;
  * neither a tyre path nor a bumper overhang sees a raised cross obstruction. */
 export function longEstatePockets(run:number,seed:number){
-  const parking:CourtFace[]=[], shoulders:CourtFace[]=[], turn:CourtFace[]=[], ground:CourtFace[]=[], curbs:CourtFace[]=[];
+  const parking:CourtFace[]=[], shoulders:CourtFace[]=[], turn:CourtFace[]=[], ground:CourtFace[]=[], curbs:CourtFace[]=[], batter:CourtFace[]=[];
   const chance=(k:string)=>dice(seed,"pocket:"+k);
   const first:Bank=chance("garden-side")<.5?-1:1;
   const stop=Math.max(safeBodyEnd,run-.72);
@@ -94,6 +122,7 @@ export function longEstatePockets(run:number,seed:number){
     const s0=inlet[0]??-1.91,s1=inlet[1]??-.22;
     ground.push(soil(s0,s1,bank,[2.35,3.54]));
     curb(bank,s0,s1,2.38,3.57);
+    batter.push(...throatBatter(bank,s0,s1));
   }
   // The concrete toe lies on the rear strip, safely after the entire turn.
   const rearEnd=Math.min(run,stop+.15), across=.23+chance("joint")*.3;
@@ -101,7 +130,7 @@ export function longEstatePockets(run:number,seed:number){
     curbs.push([[stop,.257,x0],[stop,.257,x1],[rearEnd,.257,x1],[rearEnd,.257,x0]],
       [[stop,.05,x0],[stop,.257,x0],[stop,.257,x1],[stop,.05,x1]]);
   }
-  return {parking,shoulders,turn,ground,curbs,stop,first};
+  return {parking,shoulders,turn,ground,curbs,batter,stop,first};
 }
 
 /** @param paving - The installed parking occurrence in its native signed frame.

@@ -693,7 +693,10 @@ main residential lane read separately from the repaired granular shoulders.
 It releases real planting soil at the entry and bent return, rather than
 painting grass over a full slab. The toe and interrupted low curbs go
 only outside the swept body; shoulder changes remain flush within bumper
-overhangs. Climate, available run and the stable parcel seed vary the beds
+overhangs. At the narrow entry, a true granular batter falls from the
+unchanged road lip to each signed pocket's soil. It replaces only the two
+near-vertical neck faces; the public walk table, curb and drive stay in place.
+Climate, available run and the stable parcel seed vary the beds
 and their non-colliding tuft layer. Native checks exercise both turn hands
 and clearance to the actual raised curb triangles, without marking the
 individual bays. Marking is only a contextual finish (`parkingMarkings`: 0 bare, 1 painted); it does not
