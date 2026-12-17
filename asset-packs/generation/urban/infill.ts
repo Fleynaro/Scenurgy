@@ -30,6 +30,7 @@ import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-park
 import { yardParkingEdge } from "./yard-parking-edge";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
 import { innerYardLightSlots, seatInnerYardLight } from "./inner-yard-light";
+import { innerYardRestSlots } from "./inner-yard-rest";
 import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite, regionalStock } from "./regional";
@@ -769,6 +770,23 @@ export async function infill(
           if (fixtures.length && fixtures.length === offered.length) {
             for (const item of fixtures) resolved.set(item.slot.id, item.asset);
             slots = [...slots, ...fixtures.map(item => item.slot)];
+          }
+          // Quiet-use stock is optional. Only a complete native offer may
+          // change this edge; rejection keeps all certified equipment intact.
+          const rest = innerYardRestSlots(lot, input, surface, slots, resolved);
+          if (rest.length) {
+            const quiet = new Map<string, Asset>();
+            for (const slot of rest) {
+              const option = slot.options[0];
+              if (!option) break;
+              const received = await input.resolve(stockRequest(input, lot, slot, option, input.contextAt(slot.at)));
+              if (received.issue || !innerYardStockFits(slot, received.asset)) break;
+              quiet.set(slot.id, received.asset);
+            }
+            if (quiet.size === rest.length) {
+              for (const [id, stock] of quiet) resolved.set(id, stock);
+              slots = [...slots, ...rest];
+            }
           }
         } else slots = divide(lot, input, survey, false, false, true);
       }

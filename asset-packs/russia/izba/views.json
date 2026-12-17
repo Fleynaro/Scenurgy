@@ -78,6 +78,54 @@
       "values": {
         "lod": "far"
       }
+    },
+    {
+      "pack": "russia",
+      "model": "izba",
+      "preset": 0,
+      "file": "porch-387-open-near-hd.jpg",
+      "quality": "hd",
+      "camera": [-6.2, 3.8, 12, 0, 1.52, 5.1, 0.66],
+      "values": {
+        "entrance": "front",
+        "doorPosition": 0.5,
+        "deck": 1.76,
+        "porchShelter": "open",
+        "seed": 387,
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "izba",
+      "preset": 0,
+      "file": "porch-387-left-near-hd.jpg",
+      "quality": "hd",
+      "camera": [-6.2, 3.8, 12, 0, 1.52, 5.1, 0.66],
+      "values": {
+        "entrance": "front",
+        "doorPosition": 0.5,
+        "deck": 1.76,
+        "porchShelter": "left",
+        "seed": 387,
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "izba",
+      "preset": 0,
+      "file": "porch-387-both-near-hd.jpg",
+      "quality": "hd",
+      "camera": [-6.2, 3.8, 12, 0, 1.52, 5.1, 0.66],
+      "values": {
+        "entrance": "front",
+        "doorPosition": 0.5,
+        "deck": 1.76,
+        "porchShelter": "both",
+        "seed": 387,
+        "lod": "near"
+      }
     }
   ]
 }

@@ -84,6 +84,8 @@ All controls are independent construction settings, not preset IDs. The common g
 | `stairRise`    | Target stair rise                            | 0.13–0.2 m (step 0.01)  | 0.17    |
 | `railing`      | Side rail height                             | 0–1.12 (step 0.01)      | 0.82    |
 | `balusters`    | Rail spindles / metre                        | 2–10 (step 1)           | 6       |
+| `porchShelter` | Entrance side screening | auto, open, left, right, both | auto |
+| `screenHeight` | Boarding top above the deck | 1.12–1.74 m (step 0.02) | 1.42 |
 | `balcony`      | Upper street balcony / width · zero disables | 0–1 (step 0.01)         | 0       |
 
 ## Age, exposure and repairs

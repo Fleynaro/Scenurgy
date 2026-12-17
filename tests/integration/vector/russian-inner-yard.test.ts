@@ -35,6 +35,7 @@ async function native(site: Site) {
 
 it("runs a signed shared lane and a separate two-metre pedestrian branch into a real interior play recess", async () => {
   let accepted = 0;
+  const layouts = new Set<number>();
   for (const site of roomy) {
     const {rows,limits} = await native(site);
     const group = rows.filter(row => row.id.startsWith(site.key));
@@ -83,10 +84,38 @@ it("runs a signed shared lane and a separate two-metre pedestrian branch into a 
       contact(offset(play.at,play.yaw,dx,Number(play.params?.depth)/2-q));
     expect(Math.abs(relative(path.at,path.yaw,play.at).z)+z).toBeGreaterThan(2);
     expect(contacts).toBeGreaterThan(140);
+    const beds = group.filter(i => i.id.includes(":resident-edge:"));
+    expect(beds).toHaveLength(site.seed === 162 ? 3 : 2);
+    layouts.add(beds.length);
+    const outer = Math.sign(relative(play.at, play.yaw, beds[0]!.at).x);
+    const span = Number(play.params?.width) / 2;
+    const usable = span - 1.46;
+    // Sample the continuous unplanted passage from actual triangles, both
+    // flanks of its width, with the garden installed and the swing reserved.
+    expect(usable).toBeGreaterThanOrEqual(1.30);
+    for(const n of [.12,.42,.66,.98])for(let f=-1.85;f<=2.15;f+=.15)
+      contact(offset(play.at,play.yaw,-outer*(1.46+usable*n),f));
+    expect(new Set(beds.map(b => b.id)).size).toBe(beds.length);
+    for(const bed of beds){
+      expect(bed.providerId).toBe("streetscape.planter");
+      expect(owner(bed.at)).toEqual(owner(play.at));
+      let found = 0, floor = Infinity;
+      for(const mesh of bed.meshes)for(let i=0;i<mesh.positions.length;i+=3){
+        const p=relative(play.at,play.yaw,offset(bed.at,bed.yaw,mesh.positions[i]!,mesh.positions[i+2]!));
+        expect(outer*p.x).toBeGreaterThan(1.46+.16);
+        expect(Math.abs(p.x)).toBeLessThan(span);
+        expect(Math.abs(p.z)).toBeLessThan(Number(play.params?.depth)/2);
+        floor=Math.min(floor,mesh.positions[i+1]!+bed.at.y);
+        found++;
+      }
+      expect(found).toBeGreaterThan(0);
+      expect(floor).toBeCloseTo(play.at.y+.23,4);
+    }
     console.log("INNER_YARD_NATIVE",JSON.stringify({seed:site.seed,owner:owner(path.at),contacts,
       drive:drive.at,width:path.params?.width,classId:equipment.classId,pad:[play.params?.width,play.params?.depth],limits}));
   }
-  expect(accepted).toBeGreaterThan(0);
+  expect(accepted).toBe(roomy.length);
+  expect(layouts).toEqual(new Set([2,3]));
 },55000);
 
 it("does not take the compact four-stair service yard merely to force an amenity",async()=>{
@@ -94,7 +123,7 @@ it("does not take the compact four-stair service yard merely to force an amenity
   const group=rows.filter(i=>i.id.startsWith(cramped.key));
   expect(group.filter(i=>i.classId==="apartment")).toHaveLength(3);
   expect(group.filter(i=>i.id.startsWith(cramped.key+"spur"))).toHaveLength(4);
-  expect(group.filter(i=>i.id.startsWith(cramped.key+"pocket:"))).toEqual([]);
+  expect(group.filter(i=>i.id.startsWith(cramped.key+"pocket:")||i.id.startsWith(cramped.key+"resident-edge:"))).toEqual([]);
   expect(group.find(i=>i.id===cramped.key+"drive")?.params?.width).toBe(5.6);
 },26000);
 

@@ -67,6 +67,8 @@ const porch = {
   stairRise: m("Target stair rise", 0.17, 0.13, 0.2),
   railing: range("Side rail height", 0.82, 0, 1.12),
   balusters: count("Rail spindles / metre", 6, 2, 10),
+  porchShelter: choice("Entrance side screening", "auto", "open", "left", "right", "both"),
+  screenHeight: m("Boarded screen height above deck", 1.42, 1.12, 1.74, 0.02),
   balcony: range("Upper street balcony / width · zero disables", 0),
 };
 const condition = {

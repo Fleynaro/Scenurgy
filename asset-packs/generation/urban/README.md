@@ -874,3 +874,17 @@ banks at every geometry LOD rather than relying on markings or a flat decal.
 On an inferred, flat modern Russian local street, an explicitly residential frontage opposite a continuous industrial or service frontage can put the existing walking space where residents will use it. A compact lane with one footway turns it toward the homes; an already shared lane remains shared. On paired streets the work side retains a raised band, while the housing bank receives the balance of the same total pavement. The two sides can mirror. Lane count, vehicle width, shoulders and outer street envelope are unchanged. This is not a sidewalk design standard, a new crossing, or a driveway.
 
 Both land uses must own continuous six-metre-deep strips between the turning mouths. A site touching one corner is insufficient. Authored roads, explicit walking demands, other regions, park frontages, slopes and protected land do not opt in. Regional context: [Motovilikha in the Perm Museum of Local Lore](https://old.museumperm.ru/exhibition/61/) and [Samara State Technical University research on the residential quarters of Bezymyanka](https://journals.eco-vector.com/2542-0151/article/view/54053); the measured widths in this planner are a gameplay allocation, not widths taken from either reference. The geometry is checked on generated settlement/service and city/industrial sites, with both orientations, signed owner and neighbour plans, and the actual road/footway contacts in a Mid-LOD owner packet (no image claim).
+
+
+### An inhabited border on a wide inward court
+
+A certified inner apartment courtyard can place two or three low resident
+planters on the outboard side of its play slab, when a continuous inside foot
+strip remains and the planter boxes clear the full reserved play volume, the
+bench, existing lights and the approach. Wider shoulders permit another
+separate bed. Courts choose length, offset and timber or masonry stock; dormant
+planting retains the same bed footprints. Check the original owner, protected
+sites, dry level support and actual native planter triangles. If any bed does
+not fit, keep the already installed facilities: the garden is never a reason
+to reroute or narrow the approach or the signed motor yard. No new paving or
+parking is produced by these beds.

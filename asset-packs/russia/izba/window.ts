@@ -4,6 +4,13 @@ import type { Elevation } from "../elevation";
 import type { Izba } from "./parameters";
 import type { Bore } from "./wall";
 
+/** @param p - Nominal opening and surround, conservative for narrowed apertures.
+ * @returns Farthest possible outside reach of the shutter and its brackets.
+ * The Z-axis reach cannot exceed the radial distance from the Y-axis hinge. */
+export function shutterProjection(p: Pick<Izba, "openingWidth" | "trim">): number {
+  return 0.162 + Math.hypot(p.openingWidth / 2 + 0.7 * p.trim, 0.038);
+}
+
 /** Pair of working plank leaves. The hinge lies outside the carving; the
  * selected bay already includes the swept space for both neighbours. Each
  * control belongs to one window, and never includes boards nailed over it. */
