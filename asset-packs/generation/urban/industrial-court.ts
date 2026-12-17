@@ -1,4 +1,4 @@
-import type { Asset, PageInput, XZ } from "../contracts";
+import { LAND_USES, type Asset, type PageInput, type XZ } from "../contracts";
 import { boundsOf, dice, owner } from "../core";
 import { touches } from "../core/spatial";
 import { servicedBy } from "./court-access";
@@ -33,15 +33,17 @@ function sameOwner(a: XZ, b: XZ) {
  * @returns An atomic complex with its public access fitted to existing roads.
  * The receiver owns one local driveway tablet, not a district or a through street. */
 export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey,
-  programme: "industrial" | "service" | "compact" = "industrial",
+  programme: "industrial" | "service" | "compact" | "inferred" = "industrial",
 ) {
-  const compact = programme === "compact";
+  const inferred = programme === "inferred";
+  const compact = programme === "compact" || inferred;
   const use = programme === "service" ? "service" : "industrial";
   const covers = input.landUseCovers;
   const { at, width, depth, yaw, id, pavingWidth, roadWidth } = lot;
   const { plan, surface, lots } = survey;
   const c = input.contextAt(at);
-  if (!covers || !lots || c.landUse !== use || c.region !== "russia" ||
+  if (!lots || (inferred ? c.landUse !== undefined || c.industry === 0 : !covers || c.landUse !== use) ||
+      c.region !== "russia" ||
       (c.era !== undefined && c.era !== "modern") || c.density === 0 || c.urbanDetail === 0 ||
       lot.village || lot.court || lot.exposed || lot.bench || lot.ribbon || lot.bank ||
       lot.quayAccess || lot.parkWalk || lot.promenade || lot.estateGarden || lot.ribbonPocket ||
@@ -57,8 +59,10 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   // the public boundary in front stays at the existing street edge.
   const guard = corners(offset(at, yaw, 0, -2.5), yaw, width + 10, depth + 5);
   const permitted = use === "service" ? municipal : industrial;
-  if (!covers(shape, permitted) || !covers(guard, permitted) ||
-      input.protectedLand?.(shape) || input.protectedLand?.(guard)) return;
+  const admitted = inferred
+    ? ![shape,guard].some(p=>input.landUseOverlap?.(p,LAND_USES))
+    : covers?.(shape,permitted) && covers?.(guard,permitted);
+  if (!admitted || input.protectedLand?.(shape) || input.protectedLand?.(guard)) return;
   const setback = boundsOf(guard);
   if (input.reservations.some(r =>
     r.id.startsWith("pin:") && touches(r.bounds, setback))) return;

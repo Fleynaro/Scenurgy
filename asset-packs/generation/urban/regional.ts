@@ -5,6 +5,7 @@ import { regionalOffer } from "../resolver/regional";
 import type { Parcel } from "./frontage";
 import type { Kind } from "./pockets";
 import { collectorWidth } from "./interchange";
+import { districtCottage } from "./soft-district";
 
 /** A policy nominates an envelope, not an asset or a palette. Generic
  * zoning remains the fit fallback and owns all preserved civic programmes. */
@@ -26,7 +27,12 @@ type DistrictPolicy = {
  * biases renewal; location favours a retained older centre independently.
  */
 function microdistrict(lot: Parcel, seed: number): Kind | undefined {
-  const { id, block, corridor, density, width, depth, centerScore: core, urbanity } = lot;
+  const { id, block, corridor, density, width, depth, centerScore, urbanity } = lot;
+  // Only selection uses this small prior. Do not write it back to the
+  // effective centrality/density, or couple residential type to cost.
+  const bias = lot.context.centrality !== undefined ? 0
+    : lot.districtBias === "core" ? .10 : lot.districtBias === "panel" ? -.09 : 0;
+  const core = Math.max(0,Math.min(1,centerScore+bias));
   const draw = (key: string) => dice(seed, id + ":plot:" + key);
   const sector = (key: string) =>
     dice(seed, JSON.stringify([corridor, Math.floor(block / 2), key]));
@@ -36,7 +42,7 @@ function microdistrict(lot: Parcel, seed: number): Kind | undefined {
   // A market ribbon owns its pair of street thresholds, and a graded
   // terrace accepts only the residence whose foundations it surveyed.
   if (lot.ribbon || lot.bench || lot.green || lot.bank || lot.exposed) return;
-  if (lot.village || density <= 0.53 || urbanity < 0.59) {
+  if (lot.village || density <= 0.53 || urbanity < 0.59 || districtCottage(lot,seed)) {
     if (lot.court) return;
     if (width >= 12 && depth >= 15 && draw("timber") < 0.65 - 0.41 * cost)
       return regionalOffer("timber-home");

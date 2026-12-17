@@ -47,6 +47,8 @@ type PageOptions = Readonly<{
   includeDefaults?: boolean;
   /** Opt-in visual experiment on signed horizon owners only; no authored-map change. */
   horizonEntries?: true;
+  /** Disable optional inferred profiles for same-map baseline QA. */
+  softDistricts?: boolean;
   /** Compare the exact same original authoring during physical QA. */
   inlandShoulder?: false;
   /** Disable optional, late street façade detail without changing native placement. */
@@ -189,6 +191,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         (c?.tradition !== undefined && c.tradition !== prepared.map.context?.tradition),
     );
   const protection = {
+    ...(options.softDistricts !== false && { softDistricts: true as const }),
     ...(prepared?.protectedLand && { protectedLand: prepared.protectedLand }),
     ...(prepared?.landUseOverlap && { landUseOverlap: prepared.landUseOverlap }),
     ...(prepared?.landUseCovers && { landUseCovers: prepared.landUseCovers }),

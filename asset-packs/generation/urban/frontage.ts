@@ -1,4 +1,5 @@
 import { blockFace } from "./block-face";
+import { inferDistrict, type SoftDistrict } from "./soft-district";
 import { gateRise } from "./village-gates";
 import { promenades } from "./promenade";
 import { parkWalks } from "./park-walk";
@@ -61,6 +62,8 @@ export interface Parcel {
   readonly courtAccess?: CourtGate;
   /** Weak prior from the same signed town graph, never an authored axis. */
   readonly townGrain?: TownGrain;
+  /** Optional preference from the same uncut block, never an authored use. */
+  readonly districtBias?: SoftDistrict;
   /** A civic walk can use this bank's measured retained sidewalk. */
   readonly estateFeeder?: true;
   /** Compact frontage on a through road cutting across the grid. */
@@ -382,6 +385,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
       // overpass is never counted as a driveway. Its slip lanes still carve
       // out buildable wedges through the ordinary ribbon-clearance test.
       const axial = !!d.crossing && Math.abs(i + 0.5) < 1 && Math.abs(j + 0.5) < 2;
+      const bias = input.softDistricts && !axial
+        ? inferDistrict(input,surface,d,i,j,[a,b,c,e],[south,east,north,west]) : undefined;
       const ns = Number(!!south) + Number(!!north),
         ew = Number(!!east) + Number(!!west);
       const northSouth =
@@ -662,6 +667,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
               density,
               centerScore,
               ...(d.townGrain && { townGrain: d.townGrain }),
+              ...(bias && context.landUse === undefined && { districtBias: bias }),
               urbanity,
               width,
               depth,

@@ -79,6 +79,7 @@ import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./qua
 import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
 import { industrialCourt, workyardApproachId, workyardStockFits } from "./industrial-court";
+import { districtCottage } from "./soft-district";
 import { civicFrontage, isLandmark } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
@@ -101,7 +102,7 @@ import { pockets, type Kind, type Slot } from "./pockets";
  * @returns Ranked classes that genuinely fit this part of the town.
  * The employment gradient affects both height and land use. Gothic finish
  * alone never converts a contemporary office into a medieval cottage. */
-function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
+function zoning(lot: Parcel, pick: (key: string) => number, cottage = false): Kind[] {
   const { width, depth, centerScore, density, village, context } = lot;
   const use = pick("use"),
     h = pick("vertical");
@@ -136,7 +137,7 @@ function zoning(lot: Parcel, pick: (key: string) => number): Kind[] {
   // Prefer an actual run of houses on local streets. Keep occasional
   // neighbourhood services at corners; an urbanity of one only means
   // "inside" and must not convert a low-density suburb into a CBD.
-  if (!lot.court && !lot.exposed && (density <= 0.53 || lot.urbanity < 0.58)) {
+  if (!lot.court && !lot.exposed && (cottage || density <= 0.53 || lot.urbanity < 0.58)) {
     const corner = lot.station === 0 || lot.station + 1 === lot.count;
     if (!corner || lot.urbanity < 0.4 || pick("corner-store") > 0.19) return [house];
     return [
@@ -290,7 +291,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
     const court = industrialCourt(lot, input, survey);
     if (court) return court;
   }
-  const options = zoning(lot, pick);
+  const options = zoning(lot, pick, districtCottage(lot,input.map.seed));
   const local = localProgramme(lot, input.map.seed);
   if (local && (local.classId !== "house" || options[0]?.classId === "house"))
     options.unshift(local);
@@ -303,6 +304,13 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   const primary = options[0]?.classId ?? "house";
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
   if (site) return survey?.lots ? fuelAccess(lot, input, site, survey) ?? site : site;
+  // Keep the existing civic and motor orders. One physically admitted
+  // light workplace can replace an ordinary dwelling proposal, not a zone.
+  if (!skipWorkyard && survey && !park && !landmark && lot.districtBias === "work" &&
+      (primary === "apartment" || primary === "house") && pick("work-front") < .70) {
+    const court = industrialCourt(lot,input,survey,"inferred");
+    if (court) return court;
+  }
   if (!landmark && !park && local && survey) {
     const candidate = garageYard(lot, input.map.seed, step);
     const court = candidate && opposedGarageCourt(lot, input, candidate, survey);

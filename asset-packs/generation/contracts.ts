@@ -310,6 +310,8 @@ export type PageInput = Readonly<{
   bounds: Bounds;
   lod: Lod;
   signal?: AbortSignal;
+  /** Opt-in planning experiment. Never a source or a wire/asset field. */
+  softDistricts?: true;
   /** Spatial hard limit, tested over the whole occupied shape. */
   protectedLand?: HistoricLand;
   /** True when a nonzero part of the footprint has an effective requested land use. */
