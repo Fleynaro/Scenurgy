@@ -1,3 +1,5 @@
+import { widenCollector } from "./arterial";
+import { preserveFuelAccess, type FuelAccessGuard } from "./arterial-access";
 import { laneEnvelope } from "../core/era";
 import { riverStreets } from "./river";
 import { depotFootprint } from "./depot";
@@ -332,16 +334,91 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
   return { edges, towns, kept, exchanges, area, tram, depots, original: free, survey };
 }
 
+/** The existing physical graph, without any adaptive traffic capacity. */
+function groundGraph(input: SurveyInput, surface: Surface, issues: Issue[]) {
+  const plan = bed(input, surface, issues);
+  const { towns, kept, edges, exchanges, tram, original, survey } = plan;
+  if (towns.length) edges.push(...riverStreets(input, surface, bed));
+  return {
+    ...plan,
+    edges: closeInterruptedStreets(
+      survey,
+      surface,
+      original,
+      kept,
+      edges,
+      tram,
+      exchanges.flatMap(intervals),
+    ),
+  };
+}
+
 /** @param input - Page-local map and exact obstacle set. @param surface - Shared bed.
  * @returns Local land partition, retained street frontages, and complete
  * native route requests. Owners and their immediate neighbours use precisely
  * the same topology. No mesh buffers are allocated during this stage. */
-export function streets(input: SurveyInput, surface: Surface) {
+export function streets(
+  input: SurveyInput,
+  surface: Surface,
+): ReturnType<typeof projectGraph> {
   const issues: Issue[] = [];
-  const { edges: originalEdges, towns, kept, exchanges, area, tram, depots, original, survey } = bed(input, surface, issues);
-  if (towns.length) originalEdges.push(...riverStreets(input, surface, bed));
-  const edges = closeInterruptedStreets(survey, surface, original, kept, originalEdges, tram, exchanges.flatMap(intervals));
+  const original = groundGraph(input, surface, issues);
+  const edges = widenCollector(
+    input,
+    original.towns,
+    original.edges,
+    (r) => original.tram.has(r),
+    (survey, land) => {
+      const local = groundGraph(survey, land, []);
+      let known: FuelAccessGuard | undefined;
+      return {
+        edges: local.edges,
+        exchanges: new Set(local.exchanges.map((p) => p.source)),
+        rail: (r) => local.tram.has(r),
+        protectedSweeps: [
+          ...local.exchanges.flatMap(intervals),
+          ...local.depots.map((d) => depotFootprint(d).run),
+        ],
+        survey: local.survey,
+        surface: land,
+        keepsAccess: (roads, mouths) =>
+          (known ??= preserveFuelAccess(
+            local.survey,
+            land,
+            local.edges.length,
+            () =>
+              projectGraph(survey, land, [], local, local.edges, local.kept),
+          ))(roads, mouths),
+      };
+    },
+  );
+  // The same admitted section sets the real vehicle verge and the land
+  // survey. A stale 10.6 m frontage against 18 m pavement erases lots.
+  const admitted =
+    edges === original.edges
+      ? undefined
+      : new Map(
+          edges.flatMap((r, i) =>
+            r === original.edges[i] ? [] : [[r.id, r] as const],
+          ),
+        );
+  const kept = admitted?.size
+    ? original.kept.map((r) => admitted.get(r.id) ?? r)
+    : original.kept;
+  return projectGraph(input, surface, issues, original, edges, kept);
+}
+
+function projectGraph(
+  input: SurveyInput,
+  surface: Surface,
+  issues: Issue[],
+  plan: ReturnType<typeof groundGraph>,
+  edges: readonly Run[],
+  kept: readonly Run[],
+) {
+  const { towns, exchanges, area, tram, depots } = plan;
   const nodes = trim(edges);
+
   shareStaggeredThroat(nodes, edges, (edge, a, b) => {
     const middle = interpolate(a.p, b.p, .5);
     // No overlays on an authored rail, marine approach, elevated street,

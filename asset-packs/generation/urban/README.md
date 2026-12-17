@@ -1531,3 +1531,22 @@ reserved-site checks still apply. No new garage, parking or Builder option is
 specified here. [Native tests](../../../tests/integration/vector/russian-authored-private-density.test.ts)
 cover two existing signed Russian worlds, two LODs, real road sidedness
 and nested opt-outs.
+
+## Four-lane collector fallback
+
+The modern Russian street survey can enlarge one existing two-lane collector when a city has
+no built wide avenue or interchange and the existing graph can sustain the extra capacity.
+The complete signed catchment selects one unbroken run of three to five retained blocks.
+Each end must already feed at least two continuing streets, including a collector. The centreline
+and graph are unchanged; 18 m native stock widens the driving surface and keeps raised walks.
+
+This is not a new road or a local viewport-width override. The derived pavement and junction
+mouths must avoid every protected lease, shore and rail approach; every neighbouring mouth
+keeps its usable clearance. A functioning native filling-station entrance protected by the old
+driveway survey causes a reroute of the capacity choice, not removal of the business.
+The reallocated section feeds parcel siting as well as mesh projection, so new kerbs do not
+reject all the existing frontage candidates by continuing to measure against a stale width. Historical land, relief, small settlements, existing wide authored
+or inferred routes and unfit local layouts keep their original sections. A local admission cache
+records the exact reservation signatures from the full city catchment, not just the camera tile.
+Native World tests verify wheel contact in both directions, including 2↔4 transitions on two
+unmodified city seeds whose selected corridors cross different signed page boundaries.
