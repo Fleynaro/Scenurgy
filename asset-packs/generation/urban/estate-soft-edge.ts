@@ -61,17 +61,17 @@ function growing(context:Context) {
   return (context.plantCover??1)>.14 && (context.snow??0)<.62 && (context.winter??0)<.75;
 }
 
-/** @param slot Already measured native soil box beside the family activity.
- * @param asset Verified replacement source; its semantic provider/params stay.
+/** @param slot Measured soil box next to an admitted domestic use.
  * @param input Exact owner seed, LOD and inherited authoring.
  * @param ground Authoritative grade at the placement, not a decorative plane.
  * @param yaw Facing of the original walk and verge in radians.
- * @returns The same reserved lawn, with a low taper into native soil.
- * The curved edge stays *inside* the former rectangle at every LOD. */
-export function estateSoftVerge(slot:Slot,asset:Asset,input:PageInput,ground:Surface,yaw:number):Asset {
-  if(!(ground instanceof LandSurface)||slot.width<1.6||slot.depth<1.6)return asset;
+ * @param widthFloor Minimum supported bed width in metres; never a grant to widen the slot.
+ * @returns A low tapered soil course rooted wholly within the given envelope,
+ * or undefined when no authoritative survey is available. */
+export function estateGroundedVerge(slot:Slot,input:PageInput,ground:Surface,yaw:number,widthFloor=1.6):readonly GalleryMesh[]|undefined {
+  if(!(ground instanceof LandSurface)||slot.width<widthFloor||slot.depth<1.6)return;
   const {width,depth,at}=slot,seed=input.map.seed,grade=ground.groundAt(at);
-  if(!Number.isFinite(grade))return asset;
+  if(!Number.isFinite(grade))return;
   const shift=dice(seed,slot.id+":pocket-edge")*Math.PI*2;
   const phase=dice(seed,slot.id+":pocket-shape")*Math.PI*2;
   // This ring is a taper, not a curb. Its outer station follows the same
@@ -97,8 +97,15 @@ export function estateSoftVerge(slot:Slot,asset:Asset,input:PageInput,ground:Sur
   // This does not allocate another decal or alter navigation on the patio.
   const {colors:unused,...soil}=mesh(profile,"lawn","garden-soil");
   void unused;
-  const meshes=featherGarden([{...soil,color:turf}],at,yaw,input,ground,width,depth);
-  return checked(slot,asset,input,meshes);
+  return featherGarden([{...soil,color:turf}],at,yaw,input,ground,width,depth);
+}
+
+/** @param slot Surveyed family-yard bed. @param asset Native fallback.
+ * @param input Exact owner job. @param ground Authoritative parcel grade.
+ * @param yaw Original bed yaw in radians. @returns Existing or re-measured verge stock. */
+export function estateSoftVerge(slot:Slot,asset:Asset,input:PageInput,ground:Surface,yaw:number):Asset {
+  const meshes=estateGroundedVerge(slot,input,ground,yaw);
+  return meshes?checked(slot,asset,input,meshes):asset;
 }
 
 /** @param m Shared low-shrub buffer. @param x Bed-local x in metres.
@@ -124,33 +131,62 @@ function shrub(m:SoftMesh,x:number,z:number,base:number,radius:number,height:num
   }
 }
 
-/** @param m The separate low-bloom mesh. @param x Local stem x in metres.
- * @param y Height of the blossom in metres. @param z Local stem z in metres.
- * @param a Heading of a small two-face flower. @param r Flower radius in metres.
- * @param tint Linear petal pigment. @returns Nothing; a compact opaque crown. */
-function bloom(m:SoftMesh,x:number,y:number,z:number,a:number,r:number,tint:Tint) {
-  const sx=Math.cos(a)*r,sz=Math.sin(a)*r;
-  const i=vertex(m,x-sx,y-.017,z-sz,0,1,0,tint);
-  vertex(m,x+.21*sz,y+.036,z-.21*sx,0,1,0,tint);
-  vertex(m,x+sx,y-.016,z+sz,0,1,0,tint);
-  vertex(m,x-.60*sz,y+.011,z+.60*sx,0,1,0,tint);
-  m.indices.push(i,i+1,i+3,i+1,i+2,i+3);
+/** @param shrub The indexed crowns already emitted for this cluster.
+ * @param start First index offset owned by those crowns.
+ * @param x Bed-local metres right. @param z Bed-local metres forward.
+ * @returns Highest true canopy face at the vertical stem, or no support. */
+function crownSurface(shrub:SoftMesh,start:number,x:number,z:number):number|undefined {
+  const {indices,positions:p}=shrub;
+  let upper:number|undefined;
+  for(let i=start;i<indices.length;i+=3){
+    const a=indices[i]!*3,b=indices[i+1]!*3,c=indices[i+2]!*3;
+    const ax=p[a]!,az=p[a+2]!,bx=p[b]!-ax,bz=p[b+2]!-az,cx=p[c]!-ax,cz=p[c+2]!-az;
+    const det=bx*cz-bz*cx;
+    if(Math.abs(det)<1e-10)continue;
+    const u=((x-ax)*cz-(z-az)*cx)/det,v=(bx*(z-az)-bz*(x-ax))/det;
+    if(Math.min(u,v,1-u-v)<-1e-7)continue;
+    const y=p[a+1]!+u*(p[b+1]!-p[a+1]!)+v*(p[c+1]!-p[a+1]!);
+    upper=upper===undefined?y:Math.max(upper,y);
+  }
+  return upper;
 }
 
-/** @param slot Certified low planted separator outside the stairs and motor lane.
- * @param asset Compatible native delivered planter, which remains the fallback.
+/** @param m Bloom material buffer. @param stems Supporting leaf-material buffer.
+ * @param x Bed-local stem x in metres. @param y Actual canopy surface at the stem.
+ * @param z Bed-local stem z in metres. @param a Heading of the flower.
+ * @param r Petal radius in metres. @param lift Peduncle height above the measured crown in metres.
+ * @param tint Linear petal pigment. @returns A petal fan and two physical stem faces. */
+function bloom(m:SoftMesh,stems:SoftMesh,x:number,y:number,z:number,a:number,r:number,lift:number,tint:Tint) {
+  const dx=Math.cos(a),dz=Math.sin(a),sx=dx*r,sz=dz*r,head=y+lift;
+  const i=vertex(m,x,head,z,0,1,0,tint);
+  vertex(m,x-sx,head-.016,z-sz,0,1,0,tint);
+  vertex(m,x+.21*sz,head+.019,z-.21*sx,0,1,0,tint);
+  vertex(m,x+sx,head-.015,z+sz,0,1,0,tint);
+  vertex(m,x-.60*sz,head+.010,z+.60*sx,0,1,0,tint);
+  m.indices.push(i,i+1,i+4,i,i+4,i+3,i,i+3,i+2,i,i+2,i+1);
+  // Real peduncle crosses the measured leaf surface and ends at the fan's
+  // shared center. A bloom never floats on an estimated crown height.
+  const stemTint:Tint=[.103,.196,.059],base=y-.018,width=.008;
+  const tip=vertex(stems,x,head,z,0,1,0,stemTint);
+  const a0=vertex(stems,x-dx*width,base,z-dz*width,-dz,.16,dx,stemTint);
+  const a1=vertex(stems,x+dx*width,base,z+dz*width,-dz,.16,dx,stemTint);
+  const b0=vertex(stems,x-dz*width,base,z+dx*width,dx,.16,dz,stemTint);
+  const b1=vertex(stems,x+dz*width,base,z-dx*width,dx,.16,dz,stemTint);
+  stems.indices.push(tip,a0,a1,tip,b0,b1);
+}
+
+/** @param slot Certified planted separator outside stairs and any motor lane.
  * @param input Owner environment and deterministic seed. @param ground Parcel terrain.
  * @param yaw Native slot orientation in radians.
- * @returns Uneven foliage groups rooted directly in that bed, or original
- * stock during authored sparse/winter contexts. Keep the existing provider,
- * no tree or accessible obstruction over the neighbouring foot-course. */
-export function estateLowPlanting(slot:Slot,asset:Asset,input:PageInput,ground:Surface,yaw:number):Asset {
+ * @returns Native uneven low foliage rooted in this bed; no prefab pots,
+ * tree or accessible obstruction over the neighbouring foot-course. */
+export function estateLowFoliage(slot:Slot,input:PageInput,ground:Surface,yaw:number):readonly GalleryMesh[]|undefined {
   const context=input.contextAt(slot.at);
-  if(!growing(context)||slot.width<.56||slot.depth<1.45)return asset;
+  if(!growing(context)||slot.width<.56||slot.depth<1.45)return;
   const {width,depth,at}=slot,grade=ground.groundAt(at),seed=input.map.seed;
-  if(!Number.isFinite(grade))return asset;
+  if(!Number.isFinite(grade))return;
   const roll=(key:string)=>dice(seed,slot.id+":"+key);
-  const low=buffer(),petals=buffer();
+  const low=buffer(),petals=buffer(),stems=buffer();
   // Scale by the signed niche and actual canopy corner bound, not precise
   // seed coordinates. Both tenders and modest mature frontages can use it.
   const tended=(context.cost??.4)*.68+(context.urbanDetail??.7)*.22+roll("care")*.10;
@@ -166,6 +202,7 @@ export function estateLowPlanting(slot:Slot,asset:Asset,input:PageInput,ground:S
     if(radius<.12||!Number.isFinite(y))continue;
     const h=(.32+.25*roll(key+":profile"))*(.76+.24*(context.plantCover??1));
     const tint:Tint=roll(key+":leaf")<.5?[.074,.159,.05]:[.118,.205,.075];
+    const crownStart=low.indices.length;
     shrub(low,x,z,y,radius,h,phase,tint,input.lod===2?6:9);
     if(input.lod===2)continue;
     const branchZ=z+Math.cos(phase)*radius*.48,branchX=x+Math.sin(phase)*radius*.22;
@@ -179,12 +216,21 @@ export function estateLowPlanting(slot:Slot,asset:Asset,input:PageInput,ground:S
       for(let j=0;j<(input.lod===0?8:4);j++){
         const a=phase+j*2.39996;
         const rx=radius*.53*Math.sin(a),rz=radius*.55*Math.cos(a);
-        bloom(petals,x+rx,y+h*(.73+.16*roll(key+":"+String(j))),z+rz,a,.044+.021*tended,color);
+        const surface=crownSurface(low,crownStart,x+rx,z+rz);
+        if(surface!==undefined)bloom(petals,stems,x+rx,surface,z+rz,a,.044+.021*tended,.029+.033*roll(key+":"+String(j)),color);
       }
     }
   }
-  if(!low.indices.length)return asset;
+  if(!low.indices.length)return;
   const meshes=[mesh(low,"estate-low-planting","garden-foliage")];
-  if(petals.indices.length)meshes.push(mesh(petals,"estate-seasonal-buds","garden-foliage"));
-  return checked(slot,asset,input,meshes);
+  if(petals.indices.length)meshes.push(mesh(stems,"estate-seasonal-stems","garden-foliage"),mesh(petals,"estate-seasonal-buds","garden-foliage"));
+  return meshes;
+}
+
+/** @param slot Surveyed family-yard planting slot. @param asset Native fallback.
+ * @param input Exact owner job. @param ground Authoritative parcel grade.
+ * @param yaw Original bed yaw in radians. @returns Existing or rechecked foliage stock. */
+export function estateLowPlanting(slot:Slot,asset:Asset,input:PageInput,ground:Surface,yaw:number):Asset {
+  const meshes=estateLowFoliage(slot,input,ground,yaw);
+  return meshes?checked(slot,asset,input,meshes):asset;
 }

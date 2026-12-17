@@ -30,6 +30,7 @@ import { longEstateYardStock } from "./long-estate-yard";
 import { longEstatePocketPlants } from "./long-estate-pockets";
 import { screenedPlanting } from "./screened-planting";
 import { estateAmenities } from "./estate-amenities";
+import { estateDoorBeds } from "./estate-door-beds";
 import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
 import { residentialBlock } from "./residential-block";
 import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
@@ -1295,6 +1296,12 @@ export async function infill(
       }
     }
     if (planting.length === 2) instances.push(...planting);
+    // These planted strips are confined to already inhabited, certified land.
+    // Do not change the path/door programme if a bed cannot be installed.
+    if(certifiedStock?.has(lot.id+longResidentialCourt+"parking")){
+      const front=estateDoorBeds(motorEstateLand(lot),slots,certifiedStock,input,surface);
+      instances.push(...front.map(bed=>({...bed,meshes:pool(bed.meshes)})));
+    }
     if (input.screenedGarden && certifiedStock?.size === slots.length &&
         slots.some(s => s.id.startsWith(lot.id + screenedCourt))) {
       input.screenedGarden(() => screenedPlanting(lot, input, surface, slots));

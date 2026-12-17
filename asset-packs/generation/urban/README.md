@@ -716,6 +716,20 @@ LODs, including default marked and bare asphalt, and check that ten spaces
 remain reachable without entering the play area. A separate technical CPU
 overview shows the preceding parking geometry only; no current Windows/
 Babylon or vehicle animation result is claimed for the complete yard.
+[Household entrance beds](estate-door-beds.ts) add small ground-rooted
+clusters where there is unused space between a supported facade and its
+private sidewalk. Each of the two stair-facing bars must already have its
+own native set of certified footways and entrance spurs. A real foundation
+and path bound the strip in width, and the actual stair spurs cut it into
+separate intervals. The entry and its first 0.53 m beyond each side stay
+clear. Choose at most two short, uneven beds per frontage without enclosing
+it or replacing paths, walls, curbs, entrances or drive geometry. A mapped
+bare patch, unsuitable season, protected land, insufficient gap or unproved
+entrance vetoes the affected bed only. Ground and small shrubs keep the
+same footprint at all LODs; the denser leaf stock is only Near/Mid.
+[Native two-district checks](../../../tests/integration/vector/estate-door-beds.test.ts)
+measure support and clearance at the actual four approaches, and verify
+that a locally authored bare bed does not move any building or path.
 
 ### Staggered family estates with larger open lengths
 
