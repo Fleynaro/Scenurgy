@@ -3,7 +3,7 @@ import { LIMITS, pageBounds, sectorBounds, apronBounds } from "@scenurgy/generat
 import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
-import { VectorGateway, type WindowRequest } from "../../apps/client/generation/gateway";
+import { VectorGateway, WindowCapacityIssue, type WindowRequest } from "../../apps/client/generation/gateway";
 import { readPacket, type Packet, type Stamp } from "../../apps/client/generation/packet";
 import { survey } from "../../apps/client/generation/horizon";
 import { horizonEntryPreview } from "../../apps/client/generation/entry-preview";
@@ -443,6 +443,46 @@ describe("Vector generation window with a scheduled transport", () => {
     await expect(failed).rejects.toMatchObject({ issues: [{ code: "budget" }] });
     await expect(failed).rejects.toThrow(/owners/u);
     expect(g.sent.filter((w) => w.crop)).toHaveLength(0);
+  });
+
+  it("keeps the previous complete view and changes only the explicitly focused geometry tier", async () => {
+    // All packet views are individually valid. A shared backing in this mock
+    // exercises the per-response admission charge without repeated allocation.
+    const large = new Float32Array(new ArrayBuffer(LIMITS.pageBytes - 4096), 0, 9);
+    const g = transport(1, (work) => {
+      const packet = reply(work);
+      if (work.stamp.lod !== 0 || work.sky?.only) return packet;
+      return {
+        ...packet,
+        result: { ...packet.result, instances: [tile(work.stamp.page, large)] },
+      };
+    });
+    const far = await g.gateway.generate(request, quiet);
+    const near = { ...request, lod: 0 as const };
+    const strictStart = g.sent.length;
+    await expect(g.gateway.generate(near, quiet)).rejects.toBeInstanceOf(WindowCapacityIssue);
+    expect(g.sent.slice(strictStart).every((work) => work.stamp.lod === 0)).toBe(true);
+    const retained = await g.gateway.generate(request, quiet);
+    expect(retained.stats.cacheHits).toBe(9);
+    expect(retained.instances.every((item, index) => item === far.instances[index])).toBe(true);
+
+    const focusStart = g.sent.length;
+    const mixed = await g.gateway.generate({ ...near, focusDetail: true }, quiet);
+    expect(mixed.focusDetail).toBe(true);
+    const first = g.sent.slice(focusStart);
+    expect(first.filter((work) => work.stamp.lod === 0).map((w) => w.stamp.page)).toEqual([
+      request.center,
+    ]);
+    expect(first.filter((work) => work.stamp.lod === 1)).toHaveLength(8);
+
+    const next = { x: request.center.x + 1, z: request.center.z };
+    const handoffStart = g.sent.length;
+    const shifted = await g.gateway.generate({ ...near, center: next, focusDetail: true }, quiet);
+    expect(shifted.focusDetail).toBe(true);
+    const jobs = g.sent.slice(handoffStart);
+    expect(jobs.filter((work) => work.stamp.lod === 0).map((w) => w.stamp.page)).toEqual([next]);
+    expect(jobs.some((w) => pageKey(w.stamp.page) === pageKey(request.center) && w.stamp.lod === 1))
+      .toBe(true);
   });
 
   it("refuses an aggregate geometry overflow even if each view fits its own packet ceiling", async () => {

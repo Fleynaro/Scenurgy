@@ -1,6 +1,6 @@
 import { survey, type SurveyState, type HorizonRadius } from "./horizon";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
-import type { Instance, Issue, Lod, Page, VectorMap } from "@scenurgy/generation-pack";
+import type { Bounds, Instance, Issue, Lod, Page, VectorMap } from "@scenurgy/generation-pack";
 import { Telemetry } from "@scenurgy/telemetry";
 import { ComputePool } from "../compute/compute-pool";
 import type { ComputeWorkerPort } from "../compute/compute-pool";
@@ -44,6 +44,22 @@ export interface FrameData extends WindowRequest {
 export class RequestIssue extends Error {
   constructor(readonly issues: readonly Issue[]) {
     super(issues.map((i) => [i.source, i.message].filter(Boolean).join(": ")).join(" · "));
+  }
+}
+
+/** A complete foreground window did not fit. Keep this distinct from an
+ * individual packet, terrain survey or source-document budget refusal:
+ * only a change to the across-page geometry policy can address this gate. */
+export class WindowCapacityIssue extends RequestIssue {
+  /** @param bounds - Requested window, while the last successful lease remains live. */
+  constructor(bounds: Bounds) {
+    super([
+      {
+        code: "budget",
+        message: "The visible set exceeds the resident byte limit.",
+        bounds,
+      },
+    ]);
   }
 }
 
@@ -202,14 +218,7 @@ export class VectorGateway {
           }
           signal.throwIfAborted();
           bytes += packetBytes(packet) + (observer && light ? light.bytes : 0);
-          if (bytes > LIMITS.residentBytes)
-            throw new RequestIssue([
-              {
-                code: "budget",
-                message: "The visible set exceeds the resident byte limit.",
-                bounds,
-              },
-            ]);
+          if (bytes > LIMITS.residentBytes) throw new WindowCapacityIssue(bounds);
           for (const item of packet.result.instances) {
             if (ids.has(item.id))
               throw new RequestIssue([

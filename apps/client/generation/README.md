@@ -143,11 +143,16 @@ the most recent successful window is reused, within this tab.
   is independent of geometry and material quality. At the signed world
   limits the distant ring truncates rather than wrapping. Indoor views
   never request it.
-- Start with **Far** geometry for a neighbourhood. Request **Single page**
-  before trying Mid/Near on a large district. An owner outside the window
-  contributes a whole occurrence only if its geometry reaches into the
-  window. Requests beyond the one-hop, packet or resident budgets report
-  a problem instead of thinning the plan. Pan the map for a remote start or
+- Start with **Far** geometry for a neighbourhood. Choose **Near center ·
+  Mid neighbors** to inspect the centre of an exterior 3 × 3 window in Near
+  detail. This explicit option keeps the eight adjoining pages and outside
+  dependencies at Mid, leaves the authored map and horizon controls alone,
+  and moves the Near tier with the flight window. Ordinary **Near** always
+  requests Near for the entire window. If that window exceeds its resident
+  budget, the editor suggests the mixed mode or **Single page** and keeps
+  the last good view. An owner outside the window contributes a whole
+  occurrence only if its geometry reaches into the window. Out-of-budget
+  requests never silently thin the plan. Pan the map for a remote start or
   enter **Fly** to continue across signed page boundaries. Follow keeps the
   current window visible while it prepares the next one. With a horizon,
   a neighbourhood can start preparing one leading neighbour up to 48 m

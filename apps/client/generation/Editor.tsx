@@ -73,7 +73,12 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
   const [listPage, setListPage] = useState(0);
   const from = Math.min(listPage * 24, Math.max(0, Math.floor((filtered.length - 1) / 24) * 24));
 
-  const [lod, detail] = useState<Lod>(2);
+  const [geometry, detail] = useState<Lod | "near-center">(2);
+  const lod = geometry === "near-center" ? 0 : geometry;
+  // A single page still has its full requested Near geometry; no ring exists
+  // there or indoors. Returning to the outdoor ring restores the same choice.
+  const canFocusDetail = map.mode === "exterior" && radius === 1;
+  const focusDetail = canFocusDetail && geometry === "near-center";
   const [hour, sun] = useState(15);
   const [rendered, publish] = useState<FrameData>();
   const [view, show] = useState(false);
@@ -93,7 +98,7 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
     latest.current++;
     gateway.current?.cancel();
     progress("");
-  }, [page.x, page.z, map, lod, hour, radius, horizon, view]);
+  }, [page.x, page.z, map, lod, focusDetail, hour, radius, horizon, view]);
   useEffect(
     () => () => {
       latest.current++;
@@ -106,6 +111,7 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
     (map !== rendered.map ||
       hour !== rendered.hour ||
       lod !== rendered.lod ||
+      focusDetail !== Boolean(rendered.focusDetail) ||
       radius !== rendered.radius ||
       (map.mode === "exterior" && horizon !== rendered.horizon) ||
       page.x !== rendered.center.x ||
@@ -125,7 +131,7 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
       ));
       try {
         const result = await service.generate(
-          { map, lod, hour, center: page, radius, horizon },
+          { map, lod, hour, center: page, radius, horizon, ...(focusDetail && { focusDetail }) },
           (status) => {
             if (current()) progress(status);
           },
@@ -144,7 +150,13 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
           const issue = e.issues[0];
           if (issue?.source && map.features.some((f) => f.id === issue.source))
             select({ id: issue.source, vertex: 0 });
-          const hint = issue?.code === "budget" ? " Try Far or a single page." : "";
+          const suggestingFocus =
+            e instanceof runtime.WindowCapacityIssue && lod === 0 && canFocusDetail && !focusDetail;
+          const hint = suggestingFocus
+            ? " Try Near center · Mid neighbors or a single page."
+            : issue?.code === "budget"
+              ? " Try Far or a single page."
+              : "";
           warn(e.issues.slice(0, 5).map(problem).join(" · ") + hint);
           return;
         }
@@ -580,14 +592,18 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
               <label>
                 Geometry
                 <select
-                  value={lod}
+                  value={focusDetail ? "near-center" : lod}
                   onChange={(e) => {
-                    detail(Number(e.target.value) as Lod);
+                    const value = e.target.value;
+                    detail(value === "near-center" ? value : (Number(value) as Lod));
                   }}
                 >
                   <option value="2">Far</option>
                   <option value="1">Mid</option>
                   <option value="0">Near</option>
+                  {canFocusDetail && (
+                    <option value="near-center">Near center · Mid neighbors</option>
+                  )}
                 </select>
               </label>
               {map.mode === "exterior" && (

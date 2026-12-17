@@ -173,6 +173,7 @@ export function Preview({
             ? "Drag to look · WASD move · E / Q rise or descend · Click to inspect · Esc leaves flight"
             : "Drag to orbit · Wheel to zoom · Right-drag to pan · Esc returns"}
         </div>
+        {frame.focusDetail && <div>Geometry: Near center · Mid neighbors</div>}
         <details>
           <summary>
             X {frame.center.x} / Z {frame.center.z} · {frame.instances.length.toLocaleString("en")}{" "}

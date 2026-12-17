@@ -208,6 +208,7 @@ export function present(
                   center,
                   radius: frame.radius,
                   lod: frame.lod,
+                  ...(frame.focusDetail && { focusDetail: true }),
                   hour: frame.hour,
                   ...(frame.horizon && { horizon: frame.horizon }),
                 },
