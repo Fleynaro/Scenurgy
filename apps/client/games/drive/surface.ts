@@ -1,6 +1,7 @@
 import type { Bounds, Instance, ProjectedMesh, XZ } from "@scenurgy/generation-pack";
 import { fuelContact } from "./fuel-contact";
 import type { GroundPoint } from "./contact";
+import { walkUpContact } from "./walk-up-contact";
 
 /** One cell covers two 4 m terrain spans. All subsequent wheel/contact lookups
  * are local; the 3×3 foreground caps this dense table at 48×48 cells. */
@@ -73,7 +74,10 @@ export class SurfaceGrid {
   *add(item: Instance, mesh: ProjectedMesh): Generator<void> {
     const floor = fuelContact(item)?.slab;
     const pad = floor?.mesh === mesh ? floor : undefined;
-    const kind = pad ? "road" : layer(item, mesh);
+    const layerKind = pad ? "road" : layer(item, mesh);
+    const tread = !layerKind && item.classId === "apartment"
+      ? (yield* walkUpContact(item))?.byMesh.get(mesh) : undefined;
+    const kind = layerKind || (tread && "walk");
     if (!kind) return;
     const { positions: p, indices: i } = mesh;
     const c = Math.cos(item.yaw),
@@ -85,8 +89,8 @@ export class SurfaceGrid {
     // the packed corners, not just their indices.
     const same = (a: number, b: number) =>
       p[a] === p[b] && p[a + 1] === p[b + 1] && p[a + 2] === p[b + 2];
-    const start = pad?.start ?? 0;
-    for (let k = start; k < (pad?.end ?? i.length); k += 3) {
+    const ranges = tread ?? [pad ?? { start: 0, end: i.length }];
+    for (const { start, end } of ranges) for (let k = start; k < end; k += 3) {
       if (k > start && (k - start) % 384 === 0) yield;
       const a = 3 * Number(i[k]),
         b = 3 * Number(i[k + 1]),

@@ -120,7 +120,14 @@ function sweep(
     dz = b.z - a.z;
   let first: Hit | undefined;
   const visit = (box: GroundBlock) => {
-    if (box.yMax <= Math.min(a.y, b.y) + 0.02 || box.yMin >= Math.max(a.y, b.y) + height) return;
+    const sole = Math.min(a.y, b.y);
+    if (box.yMax <= sole + 0.02 || box.yMin >= Math.max(a.y, b.y) + height) return;
+    // Native low treads also exist in the support index. Grounded feet
+    // may pass the riser *only* at the existing step limit; the next
+    // support query chooses the real top. Tall entrances, unrelated props,
+    // airborne characters and all vehicles keep their usual solid sweep.
+    const stepping = box.walkTread && a.elevated === undefined && b.elevated === undefined;
+    if (stepping && box.yMax <= sole + stepHeight) return;
     const c = Math.cos(box.yaw),
       s = Math.sin(box.yaw);
     const x = (a.x - box.x) * c - (a.z - box.z) * s,

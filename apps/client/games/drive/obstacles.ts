@@ -3,6 +3,7 @@ import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
 import { fuelContact } from "./fuel-contact";
+import { walkUpContact } from "./walk-up-contact";
 import { pitch } from "./surface";
 
 type Placed = Instance & { readonly contact?: Readonly<{ kind: "breakaway"; speed: number }> };
@@ -208,6 +209,26 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
     )
       throw RangeError("Invalid drive proxy.");
     cache.set(item.meshes, extent);
+  }
+  const porch = yield* walkUpContact(item);
+  if (porch && extent.south < porch.lowFront && extent.high > porch.cut) {
+    const base = new Envelope(), upper = porch.highFront > porch.lowFront + 0.0001;
+    base.include(extent.west, extent.low, extent.south);
+    base.include(extent.east, upper ? porch.cut : extent.high, porch.lowFront);
+    yield base.at(item);
+    if (upper) {
+      const overhang = new Envelope();
+      overhang.include(extent.west, porch.cut, extent.south);
+      overhang.include(extent.east, extent.high, porch.highFront);
+      yield overhang.at(item, JSON.stringify([item.id, "overhang"]));
+    }
+    for (const stairs of porch.byMesh.values()) for (const stair of stairs) {
+      const extent = new Envelope();
+      extent.include(...stair.min);
+      extent.include(...stair.max);
+      yield { ...extent.at(item, JSON.stringify([item.id, stair.id])), walkTread: true };
+    }
+    return;
   }
   const p = item.params;
   if (
