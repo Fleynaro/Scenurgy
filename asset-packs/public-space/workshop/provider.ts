@@ -1,4 +1,4 @@
-import type { GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
+import type { GalleryFinish, GalleryFixture } from "@scenurgy/asset-sdk/gallery-provider";
 import {
   canonicalAssetRecipe,
   checkedGalleryValues,
@@ -29,6 +29,10 @@ interface Builder<D extends Schema> extends GalleryFixture<Spec<D>> {
   /** Complete element schema. */ readonly controls: D;
   /** @param fixture - Local assembly. @param spec - Checked controls. */
   compose(fixture: Fixture, spec: Spec<D>): void;
+  /** Optional analytical curved stock carried by the same pinned provider. */
+  createFixture?(spec: Spec<D>): Fixture;
+  /** Optional extended native public-space swatches. */
+  palette?(spec: Spec<D>): Readonly<Record<string, GalleryFinish>>;
 }
 type Saved = PreparedAsset & { settings: GalleryValues };
 /** @param control - Host job. @param phase - SDK phase. @param run - Observed job.
@@ -88,8 +92,9 @@ export function register<D extends Schema>(
   }
   /** @param settings - Fully specified controls. No LOD choice in the sealed plan. */
   function plan(settings: GalleryValues) {
-    const f = new Fixture();
-    design.compose(f, parse(settings));
+    const spec = parse(settings);
+    const f = design.createFixture?.(spec) ?? new Fixture();
+    design.compose(f, spec);
     return f;
   }
   /** @param pin - Verified manifest identity. @param inspection - Optional Models-only geometry preference and measured result.
@@ -228,7 +233,7 @@ export function register<D extends Schema>(
         p,
         level,
         0,
-        finishes(p),
+        design.palette?.(p) ?? finishes(p),
         design,
       );
       const effective = level === 0 ? inspection.effective : "standard";
@@ -248,13 +253,13 @@ export function register<D extends Schema>(
    * No gallery, WebGL object or second procedural algorithm participates. */
   const native = {
     namespace: "public-space",
-    buildNative(edits: GalleryValues, level: 1 | 2, signal?: AbortSignal) {
+    buildNative(edits: GalleryValues, level: 0 | 1 | 2, signal?: AbortSignal) {
       const settings = parse(edits, true),
         work = plan(settings);
       return {
         construction: work.describe(id, meta.kg),
         geometry: work.build(level, signal ?? inert.signal),
-        palette: finishes(settings),
+        palette: design.palette?.(settings) ?? finishes(settings),
       };
     },
   } as const;

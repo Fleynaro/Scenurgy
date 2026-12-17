@@ -42,18 +42,19 @@ function controlled(source: GalleryModel) {
 it("retains the earlier fixture inventories, symbols and exact operation order", async () => {
   const ids = [
     "fountain", "memorial", "pergola", "street-clock", "swing", "climbing-frame",
-    "sports-goal", "basketball-hoop", "statue", "observation-wheel", "ride-entry", "carousel", "sandpit", "play-slide",
+    "sports-goal", "basketball-hoop", "statue", "observation-wheel", "ride-entry", "carousel", "sandpit", "play-slide", "bumper-cars",
   ];
   const editions = [...publicSpace.retained, publicSpace.current];
-  expect(editions.map((e) => e.manifest.version)).toEqual(["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"]);
+  expect(editions.map((e) => e.manifest.version)).toEqual(["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"]);
   for (const [i, { manifest, link }] of editions.entries()) {
     const digest = await canonicalHash(manifest);
     const supply = link({ namespace: manifest.namespace, version: manifest.version, digest });
-    expect(supply.map((p) => p.id)).toEqual(ids.slice(0, [8, 9, 11, 12, 14][i]).map((id) => "public-space:make." + id));
+    expect(supply.map((p) => p.id)).toEqual(ids.slice(0, [8, 9, 11, 12, 14, 15][i]).map((id) => "public-space:make." + id));
     expect(manifest.symbols.some((s) => s.id === "public-space:part.gondola")).toBe(i >= 2);
     expect(manifest.symbols.some((s) => s.id === "public-space:part.saddle")).toBe(i >= 3);
-    expect(manifest.symbols.some((s) => s.id === "public-space:finish.sand")).toBe(i === 4);
+    expect(manifest.symbols.some((s) => s.id === "public-space:finish.sand")).toBe(i >= 4);
     expect(manifest.symbols.some((s) => s.id === "public-space:part.cloak")).toBe(i !== 0);
+    expect(manifest.symbols.some((s) => s.id === "public-space:part.bumper")).toBe(i === 5);
   }
 });
 
