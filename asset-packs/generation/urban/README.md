@@ -908,6 +908,12 @@ numbered banks without adding new cells. The pavement, banks and road
 must have the same owner; ambiguous ownership, insufficient ground,
 posts at the mouth or a missing street keep the ordinary solution.
 Private cottage garages and short rows keep their existing plan.
+An authored industrial or service reservation cannot share either bank,
+its working deck, or its only motor approach: refuse all three together
+before registering the cut. The land survey uses the actual tapered motor
+outline, not the rectangular bounds of the apron. It leaves adjoining
+soft soil and unrelated public walk shoulders, ordinary residential/mixed
+zoning, and deliberately authored garages alone.
 
 In the paired layout the central reversing strip allows 5.5 m of straight
 backing from each door. A 5.6 m approach leads to a 3.8 m lowered opening.

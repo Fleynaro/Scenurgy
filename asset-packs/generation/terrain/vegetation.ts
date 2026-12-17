@@ -413,6 +413,10 @@ function* volunteer(
     )
       continue;
     const m = field.landscape.survey(root);
+    // Failing the main nursery is not permission to replant a clearing.
+    // Read the child's exact position: a tuft can cross an authored edge
+    // even if its parent cell lies in an ordinary, permitted verge.
+    if (context.plantCover === 0 && (m.forest <= 0 || m.field <= 0)) continue;
     if (
       m.wet < 2 ||
       m.sea < 22.6 ||

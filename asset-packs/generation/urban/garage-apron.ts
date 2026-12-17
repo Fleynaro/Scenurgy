@@ -1,8 +1,39 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
-import type { ResolveRequest } from "../contracts";
+import type { ResolveRequest, XZ } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { clearWalk } from "./pockets";
+
+const laneHalf = 2.8;
+const mouthHalf = 1.9;
+
+/** @param depth - Full signed plot plus apron in metres. @param apron -
+ * Receiving curb distance in metres. @param padDepth - Centered rear deck
+ * depth in metres. @returns Straight and flared stations of a two-bank
+ * cooperative, in the shared local slab frame rather than the house frame. */
+function opposedGarageStations(depth: number, apron: number, padDepth: number) {
+  const end = depth / 2, table = end - apron, head = (padDepth - apron) / 2;
+  return { end, table, out: table + clearWalk, head, rear: -(padDepth + apron) / 2, flare: head + 2.75 };
+}
+
+/** @param depth - Full signed slab run in metres. @param apron - Receiving
+ * curb distance in metres. @param padWidth - Width of the admitted two-bank
+ * deck, including the actual roof envelopes. @param padDepth - Its full
+ * centred run. @param aisle - Swept reversing strip in metres. @returns The
+ * precise motor land occupied by both banks, the taper and the signed mouth.
+ * Adjacent turf and the two public footway shoulders are not leased. */
+export function opposedGarageMotorLease(depth: number, apron: number, padWidth: number,
+  padDepth: number, aisle: number): readonly XZ[] {
+  const { end, table, out, head, rear, flare } = opposedGarageStations(depth, apron, padDepth);
+  const edge = padWidth / 2, gap = aisle / 2;
+  // Preserve the recesses beside the connector; a bounding box here would
+  // falsely evict a valid garage when a neighbour paints their own side bed.
+  const side = [
+    { x: edge, z: rear }, { x: edge, z: head }, { x: gap, z: head },
+    { x: laneHalf, z: flare }, { x: laneHalf, z: table }, { x: mouthHalf, z: out }, { x: mouthHalf, z: end },
+  ];
+  return [...side, ...side.slice().reverse().map(({ x, z }) => ({ x: -x, z }))];
+}
 
 /** @param r - One surveyed compact row or pair of banks and its road-facing apron.
  * @returns A single sealed branching platform. Never lay second asphalt over
@@ -52,28 +83,29 @@ export function garageApron(r: ResolveRequest) {
   }
 
   const left = -padWidth / 2, right = -left, gap = aisle / 2;
-  const end = depth / 2, table = end - apron, out = table + clearWalk;
+  const long = opposedGarageStations(depth, apron, padDepth);
+  const { end, table, out } = long;
   // Straight rows need more pullout in front than slab behind. Keep the
   // original asymmetric bearing under the row; taper only after 5.5 m.
-  const rear = short ? Number(bankFront) - padDepth - apron / 2 : -(padDepth + apron) / 2;
-  const head = short ? Number(bankFront) - apron / 2 : (padDepth - apron) / 2;
-  const flare = short ? table : head + 2.75;
+  const rear = short ? Number(bankFront) - padDepth - apron / 2 : long.rear;
+  const head = short ? Number(bankFront) - apron / 2 : long.head;
+  const flare = short ? table : long.flare;
   const w = width / 2;
   // The concrete deck reaches just past both rows of eaves. A wide reversing
   // strip runs down the middle and funnels into a 5.6 m service aisle.
   quad(yard, left, -gap, rear, head);
   quad(yard, gap, right, rear, head);
   quad(drive, -gap, gap, rear, head);
-  quad(drive, -gap, gap, head, flare, -2.8, 2.8);
-  if (!short) quad(drive, -2.8, 2.8, flare, table);
+  quad(drive, -gap, gap, head, flare, -laneHalf, laneHalf);
+  if (!short) quad(drive, -laneHalf, laneHalf, flare, table);
   // Do not cut the continuous footway in half. Both foot and tyre contact
   // remain level here. Only the existing road provider lowers the kerb.
-  quad(walk, -w, -2.8, table, out, -w, -1.9);
-  quad(walk, -2.8, 2.8, table, out, -1.9, 1.9);
-  quad(walk, 2.8, w, table, out, 1.9, w);
-  quad(walk, -w, -1.9, out, end);
-  quad(drive, -1.9, 1.9, out, end);
-  quad(walk, 1.9, w, out, end);
+  quad(walk, -w, -laneHalf, table, out, -w, -mouthHalf);
+  quad(walk, -laneHalf, laneHalf, table, out, -mouthHalf, mouthHalf);
+  quad(walk, laneHalf, w, table, out, mouthHalf, w);
+  quad(walk, -w, -mouthHalf, out, end);
+  quad(drive, -mouthHalf, mouthHalf, out, end);
+  quad(walk, mouthHalf, w, out, end);
   for (const [[ax, az], [bx, bz]] of rim.values()) {
     const i = walk.p.length / 3, dx = bx - ax, dz = bz - az, span = Math.hypot(dx, dz);
     walk.p.push(ax, top, az, ax, bottom, az, bx, bottom, bz, bx, top, bz);

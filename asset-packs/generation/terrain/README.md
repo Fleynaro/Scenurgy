@@ -449,7 +449,10 @@ The ordinary 4 m perimeter always wins on contact with resident pages. See
 `plantCover` in [0, 1] applies to natural, unpinned plant roots inside
 `forest` or `field`. Omit it to follow the effective density, including
 legacy density-zero clearings. Set it explicitly to zero to omit those
-plants, not their underlying soil or rock outcrops. A reserve can combine
+plants, including grass and shrub tufts from the optional natural verge
+fallback, not their underlying soil or rock outcrops. Reserve membership is
+evaluated for each actual tuft root, so a group at a drawn boundary cannot
+replant the bare side. A reserve can combine
 `density: 0` with `plantCover: 0.34` without admitting residential infill.
 No new role, town grade or hardscape follows from this setting. Existing
 terrain, water and reservation checks still apply. The same crown stream

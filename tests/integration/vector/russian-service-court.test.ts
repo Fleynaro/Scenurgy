@@ -1,7 +1,8 @@
-import { LIMITS, openVectorGeneration, type Instance, type Page } from "@scenurgy/generation-pack";
+import { LIMITS, openVectorGeneration, validateMap, type Instance, type Page, type VectorMap, type XZ } from "@scenurgy/generation-pack";
 import { decodeGarage, garagePlan } from "@scenurgy/russia-pack/urban/parameters";
 import { expect, it } from "vitest";
-import { offset, relative } from "../../../asset-packs/generation/urban/metric";
+import { corners, offset, relative } from "../../../asset-packs/generation/urban/metric";
+import { createFeature } from "../../../apps/client/generation/vectors";
 import { russiaWorldExamples } from "../../../apps/client/generation/russia-world-examples";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
@@ -69,6 +70,25 @@ function expectBackfill(rows: readonly Instance[], id: string) {
 const formerlyOutwardConcrete = '["streets","~auto:0:0:region","parcel",-2,2,"s",1]';
 const formerlyOutwardBrick = '["streets","~auto:0:0:region","parcel",1,1,"w",0]';
 
+/** @param rows - Actual generated road stock. @param mouth - Original
+ * public curb contact. @param yaw - Signed garage approach direction.
+ * @returns Real lowered kerb vertices surrounding that same opening. */
+function garageRampAt(rows: readonly Instance[], mouth: XZ, yaw: number) {
+  const ramp: { x: number; z: number; y: number }[] = [];
+  for (const road of rows.filter(i => i.classId === "road")) for (const m of road.meshes) {
+    for (const p of m.surfaces ?? []) if (p.part.includes("drive-ramp")) {
+      for (let j = p.firstIndex; j < p.firstIndex + p.indexCount; j++) {
+        const k = 3 * Number(m.indices[j]);
+        const knot = offset(road.at, road.yaw, Number(m.positions[k]), Number(m.positions[k + 2]));
+        const q = relative(mouth, yaw, knot);
+        if (Math.abs(q.z) < 2.2 && Math.abs(q.x) < 2)
+          ramp.push({ ...q, y: road.at.y + Number(m.positions[k + 1]) });
+      }
+    }
+  }
+  return ramp;
+}
+
 for (const site of sites) it("connects opposed banks to a level crossing in town " + site.seed, async () => {
   const world = town(site.seed);
   let plan = "";
@@ -110,19 +130,9 @@ for (const site of sites) it("connects opposed banks to a level crossing in town
     // The existing footway and new internal through-walk are separate.
     // Inspect the actual road triangles, not the requested interval alone.
     const mouth = offset(slab.at, yaw, 0, end);
-    const ramp: { x: number; z: number; y: number }[] = [];
-    for (const road of rows.filter(i => i.classId === "road")) for (const m of road.meshes) {
-      Array.from(grid.add(road, m));
-      for (const p of m.surfaces ?? []) if (p.part.includes("drive-ramp")) {
-        for (let j = p.firstIndex; j < p.firstIndex + p.indexCount; j++) {
-          const k = 3 * Number(m.indices[j]);
-          const knot = offset(road.at, road.yaw, Number(m.positions[k]), Number(m.positions[k + 2]));
-          const q = relative(mouth, yaw, knot);
-          if (Math.abs(q.z) < 2.2 && Math.abs(q.x) < 2)
-            ramp.push({ ...q, y: road.at.y + Number(m.positions[k + 1]) });
-        }
-      }
-    }
+    for (const road of rows.filter(i => i.classId === "road"))
+      for (const m of road.meshes) Array.from(grid.add(road, m));
+    const ramp = garageRampAt(rows, mouth, yaw);
     for (const side of [-1, 1]) {
       const cheek = ramp.filter(v => Math.abs(v.x - side * 1.9) < 0.0001);
       expect(cheek.some(v => Math.abs(v.z) < 0.0001 && Math.abs(v.y - 5.23) < 0.0001)).toBe(true);
@@ -213,3 +223,47 @@ it("backfills the second outward row and retains genuine cottage garages", async
   }
   expect(garages).toBe(2);
 }, 20_000);
+
+it.each(sites)("vetoes residential garage stock and its exact kerb cut on reserved work land: $seed", async (site) => {
+  const map = russiaWorldExamples.find((item) => item.map.seed === site.seed)?.map;
+  if (!map) throw Error("Missing signed cooperative fixture");
+  const before = (await load(openVectorGeneration(map), owner, 1)).rows;
+  const slab = before.find((i) => i.params?.layout === "garage-court");
+  if (!slab?.params) throw Error("Expected a real two-bank garage court");
+  const parent = slab.id.slice(0, -":paving".length);
+  const bank = before.find((i) => i.id === parent + ":left-bank");
+  if (!bank) throw Error("Missing existing residential bank");
+  const end = Number(slab.params.depth) / 2, apron = Number(slab.params.apron);
+  const mouth = offset(slab.at, slab.yaw, 0, end);
+  const approach = offset(slab.at, slab.yaw, 0, end - apron - 0.6);
+  const sideBed = offset(slab.at, slab.yaw, Number(slab.params.padWidth) / 2 + 0.24, -apron / 2);
+  const parents = (items: readonly Instance[]) => items.filter((i) =>
+    i.id.startsWith(parent + ":") && (i.classId === "garage-row" || i.params?.layout === "garage-court"));
+  const streets = (items: readonly Instance[]) => items.filter((i) => i.classId === "road" || i.classId === "junction")
+    .map(({ id, at, yaw }) => [id, at, yaw]);
+  expect(garageRampAt(before, mouth, slab.yaw).length).toBeGreaterThan(0);
+  expect(parents(before)).toHaveLength(3);
+
+  /** A real board context edit is a local reservation, not a new city. */
+  const edited = (at: XZ, landUse: "industrial" | "service", width: number, depth: number): VectorMap => {
+    const feature = createFeature(map, "area", "context", corners(at, slab.yaw, width, depth), 0);
+    if (feature?.kind !== "area") throw Error("Editor context tool unavailable");
+    const checked = validateMap(JSON.parse(JSON.stringify({
+      ...map, features: [...map.features, { ...feature, priority: 17, context: { landUse, industry: 0 } }],
+    })));
+    expect(checked.issues).toEqual([]);
+    if (!checked.map) throw Error("Missing valid Editor work overlay");
+    return checked.map;
+  };
+  for (const [at, use] of [[bank.at, "industrial"], [approach, "service"]] as const) {
+    const after = (await load(openVectorGeneration(edited(at, use, 2.4, 2.4)), owner, 1)).rows;
+    expect(parents(after)).toEqual([]);
+    expect(streets(after)).toEqual(streets(before));
+    expect(garageRampAt(after, mouth, slab.yaw)).toEqual([]);
+  }
+  // The neighbouring plantable sliver is inside the old bounding rectangle
+  // but outside the footprint and the signed motor approach.
+  const adjacent = (await load(openVectorGeneration(edited(sideBed, "industrial", 0.16, 0.5)), owner, 1)).rows;
+  expect(parents(adjacent)).toEqual(parents(before));
+  expect(garageRampAt(adjacent, mouth, slab.yaw)).toEqual(garageRampAt(before, mouth, slab.yaw));
+}, 40_000);

@@ -185,6 +185,19 @@ function waterAfterClip(page: PageResult, p: XZ) {
   return false;
 }
 
+/** Materialize real signed owners through the same vector-generation entry
+ * point used by the Editor preview, with no substitute provider or renderer. */
+async function collect(map: VectorMap, pages: readonly Page[], lod: Lod = 1) {
+  const world = openVectorGeneration(map),
+    out = new Map<string, PageResult>();
+  for (const page of pages) {
+    const result = await world.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    out.set(pageId(page), result);
+  }
+  return out;
+}
+
 it.each([23041, 30691])(
   "replays two authored cities and rivers in reversed signed page order, seed %d",
   async (seed) => {
@@ -222,16 +235,6 @@ it.each([23041, 30691])(
       urbanRelief: 0,
     });
     const order = [WEST, WEST_WATER, EAST_LEFT, EAST_RIGHT, EAST_WATER, BELOW_STROKE];
-    async function collect(map: VectorMap, pages: readonly Page[], lod: Lod = 1) {
-      const world = openVectorGeneration(map),
-        out = new Map<string, PageResult>();
-      for (const page of pages) {
-        const result = await world.page({ page, lod });
-        expect(result.issues).toEqual([]);
-        out.set(pageId(page), result);
-      }
-      return out;
-    }
     const normal = await collect(roll, order);
     const opposite = await collect(reverse, [...order].reverse());
     for (const [id, a] of normal) {
@@ -318,3 +321,69 @@ it.each([23041, 30691])(
   },
   75000,
 );
+
+it("keeps two authored city styles, rivers and a separate lake after a service edit", async () => {
+  const { draft, westRiver, eastRiver } = drawing(23041);
+  const continued = { ...westRiver, continuation: "end" } satisfies Line;
+  const lake = createFeature(draft, "area", "lake", ring(350, -247, 408, -199), 0);
+  if (lake?.kind !== "area") throw Error("Editor lake tool unavailable");
+  const map = imported({
+    ...draft,
+    features: [...draft.features.map((f) => (f.id === westRiver.id ? continued : f)), lake],
+  });
+  const plan = prepareMap(map).prepared;
+  if (!plan) throw Error("Missing admitted plan");
+  for (const original of [continued, eastRiver, lake]) {
+    expect(plan.map.features.find((f) => f.id === original.id)).toEqual(original);
+  }
+  const tail = plan.map.features.find((f) => f.id === "~auto:river-extension:" + westRiver.id + ":end");
+  if (tail?.kind !== "line") throw Error("Missing opted-in river extension");
+  expect(tail.points[0]).toEqual(westRiver.points.at(-1));
+  const upriver = tail.points.find(({ z }) => z > 256 && z < 384);
+  if (!upriver) throw Error("Expected the river to continue into the next signed owner");
+
+  const riverTailPage = { x: -2, z: 2 };
+  const lakeWest = { x: 2, z: -2 };
+  const lakeEast = { x: 3, z: -2 };
+  const before = await collect(map, [WEST, EAST_LEFT, WEST_WATER, EAST_WATER, riverTailPage, lakeWest, lakeEast]);
+  function instances(pages: ReadonlyMap<string, PageResult>, page: Page) {
+    const result = pages.get(pageId(page));
+    if (!result) throw Error("Missing generated owner " + pageId(page));
+    return result;
+  }
+  const west = instances(before, WEST), east = instances(before, EAST_LEFT);
+  const american = west.instances.find((i) => i.providerId === "buildings.apartments");
+  const russian = east.instances.find((i) => i.providerId === "russia.izba");
+  if (!american || !russian) throw Error("Both real regional building programmes must be visible");
+  expect(plan.contextAt(american.at).region).toBe("american");
+  expect(plan.contextAt(russian.at).region).toBe("russia");
+  expect(west.instances.some((i) => i.providerId.startsWith("russia."))).toBe(false);
+
+  // Check real indexed water on both sides of the lake seam. The separate
+  // river reaches and the dry gap catch a lake-as-river or joining fallback.
+  for (const [page, at] of [
+    [WEST_WATER, point(-233, 64)], [EAST_WATER, point(465, 64)], [riverTailPage, upriver],
+    [lakeWest, point(383.99, -220)], [lakeEast, point(384.01, -220)],
+  ] as const) {
+    expect(waterAfterClip(instances(before, page), at)).toBe(true);
+  }
+  const gap = point(422, -219);
+  expect(surfaceFor(plan.map).waterAt(gap)).toBeUndefined();
+  expect(waterAfterClip(instances(before, lakeEast), gap)).toBe(false);
+
+  const at = russian.at;
+  const district = createFeature(map, "area", "district", ring(at.x - 6, at.z - 6, at.x + 6, at.z + 6), 0);
+  if (district?.kind !== "area") throw Error("Editor district tool unavailable");
+  const edited = imported({
+    ...map,
+    features: [...map.features, { ...district, priority: 19, context: { landUse: "service" } }],
+  });
+  expect(prepareMap(edited).prepared?.contextAt(at).landUse).toBe("service");
+  const after = await collect(edited, [EAST_LEFT, WEST]);
+  const changed = instances(after, EAST_LEFT);
+  expect(changed.instances.some((i) => i.id === russian.id)).toBe(false);
+  const roads = (i: Instance) => i.classId === "road" || i.classId === "junction";
+  expect(east.instances.some(roads)).toBe(true);
+  expect(hashItems(changed.instances.filter(roads))).toEqual(hashItems(east.instances.filter(roads)));
+  expect(hashItems(instances(after, WEST).instances)).toEqual(hashItems(west.instances));
+}, 45_000);

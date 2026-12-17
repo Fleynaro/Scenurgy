@@ -2,6 +2,7 @@ import type { Context, PageInput, Surface, XZ } from "../contracts";
 import { dice, owner } from "../core";
 import { decodeGarage, garagePlan } from "@scenurgy/russia-pack/urban/parameters";
 import { servicedBy } from "./court-access";
+import { opposedGarageMotorLease } from "./garage-apron";
 import type { Parcel } from "./frontage";
 import { berryBush, orchardTree } from "./grove";
 import { corners, offset, relative } from "./metric";
@@ -47,6 +48,12 @@ export function garageCourt(lot: Parcel, input: PageInput, yard: Slot[], survey:
   const apron = lot.verge + lot.kerbReach;
   if (padWidth > width - 1 || padDepth > depth - 8 ||
       depth + apron > 45 || aisle > 8.5 || aisle < 7 || apron < 3.2 || apron > 6 || row.entries.some(e => e.pullout > aisle - leaf)) return;
+
+  // This is a residential cooperative even though its catalogue class
+  // is not a dwelling. A work reservation under either bank or its motor
+  // route vetoes the whole lease before it can register a public road cut.
+  if (input.landUseOverlap?.(opposedGarageMotorLease(depth + apron, apron, padWidth, padDepth, aisle)
+      .map(({ x, z }) => offset(slab.at, yaw, x, z)), ["industrial", "service"])) return;
 
   const front = depth / 2 + apron;
   const mouth = offset(at, yaw, 0, front);
