@@ -656,6 +656,32 @@ The open modern Russian fringe reuses already admitted native grass and scrub ro
 
 [Outer-verge native tests](../../../tests/integration/vector/russian-outer-verge.test.ts) compare original signed positions under independently authored dry/wet weather; inspect root contacts and mesh bounds, and exercise American, service/industrial, winter and zero-cover controls. World Editor or driving captures remain a separate gate.
 
+### Open urban-edge meadow stands
+
+On unoccupied modern Russian town edges the existing signed grass lattice can
+hold irregular worn pockets, short turf and dense stands of erect grass with
+seed heads. The broad stand field is shared in world metres and frayed by a
+smaller field; maintained roadside shoulders do not carry the tall stock.
+This reallocates unoccupied grass sites (some grow in, some thin out), not
+just the albedo of an existing tuft. The shared foliage atlas stays the same
+and the 240-triangle tall Near stock has an exact 80-triangle Mid subset.
+
+It is distinct from a purpose-built park and from woodland. Neither a city
+name nor seed authorizes a stand. On dense maps this treatment is available
+only where an authored low-density district allows it. Existing road and
+pedestrian clearance, parcel or workyard rights, historic protection,
+authored water/field/forest, seasonal and planting exclusions, shallow
+curvature, and the original full 2.04 m support square all retain priority.
+Reduced and replacement grass remains on the original triangulated support.
+No geometry LOD changes an admitted band's addresses or grade, and Far
+continues to use the original woodland/rural logic. No paint, collision,
+new atlas, mapped levels or terrain elevation is added by this policy.
+
+The [native meadow checks](../../../tests/integration/vector/russian-open-meadow.test.ts)
+exercise the two editable River Town and Kama hillside scenes, actual drive
+contacts, Near/Mid agreement, original Far, excluded contexts and the dense
+market-town transport budget.
+
 ### Urban dry sward, moisture pockets and tended slopes
 
 A long lawn is not one green rectangle. A [regional sward survey](district-sward.ts)

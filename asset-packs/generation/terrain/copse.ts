@@ -12,6 +12,7 @@ import { edgeCover, exposed, island, groveCover, mownMargin } from "./meadow";
 import { serviceFringe } from "./service-fringe";
 import { townEdgeGrowth } from "./town-edge-growth";
 import { districtStock, districtSward, type SwardStock } from "./district-sward";
+import { openMeadow, openMeadowContext } from "./open-meadow";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -24,8 +25,8 @@ const cells = 28,
   stride = PAGE_SIZE / cells,
   reach = 2.04;
 type Shade = readonly [number, number, number];
-type StockForm = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
-const cutMeadow = 4, stubble = 5, tussock = 6, rush = 7;
+type StockForm = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+const cutMeadow = 4, stubble = 5, tussock = 6, rush = 7, rankSward = 8;
 
 export type GroveCrown = Readonly<{ at: XZ; radius: number; trunk: number }>;
 
@@ -74,8 +75,9 @@ function nursery(input: PageInput) {
     const cut = kind === cutMeadow;
     const dry = kind === stubble || kind === tussock;
     const damp = kind === rush;
-    const form = cut || dry || damp ? 0 : kind;
-    let state = 9237 + (dry || damp ? kind : form) * 1117;
+    const rank = kind === rankSward;
+    const form = cut || dry || damp || rank ? 0 : kind;
+    let state = 9237 + (dry || damp || rank ? kind : form) * 1117;
     const roll = () => {
       state = (Math.imul(1664525, state) + 1013904223) >>> 0;
       return state / 4294967296;
@@ -150,7 +152,7 @@ function nursery(input: PageInput) {
     // triangles and uses the same rooted scatter and reach limit at both LODs.
     // Wet hollows reuse the stock's covered footprint. Trade fans for
     // longer upright blades, not a new patch, alpha sheet or draw.
-    const n = damp ? 30 : dry ? (kind === stubble ? 15 : 18) : cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
+    const n = rank ? 48 : damp ? 30 : dry ? (kind === stubble ? 15 : 18) : cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
     for (let i = 0; i < n; i++) {
       const a = roll() * Math.PI * 2,
         r = Math.sqrt(roll());
@@ -174,12 +176,29 @@ function nursery(input: PageInput) {
         const stem = kind === stubble ? .52 : .72;
         fan(x * .84 + z * .19, z * .57, bearing, size * .76,
           height * stem, [0.32, 0.34, 0.117], tile);
+      } else if (rank) {
+        // This stand is real upright foliage, not a green ground paint.
+        // Narrow fans lean with the seed heads, keeping the complete
+        // spread inside the same 2.04 m support square as existing stock.
+        fan(x * .96, z * 1.22, bearing, size * (near ? .80 : 1.21),
+          .23 + height * 1.02, [0.20, 0.32, 0.082], tile,
+          { dx: .10 + .07 * Math.cos(bearing), dz: .04 + .055 * Math.sin(bearing), twist: .35 });
       } else if (damp) {
         fan(x * 0.83, z * 0.91, bearing, size * (near ? 0.87 : 1.24),
           height * 1.24, grass, tile);
       } else fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
     }
-    if (kind === tussock) {
+    if (rank) {
+      // Panicles cross the ordinary broad blade directions. Mid takes a
+      // deterministic subset from the exact same poses as the close view.
+      for (let j = 0; j < 12; j++) {
+        const x = (roll() - .5) * 1.92, z = (roll() - .5) * 1.49;
+        const a = roll() * Math.PI, h = .68 + .27 * roll();
+        if (!near && j % (far ? 6 : 3)) continue;
+        fan(x, z, a, .089, h, [0.32, 0.36, 0.126], 2,
+          { dx: .18, dz: .07, twist: .37 });
+      }
+    } else if (kind === tussock) {
       // Leaning, narrow seed heads cluster to one side. They use the same
       // swatch and shared slope template as the low grass at their feet.
       const heads = near ? 9 : far ? 2 : 3;
@@ -328,6 +347,7 @@ export function undergrowth(
   // fits wholly inside its owner; never rerank a truncated patch.
   if (far && (input.crop || !crowns?.length)) return [];
   const wood = far && crowns ? woodland(crowns) : undefined;
+  const mapCover = (d = .63) => d > 0 && d < .68;
   const { map, bounds } = input;
   const margin = expand(bounds, 90);
   if (
@@ -375,7 +395,12 @@ export function undergrowth(
   const offers = far ? new Map<number, { score: number; make: () => Instance }[]>() : undefined;
   // Keep explicit parks and no-plant contours as real footprint exclusions
   // even if a narrow strip misses all four corners of a grass envelope.
-  const authoredVeto = far ? spatialIndex(map.features
+  // Never infer open-meadow stocking in an otherwise dense map.
+  // An authored low-density district may still opt in through local context.
+  const openMeadows = !far && groves && (mapCover(map.context?.density) ||
+    map.features.some(f => !f.id.startsWith("~auto:") &&
+      f.context?.density !== undefined && mapCover(f.context.density)));
+  const authoredVeto = far || openMeadows ? spatialIndex(map.features
     .filter((f): f is Area => f.kind === "area" && (
       f.role === "forest" || f.role === "field" || f.role === "lake" || f.role === "sea" ||
       f.context?.plantCover === 0 || f.context?.urbanDetail === 0 || f.context?.density === 0 ||
@@ -436,17 +461,48 @@ export function undergrowth(
         return hits.length > 0 && !(lawn && beside?.(hits, p, reach + distance));
       };
       if (interior && (!weight || crowded(grove ? 0.45 : 1.8))) continue;
-      if (
-        !weight ||
-        roll("meadow") >=
-          Math.min(0.96, 1.24 * Math.pow(weight, 0.41)) * exposed(map.seed, p, context.snow)
-      )
-        continue;
+      const swale = interior && survey.major < 13;
+      const brush = !swale &&
+        roll("bush") < (grove ? Math.min(0.82, weight * 1.86) : Math.min(0.68, weight * 1.5));
+      const chance = weight ? Math.min(0.96, 1.24 * Math.pow(weight, 0.41)) *
+        exposed(map.seed, p, context.snow) : 0;
+      const ticket = roll("meadow");
+      const legacy = ticket < chance;
+      // This is a new allocation of the OLD lattice: dense meadow cores
+      // can fill in; worn pockets thin out. Never replace a shrub, a
+      // wooded understory, or any maintained site inside the last street.
+      let stand = openMeadows && !interior && !refs.length && !brush
+        ? openMeadow(map.seed, p, survey, context) : undefined;
+      const target = stand ? chance + (stand.fill - chance) * stand.mix : chance;
+      if (!legacy && ticket >= target) continue;
       if (field.waterAt(p) !== undefined || field.works.some((w) => outside(p, w.bounds) < reach))
         continue;
       const grade = orient(p, field, roll("wind") * Math.PI * 2);
       if (!grade) continue;
       let y = grade.y;
+      const sprigs = context.region === "russia" && (!context.era || context.era === "modern") &&
+        !context.winter && !context.snow;
+      const dry = sprigs && !refs.length && !lawn && !grove && !swale && survey.road > 8 &&
+        survey.wet > 10 && grade.slope <= .225 ? verge?.(p, context, footprint) : undefined;
+      if (dry) stand = undefined;
+      if (stand) {
+        const hull = groveFootprint(p, reach);
+        const permitted = grade.slope <= .225 && !input.protectedLand?.(hull) &&
+          !input.landUseOverlap?.(hull, ["service", "industrial"]) &&
+          !authoredVeto?.(boundsOf(hull)).some(f => polygonsOverlap(f, {
+            id: "", kind: "area", role: "context", points: hull,
+          })) && hull.every(q => openMeadowContext(input.contextAt(q)) &&
+            field.waterAt(q) === undefined && field.wetDistance(q) >= 5);
+        // Keep the entire footprint rooted, and fall back to the old
+        // planting if a buried edge, embankment, or special use rejects it.
+        const seat = permitted ? groveGrassSeat(field, p, hull, grade) : undefined;
+        if (seat === undefined) stand = undefined;
+        else {
+          if (ticket >= target) continue;
+          y = seat;
+        }
+      }
+      if (!legacy && !stand) continue;
       if (grove && (survey.relief || far)) {
         const footprint = groveFootprint(p, reach);
         if (context.landUse === "industrial" || context.landUse === "service" ||
@@ -472,16 +528,10 @@ export function undergrowth(
       // The inner swale carries only short grasses. Low shrubs sit
       // farther back, never on the inspection/maintenance side. Keep the
       // same planted parcel and the same inspection gaps on Mid.
-      const swale = interior && survey.major < 13;
-      const brush =
-        !swale &&
-        roll("bush") < (grove ? Math.min(0.82, weight * 1.86) : Math.min(0.68, weight * 1.5));
       // Taller volunteer shrubs need a full six metres to the nearest
       // corner, porch or path; small gaps receive only low cut foliage.
       const open = (lawn || grove > 0) && !crowded(4);
       let kind: StockForm = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
-      const sprigs = context.region === "russia" && (!context.era || context.era === "modern") &&
-        !context.winter && !context.snow;
       // Change form only after the original envelope and seat have passed.
       // No extra roots, no overgrowth on open work ground, and no tall form
       // where the existing four-metre clearance rejected taller stock.
@@ -503,14 +553,10 @@ export function undergrowth(
           kind = cutMeadow;
         }
       }
-      // Prefer only already legal rooted plots outside work spaces and
-      // leave the ordinary managed meadow, forest and swale styles alone.
-      const dry = sprigs && !refs.length && !lawn && !grove && !swale && survey.road > 8 &&
-        survey.wet > 10 && grade.slope <= .225 ? verge?.(p, context, footprint) : undefined;
       if (dry) kind = dry === "stubble" ? stubble : tussock;
       // Choose only within the existing full-envelope approval, never on a
       // work verge, an estate reservation, or a protected historic sliver.
-      let edge = !dry && !interior && !refs.length && sprigs && grade.slope <= .225
+      let edge = !stand && !dry && !interior && !refs.length && sprigs && grade.slope <= .225
         ? townEdgeGrowth(map.seed, p, survey, context, brush) : undefined;
       if (edge) {
         const loop = groveFootprint(p, reach);
@@ -549,6 +595,7 @@ export function undergrowth(
       // habitat and geographic envelope as the authored undergrowth, not
       // an extra scatter pass over every field, path or house. Cropped
       // drive-side lawns and water margins never grant this permit.
+      if (stand) kind = stand.form === "worn" ? stubble : stand.form === "short" ? cutMeadow : rankSward;
       const shoots = !dry && !brush && !refs.length && context.region === "russia" &&
         (!context.era || context.era === "modern") && !context.winter && !context.snow &&
         survey.wet > 3 && survey.sea > 5 && survey.field > 3 && survey.road > 3
@@ -564,6 +611,7 @@ export function undergrowth(
           brush,
           ...(far && { groveFarRadius: reach }),
           ...(dry && { dryVerge: dry }),
+          ...(stand && { openMeadow: stand.form }),
           ...(edge && { townEdge: edge }),
           ...(sward && { districtSward: sward }),
           ...(shoots > 0 && {shoots}),
