@@ -538,6 +538,11 @@ export function Inspector({
   const isRoom =
     feature.kind === "point" &&
     ["room", "entry", "exit"].includes(feature.role);
+  // The amusement compound owns a surveyed point and approach; it is
+  // not permitted as an Area quota or an Interior object suggestion.
+  const pinClasses = mode === "exterior" && feature.kind === "point" && feature.role === "object"
+    ? [...classes.exterior, "amusement-court"]
+    : classes[mode];
   return (
     <>
       <h2>
@@ -547,7 +552,7 @@ export function Inspector({
         {[...classes.exterior, "sports-court"].map(key => <option key={key} value={key} />)}
       </datalist>}
       <datalist id="eligible-classes">
-        {classes[mode].map((key) => (
+        {pinClasses.map((key) => (
           <option key={key} value={key} />
         ))}
       </datalist>

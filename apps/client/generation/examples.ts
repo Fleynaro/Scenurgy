@@ -3,6 +3,7 @@ import type { VectorMap, XZ } from "@scenurgy/generation-pack";
 import { ruralExample } from "./rural-examples";
 import { russiaWorldExamples } from "./russia-world-examples";
 import { urbanExamples } from "./urban-examples";
+import { amusementCourtExamples } from "./amusement-court-examples";
 
 /** Coordinates only; each example travels through exactly the same worker path as a sketch. */
 const path = (...pairs: [number, number][]): XZ[] => pairs.map(([x, z]) => ({ x, z }));
@@ -351,4 +352,5 @@ export const examples: readonly { name: string; map: VectorMap }[] = [
   {name:"Double-wall Borough",map:walledBorough()},
   ...urbanExamples,
   ...russiaWorldExamples,
+  ...amusementCourtExamples,
 ];

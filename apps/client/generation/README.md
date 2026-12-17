@@ -26,6 +26,13 @@ server-side; do not put API keys in client code.
 
 ## Author a document
 
+**Amusement · Garden fair** and **Amusement · Boardwalk fair** are editable
+exterior examples with an existing street and one amusement point. Both
+preserve the surveyed street-to-entrance dimensions. For a new plan, use
+**Point** → **Object class** → **amusement-court**. It is not an Area quota.
+Export/import retains the controls and uses the same millimetre coordinate
+normalization as any vector drawing.
+
 - **District sports square** (seed 151) and **Metropolitan sports esplanade**
   (seed 152) use editable city areas and existing authored collector strokes.
   Look at signed pages (-1, 0) and (1, -3), respectively, with neighbouring
