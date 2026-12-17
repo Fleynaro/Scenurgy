@@ -420,11 +420,15 @@ export function streets(input: SurveyInput, surface: Surface) {
 export function streetReservations(
   input: SurveyInput,
   surface: Surface,
-  options: { authoredOnly?: boolean } = {},
+  options: { authoredOnly?: boolean; keepStreetSweep?: true } = {},
 ): readonly Reservation[] {
   if (!options.authoredOnly)
     return streets(input, surface).paved.map(({ id, run }) => ({ id, bounds: run.bounds }));
   const out: Reservation[] = [];
+  const measured = options.keepStreetSweep
+    ? new Set(input.map.features.flatMap(f => f.kind === "line" && f.role === "road" && !(f.height ?? 0)
+      ? [f.id] : []))
+    : undefined;
   for (const run of strokes(input)) {
     if (run.source.startsWith("~auto:")) continue;
     const len = distance(run.a, run.b),
@@ -442,7 +446,9 @@ export function streetReservations(
         interpolate(run.a, run.b, (i + 1) / n),
         run.radius,
       );
-      out.push({ id: run.id, bounds: seg.bounds });
+      out.push({ id: run.id, bounds: seg.bounds,
+        ...(measured?.has(run.source) && { streetSweep: seg }),
+      });
     }
   }
   return out;

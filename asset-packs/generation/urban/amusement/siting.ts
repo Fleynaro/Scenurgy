@@ -6,10 +6,32 @@ import { compareId, expand, featureBounds, featureWidth, touches } from "../../c
 import { corners, distance, heading, interpolate, occupies, offset, relative, sweep, within } from "../metric";
 
 type Approach = NonNullable<Obligation["approach"]>;
-export type FairOffer = Readonly<{ point: XZ; approach?: Approach }>;
+export type FairOffer = Readonly<{
+  point: XZ;
+  approach?: Approach;
+  /** Optional expanded trial. Its compact fallback keeps the original recipe. */
+  grounds?: "district";
+}>;
 const span = 5.8;
 const width = 2.2;
 const unavailable = ["residential","industrial","service"] as const;
+const gardenWidth = 112;
+const gardenDepth = 68;
+const compactStations = [0,-5,5,-11,11] as const;
+const broadStations = [0,-7,7,-15,15,-23,23] as const;
+
+/** A zero housing density is not alone a request for a ride. The positive
+ * park-walk axis and the authored mixed polygon describe an open reserve.
+ * Do not turn an ordinary vacant field or a denser downtown into a theme park. */
+function reservedGround(land:Area) {
+  return land.context?.landUse === "mixed" && land.context.density === 0 &&
+    (land.context.parkPaths ?? 0) >= .56;
+}
+function ample(land:Area) {
+  const {min,max}=boundsOf(land.points);
+  return Math.min(max.x-min.x,max.z-min.z)>=76 && areaSize(land)>=9000;
+}
+
 
 /** @param c - Resolved physical context, not a demanded style override.
  * @returns Both regions share the street-side contract. A receiving road
@@ -48,7 +70,24 @@ export function amusementOffers(world:Prepared,demand:Obligation):FairOffer[] {
   const search=expand(bounds,10);
   const local=world.map.features.filter(f=>f.kind==="line"&&touches(featureBounds(f),search)).sort(compareId);
   const roads=world.authoredRoads.filter(f=>touches(featureBounds(f),search)).slice(0,20);
-  const accepted:Array<{point:XZ;approach:Approach;rank:number;id:string}>=[];
+  const explicitLarge=demand.need.params?.grounds==="district";
+  const broad=ample(land)&&(explicitLarge||!!demand.optional&&reservedGround(land));
+  if(explicitLarge&&!broad)return [];
+  const accepted:Array<FairOffer&{rank:number;id:string}>=[];
+  const large:Array<FairOffer&{rank:number;id:string}>=[];
+  const stations=broad ? [...new Set([...compactStations,...broadStations])] : compactStations;
+  const fits=(loop:readonly XZ[])=>loop.every((q,j)=>
+    pointInPolygon(q,land.points)&&within(land.points,q,loop[(j+1)%loop.length]??q,.001));
+  const clear=(loop:readonly XZ[],road:string,centreline:XZ,yaw:number)=>!local.some(f=>
+    f.kind==="line"&&f.points.some((first,j)=>{
+      const last=f.points[j+1];
+      if(!last)return false;
+      if(f.id===road&&Math.abs(relative(centreline,yaw,first).z)<.003&&
+        Math.abs(relative(centreline,yaw,last).z)<.003)return false;
+      return occupies(loop,sweep(first,last,featureWidth(f)/2+.02));
+    }));
+  const pinClear=(loop:readonly XZ[])=>!world.map.features.some(f=>
+    f.kind==="point"&&!!f.need&&pointInPolygon(f.at,loop));
   for(const road of roads){
     const roadWidth=featureWidth(road);
     if((road.height ?? 0)!==0 || roadWidth<8.8 || roadWidth>20)continue;
@@ -58,7 +97,7 @@ export function amusementOffers(world:Prepared,demand:Obligation):FairOffer[] {
       const length=distance(a,b),axis=heading(a,b),margin=5.1;
       if(length<2*margin+3||!touches(expand(boundsOf([a,b]),roadWidth/2+span),search))continue;
       const middle=Math.max(margin,Math.min(length-margin,relative(a,axis,center).z));
-      for(const d of [0,-5,5,-11,11]){
+      for(const d of stations){
         const station=middle+d;
         if(station<margin||station>length-margin)continue;
         const centerline=interpolate(a,b,station/length);
@@ -69,26 +108,40 @@ export function amusementOffers(world:Prepared,demand:Obligation):FairOffer[] {
           const at=offset(centerline,yaw,0,-(roadWidth+span)/2);
           const point=offset(at,yaw,0,-span/2-9);
           const loop=corners(at,yaw,width,span+.24);
-          if(!pointInPolygon(point,land.points)||!loop.every((q,j)=>
-            pointInPolygon(q,land.points)&&within(land.points,q,loop[(j+1)%loop.length]??q,.001)))continue;
-          if(!publicParkWalk(world,loop))continue;
-          // Survey the paved approach without authorizing unrelated
-          // rights-of-way in the gap between the two native structures.
-          if(local.some(f=>f.kind==="line"&&f.points.some((first,j)=>{
-            const last=f.points[j+1];
-            if(!last)return false;
-            if(f.id===road.id && Math.abs(relative(centerline,yaw,first).z)<.003 &&
-              Math.abs(relative(centerline,yaw,last).z)<.003)return false;
-            return occupies(loop,sweep(first,last,featureWidth(f)/2+.02));
-          })))continue;
-          accepted.push({point,rank:Math.abs(d)+.02*distance(point,center),
-            id:JSON.stringify([road.id,i,side,station]),approach:{at,width,depth:span,yaw,amusement:true,
-              stadiumStreet:{id:road.id,width:roadWidth}}});
+          if(!pointInPolygon(point,land.points)||!fits(loop)||
+            !publicParkWalk(world,loop)||!clear(loop,road.id,centerline,yaw))continue;
+          const row={point,rank:Math.abs(d)+.02*distance(point,center),
+            id:JSON.stringify([road.id,i,side,station]),approach:{at,width,depth:span,yaw,
+              amusement:true as const,stadiumStreet:{id:road.id,width:roadWidth}}};
+          if(!explicitLarge&&compactStations.some(k=>k===d))accepted.push(row);
+          if(!broad||!broadStations.some(k=>k===d))continue;
+          // Reserve enough continuous depth *behind* the short signed
+          // throat. This is a cheap orientation trial, not a promise to
+          // stretch or flatten the final native footprint.
+          const rear=offset(at,yaw,0,-(span+gardenDepth)/2);
+          const park=corners(rear,yaw,gardenWidth,gardenDepth);
+          const region=world.contextAt(rear).region;
+          if(!fits(park)||!publicParkWalk(world,park)||!clear(park,road.id,centerline,yaw)||
+            !pinClear(park)||[rear,...park].some(q=>{
+              const c=world.contextAt(q);
+              return c.region!==region||(c.urbanRelief??0)>0||!!demand.optional&&
+                (c.density!==0||(c.parkPaths??0)<.56);
+            }))continue;
+          // Do not hide narrow restored housing inside the candidate's
+          // continuous open grounds merely because corner probes miss it.
+          if(demand.optional&&world.map.features.some(f=>f.kind==="area"&&f.id!==land.id&&
+            (f.role==="district"||f.role==="context")&&(f.context?.density??0)>0&&
+            (f.priority??0)>=(land.priority??0)&&touches(featureBounds(f),boundsOf(park))&&
+            polygonsOverlap({id:"large-public-grounds",kind:"area",role:"context",points:park},f)))continue;
+          large.push({...row,grounds:"district"});
         }
       }
     }
   }
-  return accepted.sort((a,b)=>a.rank-b.rank||compareId(a,b)).slice(0,8);
+  const rank=(a:typeof accepted[number],b:typeof accepted[number])=>a.rank-b.rank||compareId(a,b);
+  if(explicitLarge)return large.sort(rank).slice(0,6);
+  if(!large.length)return accepted.sort(rank).slice(0,8);
+  return [...large.sort(rank).slice(0,4),...accepted.sort(rank).slice(0,4)];
 }
 
 /** @param world - Complete authored drawing, before decoration and before page cropping.
@@ -115,12 +168,15 @@ export function optionalAmusement(world: Prepared): Obligation[] {
     if (!pointInPolygon(centre, land.points) || wanted.some(f =>
       f.kind === "point" && pointInPolygon(f.at, land.points))) continue;
     const c = world.contextAt(centre), detail = c.urbanDetail ?? 0.62, density = c.density ?? 0.52;
-    if (!parkContext(c) || c.landUse !== "mixed" || detail < 0.46 || density < 0.18 ||
+    const reserved=reservedGround(land)&&ample(land)&&c.density===0&&(c.parkPaths??0)>=.56;
+    if (!parkContext(c) || c.landUse !== "mixed" || detail < 0.46 ||
+      (density < 0.18 && !reserved) ||
       (c.centrality ?? 0.36) > 0.82 || (c.urbanRelief ?? 0) > 0) continue;
     const id = JSON.stringify(["optional-amusement", land.id]);
     // Variety is scoped to the real district, never re-rolled on page/LOD.
     if (dice(world.map.seed, id) >= 0.22 + 0.45 * detail) continue;
-    const includePlay = dice(world.map.seed, id + ":family") < 0.25 + 0.45 * density;
+    const familyDensity=reserved ? world.map.context?.density ?? .52 : density;
+    const includePlay = dice(world.map.seed, id + ":family") < 0.25 + 0.45 * familyDensity;
     offers.push({
       id, source: land.id, area: land, points: [], priority: land.priority ?? 0, optional: true,
       need: { classId: amusementCourt, params: { carousel: true, ...(includePlay && { familyPlay:true }) } },

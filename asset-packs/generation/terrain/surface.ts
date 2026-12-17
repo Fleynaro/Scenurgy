@@ -10,6 +10,8 @@ import { snowCover } from "./season";
 import { riparianDeposit } from "./riparian-deposit";
 import { terracePigment } from "./riverfront";
 import { districtSward } from "./district-sward";
+import { parkSward } from "./park-sward";
+import type { ParkCover } from "../urban/amusement/ground-pockets";
 import { flatHorizonGround, refineFlatHorizon } from "./horizon-ground";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
@@ -22,6 +24,7 @@ export function pigment(
   contextAt?: ContextAt,
   hasSeasonalSnow = false,
   pitch = PITCH,
+  parkCover?: ParkCover,
 ): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
@@ -123,6 +126,8 @@ export function pigment(
     : undefined;
   const riverfront = p.riverfront ? terracePigment(p.fresh, p.riverfront) : undefined;
   const district = districtSward(seed, p, slope, context);
+  const plantedGround = parkCover?.at(p);
+  const park = plantedGround && parkSward(seed,p,slope,context,plantedGround);
   return soil.map((base, i) => {
     const topsoil =
       (farm && harvest
@@ -144,7 +149,8 @@ export function pigment(
     const sward = district
       ? marginSoil + (Number(district.rgb[i]) - marginSoil) * district.blend
       : marginSoil;
-    const loam = sward * (1 - bed) + Number(sediment[i]) * bed;
+    const tended = park ? sward + (Number(park.rgb[i]) - sward) * park.mix : sward;
+    const loam = tended * (1 - bed) + Number(sediment[i]) * bed;
     const stone =
       loam * (1 - bedrock) + Number(granite[i]) * bedrock * (1 + 0.21 * zone);
     const snow = Math.max(alpineSnow, dryCover);
@@ -176,6 +182,7 @@ export function soilSample(
   s: Knot,
   contextAt?: ContextAt,
   pitch = PITCH,
+  parkCover?: ParkCover,
 ) {
   const dx =
     (surface.knot(s.x + pitch, s.z).y - surface.knot(s.x - pitch, s.z).y) /
@@ -192,6 +199,7 @@ export function soilSample(
     contextAt,
     surface.landscape.hasSeasonalSnow,
     pitch,
+    parkCover,
   );
   return {
     nx: -dx / len,
@@ -320,6 +328,7 @@ export function surfaceMeshes(
   distant = false,
   /** Omit the entire populated square when making a coarse apron. */
   opening?: Bounds,
+  parkCover?: ParkCover,
 ): Instance[] {
   const { min, max } = bounds;
   const positions: number[] = [],
@@ -354,7 +363,7 @@ export function surfaceMeshes(
         s.x > opening.max.x ||
         s.z < opening.min.z ||
         s.z > opening.max.z);
-    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH);
+    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH, parkCover);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(v.nx, v.ny, v.nz);
     if (!distant) soilUV(uv, min, s);
@@ -387,10 +396,13 @@ export function surfaceMeshes(
     const rates = new Map<Knot, number>();
     const rate = (p: Knot) => {
       const crop = p.field < 0 && p.wet >= 48 ? contextAt : undefined;
-      if (!crop && !surface.inlandApronDetail) return 1;
+      if (!crop && !surface.inlandApronDetail && !parkCover) return 1;
       const old = rates.get(p);
       if (old !== undefined) return old;
-      const n = surface.inlandApronDetail?.(p) ? 4 : crop?.(p).cultivation
+      // A signed apron vertex gives each adjacent cell the same refinement
+      // command; no owner-local colour seam or one-sided edge split.
+      const parkNear=parkCover?.meets({min:{x:p.x-stride,z:p.z-stride},max:{x:p.x+stride,z:p.z+stride}});
+      const n = parkNear ? 4 : surface.inlandApronDetail?.(p) ? 4 : crop?.(p).cultivation
         ? outside(p, opening) <= 6 * stride
           ? 4
           : 2
@@ -458,10 +470,12 @@ export function surfaceMeshes(
         fan(c, a, south);
       }
     }
-  } else if (compact && refineFlatHorizon(bounds, surface, contextAt, s => soilSample(surface, s, contextAt))) {
+  } else if (compact && (parkCover?.meets(bounds) ||
+    refineFlatHorizon(bounds, surface, contextAt, s => soilSample(surface, s, contextAt)))) {
     // Better albedo interpolation only. The compact survey has already
     // proved a dry, constant-height page, so no shoreline belongs here.
-    flatHorizonGround(bounds, surface, (a, b, c) => indices.push(vertex(a), vertex(b), vertex(c)));
+    flatHorizonGround(bounds, surface, (a, b, c) => indices.push(vertex(a), vertex(b), vertex(c)),
+      parkCover?.meets(bounds) ? 2 * PITCH : undefined);
   } else if (compact) {
     const center = vertex(
       surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2),

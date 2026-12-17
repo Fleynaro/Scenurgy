@@ -14,6 +14,7 @@ import { offset } from "../urban/metric";
 import { type SurveyInput } from "../urban/district";
 import { skylineRecipe } from "../resolver/buildings";
 import type { RequiredPlan } from "./placements";
+import type { ParkCover } from "../urban/amusement/ground-pockets";
 import type { portraits } from "../resolver/vegetation";
 import { inBounds, owner, PAGE_SIZE, pageBounds } from "./geometry";
 import { treeSeasonContext } from "./season";
@@ -39,6 +40,7 @@ export function horizon(
   circuits?: Circuits,
   entries = false,
   ground = surface,
+  parkCover?: ParkCover,
 ): Parts {
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
@@ -195,7 +197,7 @@ export function horizon(
     for (let z = bounds.min.z; z < bounds.max.z; z += PAGE_SIZE) {
       const at = { x, y: 0, z };
       const b = pageBounds(owner(at));
-      const relief = surfaceMeshes(b, ground, () => false, signal, contextAt, true);
+      const relief = surfaceMeshes(b, ground, () => false, signal, contextAt, true, undefined, parkCover);
       const mass = batch(at).finish();
       const meshes = relief.flatMap((i) => i.meshes);
       if (mass) meshes.push(mass);

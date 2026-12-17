@@ -7,12 +7,17 @@ import { footprint, landscape, type Part } from "./landscape";
 import { picnicCourt, tableOnPad } from "./picnic";
 import { gardenLoop } from "./garden-loop";
 import { familyJoins, familyOnPad, familyPlayCourt } from "./family-play";
+import { districtFitting, districtGrounds } from "./district";
+import type { ParkGroundLandscape, ParkGroundPocket } from "./ground-pockets";
 
 const producer = "urban.amusement-court";
 export const amusementCourt = "amusement-court";
 type Site = Readonly<{
   asset: Omit<Asset, "meshes">;
   children: readonly Part[];
+  /** True terrain wearing/planting zones in the admitted park frame. */
+  groundPockets?: readonly ParkGroundPocket[];
+  groundLandscape?: ParkGroundLandscape;
   issue?: never;
 }>;
 const origin = { x: 0, y: 0, z: 0 };
@@ -23,7 +28,19 @@ const origin = { x: 0, y: 0, z: 0 };
  * choices, not arbitrary palette changes. Stock validates dimensional limits. */
 function programme(request: ResolveRequest) {
   const v = request.params ?? {};
-  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape","picnic","gardenLoop","familyPlay"].includes(k))) return;
+  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape","picnic","gardenLoop","familyPlay","grounds","bumperCars","siteGreens"].includes(k))) return;
+  const grounds = v.grounds ?? "compact";
+  if (grounds !== "compact" && grounds !== "district") return;
+  const district = grounds === "district";
+  if ((v.bumperCars !== undefined && typeof v.bumperCars !== "boolean") ||
+      (v.siteGreens !== undefined && typeof v.siteGreens !== "boolean") ||
+      (!district && (v.bumperCars === true || v.siteGreens === true))) return;
+  // These opt-ins belong to the original tight programme. The district
+  // owns its own continuous routes, food terrace and play area; reject a
+  // contradictory explicit lease rather than silently dropping a request.
+  if (district && (v.carousel === false || v.familyPlay === false ||
+      v.landscape === true || v.gardenLoop === true || v.picnic === true)) return;
+  const second = district || v.carousel === true;
   const layout = v.layout ?? (request.context?.region === "russia" ? "garden" : "pier");
   if (layout !== "pier" && layout !== "garden") return;
   const pier = layout === "pier";
@@ -44,14 +61,17 @@ function programme(request: ResolveRequest) {
     deck: pier ? 0.48 : 0.41, glass: 0x7f9eac, trim: 0x414c57,
   };
   return {
-    pier, params: { layout, radius, cabins, length, mirror, ...(v.carousel === true && { carousel: true }),
+    pier, district, params: { layout, radius, cabins, length, mirror,
+      ...(district && { grounds }), ...(second && { carousel: true }),
+      ...(v.bumperCars===true && { bumperCars:true }),
+      ...(v.siteGreens===true && { siteGreens:true }),
       ...(v.landscape === true && { landscape: true }), ...(v.picnic === true && { picnic: true }),
       ...(v.gardenLoop === true && { gardenLoop: true }), ...(v.familyPlay === true && { familyPlay: true }) },
     // The garden favours small parties in saloons and a fluted raised
     // lantern. A passing frontage favours a dense ring of short-stride
     // mounts below a broad low marquee. Pin each geometric control rather
     // than mixing an unrelated random Models example into this programme.
-    pavilion: v.carousel !== true ? undefined : {
+    pavilion: !second ? undefined : {
       radius: ((pier ? 515 : 440) + 5 * Math.floor(pick("apron") * 5)) / 100,
       stations: pier ? 10 : 7 + Math.floor(2 * pick("round")),
       coaches: pier ? 1 : 2 + Math.floor(2 * pick("benches")),
@@ -92,7 +112,8 @@ function envelope(children: readonly Part[]) {
     const first = children[i], second = children[j];
     if (first && second && (tableOnPad(first, second) || tableOnPad(second, first) ||
         familyOnPad(first, second) || familyOnPad(second, first) ||
-        familyJoins(first, second) || familyJoins(second, first))) continue;
+        familyJoins(first, second) || familyJoins(second, first) ||
+        districtFitting(first, second) || districtFitting(second, first))) continue;
     if (a.min.x < b.max.x - 1e-4 && b.min.x < a.max.x - 1e-4 &&
         a.min.z < b.max.z - 1e-4 && b.min.z < a.max.z - 1e-4) return;
   }
@@ -117,14 +138,18 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
   if ((request.context?.era && request.context.era !== "modern") ||
       request.context?.landUse === "industrial" || request.context?.landUse === "service")
     return fail("A public amusement court needs modern, non-service land.");
-  const { pier, wheel, entry, params, width, depth: nominalRun } = programmeAtPin;
+  const { pier, district, wheel, entry, params, width, depth: nominalRun } = programmeAtPin;
+  // Joining larger grounds uses the same native paving with square
+  // metre joints, while the old compact court retains its stone rim.
+  const verge = district ? { side: 1, skew: 0 } : {};
   const stock = (key: string, classId: string, providerId: string, values: Values, lod = request.lod) => resolve({
     id: "court:" + key + ":" + request.id, classId, providerId, params: values, lod,
     seed: 1 + Math.floor(dice(request.seed, key) * 2147483646),
     // A crown can be wider at Mid than at Near. Even a visible projection
     // needs the same measured union here: otherwise the trunk would move
     // relative to the bench when a neighbouring page changes detail.
-    ...((request.reserveLods || classId === "tree") && { reserveLods: true }),
+    ...(((request.reserveLods && !district) ||
+      (classId === "tree" && !key.startsWith("park-"))) && { reserveLods: true }),
     ...(request.context && { context: request.context }),
     ...(request.signal && { signal: request.signal }),
     ...((classId === "bench" || classId === "street-light") && { streetside: "square" }),
@@ -141,7 +166,7 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
   // external overlap tolerance, or leave a sub-mm crack to the footway.
   const outer = Math.round((arrival.z + nominalRun) * 1000) / 1000;
   const depth = outer - arrival.z;
-  const path = await stock("walk", "public-paving", "base.public-paving", { width, depth, rise: 0.05 });
+  const path = await stock("walk", "public-paving", "base.public-paving", { width, depth, rise: 0.05, ...verge });
   if (path.issue) return path;
   // A pier-style frontage feeds sideways along a broad, continuous spine;
   // the garden path approaches the single lane axially between planted edges.
@@ -203,7 +228,7 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
     const span = pier ? depth : 2.4;
     const junction = pier ? z : arrival.z + 1.55;
     const mid = side * (width + run) / 2;
-    const branch = await stock("branch", "public-paving", "base.public-paving", { width: run, depth: span, rise: 0.05 });
+    const branch = await stock("branch", "public-paving", "base.public-paving", { width: run, depth: span, rise: 0.05, ...verge });
     if (branch.issue) return branch;
     const edge = branch.asset;
     const near = side > 0 ? edge.min.x : edge.max.x;
@@ -243,18 +268,34 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
     if (!loop) return fail("The garden loop cannot reconnect to both paths without crossing existing stock.");
     parts.push(...loop);
   }
-  if (params.familyPlay) {
+  if (!district && params.familyPlay) {
     const main = parts.find(p => p.key === "walk");
     if (!main) return fail("Missing signed public approach.");
     const play = await familyPlayCourt(request, pier, params.mirror ? -1 : 1, main, parts, stock);
     if (!play) return fail("The family play court cannot keep a clear approach away from the ticket queue.");
     parts.push(...play);
   }
+  let groundPockets:readonly ParkGroundPocket[]=[];
+  let groundLandscape:ParkGroundLandscape|undefined;
+  if (district) {
+    const main=parts.find(p=>p.key==="walk");
+    const result=main && await districtGrounds(request,pier,main,parts,stock);
+    if (!result) return fail("The larger park cannot fit its public paths, family court, cafe terrace or commissioned extra grounds.");
+    parts.push(...result.parts);
+    groundPockets=result.groundPockets;
+    groundLandscape=result.groundLandscape;
+  }
   const size = envelope(parts);
   if (!size) return fail("Public walk, foliage or furniture intrudes into another use.");
+  if(groundPockets.length) {
+    const cover=boundsOf([size.min,size.max,...groundPockets.flatMap(p=>p.points)]);
+    size.min={...size.min,...cover.min};
+    size.max={...size.max,...cover.max};
+  }
   return { asset: {
     classId: amusementCourt, providerId: producer, params, ...size, anchor: origin, frontYaw: 0,
-  }, children: parts };
+  }, children: parts, ...(groundPockets.length&&{groundPockets}),
+    ...(groundLandscape && {groundLandscape}) };
 }
 
 /** @param r - A required vector pin. @param resolve - Ordinary stock host.

@@ -39,6 +39,95 @@ emits neither the rides nor an isolated walkway.
 
 Without a required court or a manual pin, the generator may offer one in a roomy, explicitly mixed, modern district. The stable opportunity uses that district's density and urban detail, favors public town frontage over the densest commercial core, and is never a mandatory city quota. Two native attractions share the site; a family play court is contextual. No eligible source guarantees an opportunity. Unsuitable terrain, any overlapping authored industrial/service/residential or natural ground, a missing sidewalk, or an incompatible region quietly prevents an automatic site.
 
+## Larger district grounds
+
+Keep the compact programme for ordinary sites. To commission a substantially
+larger, complete park, add `grounds: district` as a string override on the
+same `amusement-court` requirement in a **Mixed district**. The larger
+programme needs a surveyed open site by an existing pedestrian kerb, not a
+standalone point pin. Use a roomy district with a level bank; the site
+surveys an envelope up to 112 × 68 m, plus the pedestrian approach.
+This is a surveyed clearance envelope, not a lawn slab or a scale multiplier.
+The full programme and gate must fit, without moving any existing road or
+displacing housing, reserved plots, water, historic land or working districts.
+At an angled street, the broad-phase road box is checked against the actual
+swept road footprint; an actual road crossing remains a veto. The 2.2 m walk
+joins the surveyed real street at its native grade even across page boundaries.
+
+Without an explicit requirement, a district may offer the full programme when
+its own **Mixed** context explicitly reserves open ground (`density: 0`),
+has affirmative pedestrian intent (`parkPaths` at least 0.56), and provides at
+least 9,000 m² of open area and spans of at least 76 m before the shape and
+access surveys. Merely clearing a district does not request a park. The
+seeded opportunity can be absent; if no large layout qualifies, up to one
+compact court may qualify through the same ordinary optional offer. An
+explicit `grounds: district` never silently downgrades to a small court.
+
+A continuous gate-to-ride entrance joins two clear wing routes. Separate
+seats and planted low fence wings frame but do not close the gate. Each wing
+leads to a genuine destination: a one-storey park café with its own public
+dining terrace, and a protected family activity floor with two or three
+swings, sand play, and a regionally appropriate slide or climbing frame.
+Neither venue blocks the original individual ride queue. The Garden closes
+a planted loop past a timber shade pavilion and quiet seats. The Boardwalk
+keeps a wide promenade with a separate terminal fountain square instead
+of that back loop. Each layout can be used in either region; footprint,
+wing hand, door run, roof, public planting and furniture vary independently.
+The café is static architectural stock; no vendors, visitors or water
+bodies outside the native fountain are implied.
+
+Route courses use square ends from the existing paving provider, partitioned
+at native size caps. Physical surfaces and joins preserve grade and accessible
+width; the surrounding land and its grade are still native terrain. Every
+bench/play fixture/table on paving must bear on its own named receiving pad,
+inside its envelope and out of the through aisle. The gate remains tied to
+the live street lip at all LODs. The compact family/play, picnic, landscape
+and loop switches are not overlapping alternative programmes on a larger
+plot: use their large equivalents there instead of commissioning two uses
+in the same space.
+
+References for distinct programme arrangements: [Perm's operator grounds and attractions](https://parkperm.ru/amusement/),
+the [city of Samara's separation of walks, food and attractions](https://visit-samara.ru/places/gagarin-park)
+and the [operator's Oaks Park map](https://www.oakspark.com/pub/doc/Park-Map-2026.pdf).
+These guide the arrangement of uses; no reference imagery or map is used as game stock.
+See [native layout tests](../../../../tests/integration/vector/amusement-grounds.test.ts)
+for programme layouts and compact controls, and [Editor siting tests](../../../../tests/integration/vector/amusement-broad-siting.test.ts)
+for two signed city contexts, their actual road and internal path joins at
+every LOD, packet size, and protection of an existing crossing street.
+
+### Covered arena and planted shoulders
+
+An explicitly commissioned larger park can add a third attraction with
+`bumperCars: true`. This places a [native covered circuit](../../../public-space/bumper-cars/)
+by the family-side path, beyond the play court or quiet terrace, rather
+than reusing the carousel model or encroaching on the ride queue. Its
+2.65 m physical entrance meets the surveyed 3.05 m path at the same
++5 cm height, on the actual signed floor edge at all LODs. The optional
+circuit includes the provider's parked cars; this is not live ride
+control or a claim about driving/walking collisions inside the hall.
+
+Use `siteGreens: true` to commission planting for the larger grounds.
+The garden programme connects a broad shaded return to a café-side
+greenway and keeps the family lawn open. The midway programme instead
+frames its long public frontage and leaves a compact grove at the quiet
+end. Independent entry, family, quiet and café beds supply the richer
+edges rather than covering the full park with one uniform colour.
+Shapes follow the measured circulation, gate setback and occupied
+courts; partially linked polygons have exact cuts for all hard routes,
+loading, rides and buildings. Only within those surveyed grounds does
+the native terrain blend maintenance, soil and shade. Nothing is raised
+or painted outside the admitted body, including the remaining authored
+reservation and receiving street. Native trees occupy only measured
+safe bands, with coherent spaced crowns in the grove and lighter
+shade along the route, clear of the hard play and food spaces at every
+LOD. A constrained edge can remain open; no fixed planting count is
+required. Neither optional control raises the district's density or
+silently creates a new land-use permission. The compact and original
+large programmes retain their geometry with both switches off.
+See the [full grounds regression](../../../../tests/integration/vector/amusement-developed-ground.test.ts)
+for joined areas, hard-deck clearance, actual crowns, consistent details
+and renderer transport in the two plans.
+
 Radius, station count and queue length respect the [wheel](../../../public-space/observation-wheel/)
 and [admission](../../../public-space/ride-entry/) control ranges. Mirror
 moves the kiosk and the stair path as one. Omitting dimensions varies geometry

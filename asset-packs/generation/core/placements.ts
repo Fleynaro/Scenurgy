@@ -1,7 +1,8 @@
 import { amusementCourt, placeCourt, resolveSite } from "../urban/amusement/court";
 import type { Part } from "../urban/amusement/landscape";
+import { signedParkGround, type ParkGroundLandscape, type ParkGroundPocket, type SignedParkGround } from "../urban/amusement/ground-pockets";
 import { amusementOffers, optionalAmusement, parkContext, publicParkWalk, type FairOffer } from "../urban/amusement/siting";
-import { corners as streetCorners, offset as streetOffset } from "../urban/metric";
+import { occupies, corners as streetCorners, offset as streetOffset } from "../urban/metric";
 import { industrialObligations } from "../urban/industry-siting";
 import { stadiumObligations } from "../urban/venue-siting";
 import { surveyCourtRoad } from "../urban/sports/siting";
@@ -37,6 +38,8 @@ export type QualifyPrecinct = (site: Readonly<{
   venue: Pick<Asset, "meshes"> & { at: XYZ; yaw: number };
   /** District parks are leased only after both more detailed lips resolve. */
   parkDeck?: (lod:0|1)=>Promise<ReturnType<typeof placedSlab>|undefined>;
+  /** Measured new district programme, before other land uses are reconsidered. */
+  parkGrounds?: readonly XZ[];
   reservations: readonly Reservation[];
 }>) => Promise<boolean>;
 
@@ -48,6 +51,8 @@ type RequiredPlacement = Readonly<{
   yaw: number;
   reservation: Reservation;
   service?: Readonly<{ reserve: Reservation; ground: number }>;
+  /** Quantified color-only ground, from the same exact admitted compound. */
+  parkGround?: readonly SignedParkGround[];
   asset: AssetEnvelope;
 }>;
 type Failed = Readonly<{ obligation: Obligation; issue: Issue }>;
@@ -64,9 +69,12 @@ type Environment = (p: XZ, exact: boolean) => Site;
 const emptyPlan: RequiredPlan = { placements: [], failures: [] };
 
 /** @param children - Exact, already validated ride assembly.
- * @returns Only its original public slab, never a queue or furniture mesh. */
+ * @returns Its genuine public approach. On the larger grounds this
+ * is the open foregate outside the older ride plaza, not the ticket queue. */
 function courtSlab(children:readonly Part[]) {
-  return children.find(p => p.key === "walk" && p.asset.providerId === "base.public-paving");
+  const stock=(p:Part)=>p.asset.providerId === "base.public-paving";
+  return children.find(p => p.key === "park-arrival" && stock(p)) ??
+    children.find(p => p.key === "walk" && stock(p));
 }
 
 /** Locate a native slab in world coordinates without changing child data. */
@@ -154,8 +162,13 @@ function overlaps(a: Bounds, b: Bounds): boolean {
  * @returns The actual first blocking reservation, not the nearest point to the pin. */
 function firstOverlap(
   bounds: Bounds, blocked: readonly Reservation[], placements: readonly RequiredPlacement[],
+  streetFootprint?: readonly XZ[],
 ): Reservation | undefined {
-  const local = blocked.find((r) => overlaps(r.bounds, bounds));
+  // A long diagonal authored street box can straddle a physically separate
+  // park and its trimmed throat. Refine only its known signed sweep; fixed
+  // pins, other prior claims, and existing compact parks keep the old path.
+  const local = blocked.find((r) => overlaps(r.bounds, bounds) &&
+    (!streetFootprint || !r.streetSweep || occupies(streetFootprint,r.streetSweep)));
   if (local) return local;
   for (const p of placements) {
     if (overlaps(p.reservation.bounds, bounds)) return p.reservation;
@@ -287,6 +300,10 @@ export async function placeRequired(
       failures.push({ obligation: o, issue: params.issue });
       continue;
     }
+    if (isAmusement && params.values.grounds === "district" && !districtFair) {
+      failures.push(failure(o,"unsupported","District amusement grounds need a surveyed Mixed area and native sidewalk."));
+      continue;
+    }
     const fixed = o.area ? undefined : compiled.map.features.find((f) => f.id === o.source);
     const wantsTechnology = (o.need.context?.scifi ?? 0) > 0 || (fixed?.context?.scifi ?? 0) > 0;
     const occurrenceSeed =
@@ -297,7 +314,8 @@ export async function placeRequired(
     let declined: Issue | undefined;
     const perAsset = new Map<
       string,
-      { asset: AssetEnvelope; venueMeshes?: Asset["meshes"]; slab?: Part; issue?: never } |
+      { asset: AssetEnvelope; venueMeshes?: Asset["meshes"]; slab?: Part;
+        groundPockets?: readonly ParkGroundPocket[]; groundLandscape?: ParkGroundLandscape; issue?: never } |
       { issue: Issue; asset?: never }
     >();
     for (const offer of offers) {
@@ -335,11 +353,13 @@ export async function placeRequired(
         id: o.id,
         seed: occurrenceSeed,
         lod: 2,
-        params: params.values,
+        params: offer.grounds ? { ...params.values, grounds:offer.grounds } : params.values,
         context,
       };
       const contextKey = (c:Context) => JSON.stringify(Object.entries(c).sort());
-      const key = contextKey(context);
+      const contextSignature = contextKey(context);
+      const large = request.params?.grounds === "district";
+      const key = large ? contextSignature+":district" : contextSignature;
       if (districtFair && !parkContext(context)) continue;
       let result = perAsset.get(key);
       if (!result) {
@@ -355,6 +375,12 @@ export async function placeRequired(
           result = {
             ...(nativeApproach && !("children" in geometry) && { venueMeshes: geometry.asset.meshes }),
             ...(slab && { slab }),
+            ...(large && "children" in geometry && geometry.groundPockets && {
+              groundPockets:geometry.groundPockets,
+            }),
+            ...(large && "children" in geometry && geometry.groundLandscape && {
+              groundLandscape:geometry.groundLandscape,
+            }),
             asset: {
               classId,
               providerId,
@@ -393,7 +419,7 @@ export async function placeRequired(
         point=streetOffset(offer.approach.at,yaw,0,
           -offer.approach.depth/2-slab.at.z-slab.asset.max.z);
         const here=compiled.contextAt(point,o.floor);
-        if(contextKey(areaContext(here,o.need.context))!==key)continue;
+        if(contextKey(areaContext(here,o.need.context))!==contextSignature)continue;
         ({surface,blocked}=siteFor(point,true));
         if(surface.waterAt(point)!==undefined)continue;
       }
@@ -412,7 +438,7 @@ export async function placeRequired(
         };
         continue;
       }
-      const obstruction = firstOverlap(bounds, blocked, placements);
+      const obstruction = firstOverlap(bounds, blocked, placements, large ? corners : undefined);
       if (obstruction) {
         if (isAmusement) declined = { code: "conflict", message:
           "Amusement court footprint overlaps reservation " + obstruction.id + "." };
@@ -454,9 +480,12 @@ export async function placeRequired(
         const stub = approach;
         const loop = stub.precinct || stub.amusement ? precinctBoundary(stub) :
           streetCorners(stub.at, stub.yaw, stub.width, stub.depth);
-        if(stub.amusement && (!districtFair || !contained(loop,districtFair.points) ||
-          !publicParkWalk(compiled,loop) || !publicParkWalk(compiled,corners) ||
-          firstOverlap(boundsOf(streetCorners(stub.at,stub.yaw,stub.width,stub.depth-.42)),blocked,placements)))continue;
+        if(stub.amusement) {
+          const throat=streetCorners(stub.at,stub.yaw,stub.width,stub.depth-.42);
+          if (!districtFair || !contained(loop,districtFair.points) ||
+              !publicParkWalk(compiled,loop) || !publicParkWalk(compiled,corners) ||
+              firstOverlap(boundsOf(throat),blocked,placements,large ? throat : undefined)) continue;
+        }
         const y = surface.bearing?.(loop);
         if (!y || y.min < -1e-6 || y.max - y.min > 0.2 || Math.abs(y.max - ground) > 0.2)
           continue;
@@ -472,7 +501,23 @@ export async function placeRequired(
           if (!venue || !qualifyPrecinct || !await qualifyPrecinct({
             approach: stub, surface, bounds: reserve.bounds, ground: y.max,
             venue,
+            ...(stub.amusement && large && {parkGrounds:corners}),
             ...(stub.amusement && {parkDeck: async (lod:0|1) => {
+              if (large && result.slab) {
+                // Rebuild the signed exterior path at the requested detail,
+                // not another whole café, tree cohort and complete park. The
+                // exact compound is still resolved in normal page projection.
+                const slab=result.slab;
+                const next=await resolve({
+                  id:"court:"+slab.key+":"+request.id,classId:slab.asset.classId,
+                  providerId:slab.asset.providerId,params:slab.asset.params,seed:request.seed,lod,context,
+                  ...(signal && {signal}),
+                });
+                if (!next.asset ||
+                    Math.abs(next.asset.max.z-slab.asset.max.z)>1e-4 ||
+                    Math.abs(next.asset.max.y-slab.asset.max.y)>1e-4) return;
+                return placedSlab({...slab,asset:next.asset},at,yaw);
+              }
               const detail=await resolveSite({...request,providerId:asset.providerId,lod,
                 ...(signal && {signal})},resolve);
               const walk="children" in detail ? courtSlab(detail.children) : undefined;
@@ -485,6 +530,8 @@ export async function placeRequired(
         }
         service = { reserve, ground: y.max };
       }
+      const parkGround = large && service && approach?.amusement && (result.groundPockets || result.groundLandscape)
+        ? signedParkGround(o.id,result.groundPockets??[],at,yaw,corners,result.groundLandscape) : undefined;
       placements.push({
         obligation,
         pivot: point,
@@ -493,6 +540,7 @@ export async function placeRequired(
         yaw,
         reservation: { id: o.id, bounds },
         ...(service && { service }),
+        ...(parkGround?.length && { parkGround }),
         asset,
       });
       done = true;

@@ -1,4 +1,5 @@
 import type { PageInput, Parts, Reservation, VectorMap, XZ } from "../contracts";
+import type { ParkCover } from "../urban/amusement/ground-pockets";
 import { Landscape, LandSurface } from "./fields";
 import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
@@ -58,6 +59,7 @@ export function caveReservations(
 export async function buildTerrain(
   input: PageInput,
   surface: ReturnType<typeof surfaceFor>,
+  parkCover?: ParkCover,
 ): Promise<Parts> {
   const { bounds, signal } = input;
   const basins = unresolvedBasins(input.map, bounds, signal);
@@ -87,6 +89,9 @@ export async function buildTerrain(
             ),
           signal,
           input.contextAt,
+          false,
+          undefined,
+          parkCover,
         );
   for (const p of portals) {
     signal?.throwIfAborted();

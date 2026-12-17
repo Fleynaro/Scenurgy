@@ -300,6 +300,8 @@ export type Reservation = Readonly<{
   }>;
   id: string;
   bounds: Bounds;
+  /** Internal authored-road geometry for an opt-in narrow fit; not an access right. */
+  streetSweep?: Readonly<{ a: XZ; b: XZ; radius: number; bounds: Bounds }>;
   /** Optional local planting narrow phase only; not a new development right or a packet field. */
   garden?: Readonly<{ at: XZ; yaw: number; width: number; depth: number }>;
   floor?: number;

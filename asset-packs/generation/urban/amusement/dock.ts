@@ -142,3 +142,46 @@ export function dock(wheel: Asset, entry: Asset, signal?: AbortSignal) {
     arrival: { x: foot[0], z: foot[2] + dz },
   };
 }
+
+/** @param ride - Already resolved native covered circuit.
+ * @param signal - Current asset job. @returns The actual supported entry
+ * width and extent. The park joins the approach to the apron, never the
+ * farther roof/eave or an unsupported decorative facing edge. */
+export function bumperThreshold(ride:Asset,signal?:AbortSignal) {
+  if (ride.classId!=="bumper-cars") return;
+  const certified=survey(ride,signal);
+  if (!certified) return;
+  const foot=certified.port("entry");
+  const width=Number(ride.params.entryWidth);
+  if (!foot || !Number.isFinite(width) || width<2.65 || width>3.2 ||
+      Math.abs(foot[0])>1e-6 || Math.abs(foot[1]-.05)>1e-6 ||
+      Math.abs(foot[2]-certified.asset.max.z)>1e-4) return;
+  const reach=foot[2];
+  // Probe across the clear physical mouth and 38 cm along the first
+  // part of its gentle integral ramp. Do not demand that the native
+  // top remain at y=.05 on the whole differently graded interior floor.
+  const rows=[-.49,-.24,0,.24,.49].flatMap(x=>[0,.15,.38].map(station=>
+    ({x:x*width,z:reach-station,station,found:false})));
+  for (const mesh of ride.meshes)
+    for(const part of mesh.surfaces?.length ? mesh.surfaces : [{part:mesh.part,firstIndex:0,indexCount:mesh.indices.length}]){
+      if (part.part!=="boarding.apron"&&!part.part.endsWith(".boarding.apron"))continue;
+      const vertex=(i:number)=>{
+        const j=3*Number(mesh.indices[i]),p=mesh.positions;
+        return {x:p[j]!,y:p[j+1]!,z:p[j+2]!};
+      };
+      for(let i=part.firstIndex;i<part.firstIndex+part.indexCount;i+=3){
+        const a=vertex(i),b=vertex(i+1),c=vertex(i+2);
+        const hx=b.x-a.x,hz=b.z-a.z,kx=c.x-a.x,kz=c.z-a.z,det=hx*kz-hz*kx;
+        if (det> -1e-6) continue; // exclude underside, fascia and vertical faces
+        for(const row of rows) {
+          const dx=row.x-a.x,dz=row.z-a.z;
+          const u=(dx*kz-dz*kx)/det,v=(hx*dz-hz*dx)/det;
+          if(u< -1e-5 || v< -1e-5 || u+v>1+1e-5)continue;
+          const y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
+          if(y>=.05-1e-4 && y<=.05+.12*row.station+1e-4)row.found=true;
+        }
+      }
+    }
+  if(!rows.every(r=>r.found)) return;
+  return {asset:certified.asset,reach,width};
+}

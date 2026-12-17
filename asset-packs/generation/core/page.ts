@@ -31,14 +31,17 @@ import {
 import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
 import { sharePageSoil } from "../terrain/aggregate";
 import { coastalWater } from "../terrain/coastal-water";
-import { offset } from "../urban/metric";
+import { hits, offset } from "../urban/metric";
+import { frontages } from "../urban/frontage";
+import { publicWay } from "../urban/sidewalk";
 import { streetGrade } from "../urban/street-lift";
 import { parkContext, publicParkWalk } from "../urban/amusement/siting";
+import { parkCover } from "../urban/amusement/ground-pockets";
 import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
 import { inlandGround } from "./inland-ground";
-import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
+import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds, boundsOf } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId, touches } from "./spatial";
@@ -169,6 +172,14 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   const enclosed = prepared?.map.features.some((f) => f.kind === "area" && !!f.enclosure);
   let circuits: Circuits | undefined;
   const claims = (bounds: Bounds) => circuits?.claims(bounds) ?? [];
+  // An apron is normally palette-only, without building resolution. Only
+  // authored large planted districts touching the exposed ring need the
+  // same already-used park admission as all native pages and survey tiles.
+  const plantedAreas = !defaults ? [] : (prepared?.map.features ?? []).flatMap(f =>
+    f.kind === "area" && f.role === "district" && f.context?.landUse === "mixed" &&
+    f.required?.some(({classId,params})=>classId==="amusement-court" &&
+      params?.grounds==="district" && (params.siteGreens===true ||
+        (params.bumperCars===true && params.siteGreens!==false))) ? [boundsOf(f.points)] : []);
   const crowns = portraits();
   const resolve = createResolver(
     [
@@ -348,7 +359,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         };
         const authored = [
           ...caves,
-          ...streetReservations(footprint, surface, { authoredOnly: true }),
+          ...streetReservations(footprint, surface, { authoredOnly: true, keepStreetSweep: true }),
         ];
         let all: readonly Reservation[] | undefined;
         site = {
@@ -362,8 +373,24 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       }
       return { surface: site.surface, blocked: exact ? site.authored : site.allStreets() };
     }
+    // Survey the same original street and parcel rights before inserting a
+    // larger park. Use the actual reservation boxes: a diagonal building can
+    // lose its whole lease to a clipped park corner even without mesh contact.
+    function publicGroundFree(footprint: readonly XZ[], mouth: Bounds, prior: readonly Reservation[]) {
+      const body = boundsOf(footprint);
+      const bounds = boundsOf([...footprint,mouth.min,mouth.max]);
+      const focus = { x: (bounds.min.x + bounds.max.x) * .5, z: (bounds.min.z + bounds.max.z) * .5 };
+      const before = transitAt(bounds, prior);
+      const layout: PageInput = {...before, page: owner(focus), lod: 2, resolve,
+        contextAt: sampler.contextAt, ...(signal && { signal }) };
+      const plan = streets({...layout, surveyAt, transitAt: q => transitAt(q, prior)}, before.surface);
+      if (plan.paved.some(({run}) => hits(body,run))) return false;
+      return !frontages(plan,publicWay(plan,layout,before.surface).layout,before.surface,true)
+        .some(parcel => touches(parcel.bounds,body) || touches(parcel.bounds,mouth));
+    }
     const work = placeRequired(prepared, siteFor, resolve, signal, defaults,
-      async ({ approach, surface, bounds, ground, venue, parkDeck, reservations }) => {
+      async ({ approach, surface, bounds, ground, venue, parkDeck, parkGrounds, reservations }) => {
+        if (parkGrounds && !publicGroundFree(parkGrounds, bounds, reservations.slice(0,-2))) return false;
         const signed=ingress(reservations,signal);
         const host=await signed(approach,2);
         const fit=host&&stadiumEntry(approach,venue,host,surface,bounds,ground,
@@ -455,6 +482,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         }
         const surface = surfaceFor(map, survey, optics);
         if (job.apron) {
+          const opening=landscapeBounds(address,job.apron);
+          const canPaint=plantedAreas.some(b => touches(b,bounds) &&
+            (b.min.x < opening.min.x || b.min.z < opening.min.z ||
+              b.max.x > opening.max.x || b.max.z > opening.max.z));
+          const apronPark=canPaint
+            ? parkCover((await plan(signal)).placements.flatMap(p=>p.parkGround??[]),bounds) : undefined;
+          if (signal?.aborted) return stop();
           const fields = surfaceMeshes(
             bounds,
             presentedGround(surface,signal),
@@ -462,7 +496,8 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             signal,
             prepared.contextAt,
             true,
-            landscapeBounds(address, job.apron),
+            opening,
+            apronPark,
           );
           return packet(address, bounds, [
             {
@@ -483,6 +518,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ]);
         }
         const committedPlan = await plan(signal);
+        const approvedParkCover=parkCover(committedPlan.placements.flatMap(p=>p.parkGround??[]),bounds);
         // Do not publish an apparently valid survey over a rejected pin.
         if (
           committedPlan.failures.length &&
@@ -517,6 +553,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             circuits,
             options.horizonEntries === true,
             presentedGround(surface,signal),
+            approvedParkCover,
           );
           return packet(address, bounds, [level]);
         }
@@ -572,6 +609,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           { ...input, reservations: [...input.reservations, ...urban.reservations,
             ...required.reservations.filter(r=>r.id.endsWith(":service"))] },
           actualGround,
+          approvedParkCover,
         );
         if (signal?.aborted) return stop();
         // The freshly built land bitmap is page-local. Share it only with
