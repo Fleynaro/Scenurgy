@@ -580,6 +580,20 @@ through seam at either edge serves its own gate only. Both paving and
 vegetation read the same optional signed `gardenEnd` / `isolatedWalk`
 reservation. Ownership uses the unsliced street, not the visible page.
 
+### Physical access behind returned masonry blocks
+
+The street, corner pavilion and rear wing of an inferred Stalinka are
+three closed native solids, not one block across the open elbow. The
+[shared Drive and City contact reader](../../../apps/client/games/drive/returned-block-contact.ts)
+requires all three indexed foundations and all registered wing surfaces
+before it uses separate collision envelopes. The original stair and
+street-wall policies remain in force; authored pins and incomplete
+stock keep their previous conservative contact. The route from the
+signed service head to the existing pedestrian yard stays open without
+adding a through lane, parking stalls, a second road cut or new paving.
+[Native movement checks](../../../tests/integration/vector/russian-returned-court-drive.test.ts)
+span four real street parcels, plus an explicitly pinned building.
+
 ### Graded apartment lawns
 
 The terraced apartment court uses the same terrain-colour lattice as

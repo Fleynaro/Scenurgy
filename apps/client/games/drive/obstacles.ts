@@ -3,6 +3,7 @@ import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
 import { fuelContact } from "./fuel-contact";
+import { returnedBlockContact } from "./returned-block-contact";
 import { walkUpContact, type WalkUpTread } from "./walk-up-contact";
 import { pitch } from "./surface";
 
@@ -215,7 +216,22 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       break;
     }
   }
-  let extent = cache.get(item.meshes);
+  const returnContact = yield* returnedBlockContact(item);
+  // Preserve the existing street flight/solid policy, but apply it to
+  // the measured street bar rather than to the whole L-shaped premise.
+  // The two returning solids remain conservative on all three axes.
+  let extent: Envelope | undefined;
+  if (returnContact) {
+    for (const k of ["corner", "wing"] as const) {
+      const shaped = new Envelope();
+      shaped.include(...returnContact[k].min);
+      shaped.include(...returnContact[k].max);
+      yield shaped.at(item, JSON.stringify([item.id, "return", k]));
+    }
+    extent = new Envelope();
+    extent.include(...returnContact.street.min);
+    extent.include(...returnContact.street.max);
+  } else extent = cache.get(item.meshes);
   if (!extent) {
     extent = new Envelope();
     let remaining = 2048;
