@@ -99,7 +99,7 @@ export function longMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request
   const marked=preference!==undefined?preference>=.5:(lot.context.cost??.44)>=.33;
   const markings=marked?preference===undefined?undefined:1:0;
   const parking=hold("parking",{x0:-estateCourtDepth/2,x1:estateCourtDepth/2,z0:stop,z1:street},
-    {classId:"public-paving",params:{layout:longCourtLayout,run,apron,...(markings!==undefined&&{markings})}});
+    {classId:"public-paving",params:{layout:longCourtLayout,run,apron,edgeVariant:Math.floor(draw("parking-edge")*32),...(markings!==undefined&&{markings})}});
   if(!parking)return;
   // Reuse a single existing street cut only if a real walk occupies its
   // receiving bank. Both side paths join untouched native side wings.
@@ -156,10 +156,10 @@ export function longMotorStockFits(lot:Parcel,slot:Slot,native:Asset){
   if(slot.options[0]?.params?.layout===longCourtLayout){
     const markings=slot.options[0].params.markings;
     return native.providerId==="base.public-paving"&&native.params.layout===longCourtLayout&&native.params.bays===10&&
-      native.params.markings===markings&&
+      native.params.markings===markings&&native.params.edgeVariant===slot.options[0].params.edgeVariant&&
       Math.abs(native.max.x-native.min.x-slot.width)<.0001&&Math.abs(native.max.z-native.min.z-slot.depth)<.0001&&
       native.meshes.some(m=>m.part==="estate-stall-lines"&&m.indices.length>0)===(markings!==0)&&
-      ["estate-drive","estate-bays","estate-turning-cheek","estate-walk-crossing"].every(part=>
+      ["estate-drive","estate-bays","estate-turning-cheek","estate-walk-crossing","estate-pocket-soil","estate-pocket-curb"].every(part=>
         native.meshes.some(m=>m.part===part&&m.indices.length>0));
   }
   if(!innerYardStockFits(slot,native))return false;

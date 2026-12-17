@@ -3,6 +3,7 @@ import { boundsOf, dice, owner } from "../core/geometry";
 import { touches } from "../core/spatial";
 import type { Parcel } from "./frontage";
 import { innerYardStockFits } from "./inner-yard";
+import { estateLowPlanting, estateSoftVerge } from "./estate-soft-edge";
 import { corners, offset, relative } from "./metric";
 import type { Kind, Slot } from "./pockets";
 
@@ -156,11 +157,18 @@ export function longEstateYard(
   return undefined;
 }
 
-/** @returns Real re-used stock, or no asset for an atomic on-lease failure.
- * Only the flat activity surface changes material; the shared entrance and
- * the quiet stone seat recess remain like the host's pedestrian slabs. */
-export function longEstateYardStock(slot:Slot,asset:Asset):Asset|undefined {
+/** @param slot The verified part of the family's signed plan.
+ * @param asset Native matching stock. @param input Current owner and LOD.
+ * @param ground Prepared land beneath the reserved garden.
+ * @param yaw Parcel rotation in radians. @returns Real re-used stock, or
+ * no asset for an atomic on-lease failure. Only approved leisure beds get
+ * seasonal earth and planting; the two signed paths do not change. */
+export function longEstateYardStock(
+  slot:Slot,asset:Asset,input:PageInput,ground:Surface,yaw:number,
+):Asset|undefined {
   if(!innerYardStockFits(slot,asset))return;
+  if(slot.id.endsWith(tag+"yard-lawn"))return estateSoftVerge(slot,asset,input,ground,yaw);
+  if(slot.id.endsWith(tag+"yard-planted-edge"))return estateLowPlanting(slot,asset,input,ground,yaw);
   if(!slot.id.endsWith(tag+"yard-play"))return asset;
   return {...asset,meshes:asset.meshes.map(m=>({...m,material:"estate-play-rubber",stock:"rubber",
     color:[.39,.31,.26],roughness:.91}))};

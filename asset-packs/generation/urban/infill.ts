@@ -27,6 +27,7 @@ import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
 import { screenedCourt } from "./screened-court";
 import { longMotorCourt, longMotorStockFits, longResidentialCourt, motorEstateLand } from "./long-residential-court";
 import { longEstateYardStock } from "./long-estate-yard";
+import { longEstatePocketPlants } from "./long-estate-pockets";
 import { screenedPlanting } from "./screened-planting";
 import { estateAmenities } from "./estate-amenities";
 import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
@@ -827,10 +828,10 @@ export async function infill(
         if(!offer)break;
         const hit=await input.resolve(stockRequest(input,lot,slot,offer,input.contextAt(slot.at)));
         if(hit.issue||(offer.providerId&&hit.asset.providerId!==offer.providerId))break;
-        // Play/rest stock is a mandatory member of the same signed lease;
-        // only its own rubber pad gets the family-yard finish, never parking.
+        // Play and rest stock are part of the same signed lease. Only
+        // locally contained yard finishes may replace its displayed stock.
         const stock=slot.id.startsWith(lot.id+longResidentialCourt+"yard-")
-          ? longEstateYardStock(slot,hit.asset)
+          ? longEstateYardStock(slot,hit.asset,input,surface,lot.yaw)
           : longMotorStockFits(site,slot,hit.asset)?hit.asset:undefined;
         if(!stock)break;
         built.set(slot.id,stock);
@@ -1160,6 +1161,10 @@ export async function infill(
         const installedAt = !outsideCrop && target === instances ? instances.length : undefined;
         if (!outsideCrop) {
           target.push(instance);
+          if(id===lot.id+longResidentialCourt+"parking"){
+            const edge=longEstatePocketPlants(instance,request.seed,input.lod);
+            if(edge)target.push({...edge,meshes:pool(edge.meshes)});
+          }
           // Street visuals are nominated only after placement passed the
           // canonical Far footprint, reservation and primary-frontage gates.
           if (target === instances && id === lot.id &&

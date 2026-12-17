@@ -667,6 +667,18 @@ park/work use or missing public bank vetoes the whole motor estate. Where
 a route is owned by an adjacent page, both owners certify the same installed
 native pieces before they register one curb cut; no duplicate approach.
 
+The [planted soft edge](estate-soft-edge.ts) finishes the two already
+admitted leisure beds without occupying new land. A tapered, slightly
+lobed soil patch sits on the existing grade and uses the same terrain
+pigment at its perimeter. The smaller footway-side niche may have either
+two low crowns or three uneven crowns, with occasional seasonal buds;
+it does not install a uniform potted hedge. Both shapes stay in the
+original signed footprints near the play recess. No asphalt, pedestrian
+course, stair or play geometry is reassigned. Far uses pigment and compact
+crowns rather than a detached image atlas. An incompatible climate or stock
+keeps the original supported finish. Coverage: [estate soft edge](../../../tests/integration/vector/estate-soft-edge.test.ts)
+and the existing protected-route and wheel-contact integration cases.
+
 The shared [parking deck](estate-parking-paving.ts) uses five 2.68 × 5.12 m
 places on each side, a 6.04 m aisle, and an unpainted turning head. An
 existing same-bank at-grade public route receives its 3.80 m motor mouth;
@@ -675,8 +687,16 @@ page (0,−2) yields a 32.65 × 11.40 m slab between two native apartment bars;
 seed 273 page (0,−1), local cost 0.26, exercises the neighboring road owner.
 The smaller six-bay-and-compact variants remain independent layouts where
 a full estate is not available. Ordinary long courts can use unmarked
-asphalt with the same ten spaces and wheel contact. Marking is only a
-contextual finish (`parkingMarkings`: 0 bare, 1 painted); it does not
+asphalt with the same ten spaces and wheel contact. The
+[continuous drive and pocket profile](long-estate-pockets.ts) lets the
+main residential lane read separately from the repaired granular shoulders.
+It releases real planting soil at the entry and bent return, rather than
+painting grass over a full slab. The toe and interrupted low curbs go
+only outside the swept body; shoulder changes remain flush within bumper
+overhangs. Climate, available run and the stable parcel seed vary the beds
+and their non-colliding tuft layer. Native checks exercise both turn hands
+and clearance to the actual raised curb triangles, without marking the
+individual bays. Marking is only a contextual finish (`parkingMarkings`: 0 bare, 1 painted); it does not
 change the occupied ground or a car's turning radius. No vehicle actors
 are generated.
 

@@ -63,8 +63,9 @@ function maneuver(i:number,mid:number){
 /** Actual separated footprint checks for both game obstacles and nominally
  * occupied neighbouring bays. Parking never instantiates those test cars. */
 function overlap(a:readonly XZ[],b:readonly XZ[]){
-  return [a,b].every(q=>[0,1].every(i=>{
-    const o=q[i]!,p=q[i+1]!;
+  return [a,b].every(q=>q.every((o,i)=>{
+    const p=q[(i+1)%q.length]!;
+    if(p.x===o.x&&p.z===o.z)return true;
     const axis=(w:XZ)=>(p.z-o.z)*(w.x-o.x)-(p.x-o.x)*(w.z-o.z);
     const u=a.map(axis),v=b.map(axis);
     return Math.max(...u)>Math.min(...v)+1e-5&&Math.max(...v)>Math.min(...u)+1e-5;
@@ -223,6 +224,26 @@ it.each(spacious)("ten long-estate bays are drivable with nine occupied neighbou
   const pivot=(run-lead-apron)/2, p=(s:number,x:number)=>offset(deck.at,deck.yaw,x,pivot-s);
   const stalls=[-1,1].flatMap(b=>Array.from({length:5},(_,i)=>({x:b*4.36,s:2.71+i*5.56})));
   const parked=stalls.map(({x,s})=>corners(p(s,x),deck.yaw,carWidth,carLength));
+  const turf=deck.meshes.find(m=>m.part==="estate-pocket-soil"),kerb=deck.meshes.find(m=>m.part==="estate-pocket-curb");
+  const coarse=deck.meshes.find(m=>m.part==="estate-flush-shoulder");
+  if(!turf||!kerb||!coarse)throw Error("Expected constructed sloping soil, curbs and flush shoulders");
+  expect(coarse.stock).toBe("gravel");
+  expect(r.instances.some(i=>i.id===deck.id+":green-edge"&&i.classId==="grass")).toBe(true);
+  const triangles=(m:typeof kerb)=>{
+    const out:{shape:XZ[];ys:number[];area:number}[]=[];
+    for(let i=0;i<m.indices.length;i+=3){
+      const vertices=[i,i+1,i+2].map(n=>Number(m.indices[n])*3);
+      const shape=vertices.map(j=>offset(deck.at,deck.yaw,Number(m.positions[j]),Number(m.positions[j+2])));
+      const [a,b,c]=shape;
+      if(!a||!b||!c)throw Error("Non-triangular curb triangle");
+      const area=Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z))/2;
+      if(area>1e-5)out.push({shape,area,ys:vertices.map(j=>Number(m.positions[j+1]))});
+    }
+    return out;
+  };
+  expect(triangles(turf).reduce((n,f)=>n+f.area,0)).toBeGreaterThan(18);
+  const curbPolys=triangles(kerb).filter(f=>f.ys.every(y=>y>.251)).map(f=>f.shape);
+  expect(curbPolys.length).toBeGreaterThan(8);
   const errors:string[]=[];
   let road=0,walk=0,feet=0;
   function probe(move:readonly Pose[],others:readonly(readonly XZ[])[],threshold=false){
@@ -242,6 +263,8 @@ it.each(spacious)("ten long-estate bays are drivable with nine occupied neighbou
       const center=p(s+centre*Math.cos(a),x+centre*Math.sin(a));
       const car=corners(center,deck.yaw+Math.PI-a,carWidth,carLength);
       if(others.some(o=>overlap(car,o)))errors.push("virtually occupied bay");
+      const margin=corners(center,deck.yaw+Math.PI-a,carWidth+.30,carLength+.30);
+      if(curbPolys.some(kerb=>overlap(margin,kerb)))errors.push("swept body overlaps distinct native raised curb");
       native.nearby(center.x,center.z,2.8,b=>{
         if(b.yMin<6.85&&b.yMax>5.27&&overlap(car,corners(b,b.yaw,2*b.halfWidth,2*b.halfLength)))errors.push(b.id);
       });
@@ -259,6 +282,7 @@ it.each(spacious)("ten long-estate bays are drivable with nine occupied neighbou
       -.1+radius*(j<=60?1-Math.cos(a):j<=120?Math.cos(a):-1-Math.cos(a)),a]);
   }
   probe(turn,parked);
+  probe(turn.map(([s,x,a])=>[s,-x,-a]),parked);
   expect(errors.slice(0,8)).toEqual([]);
   for(const [i,s] of stalls.entries()){
     const move=rawManeuver(i%5,5,i<5?-1:1), last=move.at(-1)!;

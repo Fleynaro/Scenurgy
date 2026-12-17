@@ -3,6 +3,9 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Asset, ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { clearWalk, type Slot } from "./pockets";
+import { longEstatePockets } from "./long-estate-pockets";
+import { aggregate } from "../terrain/aggregate";
+import { snowCover } from "../terrain/season";
 
 /** Internal profile of a signed housing compound, never an editor preset. */
 export const estateParkingLayout = "estate-parking";
@@ -102,44 +105,52 @@ function estateFaces(run:number,rows:readonly[number,number],far:boolean){
  * unmarked terminal, a tapered private throat and an independent table at
  * the existing sidewalk grade. Near/Far preserve every physical joint. */
 export function longParkingPaving(r:ResolveRequest){
-  const {layout,run,apron,markings}=r.params??{};
+  const {layout,run,apron,markings,edgeVariant}=r.params??{};
   if(layout!==longCourtLayout||r.strictEra==="medieval"||r.context?.region!=="russia"||
     (r.context.era!==undefined&&r.context.era!=="modern")||
     (r.context.landUse!==undefined&&r.context.landUse!=="residential"&&r.context.landUse!=="mixed")||
     typeof run!=="number"||typeof apron!=="number"||!Number.isFinite(run+apron)||run<longCourtMinimum||run>43||
     apron<3.2||apron>6.8||(markings!==undefined&&markings!==0&&markings!==1)||
-    Object.keys(r.params??{}).some(k=>!["layout","run","apron","markings"].includes(k)))
+    typeof edgeVariant!=="number"||!Number.isInteger(edgeVariant)||edgeVariant<0||edgeVariant>31||
+    Object.keys(r.params??{}).some(k=>!["layout","run","apron","markings","edgeVariant"].includes(k)))
     return rejection(r,"conflict","Large estate parking needs a full signed residential lot.");
   const pivot=(run-longCourtLead-apron)/2,f=estateFaces(run,[5,5],r.lod===2);
   const top=estateParkingRise,half=estateAisle/2,entrance=-longCourtLead,street=entrance-apron;
+  const edge=longEstatePockets(run,(r.seed+edgeVariant*811)>>>0);
   const walkEdge=entrance-clearWalk;
   const wet=r.context?.wetness??0,snow=r.context?.snow??0,g=.459-.11*wet+.08*snow;
   const meshes:GalleryMesh[]=[];
-  function emit(name:string,material:string,colour:Colour,faces:readonly (readonly[P,P,P,P])[],up:boolean){
-    const part=parseLocalId(name,"/paving"),pos:number[]=[],idx:number[]=[];
+  function emit(name:string,material:string,colour:Colour,faces:readonly (readonly[P,P,P,P])[],up:boolean,
+    stock:GalleryMesh["stock"]=material==="service-table"?"paving":material==="garden-soil"?undefined:"asphalt",grain=false){
+    const part=parseLocalId(name,"/paving"),pos:number[]=[],idx:number[]=[],uv:number[]=[];
     for(const face of faces){
       const a=pos.length/3;
       // Rotating the standard bay rectangles from +X onto -Z is an
       // orientation-preserving transform. Keep the actual upward winding.
-      for(const [s,y,z] of face)pos.push(z,y,pivot-s);
+      for(const [s,y,z] of face){pos.push(z,y,pivot-s);if(grain)uv.push(z/2.7,s/2.7);}
       idx.push(a,a+1,a+2,a,a+2,a+3);
     }
-    meshes.push({part,material,color:colour,stock:material==="service-table"?"paving":"asphalt",metallic:0,roughness:.93,
+    meshes.push({part,material,color:colour,...(stock!==undefined&&{stock}),metallic:0,roughness:.93,
+      ...(grain&&r.lod<2&&{surfaceMap:aggregate("soil",uv)}),
       positions:new Float32Array(pos),indices:new Uint32Array(idx),
       ...(up&&{normals:new Float32Array(pos.length).map((_,i)=>i%3===1?1:0)}),
       surfaces:[{part,slot:part,firstIndex:0,indexCount:idx.length}]});
   }
-  emit("estate-drive","service-lane",[g,g-.01,g-.023],[...f.aisle,tile(street,walkEdge,-1.9,1.9),
+  emit("estate-drive","service-lane",[g-.037,g-.048,g-.056],[tile(0,edge.stop,-half,half),tile(street,walkEdge,-1.9,1.9),
     [[entrance,top,-1.9],[entrance,top,1.9],[0,top,half],[0,top,-half]]],true);
   emit("estate-walk-crossing","service-table",[.62,.60,.58],
     [tile(walkEdge,entrance,-2.8,2.8),tile(street,walkEdge,-2.8,-1.9),tile(street,walkEdge,1.9,2.8)],true);
-  const worn:Colour=markings===0?[g,g-.01,g-.023]:[g-.037,g-.048,g-.056];
-  emit("estate-bays","service-bay",worn,f.beds,true);
-  emit("estate-turning-cheek","service-lane",[g+.018,g+.004,g-.009],f.turn,true);
-  emit("estate-edge","estate-asphalt-edge",[.30,.287,.26],[...f.walls,wall(entrance,-1.9,0,-half),wall(0,half,entrance,1.9)],false);
+  emit("estate-bays","service-bay",[g+.020,g+.012,g-.004],edge.parking,true,"asphalt");
+  emit("estate-flush-shoulder","service-bay",[g+.037,g+.006,g-.039],edge.shoulders,true,"gravel",true);
+  emit("estate-turning-cheek","service-lane",[g-.025,g-.040,g-.056],edge.turn,true);
+  const cover=.86*snowCover(snow,.57);
+  emit("estate-pocket-soil","garden-soil",[.29+.48*cover,.415+.38*cover,.237+.56*cover],edge.ground,false,undefined,true);
+  emit("estate-pocket-curb","estate-weathered-kerb",[.59,.563,.51],edge.curbs,false,"concrete");
+  emit("estate-edge","estate-asphalt-edge",[.30,.287,.26],
+    [wall(0,-5.70,28.10,-5.70),wall(28.10,5.70,0,5.70),wall(entrance,-1.9,0,-half),wall(0,half,entrance,1.9)],false);
   if(markings!==0)emit("estate-stall-lines","estate-stall-lines",[.84,.82,.754],f.paint,true);
   return assetResult(r,"base.public-paving",{layout,run,apron,bays:10,rise:top,aisle:estateAisle,
-    stallWidth:estateBayWidth,stallLength:estateBayLength,...(markings!==undefined&&{markings})},meshes,0,{x:0,y:0,z:0});
+    stallWidth:estateBayWidth,stallLength:estateBayLength,edgeVariant,...(markings!==undefined&&{markings})},meshes,0,{x:0,y:0,z:0});
 }
 
 /** @param slot - Sold reservation. @param a - Native stock at the current
