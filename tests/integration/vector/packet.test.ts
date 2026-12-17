@@ -89,6 +89,21 @@ describe("Vector Worker admission and storage", () => {
     }
   });
 
+  it("carries an optional coherent parking receipt without changing builder parameters", () => {
+    const { packet } = sample();
+    const parking = { estimatedDwellings: 60, targetSpaces: 26, capacity: 10, placed: 10,
+      unmet: 16, confidence: "native", unknownBuildings: 0 } as const;
+    Object.assign(packet.result.instances[0] ?? {}, { parking, params: { width: 11.4 } });
+    const job=readPacket(structuredClone(packet),stamp,"frame");
+    expect(job.result.instances[0]?.params).toEqual({width:11.4});
+    expect(job.result.instances[0]?.parking).toEqual(parking);
+    expect(job.result.instances[1]?.parking).toBeUndefined();
+    for(const bad of [{...parking,placed:11},{...parking,unmet:15},{...parking,capacity:10.1},{...parking,confidence:"exact"}]){
+      Object.assign(packet.result.instances[0] ?? {}, { parking: bad });
+      expect(()=>readPacket(structuredClone(packet),stamp,"frame")).toThrow(/instance/u);
+    }
+  });
+
   it("keeps bounded finish contrast through cloning but rejects malformed and orphan values", () => {
     for (const stockStrength of [0, 0.37, 1]) {
       const { packet } = sample({ stock: "timber", stockStrength });

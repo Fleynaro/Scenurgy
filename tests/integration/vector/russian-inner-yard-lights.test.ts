@@ -1,3 +1,4 @@
+import { legacyCourtFeatures } from "./estate-court-fixture";
 import { openVectorGeneration, owner, pageBounds, type Instance, type Lod, type Page } from "@scenurgy/generation-pack";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { lampPoints } from "../../../apps/client/generation/street-lighting";
@@ -9,8 +10,8 @@ const site = (seed:number, page:Page, x:number,z:number,side:string) => ({
   seed, page, id:address("~auto:0:0:region","parcel",x,z,side,1)+":inward-block:",
 });
 const samples = [site(162,{x:0,z:-2},1,-1,"s"),site(237,{x:1,z:-2},1,-2,"n")];
-async function sample(s:typeof samples[number], urbanDetail=0.85, lod:Lod=1) {
-  const gen=openVectorGeneration({version:1,mode:"exterior",seed:s.seed,features:[],
+async function sample(s:typeof samples[number], urbanDetail=.85, lod:Lod=1) {
+  const gen=openVectorGeneration({version:1,mode:"exterior",seed:s.seed,features:legacyCourtFeatures(s.seed,urbanDetail),
     context:{era:"modern",region:"russia",density:.71,cost:.42,urbanDetail,warmth:.46}});
   const page=await gen.page({page:s.page,lod});
   expect(page.issues).toEqual([]);

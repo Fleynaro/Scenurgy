@@ -15,7 +15,7 @@ import {
   apronBounds,
   PAGE_SIZE,
 } from "@scenurgy/generation-pack/authoring";
-import type { ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
+import type { Instance, ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
 import { entryAtlasRows } from "@scenurgy/generation-pack/preview/entry-courses";
 
 export interface Stamp {
@@ -262,6 +262,15 @@ function checkMesh(
   return panelTagged;
 }
 
+/** @param row - Optional display-only residential estimate from a native job.
+ * @returns Whether its quantities are coherent; this never admits more pavement. */
+function isParkingReceipt(row: NonNullable<Instance["parking"]>): boolean {
+  return !!row && [row.estimatedDwellings, row.targetSpaces, row.capacity, row.placed, row.unmet,
+    row.unknownBuildings].every(n => Number.isSafeInteger(n) && n >= 0) &&
+    row.placed <= row.capacity && row.unmet === Math.max(0, row.targetSpaces - row.placed) &&
+    ["native", "metadata", "mixed", "unknown"].includes(row.confidence);
+}
+
 /**
  * @param raw - Worker output, never trusted solely because its TypeScript type matched.
  * @param expected - Stamp saved by the scheduler *before* dispatch, not echoed from raw.
@@ -351,6 +360,7 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
       !Number.isFinite(item.yaw) ||
       (item.contact !== undefined && !isGalleryContactResponse(item.contact)) ||
       (item.outlets !== undefined && !isGalleryPlumeOutlets(item.outlets)) ||
+      (item.parking !== undefined && !isParkingReceipt(item.parking)) ||
       !Array.isArray(item.meshes) ||
       !item.meshes.length
     )

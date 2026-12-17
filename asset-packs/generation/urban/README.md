@@ -610,6 +610,93 @@ adding a through lane, parking stalls, a second road cut or new paving.
 [Native movement checks](../../../tests/integration/vector/russian-returned-court-drive.test.ts)
 span four real street parcels, plus an explicitly pinned building.
 
+### Parking off a returned masonry service head
+
+An admitted Russian Stalinka can use surveyed, otherwise empty soil beside
+its existing reversing head. A short asphalt branch and one marked berth
+fit a compact car's wheel sweep. The branch does not take the original stone
+crosswalk or introduce a second kerb cut, traffic spawn or any parked cars.
+Its mouth and paving are admitted together; a missing supplier, property
+edge, planted or edited reservation, wetness or unsuitable ground leaves
+the prior intact court. Weathering comes from the same material controls
+as other motor paving; Near and Mid show the marks without adding baked
+lighting. [Native checks](../../../tests/integration/vector/russian-masonry-rear-parking.test.ts)
+trace real wheels, solid bodies, and feet through several actual layouts.
+
+### Five- and six-car parking in wider returned courts
+
+The [parking lease](estate-parking.ts) surveys the entire dry re-entrant
+footprint beside a retained full-depth masonry service lane. Read the actual
+solid footing and separate household footway first. No additional curb cut,
+neighboring land, lawn with an explicit low-detail mask, parked vehicle or
+playground budget is used. A narrow or blocked site cannot masquerade as an
+off-street car park: it falls back to the existing courtyard and its former
+compact option. At the wide site, two banks of three 2.68 × 5.12 m bays run
+along a 6.04 m driving aisle; a shorter measured lease omits the last bay on
+one side to keep a full-size terminal. The old household crossing remains
+below and separate from the new branch. Weather and paint are procedural.
+
+The [native deck](estate-parking-paving.ts) emits mirrored contact slabs and
+explicit line fragments. Provider refusal leaves its old adjacent turf in
+place. Parking paint has no separate wheel or foot contact. The same scheme
+works across Near/Mid/Far; Far uses simpler strip splits, not a smaller bay.
+[Native driveway, stall and terminal checks](../../../tests/integration/vector/russian-masonry-estate-parking.test.ts)
+use the vector generator and shared game ground. The certified maneuver is
+for a compact car; it is not evidence that a van, emergency truck or full
+user-driven parking traffic system has been staged in the yard. A technical
+CPU review of seed 162, Page (0,−2), shows all six spaces and the separate
+approach. It is not a Babylon lighting or performance check.
+
+### Long residential estates with ten places
+
+The [long court plan](long-residential-court.ts) independently fits two
+flanking apartment bars, four native entrance ways, an outer pedestrian
+loop and a sheltered family yard. The [yard fit](long-estate-yard.ts) keeps
+both apartment entries on the same raised pedestrian flank: the 1.94 m
+branch reaches a rubber play pad, a separate caregiver seat recess and a
+living lawn without walking across asphalt. The site can support a slide
+with a clear landing or a low climber and sandpit; clear space, local cost
+and seeded variation determine which fits. The landscape and play stock
+must resolve natively before any part of the ten-space group can be leased.
+If neither flank can support that shared yard, keep the smaller original
+programme rather than replacing it with parking alone. Some eligible street ends
+also expose a deeper half-block lease from [frontage](frontage.ts), but the
+usual frontage depth and its earlier yard remain unless every member of the
+larger programme is valid. An authored land mask, smaller site, existing
+park/work use or missing public bank vetoes the whole motor estate. Where
+a route is owned by an adjacent page, both owners certify the same installed
+native pieces before they register one curb cut; no duplicate approach.
+
+The shared [parking deck](estate-parking-paving.ts) uses five 2.68 × 5.12 m
+places on each side, a 6.04 m aisle, and an unpainted turning head. An
+existing same-bank at-grade public route receives its 3.80 m motor mouth;
+separate raised household paths remain passable during parking. Seed 162
+page (0,−2) yields a 32.65 × 11.40 m slab between two native apartment bars;
+seed 273 page (0,−1), local cost 0.26, exercises the neighboring road owner.
+The smaller six-bay-and-compact variants remain independent layouts where
+a full estate is not available. Ordinary long courts can use unmarked
+asphalt with the same ten spaces and wheel contact. Marking is only a
+contextual finish (`parkingMarkings`: 0 bare, 1 painted); it does not
+change the occupied ground or a car's turning radius. No vehicle actors
+are generated.
+
+[Demand estimation](estate-parking-demand.ts) groups only the actual served
+homes, counts native entrance cores rather than door leaves, uses residential
+floor counts and provider-specific flats per landing, and marks weaker
+metadata fallback. Cost, centrality and retained transit influence the soft
+design target; zero accessible supply leaves unmet demand, never a fake
+parking node. An installed house or lot carries a separate `parking`
+receipt with estimated dwellings, target, capacity, placed, unmet and
+evidence quality, not a statutory quota or builder argument. The sample's 60 estimated flats
+produce 26 target places, ten supplied, sixteen unfilled. Native tests exercise
+compact-car wheel, body, walking and occupancy under both road ownerships.
+[Family-yard checks](../../../tests/integration/vector/long-estate-yard.test.ts)
+sample the real routes from household stairs across all three geometric
+LODs, including default marked and bare asphalt, and check that ten spaces
+remain reachable without entering the play area. A separate technical CPU
+overview shows the preceding parking geometry only; no current Windows/
+Babylon or vehicle animation result is claimed for the complete yard.
+
 ### Graded apartment lawns
 
 The terraced apartment court uses the same terrain-colour lattice as

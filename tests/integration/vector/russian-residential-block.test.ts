@@ -1,3 +1,4 @@
+import { legacyCourtFeatures } from "./estate-court-fixture";
 import { expect, it } from "vitest";
 import {
   createResolver, LIMITS, openVectorGeneration, pageBounds, type Instance,
@@ -20,7 +21,7 @@ import { address, offset } from "../../../asset-packs/generation/urban/metric";
 const context = {
   era: "modern", region: "russia", density: 0.71, cost: 0.42, urbanDetail: 0.85, warmth: 0.46,
 } as const;
-const city = (seed: number): VectorMap => ({ version: 1, mode: "exterior", seed, context, features: [] });
+const city = (seed: number): VectorMap => ({ version: 1, mode: "exterior", seed, context, features: legacyCourtFeatures(seed) });
 const id = (x: number, z: number, side: string) => address("~auto:0:0:region", "parcel", x, z, side, 1);
 const home = id(1, -1, "s");
 const page = { x: 0, z: -2 };

@@ -12,6 +12,8 @@ import { footingCourses, footingLayout } from "./parcel-ground";
 import { fuelTable } from "./fuel-table";
 import { garageApron } from "./garage-apron";
 import { serviceDrive } from "./court-drive";
+import { estateParkingLayout, estateParkingPaving, longCourtLayout, longParkingPaving } from "./estate-parking-paving";
+import { rearCourtLayout, rearCourtPaving } from "./rear-court-paving";
 import { parkingLayout, residentialParkingPaving } from "./yard-parking-paving";
 import { panelRest, restLayout } from "./pair-rest";
 import { estateApron, estateApronLayout } from "./estate-apron";
@@ -71,6 +73,9 @@ function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "fuel-crossing") return fuelTable(r);
   if (r.params?.layout === "garage-court" || r.params?.layout === "garage-row-apron") return garageApron(r);
   if (r.params?.layout === parkingLayout) return residentialParkingPaving(r);
+  if (r.params?.layout === rearCourtLayout) return rearCourtPaving(r);
+  if (r.params?.layout === estateParkingLayout) return estateParkingPaving(r);
+  if (r.params?.layout === longCourtLayout) return longParkingPaving(r);
   if (r.params?.layout === "service-drive")
     return serviceDrive(r, courtTurf(r.context?.snow ?? 0, false));
   if (r.params?.layout === recessLayout) return ribbonRecess(r);

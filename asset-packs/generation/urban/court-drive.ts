@@ -5,6 +5,8 @@ import { assetResult, rejection } from "../resolver/assets";
 import { lawnMap } from "./sward";
 import { clearWalk } from "./pockets";
 import { parkingThroat } from "./yard-parking-paving";
+import { rearCourtBand } from "./rear-court-paving";
+import { estateAisle } from "./estate-parking-paving";
 
 /** Shared native lane outline. Sample the same segment profile as the
  * service asset, not an imagined full-width paved rectangle. */
@@ -38,7 +40,7 @@ export function serviceAsphaltAt(x: number, z: number, depth: number, apron: num
  * profile meets adjacent door landings without a step in either direction.
  * This is a short reversing court, not a through road or a turning circle. */
 export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, number]) {
-  const { width, depth, side, rise, apron, shortCourt, parkingOpening } = r.params ?? {};
+  const { width, depth, side, rise, apron, shortCourt, parkingOpening, rearCourt, estateMouth } = r.params ?? {};
   // The head of a three-house block is bounded by the rear walk. Reserve
   // a complete 6.4 m bay plus at least 7 m of approach before the apron;
   // an ordinary side wing retains its full-depth 26 m admission floor.
@@ -50,13 +52,23 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
         (r.context.era !== undefined && r.context.era !== "modern")
       : shortCourt !== undefined || depth < 26 || depth > 45) ||
     (side !== 1 && side !== -1) ||
-    Object.keys(r.params ?? {}).some((k) => !["layout", "width", "depth", "side", "rise", "apron", "shortCourt", "parkingOpening"].includes(k)))
+    Object.keys(r.params ?? {}).some((k) => !["layout", "width", "depth", "side", "rise", "apron", "shortCourt", "parkingOpening", "rearCourt", "estateMouth"].includes(k)))
     return rejection(r, "conflict", "Service court requires a surveyed vehicle crossing");
   if (parkingOpening !== undefined &&
       (typeof parkingOpening !== "number" || !Number.isFinite(parkingOpening) || shortCourt !== true ||
         parkingOpening - parkingThroat / 2 < -depth / 2 ||
         parkingOpening + parkingThroat / 2 > -depth / 2 + 6.4))
     return rejection(r, "conflict", "Parking requires a single genuinely signed interior crossing.");
+
+  if (rearCourt !== undefined && (rearCourt !== true || shortCourt || parkingOpening !== undefined ||
+      r.context?.region !== "russia" || (r.context.era && r.context.era !== "modern")))
+    return rejection(r, "conflict", "A rear branch needs a full-depth Russian masonry service court.");
+
+  if (estateMouth !== undefined && (typeof estateMouth !== "number" || !Number.isFinite(estateMouth) ||
+      shortCourt || rearCourt || parkingOpening !== undefined || r.context?.region !== "russia" ||
+      (r.context.era !== undefined && r.context.era !== "modern") ||
+      estateMouth-estateAisle/2 < -depth/2+6.4-1e-5 || estateMouth+estateAisle/2 > depth/2-apron-.8))
+    return rejection(r,"conflict","Estate aisle must open beyond the separate rear household walk.");
 
   const meshes: GalleryMesh[] = [];
   const h = width / 2, back = -depth / 2, end = -back, threshold = end - apron;
@@ -74,15 +86,34 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
   // Widen the last 2 m as a funnel, not a perpendicular dead end line.
   tile(head, back, back + 6.4, -h, h);
   const rows = r.lod === 2 ? 4 : 8;
+  const centre = back + 3.2;
+  const mouth = typeof estateMouth === "number" ? [estateMouth-estateAisle/2,estateMouth+estateAisle/2] as const
+    : [centre + rearCourtBand.low, centre + rearCourtBand.high] as const;
+  function cutBand(a:number,b:number) {
+    const cuts=rearCourt || estateMouth !== undefined ? mouth.filter(z=>a<z && z<b) : [];
+    return [a,...cuts,b];
+  }
+  const servesCourt=(a:number,b:number)=>(rearCourt===true || estateMouth !== undefined) && a>=mouth[0]-1e-8 && b<=mouth[1]+1e-8;
+  const neckSections: {a:number;b:number; opening:boolean}[] = [];
   for (let i = 0; i < rows; i++) {
     const z = (t: number) => back + 6.4 + (threshold - back - 6.4) * t;
     const t = i / rows, u = (i + 1) / rows;
     const a = z(t), b = z(u);
     const [l,v] = serviceBand(h,side,t,!i);
     const [rightLo,rightHi] = serviceBand(h,side,u,false);
-    tile(drive, a, b, l, v, rightLo, rightHi);
-    tile(green, a, b, -h, l, -h, rightLo);
-    tile(green, a, b, v, h, rightHi, h);
+    const cuts=cutBand(a,b);
+    for(let k=1;k<cuts.length;k++){
+      const lo=cuts[k-1]!,hi=cuts[k]!,f=(lo-a)/(b-a),g=(hi-a)/(b-a);
+      const opening=servesCourt(lo,hi);
+      const left=opening&&side===1?-h:l+(rightLo-l)*f;
+      const right=opening&&side===-1?h:v+(rightHi-v)*f;
+      const atLeft=opening&&side===1?-h:l+(rightLo-l)*g;
+      const atRight=opening&&side===-1?h:v+(rightHi-v)*g;
+      tile(drive,lo,hi,left,right,atLeft,atRight);
+      if(!opening||side!==1)tile(green,lo,hi,-h,left,-h,atLeft);
+      if(!opening||side!==-1)tile(green,lo,hi,right,h,atRight,h);
+      neckSections.push({a:lo,b:hi,opening});
+    }
   }
   tile(walk, threshold, threshold + clearWalk, -h, h);
   tile(drive, threshold + clearWalk, end, -1.9, 1.9);
@@ -118,16 +149,22 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
     sides(back, low);
     sides(low, high, true);
     sides(high, back + 6.4);
+  } else if (rearCourt) {
+    // The old household route and this new mouth are separate intervals.
+    // The narrow planted verge stays wherever it is not needed to turn.
+    const cuts=[back,connection-clearWalk/2,connection+clearWalk/2,
+      ...mouth.filter(x=>x<back+6.4),back+6.4];
+    for(let i=1;i<cuts.length;i++){
+      const a=cuts[i-1]!,b=cuts[i]!;
+      sides(a,b,(i===2)||servesCourt(a,b));
+    }
   } else {
     sides(back, connection - clearWalk / 2);
     sides(connection - clearWalk / 2, connection + clearWalk / 2, true);
     sides(connection + clearWalk / 2, back + 6.4);
   }
   rim(-h, back, h, back);
-  for (let i = 0; i < rows; i++) {
-    const z = (t: number) => back + 6.4 + (threshold - back - 6.4) * t;
-    sides(z(i / rows), z((i + 1) / rows));
-  }
+  for(const {a,b,opening} of neckSections) sides(a,b,opening);
   // Four materials total, independent of curve tessellation. No decals,
   // no grass alpha on the driving surface, no doubled triangles below it.
   function finish(b: Batch, name: string, paint: readonly [number, number, number]) {
@@ -171,6 +208,6 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
   finish(walk, "service-table", [0.63, 0.62, 0.59]);
   finish(green, "service-verge", turf);
   return assetResult(r, "base.public-paving", {
-    layout: "service-drive", width, depth, side, rise, apron, ...(shortCourt && { shortCourt }), ...(parkingOpening !== undefined && { parkingOpening }),
+    layout: "service-drive", width, depth, side, rise, apron, ...(shortCourt && { shortCourt }), ...(parkingOpening !== undefined && { parkingOpening }), ...(rearCourt && {rearCourt}), ...(estateMouth !== undefined && {estateMouth}),
   }, meshes, 0, { x: 0, y: 0, z: 0 });
 }

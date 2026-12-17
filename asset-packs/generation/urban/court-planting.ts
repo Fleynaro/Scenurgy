@@ -24,6 +24,7 @@ export function courtPlanting(
   soil?: readonly Plot[],
   drifts?: readonly Plot[],
   support?: "entry",
+  exclusion?: (x:number,z:number,radius:number)=>boolean,
 ): Instance | undefined {
   const p = paving.params,
     c = paving.context ?? lot.context;
@@ -84,6 +85,7 @@ export function courtPlanting(
   // tip. Both tiers share its silhouette, including an opaque overhead
   // surface; an exclusively vertical alpha card vanishes from above.
   function crown(x: number, z: number, radius: number, height: number, phase: number, hue: number) {
+    if(exclusion?.(x,z,radius))return;
     const first = positions.length / 3,
       sides = 8;
     const r = 0.063 + 0.1 * hue,
@@ -209,6 +211,7 @@ export function courtPlanting(
       const half = tall ? 0.29 + 0.13 * dye : 0.18 + 0.11 * dye;
       if (Math.abs(u) + half > run / 2 - 0.11 || Math.abs(v) + half > span / 2 - 0.11) continue;
       const at = project(u, v);
+      if(exclusion?.(at.x,at.z,half))continue;
       const flower = tall && managed > 0.42 && dye < 0.23;
       const tile = (flower ? 0.5 : 0) + (maturity > 0.5 ? 0.25 : 0);
       const r = flower ? 0.84 : 0.1 + 0.041 * dye;

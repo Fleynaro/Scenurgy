@@ -1,3 +1,4 @@
+import { legacyCourtFeatures } from "./estate-court-fixture";
 import { openVectorGeneration, type Context, type Instance, type Page } from "@scenurgy/generation-pack";
 import { expect, it } from "vitest";
 import { standAt } from "../../../apps/client/games/city/walk";
@@ -218,7 +219,7 @@ it("preserves earlier narrow vehicle-access courts, including their existing sig
   for (const [seed, owner, index] of [[162, { x: 0, z: -2 }, [1, -1,"s",1]],
     [194, { x: -1, z: -1 }, [-1, -2,"s",1]]] as const) {
     const host = JSON.stringify(["streets","~auto:0:0:region","parcel",...index]);
-    const world = openVectorGeneration({ version: 1, seed, mode: "exterior", context, features: [] });
+    const world = openVectorGeneration({ version: 1, seed, mode: "exterior", context, features: legacyCourtFeatures(seed) });
     const result = await world.page({ page: owner, lod: 1 });
     expect(result.issues).toEqual([]);
     const rows = result.instances.filter(i => i.id.startsWith(host + ":"));

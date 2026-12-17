@@ -61,12 +61,13 @@ export function gardenGrass(
   seed: number,
   lod: Lod,
   rearGrade?: RearSward,
+  exclusion?: (x:number,z:number,radius:number)=>boolean,
 ): Instance | undefined {
   const p = paving.params;
   if (p?.layout === "play" || p?.layout === "square") return courtPlanting(lot, paving, seed, lod);
   if (lod !== 2 && (p?.layout === footingLayout || p?.layout === "slab-court")) {
     const beds = residentialBeds(p);
-    return beds.length ? courtPlanting(lot, paving, seed, lod, beds) : undefined;
+    return beds.length ? courtPlanting(lot, paving, seed, lod, beds, undefined, undefined, exclusion) : undefined;
   }
   const detail = lot.context.urbanDetail ?? 1;
   const snow = lot.context.snow ?? 0;

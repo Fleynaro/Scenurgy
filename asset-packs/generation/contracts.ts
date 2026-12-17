@@ -52,6 +52,8 @@ export type Context = Readonly<{
   industry?: number;
   /** Extent of pole-mounted lines on eligible local streets; zero suppresses them. */
   overheadUtilities?: number;
+  /** Residential parking finish for large estates: zero bare asphalt, one painted. */
+  parkingMarkings?: number;
   /** Local street walking demand in the original positive street direction.
    * Each bank inherits independently. Zero asks for shared service access
    * where safe; a committed urban frontage retains its accessible minimum. */
@@ -162,6 +164,16 @@ export type ProjectedMesh = GalleryMesh &
     /** Three packed 24-bit scalars per vertex: upper and street-level openings, then glass RGB. */
     courseProfile?: Float32Array;
   }>;
+/** Optional generated demand report. This is not an asset builder argument. */
+export type EstateParkingReceipt = Readonly<{
+  estimatedDwellings: number;
+  targetSpaces: number;
+  capacity: number;
+  placed: number;
+  unmet: number;
+  confidence: "native" | "metadata" | "mixed" | "unknown";
+  unknownBuildings: number;
+}>;
 export type Instance = Readonly<{
   id: string;
   classId: string;
@@ -174,6 +186,7 @@ export type Instance = Readonly<{
   source?: string;
   params?: Values;
   context?: Context;
+  parking?: EstateParkingReceipt;
 }>;
 export type PageResult = Readonly<{
   version: 1;

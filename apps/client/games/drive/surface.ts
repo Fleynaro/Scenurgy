@@ -36,6 +36,7 @@ function layer(item: Instance, mesh: ProjectedMesh): Kind | undefined {
   // A service slot carries more than one material. Keep the raised table
   // and side walk on pedestrian contact; only the asphalt receives road grip.
   // Do not call this routes:road: that would also seed traffic on a dead end.
+  if (item.classId === "public-paving" && mesh.material === "estate-stall-lines") return;
   if (item.classId === "public-paving" &&
     (mesh.material === "service-lane" || mesh.material === "service-bay")) return "road";
   if (item.classId === "public-paving" || item.classId === "entry-apron") return "walk";

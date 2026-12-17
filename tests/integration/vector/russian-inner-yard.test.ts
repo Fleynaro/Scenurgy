@@ -1,3 +1,4 @@
+import { legacyCourtFeatures } from "./estate-court-fixture";
 import { LIMITS, openVectorGeneration, owner, pageBounds, type Instance, type Page } from "@scenurgy/generation-pack";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
@@ -18,7 +19,7 @@ const cramped = {seed:194,pages:[{x:-1,z:-1}],key:plot(-1,-2,"s")};
 type Site = { seed:number; pages:Page[]; key:string };
 
 async function native(site: Site) {
-  const world = openVectorGeneration({version:1,mode:"exterior",seed:site.seed,context,features:[]});
+  const world = openVectorGeneration({version:1,mode:"exterior",seed:site.seed,context,features:legacyCourtFeatures(site.seed)});
   const rows: Instance[] = [];
   const limits: number[] = [];
   for (const page of site.pages) {

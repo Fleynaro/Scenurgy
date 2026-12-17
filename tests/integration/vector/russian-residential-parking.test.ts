@@ -1,3 +1,4 @@
+import { legacyCourtFeatures } from "./estate-court-fixture";
 import { strict as check } from "node:assert";
 import { it } from "vitest";
 import { createResolver, openVectorGeneration, pageBounds, type Instance, type Page, type Resolve, type VectorMap } from "@scenurgy/generation-pack";
@@ -14,7 +15,7 @@ import { bayLength, bayWidth, parkingRamp, parkingThroat, parkingLayout, throatB
 
 const page = {x:0,z:-2};
 const key = address("~auto:0:0:region","parcel",1,-1,"s",1)+":inward-block:";
-const map: VectorMap = {version:1,mode:"exterior",seed:162,features:[],
+const map: VectorMap = {version:1,mode:"exterior",seed:162,features:legacyCourtFeatures(162),
   context:{region:"russia",era:"modern",density:.71,cost:.42,urbanDetail:.85,warmth:.46}};
 const slot=(rows:readonly Instance[],name:string)=>rows.find(i=>i.id===key+name);
 const park=(rows:readonly Instance[])=>slot(rows,"parking");

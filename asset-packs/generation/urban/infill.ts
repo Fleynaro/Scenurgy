@@ -25,11 +25,16 @@ import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
 import { screenedCourt } from "./screened-court";
+import { longMotorCourt, longMotorStockFits, longResidentialCourt, motorEstateLand } from "./long-residential-court";
+import { longEstateYardStock } from "./long-estate-yard";
 import { screenedPlanting } from "./screened-planting";
 import { estateAmenities } from "./estate-amenities";
 import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
 import { residentialBlock } from "./residential-block";
 import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
+import { estateParking, estateParkingMatches } from "./estate-parking";
+import { estateParkingDemand, estateParkingHome } from "./estate-parking-demand";
+import { rearCourtMatches, rearCourtParking, rearCourtRole } from "./rear-court-parking";
 import { yardParkingEdge } from "./yard-parking-edge";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
 import { innerYardLightSlots, seatInnerYardLight } from "./inner-yard-light";
@@ -321,7 +326,9 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
       stockRequest(input, lot, slot, choice, input.contextAt(slot.at));
     // A drive lease and three certified envelopes are all-or-nothing.
     // The existing pedestrian pairs still have first refusal on leftovers.
-    const pair = residentialBlock(lot, input, step, request, skipInnerYard ? undefined : survey?.surface) ??
+    const extended=!skipInnerYard&&survey
+      ? longMotorCourt(motorEstateLand(lot),input,survey.surface,request):undefined;
+    const pair = extended ?? residentialBlock(lot, input, step, request, skipInnerYard ? undefined : survey?.surface) ??
       panelPair(lot, input, step, request, skipInnerYard ? undefined : survey?.surface);
     if (pair) return pair;
   }
@@ -607,6 +614,23 @@ function claim(lot: Parcel, slots: readonly Slot[]): Reservation {
   return { ...broad, garden: { at, width, depth, yaw } };
 }
 
+/** @param homes - The same closed resident grouping as the measured yard.
+ * @param lot - Cadastral context, not a population-wide car quota.
+ * @param network - Retained street graph (optional real transit nearby).
+ * @param kind - Whether this estate has a confirmed broad programme.
+ * @param hasVehicleAccess - The native gate is still active; an existing
+ * pedestrian-only path does not buy motor capacity. @param placed - Only
+ * actually installed spaces. @returns Scenario diagnostics for selection
+ * and inspection, separate from the builder recipe and authoring controls. */
+function parkingReceipt(homes:readonly Pick<Instance,"id"|"providerId"|"classId"|"meshes"|"params">[],
+  lot:Parcel,network:ReturnType<typeof streets>,kind:"compact"|"spacious",hasVehicleAccess:boolean,placed:number){
+  const live=homes.map(a=>estateParkingHome(a)??{id:a.id,providerId:a.providerId,entrances:0,floors:0});
+  const transit=network.pieces.some(r=>r.route.tram?.length&&Math.hypot(r.at.x-lot.at.x,r.at.z-lot.at.z)<165);
+  return estateParkingDemand(live,{kind,hasVehicleAccess,capacity:placed,placed,
+    centrality:lot.context.centrality??lot.centerScore,
+    ...(transit&&{transitAccess:.8}),...(lot.context.cost!==undefined&&{cost:lot.context.cost})});
+}
+
 /**
  * @param input - Current page and class resolver.
  * @param surface - Bank cuts and graded land.
@@ -668,6 +692,8 @@ export async function infill(
     const survey = { plan, surface, lots:homeLots };
     let slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, survey)) : [];
     let certifiedStock: Map<string, Asset> | undefined;
+    let rearMotorCourt:Slot|undefined;
+    const parkingReports=new Map<string,ReturnType<typeof parkingReceipt>>();
     let greenCourse: ReturnType<typeof groveTrail>;
     if (local && lot.green && slots.length) {
       const offer = groveTrail(lot,input,surface,plan,slots);
@@ -792,6 +818,31 @@ export async function infill(
         }
       } else slots = divide(lot, input, survey, false, false, true);
     }
+    let expandedMotorEstate=false;
+    if((local||roadOwner)&&slots.some(s=>s.id.startsWith(lot.id+longResidentialCourt))){
+      const built=new Map<string,Asset>();
+      const site=motorEstateLand(lot);
+      for(const slot of slots){
+        const offer=slot.options[0];
+        if(!offer)break;
+        const hit=await input.resolve(stockRequest(input,lot,slot,offer,input.contextAt(slot.at)));
+        if(hit.issue||(offer.providerId&&hit.asset.providerId!==offer.providerId))break;
+        // Play/rest stock is a mandatory member of the same signed lease;
+        // only its own rubber pad gets the family-yard finish, never parking.
+        const stock=slot.id.startsWith(lot.id+longResidentialCourt+"yard-")
+          ? longEstateYardStock(slot,hit.asset)
+          : longMotorStockFits(site,slot,hit.asset)?hit.asset:undefined;
+        if(!stock)break;
+        built.set(slot.id,stock);
+      }
+      if(built.size===slots.length){
+        const homeSlots=slots.filter(s=>s.options[0]?.classId==="apartment");
+        const homes=homeSlots.flatMap(s=>{const a=built.get(s.id);return a?[{...a,id:s.id}]:[];});
+        const id=lot.id+longResidentialCourt+"parking", deck=built.get(id);
+        if(deck)parkingReports.set(id,parkingReceipt(homes,lot,plan,"spacious",true,Number(deck.params.bays)));
+        certifiedStock=built;expandedMotorEstate=!!lot.spaciousEstate;
+      }else slots=divide(lot,input,survey,false,false,true);
+    }
     if (local && slots.some(s => s.id.startsWith(lot.id + screenedCourt))) {
       const installed = new Map<string, Asset>();
       for (const slot of slots) {
@@ -878,6 +929,29 @@ export async function infill(
           slots = [...slots, ...room];
         }
       }
+      const conventional=rearCourtRole(lot,input,slots);
+      if(conventional) {
+        const {house,footing,lane}=conventional;
+        const stock=await input.resolve({...stockRequest(input,lot,house,house.options[0]!,input.contextAt(house.at)),lod:1});
+        const base=stockRequest(input,lot,footing,footing.options[0]!,input.contextAt(footing.at));
+        const large=stock.issue?undefined:estateParking(lot,input,surface,slots,conventional,base,stock.asset);
+        const rear=large??(stock.issue?undefined:rearCourtParking(lot,input,surface,slots,conventional,base,stock.asset));
+        if(rear) {
+          const road=await input.resolve(stockRequest(input,lot,rear.drive,rear.drive.options[0]!,input.contextAt(rear.drive.at)));
+          const parked=await input.resolve(stockRequest(input,lot,rear.paving,rear.paving.options[0]!,input.contextAt(rear.paving.at)));
+          // No gap in the verge if the separate paving or altered driveway
+          // was refused. The existing public cut never changes location.
+          if(!road.issue&&!parked.issue&&(large?estateParkingMatches(large,road.asset,parked.asset):rearCourtMatches(rear,road.asset,parked.asset))){
+            certifiedStock??=new Map<string,Asset>();
+            certifiedStock.set(rear.drive.id,road.asset);
+            certifiedStock.set(rear.paving.id,parked.asset);
+            if(!stock.issue) parkingReports.set(rear.paving.id,
+              parkingReceipt([{...stock.asset,id:house.id}],lot,plan,"compact",true,large?Number(parked.asset.params.bays):1));
+            slots=[...slots.map(s=>s===lane?rear.drive:s),rear.paving];
+            rearMotorCourt=rear.paving;
+          }
+        }
+      }
       const parkingRole=sharedYardAccess(lot,input,slots);
       if (parkingRole) {
         const measured=new Map<string,Asset>();
@@ -922,7 +996,8 @@ export async function infill(
     }
     if (lot.parkWalk)
       reservations.push(...lot.parkWalk.footprint.map((bounds, i) => ({ id: lot.id + ":" + String(i), bounds })));
-    else reservations.push(garden ? claim(lot, slots) : { id: lot.id, bounds: lot.bounds });
+    else reservations.push(expandedMotorEstate&&lot.spaciousEstate ? {id:lot.id,bounds:lot.spaciousEstate.bounds}
+      : garden ? claim(lot, slots) : { id: lot.id, bounds: lot.bounds });
     if (!local) continue;
     // Natural ground remains the only terrain inside a spinney. The
     // planted layer shares the oriented plot, not the road's broad AABB.
@@ -1042,9 +1117,11 @@ export async function infill(
           ? panelEdges(meshes, pivot, yaw, input, surface)
           : meshes;
         const metric = relative(lot.at, lot.yaw, pivot);
+        const report=parkingReports.get(id);
         const instance: Instance = {
           id,
           source: lot.source,
+          ...(report&&{parking:report}),
           at: { ...pivot, y },
           yaw,
           providerId,
@@ -1138,6 +1215,7 @@ export async function infill(
           providerId === "base.public-paving" && layout === "garden-home" && id === lot.id + ":paving") {
           rearGarden = { index: installedAt, item: instance };
         } else if (kind === "public-paving" && providerId === "base.public-paving") {
+          const signedCourt = rearMotorCourt;
           const turf = panelBorders(lot, instance, slots, input) ??
             (station && input.lod !== 2 && !lot.bench
               ? courtPlanting(lot, instance, input.map.seed, input.lod, undefined, fuelBeds(lot, slot, slots, input, surface))
@@ -1146,7 +1224,11 @@ export async function infill(
                 id.startsWith(lot.id + ":private-sector:") && layout === "garden-home" && id.endsWith(":paving")
                   ? { ...lot, id:id.slice(0,-7), context, depth:Number(params.depth)-Number(params.apron) }
                   : lot,
-                instance,input.map.seed,input.lod,
+                instance,input.map.seed,input.lod,undefined,
+                signedCourt && instance.id===lot.id+":footing" ? (x,z,r) => {
+                  const local=relative(signedCourt.at,lot.yaw,offset(instance.at,instance.yaw,x,z));
+                  return Math.abs(local.x)<=signedCourt.width/2+r&&Math.abs(local.z)<=signedCourt.depth/2+r;
+                } : undefined,
               ));
           if (turf) target.push({ ...turf, meshes: pool(turf.meshes) });
         }
@@ -1191,6 +1273,20 @@ export async function infill(
             instances.splice(i, 1);
         }
         instances.push(...closed.map(item => ({ ...item, meshes: pool(item.meshes) })));
+      }
+    }
+    if(!expandedMotorEstate){
+      const graph=slots.find(s=>s.sharedCourt)?.sharedCourt;
+      const installed=graph?.homes.map(h=>instances.find(i=>i.id===h.stock));
+      // Report unmet demand only for an actually installed household
+      // group. Do not quietly count the neighbouring frontage or a mark
+      // that was refused by the service provider.
+      if(graph&&installed?.every((i):i is Instance=>i!==undefined)){
+        const actual=instances.find(i=>i.id===lot.id+":inward-block:parking");
+        const garage=actual??installed[0];
+        const index=garage?instances.indexOf(garage):-1;
+        if(garage&&index>=0)instances[index]={...garage,
+          parking:parkingReceipt(installed,lot,plan,"compact",!!actual||instances.some(i=>i.id===lot.id+":inward-block:drive"),actual?1:0)};
       }
     }
     if (planting.length === 2) instances.push(...planting);

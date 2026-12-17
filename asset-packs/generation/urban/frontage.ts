@@ -53,6 +53,9 @@ export interface Parcel {
   /** Retained at-grade street alongside a complete residential apron.
    * The route is a survey, not proof that its facing sidewalk exists. */
   readonly panelPairFront?: RoadPiece;
+  /** Optional deeper dry half-block behind a wide residential frontage.
+   * The original plot stays default unless the complete estate is built. */
+  readonly spaciousEstate?: { readonly at:XZ;readonly depth:number;readonly bounds:Bounds };
   /** Only present after a separate lease for the entire drive was admitted. */
   readonly courtAccess?: CourtGate;
   /** Weak prior from the same signed town graph, never an authored axis. */
@@ -472,10 +475,8 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
             continue;
           // A skew or a nearby ramp can take only the back corners of a
           // plot. Try narrower and shallower contracts before leaving a gap.
-          const depthLimit = Math.min(
-            37,
-            side(backRight, backLeft, front) - verge - (compact ? 5 : 0.6),
-          );
+          const availableDepth=side(backRight, backLeft, front)-verge-(compact?5:.6);
+          const depthLimit=Math.min(37,availableDepth);
           // A skew back line can clip only the last metre of a wing.
           // For an urban street wall, try shortening that wing's depth
           // BEFORE amputating whole entrance bays along the pavement.
@@ -627,7 +628,24 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
               ? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth) : undefined;
             const panelPairFront = builtUp && kerbReach && !relief && width >= 30.5 && depth >= 28
               ? driveFront ?? servicedBy(plan.pieces, plan.heritage, start, yaw, roadWidth, 17.5) : undefined;
+            // The default 37 m address is still used by every ordinary lot.
+            // Some high-demand estate ends can keep a deeper whole court
+            // *inside this same surveyed half-block*. Retry contact and hard
+            // masks with its real skew; never consume the opposing bank.
+            let spaciousEstate:Parcel["spaciousEstate"];
+            const grown=Math.min(42,Math.floor(availableDepth-1.10));
+            if(driveFront&&panelPairFront&&width>=37&&depth>=36&&grown>=39&&
+              pavingWidth>=width&&!green&&density>=.65&&core<.76&&(context.urbanDetail??1)>=.74&&
+              (context.landUse===undefined||context.landUse==="residential"||context.landUse==="mixed")){
+              const larger=offset(at,yaw,0,-(grown-depth)/2);
+              const ring=corners(offset(larger,yaw,0,(verge+kerbReach)/2),yaw,pavingWidth,grown+verge+kerbReach);
+              const largerBounds=boundsOf(ring);
+              if(clear(d,q,ring,largerBounds,roadWidth)&&!input.protectedLand?.(ring)&&
+                !input.landUseOverlap?.(ring,["service","industrial"])&&ring.every(p=>(surface.urbanReliefAt?.(p)??0)===0))
+                spaciousEstate={at:larger,depth:grown,bounds:largerBounds};
+            }
             const parcel: Parcel = {
+              ...(spaciousEstate&&{spaciousEstate}),
               ...(gate && { gateRise: gate }),
               ...(driveFront && { driveFront }),
               ...(panelPairFront && { panelPairFront }),
