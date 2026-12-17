@@ -25,7 +25,7 @@ const modernVenue = (c: ReturnType<Prepared["contextAt"]>) =>
  * uses, collision and the approach against all other reservations.
  * An impossible or absent venue remains optional and does not become a city error. */
 export function stadiumObligations(world: Prepared): Obligation[] {
-  const { map, contextAt, protectedLand } = world;
+  const { map, contextAt, protectedLand, landUseOverlap } = world;
   if (map.mode !== "exterior") return [];
   const towns = map.features.filter((f): f is Area => f.kind === "area" && f.role === "city")
     .sort(compareId);
@@ -94,14 +94,20 @@ export function stadiumObligations(world: Prepared): Obligation[] {
         const apron = offset(at, row.yaw, 0, site.depth / 2 + depth / 2);
         const lot = corners(at, row.yaw, site.width + 2, site.depth + 2);
         if (![at, apron, ...lot].every(p => pointInPolygon(p, town.points) && modernVenue(contextAt(p)))) continue;
-        if (protectedLand?.(lot) || excluded(expand(boundsOf(lot), 2)).length) continue;
+        if (protectedLand?.(lot) || excluded(expand(boundsOf(lot), 2)).length ||
+            landUseOverlap?.(lot, ["industrial", "service"])) continue;
         const approach = {
           at: apron, width: 4, depth, yaw: row.yaw,
           ...(russianVenue(contextAt(apron)) && { stadiumStreet: { id: row.road.id, width: streetWidth } }),
           ...(precinct && { precinct: { mouth: metropolitan ? 16 : 12 } }),
         };
+        // An automatic venue cannot borrow working land to get to its
+        // gate. Survey the flared mouth and the compact retry independently
+        // in the same two shapes that the native placement will reserve.
+        const footprint = precinct ? precinctBoundary(approach) :
+          corners(apron, row.yaw, approach.width, approach.depth);
+        if (landUseOverlap?.(footprint, ["industrial", "service"])) continue;
         if (precinct) {
-          const footprint = precinctBoundary(approach);
           // Walkers cannot cross an admitted rail/water/other road to reach
           // this plaza. The selected straight segment may touch its mouth;
           // its neighbouring bends, including in the same stroke, may not.

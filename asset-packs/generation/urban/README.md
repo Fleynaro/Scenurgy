@@ -344,7 +344,7 @@ drawings demonstrate 12 m and 16 m receiving mouths, each flaring from a real
 City size, local density, era, exposure, protected use, native street and the
 seeded venue opportunity all constrain the offer; a small town does not pay
 for a regional arena, and an explicitly pinned stadium remains under the
-director's control.
+director's control. Explicit Industrial or Service paint may not cut the automatic bowl or the full walking approach. The compact retry is surveyed in its own shape and may still fit when only a wide shoulder is blocked. See the [native land-use regression](../../../tests/integration/vector/urban-civic-land-use.test.ts).
 
 [Native entry fitting](venue-access.ts) measures both signed walk edges,
 keeps every native section break, and admits the plaza atomically before

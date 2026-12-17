@@ -92,6 +92,10 @@ export function civicSquare(input: PageInput, lot: Parcel, step: number, survey:
   const frontageReach=reach-depth/2;
   const close=offset(at,yaw,0,frontageReach*.5);
   const boundary=corners(close,yaw,width,depth+frontageReach);
+  // Zones cut real land, not the hall's pivot. Refuse the hall and its
+  // public path together when any part of the reserved court enters a
+  // working district; nested editor overrides use the same owner query.
+  if(input.landUseOverlap?.(boundary,["industrial","service"]))return;
   const bounds=boundsOf(boundary);
   const ground=survey.surface.bearing?.(boundary);
   if(!ground||Math.max(Math.abs(ground.min-5),Math.abs(ground.max-5))>.001||
