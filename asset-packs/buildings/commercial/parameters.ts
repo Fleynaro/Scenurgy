@@ -23,6 +23,8 @@ const program = {
     "exhibition",
     "theatre",
     "laboratory",
+    "clinic",
+    "community",
     "sports",
   ),
   width: range("Frontage per tower", 30, 22, 86, 0.1, "m"),

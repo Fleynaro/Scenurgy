@@ -78,7 +78,7 @@ import { entryGarden, entryIntent } from "./entry-garden";
 import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
 import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
-import { industrialCourt, workyardApproach, workyardStockFits } from "./industrial-court";
+import { industrialCourt, workyardApproachId, workyardStockFits } from "./industrial-court";
 import { civicFrontage, isLandmark } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
@@ -218,8 +218,12 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
   const parcelBlocked = blocked(lot.at, lot.width, lot.depth);
   const household = choices.some(({ slot, homes }) =>
     homes.some(home => home === slot.options[0]));
-  if (household && (parcelBlocked || slots.some(slot => blocked(slot.at, slot.width, slot.depth))))
-    return [];
+  if (household && (parcelBlocked || slots.some(slot => blocked(slot.at, slot.width, slot.depth)))) {
+    // Reuse only land that was about to become empty; a compatible existing shop,
+    // manual asset, or signed transport programme retains its original priority.
+    return !skipWorkyard && survey && input.contextAt(lot.at).landUse === "service"
+      ? industrialCourt(lot, input, survey, "service") ?? [] : [];
+  }
   // A compatible primary shop/civic offer keeps its plot; a failed native
   // fit cannot resurrect a prohibited residential fallback on that plot.
   const filtered = new Map(choices.flatMap(({slot, homes}) =>
@@ -290,7 +294,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   const park = openUse(lot, input.map.seed);
   const rural = lot.village;
   const step = rural ? 0 : pavementRise;
-  const landmark = civicFrontage(lot, input.map.seed, input.map.features);
+  const landmark = civicFrontage(lot, input.map.seed, input.map.features, input.landUseOverlap);
   if (landmark && !park) options.unshift(landmark);
   const primary = options[0]?.classId ?? "house";
   const site = !landmark && !park && siteUse(lot, primary, input.map.seed, step);
@@ -717,9 +721,9 @@ export async function infill(
         }
       }
     }
-    if (local && slots.some(slot => slot.id === lot.id + workyardApproach)) {
-      // All three anchors have the same owner. Resolve both real thresholds
-      // and the load apron before changing any part of the street.
+    if (local && slots.some(slot => workyardApproachId(slot.id))) {
+      // All anchors have the same owner. Resolve the real hall thresholds
+      // and the apron before changing any part of the street.
       const resolved = new Map<string, Asset>();
       for (const slot of slots) {
         const offer = slot.options[0];

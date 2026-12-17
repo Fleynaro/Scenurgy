@@ -1,5 +1,6 @@
 import { dice, segmentDistance } from "../core";
-import type { Feature } from "../contracts";
+import { corners } from "./metric";
+import type { Feature, LandUseQuery } from "../contracts";
 import type { Parcel } from "./frontage";
 import { groundUse } from "./garden";
 import { collectorWidth } from "./interchange";
@@ -9,6 +10,7 @@ import type { Kind } from "./pockets";
  * @param lot - An at-grade frontage with its full uncut street address.
  * @param seed - The map seed, never an observer or job number.
  * @param features - At-grade transport access; elevated tracks do not turn a lane into a destination.
+ * @param workingLand - Effective polygon coverage after authored overlays.
  * @returns A local shop, a public hall on a collector, or no override.
  *
  * Reserve one spur of a two-block walk, one bank of the street and one
@@ -20,6 +22,7 @@ export function civicFrontage(
   lot: Parcel,
   seed: number,
   features: readonly Feature[] = [],
+  workingLand?: LandUseQuery,
 ): Kind | undefined {
   if (
     lot.village ||
@@ -122,6 +125,32 @@ export function civicFrontage(
   if (permanentCircus && pick("circus") < 0.075) {
     return { classId: "circus", providerId: "buildings.circus" };
   }
+  // A walk-up neighbourhood and a metropolitan centre need different
+  // institutions. Reuse an ALREADY elected collector address; no extra
+  // footprint or new claim on a park, residence, or manually placed hall.
+  // An authored residential designation wins over inferred market grain.
+  const homeWard = lot.context.landUse === "residential" ||
+    (lot.townGrain !== "market" && lot.centerScore < (lot.townGrain === "estate" ? .66 : .48));
+  const nonWorking = lot.context.landUse !== "service" && lot.context.landUse !== "industrial";
+  if (lot.context.region === "russia" && (!lot.context.era || lot.context.era === "modern") &&
+      homeWard && nonWorking && lot.density >= .60 && (lot.context.urbanDetail ?? 1) > 0 &&
+      (lot.context.industry ?? 0) < .45 && programme < .86 &&
+      !workingLand?.(corners(lot.at,lot.yaw,lot.width,lot.depth), ["service","industrial"])) {
+    // Clinics need daylight and repeated consultation rooms. A district
+    // house of culture has fewer, taller storeys and a broad assembly roof.
+    // Keep a tail of the ordinary exhibition/library/theatre stock.
+    const clinic = programme < .46;
+    return { classId: "commercial", params: {
+      purpose: clinic ? "clinic" : "community", groundUse: "lobby", signScript: "cyrillic",
+      floors: clinic ? 2 + Math.floor(2 * pick("care-storeys")) : 2,
+      storeyHeight: clinic ? 3.35 + .35 * pick("ward-height") : 4.2 + .55 * pick("hall-height"),
+      roof: clinic ? "flat" : lot.width > lot.depth ? "vault" : "pediment",
+      footprint: clinic ? "rectangle" : "chamfer", taper: 0, setbacks: 0, antenna: 0,
+      glazing: clinic ? .42 : .22, curtainWall: clinic ? .08 : .15,
+      windowStyle: clinic ? "punched" : "ribbon", roofGlazing: 0,
+      signage: .88, crownSpan: clinic ? .65 : .89, plant: clinic ? .25 : 0,
+    } };
+  }
   const purpose =
     programme < 0.35
       ? "museum"
@@ -146,6 +175,6 @@ export function civicFrontage(
 export function isLandmark(candidate: Kind): boolean {
   return candidate.classId === "circus" || (
     candidate.classId === "commercial" &&
-    ["museum", "exhibition", "library", "theatre"].includes(String(candidate.params?.purpose))
+    ["museum", "exhibition", "library", "theatre", "clinic", "community"].includes(String(candidate.params?.purpose))
   );
 }

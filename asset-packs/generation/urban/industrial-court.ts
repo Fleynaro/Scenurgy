@@ -9,9 +9,12 @@ import { allocate } from "./projection";
 import type { Slot } from "./pockets";
 import { planUtilities } from "./utilities";
 
-const industrial = ["industrial"] as const;
+const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
-export const workyardApproach = ":workyard:approach";
+const workyardApproach = ":workyard:approach", municipalApproach = ":fleet-service:approach";
+
+/** Both private approaches use the same certified public kerb drop. */
+export const workyardApproachId = (id: string) => id.endsWith(workyardApproach) || id.endsWith(municipalApproach);
 
 /** @param a - Physical slot or road datum. @param b - Anchor of the whole lease.
  * @returns Whether both anchors belong to one native projection owner. */
@@ -23,15 +26,16 @@ function sameOwner(a: XZ, b: XZ) {
 /** @param lot - Existing uncut town frontage; never an unowned vacancy.
  * @param input - Effective authored categorical zones and prior hard leases.
  * @param survey - Original grade, named road pieces and neighbouring lots.
- * @returns An atomic light-industrial courtyard or no proposal. Two different
- * halls share a working service apron. Do not add an industrial district or
- * change a public road; the receiver owns just one local driveway tablet. */
-export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey) {
+ * @param use - Municipal fleet frontage is offered only after a housing proposal was excluded.
+ * @returns An atomic warehouse/workshop pair or, on a signed service parcel,
+ * a fleet hall with a staging apron. Neither invents a district or through-road;
+ * the receiver owns just one local driveway tablet. See fleet-service.md. */
+export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey, use: "industrial" | "service" = "industrial") {
   const covers = input.landUseCovers;
   const { at, width, depth, yaw, id, pavingWidth, roadWidth } = lot;
   const { plan, surface, lots } = survey;
   const c = input.contextAt(at);
-  if (!covers || !lots || c.landUse !== "industrial" || c.region !== "russia" ||
+  if (!covers || !lots || c.landUse !== use || c.region !== "russia" ||
       (c.era !== undefined && c.era !== "modern") || c.density === 0 || c.urbanDetail === 0 ||
       lot.village || lot.court || lot.exposed || lot.bench || lot.ribbon || lot.bank ||
       lot.quayAccess || lot.parkWalk || lot.promenade || lot.estateGarden || lot.ribbonPocket ||
@@ -46,7 +50,8 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   // safety verge. Only dedicated ground supplies the rear/side separation;
   // the public boundary in front stays at the existing street edge.
   const guard = corners(offset(at, yaw, 0, -2.5), yaw, width + 10, depth + 5);
-  if (!covers(shape, industrial) || !covers(guard, industrial) ||
+  const permitted = use === "service" ? municipal : industrial;
+  if (!covers(shape, permitted) || !covers(guard, permitted) ||
       input.protectedLand?.(shape) || input.protectedLand?.(guard)) return;
   const setback = boundsOf(guard);
   if (input.reservations.some(r =>
@@ -118,10 +123,9 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   });
   const x = (padWidth - body - 1.12) / 2 - .25;
   if (2 * x < body + 1.35) return;
-  const warehouse = bay("warehouse", x * hand, bulkLength);
-  const workshop = bay("workshop", -x * hand, workLength);
+
   const apron: Slot = {
-    id: id + workyardApproach, at: offset(at, yaw, 0, reach / 2),
+    id: id + (use === "service" ? municipalApproach : workyardApproach), at: offset(at, yaw, 0, reach / 2),
     width: pavingWidth, depth: depth + reach,
     options: [{ classId: "public-paving", params: {
       layout: "garage-row-apron", rise, width: pavingWidth, depth: depth + reach, apron: reach,
@@ -129,8 +133,31 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
     } }],
     gate: { side, road: road.id, cut: { station: q.z - a.z, side } },
   };
-  return [warehouse, workshop, apron].every(slot => sameOwner(slot.at, at))
-    ? [warehouse, workshop, apron] : undefined;
+  if (use === "service") {
+    // One multi-bay maintenance hall, never a railway depot or a factory. Reserve
+    // a full-height vehicle staging lane by its flank rather than a second shed.
+    const buildingWidth = Math.floor((padWidth - 8 - basis("fleet-staging") * 3) * 2) / 2;
+    const flank = (padWidth - buildingWidth) / 2 - 1.2;
+    const older = basis("fleet-fabric") > (c.cost ?? .5);
+    const length = Math.max(18, bulkLength - 1);
+    // Leave room inside this parcel for real eaves, not just the nominal clear span.
+    const garage: Slot = {
+      id: id + ":fleet-service:maintenance",
+      at: offset(at, yaw, hand * flank, back + length / 2 + .31),
+      width: buildingWidth + 1.8, depth: length + 2.04, step: rise, horizonMass: true,
+      options: [{ classId: "industrial", providerId: "buildings.industrial", params: {
+        purpose: "depot", width: buildingWidth, depth: length, floors: 1, bodies: 1,
+        profile: "rect", interior: false, enclosure: "closed", gates: buildingWidth >= 28 ? 3 : 2,
+        gateWidth: 3.8, gateHeight: 3.8, gateSystem: older ? "roller" : "sectional",
+        canopy: .1, bollards: true, docks: 0, overhang: .2, wallThickness: .24,
+        stacks: 0, pipes: 0, tanks: 0, silos: 0, tower: "none", abandonment: 0, panelLoss: 0,
+        roof: older ? "gable" : "monitor", cladding: older ? "brick" : "metal",
+      } }],
+    };
+    return [garage, apron].every(s => sameOwner(s.at, at)) ? [garage, apron] : undefined;
+  }
+  const slots = [bay("warehouse", x * hand, bulkLength), bay("workshop", -x * hand, workLength), apron];
+  return slots.every(slot => sameOwner(slot.at, at)) ? slots : undefined;
 }
 
 /** @param slot - One fitted LOD-agnostic reservation. @param stock - Native
@@ -138,7 +165,7 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
  * @returns Whether the gate/paving is real and stays inside its owned slot.
  * No driveway cut may survive a rejected hall or surface. */
 export function workyardStockFits(slot: Slot, stock: Asset) {
-  const paving = slot.id.endsWith(workyardApproach);
+  const paving = workyardApproachId(slot.id);
   if (stock.providerId !== (paving ? "base.public-paving" : "buildings.industrial") ||
       !stock.meshes.some(m => m.indices.length > 0)) return false;
   const yaw = (slot.turn ?? 0) - (stock.frontYaw ?? 0);
@@ -150,6 +177,12 @@ export function workyardStockFits(slot: Slot, stock: Asset) {
   }
   if (paving) return ["service-lane", "service-bay", "service-table"].every(
     material => stock.meshes.some(m => m.material === material && m.indices.length > 0));
+  if (slot.id.endsWith(":fleet-service:maintenance")) {
+    // Match genuine opposing jambs at each entrance; two fragments of one
+    // door do not make a multi-bay hall. All LODs must retain the openings.
+    const all = new Set(stock.meshes.flatMap(m => m.surfaces?.filter(s => s.indexCount > 0).map(s => s.part) ?? []));
+    return [...all].filter(s => s.endsWith(".entry.jambA") && all.has(s.slice(0, -1) + "B")).length >= 2;
+  }
   return ["jambA", "jambB"].every(name =>
     stock.meshes.some(mesh => mesh.surfaces?.some(s => s.part.endsWith("." + name) && s.indexCount > 0)));
 }

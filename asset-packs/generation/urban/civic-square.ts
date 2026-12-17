@@ -62,7 +62,7 @@ export function civicSquare(input: PageInput, lot: Parcel, step: number, survey:
   if (!neighbour) return;
   const shop=attributedSite(neighbour,input);
   if(!frontage(shop)||!admitted(shop.context,shop)||openUse(shop,input.map.seed)) return;
-  const retail=civicFrontage(shop,input.map.seed,input.map.features);
+  const retail=civicFrontage(shop,input.map.seed,input.map.features,input.landUseOverlap);
   if(!retail || retail.classId!=="commercial" || !["shop","market"].includes(String(retail.params?.purpose))) return;
   const gap=Math.abs(relative(at,yaw,shop.at).x)-(width+shop.width)/2;
   if(gap<.1||gap>4.5) return;
