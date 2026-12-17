@@ -188,3 +188,41 @@ it("does not interrupt a different pair even during a brief Flash insert",()=>{
   expect(d.frame(5.38,p,[other],single,false,fitting)).toBe(flash);
   expect(d.frame(5.72,p,[finish(other,0,"flight-4")],single,false,fitting)).toBe(flash);
 });
+
+it("keeps ordinary Wing cuts within the mounted two-shot aperture", () => {
+  const engine = new NullEngine({
+    renderWidth: 1366, renderHeight: 768, textureSize: 256,
+    deterministicLockstep: false, lockstepMaxSteps: 1,
+  });
+  const scene = new Scene(engine);
+  try {
+    const camera = new TargetCamera("observer", Vector3.Zero(), scene);
+    const base = poses();
+    const sizes = base.map(() => ({ half: [4, 3, 7] as const, center: [0, 0, 0] as const }));
+    const mounts = base.map(() => ({ lod: "near" as const }));
+    const rig = new CameraRig(camera, sizes, mounts);
+    const location = [0, 0, 0, 0, 550, 110];
+    const separated = base.map((p, i) => ({ ...p, position: { ...p.position, z: location[i] ?? 0 } }));
+    const fit = base.map((p, i) => i === 5 ? { ...p, position: { ...p.position, z: 110 } } : p);
+    const rejected = cue(1, 4), alternate = cue(2, 5);
+    const at = (visible: readonly SpacePose[], events: readonly Cue[]) => {
+      const director = new Director(plan);
+      director.frame(0, visible, [], fromSeat, false, rig.twoShot);
+      const context = director.frame(3, visible, [], fromSeat, false, rig.twoShot);
+      const shot = director.frame(4.24, visible, events, fromSeat, false, rig.twoShot);
+      return { context, shot };
+    };
+    for (const events of [[rejected, alternate], [alternate, rejected]]) {
+      const { shot } = at(separated, events);
+      expect(shot.angle).toBe("Wing");
+      expect(shot.story).toMatchObject({ from: 2, to: 5 });
+    }
+    const { context, shot } = at(separated, [rejected]);
+    expect(context.angle).toBe("Capital");
+    expect(shot).toBe(context);
+    expect(at(fit, [rejected, alternate]).shot.story).toMatchObject({ from: 1, to: 4 });
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

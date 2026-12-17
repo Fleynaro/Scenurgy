@@ -57,10 +57,12 @@ export function linked(pair: Pair, other: Pair) {
  * @param previous - Last pair shown, discouraged when another story is available.
  * @param patient - During the first part of a hold, wait for a readable wing
  * exchange instead of spending every opening on widely separated capitals.
+ * @param twoShot - Existing native exterior fit check for ordinary wing cuts.
  * @returns A fresh live exchange only. Never infer events from pose alone. */
 export function opening(
   battle: Battle, poses: readonly SpacePose[], cues: readonly Cue[],
-  cabin:(i:number)=>boolean, previous: Pair | undefined, patient:boolean
+  cabin:(i:number)=>boolean, previous: Pair | undefined, patient:boolean,
+  twoShot?: (from:number,to:number,a:SpacePose,b:SpacePose)=>boolean,
 ) {
   let best: { from: number; to: number; pursuit: boolean } | undefined;
   let rank = -Infinity;
@@ -72,6 +74,9 @@ export function opening(
     if(!a?.integrity || !b?.integrity || a.disabled || b.disabled ||
        !left || !right || left.ally===right.ally || utility(left.duty) || utility(right.duty)) continue;
     const wing = !left.capital && !right.capital;
+    // Keep unfilmable ordinary openings out of the ranking; another native
+    // scene can still use this cut without altering any producer state.
+    if (wing && twoShot && !twoShot(e.from,e.to,a,b)) continue;
     const first = windowCosine(a,b), second = windowCosine(b,a);
     const pursuit = wing && first>0.85 && second < -0.5;
     const both = cabin(e.from) && cabin(e.to);

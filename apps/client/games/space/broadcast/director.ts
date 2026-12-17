@@ -290,7 +290,7 @@ export class Director {
     const holding = valid && !manual && age<old.duration;
     if(holding && (old.angle==="Fleet" || age<1.20 || old.angle==="Cockpit")) return old;
     if(!manual && !final && old.angle!=="Fleet") {
-      const pair=opening(this.battle,poses,cues,cabin,this.previous, holding && age<2.1);
+      const pair=opening(this.battle,poses,cues,cabin,this.previous, holding && age<2.1, twoShot);
       if(pair) {
         const {from,to,pursuit}=pair;
         this.previous={from,to};
