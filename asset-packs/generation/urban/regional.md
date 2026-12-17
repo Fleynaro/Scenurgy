@@ -207,6 +207,18 @@ insufficient room veto the layout instead of discarding one stair or
 borrowing another parcel. See `russian-residential-block.test.ts` for
 native ramp, walkway, obstacle and page-boundary measurements.
 
+On sufficiently wide, level service blocks the existing shared rear
+walk may lend a two-metre pedestrian branch to one recessed play area.
+The narrow buffer beside the real rear house and the owner boundaries
+are surveyed together; a short recess with one piece of equipment and
+a seat must not touch a stair, the reversing bay or the adjacent lot.
+The original vehicle entrance, houses and walks do not move. Optional
+stock is resolved as one package, so a rejected part retains the old
+yard and may keep its original shade. The near side of the play area
+stays clear. This particular rear pocket has no legal motor approach
+and never offers a garage; an existing inner garage court remains its
+own independently certified layout.
+
 ### Inward housing pairs on the panel belt
 
 A long plot on a surveyed residential sidewalk can instead take two perpendicular

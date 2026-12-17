@@ -1,7 +1,8 @@
-import type { Context, PageInput } from "../contracts";
+import type { Context, PageInput, Surface } from "../contracts";
 import { dice } from "../core";
 import { regionalOffer, regionalSkyline, panelDoors } from "../resolver/regional";
 import { residentialGate } from "./court-access";
+import { innerYard } from "./inner-yard";
 import type { Parcel } from "./frontage";
 import { courtTrees } from "./garden";
 import { corners, offset } from "./metric";
@@ -32,7 +33,7 @@ function allowed(c: Context, lot: Parcel) {
  * The lot does not expand: the U consumes an unusually deep, wide end address,
  * never a neighbour, park, detached plot or unowned hole between page crops. */
 export function residentialBlock(
-  lot: Parcel, input: PageInput, rise: number, request: QuarterRequest,
+  lot: Parcel, input: PageInput, rise: number, request: QuarterRequest, surface?: Surface,
 ): Slot[] | undefined {
   const { id, width, depth, at, yaw, driveFront, pavingWidth } = lot;
   if (!driveFront || !lot.panelPairFront || lot.station + 1 !== lot.count ||
@@ -177,5 +178,6 @@ export function residentialBlock(
       }
     }
   }
-  return slots;
+  const pocket = surface && innerYard(lot, input, surface, slots, rise, c => allowed(c, lot));
+  return pocket ? [...slots.filter(s => s.id !== pocket.replacedShade), ...pocket.slots] : slots;
 }

@@ -22,6 +22,7 @@ import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
 import { panelPair } from "./panel-pair";
 import { residentialBlock } from "./residential-block";
+import { innerYardPocket, innerYardStockFits } from "./inner-yard";
 import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite, regionalStock } from "./regional";
@@ -178,8 +179,8 @@ function forHousehold(lot: Parcel, slot: Slot, candidate: Kind, input: PageInput
  * @param survey - Adjacent streets and existing access already measured.
  * @param skipCivic - Retry the unmodified baseline after failed civic stock.
  * @returns Only whole automatic programmes admitted before road cuts. */
-function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false): Slot[] {
-  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard);
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false): Slot[] {
+  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard, skipInnerYard);
   const overlap = input.landUseOverlap;
   if (!overlap || !slots.length) return slots;
   const choices = slots.flatMap(slot => {
@@ -207,7 +208,7 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false): Slot[] {
+function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
   let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
@@ -303,7 +304,8 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
       stockRequest(input, lot, slot, choice, input.contextAt(slot.at));
     // A drive lease and three certified envelopes are all-or-nothing.
     // The existing pedestrian pairs still have first refusal on leftovers.
-    const pair = residentialBlock(lot, input, step, request) ?? panelPair(lot, input, step, request);
+    const pair = residentialBlock(lot, input, step, request, skipInnerYard ? undefined : survey?.surface) ??
+      panelPair(lot, input, step, request);
     if (pair) return pair;
   }
   const boundary: Plan | undefined =
@@ -647,6 +649,23 @@ export async function infill(
       }
       if (resolved.size === 3) certifiedStock = resolved;
       else slots = divide(lot, input, survey, true);
+    }
+    if (local) {
+      const pocket = slots.filter(slot => slot.id.startsWith(lot.id + innerYardPocket));
+      if (pocket.length) {
+        // Keep the old residential court/shade if any added provider fails.
+        // The existing signed road entrance never depends on the play stock.
+        const resolved = new Map<string, Asset>();
+        for (const slot of pocket) {
+          const offer = slot.options[0];
+          if (!offer) break;
+          const verified = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
+          if (verified.issue || !innerYardStockFits(slot, verified.asset)) break;
+          resolved.set(slot.id, verified.asset);
+        }
+        if (resolved.size === pocket.length) certifiedStock = resolved;
+        else slots = divide(lot, input, survey, false, false, true);
+      }
     }
     if (roadOwner || local) for (const slot of slots) {
       if (!slot.gate) continue;
