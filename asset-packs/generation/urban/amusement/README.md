@@ -87,6 +87,31 @@ and cannot cross the ticket queue. The Boardwalk already has a continuous
 lateral approach and does not receive a Garden loop. A constrained Garden
 that cannot fit either route declines an explicit loop request as a whole.
 
+Set `"familyPlay": true` to commission a separate play court reached via
+its own **2.2 m** level branch. Families can reach sand play and the supervising
+bench without going through a ride queue. A Garden uses a longer pocket
+past the canopy with a short slide and a larger timber sand bed. A Boardwalk
+build uses a shallower frontage with a low climbing frame. These use the
+existing native play and seating builders; a dark resilient surface marks
+the separate play space without placing an image or transparent plane on it.
+The garden family terrace is 7.45 × 9.20 m; the pier court is 8.15 × 7.95 m.
+The short branch selects from 1.8 to 9.6 m based on actual clearance, tries
+its preferred opening then the opposite side, and keeps the original walk,
+loading points and tree addresses. Two shallow stone joints close the Near
+bevels at the new branch ends without replacing the old pavement. An older picnic, loop or carousel keeps
+its lease. If the branch and full equipment suite do not all fit, the
+explicit family request fails without partial stock or a new street.
+The default park and all pre-existing controls remain unchanged.
+
+The city of [Perm's park inventory](https://parkipermi.ru/wp-content/uploads/2020/12/mz20201ch.pdf#page=9)
+separates play areas from the ride district. The [California Coastal
+Commission's Boardwalk access design](https://documents.coastal.ca.gov/reports/2025/4/F12/F12-4-2025-report.pdf#page=3)
+shows why a public destination can sit alongside, not in, a busy attraction
+frontage. These inform the logic, not the physical template. The dimensions
+are in-game layout values, not real playground safety certification.
+See [native play tests](../../../../tests/integration/vector/amusement-family-play.test.ts)
+for seeded clear approaches, all three LODs, real bearing and vetoes.
+
 The site owns a single reserved envelope, including the complete ride and all
 placed children. Native wheel and landing ports, swept rotor and cabin bounds,
 frame separation, kiosk clearance and the bottom tread are checked inside

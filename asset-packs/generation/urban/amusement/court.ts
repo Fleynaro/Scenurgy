@@ -6,6 +6,7 @@ import { carouselThreshold, dock } from "./dock";
 import { footprint, landscape, type Part } from "./landscape";
 import { picnicCourt, tableOnPad } from "./picnic";
 import { gardenLoop } from "./garden-loop";
+import { familyJoins, familyOnPad, familyPlayCourt } from "./family-play";
 
 const producer = "urban.amusement-court";
 export const amusementCourt = "amusement-court";
@@ -22,7 +23,7 @@ const origin = { x: 0, y: 0, z: 0 };
  * choices, not arbitrary palette changes. Stock validates dimensional limits. */
 function programme(request: ResolveRequest) {
   const v = request.params ?? {};
-  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape","picnic","gardenLoop"].includes(k))) return;
+  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape","picnic","gardenLoop","familyPlay"].includes(k))) return;
   const layout = v.layout ?? (request.context?.region === "russia" ? "garden" : "pier");
   if (layout !== "pier" && layout !== "garden") return;
   const pier = layout === "pier";
@@ -31,7 +32,8 @@ function programme(request: ResolveRequest) {
   const radius = v.radius ?? (pier ? 18 : 14) + Math.floor(24 * pick("orbit")) / 10;
   const length = v.length ?? (pier ? 7.8 : 5.8) + Math.floor(11 * pick("ticket")) / 10;
   const mirror = v.mirror ?? pick("side") < 0.5;
-  if ((v.gardenLoop !== undefined && typeof v.gardenLoop !== "boolean") ||
+  if ((v.familyPlay !== undefined && typeof v.familyPlay !== "boolean") ||
+      (v.gardenLoop !== undefined && typeof v.gardenLoop !== "boolean") ||
       (v.picnic !== undefined && typeof v.picnic !== "boolean") ||
       (v.landscape !== undefined && typeof v.landscape !== "boolean") ||
       (v.carousel !== undefined && typeof v.carousel !== "boolean") ||
@@ -44,7 +46,7 @@ function programme(request: ResolveRequest) {
   return {
     pier, params: { layout, radius, cabins, length, mirror, ...(v.carousel === true && { carousel: true }),
       ...(v.landscape === true && { landscape: true }), ...(v.picnic === true && { picnic: true }),
-      ...(v.gardenLoop === true && { gardenLoop: true }) },
+      ...(v.gardenLoop === true && { gardenLoop: true }), ...(v.familyPlay === true && { familyPlay: true }) },
     // The garden favours small parties in saloons and a fluted raised
     // lantern. A passing frontage favours a dense ring of short-stride
     // mounts below a broad low marquee. Pin each geometric control rather
@@ -88,7 +90,9 @@ function envelope(children: readonly Part[]) {
   for (const [i, a] of bounds.entries()) for (const [j, b] of bounds.entries()) {
     if (j <= i || (i === 0 && j === 1)) continue;
     const first = children[i], second = children[j];
-    if (first && second && (tableOnPad(first, second) || tableOnPad(second, first))) continue;
+    if (first && second && (tableOnPad(first, second) || tableOnPad(second, first) ||
+        familyOnPad(first, second) || familyOnPad(second, first) ||
+        familyJoins(first, second) || familyJoins(second, first))) continue;
     if (a.min.x < b.max.x - 1e-4 && b.min.x < a.max.x - 1e-4 &&
         a.min.z < b.max.z - 1e-4 && b.min.z < a.max.z - 1e-4) return;
   }
@@ -238,6 +242,13 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
     const loop = await gardenLoop(request, main, branch, parts, stock);
     if (!loop) return fail("The garden loop cannot reconnect to both paths without crossing existing stock.");
     parts.push(...loop);
+  }
+  if (params.familyPlay) {
+    const main = parts.find(p => p.key === "walk");
+    if (!main) return fail("Missing signed public approach.");
+    const play = await familyPlayCourt(request, pier, params.mirror ? -1 : 1, main, parts, stock);
+    if (!play) return fail("The family play court cannot keep a clear approach away from the ticket queue.");
+    parts.push(...play);
   }
   const size = envelope(parts);
   if (!size) return fail("Public walk, foliage or furniture intrudes into another use.");

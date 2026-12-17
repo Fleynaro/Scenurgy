@@ -4,7 +4,7 @@ import { offset } from "../metric";
 
 export type Part = Readonly<{
   asset: Asset; key: string; at: XYZ; yaw: number;
-  /** Named bearing slab for a picnic fixture; the compound verifies this contact. */
+  /** Named bearing slab for a picnic or play fixture; the compound verifies this contact. */
   on?: string;
 }>;
 export type Stock = (key: string, classId: string, providerId: string, values: Values, lod?: Lod) => Promise<Resolved>;
