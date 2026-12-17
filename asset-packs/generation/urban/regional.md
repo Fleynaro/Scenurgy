@@ -283,6 +283,18 @@ expose less than 2.5% of its area. Role finishes use existing paving and
 asphalt stock; they are not a cycle route, a vehicle track or planted
 decals over a full slab.
 
+Closely supervised play and a space to talk receive different attached
+fittings. The compact play bench and basket occupy only the real deck
+outside the equipment sweep, keep the original 2.2 m arrival and reserve
+a connected 1.5 × 1.5 m turning bay. Where the mobility court has enough
+unclaimed ground on the opposite side of the spine, a second accessible
+terrace adds a native round table with independent seats and a litter
+basket. Its canopy fits completely outboard of the through aisle and is
+omitted in snowy/winter context. The bike-handling rectangle, quiet end,
+homes, original planting and road profile are unchanged. Wet, protected,
+incompatible or too-small reservations and missing asset stock leave the
+already complete court as it was.
+
 ### Contemporary asphalt walks
 
 The street keeps the director's full corridor, not a separately expanded

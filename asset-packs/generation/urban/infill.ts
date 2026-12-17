@@ -23,6 +23,7 @@ import { panelCourt, restBay } from "./panel";
 import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
+import { estateAmenities } from "./estate-amenities";
 import { residentialBlock } from "./residential-block";
 import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
 import { yardParkingEdge } from "./yard-parking-edge";
@@ -703,8 +704,29 @@ export async function infill(
         if (verified.issue || !reservedCourtStockFits(slot, verified.asset)) break;
         resolved.set(slot.id, verified.asset);
       }
-      if (resolved.size === slots.length) certifiedStock = resolved;
-      else slots = divide(lot, input, survey, false, false, true);
+      if (resolved.size === slots.length) {
+        certifiedStock = resolved;
+        const additions = estateAmenities(lot, input, surface, slots);
+        if (additions) {
+          const furniture = new Map<string, Asset>();
+          // Optional social uses have a separate all-or-nothing contract.
+          // A missing supplier must not remove an existing entrance/play suite.
+          for (const slot of additions) {
+            for (const option of slot.options) {
+              const result = await input.resolve(stockRequest(input, lot, slot, option, input.contextAt(slot.at)));
+              if (!result.issue && reservedCourtStockFits(slot, result.asset)) {
+                furniture.set(slot.id, result.asset);
+                break;
+              }
+            }
+            if (!furniture.has(slot.id)) break;
+          }
+          if (furniture.size === additions.length) {
+            for (const [id, stock] of furniture) resolved.set(id, stock);
+            slots = [...slots, ...additions];
+          }
+        }
+      } else slots = divide(lot, input, survey, false, false, true);
     }
     if (local) {
       const pocket = slots.filter(slot => slot.id.startsWith(lot.id + innerYardPocket));

@@ -4,6 +4,7 @@ import { standAt } from "../../../apps/client/games/city/walk";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
 import { walkUpContact } from "../../../apps/client/games/drive/walk-up-contact";
 import { offset, relative } from "../../../asset-packs/generation/urban/metric";
+import { estateAmenity, estateWatchLayout } from "../../../asset-packs/generation/urban/estate-amenities";
 
 const context = { era: "modern", region: "russia", density: 0.71, cost: 0.42, urbanDetail: 0.85, warmth: 0.46 } as const;
 const role = ":reserved-court:";
@@ -61,7 +62,12 @@ it("reserves two genuinely different complete shared courts before the paired ho
     const host = JSON.stringify(["streets", "~auto:0:0:region", "parcel", ...x.streetParcel]);
     const instances = [...rows.values()];
     const from = (key: string) => rows.get(host + key);
-    const programme = instances.filter(p => p.id.startsWith(host + role));
+    const programme = instances.filter(p => p.id.startsWith(host + role) && !p.id.startsWith(host + estateAmenity));
+    const additions = instances.filter(p => p.id.startsWith(host + estateAmenity));
+    expect(additions.map(p => p.id.split(estateAmenity)[1]).sort()).toEqual(x.variant === "family"
+      ? ["guardian-basket", "guardian-seat"] : ["chat-basket", "chat-table", "chat-terrace"]);
+    expect(additions.map(p => p.classId).sort()).toEqual(x.variant === "family"
+      ? ["bench", "litter-bin"] : ["litter-bin", "park-table", "public-paving"]);
     expect(programme.map(p => p.id.split(role)[1]).sort()).toEqual(x.variant === "family"
       ? ["play-course", "quiet-course", "seat", "shrub-1", "shrub1", "swing"]
       : ["bike-course", "cycle-rack", "end-seat", "green-edge", "quiet-end"]);
@@ -115,7 +121,31 @@ it("reserves two genuinely different complete shared courts before the paired ho
     if (x.variant === "family") {
       const bench = sideApproach(quiet.at);
       expect(Math.sign(bench.x)).not.toBe(Math.sign(side.x));
+      const seat = from(estateAmenity + "guardian-seat");
+      if (!seat) throw Error("Missing play-side guardian seat");
+      expect(seat.providerId).toBe("streetscape.waiting-seats");
+      // Five contact samples each way on the connected 1.50m turning bay,
+      // beside the new seat, rather than through its solid legs.
+      for (const across of [-.75, -.375, 0, .375, .75]) {
+        for (const forward of [-.75, -.375, 0, .375, .75]) {
+          const point = offset(seat.at, seat.yaw, across, 1.21 + forward);
+          const local = relative(spine.at, spine.yaw, point);
+          walkable(local.x, local.z, across === 0 && forward === 0, true);
+        }
+      }
     } else {
+      const terrace = from(estateAmenity + "chat-terrace"), table = from(estateAmenity + "chat-table");
+      if (!terrace || !table) throw Error("Incomplete furnished side terrace");
+      expect(table.providerId).toBe("streetscape.park-table");
+      expect(table.params?.seats).toBeGreaterThanOrEqual(3);
+      expect(Math.sign(sideApproach(terrace.at).x)).not.toBe(Math.sign(side.x));
+      const envelope = table.meshes.reduce((top, mesh) => {
+        for (let i = 1; i < mesh.positions.length; i += 3) top = Math.max(top, mesh.positions[i]!);
+        return top;
+      }, 0);
+      if (table.params?.shade === true) expect(envelope).toBeGreaterThan(2.1);
+      else expect(envelope).toBeLessThan(1.1);
+      expect(table.at.y).toBeCloseTo(spine.at.y + 0.23, 3);
       const end = relative(spine.at, spine.yaw, quiet.at);
       expect(end.z).toBeLessThan(-half);
       for (let z = -half + 0.16; z >= -half - 0.65; z -= 0.08)
@@ -130,6 +160,13 @@ it("reserves two genuinely different complete shared courts before the paired ho
     }
   }
 }, 24_000);
+
+it("does not fit a guardian perch through a protected sweep, even on a full rectangular deck", () => {
+  const pad = { x: 0, z: 0, width: 3.40, depth: 3.30 };
+  const sweep = { x: -0.10, z: 0, width: 3.10, depth: 3 };
+  for (const hand of [-1, 1] as const)
+    expect(estateWatchLayout(pad, [0, 0, 0, 0], hand, -1, [sweep])).toBeUndefined();
+});
 
 it("preserves earlier narrow vehicle-access courts, including their existing signed entry and original homes", async () => {
   for (const [seed, owner, index] of [[162, { x: 0, z: -2 }, [1, -1,"s",1]],
