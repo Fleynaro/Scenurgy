@@ -1,4 +1,5 @@
 import { streetFronts } from "./street-fronts";
+import { streetGuards } from "./street-guards";
 import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
 import { fortificationProviders } from "../resolver/fortification";
 import type {
@@ -48,6 +49,8 @@ type PageOptions = Readonly<{
   inlandShoulder?: false;
   /** Disable optional, late street façade detail without changing native placement. */
   brezhnevkaStreetRelief?: false;
+  /** Disable optional visual steel on native street walk-ups only. */
+  khrushchyovkaStreetGuards?: false;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
@@ -505,12 +508,18 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         if (signal?.aborted) return stop();
         // An imported pin and a cropped off-window owner do not own a
         // locally viewed street frontage. Far/survey remain literal stock.
-        const frontage = defaults && !options.providers?.length && !job.crop &&
-          job.lod < 2 && options.brezhnevkaStreetRelief !== false && job.admitStreetFront
-          ? streetFronts() : undefined;
+        const gate = defaults && !options.providers?.length && !job.crop && job.lod < 2
+          ? job.admitStreetFront : undefined;
+        const frontage = gate && options.brezhnevkaStreetRelief !== false ? streetFronts() : undefined;
+        const guards = gate && options.khrushchyovkaStreetGuards !== false ? streetGuards() : undefined;
         const input: PageInput = {
           ...request,
-          ...(frontage && { streetFrontDetail: frontage.nominate }),
+          ...((frontage || guards) && {
+            streetFrontDetail: (item, request, native) => {
+              frontage?.nominate(item, request, native);
+              guards?.nominate(item, request, native);
+            },
+          }),
           ...(job.crop && { crop: job.crop }),
           // Every candidate (not just owners in this page) participates in
           // exact road setbacks and vegetation clearance at the border.
@@ -546,7 +555,14 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         const canonical = packet(address, bounds, fields);
         const shown = frontage ? await frontage.apply(canonical, bytes, LIMITS.pageBytes, signal) : canonical;
         if (signal?.aborted) return stop();
-        return shown !== canonical && job.admitStreetFront?.(canonical, shown) ? shown : canonical;
+        const windows = shown !== canonical && gate?.(canonical, shown) ? shown : canonical;
+        // The released recesses are admitted first. New rail stock cannot
+        // evict them, spend their compaction savings, or alter any old alias.
+        const detailed = guards && gate ? await guards.apply(windows, bytes, LIMITS.pageBytes,
+          candidate => gate(windows, candidate) && (windows === canonical || gate(canonical, candidate)), signal)
+          : windows;
+        if (signal?.aborted) return stop();
+        return detailed;
       } catch (error) {
         if (signal?.aborted) return stop();
         if (error instanceof ContextConflict) return bad(address, bounds, [error.issue]);

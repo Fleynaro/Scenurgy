@@ -1057,7 +1057,8 @@ export async function infill(
           target.push(instance);
           // Street visuals are nominated only after placement passed the
           // canonical Far footprint, reservation and primary-frontage gates.
-          if (target === instances && id === lot.id && providerId === "russia.brezhnevka")
+          if (target === instances && id === lot.id &&
+              (providerId === "russia.brezhnevka" || providerId === "russia.khrushchyovka"))
             input.streetFrontDetail?.(instance, request, result.asset);
         }
         if (rearSupport && gradeContacts) {

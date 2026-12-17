@@ -182,3 +182,27 @@ Use a fresh output directory. The [capture plan](views.json) includes the two ov
 ### Flat-roof maintenance access
 
 [Roof access](roof-access.ts) selects one stair landing per group of sections spanning up to 52 m. `auto` keeps low walk-ups on sheet-metal hatch curbs; taller blocks may have masonry stair headhouses, weighted by facing and repairs. A block uses one construction order. The metal cap slopes away from the parapet, with a folded return; headhouse doors face along the roof. Footprints respect the existing stack row and the parapet on the shallowest admitted roof. Access is exterior stock, not an open passage into a modeled stairwell. The large forms and material roles survive all geometry tiers; hinges and drip trim drop at Far. `none` or a gabled roof preserves the earlier stock exactly. These fixtures never alter an entrance, ground support or approach. Per installed unit the tested Near/Mid increment is 44 triangles; Far adds 20 triangles for a hatch or 32 for a headhouse. Neither variant adds a draw in the measured one-section panel recipe. See [the multi-seed geometry tests](../../../tests/integration/assets/russia-roof-access.test.ts).
+
+### Compact lower open balcony guards
+
+An open cantilever still uses the original slab, front rail and both posts. The
+lowest front balconies constrained to storeys 1–3 can optionally receive real
+square steel pickets and slab-supported returns held clear of the wall and glazing in the pedestrian projection.
+Profiles reuse the chosen native open-versus-glazed retrofit and existing
+picket-count parameter; enclosed balconies, rear elevations, upper floors, doors,
+support, Models and World Far remain unchanged. The entire group of eligible
+openings on a facade stays coarse if there are more than two. The experimental
+full-stock builder `buildWalkUpLowGuards` remains a source comparison; the World
+uses `buildWalkUpGuardOverlay` to project only the new steel. One approved
+occurrence per uncropped Near/Mid page gets a separate guarded draw after the
+existing recess lease. Private primary frontage only: no explicit pins or
+secondary courtyard stock. The native steel shadows the building normally but
+does not add contact surfaces or collision. See the [page budget and scope](../../generation/README.md).
+
+Typology (not replicas or texture sources): original location photographs at
+[Perm, Shosse Kosmonavtov 80](https://domophoto.ru/photo/243349/) and
+[Samara, Morisa Toreza 48](https://domophoto.ru/photo/139215/) show different
+maintenance and balcony treatments within the 1-464A family. Preserve the
+authored mixture of closed renovations and open guards instead of decorating
+every bay alike. No real instance's material image, pattern or measurements
+are imported from these photos.

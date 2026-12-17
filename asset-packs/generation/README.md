@@ -142,3 +142,21 @@ an inhabited area and ordinary roads. [Trade frontages](urban/README.md#timber-s
 occupy dry, level approaches; they do not start a historical town from an
 isolated appearance setting. [Stock eligibility](resolver/README.md#period-restrictions)
 is independent of architectural style. [Examples and limits](../../docs/MEDIEVAL_SETTLEMENTS_HANDOFF.md).
+
+
+### Compact lower walk-up guards
+
+`core/street-guards.ts` runs only after the signed foreground and its prior
+Brezhnevka recess lease are accepted. It considers at most four native private
+primary walk-ups that actually have lower open posts. One candidate can append
+one steel draw at most (672 triangles, 40 KiB of new backing), without replacing
+or repacking any previously admitted mesh, texture or soil alias. The existing
+worker checks the actual outgoing packet including sky and channel flags against
+the same absolute limit and 48 KiB allowance, both from the already accepted
+presentation and the original canonical page. A failed gate returns the already
+accepted presentation exactly; the rail cannot evict an accepted recess.
+Cropped/offscreen owners, Far, authored pins and nonregional material stay stock.
+`khrushchyovkaStreetGuards: false` on the in-process page session provides an
+offline A/B control and is not part of authored-map data.
+The [rail construction](../russia/khrushchyovka/README.md) includes actual steel,
+unchanged entries and geometry/transport regressions.

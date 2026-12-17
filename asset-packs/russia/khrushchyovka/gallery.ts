@@ -180,7 +180,13 @@ const presets = [
 
 /** Build only the requested representation; material quality belongs to the
  * common Models renderer, not another builder-specific 2K selector. */
-async function build(values: GalleryValues, damage = false, streetRelief = false, pedestrianPrivacy = false) {
+async function build(
+  values: GalleryValues,
+  damage = false,
+  streetRelief = false,
+  pedestrianPrivacy = false,
+  lowerGuards = false,
+) {
   const { seed, lod, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -198,6 +204,7 @@ async function build(values: GalleryValues, damage = false, streetRelief = false
     import("../architecture"),
   ]);
   const { d } = survey(p, seed, level, true, undefined, streetRelief, pedestrianPrivacy);
+  if (lowerGuards) (await import("./low-guards")).addLowOpenGuards(d, p);
   const model = project(
     d,
     substances(p),
@@ -251,6 +258,38 @@ export function buildWalkUpStreet(pins: GalleryValues, seed: number) {
  * @param pedestrianPrivacy - The planner admitted a primary private residential frontage. */
 export function buildWalkUpWorld(pins: GalleryValues, seed: number, local: boolean, pedestrianPrivacy: boolean) {
   return build({ ...pins, seed, lod: "far" }, false, local, pedestrianPrivacy);
+}
+
+/** Compact source candidate for the native consumer, not an installed
+ * World or Models default. Reuse the already admitted private street/near
+ * input; the caller must still check a finished effective packet against its
+ * real shared-backing budget before using these optional decorative guards. */
+export function buildWalkUpLowGuards(pins: GalleryValues, seed: number) {
+  return build({ ...pins, seed, lod: "far" }, false, true, true, true);
+}
+
+/** Build only the optional rail batch for the World packet. Survey the same
+ * deterministic native stock for supports, but never project its original
+ * geometry again: stock views are already admitted and may alias the page.
+ * The scratch draft intentionally carries no door controls or room owners. */
+export async function buildWalkUpGuardOverlay(pins: GalleryValues, seed: number) {
+  const p = decodeBlock(pins);
+  const [{ survey }, { Draft }, { addLowOpenGuards }, { project }, { substances, palette }] =
+    await Promise.all([
+      import("./survey"),
+      import("@scenurgy/buildings-pack/houses/draft"),
+      import("./low-guards"),
+      import("../architecture"),
+      import("./finishes"),
+    ]);
+  const { d } = survey(p, seed, 2, true, undefined, true, true);
+  const first = d.shapes.length;
+  addLowOpenGuards(d, p);
+  if (d.shapes.length === first) return [];
+  const overlay = new Draft(2, seed);
+  overlay.shapes.push(...d.shapes.slice(first));
+  return project(overlay, substances(p), palette(p), p.storeyHeight, false, "residential", {}).meshes
+    .map((draw) => ({ ...draw, part: "street-guard" }));
 }
 
 const card: GalleryBuilder = {
