@@ -13,6 +13,9 @@ export type Profile = readonly [
   v11: number,
 ];
 /** Matter rather than source image names; each paint is authored in this provider. */
+// Gallery renders both sides. Derive per-face alpha from the nominal
+// paired transmission instead of applying the same full opacity twice.
+export const observationPaneOpacity = 0.22;
 const stock = {
   apron: {
     color: [0.26, 0.3, 0.34],
@@ -73,6 +76,8 @@ const stock = {
   // Self-lit ceramic diffuser only. Gallery stage light budgeting is unchanged.
   "hangar-strip": { color: [0.82, 0.86, 0.9], roughness: 0.95, metallic: 0, emission: 0.56 },
   "panel-glass": { color: [0.025, 0.065, 0.075], roughness: 0.32, metallic: 0.15 },
+  "observation-glass": { color: [0.35, 0.52, 0.64], roughness: 0.15, metallic: 0,
+    opacity: 1 - Math.sqrt(1 - observationPaneOpacity) },
   "panel-pixel": { color: [0.24, 0.76, 0.60], roughness: 0.48, metallic: 0, emission: 0.77 },
   "gate-leaf": {
     color: [0.36, 0.42, 0.48],

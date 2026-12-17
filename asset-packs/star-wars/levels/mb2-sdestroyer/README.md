@@ -28,7 +28,10 @@ Main-deck and threshold tests compare both masks at every 20 cm sample:
 122,675 occupied cells match the selected original structural finishes,
 with zero differences. Two deliberately modelled gate sills bridge the
 original gaps beneath the wide shutter leaves and are tracked separately
-from that ground-mask comparison. A read-only eye-level source atlas
+from that ground-mask comparison. On 0175 the stock contact also reaches
+the existing aft deck seat, closing a 0.05 m gap without changing either
+opening or the surrounding source deck. A static lower-deck raster test
+checks all 26 signed mouth approaches on the emitted stock. A read-only eye-level source atlas
 identified 18 sections of at least 4 square metres. All 13 gate pairs have
 ground on both sides. The samples at 0167 belong to the same connected
 section in this bounded atlas; do not force a false division. This is
@@ -206,9 +209,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
 | Props and controls | A small subset of source cargo, fixtures and instrument contexts, and two preview-controlled gates | Remaining named props, independent procedural finishes, other door control state and dynamic World collision; no public/default registry entry |
 | Reuse, detail and review | Four tests in the independent T-landed [fixture](../../../../tests/integration/assets/mb2-sdestroyer-alternate.test.ts), signed source checks, and scoped Native Near/HD evidence | A multi-view pass of the final assembled original and user visual acceptance; the fixture is not a finished level or avatar traversal proof |
 
-The two high window panes and their narrow approach sills are distinct
-source candidates, not an observed climb route. The material labeled
-skies/normallight is not adequate evidence for any additional deck.
+The two high glazed observation bays are installed from the same
+[dimensional shell module](observation-bay.ts). The central room's
+4.80 by 1.60 m deck and aft room's 4.80 by 1.20 m deck have separate roof
+profiles, visible internal ceilings, signed cheeks and independently
+transmissive panes. Original glass planes have contact but no pedestrian
+ports. These enclosed shelves do not imply a climb route. The material
+labeled skies/normallight is not evidence for any additional deck.
 
 
 ## Evidence and limitations

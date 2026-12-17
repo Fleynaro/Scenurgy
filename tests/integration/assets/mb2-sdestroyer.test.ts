@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lowerRouteAtlas } from "./mb2-sdestroyer-route-audit";
 import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/ladders";
 import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPractical } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
 import { ownsUprightWall, uprightFacadeOwners } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/supports";
@@ -56,6 +57,82 @@ function hasDeck(l: Layout, x: number, z: number, y: number) {
 }
 
 describe("private SDestroyer modular structural survey", () => {
+  it("maps fixed lower-deck clearance from the native construction", () => {
+    const route = lowerRouteAtlas();
+    expect(route.mouths).toHaveLength(26);
+    expect(route.supportedCells).toBeGreaterThan(20_000);
+    expect(route.mouths.every(m=>m.comp!==null)).toBe(true);
+    expect(new Set(route.mouths.map(m=>m.comp)).size).toBe(1);
+    const l=surveyedLayout();
+    const stock=l.floors.find(f=>f.id==="structure.gate.d0175.threshold")!;
+    expect(stock.p[2]).toBeCloseTo((-4136-surveyOrigin[2])*metresPerUnit,9);
+    expect(stock.p[3]).toBeCloseTo((-4100-surveyOrigin[2])*metresPerUnit,9);
+  });
+
+  it("installs both source observation bays without changing the lower map", async () => {
+    const plan=surveyedLayout();
+    const [central,aft]=plan.observationBays!;
+    expect(plan.observationBays).toHaveLength(2);
+    expect(central!.replaces).toHaveLength(4);
+    expect(aft!.replaces).toBeUndefined();
+    const bare={...plan,observationBays:[]};
+    const original=[ [3072,3456,832,-576,-448], [2528,2912,944,2912,3008] ];
+    const apertures=[ [3072,3456,856,992,-448], [2592,2848,944,1104,2912] ];
+    const toSource=(v: number,axis: number)=>Math.round(v/metresPerUnit+surveyOrigin[axis]!);
+    const getGroup=(b: ReturnType<typeof buildStructure>,id: string) => b.meshes.flatMap(m=>
+      (m.surfaces??[]).filter(s=>s.part===id).flatMap(s=>
+        Array.from(m.indices.subarray(s.firstIndex,s.firstIndex+s.indexCount),index=>[
+          toSource(m.positions[index*3]!,0),toSource(m.positions[index*3+1]!,1),toSource(m.positions[index*3+2]!,2),
+        ])));
+    const bounds=(sites: number[][], axis: number) => [
+      Math.min(...sites.map(v=>v[axis]!)), Math.max(...sites.map(v=>v[axis]!)),
+    ];
+    const lower=(data: ReturnType<typeof buildStructure>) => {
+      const out: number[]=[];
+      for(let i=0;i<data.contact.length;i+=9) {
+        const a=data.contact[i+1]!,b=data.contact[i+4]!,c=data.contact[i+7]!;
+        if(Math.min(a,b,c)<8) for(let j=0;j<9;j++) out.push(data.contact[i+j]!);
+      }
+      return Buffer.from(Float32Array.from(out).buffer);
+    };
+    for(const tier of [0,1,2] as const) {
+      const before=buildStructure(bare,tier), after=buildStructure(plan,tier);
+      expect(after.ports).toEqual(before.ports);
+      expect(after.ports).toHaveLength(26);
+      expect(after.mechanisms).toEqual(before.mechanisms);
+      expect(lower(after).equals(lower(before))).toBe(true);
+      if(tier===2) expect(after.tri).toBeLessThan(15000);
+      for(const [i,bay] of plan.observationBays!.entries()) {
+        const floor=getGroup(after,bay.id+".floor"), pane=getGroup(after,bay.id+".pane");
+        const [x0,x1,y,z0,z1]=original[i]!;
+        const [px0,px1,py0,py1,pz]=apertures[i]!;
+        expect(floor).toHaveLength(6);
+        expect([bounds(floor,0), bounds(floor,1),bounds(floor,2)]).toEqual([[x0,x1],[y,y],[z0,z1]]);
+        expect(pane).toHaveLength(12);
+        expect([bounds(pane,0),bounds(pane,1),bounds(pane,2)]).toEqual([[px0,px1],[py0,py1],[pz,pz]]);
+        const lo=px0!, hi=px1!, base=py0!, top=py1!;
+        let physicalPane=0;
+        for(let k=0;k<after.contact.length;k+=9) {
+          const points=[0,3,6].map(j=>[0,1,2].map(d=>toSource(after.contact[k+j+d]!,d)));
+          if (points.every(([x,y,z])=>z===pz && x!>=lo && x!<=hi && y!>=base && y!<=top)
+             && bounds(points,0)[0]===lo && bounds(points,0)[1]===hi
+             && bounds(points,1)[0]===base && bounds(points,1)[1]===top) physicalPane++;
+        }
+        expect(physicalPane).toBe(2);
+      }
+      for(const id of central!.replaces!) {
+        expect(getGroup(before,id).length).toBeGreaterThan(0);
+        expect(getGroup(after,id)).toEqual([]);
+      }
+      if(tier===2) {
+        const signed=await structuralContract(plan,after.meshes,after.contact,after.ports,tier);
+        const panes=signed.construction.slots.filter(s=>s.appearance==="star-wars:mb2-structure-observation-glass");
+        expect(panes).toHaveLength(2);
+        expect(panes.every(s=>s.optical.kind==="transmissive" && s.optical.transmittance===0.78)).toBe(true);
+      }
+    }
+  });
+
   it("canonicalizes only a survey-rounding inversion, rejecting crossed module edges", () => {
     const station = [13.2, 13.804547125, 0, 2.5, 1.1727273125, 1.1727272875] as const;
     const p = recoverSurveyProfile(station);
@@ -1646,7 +1723,8 @@ describe("private SDestroyer modular structural survey", () => {
 
 
   it("keeps the three surveyed soffit finish families procedural and geometry-invariant", () => {
-    const l=surveyedLayout(), q=l.highSoffits![0]!;
+    // The historical three finish batches deliberately exclude later rooms.
+    const l={...surveyedLayout(),observationBays:[]}, q=l.highSoffits![0]!;
     const prior={...l,highSoffits:[{...q,underside:"bulkhead",returnFinish:"frame",mountFinish:"frame"} as const]};
     const byPart=(built:ReturnType<typeof buildStructure>)=>{
       const slots=new Map<string,{positions:number[]; normals:number[]}>();
@@ -2145,7 +2223,7 @@ describe("private SDestroyer modular structural survey", () => {
 
   it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
     // Historical W52 triangle baseline excludes geometries added by later receipts.
-    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[],splayedWalls:[]}, q=l.hangarShoulders![0]!;
+    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[],splayedWalls:[],observationBays:[]}, q=l.hangarShoulders![0]!;
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
@@ -2297,7 +2375,7 @@ describe("private SDestroyer modular structural survey", () => {
 
   it("fits only the eight measured two-sided light troughs to their actual ribs at every LOD", async () => {
     // Keep the historical contact suffix isolated from later stock.
-    const l={...surveyedLayout(),hangarAftFixtures:[],wallSconces:[],splayedWalls:[]};
+    const l={...surveyedLayout(),hangarAftFixtures:[],wallSconces:[],splayedWalls:[],observationBays:[]};
     const bare={...l,hangarStrips:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
@@ -2436,7 +2514,7 @@ describe("private SDestroyer modular structural survey", () => {
 
   it("installs only the signed aft one-sided lights with their original four open bearings", async () => {
     // Keep the historical contact suffix isolated from later stock.
-    const l={...surveyedLayout(),wallSconces:[],splayedWalls:[]}, bare={...l,hangarAftFixtures:[]};
+    const l={...surveyedLayout(),wallSconces:[],splayedWalls:[],observationBays:[]}, bare={...l,hangarAftFixtures:[]};
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit, sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
     type V=readonly[number,number,number];

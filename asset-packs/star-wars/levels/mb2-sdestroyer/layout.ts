@@ -4,6 +4,7 @@ import type { MechanismManifest } from "@scenurgy/asset-sdk/mechanisms";
 import { consoleModule, measuredEastConsoles, type Console } from "./east-console";
 import { plinthModule, measuredEastPlinth, type Plinth } from "./east-plinth";
 import { surveyPartKey } from "./semantic";
+import { measuredObservationBays, observationBayModule, type ObservationBay } from "./observation-bay";
 import { hangarShoulderJoins, hangarShoulderModule, measuredHangarShoulder, type HangarShoulder } from "./hangar-shoulder";
 import { hangarStripModule, measuredHangarStrips, type HangarStrip } from "./hangar-strip";
 import { aftHangarFixtureJoins, aftHangarFixtureModule, measuredAftHangarFixtures, type AftHangarFixture } from "./hangar-aft-fixture";
@@ -103,6 +104,7 @@ export type Layout = Readonly<{
   hangarAftFixtures?: readonly AftHangarFixture[];
   wallSconces?: readonly WallSconce[];
   splayedWalls?: readonly SplayedWall[];
+  observationBays?: readonly ObservationBay[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -242,10 +244,15 @@ export function surveyedLayout(): Layout {
     const [x, y, z] = g.at,
       u = g.axis === 2 ? g.width / 2 : g.depth / 2,
       v = g.axis === 2 ? g.depth / 2 : g.width / 2;
+    // The aft gate 0175 transition was left with a 4-unit seam between
+    // the source's leaf box (-4132) and the existing deck seat (-4136).
+    // Extend only the solid sill to that seat, without shifting either
+    // leaf, aperture, placement socket, or the surveyed room footprint.
+    const aftSeat = g.id === "structure.gate.d0175" ? unit(4) : 0;
     floors.push({
       id: g.id + ".threshold",
       y,
-      p: rect(x - u, x + u, z - v, z + v),
+      p: rect(x - u, x + u, z - v - aftSeat, z + v),
       paint: "sill",
       depth: stockDepth,
     });
@@ -365,6 +372,23 @@ export function surveyedLayout(): Layout {
       depth: stockDepth,
     },
   ];
+  // These four planar prisms approximated the two cheeks with split
+  // heights at the window. Their combined stock left four small wedges
+  // open. Bind the new full cheeks only to these exact signed stock IDs.
+  const centralCheekRows = [
+    [0,1,3072,0,-576,-448,832,960,832,832],
+    [0,1,3072,0,-576,-448,960,1088,856,992],
+    [0,-1,3456,0,-576,-448,832,1024,856,992],
+    [0,-1,3456,0,-576,-448,1024,1088,1024,1024],
+  ];
+  const replaces = centralCheekRows.map((row) => {
+    const prefix = "structure.wall.s" + surveyPartKey(row) + ".r";
+    const original = stock.filter((p) => p.id.startsWith(prefix));
+    if (original.length !== 1) throw Error("Ambiguous observation cheek ownership " + prefix);
+    return original[0]!.id;
+  });
+  const observationBays = measuredObservationBays(metresPerUnit, surveyOrigin).map((b, i) =>
+    i === 0 ? { ...b, replaces } : b);
   const parts = [...floors, ...stock, ...gates, ...ramps, ...cowls].map((x) => x.id);
   if (new Set(parts).size !== parts.length) throw new Error("Ambiguous source placement address");
   return {
@@ -395,6 +419,7 @@ export function surveyedLayout(): Layout {
     hangarAftFixtures: measuredAftHangarFixtures(metresPerUnit, surveyOrigin),
     wallSconces: measuredWallSconces(metresPerUnit, surveyOrigin),
     splayedWalls: [measuredSplayedWall(metresPerUnit, surveyOrigin)],
+    observationBays,
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -469,7 +494,13 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
     else deckModule(w, floor.id, floor.p, floor.y, floor.paint, floor.depth);
   for(const {g} of grids)serviceGrateRim(w,g);
   const aft=layout.hangarAftFixtures??[];
+  const observations=layout.observationBays??[];
+  const replacements=observations.flatMap((bay)=>bay.replaces??[]);
+  const claimed=new Set(replacements);
+  if (claimed.size !== replacements.length || replacements.some((id)=>!layout.walls.some((wall)=>wall.id===id)))
+    throw RangeError("Invalid observation cheek ownership");
   for (const wall of layout.walls){
+    if (claimed.has(wall.id)) continue;
     // Bind only installed fixtures. Removing an assembly restores its
     // prior closed rib stock without changing the surveyed wall table.
     const seat=aft.reduce<PanelJoins|undefined>((got,f)=>
@@ -516,6 +547,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   for (const p of layout.hangarStrips ?? []) hangarStripModule(w, p);
   for (const p of aft) aftHangarFixtureModule(w, p);
   for (const p of layout.wallSconces??[]) wallSconceModule(w,p,lod);
+  for (const bay of observations) observationBayModule(w,bay);
   for (const p of layout.splayedWalls ?? []) splayedWallModule(w, p);
   const serviceLights = layout.systems ? cofferLights(layout.systems.coffer) : [];
   const lights = lightEye

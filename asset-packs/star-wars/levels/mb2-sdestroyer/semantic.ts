@@ -7,7 +7,7 @@ import {
   type SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import { parseLocalId, parseSymbol, type SymbolDefinition, type Vec3 } from "@scenurgy/contracts";
-import type { Detail, Paint } from "./modules";
+import { observationPaneOpacity, type Detail, type Paint } from "./modules";
 import type { Layout } from "./layout";
 
 const key = (s: string) => parseSymbol("star-wars:mb2-level." + s, "");
@@ -27,6 +27,7 @@ const kinds = {
   "ledge-cap": "alloy",
   "gate-leaf": "coated-steel",
   "panel-glass": "display-cover",
+  "observation-glass": "safety-glass",
   "panel-pixel": "diffuser",
   "hangar-strip": "diffuser",
   "cargo-olive": "coated-steel",
@@ -60,6 +61,9 @@ const roles = [
   "west-sill-cheek",
   "west-sill-shelf",
   "west-sill-toe-wall",
+  "observation-floor",
+  "observation-shell",
+  "observation-pane",
   "upper-perimeter-stock",
   "upper-perimeter-underside",
   "recess-base",
@@ -182,6 +186,8 @@ function roleOf(id: string): Role {
       return p.includes("floor") ? "recess-base" : p.includes("rim") ? "recess-rim"
         : p.includes("collar") ? "recess-collar" : p.includes("upper-liner") ? "recess-upper-liner"
         : p.includes("back") ? "recess-backing" : "recess-lining";
+    case "observation":
+      return p.includes("pane") ? "observation-pane" : p.includes("floor") ? "observation-floor" : "observation-shell";
     case "upper-perimeter":
       return p.includes("under") ? "upper-perimeter-underside" : "upper-perimeter-stock";
     case "west-sill":
@@ -300,7 +306,9 @@ export async function structuralContract(
         part: local(r.part),
         appearance,
         substance: key("substance." + kinds[paint]),
-        optical: { kind: "opaque" },
+        optical: paint === "observation-glass"
+          ? { kind: "transmissive", transmittance: 1 - observationPaneOpacity }
+          : { kind: "opaque" },
       });
       previous = r.firstIndex + r.indexCount;
     }
