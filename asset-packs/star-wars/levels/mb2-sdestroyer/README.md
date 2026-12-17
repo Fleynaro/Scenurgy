@@ -31,7 +31,15 @@ original gaps beneath the wide shutter leaves and are tracked separately
 from that ground-mask comparison. On 0175 the stock contact also reaches
 the existing aft deck seat, closing a 0.05 m gap without changing either
 opening or the surrounding source deck. A static lower-deck raster test
-checks all 26 signed mouth approaches on the emitted stock. A read-only eye-level source atlas
+checks all 26 signed mouth approaches on the emitted stock. At 0165 and
+0167 the original 0.05 m floor rise would hold an upright walking capsule.
+Two short visible fittings per opening connect the actual Y8/Y12 seats,
+leaving the original wall, aperture and port positions unchanged. A
+separate headless native Havok test now walks an upright 1.80 m capsule
+through all 13 exposed fixed-stock openings from both sides with the
+production grounded controller. It does not activate or time a dynamic
+gate, claim an upper route, or substitute for a full live playthrough.
+A read-only eye-level source atlas
 identified 18 sections of at least 4 square metres. All 13 gate pairs have
 ground on both sides. The samples at 0167 belong to the same connected
 section in this bounded atlas; do not force a false division. This is

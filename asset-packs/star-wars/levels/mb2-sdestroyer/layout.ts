@@ -31,6 +31,7 @@ import {
   Structure,
   wallModule,
   rampModule,
+  thresholdBevelModule,
   type RampSpec,
   type Detail,
   type Paint,
@@ -105,6 +106,7 @@ export type Layout = Readonly<{
   wallSconces?: readonly WallSconce[];
   splayedWalls?: readonly SplayedWall[];
   observationBays?: readonly ObservationBay[];
+  thresholdBevels?: readonly Ramp[];
 }>;
 
 const paintFor: readonly [Paint, Paint, Paint, Paint] = ["apron", "plate", "grate", "sill"];
@@ -257,6 +259,18 @@ export function surveyedLayout(): Layout {
       depth: stockDepth,
     });
   }
+  // Both southern doors cross the same authored Y8→Y12→Y8
+  // floor strip at X3760…3792. Keep the existing source lip and
+  // floor, and fit a short visible bevel on each lower approach.
+  // This is a traversable stock joint, not a change to the frame or step policy.
+  const thresholdBevels: Ramp[]=gates
+    .filter((g)=>g.axis===0&&(g.id==="structure.gate.d0165"||g.id==="structure.gate.d0167"))
+    .flatMap((g)=>[
+      {id:g.id+".threshold.west",at:[unit(3740,ox),unit(8,oy),g.at[2]],
+        heading:Math.PI/2,width:g.width,run:unit(20),rise:unit(4),depth:stockDepth},
+      {id:g.id+".threshold.east",at:[unit(3792,ox),unit(12,oy),g.at[2]],
+        heading:Math.PI/2,width:g.width,run:unit(20),rise:unit(-4),depth:stockDepth},
+    ]);
   const posts = measuredSupports(metresPerUnit, surveyOrigin);
   const highBay = measuredUpperPerimeter(metresPerUnit, surveyOrigin);
   const recess = measuredRecess(metresPerUnit, surveyOrigin);
@@ -420,6 +434,7 @@ export function surveyedLayout(): Layout {
     wallSconces: measuredWallSconces(metresPerUnit, surveyOrigin),
     splayedWalls: [measuredSplayedWall(metresPerUnit, surveyOrigin)],
     observationBays,
+    thresholdBevels,
     rigged: new Set(["structure.gate.d0270", "structure.gate.d0276"]),
   };
 }
@@ -510,6 +525,7 @@ export function buildStructure(layout: Layout, lod: Detail, lightEye?: Vec3) {
   }
   for (const cowl of layout.cowls) cowlModule(w, cowl.id, cowl);
   for (const ramp of layout.ramps) rampModule(w, ramp.id, ramp, lod);
+  for (const bevel of layout.thresholdBevels ?? []) thresholdBevelModule(w,bevel.id,bevel);
   for (const g of layout.gates)
     gateModule(
       w,

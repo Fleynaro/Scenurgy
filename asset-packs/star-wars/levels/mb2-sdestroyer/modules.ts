@@ -475,6 +475,20 @@ export function cowlModule(w: Structure, id: string, r: RampSpec) {
   slopeStock(w, id, r, "bulkhead");
 }
 
+/** A thin threshold bevel is drawn and collides on the same upward
+ * face. Its endpoints sit on existing floor stock; do not emit a box with
+ * hidden full-height end faces that would become a second step. */
+export function thresholdBevelModule(w:Structure,id:string,r:RampSpec) {
+  const {at,heading,width,run,rise}=r;
+  if (![...at,heading,width,run,rise].every(Number.isFinite) || !(width>0&&run>0) || Math.abs(rise)>run*.35)
+    throw new RangeError("Invalid threshold bevel");
+  const c=Math.cos(heading),s=Math.sin(heading),h=width/2;
+  const point=(u:number,v:number):Vec3=>[at[0]+u*c+v*s,at[1]+rise*v/run,at[2]-u*s+v*c];
+  const a=point(-h,0),b=point(-h,run),d=point(h,0),e=point(h,run);
+  w.stockFace(id,"sill",a,b,e);
+  w.stockFace(id,"sill",a,e,d);
+}
+
 /** On the swept ramp, y(v) = first floor + rise * (v / run); brackets
  * follow this exact plane and never alter the collision/render level datum. */
 export function rampModule(w: Structure, id: string, r: RampSpec, lod: Detail) {

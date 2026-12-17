@@ -2223,7 +2223,7 @@ describe("private SDestroyer modular structural survey", () => {
 
   it("joins the full asymmetric west hangar shoulder with sole face ownership on all LODs", () => {
     // Historical W52 triangle baseline excludes geometries added by later receipts.
-    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[],splayedWalls:[],observationBays:[]}, q=l.hangarShoulders![0]!;
+    const l={...surveyedLayout(),hangarStrips:[],hangarAftFixtures:[],wallSconces:[],splayedWalls:[],observationBays:[],thresholdBevels:[]}, q=l.hangarShoulders![0]!;
     const sx=(x:number)=>(x-surveyOrigin[0])*metresPerUnit;
     const sy=(y:number)=>(y-surveyOrigin[1])*metresPerUnit;
     const sz=(z:number)=>(z-surveyOrigin[2])*metresPerUnit;
