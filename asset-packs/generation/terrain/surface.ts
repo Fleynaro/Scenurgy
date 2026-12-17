@@ -215,9 +215,11 @@ export function soilUV(target: number[], min: XZ, s: XYZ) {
 class Water {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
-  private readonly indices: number[] = [];
+  private readonly marine: number[] = [];
+  private readonly basin: number[] = [];
   private readonly weld = new Map<string, number>();
   private readonly colors: number[] = [];
+  private readonly painted = new Set<number>();
   constructor(
     private readonly origin: XZ,
     private readonly field: LandSurface,
@@ -225,28 +227,37 @@ class Water {
     private readonly opening?: Bounds,
   ) {}
 
-  /** @param p - Wet endpoint. @param q - Bank endpoint, if clipped.
+  /** @param coastal - This clipped face uses coastal optics.
+   * @param p - Wet endpoint. @param q - Bank endpoint, if clipped.
    * @param t - Edge fraction measured from p. @returns One welded index. */
-  private vertex(p: Knot, q = p, t = 0): number {
+  private vertex(coastal: boolean, p: Knot, q = p, t = 0): number {
     const x = p.x + t * (q.x - p.x),
       z = p.z + t * (q.z - p.z);
     const u = Math.fround(x - this.origin.x),
       v = Math.fround(z - this.origin.z);
     const key = String(u) + ":" + String(v);
-    const old = this.weld.get(key);
-    if (old !== undefined) return old;
-    const id = this.positions.length / 3;
-    this.weld.set(key, id);
-    this.positions.push(u, STAGE, v);
-    this.normals.push(0, 1, 0);
-    if (this.field.landscape.marine)
-      waterColumn(this.colors, this.field, p, q, t, this.normalY, this.opening);
+    let id = this.weld.get(key);
+    if (id === undefined) {
+      id = this.positions.length / 3;
+      this.weld.set(key, id);
+      this.positions.push(u, STAGE, v);
+      this.normals.push(0, 1, 0);
+    }
+    if (coastal && !this.painted.has(id)) {
+      this.painted.add(id);
+      waterColumn(this.colors, this.field, p, q, t, this.normalY, this.opening, 4 * id);
+    }
     return id;
   }
 
   /** Intersect the upward CCW face with the open, below-water half space. */
   face(a: Knot, b: Knot, c: Knot): void {
     if (a.y >= STAGE && b.y >= STAGE && c.y >= STAGE) return;
+    // Physical seawater and genuine coastal basins select the old coastal
+    // stock. Another group sharing the packet's wet sheet cannot take it.
+    const ocean = (p: Knot) => p.y < STAGE && (p.sea <= 0 || p.coastalFresh);
+    const coastal = !!(ocean(a) || ocean(b) || ocean(c));
+    const indices = coastal ? this.marine : this.basin;
     const ring: number[] = [];
     let last = c;
     for (const p of [a, b, c]) {
@@ -254,42 +265,42 @@ class Water {
         const wet = p.y < STAGE ? p : last,
           dry = wet === p ? last : p;
         const t = (STAGE - wet.y) / (dry.y - wet.y);
-        ring.push(this.vertex(wet, dry, t));
+        ring.push(this.vertex(coastal, wet, dry, t));
       }
-      if (p.y < STAGE) ring.push(this.vertex(p));
+      if (p.y < STAGE) ring.push(this.vertex(coastal, p));
       last = p;
     }
     const first = Number(ring[0]);
     for (let i = 2; i < ring.length; i++) {
       const u = Number(ring[i - 1]),
         v = Number(ring[i]);
-      if (u !== first && v !== first && u !== v) this.indices.push(first, u, v);
+      if (u !== first && v !== first && u !== v) indices.push(first, u, v);
     }
   }
 
-  /** @returns Nothing for dry pages, never an empty GPU draw. */
-  finish(): GalleryMesh | undefined {
-    if (!this.indices.length) return;
-    return {
-      part: "water",
-      ...(this.colors.length
-        ? {
-            material: "marine-water",
-            color: [1, 1, 1] as const,
-            colors: new Float32Array(this.colors),
-            roughness: 0.22,
-          }
-        : {
-            material: "basin-water",
-            color: [0.085, 0.393, 0.48] as const,
-            roughness: 0.19,
-            clearFinish: 0.72,
-          }),
-      opacity: this.colors.length ? WATER_MAX : 0.86,
-      positions: new Float32Array(this.positions),
-      normals: new Float32Array(this.normals),
-      indices: new Uint16Array(this.indices),
-    };
+  /** @returns Optical groups over the original sheet, if any. A mixed
+   * owner transfers one shared position and normal allocation.
+   * The original triangles appear exactly once, with the same winding. */
+  finish(): GalleryMesh[] {
+    if (!this.marine.length && !this.basin.length) return [];
+    const positions = new Float32Array(this.positions), normals = new Float32Array(this.normals);
+    const complete: GalleryMesh[] = [];
+    if (this.marine.length) {
+      // Unreferenced inland slots still have to be finite for wire admission.
+      const colors = new Float32Array((positions.length / 3) * 4);
+      for (let i = 0; i < this.colors.length; i++) colors[i] = this.colors[i] ?? 0;
+      complete.push({
+        part: "water", material: "marine-water", color: [1, 1, 1],
+        colors, roughness: 0.22, opacity: WATER_MAX, positions, normals,
+        indices: new Uint16Array(this.marine),
+      });
+    }
+    if (this.basin.length) complete.push({
+      part: "water", material: "basin-water", color: [0.085, 0.393, 0.48],
+      roughness: 0.19, clearFinish: 0.72, opacity: 0.86, positions, normals,
+      indices: new Uint16Array(this.basin),
+    });
+    return complete;
   }
 }
 
@@ -484,13 +495,13 @@ export function surfaceMeshes(
         water.face(c, b, d);
       }
     }
-  const occurrence = (classId: string, mesh: ProjectedMesh): Instance => ({
+  const occurrence = (classId: string, ...meshes: ProjectedMesh[]): Instance => ({
     id: JSON.stringify(["surface", classId, min.x, min.z]),
     classId,
     providerId: "generation:relief",
     at: { ...min, y: 0 },
     yaw: 0,
-    meshes: [mesh],
+    meshes,
   });
   const result: Instance[] = [];
   if (indices.length)
@@ -510,6 +521,6 @@ export function surfaceMeshes(
       }),
     );
   const lake = water.finish();
-  if (lake) result.push(occurrence("water", lake));
+  if (lake.length) result.push(occurrence("water", ...lake));
   return result;
 }

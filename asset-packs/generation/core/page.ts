@@ -27,6 +27,7 @@ import {
 } from "../terrain";
 import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
 import { sharePageSoil } from "../terrain/aggregate";
+import { coastalWater } from "../terrain/coastal-water";
 import { offset } from "../urban/metric";
 import { streetGrade } from "../urban/street-lift";
 import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
@@ -147,6 +148,9 @@ export type PageGeneration = Readonly<{
 export function openVectorGeneration(map: unknown, options: PageOptions = {}): PageGeneration {
   const { issues, prepared } = prepareMap(map);
   const survey = prepared ? prepareExcavations(prepared.map, prepared.featuresFor) : undefined;
+  // Unlike the physical terrain halo, complete authored water sources
+  // select one optical stock independent of the requested owner tier.
+  const optics = prepared ? coastalWater(prepared.map) : undefined;
   const defaults = options.includeDefaults ?? options.providers === undefined;
   const enclosed = prepared?.map.features.some((f) => f.kind === "area" && !!f.enclosure);
   let circuits: Circuits | undefined;
@@ -195,7 +199,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     if (!prepared) throw new Error("Cannot survey an invalid drawing");
     const page = owner(p);
     const map = prepared.forPage(page);
-    const surface = surfaceFor(map, survey);
+    const surface = surfaceFor(map, survey, optics);
     return {
       ...protection,
       map,
@@ -212,7 +216,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   function transitAt(bounds: Bounds, reservations = sites) {
     if (!prepared) throw new Error("Cannot survey an invalid drawing");
     const map = prepared.featuresFor(bounds);
-    const surface = surfaceFor(map, survey);
+    const surface = surfaceFor(map, survey, optics);
     return {
       ...protection,
       map,
@@ -313,7 +317,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       let site = cache.get(key);
       if (!site) {
         const map = sampler.forPage(page);
-        const surface = surfaceFor(map, survey);
+        const surface = surfaceFor(map, survey, optics);
         const caves = [...caveReservations(map, surface), ...claims(pageBounds(page))];
         const footprint = {
           ...protection,
@@ -397,7 +401,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             ]);
           circuits = enclose(prepared, (b) => {
             const drawing = prepared.featuresFor(b),
-              land = surfaceFor(drawing, survey);
+              land = surfaceFor(drawing, survey, optics);
             return { surface: land, obstacles: caveReservations(drawing, land) };
           });
         }
@@ -416,7 +420,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           const interior = await buildInterior({ ...request, reservations: [] });
           return signal?.aborted ? stop() : packet(address, bounds, [interior]);
         }
-        const surface = surfaceFor(map, survey);
+        const surface = surfaceFor(map, survey, optics);
         if (job.apron) {
           const fields = surfaceMeshes(
             bounds,

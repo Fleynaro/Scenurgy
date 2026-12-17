@@ -1,4 +1,5 @@
 import { Littoral, type Bank } from "./littoral";
+import type { WaterOptics } from "./coastal-water";
 import { riverfrontFor, terraceHeight } from "./riverfront";
 import { reliefBorder, reliefPatches, shoulderVetoes } from "./relief-context";
 import { featureWidth } from "../core/spatial";
@@ -103,6 +104,9 @@ interface Survey {
   sea: number;
   /** Independent fresh channels, including ones crossing dry islands. */
   fresh: number;
+  /** A wet sample owned by an admitted coastal basin/connected source,
+   * for display only. Never used by water-depth or contact decisions. */
+  coastalFresh?: true;
   /** Only a literal lake/river owns the nearest freshwater margin; never coastal fill. */
   literalMargin?: true;
   /** Optional authored-bank signal; absent on ordinary terrain. */
@@ -140,7 +144,7 @@ export class Landscape {
   /** Reject unrequested regional finishes before any per-station context lookup. */
   private readonly canHaveRussianBank: boolean;
   private readonly embankment: ReturnType<typeof riverfrontFor>;
-  constructor(map: VectorMap) {
+  constructor(map: VectorMap, private readonly optics?: WaterOptics) {
     this.seed = map.seed;
     this.relief = map.context?.urbanRelief ?? 0;
     this.localRelief = reliefPatches(map, urbanDensity);
@@ -191,6 +195,7 @@ export class Landscape {
   /** @returns Signed metres for use in exact water/road queries and grading. */
   survey(p: XZ): Survey {
     const embankment = this.embankment;
+    let coastalFresh = false;
     let river = Infinity,
       lake = Infinity,
       fresh = Infinity,
@@ -221,6 +226,7 @@ export class Landscape {
       )
         continue;
       const d = distance(p, f);
+      if (wetFeature && d <= 0 && !coastalFresh && this.optics?.(f)) coastalFresh = true;
       if (this.canHaveRussianBank && wetFeature && !f.id.startsWith("~auto:")) authoredFresh = min(authoredFresh, d);
       if (
         (f.role === "city" || f.role === "settlement") &&
@@ -304,6 +310,7 @@ export class Landscape {
       ...(fresh > -6 && fresh < 18 && sea > 65 && fresh === authoredFresh &&
         { literalMargin: true as const }),
       fresh,
+      ...(coastalFresh && { coastalFresh: true as const }),
       ...(work && { riverfront: work }),
       sea,
       road,

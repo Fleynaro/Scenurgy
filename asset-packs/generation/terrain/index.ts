@@ -9,6 +9,7 @@ import { furnishBeach } from "./beach";
 import { populate } from "./vegetation";
 import { unresolvedBasins } from "./basins";
 import { surveyBearing } from "./bearing";
+import { coastalWater, type WaterOptics } from "./coastal-water";
 
 export { prepareExcavations, surfaceMeshes };
 /** Shared signed survey and clipper for street/shore contact probes. */
@@ -20,8 +21,9 @@ export { promenade } from "./promenade";
 export function surfaceFor(
   map: VectorMap,
   surveyLocal: ReturnType<typeof prepareExcavations> = surveyCaves,
+  optics: WaterOptics = coastalWater(map),
 ) {
-  const landscape = new Landscape(map),
+  const landscape = new Landscape(map, optics),
     survey = surveyLocal(map, landscape);
   const surface = new LandSurface(landscape, survey.portals);
   return Object.assign(surface, survey, {

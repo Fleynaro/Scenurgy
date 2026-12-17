@@ -272,8 +272,45 @@ lake basin and river mouth retain a freshwater palette without marine foam;
 a river plume gradually yields to saltwater offshore. The existing vertex
 alpha channel keeps seawater and the wet lip at 0.86 and smoothly obscures
 the substrate between depths of 0.85 and 5.5 metres in freshwater. This
-keeps a distant untextured bed from showing through a deep lake. Standalone
-inland maps retain their original basin material and do not need RGBA.
+keeps a distant untextured bed from showing through a deep lake.
+
+### Water optics follow the authored source
+
+The [coastal water survey](coastal-water.ts) selects optical stock from
+the canonical drawing, not the list of features inside a worker's page
+halo. A freshwater source within the local 160 m coastal survey, or
+physically linked by another freshwater source to that group, keeps the
+established coastal-basin finish over its full outline. An authored island
+which completely separates a basin from its shore by more than that range
+can certify it as inland; ambiguous overlapping fills preserve coastal
+appearance. Segment distances and source envelopes provide this
+classification without subdividing a long river or scanning an area
+one lattice cell at a time. Inferred water cannot change the membership
+of a literal source. True marine/intertidal samples keep the existing
+salinity, foam and depth laws as well as their light-responsive renderer.
+
+Disjoint inland sources use the original basin stock even in a map
+containing an unrelated sea. A genuinely mixed owner keeps the same
+clipped triangles, positions and normals; only the index lists divide by
+finish. Both groups share the position/normal transfer buffers. A pure
+basin or coastal owner still has one draw. Inland, no-sea basins still
+need no RGBA. A connected river may keep coastal depth pigment beyond
+the local sea halo, but its salt contribution there is exactly zero.
+The classification never creates or extends water, changes a level or
+collision, or grants new shoreline occupation.
+
+The [signed optical-profile gate](../../../tests/integration/vector/freshwater-profile-seam.test.ts)
+checks a river and lake on either side of the same signed owner border,
+all three native LODs, both horizon sectors, an attached inland tributary
+and a real mixed owner. Before the fix a sea more than 459 m away changed
+the material and raised opacity from 0.860 to 0.998 across 17/18 identical
+seam stations. On exact `b612873`, the native Beachfront, Causeway,
+River Town, and enclosed coastal-mixed controls were byte-identical across
+32 owner/tier demands. Four genuinely mixed demands had the exact original
+face set and one added index buffer/material group (+342 packet bytes each);
+they still share one position/normal transfer allocation. These
+marine/intertidal, physical support and transfer measurements are separate
+from a rendered screenshot.
 
 Beyond the inner 4 m zipper, short optical bands fade rather than stretching
 over a 64 m apron cell. Once fully filtered (36 m outside the populated
