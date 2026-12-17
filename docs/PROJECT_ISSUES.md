@@ -29,6 +29,15 @@ Do not turn a class, target role, or advertised capacity into evidence of
 collision, support, player clearance, or an executable runtime action. See
 [building and interior oracles](VECTOR_WORLD_GENERATION_PLAN.md#fixed-acceptance-matrix-independent-of-implementation-presets).
 
+The Russian street-contact slice addresses the conservative apartment box
+blocking real Stalinka and Brezhnevka entrances. The
+[walking replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
+checks both native building classes at each LOD, ownership handoff, the
+surviving closed-shell proxy, exact ground support, and safe fallback for
+unqualified Far or malformed stair stock. This does not establish access to
+unmodeled interiors or close the project-wide runtime authority issue.
+
+
 ### F02
 
 **Context does not rewrite intrinsic facts · OPEN.** Building or room

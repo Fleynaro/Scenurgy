@@ -1,4 +1,5 @@
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
+import { verifyStreetWalkUps } from "./street-walk-up";
 
 type Axis = 0 | 1 | 2;
 type V = [number, number, number];
@@ -9,15 +10,28 @@ export type WalkUpTread = {
   readonly start: number;
   readonly end: number;
 };
+/** One exterior entrance strip in building-local metres. Only its forward
+ * ground-level extension is removed from the original obstruction. */
+export type WalkUpStrip = {
+  readonly id: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly lowFront: number;
+  readonly cut: number;
+};
 type WalkUpContact = {
   /** True tops, indexed in the original material batches. */
   readonly byMesh: ReadonlyMap<ProjectedMesh, readonly WalkUpTread[]>;
-  /** The physically capped front of the main body below the porch roof. */
-  readonly lowFront: number;
-  readonly highFront: number;
-  readonly cut: number;
-};
-const provider = "russia.khrushchyovka";
+} & (
+  | {
+      readonly mode: "continuous";
+      /** The physically capped front of the main body below the porch roof. */
+      readonly lowFront: number;
+      readonly highFront: number;
+      readonly cut: number;
+    }
+  | { readonly mode: "strips"; readonly strips: readonly WalkUpStrip[] }
+);
 const tread = "russia:StairTread", landing = "russia:StairLanding";
 const seal = 0.0001; // native Float32 packing budget; not a movement tolerance
 const cache = new WeakMap<Instance["meshes"], { key: string; contact: WalkUpContact | null }>();
@@ -28,15 +42,23 @@ const axes: readonly Axis[] = [0, 1, 2];
  * authored metadata). A taller plinth, an unrecognized range, a missing
  * threshold or any noncontiguous flight keeps the old conservative proxy.
  * The cached contact never allocates a second copy of the meshes.
+ * @param item - Complete native installed instance (not an authored pin).
+ * @returns Bounded staging checkpoints and the proved contact, if any.
  */
 export function* walkUpContact(
   item: Instance,
 ): Generator<undefined, WalkUpContact | undefined> {
-  if (item.classId !== "apartment" || item.providerId !== provider) return;
-  const key = [item.params?.sections, item.params?.plinth, item.params?.stairRise, item.params?.depth].join(":");
+  if (item.classId !== "apartment") return;
+  const provider = item.providerId;
+  if (provider !== "russia.khrushchyovka" &&
+      provider !== "russia.stalinka" && provider !== "russia.brezhnevka") return;
+  const p = item.params;
+  const key = [provider, p?.sections, p?.plinth, p?.stairRise, p?.depth, p?.step, p?.steps].join(":");
   const known = cache.get(item.meshes);
   if (known?.key === key) return known.contact ?? undefined;
-  const result = yield* verify(item);
+  const result = provider === "russia.khrushchyovka"
+    ? yield* verify(item)
+    : yield* verifyStreetWalkUps(item, provider === "russia.stalinka");
   cache.set(item.meshes, { key, contact: result ?? null });
   return result;
 }
@@ -130,5 +152,5 @@ function* verify(item: Instance): Generator<undefined, WalkUpContact | undefined
     }
     if (previous.max[1] > 0.21 + seal || previous.max[2] - lowFront < 1.10) return;
   }
-  return { byMesh, lowFront, highFront, cut };
+  return { mode: "continuous", byMesh, lowFront, highFront, cut };
 }

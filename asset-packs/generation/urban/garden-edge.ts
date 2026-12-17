@@ -1,4 +1,4 @@
-import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import type { PageInput, ProjectedMesh, Surface, XZ } from "../contracts";
 import { aggregate, aggregateTint } from "../terrain/aggregate";
 import { fade, LandSurface, noise, PITCH, type Knot } from "../terrain/fields";
@@ -142,5 +142,105 @@ export function panelEdges(
     }
     return { ...m, colors, metallic: 0, roughness: 0.94, color: distant ? aggregateTint("soil") : white,
       ...(stock && { groundProfile: "sod" as const, surfaceMap: { ...stock, uv: new Float32Array(uv) } }) };
+  });
+}
+
+
+/** Read a single encoded lawn channel with the same repeat/filter order as
+ * the native material; work in linear light only after filtering. */
+function lawnTexel(map: GallerySurfaceMap, u: number, v: number, channel: number) {
+  const x = map.width * u - 0.5, z = map.height * v - 0.5;
+  const i = Math.floor(x), j = Math.floor(z);
+  const wrap = (n: number, span: number) => ((n % span) + span) % span;
+  const texel = (a: number, b: number) =>
+    Number(map.rgba[(wrap(a, map.width) + wrap(b, map.height) * map.width) * 4 + channel]) / 255;
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  return mix(mix(texel(i, j), texel(i + 1, j), x - i),
+    mix(texel(i, j + 1), texel(i + 1, j + 1), x - i), z - j);
+}
+
+const linear = (pigment: number) => Math.pow(pigment, 2.2);
+const baked = (pigment: number) =>
+  Math.round(255 * Math.pow(Math.max(0, Math.min(1, pigment)), 1 / 2.2));
+
+/** @param meshes - The native flat station grass course. No routing/stock
+ * reservation is granted here, including when there is no fuel crossing.
+ * @param at - The installed XZ pivot. @param yaw - Parcel yaw in radians.
+ * @param input - Signed page context/LOD. @param surface - Actual native soil.
+ * @param width - Lot strip width in metres. @param depth - Strip depth.
+ * @param side - Rear strip (0), or the outward-facing side (-1/+1).
+ * @returns The same draw with the original tended colour sampled inside,
+ * an irregular one-metre transition on the external edges, and the same
+ * geometry, front lip, plants and driveway. Do not copy the station texture
+ * into a second pass. At most one bounded 64/16/4 KiB texture per course. */
+export function featherServiceVerge(
+  meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput, surface: Surface,
+  width: number, depth: number, side: -1 | 0 | 1,
+): readonly ProjectedMesh[] {
+  if (!(surface instanceof LandSurface) || !(width > 0) || !(depth > 0)) return meshes;
+  const soil = parcelPigment(surface, input), earth = aggregateTint("soil").map(linear);
+  const n = input.lod === 0 ? 128 : input.lod === 1 ? 64 : 32;
+  return meshes.map(m => {
+    if (m.material !== "garden-soil" || m.colors) return m;
+    const rgba = new Uint8Array(n * n * 4), uv = new Float32Array(m.positions.length / 3 * 2);
+    const stock = m.surfaceMap;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const along = (v: number) => Math.max(0, Math.min(1, (v - 2) / (n - 5))) - 0.5;
+      const x = along(i) * width, z = along(j) * depth;
+      const p = offset(at, yaw, x, z);
+      const edge = side === 0 ? Math.min(width / 2 - Math.abs(x), z + depth / 2) : width / 2 - side * x;
+      const span = 0.93 + 0.23 * noise(input.map.seed ^ 14581, p.x + 0.31 * p.z, p.z, 3.2);
+      // The forward margin is a physical service/drive interface. Keep
+      // its original hue too, not just its polygon and contact height.
+      const keepEntry = fade(depth / 2 - z - 0.32, 0.58);
+      const blend = fade(edge - 0.18, span) * (1 - keepEntry);
+      const target = blend > 0 ? soil(p) : undefined;
+      const k = 4 * (j * n + i);
+      for (const c of [0, 1, 2] as const) {
+        const original = linear(m.color[c] * (stock ? lawnTexel(stock, x / 3.2, z / 3.2, c) : 1));
+        rgba[k + c] = baked(target ? original + (target[c] * earth[c]! - original) * blend : original);
+      }
+      rgba[k + 3] = 255;
+    }
+    for (let i = 0; i < m.positions.length; i += 3) {
+      uv[i / 3 * 2] = 0.5 + Number(m.positions[i]) / width * ((n - 5) / n);
+      uv[i / 3 * 2 + 1] = 0.5 + Number(m.positions[i + 2]) / depth * ((n - 5) / n);
+    }
+    return { ...m, color: white, surfaceMap: { width: n, height: n, rgba, uv,
+      repeatV: true as const, ...(stock?.grain !== undefined && { grain: stock.grain }) } };
+  });
+}
+
+/** @param meshes - Admitted promenade surfaces. Only the heel of the turf
+ * receives the soil tint; the through walk and top of the turf are stock.
+ * @param at - Built pivot. @param yaw - Signed heading. @param input - LOD
+ * and climate sampling. @param surface - Real adjoining ground.
+ * @param rise - Native top of the grass course above its heel in metres.
+ * @returns No new draw or texture. The lowered heel gradually adopts the
+ * surrounding colour while the old turf and its texture remain on top. */
+export function featherPromenade(
+  meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput, surface: Surface, rise: number,
+): readonly ProjectedMesh[] {
+  if (!(surface instanceof LandSurface) || !(rise > 0)) return meshes;
+  const soil = parcelPigment(surface, input), earth = aggregateTint("soil").map(linear);
+  return meshes.map(m => {
+    if (m.part !== "avenue-lawn" || m.material !== "garden-soil" || m.colors) return m;
+    const colors = new Float32Array(m.positions.length / 3 * 4);
+    const stock = m.surfaceMap;
+    const base = m.color.map(linear);
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const j = i / 3, blend = fade(Number(m.positions[i + 1]), rise);
+      const p = offset(at, yaw, Number(m.positions[i]), Number(m.positions[i + 2]));
+      const target = blend > 0 ? soil(p) : undefined;
+      for (const c of [0, 1, 2] as const) {
+        const value = base[c]!;
+        const factor = target && stock ? linear(lawnTexel(stock, Number(stock.uv[2 * j]), Number(stock.uv[2 * j + 1]), c)) : 1;
+        colors[4 * j + c] = target
+          ? value + (Math.min(1, target[c] * earth[c]! / Math.max(0.1, factor)) - value) * blend
+          : value;
+      }
+      colors[4 * j + 3] = 1;
+    }
+    return { ...m, color: white, colors };
   });
 }

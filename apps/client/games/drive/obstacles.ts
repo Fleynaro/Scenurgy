@@ -3,7 +3,7 @@ import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
 import { fuelContact } from "./fuel-contact";
-import { walkUpContact } from "./walk-up-contact";
+import { walkUpContact, type WalkUpTread } from "./walk-up-contact";
 import { pitch } from "./surface";
 
 type Placed = Instance & { readonly contact?: Readonly<{ kind: "breakaway"; speed: number }> };
@@ -110,6 +110,31 @@ function* streetFace(item: Placed): Generator<undefined, number> {
   return face;
 }
 
+/** @param item - Apartment occurrence.
+ * @param key - Stable component identifier; undefined retains the body owner.
+ * @param min - Local corner, in metres. @param max - Opposing local corner.
+ * @returns Native-oriented obstruction clipped only within its proven bounds. */
+function stripBlock(
+  item: Placed,
+  key: string | undefined,
+  min: readonly [number, number, number],
+  max: readonly [number, number, number],
+): GroundBlock {
+  const segment = new Envelope();
+  segment.include(...min);
+  segment.include(...max);
+  return segment.at(item, key === undefined ? item.id : JSON.stringify([item.id, "walk-up", key]));
+}
+
+/** @param item - Installed stair owner. @param stair - True measured, grade-rooted prism.
+ * @returns Solid to vehicles/camera, and a riser to the bounded pedestrian walker. */
+function stairBlock(item: Placed, stair: WalkUpTread): GroundBlock {
+  const ext = new Envelope();
+  ext.include(...stair.min);
+  ext.include(...stair.max);
+  return { ...ext.at(item, JSON.stringify([item.id, stair.id])), walkTread: true };
+}
+
 /** @param item - Single installed occurrence. @param cache - Template measurements.
  * @returns A stream of proxy boxes, with undefined yielding a staging budget checkpoint.
  * The tree's root/trunk, not foliage, owns clearance at vehicle height. */
@@ -211,7 +236,28 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
     cache.set(item.meshes, extent);
   }
   const porch = yield* walkUpContact(item);
-  if (porch && extent.south < porch.lowFront && extent.high > porch.cut) {
+  if (porch?.mode === "strips" && porch.strips.every(s =>
+      s.minX > extent.west && s.maxX < extent.east && s.lowFront > extent.south &&
+      s.lowFront < extent.north && s.cut < extent.high)) {
+    // All unmeasured frontage remains occupied. Partition the old OBB in X,
+    // carve only the clear forward volume of each real entrance, and retain
+    // both the solid shell behind it and the original overhead envelope.
+    let x = extent.west;
+    for (const s of porch.strips) {
+      yield stripBlock(item, x === extent.west ? undefined : s.id + ".shoulder",
+        [x, extent.low, extent.south], [s.minX, extent.high, extent.north]);
+      yield stripBlock(item, s.id + ".body",
+        [s.minX, extent.low, extent.south], [s.maxX, s.cut, s.lowFront]);
+      yield stripBlock(item, s.id + ".overhead",
+        [s.minX, s.cut, extent.south], [s.maxX, extent.high, extent.north]);
+      x = s.maxX;
+    }
+    yield stripBlock(item, "right",
+      [x, extent.low, extent.south], [extent.east, extent.high, extent.north]);
+    for (const stairs of porch.byMesh.values()) for (const stair of stairs) yield stairBlock(item, stair);
+    return;
+  }
+  if (porch?.mode === "continuous" && extent.south < porch.lowFront && extent.high > porch.cut) {
     const base = new Envelope(), upper = porch.highFront > porch.lowFront + 0.0001;
     base.include(extent.west, extent.low, extent.south);
     base.include(extent.east, upper ? porch.cut : extent.high, porch.lowFront);
@@ -222,12 +268,7 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       overhang.include(extent.east, extent.high, porch.highFront);
       yield overhang.at(item, JSON.stringify([item.id, "overhang"]));
     }
-    for (const stairs of porch.byMesh.values()) for (const stair of stairs) {
-      const extent = new Envelope();
-      extent.include(...stair.min);
-      extent.include(...stair.max);
-      yield { ...extent.at(item, JSON.stringify([item.id, stair.id])), walkTread: true };
-    }
+    for (const stairs of porch.byMesh.values()) for (const stair of stairs) yield stairBlock(item, stair);
     return;
   }
   const p = item.params;

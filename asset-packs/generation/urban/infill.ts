@@ -2,7 +2,7 @@ import type { ParishLease } from "./parish/court";
 import { design } from "../resolver/regional-stock";
 import { groveShade, loopPlanting } from "./grove-shade";
 import { groveLoop } from "./grove-loop";
-import { featherGarden, panelEdges } from "./garden-edge";
+import { featherGarden, featherPromenade, featherServiceVerge, panelEdges } from "./garden-edge";
 import { gatePath, gateVisible } from "./village-gates";
 import { promenadeStock } from "./promenade-stock";
 import { courtyardAccess, type CourtGate } from "./court-access";
@@ -963,11 +963,12 @@ export async function infill(
         // A gathering place is not a separate soil biome. Carry only its
         // planted courses into the neighbourhood tint and UV frame. The
         // safety surface, fountain island, gates and wall courses stay put.
-        // Limit service planting to a measured level driveway with a real
-        // pedestrian crossing. Unserved sites and quays keep their own verge.
-        const station = nativeSoil && layout === "verge" && id.startsWith(lot.id + ":lawn:") &&
-          slots[0]?.options[0]?.classId === "filling-station" &&
-          slots.some(s => s.gate && s.options[0]?.params?.layout === "fuel-crossing");
+        // A service crossing may grant a fitted planting programme; an
+        // unserved lawn gets only a colour join on its exposed boundary.
+        // None of the surface finishes below can open or obstruct a drive.
+        const fuelLawn = nativeSoil && layout === "verge" && id.startsWith(lot.id + ":lawn:") &&
+          slots[0]?.options[0]?.classId === "filling-station";
+        const station = fuelLawn && slots.some(s => s.gate && s.options[0]?.params?.layout === "fuel-crossing");
         const sharedSoil = nativeSoil && (station || layout === "slab-court" || layout === "play" ||
           layout === "square" || layout === "walk" || layout === "pocket");
         // Supply the same terrain phase BEFORE grading the top and
@@ -1001,6 +1002,11 @@ export async function infill(
                 ? featherGarden(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth))
                 : sharedSoil
                   ? panelEdges(meshes, pivot, yaw, input, surface)
+                  : fuelLawn
+                    ? featherServiceVerge(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth),
+                      id.endsWith(":-1") ? -1 : id.endsWith(":1") ? 1 : 0)
+                    : nativeSoil && layout === "promenade"
+                      ? featherPromenade(meshes, pivot, yaw, input, surface, Number(params.rise))
                   : slot.entrySpur && clearQuarterEntry(context) && providerId === "base.public-paving"
                     ? meshes.map(m => ({ ...m, color: quarterEntryColour(context, request.seed, lot.id) }))
                     : meshes,

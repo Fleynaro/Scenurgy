@@ -442,6 +442,20 @@ changing the map's winter stock.
   separate mixed city, leaf-off with bare ground, an authored local thaw, the
   active river, unchanged structural roofs and pavement, and collision checks.
 
+## Turf edge contact in public planting strips
+
+The outside of an unserved Russian filling court can border natural land even
+without an authored crossing. Its original lawn remains in the middle and at
+the drive; only the outer metre blends into sampled soil, with a slight seeded
+variation in transition width. A bounded pigment map samples the existing
+mowing stock inside the strip (64/16/4 KiB per lawn at Near/Mid/Far). A planted
+promenade preserves its original texture and turf crown; only its
+already-lowered heel adopts the neighbouring pigment. The drive, through
+walk, retained terrain, plant sockets, routes, normals and contact
+triangles are unchanged. This is not a removal of legitimate bearing
+geometry. [Native colour and contact checks](../../../tests/integration/vector/russian-turf-contact-tint.test.ts)
+compare the actual indexed stock, interior, path and exterior at each LOD.
+
 ## Small retaining courses in graded private gardens
 
 [Retained private foundations](../urban/retained-foundation.ts) preserve the

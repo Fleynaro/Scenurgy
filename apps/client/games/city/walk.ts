@@ -134,8 +134,13 @@ function sweep(
       z = (a.x - box.x) * s + (a.z - box.z) * c;
     const vx = dx * c - dz * s,
       vz = dx * s + dz * c;
-    const w = box.halfWidth + radius,
-      l = box.halfLength + radius;
+    // A verified, grounded stair riser is tested against the feet. Its next
+    // riser may be closer than the shoulder radius (0.296 m native treads),
+    // but it cannot touch the wearer at shoulder height. The centre and four
+    // support probes still cap the rise on the actual indexed triangles.
+    const clearance = stepping ? footRadius : radius;
+    const w = box.halfWidth + clearance,
+      l = box.halfLength + clearance;
     // Parallel and outside one slab means no intersection on the other axis can matter.
     if ((!vx && Math.abs(x) >= w) || (!vz && Math.abs(z) >= l)) return;
     const tx = vx ? (-Math.sign(vx) * w - x) / vx : -Infinity;
