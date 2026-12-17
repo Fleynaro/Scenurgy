@@ -7,3 +7,15 @@ A continuous service zone must own the complete parcel, driveway and side and re
 The scheme reuses the industrial site's bearing, dry-ground, utility, neighbouring-drive, owner and existing-road checks. It never replaces an accepted commercial programme, authored pin, mixed site, residential override or protected land. If either the hall (including at least two real framed entrance openings) or apron fails native validation, no access tablet is retained. The successful reconstruction is level-ground only: this implementation does not terrace steep slopes or invent a new access street.
 
 Native regression: `tests/integration/vector/russian-fleet-maintenance.test.ts` measures the built gates and wheel contact from the road to each opening, with separate receiver, zoning and regional controls. Existing bulk-industry and tram-depot tests cover the distinct uses.
+
+## Small independent work yards
+
+A fully painted Russian industrial district does not need wide twin-hall
+frontages everywhere. Where a household cannot be admitted, a narrower
+level frontage may fit one existing warehouse or machine-workshop asset
+and a straight light-van apron. Wider two-hall courts still take precedence.
+The occupied street frame and local cost/seed govern size, roof, wall finish
+and industrial role; the parcel does not inherit a nearby depot's geometry.
+All the road, utility, land-use, pad, owner and native gate checks are shared
+with the wider loading court. A building or apron that fails native fit leaves
+no public kerb cut, and a compatible shop or authored pin is never replaced.

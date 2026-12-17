@@ -221,8 +221,12 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
   if (household && (parcelBlocked || slots.some(slot => blocked(slot.at, slot.width, slot.depth)))) {
     // Reuse only land that was about to become empty; a compatible existing shop,
     // manual asset, or signed transport programme retains its original priority.
-    return !skipWorkyard && survey && input.contextAt(lot.at).landUse === "service"
-      ? industrialCourt(lot, input, survey, "service") ?? [] : [];
+    if (!skipWorkyard && survey) {
+      const use = input.contextAt(lot.at).landUse;
+      if (use === "service") return industrialCourt(lot, input, survey, "service") ?? [];
+      if (use === "industrial") return industrialCourt(lot, input, survey, "compact") ?? [];
+    }
+    return [];
   }
   // A compatible primary shop/civic offer keeps its plot; a failed native
   // fit cannot resurrect a prohibited residential fallback on that plot.

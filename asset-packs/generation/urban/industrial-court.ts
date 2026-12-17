@@ -12,9 +12,11 @@ import { planUtilities } from "./utilities";
 const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
 const workyardApproach = ":workyard:approach", municipalApproach = ":fleet-service:approach";
+const compactApproach = ":compact-workyard:approach";
 
 /** Both private approaches use the same certified public kerb drop. */
-export const workyardApproachId = (id: string) => id.endsWith(workyardApproach) || id.endsWith(municipalApproach);
+export const workyardApproachId = (id: string) =>
+  id.endsWith(workyardApproach) || id.endsWith(municipalApproach) || id.endsWith(compactApproach);
 
 /** @param a - Physical slot or road datum. @param b - Anchor of the whole lease.
  * @returns Whether both anchors belong to one native projection owner. */
@@ -26,11 +28,15 @@ function sameOwner(a: XZ, b: XZ) {
 /** @param lot - Existing uncut town frontage; never an unowned vacancy.
  * @param input - Effective authored categorical zones and prior hard leases.
  * @param survey - Original grade, named road pieces and neighbouring lots.
- * @param use - Municipal fleet frontage is offered only after a housing proposal was excluded.
- * @returns An atomic warehouse/workshop pair or, on a signed service parcel,
- * a fleet hall with a staging apron. Neither invents a district or through-road;
- * the receiver owns just one local driveway tablet. See fleet-service.md. */
-export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey, use: "industrial" | "service" = "industrial") {
+ * @param programme - Full loading court, local fleet base, or compact light industry.
+ * Non-paired programmes reuse a frontage only after a housing proposal was excluded.
+ * @returns An atomic complex with its public access fitted to existing roads.
+ * The receiver owns one local driveway tablet, not a district or a through street. */
+export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey,
+  programme: "industrial" | "service" | "compact" = "industrial",
+) {
+  const compact = programme === "compact";
+  const use = programme === "service" ? "service" : "industrial";
   const covers = input.landUseCovers;
   const { at, width, depth, yaw, id, pavingWidth, roadWidth } = lot;
   const { plan, surface, lots } = survey;
@@ -40,8 +46,8 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
       lot.village || lot.court || lot.exposed || lot.bench || lot.ribbon || lot.bank ||
       lot.quayAccess || lot.parkWalk || lot.promenade || lot.estateGarden || lot.ribbonPocket ||
       lot.green || lot.terraceCourt || lot.recreation || lot.courtLink || lot.returns.length ||
-      !lot.kerbReach || width < 36 || depth < 32 || pavingWidth < width ||
-      roadWidth < 8.8 || roadWidth > 11)
+      !lot.kerbReach || width < (compact ? 23 : 36) || depth < (compact ? 28 : 32) ||
+      pavingWidth < width || roadWidth < 8.8 || roadWidth > 11)
     return;
   const reach = lot.verge + lot.kerbReach, front = depth / 2 + reach;
   if (reach < 3.2 || reach > 6 || depth + reach > 45) return;
@@ -97,12 +103,51 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   const basis = (tag: string) => dice(input.map.seed, id + ":industrial-court:" + tag);
   const hand = basis("warehouse-side") < .5 ? -1 : 1;
   const back = -depth / 2 + .58;
+  const padWidth = width - 1.12;
+  const approach = (head: number, suffix: string): Slot => ({
+    id: id + suffix, at: offset(at, yaw, 0, reach / 2),
+    width: pavingWidth, depth: depth + reach,
+    options: [{ classId: "public-paving", params: {
+      layout: "garage-row-apron", rise, width: pavingWidth, depth: depth + reach, apron: reach,
+      bankFront: head, padWidth, padDepth: head - back + .28, aisle: 6.4,
+    } }],
+    gate: { side, road: road.id, cut: { station: q.z - a.z, side } },
+  });
+  if (compact) {
+    // One modest hall and a straight van approach, not two tiny factories
+    // pretending to have HGV manoeuvring space. Keep the pad ahead of the
+    // threshold long enough for an entire light goods vehicle.
+    const head = depth / 2 - 2.25;
+    const hallWidth = Math.min(24, Math.floor((width - 7) * 2) / 2);
+    const hallDepth = Math.min(21, Math.floor((depth - 10.1) * 2) / 2);
+    if (hallWidth < 16 || hallDepth < 18 || head - (back + hallDepth + 1) < 6.2) return;
+    const store = hallWidth >= 19 && basis("small-use") < .58;
+    const older = basis("small-stock") > (c.cost ?? .48);
+    const hall: Slot = {
+      id: id + ":compact-workyard:" + (store ? "warehouse" : "workshop"),
+      at: offset(at, yaw, 0, back + hallDepth / 2 + .31),
+      width: hallWidth + 1.8, depth: hallDepth + 2.04, step: rise, horizonMass: true,
+      options: [{ classId: "industrial", providerId: "buildings.industrial", params: {
+        purpose: store ? "warehouse" : "workshop",
+        width: hallWidth, depth: hallDepth, profile: "rect", floors: 1, bodies: 1,
+        storeyHeight: store ? 5.6 : 4.8, interior: false, enclosure: "closed",
+        gates: 1, docks: 0, gateWidth: store ? 4.2 : 3.65, gateHeight: store ? 3.85 : 3.4,
+        gateSystem: older ? "roller" : "sectional", canopy: .1, bollards: true,
+        overhang: .2, wallThickness: .24,
+        roof: store ? (older ? "gable" : "barrel") : (older ? "monitor" : "sawtooth"),
+        cladding: older ? "brick" : "metal", glazing: store ? .18 : .58,
+        skylights: store ? .16 : .49, stacks: 0, pipes: 0, tanks: 0, silos: 0,
+        tower: "none", abandonment: 0, panelLoss: 0,
+      } }],
+    };
+    const offer = [hall, approach(head, compactApproach)];
+    return offer.every(s => sameOwner(s.at, at)) ? offer : undefined;
+  }
   const body = Math.min(18.5, Math.floor(width - 4.7) / 2);
   const length = Math.min(21, Math.floor((depth - 13.1) * 2) / 2);
   const workLength = Math.max(18, length - (basis("workshop-depth") < .5 ? 2 : 2.5));
   const bulkLength = length - (basis("warehouse-size") < .42 ? .5 : 0);
   const head = Math.min(depth / 2 - 2.25, back + bulkLength + 9.9);
-  const padWidth = width - 1.12;
   if (body < 16.35 || workLength < 15.75 || head < 7.8 ||
       Math.min(head - (back + workLength + 2), head - (back + bulkLength + .6)) < 8.4)
     return;
@@ -124,15 +169,7 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   const x = (padWidth - body - 1.12) / 2 - .25;
   if (2 * x < body + 1.35) return;
 
-  const apron: Slot = {
-    id: id + (use === "service" ? municipalApproach : workyardApproach), at: offset(at, yaw, 0, reach / 2),
-    width: pavingWidth, depth: depth + reach,
-    options: [{ classId: "public-paving", params: {
-      layout: "garage-row-apron", rise, width: pavingWidth, depth: depth + reach, apron: reach,
-      bankFront: head, padWidth, padDepth: head - back + .28, aisle: 6.4,
-    } }],
-    gate: { side, road: road.id, cut: { station: q.z - a.z, side } },
-  };
+  const apron = approach(head, use === "service" ? municipalApproach : workyardApproach);
   if (use === "service") {
     // One multi-bay maintenance hall, never a railway depot or a factory. Reserve
     // a full-height vehicle staging lane by its flank rather than a second shed.
