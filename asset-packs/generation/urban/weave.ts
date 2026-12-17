@@ -4,6 +4,8 @@ import type { District, Run, SurveyInput } from "./district";
 import type { fabric } from "./fabric";
 import { address, distance, heading, interpolate, sweep } from "./metric";
 import { collectorWidth } from "./interchange";
+import { terraceWalks } from "./local-walks";
+import { streetGrade, type StreetGrade } from "./street-lift";
 
 interface Swap {
   readonly prior: string;
@@ -40,6 +42,8 @@ export function weave(
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (a.id < b.id ? -1 : 1));
   const phase = dice(input.map.seed, d.zone.id + ":quarters");
   const radius = 4.4;
+  // Survey the shared grade only when a signed hillside replacement actually succeeds.
+  let grade: StreetGrade | null = null;
   function lane(i: number, j: number, horizontal: boolean) {
     return design?.link(i, j, horizontal) ?? ((horizontal ? j : i) % 4 === 0 ? 2 : 1);
   }
@@ -224,10 +228,13 @@ export function weave(
     const apply = (step: number) => {
       const result = swap(i, j, step, step * sign, kind);
       if (result) {
-        swaps.set(result.prior, result.next);
-        if (result.split) taps.set(result.split, result.next.b);
+        if (kind === "terrace" && grade === null) grade = streetGrade(input.map, surface);
+        const walks = kind === "terrace" && grade ? terraceWalks(input, surface, grade, result.next) : undefined;
+        const replacement = walks ? { ...result.next, walks } : result.next;
+        swaps.set(result.prior, replacement);
+        if (result.split) taps.set(result.split, replacement.b);
         if (result.preserve) protectedArms.add(result.preserve);
-        used.push(result.next);
+        used.push(replacement);
       }
     };
     const first = draw < 0.5 ? 1 : -1;

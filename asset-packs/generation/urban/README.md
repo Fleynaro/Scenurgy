@@ -753,6 +753,32 @@ these are game profiles, not certified infrastructure standards.
 More junction families, raised planted medians and graded walk pairing
 require their own templates and continuity checks and are not implied here.
 
+### Occupied-bank hillside walks
+
+A surviving inferred **terrace passage** can give more sidewalk width to the
+gentler bank with higher inferred residential frontage demand, without opening
+a new road. The planner reads density, centrality and cost context: it does not
+count occupied houses or read who lives there. [Terrace bank fit](local-walks.ts)
+runs after [the signed hillside swap](weave.ts) picks its physical receiving
+junction. It uses the same [2 m vertical postfit lattice](street-lift.ts) as
+the actual road and curb. Five measured frontage stations respond to the
+existing regional, residential and terrain context; a one-off high-demand
+station, an authored bank setting, water, a protected site or a steep approach
+leaves the original cross-section in place.
+
+The approved stock remains 8.8 m across overall: 1.80/1.40 m sidewalks, two
+2.55 m motor lanes and two 0.25 m shoulders. The receiving side never loses
+the 1.40 m court/driveway landing. Roads, junction ownership, rail and bridge
+cross-sections, the published grade, and user-drawn strokes remain on their
+existing adapters. This is a game street profile, not real infrastructure
+design guidance.
+
+Inspect **Kama hillside gardens**, signed page **2:-2**, and compare with the
+authored North-road and the **Western hillside quarter**. The [stock integration
+test](../../../tests/integration/vector/russian-terrace-sidewalk.test.ts) checks
+road and adjacent junction contacts on both sides of each signed mouth at the
+three native levels of detail.
+
 ### Compact private garden boundaries
 
 [Private boundaries](private-boundary.ts) can close the side and rear

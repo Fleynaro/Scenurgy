@@ -5,7 +5,8 @@ import type { District, Run, SurveyInput } from "./district";
 import { address, distance, heading, interpolate, offset } from "./metric";
 import { regionalAsphalt } from "./street-finish";
 import type { StreetLink } from "./types";
-import type { Area, Bounds, Context, VectorMap, XZ } from "../contracts";
+import type { StreetGrade } from "./street-lift";
+import type { Area, Bounds, Context, Surface, VectorMap, XZ } from "../contracts";
 
 function streetRegion(c: Context) {
   return regionalAsphalt(c) ||
@@ -140,4 +141,75 @@ export function localWalks(input: SurveyInput, district: District, run: Run,
   const forced = c.walkLeftDemand !== undefined || c.walkRightDemand !== undefined;
   if (forced ? strong === 0 : strong < 0.18 + 0.53 * pick(":lane")) return [0, 0];
   return banks(step(1.05 + 0.25 * strong), 0);
+}
+
+/** @param input - The same signed settlement/context index used to plan the street.
+ * @param surface - Local dry-ground and water survey, before any optional frontage.
+ * @param grade - The global Roads postfit lattice, not a new or page-relative height.
+ * @param run - A surviving inferred hillside passage, after its receiving mouth is selected.
+ * @returns Signed curb-to-outer-walk widths in metres, or the unchanged standard section.
+ * Only redistribute space towards the no-steeper bank with consistently higher inferred
+ * residential frontage demand on a gentle grade. The other walk keeps its original 1.40 m
+ * driveway/court landing. At 8.8 m these
+ * widths leave two 2.55 m motor lanes and the normal 0.25 m shoulders. */
+export function terraceWalks(input: SurveyInput, surface: Surface,
+  grade: NonNullable<StreetGrade>, run: Run): StreetLink["walks"] {
+  const { a, b, width } = run;
+  const read = input.contextAt;
+  const length = distance(a, b);
+  if (!read || width !== 8.8 || length < 31 || run.hard || run.use || run.transitOnly ||
+      run.overRiver || input.protectedLand?.(laneEnvelope(a, b, width / 2, 0.5))) return;
+  const contextAt = read;
+  const along = heading(a, b);
+  const local = (c: Context) => c.region === "russia" &&
+    (c.era ?? "modern") === "modern" && (c.scifi ?? 0) <= 0.65 &&
+    c.urbanDetail !== 0 && c.landUse !== "industrial" && c.landUse !== "service" &&
+    (c.industry ?? 0) < 0.45 && (c.parkPaths ?? 0) <= 0.1 &&
+    c.walkLeftDemand === undefined && c.walkRightDemand === undefined;
+  const centre = interpolate(a, b, 0.5);
+  if (!local(read(centre)) || !read(centre).urbanRelief ||
+      [a, centre, b].some(q => surface.wetDistance(q) < 22 || !local(read(q)))) return;
+  // Sample the usable block, not the turning arcs where the terrace meets a
+  // different reservation. An outer walk still belongs to its original side.
+  const stations = [0.12, 0.29, 0.5, 0.71, 0.88].map(t => interpolate(a, b, t));
+  const avg = (v: readonly number[]) => v.reduce((sum, x) => sum + x, 0) / v.length;
+  /** @param sign - Signed side of the original centreline. @returns One whole-bank survey.
+   * Compare the actual potential walk and signed frontage demand, not a random parcel
+   * in a single observer. No extra width is needed where the bank has a non-residential veto. */
+  function bank(sign: -1 | 1) {
+    const demand: number[] = [], height: number[] = [];
+    let cross = 0, climb = 0;
+    const edge = (q: XZ, width: number) => offset(q, along, sign * width, 0);
+    for (const [index, q] of stations.entries()) {
+      const occupation = contextAt(edge(q, 10.4));
+      if (!local(occupation) || !local(contextAt(edge(q, 4.4))) || surface.wetDistance(edge(q, 4.4)) < 17)
+        return;
+      demand.push(0.65 * (occupation.density ?? 0) + 0.24 * (occupation.centrality ?? 0.3) +
+        0.11 * (occupation.cost ?? 0.45));
+      const y = grade.at(edge(q, 3.65));
+      height.push(y);
+      // Check the entire widening before moving this curb inward. A narrow
+      // steep band must not qualify because a sample missed its inner edge.
+      const crossSamples = [2.60, 3.05, 3.65, 4.40];
+      for (let n = 1; n < crossSamples.length; n++) {
+        const u = crossSamples[n - 1], v = crossSamples[n];
+        if (u === undefined || v === undefined) continue;
+        cross = Math.max(cross, Math.abs(grade.at(edge(q, v)) - grade.at(edge(q, u))) / (v - u));
+      }
+      const prior = stations[index - 1], before = height[index - 1];
+      if (prior && before !== undefined) climb = Math.max(climb, Math.abs(y - before) / distance(prior, q));
+    }
+    return { demand, climb, cross, span: Math.max(...height) - Math.min(...height) };
+  }
+  const left = bank(-1), right = bank(1);
+  if (!left || !right || Math.max(left.span, right.span) < 0.15 ||
+      Math.max(left.climb, right.climb) > 0.052 || Math.max(left.cross, right.cross) > 0.031) return;
+  const first = avg(left.demand), second = avg(right.demand), preferLeft = first > second;
+  const preferred = preferLeft ? left : right, spare = preferLeft ? right : left;
+  // Three meaningful stations, not a narrow spike or a direction lottery.
+  if (Math.abs(first - second) < 0.09 || avg(preferred.demand) < 0.48 ||
+      preferred.climb > spare.climb + 0.006 ||
+      preferred.demand.filter((a, i) => a - (spare.demand[i] ?? 1) >= 0.075).length < 3)
+    return;
+  return preferLeft ? [1.8, 1.4] : [1.4, 1.8];
 }
