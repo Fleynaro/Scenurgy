@@ -3,6 +3,7 @@ import type { Asset, Context, PageInput, Surface, XZ } from "../contracts";
 import { dice, owner } from "../core";
 import type { Parcel } from "./frontage";
 import { innerYardStockFits } from "./inner-yard";
+import { estateApronCuts, estateApronLayout, type ApronUse } from "./estate-apron";
 import { corners, offset } from "./metric";
 import type { Kind, Slot } from "./pockets";
 
@@ -80,8 +81,27 @@ export function reserveCourtProgramme(
     id: root + id, at: at(box.x, box.z), width: box.width, depth: box.depth,
     options: [kind], step, turn,
   });
-  const paving = (id: string, box: Box) => stockSlot(id, box, { classId: "public-paving",
-    params: { width: box.width, depth: box.depth, rise } });
+  /** A nominal side approach has a 2.2 m opening into the pad. The cut
+   * may relieve its corners, never take that opening or any furniture box.
+   * @param box - Previously admitted full pad, in the lot frame.
+   * @param side - Direction away from the intact spine.
+   * @returns The local pedestrian arrival strip, not a drive aisle. */
+  const sideEntry = (box: Box, side: number): Box => ({
+    x: box.x - side * (box.width / 2 - 0.90), z: box.z, width: 1.80, depth: 2.20,
+  });
+  /** @param id - Stable compound child role.
+   * @param box - Previously admitted full pad; still owns every removed corner.
+   * @param use - Visible destination purpose, distinct from the access spine.
+   * @param side - Orientation relative to the receiving footway.
+   * @param keep - Actual original use/entry footprints in the same metres.
+   * @returns A native use-specific apron. A full rectangle keeps its original
+   * capacity when equipment or pedestrian arrivals leave no useful cut. */
+  const paving = (id: string, box: Box, use: ApronUse, side: number, keep: readonly Box[]) => {
+    const [sw, nw, ne, se] = estateApronCuts(box, use, side < 0 ? -1 : 1, keep) ?? [0, 0, 0, 0];
+    return stockSlot(id, box, { classId: "public-paving", params: {
+      width: box.width, depth: box.depth, rise, layout: estateApronLayout, use, sw, nw, ne, se,
+    } });
+  };
   function spineFrom(start: number): Box {
     return { x: spineX, z: (start + toFront) / 2, width: spine, depth: toFront - start };
   }
@@ -114,8 +134,10 @@ export function reserveCourtProgramme(
         const raised = { x: -direction * .19 + hedge.x, z: hedge.z, width: 1.52, depth: 1.84 };
         const hedgeStock = lowGrowth(.82 + .24 * draw("sheltered hedge"), .63, .012);
         if (!hedgeStock) continue;
+        const tEntry = { x: spineX, z: quiet.z + quietDepth / 2 - 0.71, width: spine, depth: 1.42 };
         return { rear: arrival, front, wingZ, kind: "mobility", stock: [
-          paving("bike-course", bay), paving("quiet-end", quiet),
+          paving("bike-course", bay, "bikes", direction, [sideEntry(bay, direction), wheel]),
+          paving("quiet-end", quiet, "rest", direction, [tEntry, seat]),
           // Hoop stock is rotated perpendicular to the pedestrian branch.
           // This padded slot reserves carried-bike work space rather than
           // placing a bicycle object or recoding the yard as a garage.
@@ -150,11 +172,9 @@ export function reserveCourtProgramme(
       const add = (id: string, box: Box, kind: Kind, step = 0, turn = 0) => {
         stock.push(stockSlot(id, box, kind, step, turn));
       };
-      const pave = (id: string, box: Box) => stock.push(paving(id, box));
-      pave("play-course", play);
       const quietD = 3.45;
       const landing = { ...quiet, z: front - quietD / 2 - .52, depth: quietD };
-      pave("quiet-course", landing);
+      const equipment: Array<{ id: string; footprint: Box; kind: Kind }> = [];
       const aged = draw("upkeep") > 0.32 + 0.57 * (lot.context.cost ?? .46);
       const finish = { frame: "metal", metal: aged ? 0x516c75 : 0x336586,
         trim: aged ? 0xb49e69 : 0xd5b35a, wear: aged ? 0.42 : 0.13 };
@@ -165,17 +185,27 @@ export function reserveCourtProgramme(
       // Leave the aisle along the spine untouched. The swing's swept
       // depth is 4.8 m, not its idle picture; a climbing footprint is separate.
       if (paired) {
-        add("swing", { x: playX + sign * 1.68, z: pivotZ - .35, width: 2.66, depth: 4.8 }, swing, rise);
-        add("climb", { x: playX - sign * 1.36, z: pivotZ + .38, width: 2.64, depth: 2.66 }, climb, rise);
+        equipment.push(
+          { id: "swing", footprint: { x: playX + sign * 1.68, z: pivotZ - .35, width: 2.66, depth: 4.8 }, kind: swing },
+          { id: "climb", footprint: { x: playX - sign * 1.36, z: pivotZ + .38, width: 2.64, depth: 2.66 }, kind: climb },
+        );
       } else if (draw("active form") < .55) {
-        add("swing", { x: playX + sign * 1.11, z: pivotZ - .33, width: 2.62, depth: 4.8 }, swing, rise);
+        equipment.push({ id: "swing",
+          footprint: { x: playX + sign * 1.11, z: pivotZ - .33, width: 2.62, depth: 4.8 }, kind: swing });
       } else {
-        add("climb", { x: playX + sign * 1.10, z: pivotZ + .18, width: 2.62, depth: 2.72 }, climb, rise);
+        equipment.push({ id: "climb",
+          footprint: { x: playX + sign * 1.10, z: pivotZ + .18, width: 2.62, depth: 2.72 }, kind: climb });
       }
       // The quiet bay shares only the spine edge. Its bench sits outboard
       // and has a 2m clear approach; the planted screen sits on original ground.
-      add("seat", { x: quietX - sign * (quietW / 2 - .72), z: landing.z, width: 1.1, depth: 2.55 },
-        { classId: "bench", params: { places: 3, gap: 0, shell: "wood", armEnds: true } }, rise, -sign * Math.PI / 2);
+      const seat = { x: quietX - sign * (quietW / 2 - .72), z: landing.z, width: 1.1, depth: 2.55 };
+      stock.push(
+        paving("play-course", play, "play", sign, [sideEntry(play, sign), ...equipment.map(p => p.footprint)]),
+        paving("quiet-course", landing, "rest", -sign, [sideEntry(landing, -sign), seat]),
+      );
+      for (const { id, footprint, kind } of equipment) add(id, footprint, kind, rise);
+      add("seat", seat, { classId: "bench", params: { places: 3, gap: 0, shell: "wood", armEnds: true } },
+        rise, -sign * Math.PI / 2);
       const soilZ = rear + (d - quietD - .52) / 2;
       const pair = [-1, 1].map(n => lowGrowth(
         .72 + draw("canopy " + String(n)) * .23, .61 + draw("shrub " + String(n)) * .08, .025,

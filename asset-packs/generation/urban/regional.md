@@ -268,6 +268,21 @@ are optional, separated from the accessible band and preferred only where
 the same ground and clearance checks can admit the complete widened course.
 Only its individual courses reserve planting space, not its full AABB.
 
+### Shared estate destination aprons
+
+The paired residential wings keep the existing 2.75 m walking spine and
+four entry connections. For a dry, level reserved court, broad play bays
+and quieter seats expose real soil at the unused corners of their
+destination pads. The corner lengths depend on the actual swing sweep,
+climber, bench and pedestrian opening; the mobility court instead keeps
+its cycle-handling area and opens up the transverse bench end. There is
+no change to the reserved land, existing shrubs, or driving/parking
+admission. Every exposed corner keeps at least 16 cm perpendicular clearance from
+those functions; the apron stays rectangular when the remaining cut would
+expose less than 2.5% of its area. Role finishes use existing paving and
+asphalt stock; they are not a cycle route, a vehicle track or planted
+decals over a full slab.
+
 ### Contemporary asphalt walks
 
 The street keeps the director's full corridor, not a separately expanded

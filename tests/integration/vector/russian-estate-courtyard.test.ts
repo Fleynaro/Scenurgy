@@ -17,6 +17,38 @@ const cases: readonly { seed: number; cfg?: Context; owner: Page; next: Page;
     cfg: { centrality: 0.33, landUse: "residential" }, variant: "mobility" },
 ];
 
+// Inspect the mesh actually delivered to the normal resident controller,
+// rather than confusing its rectangular ownership envelope with its shape.
+function apronArea(instance: Instance, material: string) {
+  expect(instance.providerId).toBe("base.public-paving");
+  const [mesh] = instance.meshes;
+  if (!mesh) throw Error("Missing native estate deck");
+  expect(instance.meshes).toHaveLength(1);
+  expect(mesh.material).toBe(material);
+  const width = Number(instance.params?.width), depth = Number(instance.params?.depth);
+  const cutArea = ["sw", "nw", "ne", "se"]
+    .reduce((sum, key) => sum + Number(instance.params?.[key]) ** 2 / 2, 0);
+  let area = 0;
+  const { indices, positions } = mesh;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3;
+    const ux = positions[b]! - positions[a]!, uz = positions[b + 2]! - positions[a + 2]!;
+    const vx = positions[c]! - positions[a]!, vz = positions[c + 2]! - positions[a + 2]!;
+    const twice = uz * vx - ux * vz;
+    if (Math.abs(twice) < 1e-6) continue;
+    expect(twice).toBeGreaterThan(0);
+    for (const p of [a, b, c]) {
+      expect(positions[p + 1]).toBeCloseTo(0.23, 5);
+      expect(Math.abs(positions[p]!)).toBeLessThanOrEqual(width / 2 + 1e-5);
+      expect(Math.abs(positions[p + 2]!)).toBeLessThanOrEqual(depth / 2 + 1e-5);
+    }
+    area += twice / 2;
+  }
+  expect(indices.length / 3).toBeLessThanOrEqual(24);
+  expect(area).toBeCloseTo(width * depth - cutArea, 4);
+  return cutArea;
+}
+
 it("reserves two genuinely different complete shared courts before the paired homes occupy each block", async () => {
   for (const x of cases) {
     const v = openVectorGeneration({ version: 1, seed: x.seed, mode: "exterior", context: { ...context, ...x.cfg }, features: [] });
@@ -38,6 +70,15 @@ it("reserves two genuinely different complete shared courts before the paired ho
     const activity = from(role + (x.variant === "family" ? "play-course" : "bike-course"));
     const quiet = from(role + (x.variant === "family" ? "quiet-course" : "quiet-end"));
     if (!spine || !street || !activity || !quiet) throw Error("Incomplete native programme");
+    const played = apronArea(activity, x.variant === "family" ? "estate-play-aggregate" : "estate-cycle-aggregate");
+    const rested = apronArea(quiet, "estate-rest-pavers");
+    if (x.variant === "family") {
+      expect(played).toBeGreaterThan(2);
+      expect(rested).toBe(0); // Retain the small bench landing at full size.
+    } else {
+      expect(played).toBe(0); // Give the tight rack all of its handling area.
+      expect(rested).toBeGreaterThan(2);
+    }
     expect(spine.params?.width).toBe(2.75);
     expect(Number(quiet.params?.width)).toBeGreaterThan(2.7);
     expect(instances.filter(p => p.id.startsWith(host + ":panel-court:spur"))).toHaveLength(4);
@@ -49,26 +90,43 @@ it("reserves two genuinely different complete shared courts before the paired ho
       expect([...stock?.byMesh.values() ?? []].flat().filter(p => p.id.endsWith(".landing"))).toHaveLength(2);
     }
     const ground = new ResidentGround({ center: x.owner, radius: 1, instances });
-    function legal(a: number, b: number) {
+    function walkable(a: number, b: number, standing = true, apron = false) {
       const p = offset(spine!.at, spine!.yaw, a, b);
       const floor = ground.sample(p.x, p.z, spine!.at.y + 0.26);
       expect(floor?.kind).toBe("walk");
-      expect(standAt(ground, { ...p, yaw: spine!.yaw, y: floor!.y })).toBeDefined();
+      if (apron) expect(floor?.y).toBeCloseTo(spine!.at.y + 0.23, 1);
+      if (standing) expect(standAt(ground, { ...p, yaw: spine!.yaw, y: floor!.y })).toBeDefined();
     }
     const half = Number(spine.params?.depth) / 2;
     for (const side of [-0.81, 0, 0.81]) {
-      for (let z = -half + 0.18; z <= half + 0.46; z += 0.25) legal(side, z);
+      for (let z = -half + 0.18; z <= half + 0.46; z += 0.25) walkable(side, z);
     }
-    const pad = relative(spine.at, spine.yaw, activity.at);
-    for (let m = 1.21; m <= 2.13; m += 0.08) legal(Math.sign(pad.x) * m, pad.z);
+    function sideApproach(at: Instance["at"]) {
+      const pad = relative(spine!.at, spine!.yaw, at);
+      // Probe a full 2.0 m wide floor from the spine into the useful bay,
+      // in addition to physically standing on the route's unobstructed axis.
+      for (let m = 1.21; m <= 2.85; m += 0.08) {
+        for (const across of [-1, -0.5, 0, 0.5, 1])
+          walkable(Math.sign(pad.x) * m, pad.z + across, across === 0 && m <= 2.13, true);
+      }
+      return pad;
+    }
+    const side = sideApproach(activity.at);
     if (x.variant === "family") {
-      const pad = relative(spine.at, spine.yaw, quiet.at);
-      expect(Math.sign(pad.x)).not.toBe(Math.sign(relative(spine.at, spine.yaw, activity.at).x));
-      for (let m = 1.21; m <= 2.13; m += 0.08) legal(Math.sign(pad.x) * m, pad.z);
+      const bench = sideApproach(quiet.at);
+      expect(Math.sign(bench.x)).not.toBe(Math.sign(side.x));
     } else {
       const end = relative(spine.at, spine.yaw, quiet.at);
       expect(end.z).toBeLessThan(-half);
-      for (let z = -half + 0.16; z >= -half - 0.65; z -= 0.08) legal(0, z);
+      for (let z = -half + 0.16; z >= -half - 0.65; z -= 0.08)
+        for (const across of [-1.25, -0.625, 0, 0.625, 1.25]) walkable(across, z, across === 0, true);
+      const rack = from(role + "cycle-rack");
+      if (!rack) throw Error("Missing reserved cycle handling");
+      const wheel = relative(spine.at, spine.yaw, rack.at);
+      // 2.50 × 3.20 m signed handling box. The rack is an occupied actor:
+      // test bearing under it, not a fictional rider through its steel.
+      for (const dx of [-1.25, -0.625, 0, 0.625, 1.25])
+        for (const dz of [-1.60, -0.8, 0, 0.8, 1.60]) walkable(wheel.x + dx, wheel.z + dz, false, true);
     }
   }
 }, 24_000);
