@@ -219,6 +219,15 @@ stays clear. This particular rear pocket has no legal motor approach
 and never offers a garage; an existing inner garage court remains its
 own independently certified layout.
 
+In detailed modern Russian inward courtyards, two modest evening fixtures
+go on the opposite shoulders of the already built play recess: by the
+approach and behind the seat. A complete two-metre passage and the
+equipment's use envelope stay clear. Both fixtures are checked against
+the native support and fitted together; if either cannot mount, the
+original courtyard stays unlit by this layer. The inherited two-light
+scene pool provides nearby spill only after dusk. Far and lower local
+detail keep the same yard and omit the extra fixtures.
+
 ### Inward housing pairs on the panel belt
 
 A long plot on a surveyed residential sidewalk can instead take two perpendicular

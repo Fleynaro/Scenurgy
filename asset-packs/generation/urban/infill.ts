@@ -23,6 +23,7 @@ import { panelCourt } from "./panel";
 import { panelPair } from "./panel-pair";
 import { residentialBlock } from "./residential-block";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
+import { innerYardLightSlots, seatInnerYardLight } from "./inner-yard-light";
 import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite, regionalStock } from "./regional";
@@ -663,8 +664,24 @@ export async function infill(
           if (verified.issue || !innerYardStockFits(slot, verified.asset)) break;
           resolved.set(slot.id, verified.asset);
         }
-        if (resolved.size === pocket.length) certifiedStock = resolved;
-        else slots = divide(lot, input, survey, false, false, true);
+        if (resolved.size === pocket.length) {
+          certifiedStock = resolved;
+          const offered = innerYardLightSlots(lot, input, surface, slots, resolved);
+          const fixtures: { slot: Slot; asset: Asset }[] = [];
+          for (const slot of offered) {
+            const option = slot.options[0];
+            if (!option) break;
+            const result = await input.resolve(stockRequest(input, lot, slot, option, input.contextAt(slot.at)));
+            if (result.issue) break;
+            const seated = seatInnerYardLight(slot, result.asset);
+            if (!seated) break;
+            fixtures.push({ slot: seated, asset: result.asset });
+          }
+          if (fixtures.length && fixtures.length === offered.length) {
+            for (const item of fixtures) resolved.set(item.slot.id, item.asset);
+            slots = [...slots, ...fixtures.map(item => item.slot)];
+          }
+        } else slots = divide(lot, input, survey, false, false, true);
       }
     }
     if (roadOwner || local) for (const slot of slots) {

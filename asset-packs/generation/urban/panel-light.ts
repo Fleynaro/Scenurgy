@@ -16,7 +16,7 @@ const slop = 0.0001;
 /** Installed native fixture controls: one short axial head, without an arm
  * reaching into the walk. The same stock has a real emitting lens, more
  * economical than extending the roadside pole or adding a light mesh to it. */
-const stock = {
+export const entryPathStock = {
   height: 2.7, radius: 0.055, arms: 0, central: true, base: 0.06,
   square: false, flutes: 0, collars: 0, width: 0.28, depth: 1,
   chamber: 0.1, flare: 1, round: true, bars: 0, hood: 0.055, crest: 0.02,
@@ -119,7 +119,7 @@ export async function panelPathLight(
       const context = input.contextAt(at);
       const result = await input.resolve({
         id, seed, context, classId: ENTRY_PATH_LIGHT, providerId: provider,
-        streetside: "square", lod: input.lod, params: stock,
+        streetside: "square", lod: input.lod, params: entryPathStock,
         maxWidth: 2 * radius, maxDepth: 2 * radius,
         ...(input.signal && { signal: input.signal }),
       });
