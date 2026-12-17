@@ -29,7 +29,7 @@ const compatible=(c: Context) => c.region==="russia"&&(c.era===undefined||c.era=
  * this before accepting the ten-space alternative; a playground is not an
  * optional prop to scatter on an already exhausted asphalt parcel. */
 export function longEstateYard(
-  lot:Parcel,input:PageInput,surface:Surface,original:readonly Slot[],
+  lot:Parcel,input:PageInput,surface:Surface,original:readonly Slot[], blockGarden = false,
 ): readonly Slot[] | undefined {
   if(!compatible(lot.context)||input.signal?.aborted)return;
   const key=lot.id+tag;
@@ -58,7 +58,17 @@ export function longEstateYard(
         r.z0<foot.z0||r.z1>foot.z1||r.z1-r.z0<1.6))return [];
     const lo=foot.z0+.24, hi=shell.z0-.56 - .14*pick("setback"+String(hand));
     const edge=lot.width/2-.52;
-    return [{hand,walk,from,lo,hi,edge,score:(hi-lo)*(edge-from)+.15*pick("corner"+String(hand))}];
+    const planted = {hand,walk,from,lo,hi,edge,score:(hi-lo)*(edge-from)+.15*pick("corner"+String(hand))};
+    if(!blockGarden)return [planted];
+    // A shorter shared block still fits a home-facing garden between
+    // the two entrance spurs. Its open side is the protected footway,
+    // not the parking aisle. Leave both doors and the wall strip clear.
+    const [a,b] = [...doorSpurs].sort((a,b)=>a.z0-b.z0);
+    if(!a||!b)return [planted];
+    const x = (hand<0?-shell.x1:shell.x0)-.47;
+    const first = a.z1+.31, last=b.z0-.31;
+    return [planted,{hand,walk,from,lo:first,hi:last,edge:Math.min(edge,x),
+      score:(last-first)*(x-from)+.14*pick("doors"+String(hand))}];
   }).sort((a,b)=>b.score-a.score);
   const clearance=original.map(s=>({slot:s,box:local(s)}));
 

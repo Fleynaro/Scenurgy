@@ -753,6 +753,25 @@ individual bays. Marking is only a contextual finish (`parkingMarkings`: 0 bare,
 change the occupied ground or a car's turning radius. No vehicle actors
 are generated.
 
+A **shared block court** can be planned before subdividing two adjacent
+ordinary residential parcels. The pair must have an existing, uncut local
+street on its own side, real sidewalk, same signed owner, measured level
+dry ground, and two compatible apartment briefs. Existing named play areas,
+commercial or industrial frontage, construction and separate driveways are
+not consumed. Housing is rearranged before construction: family, number
+of floors and entrance count are carried forward, not each wall position.
+The two car banks and their one street entrance only commit together with
+all original entrance-count equivalents, a continuous footway and an
+independent play/lawn/rest court. In tight blocks the family court fits
+between two door spurs; it never takes the car aisle. The optional native
+configuration fits 6, 8, 10 or 12 full stalls from the real depth and demand.
+That count is capacity, not a claim that every dwelling has a space.
+The old full ten-space deck remains the fallback shape where already used.
+[Native checks](../../../tests/integration/vector/russian-shared-block-court.test.ts)
+exercise eight stall footprints, all five door paths and a finite-radius
+turn with occupied stall envelopes in the existing Panel Estates editor
+example, with paint enabled and disabled. No parked cars are generated.
+
 [Demand estimation](estate-parking-demand.ts) groups only the actual served
 homes, counts native entrance cores rather than door leaves, uses residential
 floor counts and provider-specific flats per landing, and marks weaker

@@ -1,3 +1,4 @@
+import { panelDoors, regionalSkyline } from "../resolver/regional";
 import { recoverCornerWorkyards, type WorkyardCorner } from "./corner-workyards";
 import type { ParishLease } from "./parish/court";
 import { design } from "../resolver/regional-stock";
@@ -29,7 +30,7 @@ import { screenedCourt } from "./screened-court";
 import { longMotorCourt, longMotorStockFits, longResidentialCourt, motorEstateLand } from "./long-residential-court";
 import { longEstateYardStock } from "./long-estate-yard";
 import { offerRoomyFamilyKit } from "./estate-family-install";
-import { longEstatePocketPlants } from "./long-estate-pockets";
+import { estateBankSizes, longEstatePocketPlants } from "./long-estate-pockets";
 import { screenedPlanting } from "./screened-planting";
 import { estateAmenities } from "./estate-amenities";
 import { estateDoorBeds } from "./estate-door-beds";
@@ -37,7 +38,8 @@ import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
 import { residentialBlock } from "./residential-block";
 import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
 import { estateParking, estateParkingMatches } from "./estate-parking";
-import { estateParkingDemand, estateParkingHome } from "./estate-parking-demand";
+import { estateParkingDemand, estateParkingHome, type EstateParkingHome } from "./estate-parking-demand";
+import { sharedBlockCourts, type SharedBlockCourt } from "./shared-block-court";
 import { rearCourtMatches, rearCourtParking, rearCourtRole } from "./rear-court-parking";
 import { yardParkingEdge } from "./yard-parking-edge";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
@@ -565,11 +567,85 @@ function stockRequest(
   };
 }
 
+export interface SharedEstatePlan {
+  readonly plot: SharedBlockCourt;
+  readonly slots: readonly Slot[];
+  readonly baselineUnits: number;
+}
+
+function planningHome(input:PageInput,lot:Parcel,slot:Slot):EstateParkingHome|undefined{
+  const offer=slot.options[0];
+  if(offer?.classId!=="apartment"||offer.providerId!=="russia.khrushchyovka"&&offer.providerId!=="russia.brezhnevka")return;
+  const request=stockRequest(input,lot,slot,offer,input.contextAt(slot.at));
+  const shape=regionalSkyline(request), doors=panelDoors(request), floors=Number(shape?.floors);
+  if(!Number.isInteger(floors)||floors<=0||!doors?.length)return;
+  return {id:slot.id,providerId:offer.providerId,entrances:doors.length,floors,entranceSource:"metadata"};
+}
+
+/** @returns One group per signed block bank, BEFORE default site stock is
+ * projected. The same pure decision is available to the skyline. Only
+ * two ordinary private dwellings may donate space: a previous programme
+ * with its own access, compound or distinct play never loses its rights.
+ * A separate native commit still checks every asset before any lease moves. */
+export function sharedEstatePlans(lots:readonly Parcel[],input:PageInput,survey:FuelSurvey): SharedEstatePlan[]{
+  const out:SharedEstatePlan[]=[];
+  const used=new Set<string>(), banks=new Set<string>();
+  const programmes=new Map<string,EstateParkingHome|undefined>();
+  for(const plot of sharedBlockCourts(lots,survey.plan,input,survey.surface)){
+    const route=plot.lot,bank=JSON.stringify([route.source,route.corridor,route.block,route.yaw]);
+    if(banks.has(bank)||plot.homes.some(a=>used.has(a.id)))continue;
+    const homes:EstateParkingHome[]=[];
+    for(const h of plot.homes){
+      if(!programmes.has(h.id)){
+        const slots=divide(h,input,survey);
+        const original=slots.find(x=>x.id===h.id);
+        programmes.set(h.id,original&&!slots.some(p=>p.gate||p.sharedCourt||
+          p.id!==h.id&&(p.options[0]?.classId==="apartment"||p.options.some(o=>
+            ["play-slide","climbing-frame","sports-court","sandpit","play-sandpit","tower-crane"].includes(o.classId))))?
+          planningHome(input,h,original):undefined);
+      }
+      const actual=programmes.get(h.id);
+      if(actual)homes.push(actual);
+    }
+    const [one,two]=homes;
+    if(!one||!two)continue;
+    const estimate=estateParkingDemand(homes,{kind:"compact",capacity:0,placed:0,hasVehicleAccess:true,
+      centrality:route.context.centrality??route.centerScore,
+      ...(route.context.cost!==undefined&&{cost:route.context.cost})});
+    if(estimate.targetSpaces<6)continue;
+    const wanted=Math.floor(estimate.targetSpaces/2);
+    const count=estateBankSizes.find(v=>v<=wanted&&v<=plot.maxBank);
+    if(!count)continue;
+    const request=(slot:Slot,offer:Kind)=>stockRequest(input,route,slot,offer,input.contextAt(slot.at));
+    const slots=longMotorCourt(route,input,survey.surface,request,count,[one,two])??
+      longMotorCourt(route,input,survey.surface,request,count,[two,one]);
+    if(!slots)continue;
+    const shares=slots.flatMap(slot=>{const home=planningHome(input,route,slot);return home?[home]:[];});
+    const planned=estateParkingDemand(shares,{kind:"compact",capacity:count*2,placed:count*2,
+      hasVehicleAccess:true});
+    if(shares.length!==2||planned.estimatedDwellings!==estimate.estimatedDwellings)continue;
+    out.push({plot,slots,baselineUnits:estimate.estimatedDwellings});
+    banks.add(bank);
+    for(const home of plot.homes)used.add(home.id);
+  }
+  return out;
+}
+
+/** Keep the original generator sites if a whole-group proof fails. */
+export function combineSharedEstates(lots:readonly Parcel[], plans:readonly SharedEstatePlan[]) {
+  const lost=new Set(plans.flatMap(p=>p.plot.homes.map(h=>h.id)));
+  const winners=new Map(plans.map(p=>[p.plot.homes[0].id,p.plot.lot]));
+  return lots.flatMap(h=>{
+    const lot=winners.get(h.id);
+    return lot?[lot]:lost.has(h.id)?[]:[h];
+  });
+}
+
 /** @param lot - Exact same site as the active generator.
  * @param input - Local survey. @returns Unbuilt candidates; a tree across
  * the page line belongs to its root, not to the centre of the parcel. */
-export function* massingOptions(lot: Parcel, input: PageInput, survey?: FuelSurvey) {
-  for (const slot of divide(lot, input, survey)) {
+export function* massingOptions(lot: Parcel, input: PageInput, survey?: FuelSurvey, shared?:readonly Slot[]) {
+  for (const slot of shared??divide(lot, input, survey)) {
     const first = slot.options[0]?.classId;
     if (
       slot.id !== lot.id &&
@@ -671,8 +747,34 @@ export async function infill(
   drives = new Map<string, CourtGate["cut"][]>(),
 ): Promise<Parts & { readonly parishes: readonly ParishLease[] }> {
   const cornerTrials: WorkyardCorner[] = [];
-  const lots = frontages(plan,input,surface,true,input.industrialCornerBanks && input.landUseCovers
+  const originalLots = frontages(plan,input,surface,true,input.industrialCornerBanks && input.landUseCovers
     ? corner=>cornerTrials.push(corner) : undefined);
+  const agreed:SharedEstatePlan[]=[];
+  const prebuilt = new Map<string,Map<string,Asset>>();
+  const baseSurvey={plan,surface,lots:originalLots.filter(l=>!l.fitness)};
+  // The parcel and the cut have the same signed owner. A foreign survey
+  // keeps its catalogue plots but never builds plate/yard/half a driveway.
+  for(const shared of sharedEstatePlans(originalLots,input,baseSurvey)){
+    const site=shared.plot.lot;
+    if(!inBounds(input.bounds,site.at))continue;
+    const built=new Map<string,Asset>();
+    for(const slot of shared.slots){
+      const choice=slot.options[0];
+      if(!choice)break;
+      const selected=await input.resolve(stockRequest(input,site,slot,choice,input.contextAt(slot.at)));
+      if(selected.issue||choice.providerId&&choice.providerId!==selected.asset.providerId)break;
+      const asset=slot.id.startsWith(site.id+longResidentialCourt+"yard-")?
+        longEstateYardStock(slot,selected.asset,input,surface,site.yaw):
+        longMotorStockFits(site,slot,selected.asset)?selected.asset:undefined;
+      if(!asset)break;
+      built.set(slot.id,asset);
+    }
+    if(built.size!==shared.slots.length)continue;
+    prebuilt.set(site.id,built);
+    agreed.push(shared);
+  }
+  const sharedSlots=new Map(agreed.map(s=>[s.plot.lot.id,s.slots]));
+  const lots=combineSharedEstates(originalLots,agreed);
   const homeLots = lots.filter(p=>!p.fitness);
   if (cornerTrials.length) {
     const survey={plan,surface,lots:homeLots};
@@ -721,7 +823,7 @@ export async function infill(
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
     const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
     const survey = { plan, surface, lots:homeLots };
-    let slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, survey)) : [];
+    let slots = local || garden || roadOwner ? (sharedSlots.get(lot.id) ?? leases.get(lot.id) ?? divide(lot, input, survey)) : [];
     let certifiedStock: Map<string, Asset> | undefined;
     let rearMotorCourt:Slot|undefined;
     const parkingReports=new Map<string,ReturnType<typeof parkingReceipt>>();
@@ -859,9 +961,10 @@ export async function infill(
     }
     let expandedMotorEstate=false;
     if((local||roadOwner)&&slots.some(s=>s.id.startsWith(lot.id+longResidentialCourt))){
-      const built=new Map<string,Asset>();
+      const ready=prebuilt.get(lot.id);
+      const built=ready??new Map<string,Asset>();
       const site=motorEstateLand(lot);
-      for(const slot of slots){
+      for(const slot of ready?[]:slots){
         const offer=slot.options[0];
         if(!offer)break;
         const hit=await input.resolve(stockRequest(input,lot,slot,offer,input.contextAt(slot.at)));
@@ -882,7 +985,7 @@ export async function infill(
         const extra=await offerRoomyFamilyKit(site,input,surface,slots,built,(slot,offer)=>
           input.resolve(stockRequest(input,lot,slot,offer,input.contextAt(slot.at))));
         if(extra)slots=extra.slots;
-        certifiedStock=extra?.stock??built;expandedMotorEstate=!!lot.spaciousEstate;
+        certifiedStock=extra?.stock??built;expandedMotorEstate=!!lot.spaciousEstate||!!ready;
       }else slots=divide(lot,input,survey,false,false,true);
     }
     if (local && slots.some(s => s.id.startsWith(lot.id + screenedCourt))) {

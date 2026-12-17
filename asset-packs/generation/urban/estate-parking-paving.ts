@@ -3,7 +3,7 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Asset, ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { clearWalk, type Slot } from "./pockets";
-import { estateThroatLead, estateThroatMouth, longEstatePockets } from "./long-estate-pockets";
+import { estateBankShortening, estateThroatLead, estateThroatMouth, longEstatePockets, type EstateBankSize } from "./long-estate-pockets";
 import { aggregate } from "../terrain/aggregate";
 import { snowCover } from "../terrain/season";
 
@@ -12,6 +12,7 @@ export const estateParkingLayout = "estate-parking";
 export const longCourtLayout = "long-estate-parking";
 export const longCourtLead = estateThroatLead;
 export const longCourtMinimum = 32.64;
+export const longRunForBank=(spaces:EstateBankSize)=>longCourtMinimum-estateBankShortening(spaces);
 export const estateParkingRise = .23;
 export const estateAisle = 6.04;
 export const estateBayWidth = 2.68;
@@ -101,22 +102,25 @@ function estateFaces(run:number,rows:readonly[number,number],far:boolean){
 }
 
 /** @param r - Straight-fed whole estate with a real signed public walk.
- * @returns The same native bay kit with ten full spaces and a deliberately
+ * @returns The same native bay kit with measured full-size spaces and a deliberately
  * unmarked terminal, a tapered private throat and an independent table at
  * the existing sidewalk grade. Near/Far preserve every physical joint. */
 export function longParkingPaving(r:ResolveRequest){
-  const {layout,run,apron,markings,edgeVariant}=r.params??{};
+  const {layout,run,apron,markings,edgeVariant,perBank}=r.params??{};
+  const spaces:EstateBankSize=perBank===3||perBank===4||perBank===6?perBank:5;
+  const shorter=estateBankShortening(spaces);
   if(layout!==longCourtLayout||r.strictEra==="medieval"||r.context?.region!=="russia"||
     (r.context.era!==undefined&&r.context.era!=="modern")||
     (r.context.landUse!==undefined&&r.context.landUse!=="residential"&&r.context.landUse!=="mixed")||
-    typeof run!=="number"||typeof apron!=="number"||!Number.isFinite(run+apron)||run<longCourtMinimum||run>43||
+    typeof run!=="number"||typeof apron!=="number"||!Number.isFinite(run+apron)||run<longRunForBank(spaces)||run>43||
+    (perBank!==undefined&&perBank!==3&&perBank!==4&&perBank!==6)||
     apron<3.2||apron>6.8||(markings!==undefined&&markings!==0&&markings!==1)||
     typeof edgeVariant!=="number"||!Number.isInteger(edgeVariant)||edgeVariant<0||edgeVariant>31||
-    Object.keys(r.params??{}).some(k=>!["layout","run","apron","markings","edgeVariant"].includes(k)))
+    Object.keys(r.params??{}).some(k=>!["layout","run","apron","markings","edgeVariant","perBank"].includes(k)))
     return rejection(r,"conflict","Large estate parking needs a full signed residential lot.");
-  const pivot=(run-longCourtLead-apron)/2,f=estateFaces(run,[5,5],r.lod===2);
+  const pivot=(run-longCourtLead-apron)/2,f=estateFaces(run,[spaces,spaces],r.lod===2);
   const top=estateParkingRise,half=estateAisle/2,entrance=-longCourtLead,street=entrance-apron;
-  const edge=longEstatePockets(run,(r.seed+edgeVariant*811)>>>0);
+  const edge=longEstatePockets(run,(r.seed+edgeVariant*811)>>>0,spaces);
   const walkEdge=entrance-clearWalk;
   const wet=r.context?.wetness??0,snow=r.context?.snow??0,g=.459-.11*wet+.08*snow;
   const meshes:GalleryMesh[]=[];
@@ -151,9 +155,9 @@ export function longParkingPaving(r:ResolveRequest){
   // Keep the outside structural slab walls, markings and drivable chart.
   emit("estate-throat-batter","estate-compacted-gravel",[g-.034,g-.063,g-.104],edge.batter,false,"gravel",true);
   emit("estate-edge","estate-asphalt-edge",[.30,.287,.26],
-    [wall(0,-5.70,28.10,-5.70),wall(28.10,5.70,0,5.70)],false);
+    [wall(0,-5.70,28.10-shorter,-5.70),wall(28.10-shorter,5.70,0,5.70)],false);
   if(markings!==0)emit("estate-stall-lines","estate-stall-lines",[.84,.82,.754],f.paint,true);
-  return assetResult(r,"base.public-paving",{layout,run,apron,bays:10,rise:top,aisle:estateAisle,
+  return assetResult(r,"base.public-paving",{layout,run,apron,bays:2*spaces,...(perBank!==undefined&&{perBank}),rise:top,aisle:estateAisle,
     stallWidth:estateBayWidth,stallLength:estateBayLength,edgeVariant,...(markings!==undefined&&{markings})},meshes,0,{x:0,y:0,z:0});
 }
 

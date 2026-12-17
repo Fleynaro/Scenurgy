@@ -8,7 +8,7 @@ import { spatialIndex, touches } from "./spatial";
 import { groveBounds, planting } from "../terrain/vegetation";
 import { streets } from "../urban";
 import { frontages } from "../urban/frontage";
-import { massingOptions } from "../urban/infill";
+import { combineSharedEstates, massingOptions, sharedEstatePlans } from "../urban/infill";
 import { Skyline } from "../urban/skyline";
 import { offset } from "../urban/metric";
 import { type SurveyInput } from "../urban/district";
@@ -48,7 +48,16 @@ export function horizon(
   signal?.throwIfAborted();
   const network = streets(input, surface);
   const { pavement, layout } = publicWay(network, input, surface);
-  const lots = frontages(network, layout, surface);
+  const ordinary = frontages(network, layout, surface);
+  const survey = { plan: network, surface, lots: ordinary };
+  const offered = sharedEstatePlans(ordinary, layout, survey);
+  // Check the same protected amenities as native stock. Only a candidate
+  // block pays for the additional complete fitness survey.
+  const complete = offered.length ? frontages(network, layout, surface, true) : undefined;
+  const joined = complete ? sharedEstatePlans(complete, layout,
+    { ...survey, lots: complete.filter(lot => !lot.fitness) }) : offered;
+  const lots = combineSharedEstates(ordinary, joined);
+  const estateSlots = new Map(joined.map(group => [group.plot.lot.id, group.slots]));
   const reservations = [
     ...input.reservations,
     ...pavement,
@@ -92,7 +101,7 @@ export function horizon(
         roofColour: 0x626566,
       });
   for (const lot of lots)
-    for (const { slot, options } of massingOptions(lot, input, { plan: network, surface })) {
+    for (const { slot, options } of massingOptions(lot, input, { plan: network, surface }, estateSlots.get(lot.id))) {
       signal?.throwIfAborted();
       for (const option of options) {
         if (option.classId === "tree") {

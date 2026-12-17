@@ -13,7 +13,13 @@ export const estateThroatLead=2.16, estateThroatMouth=1.9;
 // The production vehicle test independently measures wheel and body motion
 // against these courses. No fixture poses or world locations enter generation.
 const lastTire=31.05, safeBodyEnd=31.9;
-const gaps=[[.10,1.10],[5.49,6.03],[10.61,11.58],[16.16,17.13],[21.73,23.06]] as const;
+export const estateBankSizes=[6,5,4,3] as const;
+export type EstateBankSize=(typeof estateBankSizes)[number];
+/** Each removed space gives its complete interval back to the site. The
+ * last tyre and body reserve move with the turning head, not towards the
+ * last parked car. The original five-space geometry stays byte-identical. */
+export const estateBankShortening=(spaces:EstateBankSize)=>(5-spaces)*5.56;
+const gaps=[[.10,1.10],[5.49,6.03],[10.61,11.58],[16.16,17.13],[21.73,23.06],[27.29,28.62]] as const;
 
 /** @returns One strip with upward winding in the common long-court frame. */
 function strip(s0:number,s1:number,bank:Bank,i0:number,i1:number,o0:number,o1:number,y=rise):CourtFace{
@@ -60,11 +66,12 @@ function throatBatter(bank:Bank,from:number,to:number):CourtFace[] {
  * shoulders, bearing garden soil and interrupted concrete curbs. The vehicle
  * spine never cuts through a bed. Granular strips are flush with the aisle;
  * neither a tyre path nor a bumper overhang sees a raised cross obstruction. */
-export function longEstatePockets(run:number,seed:number){
+export function longEstatePockets(run:number,seed:number, spaces:EstateBankSize=5){
+  const shorter=estateBankShortening(spaces);
   const parking:CourtFace[]=[], shoulders:CourtFace[]=[], turn:CourtFace[]=[], ground:CourtFace[]=[], curbs:CourtFace[]=[], batter:CourtFace[]=[];
   const chance=(k:string)=>dice(seed,"pocket:"+k);
   const first:Bank=chance("garden-side")<.5?-1:1;
-  const stop=Math.max(safeBodyEnd,run-.72);
+  const stop=Math.max(safeBodyEnd-shorter,run-.72);
   const curbWidth=.14;
   function curb(bank:Bank,s0:number,s1:number,q0:number,q1:number){
     const cap=.283,base=.038;
@@ -80,7 +87,7 @@ export function longEstatePockets(run:number,seed:number){
     // cheek has room for a short patch without narrowing the public table.
     const near=bank===first;
     const firstBreak=near?1:2;
-    const lastBreak=near?3:4;
+    const lastBreak=spaces===6?(near?4:5):spaces===5?(near?3:4):spaces===4?3:-1;
     let last=0;
     for(const [which,[lo,hi]] of gaps.entries()){
       if(which!==firstBreak&&which!==lastBreak)continue;
@@ -94,14 +101,14 @@ export function longEstatePockets(run:number,seed:number){
       shoulders.push(strip(start,end,bank,neck1,neck2,edge,edge));
       last=end;
     }
-    const endBay=27.51;
+    const endBay=27.51-shorter;
     parking.push(strip(last,endBay,bank,aisle,aisle,edge,edge));
     // The broad final turn runs on a pair of flared pockets, not on both
     // original asphalt corners. This profile stays beyond both tire hands.
     // Retain full breadth while the last occupied bay is still exposed.
     const tail:readonly (readonly[number,number])[]=[
-      [endBay,edge],[28.10,edge],[29,5.08],[30,4.78],[30.68,4.19],[lastTire,4.04],
-      [Math.min(stop-.20,31.70),aisle+.30+(near?.18:0)],[stop,aisle+.22+(near?.16:0)],
+      [endBay,edge],[28.10-shorter,edge],[29-shorter,5.08],[30-shorter,4.78],[30.68-shorter,4.19],[lastTire-shorter,4.04],
+      [Math.min(stop-.20,31.70-shorter),aisle+.30+(near?.18:0)],[stop,aisle+.22+(near?.16:0)],
     ];
     for(let i=1;i<tail.length;i++){
       const a=tail[i-1],b=tail[i];if(!a||!b)continue;
@@ -116,8 +123,8 @@ export function longEstatePockets(run:number,seed:number){
     ground.push(strip(stop,run,bank,0,0,edge,edge,.060));
     // Curb outside the *body*, not just outside the tyre. No curb at the
     // inner edge of the taper or at bays with a proud rear bumper swing.
-    curb(bank,30.23,31.08,5.54,5.08);
-    curb(bank,31.08,stop,5.08,4.72);
+    curb(bank,30.23-shorter,31.08-shorter,5.54,5.08);
+    curb(bank,31.08-shorter,stop,5.08,4.72);
     const inlet=near?[-1.91,-.22]:[-1.98,-.53];
     const s0=inlet[0]??-1.91,s1=inlet[1]??-.22;
     ground.push(soil(s0,s1,bank,[2.35,3.54]));
@@ -143,7 +150,9 @@ export function longEstatePocketPlants(paving:Instance,seed:number,lod:0|1|2):In
   if(layout!=="long-estate-parking"||typeof run!=="number"||typeof apron!=="number"||lod===2||
     !paving.meshes.some(m=>m.part==="estate-pocket-soil")||!context||
     (context.snow??0)>.54||(context.winter??0)>.71||(context.plantCover??1)<=0)return;
-  const stop=Math.max(safeBodyEnd,run-.72),pivot=(run-2.16-apron)/2;
+  const perBank = paving.params?.perBank;
+  const shorter=estateBankShortening(perBank===3||perBank===4||perBank===6?perBank:5);
+  const stop=Math.max(safeBodyEnd-shorter,run-.72),pivot=(run-2.16-apron)/2;
   const positions:number[]=[],normals:number[]=[],colors:number[]=[],uv:number[]=[],indices:number[]=[];
   const key="estate-edge:plant:", plants=(seed+Number(edgeVariant??0)*811)>>>0;
   const roll=(i:number,axis:string)=>dice(plants,key+String(i)+axis);
