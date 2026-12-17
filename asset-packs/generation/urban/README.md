@@ -21,6 +21,17 @@ and reservation tests retain their original authority. The [native page
 regression](../../../tests/integration/vector/russian-ward-frontage.test.ts)
 compares two seeds and checks that roads stay in place.
 
+**Neighbourhood institutions.** The fitted Russian city may use an uncommitted
+office entrance for a clinic or house of culture when a nearby apartment
+catchment lacks an elected hall and the original two-lane street still has
+a usable sidewalk on that bank. This reuses the surveyed plot and paving,
+not an extra construction quota. Existing shops, parks, nurseries, drawn
+objects and working or mixed-region exclusions keep first refusal. This
+extension applies only to authored city outlines. The [native regression
+cases](../../../tests/integration/vector/russian-authored-local-institutions.test.ts)
+check two actual editor maps, three native LODs, the walk seam, and thin
+authored exclusions without moving the street.
+
 [Station contract](types.ts): an occurrence is a local road graph, one XZ
 origin, one reference elevation and a yaw in radians from +Z towards +X.
 Links use **full** physical corridor widths (public strokes 2–30 m including

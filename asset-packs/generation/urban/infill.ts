@@ -80,7 +80,7 @@ import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
 import { industrialCourt, workyardApproachId, workyardStockFits } from "./industrial-court";
 import { districtCottage } from "./soft-district";
-import { civicFrontage, isLandmark } from "./civic";
+import { civicFrontage, isLandmark, neighbourhoodInstitution } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
 import { retreatStock, squareRetreat } from "./square-retreat";
@@ -395,6 +395,8 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
       local?.providerId === "russia.civic-commercial" && options[0] === local && !local.params) {
     const nursery = nurseryCourt(lot, input, survey, step);
     if (nursery) return nursery;
+    const institution = neighbourhoodInstitution(lot, input, survey);
+    if (institution) options.unshift(institution);
   }
   // A public court comes after dedicated venues and real access leases.
   // Only ordinary housing or an existing historic civic frontage may
