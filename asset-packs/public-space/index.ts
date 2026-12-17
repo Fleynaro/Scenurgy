@@ -1,7 +1,9 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
 import type { SymbolDefinition } from "@scenurgy/contracts";
 import { symbol, substances } from "./workshop/controls";
-import { roles, sculptureRoles } from "./workshop/fixture";
+import { roles, sculptureRoles, rideRoles } from "./workshop/fixture";
+import observationWheel from "./observation-wheel";
+import rideEntry from "./ride-entry";
 import statue from "./statue";
 import fountain from "./fountain";
 import memorial from "./memorial";
@@ -22,7 +24,8 @@ const civic10 = [
   sportsGoal,
   basketballHoop,
 ];
-export const fixtures = [...civic10, statue];
+const civic11 = [...civic10, statue];
+export const fixtures = [...civic11, observationWheel, rideEntry];
 /** @param version - A pinned descriptor inventory; existing hosts retain
  * the same eight links. @param supply - Operations in manifest order.
  * @param vocabulary - Semantic parts emitted by exactly this edition. */
@@ -52,7 +55,10 @@ function edition(version: string, supply: typeof fixtures, vocabulary: readonly 
   } satisfies AssetProviderPack["current"];
 }
 export const publicSpace = {
-  current: edition("1.1.0", fixtures, [...roles, ...sculptureRoles]),
-  retained: [edition("1.0.0", civic10, roles)],
+  current: edition("1.2.0", fixtures, [...roles, ...sculptureRoles, ...rideRoles]),
+  retained: [
+    edition("1.0.0", civic10, roles),
+    edition("1.1.0", civic11, [...roles, ...sculptureRoles]),
+  ],
 } satisfies AssetProviderPack;
 export const publicSpaceManifest = publicSpace.current.manifest;

@@ -69,7 +69,7 @@ export function register<D extends Schema>(
     description: string;
     category: string;
     kg: number;
-    sheet: string;
+    sheet?: string;
     examples: readonly (readonly [string, string, Partial<Spec<D>>])[];
   },
 ) {
@@ -206,7 +206,7 @@ export function register<D extends Schema>(
       category,
       fields: [detail, ...fields],
       tags: ["public", "outdoor", category.toLowerCase(), ...id.split("-")],
-      presetSheet: { url: meta.sheet, columns: 2, aspect: 1 },
+      ...(meta.sheet && { presetSheet: { url: meta.sheet, columns: 2, aspect: 1 } }),
       presets: meta.examples.map(([name, description, changes]) => ({
         name,
         description,

@@ -65,7 +65,12 @@ export const sculptureRoles = [
   "hair",
   "staff",
 ] as const;
-type Role = (typeof roles)[number] | (typeof sculptureRoles)[number];
+/** Entry and wheel terminology is new in 1.2. Older worlds keep their
+ * original symbol sets, not just their previous list of available links. */
+export const rideRoles = [
+  "axle", "spoke", "gondola", "window", "roof", "deck", "gate", "counter", "handrail", "frame",
+] as const;
+type Role = (typeof roles)[number] | (typeof sculptureRoles)[number] | (typeof rideRoles)[number];
 interface Detail {
   /** Largest visible level, all if unspecified. */ last?: Level;
   /** Request a stable physics proxy independent of current render detail. */ solid?: boolean;
