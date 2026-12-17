@@ -4,6 +4,7 @@ import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { obstacles } from "../../../apps/client/games/drive/obstacles";
 import { expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- physical owner and actual projected face frame.
+import { innerPlayStock } from "../../../asset-packs/generation/urban/inner-yard";
 import { address, offset, relative } from "../../../asset-packs/generation/urban/metric";
 
 const context = { era:"modern", region:"russia", density:0.71, cost:0.42, urbanDetail:0.85, warmth:0.46 } as const;
@@ -47,7 +48,7 @@ it("runs a signed shared lane and a separate two-metre pedestrian branch into a 
     accepted++;
     expect([play,equipment,seat].every(i=>i.meshes.some(m=>m.indices.length>0))).toBe(true);
     expect(path.params?.depth).toBe(2);
-    expect(["climbing-frame","swing"]).toContain(equipment.classId);
+    expect(["climbing-frame","swing","sandpit","play-slide"]).toContain(equipment.classId);
     expect(group.some(i=>i.classId==="garage-row")).toBe(false);
     expect(drive.params).toMatchObject({layout:"service-drive",width:5.6,shortCourt:true});
     expect(group.filter(i=>i.id.endsWith(":drive"))).toHaveLength(1);
@@ -83,7 +84,7 @@ it("runs a signed shared lane and a separate two-metre pedestrian branch into a 
     expect(Math.abs(relative(path.at,path.yaw,play.at).z)+z).toBeGreaterThan(2);
     expect(contacts).toBeGreaterThan(140);
     console.log("INNER_YARD_NATIVE",JSON.stringify({seed:site.seed,owner:owner(path.at),contacts,
-      drive:drive.at,width:path.params?.width,pad:[play.params?.width,play.params?.depth],limits}));
+      drive:drive.at,width:path.params?.width,classId:equipment.classId,pad:[play.params?.width,play.params?.depth],limits}));
   }
   expect(accepted).toBeGreaterThan(0);
 },55000);
@@ -96,3 +97,14 @@ it("does not take the compact four-stair service yard merely to force an amenity
   expect(group.filter(i=>i.id.startsWith(cramped.key+"pocket:"))).toEqual([]);
   expect(group.find(i=>i.id===cramped.key+"drive")?.params?.width).toBe(5.6);
 },26000);
+
+it("selects different family activities from real available room without changing another region", () => {
+  const see = (width: number, depth: number, region: "russia" | "american" = "russia") => Array.from({length:128},
+    (_,seed)=>innerPlayStock({...context,region},seed,"generic-lot",width,depth).classId);
+  const roomy = see(5.5, 9.5), restricted = see(4.5, 8.95);
+  expect(new Set(roomy)).toEqual(new Set(["sandpit", "play-slide", "swing", "climbing-frame"]));
+  expect(see(5.5,9.5)).toEqual(roomy);
+  expect(restricted).not.toContain("play-slide");
+  expect(restricted).toContain("sandpit");
+  expect(new Set(see(5.5,9.5,"american"))).toEqual(new Set(["swing","climbing-frame"]));
+});

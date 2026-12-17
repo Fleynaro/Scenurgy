@@ -18,6 +18,8 @@ const modules = import.meta.glob<{ default: readonly GalleryBuilder[] }>(
 );
 const { builders, catalog } = await discover(modules);
 const cases: Record<string, GalleryValues> = {
+  sandpit: { width: 2.41, depth: 2.18, ledge: .22, paired: false, planks: 3 },
+  "play-slide": { width: .60, deck: .85, run: 2.25, rungs: 5, rail: .52 },
   carousel: { stations: 7, radius: 4.94, coaches: 3, headroom: 2.88, stroke: 0.34, bays: 13 },
   "observation-wheel": { cabins: 13, radius: 19.1, laced: false, web: 1.07, drop: 0.48, mullions: 9 },
   "ride-entry": { lane: 1.26, length: 7.7, mirror: true, steps: 5, rail: 1.22, lower: false },
@@ -110,7 +112,7 @@ function audit(model: GalleryModel) {
   }
   return { bytes, parts, hash: digest.digest("hex"), triangles: measure(model).triangles };
 }
-it("discovers exactly the twelve standalone fixture families without a scene entry", () => {
+it("discovers exactly the installed standalone fixture families without a scene entry", () => {
   expect(catalog.warnings).toEqual([]);
   expect([...builders.keys()].sort()).toEqual(
     Object.keys(cases)
@@ -376,4 +378,16 @@ it("keeps the requested extra lift effective even on a tall multi-tier fountain"
   expect(audit(await build("fountain", { ...p, arc: 0.25 })).hash).not.toBe(
     audit(await build("fountain", { ...p, arc: 0.55 })).hash,
   );
+});
+
+it("actually covers the sand bed and chute with their own surfaces at each LOD", async () => {
+  for (const lod of ["near", "mid", "far"]) {
+    const bed = await build("sandpit", {lod});
+    expect(pick(bed, 0, 0, true)).toBe("bed.sand");
+    expect(pick(bed, 0, -.84, true)).toBe("perch-1.board");
+    const slide = await build("play-slide", {lod});
+    for (const z of [-1.25, -.94, -.70, -.39, -.13, .14, .31])
+      for (const x of [-.20, 0, .20])
+        expect(pick(slide, x, z, true)).toMatch(/^chute[.]panel/);
+  }
 });

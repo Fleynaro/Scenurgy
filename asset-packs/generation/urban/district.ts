@@ -1,4 +1,5 @@
 import { laneEnvelope } from "../core/era";
+import { workyardWalks } from "./workyard-walks";
 import { localWalks } from "./local-walks";
 import { weave } from "./weave";
 import { contour, precinct } from "./contour";
@@ -579,7 +580,7 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
           }
         }
         const walks = bearing === 2 ? undefined : localWalks(input, d, run, horizontal, horizontal ? j : i);
-        runs.push(walks ? { ...run, walks } : run);
+        runs.push(walks ? { ...run, walks: workyardWalks(input, run, walks) } : run);
       }
     });
     if (neighbourhood?.swaps.size) {

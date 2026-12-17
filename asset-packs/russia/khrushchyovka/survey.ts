@@ -1,3 +1,4 @@
+import { roofAccess } from "./roof-access";
 import { Draft, type V } from "@scenurgy/buildings-pack/houses/draft";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { Block } from "./parameters";
@@ -124,6 +125,7 @@ function crown(d: Draft, p: Block, width: number, top: number) {
         [s * (width / 2 - 0.085), edge, 0], [0.206, 0.055, p.depth - 0.376], opt);
     }
   }
+  if (!gable) roofAccess(d, p, datum + 0.06);
   // Service risers follow each section separately. The stack originates inside
   // the roof, not on the roof centre line, so a sloping sheet always intersects.
   const pitch = width / p.sections;

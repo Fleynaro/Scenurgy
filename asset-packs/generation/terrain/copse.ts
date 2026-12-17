@@ -5,9 +5,11 @@ import { foliageMap } from "../core/foliage";
 import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
 import type { Approach } from "./access";
 import { groveFootprint, groveGrassSeat } from "./grove-ground";
+import { surveyBearing } from "./bearing";
 import { fade, noise, outside, type LandSurface } from "./fields";
 import { edgeCover, exposed, island, groveCover, mownMargin } from "./meadow";
 import { serviceFringe } from "./service-fringe";
+import { townEdgeGrowth } from "./town-edge-growth";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -435,6 +437,26 @@ export function undergrowth(
       const dry = sprigs && !refs.length && !lawn && !grove && !swale && survey.road > 8 &&
         survey.wet > 10 && grade.slope <= .225 ? verge?.(p, context, footprint) : undefined;
       if (dry) kind = dry === "stubble" ? stubble : tussock;
+      // Choose only within the existing full-envelope approval, never on a
+      // work verge, an estate reservation, or a protected historic sliver.
+      let edge = !dry && !interior && !refs.length && sprigs && grade.slope <= .225
+        ? townEdgeGrowth(map.seed, p, survey, context, brush) : undefined;
+      if (edge) {
+        const loop = groveFootprint(p, reach);
+        if (input.protectedLand?.(loop) || input.landUseOverlap?.(loop, ["service", "industrial"])) edge = undefined;
+        // Never move an inherited root to fit different stem geometry.
+        // On rolling terrain switch only if the existing fitted plane seats
+        // the ENTIRE stock's support square without any extra sink.
+        if (edge && grade.slope) {
+          if (groveGrassSeat(field, p, loop, grade) !== grade.y) edge = undefined;
+        } else if (edge) {
+          // A level centre sample is not a flat footprint. This bearing has
+          // an exact equal-knot fast path on the common planar verge.
+          const bearing = surveyBearing(field, loop);
+          if (!bearing || bearing.min < grade.y - .064 || bearing.max > grade.y + .095) edge = undefined;
+        }
+      }
+      if (edge) kind = edge === "cut" ? cutMeadow : edge === "thin" ? stubble : edge === "long" ? 1 : 3;
       const meshes = stock(kind, grade.slope, sprigs);
       // A small detail permit for the active viewer only. Keep the same
       // habitat and geographic envelope as the authored undergrowth, not
@@ -454,6 +476,7 @@ export function undergrowth(
         params: {
           brush,
           ...(dry && { dryVerge: dry }),
+          ...(edge && { townEdge: edge }),
           ...(shoots > 0 && {shoots}),
           ...(interior && {
             habitat: grove ? "grove" : lawn ? "meadow" : swale ? "swale" : "island",

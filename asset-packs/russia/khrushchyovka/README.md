@@ -27,7 +27,7 @@ live controls for pieces of a broken lamp.
 
 The examples include pale panels, warm silicate brick, painted ochre with green guards, a three-storey brick walk-up, faded timber retrofits, renovated lemon plaster, open rails on cream brick and a sheet-roof study. They are ordinary [value records](gallery.ts). For a compact hybrid try the first preset, set `sections=1`, `finish=brick`, `seam=0`, `endFinish=plaster`, `roof=gable`, `roofing=metal`, `pitch=21`, `frontRate=1`, `interval=1`, `enclosure=0.3` and adjust the swatches.
 
-The [schema](parameters.ts) is authoritative for ranges, increments and sparse SDK defaults. A preset can override defaults. `seed` (1–99,999), `lod` (near, mid, far) and `destructible` (off by default) are Models controls in addition to the 84 construction and finish fields below. Scalar frequencies and blends use 0–1; counts are integral. Swatches are packed sRGB, displayed as hex.
+The [schema](parameters.ts) is authoritative for ranges, increments and sparse SDK defaults. A preset can override defaults. `seed` (1–99,999), `lod` (near, mid, far) and `destructible` (off by default) are Models controls in addition to the 85 construction and finish fields below. Scalar frequencies and blends use 0–1; counts are integral. Swatches are packed sRGB, displayed as hex.
 
 ### Section plan
 
@@ -113,6 +113,7 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 | Control         | Meaning                 | Domain          | Default  |
 | --------------- | ----------------------- | --------------- | -------- |
+| `roofAccess`    | Stair access on flat roofs | auto, hatch, headhouse, none | auto |
 | `roof`          | Roof form               | flat, gable     | flat     |
 | `pitch`         | Pitch                   | 7–28 °          | 14       |
 | `overhang`      | Eave projection         | 0.15–0.7 m      | 0.37     |
@@ -157,7 +158,7 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 ## Cost and reproduction
 
-For the first preset, seed 5318, the same geometry survey yields:
+The following captures and geometry counts are the recorded baseline before roof maintenance access was added (first preset, seed 5318):
 
 | Geometry | Triangles | Vertices | Geometry bytes | Material batches | Retained detail                                                              |
 | -------- | --------: | -------: | -------------: | ---------------: | ---------------------------------------------------------------------------- |
@@ -177,3 +178,7 @@ node tools/provider-fixtures/asset-review.mjs /tmp/khrushchyovka-review asset-pa
 ```
 
 Use a fresh output directory. The [capture plan](views.json) includes the two overviews and a close view of wood, coated frames, room depth and balcony glass.
+
+### Flat-roof maintenance access
+
+[Roof access](roof-access.ts) selects one stair landing per group of sections spanning up to 52 m. `auto` keeps low walk-ups on sheet-metal hatch curbs; taller blocks may have masonry stair headhouses, weighted by facing and repairs. A block uses one construction order. The metal cap slopes away from the parapet, with a folded return; headhouse doors face along the roof. Footprints respect the existing stack row and the parapet on the shallowest admitted roof. Access is exterior stock, not an open passage into a modeled stairwell. The large forms and material roles survive all geometry tiers; hinges and drip trim drop at Far. `none` or a gabled roof preserves the earlier stock exactly. These fixtures never alter an entrance, ground support or approach. Per installed unit the tested Near/Mid increment is 44 triangles; Far adds 20 triangles for a hatch or 32 for a headhouse. Neither variant adds a draw in the measured one-section panel recipe. See [the multi-seed geometry tests](../../../tests/integration/assets/russia-roof-access.test.ts).

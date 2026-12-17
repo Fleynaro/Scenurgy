@@ -17,12 +17,33 @@ const overlap = (a: Box, b: Box) =>
 
 /** Native street edition belongs to stock, never to the partition or its
  * safety envelope; the same lease can use a different country's suppliers. */
-function playStock(context: Context, seed: number, key: string): Kind {
+export function innerPlayStock(context: Context, seed: number, key: string, width: number, depth: number): Kind {
   const maintained = dice(seed, key + ":upkeep") < 0.28 + 0.58 * (context.cost ?? 0.44);
   const local = context.region === "russia" ? {
     frame: "metal", metal: maintained ? 0x32649b : 0x567480,
     trim: maintained ? 0xe6b33e : 0xb5995d, wear: maintained ? 0.09 : 0.47,
   } : {};
+  // Families with small children can use a quiet boarded pit on a tight
+  // pad. A slide also needs a usable approach AND exit, so only consider it
+  // where the actual measured play recess leaves two free landing zones.
+  // Independent seeded draws change the physical programme, not just paint.
+  if (context.region === "russia" && context.era === "modern" && (context.urbanDetail ?? 1) >= .65) {
+    const draw = dice(seed, key + ":family-programme");
+    const small = width < 5.2, extent = depth >= 9.18;
+    const quiet = (small ? .36 : .23) + .08 * (1 - (context.cost ?? .44));
+    const slide = width >= 4.85 && extent ? .28 + .10 * (context.cost ?? .44) : 0;
+    if (draw < quiet) return { classId: "sandpit", params: {
+      width: small ? 1.74 : 2.16, depth: extent ? 2.08 : 1.64,
+      rim: small ? .24 : .29, planks: maintained ? 2 : 3, paired: !small, ledge: .20,
+      fill: maintained ? .74 : .58, wear: maintained ? .10 : .42,
+    }};
+    if (draw < quiet + slide) return { classId: "play-slide", params: {
+      width: small ? .48 : .56, deck: small ? .70 : .94, run: small ? 1.54 : 1.89,
+      ladder: small ? .37 : .49, rungs: small ? 3 : 4, rail: small ? .46 : .54,
+      timberDeck: !maintained, paint: maintained ? 0x426e69 : 0x687a72,
+      wear: maintained ? .09 : .41,
+    }};
+  }
   if (dice(seed, key + ":activity") < 0.58) return {
     classId: "climbing-frame", params: { ...local, radius: 1.05, height: 1.46, sides: 8, tiers: 3, alternate: true },
   };
@@ -125,7 +146,7 @@ export function innerYard(
     return { replacedShade: shade, slots: [
       make("walk", branch, paving(branch)),
       make("play-surface", play, paving(play)),
-      make("play-equipment", equipment, playStock(input.contextAt(playAt), input.map.seed, lot.id), rise),
+      make("play-equipment", equipment, innerPlayStock(input.contextAt(playAt), input.map.seed, lot.id, width, depth), rise),
       make("seat", seat, { classId: "bench", params: { shell: "wood", places: 3, armEnds: true, gap: 0 } }, rise),
     ] };
   }

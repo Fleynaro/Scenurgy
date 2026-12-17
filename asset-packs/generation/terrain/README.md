@@ -523,3 +523,9 @@ An authored medieval area vetoes a modern dry-verge variant only where it
 intersects the plant's existing reserved footprint. A distant medieval
 district does not change the modern verge's shape, and a thin protected
 overlap keeps the original plant even when its root remains outside.
+
+### Outer-town grass: occupied frontages, rough seed margins and damp pockets
+
+The open modern Russian fringe reuses already admitted native grass and scrub roots, not another scatter layer. Where an actual road and occupied frontage coincide, irregular short-cut grass and low scrub take the place of rougher growth. Out in the verge, signed fresh-bank distance, local wetness and a two-scale continuous exposure field select thin, open stubble, ordinary unspecialized clumps, or fuller tall sprays. The two stock sizes differ in actual height and fan count, not just colour. No extra root, atlas, canopy or Far instance is authorized. An authored planting veto, winter, water, work/historic footprint, private reservation, access cut, established service-edge stock or unsupported grade keeps precedence. Existing paths, protection, collision, interactive vegetation and lighting are unchanged.
+
+[Outer-verge native tests](../../../tests/integration/vector/russian-outer-verge.test.ts) compare original signed positions under independently authored dry/wet weather; inspect root contacts and mesh bounds, and exercise American, service/industrial, winter and zero-cover controls. World Editor or driving captures remain a separate gate.

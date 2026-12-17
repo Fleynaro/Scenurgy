@@ -70,6 +70,7 @@ const balconies = {
 };
 const roof = {
   roof: choice("Roof form", "flat", "gable"),
+  roofAccess: choice("Flat roof stair access", "auto", "hatch", "headhouse", "none"),
   pitch: range("Pitch", 14, 7, 28, 1, "°"),
   overhang: m("Eave projection", 0.37, 0.15, 0.7),
   parapetHeight: m("Flat roof upstand", 0.28, 0.12, 0.65),

@@ -19,11 +19,13 @@ Twelve independent civic landmarks, play structures, court fixtures and amusemen
 | [Ticket landing](ride-entry/README.md) | 23 | 4 | 6912 / 2928 / 944 |
 | [Pavilion carousel](carousel/README.md) | 28 | 4 | 36032 / 21040 / 7656 |
 
+The [sandpit](sandpit/README.md) and [play slide](slide/README.md) add two family-play options without allocating a new park or changing neighbouring road access.
+
 ## Using and checking the pack
 
-Install `publicSpace.current` from `@scenurgy/public-space-pack` for schema 1, edition 1.3.0 (retained 1.0.0 keeps its initial eight operations; 1.1.0 retains all nine including the statue; 1.2.0 keeps the wheel and admission landing). The editor auto-discovers `gallery.ts`. Each card calls the same provider as the linked operation, not a preview-only approximation. Choose **Public Space** in Models. All examples in the linked leaf READMEs show native Models captures, not concept images.
+Install `publicSpace.current` from `@scenurgy/public-space-pack` for schema 1, edition 1.4.0 (retained 1.0.0 keeps its initial eight operations; 1.1.0 retains all nine including the statue; 1.2.0 keeps the wheel and admission landing; 1.3.0 retains all twelve including the carousel). The editor auto-discovers `gallery.ts`. Each card calls the same provider as the linked operation, not a preview-only approximation. Choose **Public Space** in Models. See individual leaf notes for available native captures.
 
-Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the root. The focused matrix covers all 48 presets at three requested levels, held-out combinations, opposite alternating limits, invalid controls, replay tampering, low leases, cancellation, deterministic geometry, aperture picks and structural seating. The default visual review uses near perspective, front, rear, both sides, and matching mid/far perspective. Captures used local Chromium software rendering. These checks do not establish device frame budgets, contact safety, live play, NPC perception, collision engine cooking or World publication.
+Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the root. The focused matrix covers all fixture presets at three requested levels, held-out combinations, opposite alternating limits, invalid controls, replay tampering, low leases, cancellation, deterministic geometry, aperture picks and structural seating. The default visual review uses near perspective, front, rear, both sides, and matching mid/far perspective. Captures used local Chromium software rendering. These checks do not establish device frame budgets, contact safety, live play, NPC perception, collision engine cooking or World publication.
 
 ## Use in a generated world
 

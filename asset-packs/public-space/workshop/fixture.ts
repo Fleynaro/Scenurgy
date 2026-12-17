@@ -7,7 +7,7 @@ import {
   type SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
-import { local, symbol, substances, transmission, type Finish } from "./controls";
+import { local, symbol, playSubstances, transmission, type Finish } from "./controls";
 import { profileCost } from "./inspection";
 import { Draw, cost, mix, pose, turn, type Section, type V, type Level } from "./section";
 
@@ -240,7 +240,7 @@ export class Fixture {
         id: f.id,
         part: f.id,
         appearance: symbol("finish." + f.finish),
-        substance: symbol("substance." + substances[f.finish]),
+        substance: symbol("substance." + playSubstances[f.finish]),
         optical: pass ? { kind: "transmissive", transmittance: pass } : { kind: "opaque" },
       });
       for (const part of f.sections) {
