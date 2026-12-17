@@ -1,6 +1,7 @@
 import type { Asset, Context, PageInput } from "../contracts";
 import { boundsOf, dice, owner, pointInPolygon } from "../core";
 import { touches } from "../core/spatial";
+import { civicForecourt } from "./civic-forecourt";
 import { civicFrontage } from "./civic";
 import { servicedBy } from "./court-access";
 import type { Parcel } from "./frontage";
@@ -130,8 +131,9 @@ export function civicSquare(input: PageInput, lot: Parcel, step: number, survey:
     id:prefix+key,at:offset(at,yaw,0,(start+end)/2),width:w,depth:end-start,tightCrop:true,
     options:[{classId:"public-paving",params:{width:w,depth:end-start,rise:step}}],
   });
-  const result:Slot[]=[hall,pave("court",plazaWidth,wall,front),
-    pave("approach",throat,front,reach)];
+  const court=pave("court",plazaWidth,wall,front);
+  const result:Slot[]=[hall,court,pave("approach",throat,front,reach)];
+  const shopSide=Math.sign(relative(at,yaw,shop.at).x);
   for(const side of [-1,1]){
     const strip=(width-plazaWidth)/2;
     const radius=Math.min(1.48,strip*.43), x=side*(plazaWidth+strip)*.5;
@@ -140,12 +142,15 @@ export function civicSquare(input: PageInput, lot: Parcel, step: number, survey:
       options:courtTrees(side===1,radius,true),step:0});
     // Edge seating faces the square, leaving the full door axis clear.
     // These feet are on the paved plane, unlike trees on retained soil.
-    if((lot.context.urbanDetail??1)>=.5)result.push({
+    if((lot.context.urbanDetail??1)<.5)continue;
+    const seat:Slot={
       id:prefix+"seat:"+String(side),
       at:offset(at,yaw,side*(plazaWidth/2-1.37),front-(front-wall)*(.39+.16*draw("seat-"+String(side)))),
       width:1.42, depth:3.24, turn:-side*Math.PI/2, step, tightCrop:true,
       options:[{classId:"bench",params:{shell:"wood",places:3,armEnds:true,gap:0}}],
-    });
+    };
+    result.push(seat);
+    if(side===shopSide)result.push(...civicForecourt(court,seat,yaw,input.contextAt,draw));
   }
   return result.every(s=>{
     const p=owner(s.at);return p.x===page.x&&p.z===page.z;

@@ -407,6 +407,8 @@ A compact civic hall and public square can take a broad, deep, at-grade parcel i
 
 A church, designed park, construction site, hard editor exclusion, rail or absent/graded footway keeps its previous use. Before native projection the planner holds the hall, court and approach together; if any required stock is missing or does not fit, the old parcel programme survives. These placements do not alter a signed road or designate a new public right-of-way. The civic hall, court and reserved walking approach must stay outside explicit Industrial and Service land. An adjacent district can touch the boundary, and a higher-priority Mixed pocket can keep the site available. Manual placements and the numeric industry slider keep their existing meaning.
 
+The [side meeting place](civic-forecourt.ts) can share the court with the shop-side bench. A street-facing sculpture stands outside the 4.4 m central corridor, with at least 1.9 m free between its envelope and the seat bay and an open return on both ends. Two low seasonal stone troughs bookend the bench rather than crossing the door axis. They can still mark a rest stop without a sculpture. Declining a fitting does not revoke the hall or create a new reservation. The local detail level, available space, planting permission, winter and snow affect the choice independently of geometry LOD. A tight square keeps its simple approach.
+
 Verification: `tests/integration/vector/russian-civic-square.test.ts` checks physical pedestrian contact in Mixed City (30691), unchanged construction and theatre in River Town (23041), a later editor exclusion and native hall fallback.
 
 ### Light industry on explicitly declared working land
