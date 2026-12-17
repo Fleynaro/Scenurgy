@@ -174,21 +174,36 @@ it("declines a mismatched platform and an altered cabin intruding into the loadi
 it("rejects reserved, wet and protected land, conflicting controls and quotas without partial stock", async () => {
   const good = world(512,"russia");
   const points = [{ x: 80,z: 20 }, { x: 169,z: 20 }, { x: 169,z: 103 }, { x: 80,z: 103 }];
-  const rejected: VectorMap[] = [
-    { ...world(717,"american"), features: [pin({mirror:true}, -0.24)] },
-    { ...good, context: { era: "medieval" } },
-    { ...good, context: { landUse: "industrial" } },
-    { ...good, features: [pin({ bogus: 123 },0)] },
-    { ...good, features: [pin({ cabins: 28 },0)] },
-    { ...good, features: [{ kind: "area", role: "lake", id: "basin", points }, ...good.features] },
-    { ...good, features: [{ kind: "point", role: "object", id: "prior", at, priority: 1,
-      need: { classId: "fountain" } }, ...good.features] },
-    { ...good, features: [{ kind: "area", role: "district", id: "fair", points,
-      required: [{ classId: "amusement-court", id: "quota" }] }] },
+  // The park's pin lies outside the restricted sliver; rotating the complete
+  // footprint through it is still forbidden. Check both land-use labels.
+  const sliver = [{ x: at.x + 2, z: 8 }, { x: at.x + 5, z: 8 },
+    { x: at.x + 5, z: 112 }, { x: at.x + 2, z: 112 }];
+  const reserved = { kind: "point", role: "object", id: "prior", at, priority: 1,
+    need: { classId: "fountain" } } as const;
+  const rejected: readonly (readonly [VectorMap, RegExp?])[] = [
+    [{ ...world(717,"american"), features: [pin({mirror:true}, -0.24)] }, /surveyed relief limit/],
+    [{ ...good, context: { era: "medieval" } }],
+    [{ ...good, context: { landUse: "industrial" } }],
+    [{ ...good, features: [pin({ bogus: 123 },0)] }],
+    [{ ...good, features: [pin({ cabins: 28 },0)] }],
+    [{ ...good, features: [{ kind: "area", role: "lake", id: "basin", points }, ...good.features] }, /pin is in water/],
+    [{ ...good, features: [reserved, ...good.features] }, /overlaps reservation pin:prior/],
+    ...(["service", "industrial"] as const).map((landUse) => [
+      { ...good, features: [...good.features, { id: "restricted-strip", kind: "area", role: "district",
+        context: { landUse }, points: sliver }] }, /footprint crosses into service or industrial land/,
+    ] as const),
+    [{ ...good, features: [{ kind: "area", role: "district", id: "fair", points,
+      required: [{ classId: "amusement-court", id: "quota" }] }] }],
   ];
-  for (const map of rejected) {
+  for (const [map, reason] of rejected) {
     const r = await openVectorGeneration(map).page({ page, lod: 2 });
-    expect(r.issues.some((i) => i.source === "fair" && (i.code === "conflict" || i.code === "unsupported"))).toBe(true);
+    const issue = r.issues.find(i => i.source === "fair");
+    expect(issue).toBeDefined();
+    expect(["conflict", "unsupported"]).toContain(issue?.code);
+    if (reason) {
+      expect(issue?.code).toBe("conflict");
+      expect(issue?.message).toMatch(reason);
+    }
     expect(r.instances.some((i) => i.source === "fair")).toBe(false);
   }
   const control = await openVectorGeneration({ ...good, features: [] }).page({ page, lod: 2 });

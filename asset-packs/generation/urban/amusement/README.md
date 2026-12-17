@@ -65,6 +65,11 @@ frame separation, kiosk clearance and the bottom tread are checked inside
 that envelope. Missing stock, collision, a restricted district, wet or uneven
 land, invalid controls and area quotas decline rather than scatter props. Only
 the owner emits the set. A neighbouring page consumes the dependency.
+For an invalid pin, the Editor reports the first placement gate that failed:
+water at the pin, an overlapping reservation (by ID), a footprint below the
+survey datum, more than 10 mm of sampled relief, or a footprint entering
+service/industrial land. The last condition is based on the full footprint,
+not just the pin centre. No rejected court emits partial stock.
 
 These are static exterior placements. The Models controls remain the place
 to rotate the rides, switch marquee lamps and open the admission gate. No passenger simulation,

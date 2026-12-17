@@ -130,6 +130,25 @@ function overlaps(a: Bounds, b: Bounds): boolean {
   );
 }
 
+/** First existing reservation intersecting a rotated asset AABB, including an admitted
+ * precinct's independent access lane. Keep the original site/placement search order.
+ * @param bounds Candidate envelope in world metres.
+ * @param blocked Site reservations, in their original deterministic order.
+ * @param placements Already admitted candidate owners.
+ * @returns The actual first blocking reservation, not the nearest point to the pin. */
+function firstOverlap(
+  bounds: Bounds, blocked: readonly Reservation[], placements: readonly RequiredPlacement[],
+): Reservation | undefined {
+  const local = blocked.find((r) => overlaps(r.bounds, bounds));
+  if (local) return local;
+  for (const p of placements) {
+    if (overlaps(p.reservation.bounds, bounds)) return p.reservation;
+    if ((p.obligation.approach?.precinct || p.obligation.approach?.sports) && p.service &&
+        overlaps(p.service.reserve.bounds, bounds)) return p.service.reserve;
+  }
+  return undefined;
+}
+
 function bearingSamples(center: XZ, radius: number): readonly XZ[] {
   // A tight ring samples the graded receiving land under an embedded anchor.
   // The entire visual envelope still participates in collision and residency.
@@ -242,6 +261,7 @@ export async function placeRequired(
     const wantsTechnology = (o.need.context?.scifi ?? 0) > 0 || (fixed?.context?.scifi ?? 0) > 0;
     const occurrenceSeed =
       1 + Math.floor(dice(compiled.map.seed, JSON.stringify(["required", o.id])) * 2147483646);
+    const isAmusement = o.need.classId === amusementCourt;
     let done = false;
     let declined: Issue | undefined;
     const perAsset = new Map<
@@ -252,7 +272,10 @@ export async function placeRequired(
     for (const point of o.points) {
       if (signal?.aborted) break;
       const { surface, blocked } = siteFor(point, !o.area || o.streetPriority === "before-local-layout");
-      if (surface.waterAt(point) !== undefined) continue;
+      if (surface.waterAt(point) !== undefined) {
+        if (isAmusement) declined = { code: "conflict", message: "Amusement court pin is in water; choose a dry location." };
+        continue;
+      }
       const ambient = compiled.contextAt(point, o.floor);
       const context = areaContext(ambient, o.need.context);
       const protectedBy =
@@ -338,12 +361,12 @@ export async function placeRequired(
         };
         continue;
       }
-      if (
-        blocked.some((r) => overlaps(r.bounds, bounds)) ||
-        placements.some((p) => overlaps(p.reservation.bounds, bounds) ||
-          ((p.obligation.approach?.precinct || p.obligation.approach?.sports) && p.service && overlaps(p.service.reserve.bounds, bounds)))
-      )
+      const obstruction = firstOverlap(bounds, blocked, placements);
+      if (obstruction) {
+        if (isAmusement) declined = { code: "conflict", message:
+          "Amusement court footprint overlaps reservation " + obstruction.id + "." };
         continue;
+      }
       const profile = surface.bearing?.(
         asset.bearingRadius === undefined ? corners : bearingSamples(point, asset.bearingRadius),
       );
@@ -354,12 +377,25 @@ export async function placeRequired(
         };
         continue;
       }
-      if (profile.min < -1e-6 || profile.max - profile.min > 0.75) continue;
-      // A single ticket landing is not a foundation leveller. Refuse the
-      // entire compound on slopes or across a service/industry boundary.
-      if (request.classId === amusementCourt &&
-          (profile.max - profile.min > 0.01 || compiled.landUseOverlap?.(corners, ["service", "industrial"])))
+      const relief = profile.max - profile.min;
+      if (profile.min < -1e-6) {
+        if (isAmusement) declined = { code: "conflict", message:
+          "Amusement court footprint extends below the receiving ground datum." };
         continue;
+      }
+      // The generic terrain gate rejects more than 75 cm of relief. The
+      // shared ticket landing is more restrictive: even 1 cm matters.
+      if (relief > (isAmusement ? 0.01 : 0.75)) {
+        if (isAmusement) declined = { code: "conflict", message:
+          "Amusement court footprint exceeds the 10 mm surveyed relief limit (" +
+          String(Math.ceil(relief * 1000)) + " mm, rounded up)." };
+        continue;
+      }
+      if (isAmusement && compiled.landUseOverlap?.(corners, ["service", "industrial"])) {
+        declined = { code: "conflict", message:
+          "Amusement court footprint crosses into service or industrial land." };
+        continue;
+      }
       const ground = asset.bearingRadius === undefined ? profile.max : surface.groundAt(point);
       const at = { ...where, y: ground - pivot.y };
       let service: RequiredPlacement["service"];
