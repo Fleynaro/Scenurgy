@@ -14,6 +14,7 @@ import { streetGrade } from "./street-lift";
 import { streets } from "./network";
 import { recoveryStops } from "./tram-stop-recovery";
 import { infill } from "./infill";
+import { fittedGarageThreshold, unopposedGarageThresholds, type GarageThreshold } from "./garage-threshold";
 import { directTraffic, realizeTraffic } from "./traffic";
 import { planUtilities, realizeUtilities } from "./utilities";
 import { LandSurface } from "../terrain/fields";
@@ -77,6 +78,27 @@ export async function buildUrban(
       !candidate.asset.meshes.some(m=>m.surfaces?.some(s=>s.part.includes(".priority-table.crossing.stripe.") && s.indexCount>0))) continue;
     tables.set(site.road.id,candidate);
     movedZebras.set(site.hub.id,site.arm);
+  }
+  // These are optional additions to existing private access, not new
+  // roads. A recognised public crossing/stop, or an earlier signed drive,
+  // retains its own stock. Never publish a road that refused this retrofit.
+  const privateBanks = new Map<string, GarageThreshold[]>();
+  for (const site of district.shedCuts) {
+    const key = site.piece.id;
+    if (tables.has(key) || rescue?.has(key)) continue;
+    const list = privateBanks.get(key) ?? [];
+    list.push(site);
+    privateBanks.set(key, list);
+  }
+  for (const [key, sites] of privateBanks) {
+    const piece = sites[0]!.piece, current = drives.get(key) ?? [];
+    const admitted = unopposedGarageThresholds(current, sites);
+    if (!admitted.length) continue;
+    const combined = [...current, ...admitted.map(site => site.gate.cut)];
+    const candidate = await resolveRoad(piece, { ...piece.route, drives: combined });
+    if (candidate.issue || !admitted.every(site => fittedGarageThreshold(site, candidate.asset))) continue;
+    drives.set(key, combined);
+    tables.set(key, candidate);
   }
   const dependencies = new Map<string, ReturnType<typeof owner>>();
   const visible = new Set<string>();

@@ -1,3 +1,4 @@
+import { garageThreshold, installedGarageThreshold, type GarageThreshold } from "./garage-threshold";
 import { panelDoors, regionalSkyline } from "../resolver/regional";
 import { planWaitingBay } from "./stop-waiting";
 import { recoverCornerWorkyards, type WorkyardCorner } from "./corner-workyards";
@@ -747,7 +748,7 @@ export async function infill(
   surface: Surface,
   plan: ReturnType<typeof streets>,
   drives = new Map<string, CourtGate["cut"][]>(),
-): Promise<Parts & { readonly parishes: readonly ParishLease[] }> {
+): Promise<Parts & { readonly parishes: readonly ParishLease[]; readonly shedCuts: readonly GarageThreshold[] }> {
   const cornerTrials: WorkyardCorner[] = [];
   const originalLots = frontages(plan,input,surface,true,input.industrialCornerBanks && input.landUseCovers
     ? corner=>cornerTrials.push(corner) : undefined);
@@ -787,6 +788,7 @@ export async function infill(
   const required = new Map<string, XZ>();
   const pool = streetAtlases();
   const parishes: ParishLease[] = [];
+  const shedCuts: GarageThreshold[] = [];
   const reservations: Reservation[] = [];
   // Adjacent owners see the same planting outline, even when the lot
   // itself is just across the seam. Do no extra work for skyline pages.
@@ -1187,6 +1189,8 @@ export async function infill(
     let yardHome: Instance | undefined, yardApron: Instance | undefined;
     let privateHome: Instance | undefined, privateGate: Instance | undefined;
     const privateFront: Instance[] = [];
+    const threshold = garageThreshold(lot, slots, input, surface, plan);
+    let garageStock = 0;
     for (const slot of slots) {
       const { at, id, width, depth, options } = slot;
       if (!inBounds(input.bounds, at)) {
@@ -1207,7 +1211,8 @@ export async function infill(
       const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
       const rearSupport = gradeContacts && (id === lot.id || id === lot.id + ":dining" || id === lot.id + ":orchard");
       const homeSupport = enclosure && (id === lot.id || id === lot.id + ":paving");
-      if (input.crop && outsideCrop && !boundarySupport && !homeSupport &&
+      const garageSupport = threshold && (id === threshold.home || id === threshold.shed || id === threshold.slab);
+      if (input.crop && outsideCrop && !boundarySupport && !homeSupport && !garageSupport &&
         !(rearSupport && touches(input.crop, lot.bounds)) &&
         !(lot.gateRise && id === lot.id && gateVisible(lot, input.crop))) continue;
       input.signal?.throwIfAborted();
@@ -1354,6 +1359,7 @@ export async function infill(
           const signs = quarterEntryPlates(instance, request, input.lod);
           if (signs) target.push(signs);
         }
+        if (threshold && garageSupport) garageStock |= installedGarageThreshold(threshold, instance);
         if (enclosure && id === lot.id && kind === "house") yardHome = instance;
         if (enclosure && id === lot.id + ":paving" && layout === "garden-home") yardApron = instance;
         if (id === lot.id) {
@@ -1402,6 +1408,7 @@ export async function infill(
         break;
       }
     }
+    if (threshold && garageStock === 7) shedCuts.push(threshold);
     if (rearGarden && gradeContacts && lot.bench) {
       const orchard = gradeContacts.get(lot.id + ":orchard");
       const house = gradeContacts.get(lot.id), table = gradeContacts.get(lot.id + ":dining");
@@ -1492,5 +1499,6 @@ export async function infill(
     reservations,
     dependencies: [...required.values()],
     parishes,
+    shedCuts,
   };
 }
