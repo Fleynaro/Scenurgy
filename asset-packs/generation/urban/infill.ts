@@ -71,6 +71,7 @@ import { homestead } from "./homestead";
 import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
 import { privateSector, privateSectorFenceMeshes } from "./private-sector";
 import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
+import { furnishPrivateLot } from "./private-lot-program";
 import { pavementRise } from "./forecourt";
 import { corners, offset, relative } from "./metric";
 import type { streets } from "./network";
@@ -997,7 +998,11 @@ export async function infill(
     }
     if (perimeter && privateHome && privateGate) {
       const closure = await privateBoundary(perimeter, lot, privateHome, privateGate, privateFront, input);
-      instances.push(...closure.map(i => ({ ...i, meshes: pool(i.meshes) })));
+      const activities = closure.length
+        ? await furnishPrivateLot(lot, perimeter.points, privateHome, privateGate, slots,
+          input, surface, instances.slice(yardStart))
+        : [];
+      instances.push(...[...closure, ...activities].map(i => ({ ...i, meshes: pool(i.meshes) })));
     }
     if (enclosure && yardHome && yardApron && dwelling) {
       const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input);
