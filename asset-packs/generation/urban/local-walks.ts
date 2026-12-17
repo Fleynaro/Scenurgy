@@ -1,14 +1,63 @@
-import { dice } from "../core";
+import { dice, pointInPolygon } from "../core";
+import { featureBounds, pointBounds, spatialIndex } from "../core/spatial";
 import { laneEnvelope } from "../core/era";
 import type { District, Run, SurveyInput } from "./district";
 import { address, distance, heading, interpolate, offset } from "./metric";
 import { regionalAsphalt } from "./street-finish";
 import type { StreetLink } from "./types";
-import type { Context } from "../contracts";
+import type { Area, Bounds, Context, VectorMap, XZ } from "../contracts";
 
 function streetRegion(c: Context) {
   return regionalAsphalt(c) ||
     (c.region === "american" && (c.era ?? "modern") === "modern" && (c.scifi ?? 0) <= 0.65);
+}
+
+type ParkIndex = (bounds: Bounds) => Area[];
+const parkSources = new WeakMap<VectorMap, ParkIndex>();
+
+/** @param map - The same immutable authored drawing window used by the street survey.
+ * @returns A spatial query of explicitly opted-in park fields, never inherited or inferred demand.
+ */
+function parkIndex(map: VectorMap) {
+  const prior = parkSources.get(map);
+  if (prior) return prior;
+  const index = spatialIndex(map.features.flatMap((f) =>
+    f.kind === "area" && f.role === "field" && !f.id.startsWith("~auto:") &&
+    (f.context?.parkPaths ?? 0) > 0 ? [{ value: f, bounds: featureBounds(f) }] : []));
+  parkSources.set(map, index);
+  return index;
+}
+
+/** @param input - Stable authored context and source, not a cropped parcel.
+ * @param a - Start of the full signed street west/east or south/north.
+ * @param b - End of that same street, before taps or page cuts.
+ * @param half - Street half width in metres. @param side - Requested exterior bank.
+ * @returns True when the same opted-in park faces a real length of the bank.
+ * Two adjacent stations avoid reading a clipped corner as a continuous frontage.
+ * This only retains an automatically optional walk, never invents a road or a trail.
+ */
+function hasParkFrontage(input: SurveyInput, a: XZ, b: XZ, half: number, side: -1 | 1) {
+  const read = input.contextAt, run = distance(a, b);
+  if (!read || run < 16) return false;
+  const steps = Math.min(9, Math.ceil(run / 8));
+  const yaw = heading(a, b), index = parkIndex(input.map);
+  const recent = new Map<string, number>();
+  for (let i = 1; i < steps; i++) {
+    const at = offset(interpolate(a, b, i / steps), yaw, side * (half + 5), 0);
+    const candidates = index(pointBounds(at));
+    if (!candidates.length) continue;
+    const c = read(at);
+    if (c.region !== "russia" || (c.era ?? "modern") !== "modern" || c.urbanDetail === 0 ||
+        (c.parkPaths ?? 0) <= 0 || (c.industry ?? 0) >= 0.45 || (c.cultivation ?? 0) >= 0.16 ||
+        c.landUse === "industrial" || c.landUse === "service" ||
+        (side < 0 ? c.walkLeftDemand : c.walkRightDemand) === 0) continue;
+    for (const park of candidates) {
+      if (!pointInPolygon(at, park.points)) continue;
+      if (recent.get(park.id) === i - 1) return true;
+      recent.set(park.id, i);
+    }
+  }
+  return false;
 }
 
 /** @param input - Same global context resolver for road, public walk and lot.
@@ -69,7 +118,8 @@ export function localWalks(input: SurveyInput, district: District, run: Run,
       outer && !veto &&
       (request === 0 ||
         (request === undefined && (c.density ?? district.density) < 0.7 &&
-          smallBank <= 0.57 && pick(":outer-town") < 0.56))
+          smallBank <= 0.57 && pick(":outer-town") < 0.56 &&
+          !(c.region === "russia" && hasParkFrontage(input, a, b, edge, favourLeft ? 1 : -1))))
     ) return banks(step(1.55 + 0.4 * strong), 0);
     const left = step(fit(c.walkLeftDemand, favourLeft));
     const right = step(fit(c.walkRightDemand, !favourLeft));

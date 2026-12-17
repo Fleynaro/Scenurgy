@@ -12,12 +12,13 @@ import type { AccessCurve } from "./quay-access-paving";
 
 type Plan = ReturnType<typeof streets>;
 type Side = -1 | 0 | 1;
-type Bank = { id: string; at: XZ; yaw: number; length: number; radius: number };
+type Bank = { id: string; at: XZ; yaw: number; length: number; radius: number; left: number; right: number };
 type Candidate = { lot: Parcel; score: number };
 const modern = (c: Context) => c.region === "russia" &&
   (c.era === undefined || c.era === "modern") &&
   c.urbanDetail !== 0 && c.parkPaths !== 0 && (c.industry ?? 0) < 0.45 &&
-  (c.cultivation ?? 0) < 0.16;
+  c.landUse !== "industrial" && c.landUse !== "service" && (c.cultivation ?? 0) < 0.16;
+const parkWalkMinimum = 1.08;
 const vetoAxes = ["parkPaths", "urbanDetail", "region", "era", "cultivation", "industry"] as const;
 
 function overlaps(a: readonly XZ[], b: readonly XZ[]) {
@@ -67,12 +68,13 @@ export function parkWalks(
     const a = route.nodes[l.from], b = route.nodes[l.to];
     if (!a || !b || a.y !== 0 || b.y !== 0 || Math.abs(at.y - roadY) > 1e-5) return [];
     const section = allocate(l);
-    if (Math.min(section.walkLeft ?? 0, section.walkRight ?? 0) < 1.08) return [];
+    const left = section.walkLeft ?? 0, right = section.walkRight ?? 0;
+    if (Math.max(left, right) < parkWalkMinimum) return [];
     const first = offset(at, yaw, a.x, a.z), last = offset(at, yaw, b.x, b.z);
     const length = distance(first, last);
     if (length < 12) return [];
     return [{bounds: expand(boundsOf([first,last]), l.width / 2),
-      value: { id: piece.id, at: first, yaw: heading(first,last), radius: l.width / 2, length }}];
+      value: { id: piece.id, at: first, yaw: heading(first,last), radius: l.width / 2, length, left, right }}];
   }));
   const raw: Candidate[] = [];
   for (const area of areas) {
@@ -92,7 +94,10 @@ export function parkWalks(
         const bCentre = offset(b.at, b.yaw, 0, bt.z);
         const aSign = Math.sign(relative(a.at, a.yaw, bCentre).x);
         const bSign = Math.sign(bt.x);
-        if (!aSign || !bSign) continue;
+        // Match the park-facing physical sidewalks, not the unrelated
+        // bank across the carriageway. Both park mouths must already exist.
+        if (!aSign || !bSign || (aSign < 0 ? a.left : a.right) < parkWalkMinimum ||
+            (bSign < 0 ? b.left : b.right) < parkWalkMinimum) continue;
         const from = offset(a.at, a.yaw, aSign * a.radius, t);
         const to = offset(b.at, b.yaw, bSign * b.radius, bt.z);
         const len = distance(from,to);
@@ -145,6 +150,7 @@ export function parkWalks(
               }) ||
               Math.abs(q.y - p.y) > 0.052 * run || house ||
               !g || g.min < 4.999 || g.max > 5.001 || !!input.protectedLand?.(quad) ||
+              !!input.landUseOverlap?.(quad, ["industrial", "service"]) ||
               veto.some(v => overlaps(quad,v)) ||
               found.some(f => f.id !== a.id && f.id !== b.id && occupies(quad, f.run));
           }

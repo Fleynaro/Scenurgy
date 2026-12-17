@@ -773,3 +773,23 @@ a map label, is the authority. The slope-hosted detached gardens and actual
 welded mesh are outside this increment. See the [native yard
 test](../../../tests/integration/vector/russian-private-boundary.test.ts)
 for clearance, ownership, crop and LOD evidence.
+
+### Authored park shortcuts at an outer street
+
+An explicitly authored Field with positive `parkPaths` may retain the optional
+park-facing sidewalk of an 8.8 m local street. The street survey must see the
+same allowed park at two adjacent stations along the complete run. It does not
+reserve a new road or change a Director's explicit zero. Established dual-sided,
+American and unmarked streets keep their existing selection rules and width limits.
+
+A shortcut still needs two real, signed **facing** walks. The bank across the
+carriageway is irrelevant. Existing protected land and water setbacks still apply,
+and explicit industrial or transport-service contours block the occupied trail.
+If its requested road connection is unsafe, a park stays unbuilt there rather
+than placing a path up to a live lane. Native grading and aggregate finish are
+unchanged.
+
+The [River Town regression](../../../tests/integration/vector/russian-park-frontage.test.ts)
+exercises the original authored drawing and a second seed with no northern
+host, the two real north road sockets, the separate southern path, and the
+explicit side-zero override.
