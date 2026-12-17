@@ -112,11 +112,15 @@ export function brezhnevkaPalette(p: Brezhnevka): Record<Finish, GalleryFinish> 
 export function pigment(d: Draft, p: Brezhnevka) {
   return (s: Shape) => {
     if (s.type === "ExteriorWall") {
-      const repair = d.random(s.id + ".repair") < p.repairs;
+      // The four cut pieces and inside returns belong to the same precast
+      // pigment lot as the unbroken panel. Only real lighting defines their
+      // depth: never imprint eight independent grey bands around a pane.
+      const id = s.id.replace(/\.street\.(?:surround|jamb-?1|sill|head)$/, "");
+      const repair = d.random(id + ".repair") < p.repairs;
       const stock = s.finish === "beam" ? p.endFinish : p.finish;
-      const loss = repair ? 0 : 0.29 * p.wear * d.random(s.id + ".erosion") ** 2;
+      const loss = repair ? 0 : 0.29 * p.wear * d.random(id + ".erosion") ** 2;
       const variation = stock === "brick" ? 0.16 : stock === "plaster" ? 0.57 : 1;
-      return 1 - variation * (p.scatter * 0.26 * d.random(s.id + ".lot") + loss);
+      return 1 - variation * (p.scatter * 0.26 * d.random(id + ".lot") + loss);
     }
     if (s.type === "WindowPane" || s.type === "BalconyGlazing")
       return 1 - (0.29 + 0.3 * p.haze) * d.random(s.id + ".dust");

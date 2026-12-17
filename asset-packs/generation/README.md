@@ -99,6 +99,22 @@ In the matched River town Horizon/Standard view the two incorrect façade
 marks disappeared without changing the 419,442-byte survey packet or
 changing the sampled adjacent and upper pane pixels.
 
+### Local street apertures
+
+Ordinary Near/Mid pages may enrich the primary Russian Brezhnevka frontage
+after the canonical Far building has passed lot reservation, orientation
+and terrain fit. The [late street lease](core/street-fronts.ts) preserves the
+exact native bounds and old parameters, admits only the existing low-storey
+window cuts, and has bounded per-page template work. The native worker
+provides the existing exact wire budget, including sky, metadata and its
+colour-channel flags. Added wire cost is capped at 48 KiB per page; a denied
+variant reuses the already built original page without another placement
+or projection. Callers without a wire admission stay on canonical stock.
+Set `openVectorGeneration(map, { brezhnevkaStreetRelief: false })`
+for the canonical baseline. Far, cropped off-window owners, surveys, exact
+authored pins and other providers are unchanged. See the
+[lay-out and packet regression](../../tests/integration/vector/russian-brezhnevka-world-front.test.ts).
+
 ### Experimental distant entrance rows (opt-in)
 
 The native House façade exposes a shared clear-run survey before geometry.

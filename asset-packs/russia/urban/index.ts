@@ -18,7 +18,7 @@ export {
   linkBrezhnevka,
   type Brezhnevka,
 } from "../brezhnevka";
-export { default as brezhnevkaCards } from "../brezhnevka/gallery";
+export { default as brezhnevkaCards, buildBrezhnevkaStreet } from "../brezhnevka/gallery";
 export { decodeStalinka, surveyStalinka, stalinka, linkStalinka, type Stalinka } from "../stalinka";
 export { default as stalinkaCards } from "../stalinka/gallery";
 export { decodeHistoric, surveyHistoric, historic, linkHistoric, type Historic } from "../historic";

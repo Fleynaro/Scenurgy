@@ -301,6 +301,9 @@ export type PageInput = Readonly<{
   streetContextAt?: ContextAt;
   contextAt: ContextAt;
   resolve: Resolve;
+  /** Page-local observer of a placed street apartment; never a source
+   * parameter or space reservation. Detail replaces presentation only. */
+  streetFrontDetail?: (item: Instance, request: ResolveRequest, native: Asset) => void;
   /** Conservative physical demand for offscreen owners, never for reservation decisions. */
   crop?: Bounds;
   reservations: readonly Reservation[];

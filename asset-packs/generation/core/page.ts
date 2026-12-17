@@ -1,3 +1,4 @@
+import { streetFronts } from "./street-fronts";
 import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
 import { fortificationProviders } from "../resolver/fortification";
 import type {
@@ -44,10 +45,22 @@ type PageOptions = Readonly<{
   horizonEntries?: true;
   /** Compare the exact same original authoring during physical QA. */
   inlandShoulder?: false;
+  /** Disable optional, late street façade detail without changing native placement. */
+  brezhnevkaStreetRelief?: false;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
-type LocalJob = Readonly<{ page: Page; lod: Lod; horizon?: true; apron?: 3 | 5; crop?: Bounds }>;
+type LocalJob = Readonly<{
+  page: Page;
+  lod: Lod;
+  horizon?: true;
+  apron?: 3 | 5;
+  crop?: Bounds;
+  /** In-process vector host only: admit the finished optional presentation
+   * under the caller's complete wire budget (including metadata and sky).
+   * Never serialized, supplied by a map, or allowed to alter the lease. */
+  admitStreetFront?: (canonical: PageResult, detailed: PageResult) => boolean;
+}>;
 const flatBounds: Bounds = { min: { x: 0, z: 0 }, max: { x: 0, z: 0 } };
 
 function bad(page: Page, bounds: Bounds, issues: readonly Issue[]): PageResult {
@@ -486,8 +499,14 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           } : undefined,
         );
         if (signal?.aborted) return stop();
+        // An imported pin and a cropped off-window owner do not own a
+        // locally viewed street frontage. Far/survey remain literal stock.
+        const frontage = defaults && !options.providers?.length && !job.crop &&
+          job.lod < 2 && options.brezhnevkaStreetRelief !== false && job.admitStreetFront
+          ? streetFronts() : undefined;
         const input: PageInput = {
           ...request,
+          ...(frontage && { streetFrontDetail: frontage.nominate }),
           ...(job.crop && { crop: job.crop }),
           // Every candidate (not just owners in this page) participates in
           // exact road setbacks and vegetation clearance at the border.
@@ -514,12 +533,16 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           i.providerId === "generation:relief" && i.classId === "terrain",
         )?.meshes[0]?.surfaceMap;
         const surfaced = { ...urban, instances: sharePageSoil(groundStock, urban.instances) };
+        const fields = [required, surfaced, terrain];
         if (circuits) {
           const walls = await raiseCircuits(input, circuits);
           if (walls.issues.length) return bad(address, bounds, walls.issues);
-          return packet(address, bounds, [required, surfaced, terrain, walls]);
+          fields.push(walls);
         }
-        return packet(address, bounds, [required, surfaced, terrain]);
+        const canonical = packet(address, bounds, fields);
+        const shown = frontage ? await frontage.apply(canonical, bytes, LIMITS.pageBytes, signal) : canonical;
+        if (signal?.aborted) return stop();
+        return shown !== canonical && job.admitStreetFront?.(canonical, shown) ? shown : canonical;
       } catch (error) {
         if (signal?.aborted) return stop();
         if (error instanceof ContextConflict) return bad(address, bounds, [error.issue]);

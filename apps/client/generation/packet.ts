@@ -117,6 +117,32 @@ export function packetBytes(packet: Packet): number {
   return (checked.get(packet) ?? measure(packet)).bytes;
 }
 
+/** @param coarse - Original canonical packet from the same signed job.
+ * @param detail - Complete optional facade replacement before transfer cloning.
+ * @returns Whether the exact transport accounting, including clone flags,
+ * leaves room for the optional detail. Never submit an over-budget variant. */
+export function streetFrontFits(coarse: Packet, detail: Packet): boolean {
+  const maxExtra = 48 * 1024;
+  const charge = (p: Packet) => {
+    const colored = new Set<GalleryMesh>();
+    for (const owner of p.result.instances) for (const mesh of owner.meshes)
+      if (mesh.colors && !Object.hasOwn(mesh, "vertexAlpha")) colored.add(mesh);
+    for (const mesh of p.sky?.stars ?? [])
+      if (mesh.colors && !Object.hasOwn(mesh, "vertexAlpha")) colored.add(mesh);
+    // prepareChannels adds exactly one boolean field per distinct coloured
+    // mesh. The field key costs 8 + 2 UTF-16 bytes per character; the value
+    // is a scalar already charged inside the field's metadata slot.
+    return packetBytes(p) + colored.size * (8 + 2 * "vertexAlpha".length);
+  };
+  try {
+    const next = charge(detail), original = charge(coarse);
+    return next <= LIMITS.pageBytes && next <= original + maxExtra;
+  } catch (error) {
+    if (!(error instanceof RangeError && error.message === "Invalid vector packet: page byte budget")) throw error;
+    return false;
+  }
+}
+
 function floats(array: Float32Array, size: number, full: boolean): void {
   if (!(array instanceof Float32Array) || array.length !== size) invalid("vertex stream length");
   if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");

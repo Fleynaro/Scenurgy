@@ -24,12 +24,44 @@ export interface Bay {
     | "end";
 }
 
+/** @param e - Local facade frame. @param b - Occupied native bay.
+ * @param h - Unaltered storey height. @param span - Clear aperture width. @param sill - Bottom of the glass.
+ * @param head - Top of the glass. @param reveal - Pane setback from facade, metres.
+ * Keep the original panel outer plane and close all four inside returns.
+ * The conventional solid backing behind the pane remains a separate member. */
+function streetReveal(e: Elevation, b: Bay, h: number, span: number, sill: number, head: number, reveal: number) {
+  const panel = b.id + ".wall", key = panel + ".street";
+  const { u, w, face: z, role, y } = b;
+  // The actual upper panel bound comes from the same unaltered storey height
+  // as the aperture. Each front segment sits in the original facade plane.
+  const side = (w - span) / 2, inner = z - reveal;
+  for (const sign of [-1, 1]) {
+    e.face(panel, key + ".surround", "ExteriorWall", role,
+      u + sign * (span + side) / 2, y + h / 2, z, side, h);
+    const x = u + sign * span / 2;
+    e.d.face(key + ".jamb" + String(sign), "ExteriorWall", role,
+      [-sign * e.nz, 0, sign * e.nx],
+      [e.at(x, sill, z), e.at(x, sill, inner), e.at(x, head, inner), e.at(x, head, z)],
+      { parent: panel });
+  }
+  for (const [at, end, normal] of [[y, sill, 1], [head, y + h, -1]] as const) {
+    const cut = normal > 0 ? end : at;
+    e.face(panel, key + ".surround", "ExteriorWall", role,
+      u, (at + end) / 2, z, span, end - at);
+    e.d.face(key + (normal > 0 ? ".sill" : ".head"), "ExteriorWall", role, [0, normal, 0],
+      [e.at(u - span / 2, cut, z), e.at(u + span / 2, cut, z),
+        e.at(u + span / 2, cut, inner), e.at(u - span / 2, cut, inner)],
+      { parent: panel });
+  }
+}
+
 /** @param e - Wall basis, +Z towards the observer.
  * @param p - Admitted physical dimensions. @param b - One full-storey panel.
+ * @param localStreet - Select existing street-visible windows for the compact reveal.
  * Joints are recesses in the wall, not painted shading. The common backing
  * reaches the inside of the reveal; four jamb/spandrel pieces surround a
  * real recessed pane. Only lower LODs collapse that construction to a skin. */
-export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
+export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false) {
   const { d } = e,
     { owner, id, u, y, w, face: z, inner, role, kind } = b;
   const h = p.storeyHeight,
@@ -58,9 +90,10 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
   const x = u,
     cy = y + bottom + height / 2;
   const panel = id + ".wall";
+  const recessedStreet = localStreet && d.level === 2 && (kind === "window" || kind === "shop");
   // Extend the core only to the inner edge of the jambed opening, never
   // through the glass itself. The backing is intentionally uninhabitable.
-  const rear = d.level || kind === "blank" ? z - setback : z - p.reveal - 0.035;
+  const rear = (d.level && !recessedStreet) || kind === "blank" ? z - setback : z - p.reveal - 0.035;
   e.box(owner, panel, "ExteriorWall", role, u, y + h / 2, (inner + rear) / 2, w, h, rear - inner);
   if (gap) {
     // Vertical and horizontal joints belong to the panel they bound. Keeping
@@ -152,9 +185,10 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay) {
       y + h - gap / 2 - head,
       cut,
     );
-  } else if (setback) e.face(owner, panel, "ExteriorWall", role, x, y + h / 2, z, w - gap, h - gap);
+  } else if (recessedStreet) streetReveal(e, b, h, width, base, head, p.reveal);
+  else if (setback) e.face(owner, panel, "ExteriorWall", role, x, y + h / 2, z, w - gap, h - gap);
   const win = id + ".window",
-    gz = z + (d.level ? 0.012 : -p.reveal);
+    gz = z + (d.level && !recessedStreet ? 0.012 : -p.reveal);
   d.group(
     win,
     shop ? "ShopWindow" : "Window",

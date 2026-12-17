@@ -1037,7 +1037,13 @@ export async function infill(
           ...(contact ? { contact } : {}),
         };
         const installedAt = !outsideCrop && target === instances ? instances.length : undefined;
-        if (!outsideCrop) target.push(instance);
+        if (!outsideCrop) {
+          target.push(instance);
+          // Street visuals are nominated only after placement passed the
+          // canonical Far footprint, reservation and primary-frontage gates.
+          if (target === instances && id === lot.id && providerId === "russia.brezhnevka")
+            input.streetFrontDetail?.(instance, request, result.asset);
+        }
         if (rearSupport && gradeContacts) {
           const contactStock = { asset: result.asset, item: instance,
             ...(installedAt !== undefined && { index: installedAt }) };

@@ -69,6 +69,23 @@ post-impact configuration.
 
 ## Rendering and cost
 
+The [compact street survey](gallery.ts) retains the Far bounding envelope
+and stock materials while recessing existing visible street glass within its
+original wall aperture. One complete occupied low storey, or two on a
+narrower slab, can receive the eight return/surround quads; cap the entire
+building at twelve openings. That does not change stairs, doors, higher
+storeys, enclosed loggias, or back/side geometry. Every cut has four real
+returns and a closed backing. It shares the parent panel's original
+procedural pigment, rather than painting depth into it.
+The normal Gallery choices are unchanged. Vector World Near/Mid may select
+the compact profile through the [local page lease](../../generation/core/street-fronts.ts)
+after canonical placement; a Far or cropped owner always retains original
+stock. The [surface checks](../../../tests/integration/vector/russian-brezhnevka-street-reveal.test.ts)
+compare exact geometry and finish/UV data. The
+[World checks](../../../tests/integration/vector/russian-brezhnevka-world-front.test.ts)
+verify real signed pages, fallback and native collision. These tests are not
+a rendered image or a GPU workload measurement.
+
 Near keeps the joint grid, sills, sash bars, guard bars, clips and roof fittings.
 Mid reduces the fine fittings and window subdivisions. Far uses proxy faces but
 retains the apartment rhythm, actual loggia depth, entry leaves and roof profile.

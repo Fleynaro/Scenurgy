@@ -137,14 +137,19 @@ describe("Vector Worker admission and storage", () => {
   });
 
   it("preserves approved window room uses and rejects unbound or invalid hints", () => {
-    for (const [windowOpening, windowRoom] of [
-      [12, 8],
-      [12, 9],
-      [12, 10],
-      [undefined, 1],
-      [12, 11],
-      [12, 1.5],
-    ]) {
+    // A residential privacy covering is a presentation use of an existing
+    // opening, not permission to invent an opening or exceed the room range.
+    for (const [label, windowOpening, windowRoom, admitted] of [
+      ["stair landing", 12, 8, true],
+      ["dining", 12, 9, true],
+      ["counter service", 12, 10, true],
+      ["residential with privacy covering", 12, 11, true],
+      ["ordinary residence without an opening", undefined, 1, false],
+      ["privacy covering without an opening", undefined, 11, false],
+      ["below the documented range", 12, 0, false],
+      ["above the documented range", 12, 12, false],
+      ["not a whole room code", 12, 1.5, false],
+    ] as const) {
       const { packet } = sample();
       const pane = {
         firstIndex: 0,
@@ -159,12 +164,14 @@ describe("Vector Worker admission and storage", () => {
         surfaces: [pane],
         indices: new Uint16Array([0, 2, 1, 0, 1, 2]),
       });
-      if (windowRoom === 8 || windowRoom === 9 || windowRoom === 10) {
-        expect(
-          readPacket(structuredClone(packet), stamp).result.instances[0]?.meshes[0]?.surfaces?.[0],
-        ).toEqual(pane);
-      } else {
-        expect(() => readPacket(packet, stamp)).toThrow(/surface ownership/u);
+      for (const scan of ["full", "frame"] as const) {
+        const clone = structuredClone(packet);
+        if (admitted) {
+          expect(readPacket(clone, stamp, scan).result.instances[0]?.meshes[0]?.surfaces?.[0],
+            label).toEqual(pane);
+        } else {
+          expect(() => readPacket(clone, stamp, scan), label).toThrow(/surface ownership/u);
+        }
       }
     }
   });

@@ -18,7 +18,8 @@ const inner = -3;
  * @param owner - Stable section name. @param x - Section axis in chart space.
  * @param width - Room for the two wings and central stair. @param front - Entry face.
  * @param landing - Construction appointed to the entrance-elevation stair landings.
- * @param top - Roof bearing. The opposite chart rotates 180°, preserving
+ * @param top - Roof bearing. @param streetRelief - Compact local facade or normal geometry.
+ * The opposite chart rotates 180°, preserving
  * outward depth and the visible quad ordering of the common pane projector. */
 function elevation(
   e: Elevation,
@@ -29,11 +30,16 @@ function elevation(
   front: boolean,
   top: number,
   landing: LandingOrder,
+  streetRelief: boolean,
 ) {
   const { d } = e,
     side = owner + (front ? ".front" : ".rear"),
     h = p.storeyHeight;
   const retail = front && p.annexDepth > 0;
+  // Limit work before the draft allocates meshes. Wrap a whole low storey
+  // or skip it; sporadic omissions along one pristine precast frontage look
+  // like a geometry glitch. Recessed loggias need no duplicate facade cut.
+  const streetBands = streetRelief && front ? Math.min(2, Math.floor(12 / (p.sections * 2 * p.bays))) : 0;
   const ground = front ? liftEntryFace(p) : 0;
   d.group(side, "Elevation", e.at(x, p.plinth), owner);
   if (front) entrance(e, p, side, x, ground, inner);
@@ -225,7 +231,10 @@ function elevation(
           inner,
           kind: shop ? "shop" : recess ? "balcony" : "window",
         };
-        opening(e, p, b);
+        // At pedestrian range only the first two non-enclosed storeys need
+        // physical reveals. Solids/colliders and the city roof silhouette
+        // remain from exactly the same Far survey.
+        opening(e, p, b, j < streetBands && !recess);
         if (recess) loggia(e, p, b, j === p.floors - 1);
         else if (!shop) {
           condenser(e, p, b);
@@ -343,6 +352,7 @@ function endWall(e: Elevation, p: Brezhnevka, owner: string, x: number) {
  * @param level - Geometry tier only; material detail belongs to the renderer.
  * @param interactive - Enable child-owned moving mechanisms for Models.
  * @param signal - Worker cancellation polled before each section.
+ * @param streetRelief - Opt-in normal stock with compact local facade cuts.
  * @returns One closed, grade-supported shell. No gameplay entry is claimed. */
 export function surveyBrezhnevka(
   p: Brezhnevka,
@@ -350,6 +360,7 @@ export function surveyBrezhnevka(
   level: number,
   interactive = false,
   signal?: AbortSignal,
+  streetRelief = false,
 ): BuildingSurvey {
   if (!Number.isInteger(level) || level < 0 || level > 2)
     throw RangeError("Unknown Brezhnevka LOD");
@@ -393,6 +404,7 @@ export function surveyBrezhnevka(
         s === 1,
         top,
         landing,
+        streetRelief,
       );
     if (i === 0) endWall(new Elevation(d, -Math.PI / 2, width / 2 - x), p, id, z);
     if (i === p.sections - 1) endWall(new Elevation(d, Math.PI / 2, width / 2 + x), p, id, -z);
