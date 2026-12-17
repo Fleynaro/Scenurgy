@@ -717,6 +717,25 @@ remain reachable without entering the play area. A separate technical CPU
 overview shows the preceding parking geometry only; no current Windows/
 Babylon or vehicle animation result is claimed for the complete yard.
 
+### Staggered family estates with larger open lengths
+
+A [room-first alternative](roomy-estate-layout.ts) checks a continuous
+roughly 10 × 11 m sheltered family corner before choosing the positions of
+its two existing-size apartment bars. It widens the longitudinal outdoor
+space, not the cadastral plot or the distance between the parking rows.
+The genuine curb cut, all ten stalls, rear crossing and both 1.94 m walk
+courses stay in the same station. Positive reservations allow the native
+seat-side lawn to continue on the same soil while preserving the separately
+fitted play, sand or slide activity and adult seat. A hard pin, another land
+use, unsuitable grade, an owner edge or a blocked strip retains the
+ordinary long estate rather than stealing street or play rights.
+
+[Native comparisons](../../../tests/integration/vector/russian-roomy-estate-layout.test.ts)
+exercise seeds 162 and 273, including a neighboring road owner. No houses
+are resized and no car is instantiated. The actual opposite-face overlap
+falls by about ten metres, giving the existing pocket and rest area more
+unopposed space. The transverse minimum is unchanged.
+
 ### Graded apartment lawns
 
 The terraced apartment court uses the same terrain-colour lattice as

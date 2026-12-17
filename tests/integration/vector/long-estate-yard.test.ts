@@ -12,8 +12,9 @@ const target=[
  {seed:273,cost:.26,page:page(0,-1),receiver:page(0,-2),id:address("~auto:0:0:region","parcel",0,-1,"e",1),painted:false},
 ] as const;
 const ambient={region:"russia",era:"modern",density:.71,urbanDetail:.85,warmth:.46} as const;
-for(const f of target)it("publishes the whole drivable and walkable yard on "+String(f.seed),async()=>{
-  const drawing:VectorMap={version:1,mode:"exterior",seed:f.seed,context:{...ambient,cost:f.cost},features:[]};
+for(const f of target)for(const mode of ["ordinary","roomy"] as const)
+  it("publishes the whole drivable and walkable "+mode+" yard on "+String(f.seed),async()=>{
+  const drawing:VectorMap={version:1,mode:"exterior",seed:f.seed,context:{...ambient,urbanDetail:mode==="roomy"?.85:.78,cost:f.cost},features:[]};
   const key=f.id+":long-residential-court:";
   const get=(r:readonly Instance[],name:string)=>{
     const inst=r.find(i=>i.id===key+name);
@@ -24,7 +25,10 @@ for(const f of target)it("publishes the whole drivable and walkable yard on "+St
   for(const lod of [2,1,0] as const){
     const r=await world.page({page:f.page,lod});
     check.deepEqual(r.issues,[],JSON.stringify(r.issues));
-    const deck=get(r.instances,"parking"), walk=get(r.instances,"path-1"), entry=get(r.instances,"yard-access");
+    const deck=get(r.instances,"parking"), entry=get(r.instances,"yard-access");
+    const hand=Math.sign(relative(deck.at,deck.yaw,entry.at).x);
+    check.ok(hand===-1||hand===1,"a family route cannot land in the motor aisle");
+    const walk=get(r.instances,"path"+String(hand));
     const play=get(r.instances,"yard-play"), bench=get(r.instances,"yard-seat"), lawn=get(r.instances,"yard-lawn");
     const sandbox=r.instances.find(i=>i.id===key+"yard-sand"), activity=get(r.instances,"yard-activity");
     const rest=get(r.instances,"yard-rest"), shrub=get(r.instances,"yard-planted-edge");
@@ -42,26 +46,58 @@ for(const f of target)it("publishes the whole drivable and walkable yard on "+St
     check.deepEqual(receiving.issues,[]);
     const rows=[...new Map([...r.instances,...receiving.instances].map(i=>[i.id,i])).values()];
     const ground=new ResidentGround({center:f.page,radius:1,instances:rows});
-    const stair=get(r.instances,"stair-1.0");
+    const stair=get(r.instances,"stair"+String(hand)+".0");
     const local=(i:Instance)=>relative(walk.at,walk.yaw,i.at);
     const s=local(stair), e=local(entry), path=local(play);
-    check.ok(s.x<0&&e.x<0&&path.x<e.x); // same protected flank, never across motor court
-    const grid=new SurfaceGrid({min:{x:-128,z:-384},max:{x:256,z:0}});
-    for(const i of [stair,walk,entry,play,rest])for(const mesh of i.meshes)Array.from(grid.add(i,mesh));
+    check.ok(s.x*hand>0&&e.x*hand>0&&(path.x-e.x)*hand>0); // same protected flank, never across motor court
+    const bounds={min:{x:-128,z:-384},max:{x:256,z:0}};
+    const walkMesh=(instances:readonly Instance[])=>{
+      const grid=new SurfaceGrid(bounds);
+      for(const i of instances)for(const mesh of i.meshes)Array.from(grid.add(i,mesh));
+      return grid;
+    };
+    const grid=walkMesh([stair,walk,entry,play,rest]);
     const adult=local(rest), width=Number(rest.params?.width);
     const points=[{x:s.x,z:s.z},{x:0,z:s.z},{x:0,z:e.z},{x:e.x,z:e.z},
-      {x:path.x,z:e.z},{x:adult.x+width/2-.38,z:adult.z}];
+      {x:path.x,z:e.z},{x:adult.x-hand*(width/2-.38),z:adult.z}];
+    const protectedBearing=(g:SurfaceGrid,p:XZ,bank:number)=>{
+      const hit=g.sample(p.x,p.z,5.23), physical=ground.sample(p.x,p.z,5.23);
+      check.ok(hit?.kind==="walk"&&Math.abs(hit.y-5.23)<.011&&physical?.kind==="walk",
+        JSON.stringify({seed:f.seed,lod,p,hit,physical}));
+      check.ok(relative(deck.at,deck.yaw,p).x*bank>6.70,"a path sample entered the opposite bank or parking court");
+    };
+    const origin=points[0],end=points[points.length-1];
+    check.ok(origin&&end);
+    // Prove the route ends on the intended native porch and seat terrace, not
+    // incidentally overlapping grass, an unrelated slab or an isolated path.
+    protectedBearing(walkMesh([stair]),offset(walk.at,walk.yaw,origin.x,origin.z),hand);
+    protectedBearing(walkMesh([rest]),offset(walk.at,walk.yaw,end.x,end.z),hand);
+    protectedBearing(walkMesh([entry]),entry.at,hand);
     let count=0;
+    const leg=(basis:Instance,g:SurfaceGrid,a:XZ,b:XZ,bank:number)=>{
+      const dist=Math.hypot(a.x-b.x,a.z-b.z),steps=Math.ceil(dist/.06);
+      check.ok(dist>.01&&dist/steps<=.060000001,"each supplied leg must actually be covered at <=6cm spacing");
+      for(let j=0;j<=steps;j++){
+        const t=j/steps;
+        protectedBearing(g,offset(basis.at,basis.yaw,a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t),bank);
+        count++;
+      }
+    };
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i];
       check.ok(a&&b);
-      const dist=Math.hypot(a.x-b.x,a.z-b.z);
-      for(let j=0;j<=Math.ceil(dist/.06);j++){
-        const t=Math.min(1,j*.06/dist),p=offset(walk.at,walk.yaw,a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t);
-        const hit=grid.sample(p.x,p.z,5.23), physical=ground.sample(p.x,p.z,5.23);
-        check.ok(hit?.kind==="walk"&&Math.abs(hit.y-5.23)<.011&&physical?.kind==="walk",
-          JSON.stringify({seed:f.seed,lod,i,p,hit,physical}));
-        count++;
+      leg(walk,grid,a,b,hand);
+    }
+    if(mode==="ordinary")check.ok(count>=500,`unexpectedly short ordinary protected route: ${String(count)} samples`);
+    // All four actual stair spurs remain linked to their own native walk;
+    // probing only one hand would miss relocation failures on the far bar.
+    for(const bank of [-1,1]){
+      const basis=get(r.instances,"path"+String(bank));
+      for(const index of [0,1]){
+        const porch=get(r.instances,"stair"+String(bank)+"."+String(index));
+        const place=relative(basis.at,basis.yaw,porch.at);
+        protectedBearing(walkMesh([porch]),porch.at,bank);
+        leg(basis,walkMesh([porch,basis]),place,{x:0,z:place.z},bank);
       }
     }
     const p=(s:number,x:number):XZ=>offset(deck.at,deck.yaw,x,(Number(deck.params?.run)-2.16-Number(deck.params?.apron))/2-s);
@@ -70,8 +106,11 @@ for(const f of target)it("publishes the whole drivable and walkable yard on "+St
       check.equal(ground.sample(q.x,q.z,5.23)?.kind,"road");
     }
     const livingArea=Number(lawn.params?.width)*Number(lawn.params?.depth);
-    check.ok(livingArea>=11&&livingArea<=13,`unexpected lawn area: ${String(livingArea)}`);
-    check.ok(count>=500,`unexpectedly short protected route: ${String(count)} samples`);
+    // Keep the original ordinary envelope bound as an independent control.
+    // The room-first programme must actually reserve the generous lawn,
+    // not skate under the former or a larger catch-all upper bound.
+    const limits=mode==="roomy"?[20,24.5]:[11,13];
+    check.ok(livingArea>=limits[0]!&&livingArea<=limits[1]!,`unexpected ${mode} lawn area: ${String(livingArea)}`);
     const triangles=r.instances.filter(i=>i.id.startsWith(key+"yard-"))
       .reduce((sum,i)=>sum+i.meshes.reduce((n,m)=>n+m.indices.length/3,0),0);
     check.ok(triangles>0&&triangles<=([12_000,7_000,3_100] as const)[lod],`yard LOD ${String(lod)}: ${String(triangles)} triangles`);

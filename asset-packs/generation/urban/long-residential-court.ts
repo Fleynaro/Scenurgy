@@ -4,6 +4,7 @@ import { panelDoors, regionalOffer, regionalSkyline } from "../resolver/regional
 import { residentialGate } from "./court-access";
 import { estateCourtDepth, estateParkingRise, longCourtLayout, longCourtLead, longCourtMinimum } from "./estate-parking-paving";
 import type { Parcel } from "./frontage";
+import { enlargeRoomyLawn, roomyBarStation, roomyEstateOptions, type RoomyEstate } from "./roomy-estate-layout";
 import { corners, offset, relative } from "./metric";
 import type { QuarterRequest } from "./panel-corner";
 import { innerYardStockFits } from "./inner-yard";
@@ -45,6 +46,19 @@ type Range = Readonly<{x0:number;x1:number;z0:number;z1:number}>;
  * This is a different planting and housing arrangement, not a rescaled
  * older U-court, and it consumes no neighboring reservation. */
 export function longMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:QuarterRequest){
+  const ordinary=fitMotorCourt(lot,input,ground,request);
+  // Never let an optional spread erase a complete already feasible group.
+  // In particular, keep plot, bank and stock roles of the compact plan.
+  if(!ordinary)return;
+  for(const roomy of roomyEstateOptions(lot,input,ground,estateCourtDepth/2+.24+sidePath)){
+    const spread=fitMotorCourt(lot,input,ground,request,roomy);
+    if(spread)return spread;
+  }
+  return ordinary;
+}
+
+/** The same checked yard stock at ordinary or room-first building stations. */
+function fitMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:QuarterRequest,roomy?:RoomyEstate){
   if(!lot.driveFront||!lot.panelPairFront||lot.court||lot.courtLink||lot.ribbon||lot.village||lot.green||
     lot.recreation||lot.exposed||lot.returns.length||lot.bench||lot.terraceCourt||lot.isolatedWalk||
     lot.roadWidth<8.8||lot.roadWidth>11.4||lot.width<37||lot.depth<longCourtMinimum+longCourtLead+2.18||
@@ -118,12 +132,14 @@ export function longMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request
     const body=lift?10:9, pitch=lift?3.2:3.25, core=lift?3.05:2.85;
     const levels=lift?7+Number(draw("height"+hand)>.45)*2:4+Number(draw("height"+hand)<.72);
     const x=hand*(width/2-body/2-coreMargin-.35);
-    const z=hand*first*Math.min(3.2,Math.max(1.05,(run-32)*.65+draw("setback"+hand)*1.7));
+    const shellDepth=(2*pitch+core)*2+1.24, shellWidth=body+2.92;
+    const z=roomy?roomyBarStation(roomy,hand,shellDepth,lot):
+      hand*first*Math.min(3.2,Math.max(1.05,(run-32)*.65+draw("setback"+hand)*1.7));
+    if(z===undefined)return;
     const floors={...regionalOffer(lift?"lift-slab":"walk-up"),params:{
       sections:2,bays:1,bayWidth:pitch,coreWidth:core,depth:body,floors:levels,
       ...(lift?{annexDepth:0,stagger:0,coreStep:-.25,plinth:.44,porchDepth:1.2}:{plinth:.36,canopyDepth:1.12,stairRise:.20,rearRate:0}),
     }} satisfies Kind;
-    const shellDepth=(2*pitch+core)*2+1.24, shellWidth=body+2.92;
     // A built party-side facade cannot project private balconies through the lot edge.
     const shape=hold("bar"+hand,{x0:x-body/2-.49,x1:x+body/2+.49,z0:z-shellDepth/2,z1:z+shellDepth/2},
       floors,estateParkingRise,-hand*Math.PI/2);
@@ -145,7 +161,9 @@ export function longMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request
   // Reserve the protected walking branch, play, rest and living edge before
   // the developer may replace the existing site with a ten-space court.
   const yard=longEstateYard(lot,input,ground,pieces);
-  return yard?pieces.concat(yard):undefined;
+  if(!yard)return;
+  const green=roomy?enlargeRoomyLawn(lot,input,ground,roomy,pieces,yard):yard;
+  return green?pieces.concat(green):undefined;
 }
 
 /** @param lot - Original admitted property boundary. @param slot - Any
