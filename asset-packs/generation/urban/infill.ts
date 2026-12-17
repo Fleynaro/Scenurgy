@@ -1111,6 +1111,7 @@ export async function infill(
         const fuelLawn = nativeSoil && layout === "verge" && id.startsWith(lot.id + ":lawn:") &&
           slots[0]?.options[0]?.classId === "filling-station";
         const station = fuelLawn && slots.some(s => s.gate && s.options[0]?.params?.layout === "fuel-crossing");
+        const bankSide = nativeSoil && layout === "verge" ? lot.bank?.face : undefined;
         const sharedSoil = nativeSoil && (station || layout === "slab-court" || layout === "play" ||
           layout === "square" || layout === "walk" || layout === "pocket");
         // Supply the same terrain phase BEFORE grading the top and
@@ -1146,7 +1147,10 @@ export async function infill(
                 ? featherGarden(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth))
                 : sharedSoil
                   ? panelEdges(meshes, pivot, yaw, input, surface)
-                  : fuelLawn
+                  : bankSide === -1 || bankSide === 1
+                    ? featherServiceVerge(meshes, pivot, yaw, input, surface,
+                        Number(params.width), Number(params.depth), bankSide, "quay")
+                    : fuelLawn
                     ? featherServiceVerge(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth),
                       id.endsWith(":-1") ? -1 : id.endsWith(":1") ? 1 : 0)
                     : nativeSoil && layout === "promenade"

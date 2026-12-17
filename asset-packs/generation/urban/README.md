@@ -1296,3 +1296,17 @@ approach. This generator's dimensions are surveyed game-space fit values,
 not a copy of that design. The [native tests](../../../tests/integration/vector/russian-square-retreat.test.ts)
 check the real aisle, both doorway layouts, access across signed page
 owners and a narrow author override.
+
+
+### Raised planting beds beside bridge approaches
+
+The existing high-bank walks keep their structural 23 cm height. Only
+the exposed landward long edge of a Russian bridge-bank planting bed
+inherits the nearby soil albedo, with a seeded transition about a metre
+inside the bed. The inland vegetation and plaza furniture remain
+where the signed bank survey placed them. The 3.2 m through walk, bridge,
+rail, water, spill protection and banks of other regions are unchanged.
+The finish uses the same procedural verge sampler as a service yard,
+with no additional mesh and at most 4 KiB of albedo per Far bed.
+[Native comparisons](../../../tests/integration/vector/russian-turf-contact-tint.test.ts)
+check actual sampled colours and physical bearing on both signed banks.

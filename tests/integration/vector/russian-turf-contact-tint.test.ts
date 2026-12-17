@@ -11,6 +11,8 @@ import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 import { pavingProvider } from "../../../asset-packs/generation/urban/forecourt";
 import { offset } from "../../../asset-packs/generation/urban/metric";
+import { relative } from "@scenurgy/generation-pack/urban";
+import { riverCases } from "./river-scenarios";
 
 type RGB = readonly [number, number, number];
 const l = (c: number) => Math.pow(c, 2.2);
@@ -245,3 +247,82 @@ it("ties the riverfront heel to native soil without changing the through path or
     expect(edgeDelta).toBeLessThan(oldDelta * 0.55);
   }
 }, 30000);
+
+it("joins only the exposed sides of planted bridge-bank beds, outside their through walks", async () => {
+  const river = riverCases().river;
+  const map = { ...river, context: { ...river.context, region: "russia" as const, wetness: 0.23 } };
+  const engine = openVectorGeneration(map);
+  const owners = [
+    { x: 0, z: -1 }, { x: -1, z: 0 }, { x: 0, z: 0 }, { x: -1, z: -1 },
+  ];
+  for (const lod of [0, 1, 2] as const) {
+    const pages = [];
+    for (const page of lod === 2 ? owners.slice().reverse() : owners) {
+      const result = await engine.page({ page, lod });
+      expect(result.issues).toEqual([]);
+      const stamp = { page, lod, epoch: 1, revision: 1 };
+      expect(packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp))).toBeLessThanOrEqual(
+        LIMITS.pageBytes,
+      );
+      pages.push(result);
+    }
+    const all = pages.flatMap((page) => page.instances);
+    const sides = new Set<number>();
+    let originalEdge = 0, softenedEdge = 0, core = 0, count = 0, beds = 0;
+    for (const page of pages) {
+      const land = page.instances.find((i) => i.classId === "terrain");
+      if (!land) throw Error("No supporting native terrace");
+      const grid = new SurfaceGrid(page.bounds);
+      for (const i of page.instances) for (const m of i.meshes) Array.from(grid.add(i, m));
+      for (const bed of page.instances.filter((i) =>
+        i.id.startsWith('["streets","high-bank",') && i.params?.layout === "verge",
+      )) {
+        const path = all.find((i) => i.id === bed.id.slice(0, bed.id.lastIndexOf(":bed")) + ":walk");
+        const mesh = bed.meshes[0], old = (await rawPaving(bed, river.seed, lod))[0];
+        if (!path || !mesh || !old) throw Error("Missing a real bank bed and its walk");
+        expect(path.params?.width).toBe(3.2);
+        equalSupport(mesh, old);
+        expect(mesh.surfaceMap?.rgba.byteLength).toBe(lod === 0 ? 65536 : lod === 1 ? 16384 : 4096);
+        const side = -Math.sign(relative(bed.at, bed.yaw, path.at).x);
+        const w = Number(bed.params?.width), d = Number(bed.params?.depth);
+        sides.add(side);
+        beds++;
+        for (let z = -0.44 * d; z < 0.45 * d; z += 0.08 * d) {
+          const x = side * (w / 2 - 0.06);
+          const world = offset(bed.at, bed.yaw, x, z);
+          const exposed = offset(bed.at, bed.yaw, x + side * 0.12, z);
+          const a = at(mesh, x, z), b = at(old, x, z);
+          const soil = terrainRGB(land, world.x, world.z);
+          const interior = at(mesh, -side * w * 0.24, z);
+          const formerInterior = at(old, -side * w * 0.24, z);
+          if (!a || !b || !soil || !interior || !formerInterior) continue;
+          expect(a.y).toBe(b.y);
+          expect(grid.sample(world.x, world.z)?.y).toBeCloseTo(5.23, 5);
+          expect(grid.sample(exposed.x, exposed.z)?.kind).toBe("terrain");
+          expect(grid.sample(exposed.x, exposed.z)?.y).toBeCloseTo(5, 5);
+          originalEdge += peak(b.rgb, soil);
+          softenedEdge += peak(a.rgb, soil);
+          core += peak(interior.rgb, formerInterior.rgb);
+          count++;
+        }
+      }
+    }
+    expect(sides).toEqual(new Set([-1, 1]));
+    expect(beds).toBeGreaterThanOrEqual(6);
+    expect(count).toBeGreaterThan(55);
+    expect(softenedEdge / originalEdge).toBeLessThan(0.36);
+    expect(core / count).toBeLessThan(0.022);
+  }
+}, 60_000);
+
+it("does not tint the same bank beds in the American regional policy", async () => {
+  const river = riverCases().river;
+  const map = { ...river, context: { ...river.context, region: "american" as const } };
+  const result = await openVectorGeneration(map).page({ page: { x: 0, z: 0 }, lod: 1 });
+  expect(result.issues).toEqual([]);
+  const beds = result.instances.filter((i) =>
+    i.id.startsWith('["streets","high-bank",') && i.params?.layout === "verge",
+  );
+  expect(beds.length).toBeGreaterThan(0);
+  for (const bed of beds) expect(bed.meshes).toEqual(await rawPaving(bed, map.seed, 1));
+}, 20_000);

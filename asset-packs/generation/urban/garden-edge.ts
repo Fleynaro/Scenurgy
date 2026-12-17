@@ -163,19 +163,22 @@ const linear = (pigment: number) => Math.pow(pigment, 2.2);
 const baked = (pigment: number) =>
   Math.round(255 * Math.pow(Math.max(0, Math.min(1, pigment)), 1 / 2.2));
 
-/** @param meshes - The native flat station grass course. No routing/stock
- * reservation is granted here, including when there is no fuel crossing.
+/** @param meshes - The native flat grass course. No routing/stock
+ * reservation is granted here, including at a fuel or river approach.
  * @param at - The installed XZ pivot. @param yaw - Parcel yaw in radians.
  * @param input - Signed page context/LOD. @param surface - Actual native soil.
  * @param width - Lot strip width in metres. @param depth - Strip depth.
  * @param side - Rear strip (0), or the outward-facing side (-1/+1).
+ * @param edge - A service entrance protects the forward part of its border.
+ * A quay has a separate through walk; blend only its exposed landward side.
  * @returns The same draw with the original tended colour sampled inside,
  * an irregular one-metre transition on the external edges, and the same
- * geometry, front lip, plants and driveway. Do not copy the station texture
- * into a second pass. At most one bounded 64/16/4 KiB texture per course. */
+ * geometry, front lip, plants and access. At most one bounded 64/16/4 KiB
+ * texture per course and no extra pass. */
 export function featherServiceVerge(
   meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput, surface: Surface,
   width: number, depth: number, side: -1 | 0 | 1,
+  edge: "forecourt" | "quay" = "forecourt",
 ): readonly ProjectedMesh[] {
   if (!(surface instanceof LandSurface) || !(width > 0) || !(depth > 0)) return meshes;
   const soil = parcelPigment(surface, input), earth = aggregateTint("soil").map(linear);
@@ -188,12 +191,12 @@ export function featherServiceVerge(
       const along = (v: number) => Math.max(0, Math.min(1, (v - 2) / (n - 5))) - 0.5;
       const x = along(i) * width, z = along(j) * depth;
       const p = offset(at, yaw, x, z);
-      const edge = side === 0 ? Math.min(width / 2 - Math.abs(x), z + depth / 2) : width / 2 - side * x;
+      const inset = side === 0 ? Math.min(width / 2 - Math.abs(x), z + depth / 2) : width / 2 - side * x;
       const span = 0.93 + 0.23 * noise(input.map.seed ^ 14581, p.x + 0.31 * p.z, p.z, 3.2);
       // The forward margin is a physical service/drive interface. Keep
       // its original hue too, not just its polygon and contact height.
-      const keepEntry = fade(depth / 2 - z - 0.32, 0.58);
-      const blend = fade(edge - 0.18, span) * (1 - keepEntry);
+      const keepEntry = edge === "forecourt" ? fade(depth / 2 - z - 0.32, 0.58) : 0;
+      const blend = fade(inset - 0.18, span) * (1 - keepEntry);
       const target = blend > 0 ? soil(p) : undefined;
       const k = 4 * (j * n + i);
       for (const c of [0, 1, 2] as const) {
