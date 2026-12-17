@@ -25,6 +25,7 @@ import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
 import { screenedCourt } from "./screened-court";
+import { screenedPlanting } from "./screened-planting";
 import { estateAmenities } from "./estate-amenities";
 import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
 import { residentialBlock } from "./residential-block";
@@ -1193,6 +1194,10 @@ export async function infill(
       }
     }
     if (planting.length === 2) instances.push(...planting);
+    if (input.screenedGarden && certifiedStock?.size === slots.length &&
+        slots.some(s => s.id.startsWith(lot.id + screenedCourt))) {
+      input.screenedGarden(() => screenedPlanting(lot, input, surface, slots));
+    }
     if (panel && panelPaving) {
       const lamp = await panelPathLight(input, lot, panel, panelPaving, slots);
       if (lamp) instances.push(lamp);

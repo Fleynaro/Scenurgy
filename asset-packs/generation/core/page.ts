@@ -51,6 +51,8 @@ type PageOptions = Readonly<{
   brezhnevkaStreetRelief?: false;
   /** Disable optional visual steel on native street walk-ups only. */
   khrushchyovkaStreetGuards?: false;
+  /** Keep original screened-court ground without changing the lease. */
+  screenedCourtFoliage?: false;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
@@ -512,8 +514,12 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           ? job.admitStreetFront : undefined;
         const frontage = gate && options.brezhnevkaStreetRelief !== false ? streetFronts() : undefined;
         const guards = gate && options.khrushchyovkaStreetGuards !== false ? streetGuards() : undefined;
+        const gardens: (() => Instance | undefined)[] = [];
         const input: PageInput = {
           ...request,
+          ...(gate && options.screenedCourtFoliage !== false && {
+            screenedGarden: (i) => { if (gardens.length < 2) gardens.push(i); },
+          }),
           ...((frontage || guards) && {
             streetFrontDetail: (item, request, native) => {
               frontage?.nominate(item, request, native);
@@ -562,6 +568,20 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           candidate => gate(windows, candidate) && (windows === canonical || gate(canonical, candidate)), signal)
           : windows;
         if (signal?.aborted) return stop();
+        // Keep previous optional window/rail leases, canonical transport
+        // budget and exact source addressing intact on a declined garden.
+        if (gate && gardens.length && !detailed.issues.length && detailed.instances.length < LIMITS.instancesPerPage) {
+          for (const offer of gardens) {
+            if (signal?.aborted) return stop();
+            const i = offer();
+            if (!i) continue;
+            const item = i.source === undefined ? i : { ...i, source: authoredSource(i.source) };
+            const instances = [...detailed.instances, item].sort(compareId);
+            const candidate = { ...detailed, instances };
+            if (bytes(instances) <= LIMITS.pageBytes && gate(detailed, candidate) &&
+                (detailed === canonical || gate(canonical, candidate))) return candidate;
+          }
+        }
         return detailed;
       } catch (error) {
         if (signal?.aborted) return stop();

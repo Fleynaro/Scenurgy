@@ -669,6 +669,20 @@ ownership are not cropped at the page boundary. An unresolved apartment or
 facility restores the original plan atomically. No cars, garages or animals
 are implied by this lease. Follow the [native multi-seed contacts and refusal
 suite](../../../tests/integration/vector/russian-screened-estates.test.ts).
+
+A completed [screened court can plant its leftover ground](screened-planting.ts).
+The full parcel still excludes the world vegetation sampler. Only the
+original same-owner court can offer small irregular thickets and grass
+tufts against its certified paths, stairs, foundations and activity
+reservations. Author-owned, wet, steep, snowy or context-disabled bands
+stay unchanged. Native World Near/Mid can add one atlas-free draw under
+the remaining wire budget after earlier facade leases; cropped or Far
+owners and refused offers retain the original result. It adds no collision
+surface, vehicle stand, pavement or altered approach. The [signed packet
+and placement checks](../../../tests/integration/vector/russian-screened-planting.test.ts)
+compare three differently furnished blocks and the unchanged original mesh
+and backing graph.
+
 Native desktop image review and mobile timing are separate checks.
 
 ### Civic gardens, squares and play grounds
