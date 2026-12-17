@@ -46,7 +46,12 @@ export function strokes(input: SurveyInput) {
       if (!b) continue;
       const band = sweep(a, b, width * 0.5);
       if (!hits(demand, band)) continue;
-      runs.push({ source: line.id, id: address(line.id, i), ...band, width, hard: true });
+      // A country road has physical shoulders, not an urban pair of kerbs
+      // stretching for kilometres outside a town. Legacy streets keep
+      // their context-allocated banks and the signed motor width.
+      const rural = line.id.startsWith("~auto:road-continuation:") && width < 13;
+      runs.push({ source: line.id, id: address(line.id, i), ...band, width, hard: true,
+        ...(rural && { walks:[0,0] as const }) });
       if (runs.length > 256) throw new RangeError("Too many road spans near one demand");
     }
   }

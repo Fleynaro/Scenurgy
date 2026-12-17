@@ -674,9 +674,11 @@ export function Inspector({
           }}
         />
       )}
-      {feature.kind === "line" && feature.role === "river" && (
-        <label title="Only add a short bend in clear terrain. Existing roads, water and reserved land stay intact.">
-          River continuation
+      {feature.kind === "line" && (feature.role === "river" || feature.role === "road") && (
+        <label title={feature.role === "river"
+          ? "Only add a short bend in clear terrain. Existing roads, water and reserved land stay intact."
+          : "Connect through clear countryside to a confirmed road or town. Drawn vertices stay in place; a blocked route is left alone."}>
+          {feature.role === "river" ? "River continuation" : "Road continuation"}
           <select
             value={feature.continuation ?? ""}
             onChange={(e) => {
@@ -684,7 +686,7 @@ export function Inspector({
               put(change(feature, "continuation", selected));
             }}
           >
-            <option value="">Keep drawn endpoints</option>
+            <option value="">{feature.role === "river" ? "Keep drawn endpoints" : "Use default road routing"}</option>
             <option value="start">At first vertex</option>
             <option value="end">At last vertex</option>
             <option value="both">At both ends</option>

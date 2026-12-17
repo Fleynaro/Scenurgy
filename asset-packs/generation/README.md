@@ -36,6 +36,26 @@ polygon. Districts wholly inside an authored city only refine its context.
 A district crossing a different hard zoning boundary reports both sources
 instead of building the same space twice.
 
+
+### Surveyed road continuation
+
+For a drawn road use **Road continuation** in the line inspector, at the
+first vertex, last vertex, or both. The existing Line.continuation value
+round-trips with the map. A road without this choice keeps normal routing;
+rivers keep their independent existing choices and budget.
+
+An optional road extension starts at the unchanged authored vertex and
+continues in its outgoing direction. It must reach a nearby town's actual
+motor network or a real receiving road, verifying both sections through
+the native signed street planner. It adds no stub when it cannot fit. The
+planner keeps signed pins, hard corridors, sensitive land and wet ground
+clear, limits cut and fill, and uses a continuous native shoulder where
+the countryside does not need two footways. No authored vertex is moved.
+
+See the [native Editor road gates](../../tests/integration/vector/editor-road-continuation.test.ts)
+for rotated strokes, modern Russian and US maps, medieval stock and a
+blocked lake case. The road and river admission limits are independent.
+
 ## Exterior observer survey
 
 For the default exterior catalog, use

@@ -217,7 +217,7 @@ it("keeps independent lake, road and authorial relief clear instead of inventing
   }
 }, 45_000);
 
-it("allows both ends on one short free channel but rejects the option on roads and malformed saves", () => {
+it("allows both ends on one short free channel but rejects the option on trams and malformed saves", () => {
   const base = world(73671, "russia"),
     stroke = river(base, [pt(-58, 57), pt(-17, 58)], "both");
   const source = { ...base, features: [...base.features, stroke] };
@@ -226,7 +226,7 @@ it("allows both ends on one short free channel but rejects the option on roads a
   expect(derived(plan({ ...source, seed: 79699 })).map((c) => c.points)).not.toEqual(
     choices.map((c) => c.points),
   );
-  expect(validateMap({ ...source, features: [{ ...stroke, role: "road" }] }).issues[0]?.code).toBe(
+  expect(validateMap({ ...source, features: [{ ...stroke, role: "tram" }] }).issues[0]?.code).toBe(
     "unsupported",
   );
   expect(

@@ -8,6 +8,7 @@ export const LIMITS = Object.freeze({
   vertices: 16_384,
   verticesPerFeature: 256,
   riverContinuations: 64,
+  roadContinuations: 48,
   required: 128,
   candidates: 64,
   instancesPerPage: 2048,

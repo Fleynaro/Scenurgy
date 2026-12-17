@@ -303,7 +303,7 @@ function array(
   return Array.from(value);
 }
 
-type Budget = { vertices: number; required: number; riverContinuations: number };
+type Budget = { vertices: number; required: number; riverContinuations: number; roadContinuations: number };
 
 /** Resolve ids after sorting so references do not depend on stroke order. */
 function checkCircuits(drawing: readonly Feature[]) {
@@ -372,7 +372,7 @@ function features(
   mode: VectorMap["mode"],
 ): readonly Feature[] {
   const ids = new Set<string>();
-  const budget: Budget = { vertices: 0, required: 0, riverContinuations: 0 };
+  const budget: Budget = { vertices: 0, required: 0, riverContinuations: 0, roadContinuations: 0 };
   return Object.freeze(
     raw
       .map((item) => {
@@ -511,14 +511,15 @@ function features(
               source,
               "unsupported",
             );
-          if (role !== "river" && o.continuation !== undefined)
-            refuse("Continuation applies only to rivers.", source, "unsupported");
+          if (role !== "river" && role !== "road" && o.continuation !== undefined)
+            refuse("Continuation applies only to rivers and roads.", source, "unsupported");
           const continuation = o.continuation === undefined ? undefined
-            : select(o.continuation, RIVER_CONTINUATIONS, "river continuation", source);
+            : select(o.continuation, RIVER_CONTINUATIONS, role + " continuation", source);
           if (continuation) {
-            budget.riverContinuations += continuation === "both" ? 2 : 1;
-            if (budget.riverContinuations > LIMITS.riverContinuations)
-              refuse("River continuation endpoint budget exceeded.", source, "budget");
+            const key = role === "road" ? "roadContinuations" : "riverContinuations";
+            budget[key] += continuation === "both" ? 2 : 1;
+            if (budget[key] > LIMITS[key])
+              refuse((role === "road" ? "Road" : "River") + " continuation endpoint budget exceeded.", source, "budget");
           }
           const elevated =
             role === "tram" && o.height !== undefined && o.height !== 0;

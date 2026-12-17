@@ -16,6 +16,9 @@ import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
 import { completionReach, extendRoad, macroFeatures } from "./macro";
 import { continueRivers } from "./river-continuation";
+import { continueRoads } from "./road-continuation";
+import { ruralPort } from "./road-ports";
+import { caveReservations, surfaceFor } from "../terrain";
 import {
   compareId,
   expand,
@@ -413,13 +416,6 @@ export function prepareMap(input: unknown): {
   // The added wet corridors are source-scoped once per revision. Keep their
   // separate spatial index so they cannot suppress the pre-existing macro
   // waters or change which authored strokes participate in the editor.
-  const extras = map.mode === "exterior"
-    ? continueRivers(map, (bounds) => macroFeatures(map, bounds, index(completionReach(bounds))))
-    : [];
-  const continued = extras.length
-    ? spatialIndex(extras.map((value) => ({ value, bounds: featureBounds(value) })))
-    : undefined;
-  const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   const contextual = spatialIndex(
     canonical.features
       .filter((f) => f.context !== undefined)
@@ -515,6 +511,32 @@ export function prepareMap(input: unknown): {
     }
     return effective;
   };
+  const macroAt = (bounds: Bounds) => macroFeatures(map, bounds, index(completionReach(bounds)));
+  const rivers = map.mode === "exterior" ? continueRivers(map, macroAt) : [];
+  const nearRiver = (bounds: Bounds) => rivers.filter(f => touches(bounds,featureBounds(f)));
+  const visualSources = (bounds: Bounds) => [
+    ...index(expand(bounds,384)), ...nearRiver(expand(bounds,384)), ...macroAt(bounds),
+  ].sort(compareId);
+  // Preflight at the two canonical receiving owners, not whichever
+  // window requested the proposal first. The survey never recursively
+  // asks for another optional rural road.
+  const native = (road: Line, at: XZ, local: (bounds: Bounds)=> readonly Feature[]) =>
+    ruralPort(road,at,bounds=>{
+      const focused = { ...map, features:[...local(bounds),road].sort(compareId) };
+      const surface=surfaceFor(focused);
+      return { bounds, map:focused, surface, contextAt, reservations:caveReservations(focused,surface),
+        ...(protectedLand && {protectedLand}), ...(landUses.landUseCovers&&{landUseCovers:landUses.landUseCovers}) };
+    });
+  const roads = map.mode === "exterior" ? continueRoads(map, (bounds) => [
+    ...index(bounds), ...macroAt(bounds), ...nearRiver(bounds),
+  ], fixed, (road,at,prior)=>native(road,at,bounds=>[...visualSources(bounds),
+    ...prior.filter(f=>touches(featureBounds(f), expand(bounds,384))),
+  ])) : [];
+  const extras = [...rivers,...roads];
+  const continued = extras.length
+    ? spatialIndex(extras.map((value) => ({ value, bounds: featureBounds(value) })))
+    : undefined;
+  const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   function featuresFor(bounds: Bounds): VectorMap {
     if (map.mode === "interior") return map;
     const halo = expand(bounds, 384);

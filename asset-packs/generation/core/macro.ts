@@ -235,8 +235,8 @@ export function extendRoad(line: Line, nearby: readonly Area[]): Line {
   const startA = line.points[0], startB = line.points[1];
   const endA = line.points.at(-1), endB = line.points.at(-2);
   if (!startA || !startB || !endA || !endB) return line;
-  const start = candidate(startA, startB);
-  const end = candidate(endA, endB);
+  const start = line.continuation === "start" || line.continuation === "both" ? undefined : candidate(startA, startB);
+  const end = line.continuation === "end" || line.continuation === "both" ? undefined : candidate(endA, endB);
   if (!start && !end) return line;
   return { ...line, points: [...(start ? [start] : []), ...line.points, ...(end ? [end] : [])] };
 }

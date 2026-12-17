@@ -1,0 +1,220 @@
+import type { Area, Bounds, Feature, Line, VectorMap, XZ } from "../contracts";
+import { LandSurface, Landscape } from "../terrain/fields";
+import { boundsOf, dice, LIMITS, pointInPolygon, segmentDistance } from "./geometry";
+import { compareId, expand, featureBounds, featureWidth, spatialIndex, touches, type Entry } from "./spatial";
+
+type End = "start" | "end";
+type Span = Readonly<{ a: XZ; b: XZ; bounds: Bounds }>;
+type Town = Area & Readonly<{ role: "city" | "settlement" }>;
+type Right = Readonly<{ feature: Feature; edges: readonly Span[]; pad: number }>;
+type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score: number }>;
+const maxReach = 780;
+const apron = 5;
+const m = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
+const cross = (a: XZ, b: XZ, c: XZ) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+const span = (a: XZ, b: XZ): Span => ({ a, b, bounds: boundsOf([a, b]) });
+const mm = (n: number) => Math.round(n * 1000) / 1000 || 0;
+const lerp = (a: XZ, b: XZ, t: number): XZ => ({
+  x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t,
+});
+const tailId = (source: Line, end: End) => "~auto:road-continuation:" + source.id + ":" + end;
+
+function polyline(f: Readonly<{ kind: "area" | "line"; points: readonly XZ[] }>) {
+  const spans: Span[] = [];
+  let a = f.kind === "area" ? f.points.at(-1) : undefined;
+  for (const b of f.points) {
+    if (a) spans.push(span(a, b));
+    a = b;
+  }
+  return spans;
+}
+
+function separation(p: Span, q: Span) {
+  const { a, b } = p, { a: c, b: d } = q;
+  if (touches(p.bounds, q.bounds) && cross(a, b, c) * cross(a, b, d) <= 0 &&
+      cross(c, d, a) * cross(c, d, b) <= 0) return 0;
+  return Math.min(segmentDistance(a, c, d), segmentDistance(b, c, d),
+    segmentDistance(c, a, b), segmentDistance(d, a, b));
+}
+
+/** @returns Smallest known clearance from a reserved signed boundary. */
+function edgeDistance(at: XZ, area: Area) {
+  return Math.min(...polyline(area).map(({ a, b }) => segmentDistance(at, a, b)));
+}
+
+function town(f: Feature): f is Town {
+  return f.kind === "area" &&
+    (f.role === "city" || f.role === "settlement") &&
+    (f.context?.density ?? 1) > 0 &&
+    !f.enclosure && !["industrial", "service", "recreation"].includes(f.context?.landUse ?? "");
+}
+
+function outward(a: XZ, b: XZ, at: XZ) {
+  const len = m(a, b) * m(a, at);
+  return len === 0 ? 1 :
+    ((a.x - b.x) * (at.x - a.x) + (a.z - b.z) * (at.z - a.z)) / len;
+}
+
+/** Find an actual address in a neighbouring plan or a receiving motor way.
+ * The destination is not an arbitrary distance marker in empty woods. */
+function destinations(a: XZ, b: XZ, source: Line, around: readonly Feature[]) {
+  const out: Destination[] = [];
+  const width = featureWidth(source);
+  for (const f of around) {
+    if (town(f) && !pointInPolygon(a, f.points)) {
+      const box = featureBounds(f), center = lerp(box.min, box.max, 0.5);
+      if (m(a, center) < 62 || m(a, center) > maxReach + 270 || outward(a, b, center) < 0.65) continue;
+      // Aim into the signed land, not into an empty bounding-box corner.
+      // Leave enough depth for the native local access to find a real hub.
+      const aim = [center, ...f.points.map((p) => lerp(center, p, 0.52))];
+      const legal: Destination[] = [];
+      for (const toward of aim) {
+        const length = m(a, toward);
+        if (!(length > 0) || outward(a, b, toward) < 0.71) continue;
+        let found: XZ | undefined;
+        for (let d = 64; d <= Math.min(length, maxReach); d += 8) {
+          const p = lerp(a, toward, d / length);
+          if (pointInPolygon(p, f.points) && edgeDistance(p, f) >= Math.max(31, width * 2.2)) {
+            found = { x: mm(p.x), z: mm(p.z) };
+            break;
+          }
+        }
+        if (found) legal.push({ at: found, target: f,
+          score: m(a, found) * (1 + (1 - outward(a, b, found)) * 1.8) + 38 });
+      }
+      out.push(...legal.sort((p, q) => p.score - q.score).slice(0, 2));
+    } else if (f.kind === "line" && f.role === "road" && f !== source &&
+        !f.id.startsWith("~auto:road-continuation:")) {
+      for (const [from, next] of [[f.points[0], f.points[1]],
+        [f.points.at(-1), f.points.at(-2)]] as const) {
+        if (!from || !next || m(from, next) < 24) continue;
+        const distance = m(a, from);
+        if (distance < 54 || distance > maxReach || outward(a, b, from) < 0.73 ||
+            outward(from, next, a) < 0.11) continue;
+        out.push({ at: from, socket: span(from, next), target: f,
+          score: distance * (1 + (1 - outward(a, b, from)) * 1.75) });
+      }
+    }
+  }
+  return out.sort((p, q) =>
+    p.score - q.score || compareId(p.target, q.target) || p.at.x - q.at.x || p.at.z - q.at.z);
+}
+
+function publicReservations(nearby: readonly Feature[]) {
+  return spatialIndex(nearby.flatMap<Entry<Right>>((f) => {
+    if (f.kind === "point") return [{ bounds: expand(featureBounds(f), 96),
+      value: { feature: f, edges: [] as readonly Span[], pad: Math.hypot((f.width ?? 32)/2, (f.depth ?? 32)/2) + 3 } }];
+    if (f.kind === "line") {
+      if (f.role !== "road" && f.role !== "tram") return [];
+      return [{ bounds: expand(featureBounds(f), 12),
+        value: { feature: f, edges: polyline(f), pad: featureWidth(f) / 2 + 3 } }];
+    }
+    if (!f.required?.length && !f.enclosure &&
+        !["cave","mountain"].includes(f.role) &&
+        !["industrial","service","recreation"].includes(f.context?.landUse ?? "")) return [];
+    const pad = f.role === "mountain" ? 19 : 8;
+    return [{ bounds: expand(featureBounds(f), pad + 12),
+      value: { feature: f, edges: polyline(f), pad } }];
+  }));
+}
+
+type Local = ReturnType<typeof publicReservations>;
+
+/** @param corridor - Complete proposed centreline, before it grades the terrain.
+ * @param surface - Original signed terrain and already reserved road settings.
+ * @returns No mesh and no changed source on a refusal. World-space native
+ * width + clearance (not a point query at the centre), guarded against
+ * both water and an implausibly deep cut into otherwise ungraded land. */
+function accepts(points: readonly XZ[], width: number, survey: LandSurface, land: Local,
+  before: Line, first: Span, destination: Destination) {
+  const radius = width / 2;
+  for (const [i, a] of points.entries()) {
+    const b = points[i + 1];
+    if (!b) continue;
+    const axis = span(a, b);
+    if (Math.max(Math.abs(b.x), Math.abs(b.z)) + radius + 8 > LIMITS.coordinate) return false;
+    const len = m(a, b);
+    if (len < 18) return false;
+    const cx = (b.x - a.x) / len, cz = (b.z - a.z) / len;
+    if (i > 0 && outward(a, points[i - 1]!, b) < 0.875) return false;
+    for (const { feature, edges, pad } of land(expand(axis.bounds, radius + 2))) {
+      const distance = radius + pad;
+      if (feature.kind === "point") {
+        if (segmentDistance(feature.at, a, b) <= distance) return false;
+      } else {
+        if (feature.kind === "area" && [a,b].some(p => pointInPolygon(p, feature.points))) return false;
+        for (const e of edges) {
+          const ownMouth = (i === 0 && feature === before && (e.a === first.b || e.b === first.b) &&
+            (e.a === first.a || e.b === first.a)) ||
+            (i === points.length - 2 && feature === destination.target && destination.socket &&
+              (e.a === destination.socket.a || e.b === destination.socket.a) &&
+              (e.a === destination.socket.b || e.b === destination.socket.b));
+          if (!ownMouth && separation(axis, e) <= distance) return false;
+        }
+      }
+    }
+    const n = Math.ceil(len / 4);
+    for (let j = 0; j <= n; j++) {
+      const p = lerp(a,b,j/n);
+      // Four metres is the native ground support grid. The extra dry
+      // shoulder allowance exceeds both the triangle diagonal and the
+      // possible crossing between neighbouring course samples.
+      if (survey.wetDistance(p) < radius + 10) return false;
+      for (const side of [-radius,0,radius]) {
+        const y = survey.groundAt({x:p.x-side*cz,z:p.z+side*cx});
+        if (y < apron-1.5 || y > apron+8.25) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Add a slight, long bend while retaining the exact authored tangent at
+ * the first complete segment. All stations are quantized world positions. */
+function curvature(a: XZ, b: XZ, to: XZ, lateral: number) {
+  const head = m(a,b), distance = m(a,to);
+  const cx = (to.x-a.x)/distance, cz=(to.z-a.z)/distance;
+  const start = { x: mm(a.x+(a.x-b.x)*27/head), z: mm(a.z+(a.z-b.z)*27/head) };
+  const n = Math.max(1, Math.ceil(m(start,to)/65));
+  return [a,start,...Array.from({ length:n-1 },(_,i)=>{
+    const t=(i+1)/n, ease=Math.sin(Math.PI*t)**2, p=lerp(start,to,t);
+    return { x:mm(p.x-cz*lateral*ease), z:mm(p.z+cx*lateral*ease) };
+  }),to];
+}
+
+/** Drawn coordinates and paved legacy roles remain authoritative. Like a
+ * river tail, a road tail is independently indexed and not serialized into
+ * the authored map. Failed calls never emit stub pavement. */
+export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly Feature[],
+  fixed: ReadonlySet<string>, native: (road: Line, end: XZ, prior: readonly Line[])=>boolean) {
+  const emitted: Line[] = [];
+  for (const source of draft.features.filter((f):f is Line =>
+    f.kind === "line" && f.role === "road" && !!f.continuation && !fixed.has(f.id)).sort(compareId)) {
+    for (const end of ["start","end"] as const) {
+      if (source.continuation !== end && source.continuation !== "both") continue;
+      const a = source.points.at(end === "start" ? 0 : -1), b = source.points.at(end === "start" ? 1 : -2);
+      if (!a || !b || m(a,b)<4) continue;
+      const id=tailId(source,end), width=featureWidth(source);
+      const box=expand(boundsOf([a]),maxReach+142);
+      const near=[...local(box),...emitted].sort(compareId);
+      const rights=publicReservations(near);
+      const land=new LandSurface(new Landscape({ ...draft, features:near }));
+      const first=span(a,b);
+      for (const dst of destinations(a,b,source,near).slice(0,8)) {
+        const distance=m(a,dst.at), bend=Math.min(98,distance*0.145);
+        const sign=dice(draft.seed,id+":"+dst.target.id)<.5?-1:1;
+        let chosen: readonly XZ[] | undefined;
+        for (const offset of [0,sign*bend,-sign*bend,sign*bend*.55,-sign*bend*.55]) {
+          const points=curvature(a,b,dst.at,offset);
+          if (accepts(points,width,land,rights,source,first,dst)) { chosen=points;break; }
+        }
+        if (!chosen) continue;
+        const proposal: Line={ kind:"line", role:"road", id,width,points:chosen };
+        if(!native(proposal,a,emitted)||!native(proposal,dst.at,emitted))continue;
+        emitted.push(proposal);
+        break;
+      }
+    }
+  }
+  return emitted;
+}

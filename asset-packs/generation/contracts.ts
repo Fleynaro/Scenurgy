@@ -104,7 +104,7 @@ export type Area = FeatureBase &
 /** Drawn exterior contours which can assign a land programme. */
 export const LAND_USE_AREAS: readonly Area["role"][] = ["city", "settlement", "district", "context"];
 
-/** Optional endpoint completion is finite and only applies to rivers. */
+/** Optional endpoint completion is finite for opted-in rivers and roads. */
 export const RIVER_CONTINUATIONS = ["start", "end", "both"] as const;
 export type Line = FeatureBase &
   Readonly<{
@@ -112,7 +112,7 @@ export type Line = FeatureBase &
     role: "river" | "road" | "tram" | "corridor";
     points: readonly XZ[];
     width?: number;
-    /** Optional inland extension of the drawn first/last endpoint. Omission is literal. */
+    /** Optional separate extension of the drawn first/last endpoint. Without opt-in, ordinary route rules apply. */
     continuation?: (typeof RIVER_CONTINUATIONS)[number];
     /** Corridor headroom, or tram deck height above terrain (0 = at grade). */
     height?: number;
