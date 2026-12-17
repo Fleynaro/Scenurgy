@@ -1238,6 +1238,18 @@ The [authored avenue regression](../../../tests/integration/vector/russian-autho
 checks the actual editor road geometry and native wheel contact on 12, 18 and
 24 metre avenues crossing contrasting neighbourhoods.
 
+When two opposed local connections create adjacent T junctions, the same
+bounded longitudinal allowance applies to an existing four- or six-lane
+through section. The ordinary 2.025 m join and 0.28 m maximum per-mouth
+recovery are unchanged. The two sides may neither consume the same
+clearance nor shorten a third competing approach. Nearby waterways,
+protected land, steep or foreign banks, rail, and genuine insufficient
+spacing remain refusals. Only the contact station changes, not the
+editor's geometry or the allocated lane/sidewalk width. See the
+[six-lane native regression](../../../tests/integration/vector/six-lane-staggered-access.test.ts)
+for real tread and footway contact, opposite-side/rotated editor layouts
+and the preserved refusal states.
+
 ### Walking across a whole civic green block
 
 A broader authored `Field` with positive `parkPaths` may connect its two

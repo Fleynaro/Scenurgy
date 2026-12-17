@@ -341,9 +341,14 @@ export function streets(input: SurveyInput, surface: Surface) {
     const c = input.contextAt?.(middle);
     const motorLanes = (r: Run) => allocate({ from: 0, to: 1, width: r.width,
       ...(r.walks && { walks: r.walks }) }, c).lanes;
+    const throughLanes = motorLanes(edge);
+    // Four- and six-lane avenues have the same raised-footway depth and
+    // two-way two-lane side roads. The common bounded mouth allowance is
+    // measured along the approach, independent of the preserved lane width.
+    if (throughLanes !== 4 && throughLanes !== 6) return false;
     for (const n of [a, b]) {
       if (n.arms.some(({ run }) => tram.has(run)) ||
-          n.arms.filter(({ run }) => run.source === edge.source && motorLanes(run) === 4).length !== 2 ||
+          n.arms.filter(({ run }) => run.source === edge.source && motorLanes(run) === throughLanes).length !== 2 ||
           n.arms.filter(({ run }) => run.source !== edge.source && motorLanes(run) === 2).length !== 1)
         return false;
     }
