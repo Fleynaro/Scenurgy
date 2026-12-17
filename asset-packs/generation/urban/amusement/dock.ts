@@ -18,6 +18,46 @@ function survey(a: Asset, signal?: AbortSignal) {
   return { asset: { ...a, min: xyz(min), max: xyz(max) }, port };
 }
 
+/** @param ride - One registered carousel at the requested detail.
+ * @param signal - Worker cancellation. Insist on a real chamfered
+ * grounded first step at the approach port. A decorative band at that Z
+ * or a guessed circular pavilion radius cannot stand in for a landing.
+ * The station survey also checks the static crown fits behind the step
+ * in every tier, so the entire ride can use normal disjoint envelopes. */
+export function carouselThreshold(ride: Asset, signal?: AbortSignal) {
+  if (ride.classId !== "carousel") return;
+  const s = survey(ride, signal);
+  if (!s) return;
+  const foot = s.port("entry"), board = s.port("boarding"), centre = s.port("axis");
+  if (!foot || !board || !centre) return;
+  const reach = foot[2], radius = Number(ride.params.radius), half = Number(ride.params.aisle) / 2;
+  if (![reach, radius, half].every(Number.isFinite) || !(half > 0 && reach > radius) ||
+      foot[0] !== 0 || foot[1] !== 0 || board[0] !== 0 || board[1] !== centre[1] ||
+      board[2] !== radius || centre[0] !== 0 || centre[2] !== 0 ||
+      Math.abs(s.asset.max.z - reach) > 1e-4 || Math.abs(s.asset.min.y) > 1e-4) return;
+  // A square AABB corner is empty on a milled tread. Measure both the
+  // flat heel and the contact lip of the same retained tread. Its width
+  // must return to the full authored aisle one bevel behind that lip.
+  const corners: [number, number][] = [];
+  let inner = Infinity;
+  if (!vertices(ride, (key, x, y, z) => {
+    if (key === "base.step.0" && Math.abs(y) < 1e-4) {
+      corners.push([x,z]);
+      inner = Math.min(inner, z);
+    }
+    return z <= reach + 1e-4;
+  }) || !(inner < radius)) return;
+  // Native rectangular section policy: two quarter-arc cuts, one, then
+  // none at Far. Both milled versions share the same tangent stations.
+  const bevel = ride.params.lod === "far" ? 0 : 0.15 * Math.min(half, (reach - inner) / 2);
+  const touches = (x: number, z: number) =>
+    corners.some(([u,v]) => Math.abs(x - u) < 1e-4 && Math.abs(z - v) < 1e-4);
+  for (const side of [-1,1]) {
+    if (!touches(side * (half - bevel), reach) || !touches(side * half, reach - bevel)) return;
+  }
+  return { asset: s.asset, reach };
+}
+
 /** @param a - One real rendered item. @param see - Visitor for each signed
  * member's indexed coordinates. Untagged or partially surveyed stock fails
  * closed: the open space under a wheel is not a blanket collision waiver. */

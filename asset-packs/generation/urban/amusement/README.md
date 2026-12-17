@@ -34,6 +34,18 @@ Only the outside end of the walk rounds to a millimetre like authored streets:
 the stair foot stays at its exact provider port. The entry never substitutes
 for a global street right-of-way.
 
+Add `"carousel": true` to either pin's `params` to request the optional
+[second attraction](../../../public-space/carousel/). Defaults remain
+one wheel with its admission block. The garden takes a side path to
+a small lantern-topped pavilion with two or three bench carriages.
+The pier extends the spine by a whole bay, with the gallery stair directly
+on this frontage and a ten-station ring of short-stride mounts. Mirroring
+places the expansion opposite the ticket booth. Signed ground contacts
+and both ends of the bottom tread's contact lip must meet the paved edge.
+The full aisle width begins one bevel back at Near and Mid;
+an obstructed or undersized site declines the complete requested group.
+No legacy layout gains a new mandatory attraction.
+
 The site owns a single reserved envelope, including the complete ride and all
 placed children. Native wheel and landing ports, swept rotor and cabin bounds,
 frame separation, kiosk clearance and the bottom tread are checked inside
@@ -42,7 +54,7 @@ land, invalid controls and area quotas decline rather than scatter props. Only
 the owner emits the set. A neighbouring page consumes the dependency.
 
 These are static exterior placements. The Models controls remain the place
-to rotate the wheel and open the admission gate. No passenger simulation,
+to rotate the rides, switch marquee lamps and open the admission gate. No passenger simulation,
 automatic park insertion, water-crossing pier or claim of a navigable
 boarding action. A pier-style arrangement still needs dry land.
 

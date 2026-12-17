@@ -4,7 +4,7 @@ import {
   LIMITS, createResolver, openVectorGeneration, type Instance, type Lod, type Pin, type Values, type VectorMap,
 } from "@scenurgy/generation-pack";
 // eslint-disable-next-line no-restricted-imports -- move a retained vertex beyond its measured dock.
-import { dock } from "../../../asset-packs/generation/urban/amusement/dock";
+import { carouselThreshold, dock } from "../../../asset-packs/generation/urban/amusement/dock";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 
@@ -252,3 +252,115 @@ it("keeps each complete dry court on the existing footway and refuses a shifted 
       ]) }));
   }
 },20000);
+
+// Streets remain in place; only the outer public edge may grow. Check
+// every rendering tier on the actual frontage, not a detached sandbox.
+for (const [seed, region, radius, cabins, length, street] of [
+  [261, "russia", 15.8, 14, 6.4, 62.57164],
+  [717, "american", 19.6, 16, 8.4, 51.26524],
+] as const) it("meets the second ride from the existing " + region + " public way", async () => {
+  const pier = region === "american";
+  const drawing = (extra: Values): VectorMap => ({
+    version: 1, mode: "exterior", seed, context: {
+      region, era:"modern", density: 0, walkLeftDemand: 1, walkRightDemand: 1,
+    },
+    features: [town,
+      { id: "avenue", kind: "line", role: "road", width: 10, points: [{x:5,z:street}, {x:123,z:street}] },
+      { ...pin({radius, cabins, length, mirror: pier, ...extra},0), at:{x:64,z:30} }],
+  });
+  const dual = openVectorGeneration(drawing({carousel: true}));
+  const original = openVectorGeneration(drawing({}));
+  const fingerprint = (items: readonly Instance[]) => {
+    const hash = createHash("sha256");
+    for (const i of items) {
+      hash.update(JSON.stringify([i.id,i.at,i.yaw,i.params]));
+      for (const m of i.meshes) hash.update(m.positions).update(m.indices);
+    }
+    return hash.digest("hex");
+  };
+  for (const lod of [0,1,2] as const) {
+    const result = await dual.page({ page, lod });
+    expect(result.issues).toEqual([]);
+    const mark = { page, lod, epoch: 1, revision: 1 };
+    const bytes = packetBytes(readPacket({result,stamp:mark,elapsedMs:0},mark));
+    expect(bytes).toBeLessThan(LIMITS.pageBytes);
+    const family = result.instances.filter(i => i.source === "fair");
+    const one = (key: string) => {
+      const i = family.find(p => p.id === "court:" + key + ":pin:fair");
+      if (!i) throw Error("Missing component " + key);
+      return i;
+    };
+    const main = one("walk"), branch = one("branch"), ride = one("carousel");
+    expect(family).toHaveLength(pier ? 9 : 11);
+    expect([ride.providerId,branch.providerId]).toEqual(["public-space.carousel","base.public-paving"]);
+    expect(ride.params?.lantern).toBe(!pier);
+    expect(ride.params?.flying).toBe(!pier);
+    expect(Number(ride.params?.stations) === 10).toBe(pier);
+    expect(ride.yaw).toBe(pier ? 0 : Math.PI / 2);
+    const before = await original.page({ page, lod });
+    expect(before.issues).toEqual([]);
+    const keep = (i: Instance) => (i.source === "fair" || i.source === "avenue") && i !== ride && i !== branch;
+    expect(fingerprint(result.instances.filter(keep))).toBe(fingerprint(before.instances.filter(keep)));
+    const grid = new SurfaceGrid({ min:{x:0,z:0}, max:{x:128,z:128} });
+    for (const i of result.instances)
+      if (i === main || i === branch || (i.source === "avenue" && i.classId === "road"))
+        for (const m of i.meshes) Array.from(grid.add(i,m));
+    const reach = Number(ride.params?.radius) + 0.32 * Number(ride.params?.steps);
+    const step = { x: ride.at.x + Math.sin(ride.yaw) * reach, z: ride.at.z + Math.cos(ride.yaw) * reach };
+    const half = Number(branch.params?.width) / 2;
+    const edge = main.at.x + (pier ? 1 : -1) * Number(main.params?.width) / 2;
+    expect(branch.at.x + (pier ? -half : half)).toBeCloseTo(edge,6);
+    expect(step.x).toBeCloseTo(pier ? branch.at.x : edge - 2 * half,6);
+    expect(step.z).toBeCloseTo(branch.at.z - (pier ? Number(branch.params?.depth) / 2 : 0),6);
+    expect(Math.abs(branch.at.y - ride.at.y)).toBeLessThan(1e-5);
+    const kerb = Math.round(street * 1000) / 1000 - 5;
+    const line = [
+      [main.at.x, kerb + 0.11], [main.at.x, branch.at.z],
+      [step.x, branch.at.z], [step.x, step.z],
+    ] as const;
+    let samples = 0;
+    for (let j=1;j<line.length;++j) {
+      const [x,z]=line[j-1]!, [endX,endZ]=line[j]!;
+      const dx=endX-x, dz=endZ-z;
+      const count=Math.ceil(Math.hypot(dx,dz)/0.09);
+      for (let k=0;k<count;++k) for (const side of [-0.44,0,0.44]) {
+        const u=(k+0.5)/count, px=x+dx*u+(dz ? side : 0), pz=z+dz*u+(dx ? side : 0);
+        const hit=grid.sample(px,pz);
+        if (hit?.kind !== "walk") throw Error("Disconnected branch "+JSON.stringify({lod,px,pz,hit}));
+        ++samples;
+      }
+    }
+    expect(grid.sample(step.x - Math.sin(ride.yaw)*0.08,step.z - Math.cos(ride.yaw)*0.08)).toBeUndefined();
+    console.log("SECOND-RIDE",JSON.stringify({seed,lod,bytes,samples,step,at:ride.at,stations:ride.params?.stations,
+      coaches:ride.params?.coaches,triangles:ride.meshes.reduce((s,m)=>s+m.indices.length/3,0)}));
+  }
+  // A high-priority reservation on only the additional wing must still
+  // veto the entire group, not silently erase the second demand.
+  const obstacle: Pin = {kind:"point",role:"object",priority:1,id:"occupied",
+    at:{x:pier?94:46,z:pier?35:40},need:{classId:"fountain"}};
+  const map = drawing({carousel:true});
+  const blocked = await openVectorGeneration({...map,features:[obstacle,...map.features]}).page({page,lod:2});
+  expect(blocked.instances.some(i=>i.source==="occupied")).toBe(true);
+  expect(blocked.instances.some(i=>i.source==="fair")).toBe(false);
+  expect(blocked.issues.some(i=>i.source==="fair" && i.code==="conflict")).toBe(true);
+},20000);
+
+it("rejects malformed second-ride requests and an actual stair shifted away from its port",async()=>{
+  const bad=await openVectorGeneration(world(261,"russia",{carousel:"yes"})).page({page,lod:2});
+  expect(bad.issues.some(i=>i.source==="fair" && i.code==="unsupported")).toBe(true);
+  expect(bad.instances.some(i=>i.source==="fair")).toBe(false);
+  const resolved=await createResolver()({id:"horse",classId:"carousel",seed:21,lod:1,
+    params:{steps:3,overhang:0.31}});
+  if (!resolved.asset) throw Error(resolved.issue.message);
+  expect(carouselThreshold(resolved.asset)).toBeDefined();
+  const meshes=resolved.asset.meshes.map(m=>{
+    const positions=m.positions.slice();
+    for(const range of m.surfaces??[]) if(range.part==="base.step.0")
+      for(let i=range.firstIndex;i<range.firstIndex+range.indexCount;++i){
+        const k=Number(m.indices[i])*3+2;
+        positions[k]=Number(m.positions[k])-0.013;
+      }
+    return {...m,positions};
+  });
+  expect(carouselThreshold({...resolved.asset,meshes})).toBeUndefined();
+});

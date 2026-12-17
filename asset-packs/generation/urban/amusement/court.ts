@@ -2,7 +2,7 @@ import type { Asset, Bounds, Instance, Resolve, ResolveRequest, Resolved, Values
 import { boundsOf, dice } from "../../core/geometry";
 import { courtTrees } from "../garden";
 import { offset } from "../metric";
-import { dock } from "./dock";
+import { carouselThreshold, dock } from "./dock";
 
 const producer = "urban.amusement-court";
 export const amusementCourt = "amusement-court";
@@ -20,7 +20,7 @@ const origin = { x: 0, y: 0, z: 0 };
  * choices, not arbitrary palette changes. Stock validates dimensional limits. */
 function programme(request: ResolveRequest) {
   const v = request.params ?? {};
-  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length"].includes(k))) return;
+  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel"].includes(k))) return;
   const layout = v.layout ?? (request.context?.region === "russia" ? "garden" : "pier");
   if (layout !== "pier" && layout !== "garden") return;
   const pier = layout === "pier";
@@ -29,14 +29,32 @@ function programme(request: ResolveRequest) {
   const radius = v.radius ?? (pier ? 18 : 14) + Math.floor(24 * pick("orbit")) / 10;
   const length = v.length ?? (pier ? 7.8 : 5.8) + Math.floor(11 * pick("ticket")) / 10;
   const mirror = v.mirror ?? pick("side") < 0.5;
-  if (typeof mirror !== "boolean" || typeof length !== "number" ||
+  if ((v.carousel !== undefined && typeof v.carousel !== "boolean") ||
+      typeof mirror !== "boolean" || typeof length !== "number" ||
       typeof radius !== "number" || typeof cabins !== "number") return;
   const finish = {
     stone: 0xc4b9a0, polish: pier ? 0.54 : 0.34, wear: pier ? 0.08 : 0.17,
     deck: pier ? 0.48 : 0.41, glass: 0x7f9eac, trim: 0x414c57,
   };
   return {
-    pier, params: { layout, radius, cabins, length, mirror },
+    pier, params: { layout, radius, cabins, length, mirror, ...(v.carousel === true && { carousel: true }) },
+    // The garden favours small parties in saloons and a fluted raised
+    // lantern. A passing frontage favours a dense ring of short-stride
+    // mounts below a broad low marquee. Pin each geometric control rather
+    // than mixing an unrelated random Models example into this programme.
+    pavilion: v.carousel !== true ? undefined : {
+      radius: ((pier ? 515 : 440) + 5 * Math.floor(pick("apron") * 5)) / 100,
+      stations: pier ? 10 : 7 + Math.floor(2 * pick("round")),
+      coaches: pier ? 1 : 2 + Math.floor(2 * pick("benches")),
+      deck: pier ? 0.38 : 0.34, steps: 3, aisle: pier ? 1.92 : 1.6,
+      setback: pier ? 0.97 : 0.81, jumpers: true, stroke: pier ? 0.21 : 0.28,
+      flying: !pier, skirts: !pier, headroom: pier ? 3.27 : 2.98,
+      bays: pier ? 16 : 12, rise: pier ? 1.02 : 1.61, overhang: pier ? 0.41 : 0.31,
+      lantern: !pier, medallions: true, lamps: true, light: 0xffdb99, emission: 0.75,
+      stone: finish.stone, wear: finish.wear, polish: finish.polish,
+      metal: 0xf4e2c8, timber: 0x895132, trim: 0xba8841,
+      pad: 0x432b29, paint: pier ? 0x285878 : 0x933531,
+    },
     wheel: {
       ...finish, cabins, radius, spread: pier ? 0.68 : 0.61, gauge: pier ? 1.97 : 1.7,
       web: pier ? 1.02 : 0.71, tube: 0.102, tie: true, laced: pier || cabins > 12,
@@ -158,6 +176,40 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
         x: side * (width / 2 + setback), y: 0, z: arrival.z + nominalRun * (side > 0 ? 0.57 : 0.66),
       } });
     }
+  }
+  if (programmeAtPin.pavilion) {
+    const ride = await stock("carousel", "carousel", "public-space.carousel", programmeAtPin.pavilion);
+    if (ride.issue) return ride;
+    const surveyed = carouselThreshold(ride.asset, request.signal);
+    if (!surveyed) return fail("Missing or obstructed carousel threshold.");
+    const { asset, reach } = surveyed;
+    const side = params.mirror ? 1 : -1;
+    // Grow the public way away from the kiosk. The linear layout adds
+    // one whole frontage bay, wide enough to leave the crown outside the
+    // wheel's projection. In a garden, turn into a separate branch between
+    // the ticket stair and the first bench, stopping at the actual tread.
+    const wing = Math.max(asset.max.x, -asset.min.x);
+    const projection = side > 0 ? measured.wheel.max.x : -measured.wheel.min.x;
+    const run = pier ? Math.ceil((wing + Math.max(0, projection - width / 2) + 0.72) * 200) / 100 : 9;
+    const span = pier ? depth : 2.4;
+    const junction = pier ? z : arrival.z + 1.55;
+    const mid = side * (width + run) / 2;
+    const branch = await stock("branch", "public-paving", "base.public-paving", { width: run, depth: span, rise: 0.05 });
+    if (branch.issue) return branch;
+    const edge = branch.asset;
+    const near = side > 0 ? edge.min.x : edge.max.x;
+    const far = side > 0 ? edge.max.x : edge.min.x;
+    const seam = side > 0 ? path.asset.max.x : path.asset.min.x;
+    if (Math.abs(mid + near - seam) > 1e-4 || Math.abs(edge.max.y - path.asset.max.y) > 1e-4 ||
+        Math.abs(mid + far - side * (width / 2 + run)) > 1e-4 ||
+        Math.abs(edge.min.z + span / 2) > 1e-4 || Math.abs(edge.max.z - span / 2) > 1e-4 ||
+        junction + edge.min.z < arrival.z - 1e-4 || junction + edge.max.z > outer + 1e-4)
+      return fail("The second public approach does not meet the original paving.");
+    parts.push({ key: "branch", asset: edge, at: { x: mid, z: junction, y: 0 }, yaw: 0 }, {
+      key: "carousel", asset, yaw: pier ? 0 : -side * Math.PI / 2,
+      at: pier ? { x: mid, y: 0, z: arrival.z - reach }
+        : { x: side * (width / 2 + run + reach), y: 0, z: junction },
+    });
   }
   const size = envelope(parts);
   if (!size) return fail("Public walk, foliage or furniture intrudes into another use.");
