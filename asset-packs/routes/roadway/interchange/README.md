@@ -50,3 +50,12 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../..
 **Junctions & interchanges · Four-ramp diamond**
 
 ![Junctions & interchanges, Four-ramp diamond, rendered in the asset inspector](../../previews/hd/interchange.jpg)
+
+### Raised tram approaches in Vector World
+
+World's private native projection can pass already-certified raised-rail
+arms. Their original exterior cross-section and walk sockets are retained;
+instead of an aggregate motor socket there are two measured single-lane
+sockets. A physical central guideway replaces the inner asphalt, including
+the cut of a compatible dry two-mouth bend. Existing high cross streets and
+standalone editable Routes documents still use the ordinary roadway graph.

@@ -1,6 +1,7 @@
-import { cross, offset, shift, sub } from "../core/index.js";
+import { cross, offset, sub } from "../core/index.js";
 import type { Point, RouteFrame } from "../core/index.js";
 import type { RouteSkin } from "../core/skin.js";
+import { clip } from "../core/clip";
 import { lateral } from "./plan";
 import type { RailPlan, RailRun } from "./plan";
 
@@ -26,24 +27,6 @@ export function reservations(plan: RailPlan, run: RailRun) {
     [-1, 1].map((s) => ({ x: c + s * d.railCenter, half: p.headWidth / 2 + p.flangeway })),
   );
   return { bed, ties, rails };
-}
-/** @param polygon - One convex oriented face. @param distance - Affine
- * inside distance. @returns The retained half, preserving winding. When
- * only one corner survives, compute both intersections on the original
- * edges; projecting the closest vertex instead would move a switch toe. */
-export function clip(polygon: Point[], distance: (v: Point) => number) {
-  let a = polygon.at(-1);
-  if (!a) return [];
-  const result: Point[] = [];
-  let da = distance(a);
-  for (const b of polygon) {
-    const db = distance(b);
-    if (da < 0 !== db < 0) result.push(shift(a, sub(b, a), da / (da - db)));
-    if (db >= 0) result.push(b);
-    a = b;
-    da = db;
-  }
-  return result;
 }
 /** @param v - XYZ metre point. @returns The actual precision presented to
  * GPU and collision consumers, so a slit clipped to zero owns no triangle. */

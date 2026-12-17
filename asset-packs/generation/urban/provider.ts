@@ -63,7 +63,13 @@ export const routeProviders: readonly Provider[] = [
               ),
             }),
             joins,
-            exits: ports.filter((e) => e.surface === "road").length,
+            // An outlet is still one arm; the two proven single-lane
+            // sockets count separately only for the raised tram audit.
+            exits: new Set(ports.filter((e) => e.surface === "road")
+              .map((e) => e.id.replace(/\.motor\.(?:forward|reverse)$/, ""))).size,
+            ...(ports.some((e) => e.id.endsWith(".motor.forward")) && {
+              tramMotorPorts: ports.filter((e) => /\.motor\.(?:forward|reverse)$/.test(e.id)).length,
+            }),
             ramps: route.links.filter((e) => e.use === "ramp").length,
             ...(gaps.length && { clearance: Math.min(...gaps.map((g) => g.metres)) }),
           },

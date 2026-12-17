@@ -16,6 +16,7 @@ import { addHub, hubPavedFootprint } from "./hub";
 import type { Mouth } from "./hub";
 import { measuredWidth, shaftCell, verifyOverpasses } from "./verify";
 import type { Cell } from "./verify";
+import { guidewayCutters, motorPorts, raisedRailMotorPartition } from "./motor-bands";
 
 export { planNetwork, readNetwork } from "./plan";
 export type { RoadNetwork, RoadNode, RoadLink } from "./plan";
@@ -57,6 +58,8 @@ function assemble(
   cuts?: readonly DriveCut[],
   heads?: readonly TurnEnd[],
   footway?: Footway,
+  separated?: ReadonlySet<string>,
+  surveyedTurn = false,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
@@ -65,6 +68,30 @@ function assemble(
     footway.road <= 0 || footway.road > 0.25 || footway.garden <= 0 || footway.garden > 0.15
   )) throw new RangeError("Footway edge widths outside the section envelope");
   const plan = planNetwork(graph, common);
+  let curve: ReturnType<typeof guidewayCutters>;
+  if (surveyedTurn) {
+    const [a, b] = plan.spans;
+    const node = plan.nodes.find(n => n.radius > 0);
+    // World surveys the rail between the TWO EXTERNAL sockets. The
+    // pavement builder trims a second time for its internal hub fan.
+    // Do not reconstruct another quadratic from those internal ports:
+    // even a shallow bend then covers an inner tyre strip at each throat.
+    const terminal = (span: typeof a) => {
+      if (!node || !span || !separated?.has(span.edge.id)) return;
+      const fromHub = span.from.id === node.id;
+      if (!fromHub && span.to.id !== node.id) return;
+      const outside = fromHub ? span.to : span.from;
+      if (outside.radius) return;
+      const port = span.ports.find(s => s.id === (fromHub ? "end" : "start") && s.surface === "road");
+      const band = raisedRailMotorPartition(span.p.lanes, span.p.laneWidth);
+      if (port && band) return { port, band };
+      return;
+    };
+    const first = terminal(a), last = terminal(b);
+    if (node && first && last && plan.spans.length === 2)
+      curve = guidewayCutters(first.port, last.port, node.at, first.band.reserve, last.band.reserve);
+    if (!curve) throw new RangeError("Raised tram curve has no paired external motor sockets");
+  }
   if (cuts?.length && (plan.spans.length !== 1 || graph.edges.length !== 1))
     throw new RangeError("Drive openings require an isolated surveyed street course");
   if (heads?.length && (plan.spans.length !== 1 || graph.edges.length !== 1 ||
@@ -88,6 +115,9 @@ function assemble(
   const skin = new RouteSkin("network", lod, {
     ...exposurePalette(roadPalette(common), style),
     ...bridgePalette(),
+    ...(separated?.size && {
+      guideway: { color: 0x79776f, substance: "concrete", roughness: 0.94 },
+    }),
   });
   const cells: Cell[] = [],
     ports: RoutePort[] = [];
@@ -96,6 +126,9 @@ function assemble(
   for (const { edge, path, p, from, to, ports: ends } of plan.spans) {
     signal?.throwIfAborted();
     const id = "link." + edge.id;
+    const band = separated?.has(edge.id) && raisedRailMotorPartition(p.lanes, p.laneWidth);
+    if (separated?.has(edge.id) && (!band || edge.bridge || edge.oneWay || cuts?.length || heads?.length))
+      throw new RangeError("Raised rail motor bands outside compatible carriageway at " + edge.id);
     const row = new Pavement(
       skin,
       id,
@@ -107,13 +140,18 @@ function assemble(
       footway,
     );
     const first = skin.contact.length;
-    row.build(!from.radius && !heads?.includes("start"), !to.radius && !heads?.includes("end"));
+    row.build(!from.radius && !heads?.includes("start"), !to.radius && !heads?.includes("end"),
+      band ? band.reserve : 0, curve);
     const last = skin.contact.length;
     for (const end of ["start", "end"] as const) {
       const node = end === "start" ? from : to;
-      const strips = ends
+      const full = ends
         .filter((v) => v.id === end || v.id.startsWith(end + "."))
         .map((v) => ({ ...v, id: id + "." + v.id }));
+      const envelope = band ? full.find((port) => port.surface === "road") : undefined;
+      const strips = band && envelope
+        ? full.flatMap((port) => port === envelope ? motorPorts(port, band, end === "start") : [port])
+        : full;
       for (const strip of strips) measuredWidth(skin.contact, { first, last }, strip);
       if (!node.radius) {
         ports.push(...strips);
@@ -123,18 +161,20 @@ function assemble(
       // A lane centre is not necessarily a median. Keep a proof only
       // for an actual undivided two-way road with balanced traffic.
       const through =
+        !band &&
         !edge.oneWay &&
         !edge.bridge &&
         !edge.bend &&
         p.stripe > 0 &&
         !(p.crossing & (end === "start" ? 1 : 2)) &&
         Math.round(p.opposing * p.lanes) * 2 === p.lanes;
-      list.push({ edge: edge.id, strips, ...(through && { through: p }) });
+      list.push({ edge: edge.id, strips, ...(through && { through: p }),
+        ...(band && envelope && { envelope }) });
       openings.set(node.id, list);
     }
     if (heads?.includes("start")) addTurnHead(skin, id, from.at, "start", p, footway);
     if (heads?.includes("end")) addTurnHead(skin, id, to.at, "end", p, footway);
-    markings(row, edge.oneWay);
+    markings(row, edge.oneWay, band ? band.reserve : 0, !!curve);
     const structure = edge.bridge ? bridgeSettings(edge.bridge) : undefined;
     // Reserve the full wearing section plus the actual lateral stock. A
     // girder, flange or handrail must not gain free clearance merely because
@@ -204,7 +244,7 @@ function assemble(
     if (!hub.radius) continue;
     const mouths = openings.get(hub.id);
     if (!mouths || mouths.length < 2) throw new RangeError("Unserved hub " + hub.id);
-    joins += addHub(skin, hub, mouths, common, cells, footway);
+    joins += addHub(skin, hub, mouths, common, cells, footway, curve);
   }
   const gaps = verifyOverpasses(cells, plan.clearance);
   return { skin, ports, joins, gaps, plan, common };
@@ -217,7 +257,10 @@ function assemble(
  * @param heads - Checked terminal turning aprons.
  * @param footway - Optional paired stone edges and recessed crossing landings.
  * @returns The same clearance and opening checks, measured physical cuts,
- * and packed geometry as the sealed pathway. No authority to bind or write. */
+ * and packed geometry as the sealed pathway. No authority to bind or write.
+ * @param separated - World planner-certified rail arms only, not a Director graph control.
+ * @param surveyedTurn - The two external native sockets already bound one actual
+ * raised tram curve. Use one shared cut for its fan and both internal throats. */
 export function projectInterchange(
   graph: RoadNetwork,
   edits: RoadEdits = {},
@@ -227,8 +270,10 @@ export function projectInterchange(
   cuts?: readonly DriveCut[],
   heads?: readonly TurnEnd[],
   footway?: Footway,
+  separated?: ReadonlySet<string>,
+  surveyedTurn = false,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

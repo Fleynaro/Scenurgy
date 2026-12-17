@@ -90,14 +90,20 @@ function shore(
 
 /** @param run - Road classification. @param bridge - Length on structure, 0 for grade.
  * @param reversed - A hub points outward, so the upstream approach swaps banks.
- * @param rails - Reserved and embedded tracks retain the original section.
+ * @param rails - Service membership retains the original cross-section.
+ * A dry authored viaduct can partition existing lanes without moving the cut.
  * @returns Cross-section stock with metre-scale bearing pitch, fixed on
  * the same bed datum even if a bank interrupts one of the end approaches. */
-function section(run: Run, bridge: number, reversed: boolean, rails: boolean) {
+function section(
+  run: Run, bridge: number, reversed: boolean,
+  rails?: { readonly roadBands?: true; readonly garage?: true },
+) {
   const walks = !bridge && !rails ? run.walks : undefined;
   return {
     width: run.width,
     ...(walks && { walks: reversed ? [walks[1], walks[0]] as const : walks }),
+    ...(!bridge && !run.transitOnly && !run.use && !rails?.garage && rails?.roadBands &&
+      { raisedTramRoadBands: true as const }),
     ...(run.transitOnly && { transitOnly: true as const }),
     ...(run.use && { use: run.use }),
     ...(bridge > 0 && {
@@ -191,7 +197,7 @@ function runsFor(
           { x: 0, y: 0, z: -metres / 2 },
           { x: 0, y: 0, z: metres / 2 },
         ],
-        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0, false, !!track) }],
+        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0, false, track) }],
       };
       out.push({
         source: run.source,
@@ -226,7 +232,7 @@ function hub(
   const links: StreetLink[] = [];
   for (const { angle, run, toward } of arms) {
     const v = offset({ x: 0, z: 0 }, angle - yaw, 0, radius);
-    links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0, toward === run.a, plan.has(run)) });
+    links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0, toward === run.a, plan.get(run)) });
     nodes.push({ ...v, y: 0 });
   }
   const tram = hubCourses(plan, arms, nodes.slice(1), p, issues);

@@ -1,3 +1,4 @@
+import { raisedRailRoadEnvelope } from "@scenurgy/routes-pack/roadway";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Lod, XYZ } from "../contracts";
@@ -141,10 +142,9 @@ export function projectTram(
       const part = name + "bay." + String(i) + ".";
       rise = Math.max(rise, a.y, b.y);
       if (raised) {
-        // A continuous 6.7 m deck fits between the two outside traffic
-        // lanes, even on the minimum 18 m avenue. A deep central spine
-        // carries both tracks; the narrower bearing cap sits at each pier.
-        stone.bar(part + "deck", 0xa9a69e, a, b, 0, 6.7, -0.38, 0.014, false);
+        // The deck width is unchanged. It does not itself certify motor
+        // space on either side; the drawn corridor and turn are gated separately.
+        stone.bar(part + "deck", 0xa9a69e, a, b, 0, 2 * raisedRailRoadEnvelope.deckHalf, -0.38, 0.014, false);
         stone.bar(part + "girder", 0x777c7f, a, b, 0, 4.9, -0.78, -0.37, false);
         if (lod < 2) stone.bar(part + "trackbed", 0x777572, a, b, 0, 6, 0.015, 0.04, false);
       }

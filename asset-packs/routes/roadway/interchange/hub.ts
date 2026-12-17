@@ -7,6 +7,7 @@ import type { RoadSettings } from "../section";
 import type { PlannedNode } from "./plan";
 import { measuredWidth, shaftCell } from "./verify";
 import type { Cell } from "./verify";
+import { channelSector, type guidewayCutters } from "./motor-bands";
 
 const tau = 2 * Math.PI;
 const up: Point = [0, 1, 0];
@@ -15,6 +16,7 @@ export interface Mouth {
   /** A centred divider actually reaching this mouth. */ readonly through?: RoadSettings;
   /** Stable source edge. */ readonly edge: string;
   /** All incident strips in a common frame. */ readonly strips: readonly RoutePort[];
+  /** Original envelope defines corners only. Not an advertised motor socket. */ readonly envelope?: RoutePort;
 }
 /** A corner from the driving surface out to the footway boundary (at datum Y). */
 interface Corner {
@@ -40,7 +42,7 @@ function mate(outlet: RoutePort): RoutePort {
  * label: when a span is reversed its left walking strip becomes right. */
 function outlet(node: PlannedNode, source: Mouth) {
   const sockets = source.strips.map(mate);
-  const core = sockets.find((s) => s.surface === "road");
+  const core = source.envelope ? mate(source.envelope) : sockets.find((s) => s.surface === "road");
   if (!core) throw new RangeError("Junction mouth without carriageway");
   const corner = (side: number): Corner => {
     const inner = offset(core, (side * core.width) / 2);
@@ -126,6 +128,8 @@ export function hubPavedFootprint(node: PlannedNode, mouths: readonly Mouth[]) {
 /** @param skin - Local assembly. @param node - Hub ownership and elevation.
  * @param mouths - Trimmed approaches. @param p - Shared wearing course.
  * @param footway - Optional edge profile shared by every approach.
+ * @param curve - Same cut as the two short throats, already certified in
+ * the external socket frame; absent on a perpendicular crossing.
  * @param cells - Broad-phase envelopes. @returns Number of verified strip mates.
  *
  * Sorted mouths contribute one transverse opening each. The gaps form a fan
@@ -140,6 +144,7 @@ export function addHub(
   p: RoadSettings,
   cells: Cell[],
   footway?: Footway,
+  curve?: ReturnType<typeof guidewayCutters>,
 ) {
   const arms = orderedMouths(node, mouths);
   const bend = continuous(arms);
@@ -161,7 +166,8 @@ export function addHub(
   };
   const fill = (tag: string, a: Corner, b: Corner, opening: boolean) => {
     cell(a.outer, b.outer);
-    skin.tri(id + ".apron", "road", c, a.inner, b.inner, true);
+    if (curve) channelSector(skin, id, [c, a.inner, b.inner], curve);
+    else skin.tri(id + ".apron", "road", c, a.inner, b.inner, true);
     skin.tri(id + ".floor", "base", down(c), down(b.outer), down(a.outer), true);
     if (opening) return;
     const hasWalk = a.width > 0 || b.width > 0;

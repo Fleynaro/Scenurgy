@@ -2,9 +2,12 @@ import type { Bounds, Issue, XZ, Surface } from "../contracts";
 import { authoredDepots } from "./authored-depot";
 import { services } from "./service";
 import type { District, Run, SurveyInput } from "./district";
-import { distance, hits, interpolate } from "./metric";
+import { distance, heading, hits, interpolate } from "./metric";
+import { mouthSetback, turn } from "./junction";
 import { station } from "./strokes";
 import type { TramCourse } from "./types";
+import { allocate } from "./projection";
+import { raisedRailMotorPartition, raisedRailRoadEnvelope, type RaisedRailMotorPartition } from "@scenurgy/routes-pack/roadway";
 
 /** Distance from the original line start, not from the clipped owner.
  * A later crossing may cut a road in two but must not restart its climb. */
@@ -14,12 +17,43 @@ interface Approach {
   readonly length: number;
   readonly width: number;
   readonly height: number;
+  readonly roadBands?: true;
   readonly automatic?: true;
   readonly garage?: true;
   /** Along a signed grid edge the service may run against address order. */
   readonly reverseLength?: number;
   readonly first?: boolean;
   readonly last?: boolean;
+}
+
+/**
+ * @param points - Whole admitted authored stroke, not its page-clipped runs.
+ * @param width - Unchanged corridor width (m). @param shoulder - Native
+ * shoulder outside each motor lane (m). @param fit - Original signed bands.
+ * @returns Whether every authored two-mouth bend fits a conservative stock
+ * enclosure. At the bald ends of a simple bend the two radius vectors share
+ * a bisector. The quadratic departs from their chord by at most
+ * R sin(delta/2) / 2; the projected transverse stock has cos(delta/2) of its
+ * original width. Never assume the extra berth of a crossing on other pages.
+ */
+function hasRaisedRoadTurnRoom(
+  points: readonly XZ[], width: number, shoulder: number, fit: RaisedRailMotorPartition,
+) {
+  const first = points[0], last = points.at(-1);
+  const closed = !!first && !!last && station(first) === station(last);
+  const ring = closed ? points.slice(0, -1) : points;
+  const r = mouthSetback(width * 0.5, Math.PI / 2);
+  for (const [i, b] of ring.entries()) {
+    const a = ring[i - 1] ?? (closed ? ring.at(-1) : undefined);
+    const c = ring[i + 1] ?? (closed ? ring[0] : undefined);
+    if (!a || !c) continue;
+    const deflection = turn(heading(a, b), heading(b, c));
+    const c0 = Math.cos(deflection / 2), drift = r * Math.sin(deflection / 2) / 2;
+    if (Math.cos(deflection) < 0.73 ||
+        fit.reserve * c0 - drift < raisedRailRoadEnvelope.deckHalf + raisedRailRoadEnvelope.safety ||
+        (fit.laneWidth + shoulder) * c0 < raisedRailRoadEnvelope.lane) return false;
+  }
+  return true;
 }
 
 /** @param input - Fully admitted sources and a stable centre survey.
@@ -46,6 +80,15 @@ export function tramPlan(
     if (line.kind !== "line" || line.role !== "tram") continue;
     const length = line.points.reduce((s, p, i) => s + distance(p, line.points[i - 1] ?? p), 0);
     const height = line.height ?? 0;
+    const width = line.width ?? (height ? 20 : 12);
+    // Authored raised stock currently uses the modern default transverse
+    // section. Apply the same physical fit at projection in local context.
+    // A narrow or incompatible line keeps the signed old road and reports
+    // why its guideway cannot advertise separate through motor lanes.
+    const section = height > 0 ? allocate({ width, from: 0, to: 1 }) : undefined;
+    const fit = section?.lanes !== undefined && section.laneWidth !== undefined
+      ? raisedRailMotorPartition(section.lanes, section.laneWidth) : undefined;
+    const roadBands = !!section && !!fit && hasRaisedRoadTurnRoom(line.points, width, section.shoulder ?? 0, fit);
     const anchors = new Map<string, Approach>();
     let start = 0;
     for (const [i, p] of line.points.entries()) {
@@ -58,7 +101,8 @@ export function tramPlan(
         start,
         length,
         height,
-        width: line.width ?? (height ? 20 : 12),
+        width,
+        ...(roadBands && { roadBands: true }),
       });
     }
     if (height > 0 && length < 40 * height + 40) {
@@ -70,6 +114,13 @@ export function tramPlan(
       });
       continue;
     }
+    if (height > 0 && !roadBands) issues.push({
+      code: "unsupported",
+      source: line.id,
+      message: fit
+        ? "Raised tram bend cannot retain the full outer motor envelope at the drawn width; ease the authored turn."
+        : "Raised tram corridor cannot retain two 3.30 m outer motor lanes clear of its guideway at the drawn width.",
+    });
     authored.set(line.id, anchors);
   }
   const originals = new Set(drawing.map((r) => r.id));

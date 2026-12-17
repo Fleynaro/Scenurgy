@@ -289,3 +289,22 @@ Residential notch across the approaches, or connecting a motor road to the
 same terminal leaves the existing authored route alone and omits the depot.
 A district that actually adds a motor outlet consequently does not become a
 depot just because its tag says Service.
+
+### Carriageways beside a retained raised alignment
+
+An authored shared raised tram can keep its two existing outer motor lanes
+as independent sockets, one per direction. The native fit requires both
+lanes to remain at least 3.30 m and an inner reserve for the standard 6.70 m
+slab plus 0.25 m on either side. The outer shoulders, walk ports, exact width
+and rise remain unchanged. A narrower drawn corridor keeps its original
+road and track, with an explicit unsupported diagnostic for separate lanes.
+
+A concrete guideway owns the middle surface; it is not an asphalt drive
+layer underneath a paint mask. A two-mouth bend follows the existing rail's
+quadratic centre frame instead of a single chord, clipping only its inside
+guideway. An authored bend outside the conservative curb and structure
+envelope keeps the original route with an explicit diagnostic. An already
+admitted high perpendicular junction retains its full
+crossing apron and unaffected outlets. This does not change the tram deck,
+setback, gauge, alignment or an independently authored public road, and
+does not install vehicle routing or obstacle proxies.

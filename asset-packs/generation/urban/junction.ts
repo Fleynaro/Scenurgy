@@ -8,6 +8,11 @@ export const station = (p: XZ) =>
 export const turn = (a: number, b: number) =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** @param outer - Largest radial half-section width (m). @param angle -
+ * Smallest included angle, capped at 90 degrees. @returns Original physical
+ * approach setback (m), including the common near-corner clearance. */
+export const mouthSetback = (outer: number, angle: number) => outer / Math.tan(angle / 2) + 4.1;
+
 interface Arm {
   run: Run;
   toward: XZ;
@@ -53,7 +58,7 @@ export function trim(runs: readonly Run[]) {
       n.arms[0]?.run.width === n.arms[1]?.run.width
     )
       continue;
-    n.radius = Math.max(...n.arms.map((a) => a.run.radius)) / Math.tan(gap / 2) + 4.1;
+    n.radius = mouthSetback(Math.max(...n.arms.map((a) => a.run.radius)), gap);
   }
   return nodes;
 }

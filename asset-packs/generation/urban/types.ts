@@ -31,6 +31,9 @@ export interface StreetLink {
   readonly walks?: readonly [left: number, right: number];
   /** An exclusive tram outlet on a shared hub, or an entire segregated section. */
   readonly transitOnly?: true;
+  /** Certified dry carriageway beside an authored raised tram. Internal
+   * policy only: the Director still controls the unchanged full stroke. */
+  readonly raisedTramRoadBands?: true;
   /** Index of the departure socket in the native-scale local array. */
   readonly from: number;
   /** Index of the arrival socket. */

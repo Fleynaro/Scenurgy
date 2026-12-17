@@ -1,4 +1,5 @@
 import { pavedTop, type Footway } from "./footway";
+import { channelSector, type guidewayCutters } from "./interchange/motor-bands";
 import { droppedCrossings, type DriveCut } from "./dropped-crossings";
 import { cross, dot, offset, routeFrame, shift, sub } from "../core/index";
 import type { Point, RouteFrame, RoutePath } from "../core/index";
@@ -349,9 +350,12 @@ export class Pavement {
     }
   }
   /** @param start - Exposed start. @param end - Exposed end.
+   * @param reserve - Half of a certified central non-motor guideway (m), or zero.
+   * @param curve - Shared guideway cuts for the short level throats of a
+   * bend only. This stock matches the cut in the neighbouring hub fan.
    * @returns Number of bays containing actual cut-outs. The coarse
    * representation omits hardware, not raised surfaces or holes. */
-  build(start = true, end = true) {
+  build(start = true, end = true, reserve = 0, curve?: ReturnType<typeof guidewayCutters>) {
     const { p, skin, section } = this;
     for (let i = 0; i < this.bays; i++) {
       prism(
@@ -373,7 +377,28 @@ export class Pavement {
         },
       );
     }
-    for (let lane = 0; lane < p.lanes; lane++) this.lane(lane);
+    if (reserve && curve) {
+      // The original route boundary is authoritative. Clip its existing
+      // wearing width to the same guideway curve as the fan, rather than
+      // retrying a different curve at a second artificial internal seam.
+      for (let i = 0; i < this.bays; i++) {
+        const a = this.frame(i), b = this.frame(i + 1);
+        const left = offset(a, -section.running), leftEnd = offset(b, -section.running);
+        const right = offset(a, section.running), rightEnd = offset(b, section.running);
+        channelSector(skin, this.id, [left, leftEnd, rightEnd], curve);
+        channelSector(skin, this.id, [left, rightEnd, right], curve);
+      }
+    } else if (reserve) {
+      // Keep the original outside lanes, shoulders and walkers' datum.
+      // The middle is real slab stock, not a road underneath a paint overlay.
+      this.lane(0);
+      this.lane(p.lanes - 1);
+      for (let i = 0; i < this.bays; i++) {
+        const a = this.frame(i), b = this.frame(i + 1);
+        skin.quad(this.id + ".guideway", "guideway", offset(a, -reserve),
+          offset(b, -reserve), offset(b, reserve), offset(a, reserve), true);
+      }
+    } else for (let lane = 0; lane < p.lanes; lane++) this.lane(lane);
     this.side(true, start, end);
     this.side(false, start, end);
     return this.damaged.size;

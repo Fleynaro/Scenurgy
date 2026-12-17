@@ -4,6 +4,7 @@ import {
   planNetwork,
   projectInterchange,
   junctionPavedFootprint,
+  raisedRailMotorPartition,
   roadSettings,
   type RoadLink,
   type RoadNetwork,
@@ -341,6 +342,12 @@ export function projectStreet(
         ...(address?.routeTransform?.verticalPostfit && { postfit: true as const }),
       }
     : undefined;
+  const separated = new Set<string>();
+  if (context.era !== "medieval") for (const [i, link] of route.links.entries()) {
+    const section = network.edges[i]?.section;
+    if (link.raisedTramRoadBands && section?.lanes && section.laneWidth &&
+        raisedRailMotorPartition(section.lanes, section.laneWidth)) separated.add("e" + String(i));
+  }
   const native = projectInterchange(
     network,
     edits,
@@ -350,6 +357,9 @@ export function projectStreet(
     route.drives,
     route.turnHeads,
     footway,
+    separated,
+    route.links.length === 2 && separated.size === 2 &&
+      !!route.tram?.some(t => t.hub && t.bend && t.height > 0),
   );
   return {
     ...native,
