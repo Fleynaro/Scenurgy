@@ -214,7 +214,65 @@ export function featherServiceVerge(
   });
 }
 
-/** @param meshes - Admitted promenade surfaces. Only the heel of the turf
+/** Reuse the terrain's finish on the exposed bank of a raised street lawn.
+ * Its hull, pitch, planted contacts and adjacent paved walk aren't ours
+ * to change. Only the maintained interior can depart from the actual soil. */
+function streetPromenadeSoil(
+  mesh: GalleryMesh, at: XZ, yaw: number, input: PageInput, surface: LandSurface,
+  rise: number, start: boolean, end: boolean,
+): ProjectedMesh {
+  const seed = input.map.seed, sample = parcelPigment(surface, input);
+  const { positions } = mesh, count = positions.length / 3;
+  const colors = new Float32Array(count * 4), uv: number[] = [];
+  // Read the real outside profile of each section, including narrowed ends.
+  // The curved border must not be painted as a second rectangular footprint.
+  const outer = new Map<number, number>();
+  let left = Infinity, right = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = Number(positions[i]), z = Number(positions[i + 2]);
+    outer.set(x, Math.min(outer.get(x) ?? Infinity, z));
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+  }
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = Number(positions[i]), y = Number(positions[i + 1]), z = Number(positions[i + 2]);
+    const p = offset(at, yaw, x, z), rgb = sample(p, uv);
+    const sideM = z - (outer.get(x) ?? z);
+    const endM = Math.min(start ? x - left : Infinity, end ? right - x : Infinity);
+    const inward = Math.min(sideM - 1.02, endM - 0.12);
+    if (inward > 0 && y >= rise - 1e-6) {
+      const habitat = input.contextAt(p);
+      const rain = habitat.wetness ?? 0.3, warmth = habitat.warmth ?? 0.48;
+      const growth = Math.max(0, 1 - Math.max((habitat.snow ?? 0) * 1.9, (habitat.winter ?? 0) * 0.92));
+      const care = Math.min(habitat.plantCover ?? 1, habitat.urbanDetail ?? 1);
+      const patch = noise(seed ^ 40451, p.x + p.z * 0.34, p.z, 4.7);
+      const tufts = noise(seed ^ 28883, p.x, p.z, 1.22);
+      const spread = 1.9 + 0.42 * patch + 0.3 * tufts;
+      const lawn = (1 - fade(inward, spread)) * growth * care * (0.53 + 0.11 * patch);
+      // Damp managed ground, ordinary temperate growth and dry grass
+      // share one ecotype continuum. No baked lighting or random global tint.
+      const dry = Math.max(0, warmth - rain * 0.63);
+      const turf = [
+        0.104 + 0.079 * dry + 0.018 * tufts,
+        0.203 + 0.031 * rain - 0.045 * dry + 0.028 * patch,
+        0.069 + 0.028 * dry + 0.012 * tufts,
+      ];
+      for (let c = 0; c < 3; c++) {
+        const base = Number(rgb[c]);
+        colors[i / 3 * 4 + c] = base + (Number(turf[c]) - base) * lawn;
+      }
+      colors[i / 3 * 4 + 3] = 1;
+    } else colors.set([rgb[0], rgb[1], rgb[2], 1], i / 3 * 4);
+  }
+  return {
+    ...mesh, colors, color: white, roughness: 0.94, metallic: 0,
+    groundProfile: "sod", surfaceMap: aggregate("soil", uv),
+  };
+}
+
+/** @param meshes - Admitted promenade surfaces. Low river walks retain their prior
+ * local turf. Street verges take the same ground finish across the whole bank.
+ * Only the heel of the low river turf
  * receives the soil tint; the through walk and top of the turf are stock.
  * @param at - Built pivot. @param yaw - Signed heading. @param input - LOD
  * and climate sampling. @param surface - Real adjoining ground.
@@ -222,12 +280,13 @@ export function featherServiceVerge(
  * @returns No new draw or texture. The lowered heel gradually adopts the
  * surrounding colour while the old turf and its texture remain on top. */
 export function featherPromenade(
-  meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput, surface: Surface, rise: number,
+  meshes: readonly GalleryMesh[], at: XZ, yaw: number, input: PageInput, surface: Surface, rise: number, start = false, end = false,
 ): readonly ProjectedMesh[] {
   if (!(surface instanceof LandSurface) || !(rise > 0)) return meshes;
   const soil = parcelPigment(surface, input), earth = aggregateTint("soil").map(linear);
   return meshes.map(m => {
     if (m.part !== "avenue-lawn" || m.material !== "garden-soil" || m.colors) return m;
+    if (rise === 0.23) return streetPromenadeSoil(m, at, yaw, input, surface, rise, start, end);
     const colors = new Float32Array(m.positions.length / 3 * 4);
     const stock = m.surfaceMap;
     const base = m.color.map(linear);

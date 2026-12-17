@@ -1186,7 +1186,8 @@ export async function infill(
                     ? featherServiceVerge(meshes, pivot, yaw, input, surface, Number(params.width), Number(params.depth),
                       id.endsWith(":-1") ? -1 : id.endsWith(":1") ? 1 : 0)
                     : nativeSoil && layout === "promenade"
-                      ? featherPromenade(meshes, pivot, yaw, input, surface, Number(params.rise))
+                      ? featherPromenade(meshes, pivot, yaw, input, surface, Number(params.rise),
+                          params.start === true, params.end === true)
                   : slot.entrySpur && clearQuarterEntry(context) && providerId === "base.public-paving"
                     ? meshes.map(m => ({ ...m, color: quarterEntryColour(context, request.seed, lot.id) }))
                     : meshes,

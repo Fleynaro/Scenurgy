@@ -542,6 +542,19 @@ checks trimmed road alignment, vetoes and actual indexed stock in a worker
 packet. A signed width is not an FPS claim or proof of a continuous park path
 between different blocks.
 
+
+### Match planted street banks to the exposed soil
+
+The raised, planted verge on a Russian street still bears the same trees,
+pedestrian edge and graded heel. At the exposed bank and at real terminals
+its pigment and UV follow the actual ground. Only the sheltered/tended
+interior changes with seed, moisture, warmth and snow. Connected lawns
+retain the same pigment through their shared seam. Native Near, Mid and
+Far packets share the existing soil atlas; the coarse turf no longer
+becomes an untextured green cut-out. Low riverside walks, buildings and the
+underlying terrain are unchanged.
+See the [street lawn contact and colour checks](../../../tests/integration/vector/russian-promenade-turf.test.ts).
+
 ### Developed high-bank walks
 
 [River approaches](river-promenade.ts) are a separate use of the same public
