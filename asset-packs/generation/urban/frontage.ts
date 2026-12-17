@@ -2,6 +2,7 @@ import { gateRise } from "./village-gates";
 import { promenades } from "./promenade";
 import { parkWalks } from "./park-walk";
 import { boulevardFootLinks } from "./boulevard-foot/plan";
+import { signedFitnessGrounds, type FitnessLease } from "./sports/fitness-siting";
 import { reachesSidewalk, servicedBy, type CourtGate } from "./court-access";
 import type { RoadPiece } from "./types";
 import { hillFronts } from "./hill";
@@ -34,6 +35,8 @@ type Plan = ReturnType<typeof streets>;
 /** A parcel on a specific street, in metres. Reserve the whole verge as well
  * as the building. This keeps the entrance and furniture independent of LOD. */
 export interface Parcel {
+  /** A separately fitted public sports ground, never a housing lot. */
+  readonly fitness?: FitnessLease;
   /** A signed public-only walk reservation, not a buildable lot or motor gate. */
   readonly parkWalk?: { readonly slots: readonly Slot[]; readonly footprint: readonly Bounds[] };
   /** Shared public verge, admitted only on a surviving native sidewalk. */
@@ -324,14 +327,17 @@ function joinCourtWalks(
  * @param surface - Continuous ground and water.
  * @returns Parcels straddling or owned by this page. No remote mesh work.
  */
-export function frontages(plan: Plan, input: PageInput, surface: Surface): Parcel[] {
+export function frontages(plan: Plan, input: PageInput, surface: Surface, includeFitness = false): Parcel[] {
   const cols = new Map(plan.kept.map((r) => [r.id, r.width]));
   const clear = clearance(plan, input, surface);
   const pedestrian = (occupied: readonly Parcel[]) => {
     const routes = occupied.concat(promenades(occupied, plan, input, surface, clear));
     const formed = routes.concat(parkWalks(routes, plan, input, surface));
     // Existing parks, boulevard stock and private rights are settled first.
-    return formed.concat(boulevardFootLinks(formed, plan, input, surface));
+    const retained=formed.concat(boulevardFootLinks(formed, plan, input, surface));
+    // The native pass certifies sports geometry. The skyline and inherited
+    // terrain surveys keep the established walk/park/house inventory.
+    return includeFitness ? retained.concat(signedFitnessGrounds(retained,plan,input,surface,clear)) : retained;
   };
   const lots: Parcel[] = [],
     greens: Parcel[] = [];

@@ -38,6 +38,7 @@ import { shareCourses } from "./courses-share";
 import { spinney, rough } from "./grove";
 import { estateGardenStock } from "./estate-garden";
 import { ribbonPocketStock } from "./ribbon-pocket";
+import { fitFitnessGround } from "./sports/fitness-project";
 import type {
   Asset,
   Instance,
@@ -611,7 +612,8 @@ export async function infill(
   plan: ReturnType<typeof streets>,
   drives = new Map<string, CourtGate["cut"][]>(),
 ): Promise<Parts & { readonly parishes: readonly ParishLease[] }> {
-  const lots = frontages(plan, input, surface);
+  const lots = frontages(plan, input, surface, true);
+  const homeLots = lots.filter(p=>!p.fitness);
   const issues: Issue[] = [],
     instances: Instance[] = [];
   const required = new Map<string, XZ>();
@@ -641,10 +643,20 @@ export async function infill(
   const lamps = historic ? periodPermits(permits, PERIOD_FRONTAGES) : undefined;
   for (const lot of lots) {
     const local = touches(lot.bounds, input.bounds);
+    if (lot.fitness) {
+      if (!local || (input.crop && !touches(lot.bounds,input.crop))) continue;
+      const group=await fitFitnessGround(lot,input,surface);
+      if(!group)continue;
+      reservations.push({id:lot.id,bounds:lot.bounds});
+      const p=owner(lot.at);
+      if(p.x!==input.page.x || p.z!==input.page.z) required.set(JSON.stringify(p),p);
+      else instances.push(...group.map(i=>({...i,meshes:pool(i.meshes)})));
+      continue;
+    }
     const garden =
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
     const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
-    const survey = { plan, surface, lots };
+    const survey = { plan, surface, lots:homeLots };
     let slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, survey)) : [];
     let certifiedStock: Map<string, Asset> | undefined;
     if (local && slots.some(slot => slot.id === lot.id + workyardApproach)) {
@@ -784,7 +796,7 @@ export async function infill(
     // A rear strip can be in the crop when the dwelling, gate and front
     // piers are out of it. Resolve those dependencies but publish only
     // their normal native demands, never enlarge the visible house.
-    const perimeter = privateBoundaryPlan(lot, slots, lots, plan.paved, input, surface);
+    const perimeter = privateBoundaryPlan(lot, slots, homeLots, plan.paved, input, surface);
     const enclosure = !perimeter && homeEnclosurePlan(lot, slots, plan, surface, input);
     const entryUse = entryIntent(lot, slots, plan, input);
     const yardStart = instances.length;

@@ -48,7 +48,7 @@ const stripe: Appearance = { material: "sports-stripe", color: [.81, .80, .73], 
 
 /** Batch by actual material, preserving individually inspectable logical
  * parts and contact roles. Wall, seats, roof and paint never become floors. */
-function geometry() {
+export function geometry() {
   const batches = new Map<Appearance, { positions: number[]; normals: number[]; indices: number[];
     surfaces: NonNullable<GalleryMesh["surfaces"]>[number][] }>();
   const add = (a: Appearance, b: Shape, id: string) => {
@@ -86,13 +86,13 @@ function geometry() {
   return { block, line, finish };
 }
 
-function card(cards: readonly GalleryBuilder[], id: string) {
+export function card(cards: readonly GalleryBuilder[], id: string) {
   const found = cards.find(row => row.id === id);
   if (!found) throw Error("Missing native outdoor stock: " + id);
   return found;
 }
 /** Mount the original fixtures without losing their native operator surfaces. */
-async function fixture(builder: GalleryBuilder, id: string, r: ResolveRequest, override: Values,
+export async function fixture(builder: GalleryBuilder, id: string, r: ResolveRequest, override: Values,
   at: V, reverse = false): Promise<GalleryMesh[]> {
   const values = checkedGalleryValues(builder, { ...builder.presets[0]?.values,
     lod: (["near","mid","far"] as const)[r.lod], ...override });

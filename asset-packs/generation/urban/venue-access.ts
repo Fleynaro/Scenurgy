@@ -67,14 +67,19 @@ function upward(a:Point,b:Point,c:Point) {
 
 /** Tagged exterior walking triangles only; roof faces, top of standing
  * walls, asphalt and the decorative outer bevel cannot sponsor an entry. */
-function courses(body:Shell, apron:Apron, route:boolean) {
+function courses(body:Shell, apron:Apron, route:boolean, includeFlushOuterStone=false) {
   const result:Face[]=[];
   const pivot=relative(apron.at,apron.yaw,body.at), turn=body.yaw-apron.yaw;
   const angle=Math.cos(turn), cross=Math.sin(turn);
   const half=(route ? apron.precinct?.mouth ?? apron.width : apron.width)/2, end=apron.depth/2;
   for(const m of body.meshes)for(const part of m.surfaces??[]){
+    // A supported garden-side stone is the real exterior wearing course
+    // beside the walk, not another lane or a bevel. A caller using this
+    // receiver must still pass every ordinary depth, grade and native-row
+    // check; vertical or physically absent edging never becomes a path.
     if(route?!(m.material==="routes:walk" ||
-        m.material==="routes:kerb" && part.part.endsWith(".street-lip")):
+        m.material==="routes:kerb" && (part.part.endsWith(".street-lip") ||
+          includeFlushOuterStone && part.part.endsWith(".garden-lip"))):
         !part.part.startsWith("access.walk."))continue;
     const point=(index:number):Point=>{
       const i=3*Number(m.indices[index]), x=Number(m.positions[i]), z=Number(m.positions[i+2]);
@@ -192,15 +197,17 @@ function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]
  * @param reserved - World-page ownership already granted to the complete approach.
  * @param datum - Pedestrian stock origin in world metres.
  * @param admit - Checks the actual footprint against local use and protection.
+ * @param receiver - Optional flush-stone profile. Omit for existing venue
+ * contracts; neither mode changes native depth or continuity tolerances.
  * @returns One supported course between two ordered native lips. A precinct
  * fans out to a broad city footway without widening the original stadium
  * gate. Neither mode may extend to a page outside the accepted reservation. */
 export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Surface,
-  reserved:Bounds, datum:number, admit:(walk:readonly XZ[])=>boolean) {
+  reserved:Bounds, datum:number, admit:(walk:readonly XZ[])=>boolean, receiver?: "flush-stone") {
   const mouth=apron.precinct?.mouth ?? apron.width;
   if(apron.width<2.1 || apron.width>6 || apron.depth<3 ||
     apron.depth>(apron.precinct?16:8) || mouth<apron.width || mouth>18)return;
-  const v=courses(venue,apron,false),w=courses(walkway,apron,true);
+  const v=courses(venue,apron,false),w=courses(walkway,apron,true,receiver==="flush-stone");
   if(!v.length||!w.length)return;
   const half=apron.width/2, streetHalf=mouth/2, end=apron.depth/2, flare=mouth/apron.width;
   // Transform native street vertices into the gate's station domain. Each

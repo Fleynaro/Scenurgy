@@ -37,3 +37,31 @@ drawn after the distinct activity and rest areas described by
 and [Perm's municipal sports venues](https://sportcity59.ru/o-proekte/).
 These are planning and appearance references; no recorded site geometry
 or external materials are imported.
+
+## Optional neighbourhood fitness ground
+
+This is a separate outdoor use, not automatic 3×3 basketball. An existing
+Russian residential estate feeder may offer a dry, unallocated site on
+the same bank as a real home frontage, with a native two-sided street
+and at least 1.39 metres of verified sidewalk depth. The household is a
+reason for local demand, never a path through a private lot. Existing
+homes, parks, quiet gardens, tram links and prior authored rights stay
+where they are. Sparse or exclusive zones, protected land and water veto
+the opportunity. The footprint depends on measured fit, not preset name.
+
+[Siting](fitness-siting.ts) measures separate ground after ordinary frontage
+and route planning. [Projection](fitness-project.ts) accepts the level
+training pad and the independent pedestrian approach together. Neither
+is emitted if equipment stock or street lips fail. [Stock](fitness-stock.ts)
+supplies either pull-up, dip and low push-up stations or assisted balance,
+transfer and lower pull-up stations. A surviving quiet rest space on the
+same feeder may favour the latter where bearing is available; it does not
+guess a visitor's age. Both programmes keep separate equipment areas,
+clear circulation, physical footing and recovery seating.
+
+[Perm's regional outdoor sports programme](https://permkrai.ru/news/v-dvukh-territoriyakh-permskogo-kraya-zavershilos-stroitelstvo-umnykh-sportivnykh-ploshchadok/)
+distinguishes ball play from outdoor training. [Samara's municipal
+public programme](https://dbe-samara.ru/gorozhanam/kgs/programmy/) treats
+pedestrian routes and sport provision as related public works. These guide
+the layout; no source geometry, construction certification, sports
+scoring or exercise animation is implied.
