@@ -87,8 +87,10 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   if(!mountains.length&&!lowland)return;
   // Do not widen the existing mountainous pass or alter its regional
   // semantics. The new fallback is only for layouts with no explicit massif.
-  const rollScopes=lowland?map.features.filter((f):f is Area=>f.kind==="area"&&
-    f.role==="context"&&(f.context?.urbanRelief??0)>0).map(area=>({area,bounds:boundsOf(area.points)})):[];
+  const rollScopes = lowland ? map.features
+    .filter((f): f is Area => f.kind === "area" && (f.context?.urbanRelief ?? 0) > 0 &&
+      (f.role === "context" || (f.role === "district" && !f.id.startsWith("~auto:"))))
+    .map(area => ({ area, bounds: boundsOf(area.points) })) : [];
   const patches:Site[]=[];
   const budget=new Set<string>();
   function add(site:Site):boolean {
