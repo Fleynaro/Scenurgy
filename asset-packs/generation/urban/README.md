@@ -10,6 +10,17 @@ site admission and the authored no-development veto preserve graded edges.
 See the [Urban Worlds review gates](../../../docs/URBAN_WORLDS_PLAN.md)
 for the parallel transport, water, landmark and visual review tracks.
 
+[Block-facing policy](block-face.ts) chooses the housing row axis only for
+fully painted modern Russian residential or mixed-use blocks that have all
+four streets. Mixed-use banks prefer the busier pair, a longer frontage or,
+on nearly square sites, a route towards the city centre. Apartment wards
+prefer the quieter cross streets and deeper parcels. A balanced case keeps
+its seeded orientation. Partial zoning, foreign or sparse districts,
+interchanges, signed streets, lot dimensions, doors and all existing ground
+and reservation tests retain their original authority. The [native page
+regression](../../../tests/integration/vector/russian-ward-frontage.test.ts)
+compares two seeds and checks that roads stay in place.
+
 [Station contract](types.ts): an occurrence is a local road graph, one XZ
 origin, one reference elevation and a yaw in radians from +Z towards +X.
 Links use **full** physical corridor widths (public strokes 2–30 m including
@@ -1246,6 +1257,16 @@ physical diagnostics for genuinely too-close junctions are unchanged.
 The [authored avenue regression](../../../tests/integration/vector/russian-authored-avenue-terminal.test.ts)
 checks the actual editor road geometry and native wheel contact on 12, 18 and
 24 metre avenues crossing contrasting neighbourhoods.
+
+Free ends can still seek a nearby generated junction. A voluntary continuation
+of a drawn modern Russian road may cross another fixed corridor only if
+the crossing has a real junction and the proposed extension still has room
+for both of its original junctions. A sidewall graze or a competing cut is
+refused; the planner may still choose another generated node. This never moves,
+widens or reduces an authored street, or suppresses an authored crossing.
+[District terminal regression](../../../tests/integration/vector/district-terminal-clearance.test.ts)
+exercises both surviving authored streets from River town and a moved terminal
+in the editor's mixed district using installed native wheel-bearing surfaces.
 
 When two opposed local connections create adjacent T junctions, the same
 bounded longitudinal allowance applies to an existing four- or six-lane

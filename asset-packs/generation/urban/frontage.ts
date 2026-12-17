@@ -1,3 +1,4 @@
+import { blockFace } from "./block-face";
 import { gateRise } from "./village-gates";
 import { promenades } from "./promenade";
 import { parkWalks } from "./park-walk";
@@ -386,7 +387,9 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
       const northSouth =
         !axial &&
         (ns > ew ||
-          (ns === ew && dice(input.map.seed, address(source, "orientation", i, j)) > 0.5));
+          (ns === ew && ((ns === 2 && !village
+            ? blockFace(input, [a,b,c,e], [south,east,north,west], d.density, d.center)
+            : undefined) ?? (dice(input.map.seed, address(source, "orientation", i, j)) > 0.5))));
       // A narrow hamlet block is one row of homes with rear yards. Splitting
       // it equally would make both nominal rows too shallow to inhabit.
       const compact = d.pitch < 45;

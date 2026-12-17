@@ -14,7 +14,7 @@ import {
   within,
 } from "./metric";
 
-import { station, trim, turn } from "./junction";
+import { mouthSetback, station, trim, turn } from "./junction";
 import { regionalAsphalt } from "./street-finish";
 export { station, turn };
 
@@ -67,11 +67,31 @@ export function clearsStreet(s: Run, r: Run) {
   return !crosses(s, sweep(r.a, r.b, r.radius + 2.5));
 }
 
+/** @param fit - Proposed extension between two measured native junctions.
+ * @param other - Existing, unsplit carriageway the extension might cross.
+ * @param start - Pavement already owed to the start junction (m).
+ * @param end - Pavement already owed to the receiving junction (m).
+ * @returns Whether the asphalt stays clear, or can pay for a distinct real
+ * crossing. A sidewall grazing a road is not permission to mate its centre. */
+function crossingFits(fit: Run, other: Run, start: number, end: number) {
+  if (!crosses(fit, other)) return true;
+  const hit = cut(fit.a, fit.b, other.a, other.b);
+  if (!hit) return false;
+  const p = interpolate(fit.a, fit.b, hit.t);
+  const angle = turn(heading(fit.a, fit.b), heading(other.a, other.b));
+  const reach = 2 + mouthSetback(Math.max(fit.radius, other.radius), Math.min(angle, Math.PI - angle));
+  // These are the same radial cuts and 2 m straight section required by
+  // native pavement. A valid perpendicular crossing stays a crossing.
+  return distance(fit.a, p) >= start + reach && distance(fit.b, p) >= end + reach &&
+    distance(other.a, p) >= reach && distance(other.b, p) >= reach;
+}
+
 /** @param a - One end of an incoming road. @param b - Earlier station.
  * @param town - Destination selected by geometry, not source identity.
  * @param streets - Candidate locations which already connect to another street.
  * @param input - Existing hard ground reservations. @param road - Incoming width.
  * @param surface - Shared frontage grading profile.
+ * @param fixed - Fixed corridors against which new crossings must prove clearance.
  * @returns A service approach to the nearest compatible hub. A small turn is
  * cheaper than a large one. Avoid bridges for optional last-mile branches. */
 function approach(
@@ -82,6 +102,7 @@ function approach(
   input: SurveyInput,
   road: Run,
   surface: Surface,
+  fixed: readonly Run[],
 ) {
   const angle = heading(b, a);
   const nodes = new Map<string, XZ>();
@@ -123,7 +144,9 @@ function approach(
     // the mandatory course to fail; never move the author's actual endpoint.
     const mouths = trim([road, fit, ...kept]);
     const at = (q: XZ) => mouths.get(station(q))?.radius ?? 0;
-    if (distance(a, p) - at(a) - at(p) < 2.01) continue;
+    const start = at(a), end = at(p);
+    if (distance(a, p) - start - end < 2.01) continue;
+    if (fixed.some(other => other !== road && !crossingFits(fit, other, start, end))) continue;
     return fit;
   }
   return undefined;
@@ -204,7 +227,8 @@ export function stitch(
         base.some((r) => r !== run && segmentDistance(a, r.a, r.b) < 1e-7)
       )
         continue;
-      const fit = approach(a, b, town, streets, input, run, surface);
+      const strict = local && regionalAsphalt(local) && drawnRoads.has(run.source);
+      const fit = approach(a, b, town, streets, input, run, surface, strict ? base : []);
       if (fit) linked.push(fit);
     }
   }
