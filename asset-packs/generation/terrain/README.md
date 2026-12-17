@@ -509,3 +509,13 @@ two different silhouettes in both native tiers on actual dry land. The
 [grass habitat test](../../../tests/integration/vector/russian-grass-habitats.test.ts)
 checks physical height, Near and Mid placement identity, real surface
 contact, packet limits, omission of Far understorey and dormant and zero-cover controls.
+
+### Dry verges outside drawn work land
+
+A drawn Russian industrial or service contour can change an existing,
+unreserved dry verge (10–46 m beyond its actual boundary) to broken,
+low stubble or pockets of taller leaning seed heads. It reuses the
+ordinary signed root, slope and leaf swatch, leaving open soil between
+plants rather than adding a second scattering pass. A local work-use
+override, water, road, existing reservations, managed lawns, groves,
+winter, zero cover or Far projection keep their original behavior.

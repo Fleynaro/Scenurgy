@@ -7,6 +7,7 @@ import type { Approach } from "./access";
 import { groveFootprint, groveGrassSeat } from "./grove-ground";
 import { fade, noise, outside, type LandSurface } from "./fields";
 import { edgeCover, exposed, island, groveCover, mownMargin } from "./meadow";
+import { serviceFringe } from "./service-fringe";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -16,10 +17,10 @@ const cells = 28,
   stride = PAGE_SIZE / cells,
   reach = 2.04;
 type Shade = readonly [number, number, number];
-type StockForm = 0 | 1 | 2 | 3 | 4;
-const cutMeadow = 4;
+type StockForm = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+const cutMeadow = 4, stubble = 5, tussock = 6;
 
-/** @param input - Owner projection. @returns At most five forms across five
+/** @param input - Owner projection. @returns At most seven forms across five
  * slopes per regional stock. The same mesh object (not just identical arrays) is
  * required by the Babylon resident's thin-instance grouping. Slopes are
  * local +Z, so a yaw into the fall line also rotates the whole bed. */
@@ -36,8 +37,9 @@ function nursery(input: PageInput) {
     // plane. Keep a subset of the radial fans and shorten the actual
     // tip geometry rather than using a different atlas or shrinking the seat.
     const cut = kind === cutMeadow;
-    const form = cut ? 0 : kind;
-    let state = 9237 + form * 1117;
+    const dry = kind === stubble || kind === tussock;
+    const form = cut || dry ? 0 : kind;
+    let state = 9237 + (dry ? kind : form) * 1117;
     const roll = () => {
       state = (Math.imul(1664525, state) + 1013904223) >>> 0;
       return state / 4294967296;
@@ -109,7 +111,7 @@ function nursery(input: PageInput) {
     const brush: Shade = [0.18, 0.32, 0.115];
     // Mid keeps exactly every third fan, so the managed stock is 96/32
     // triangles and uses the same rooted scatter and reach limit at both LODs.
-    const n = cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
+    const n = dry ? (kind === stubble ? 15 : 18) : cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
     for (let i = 0; i < n; i++) {
       const a = roll() * Math.PI * 2,
         r = Math.sqrt(roll());
@@ -126,9 +128,26 @@ function nursery(input: PageInput) {
         const keep = bush ? (near ? 31 : 11) : (near ? 24 : 7);
         if (i >= keep * (near ? 1 : 3)) continue;
       }
-      fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
+      if (dry) {
+        // A worn, airy skin of low stems leaves several open stone/soil
+        // pockets. Scatter is markedly elliptical rather than another
+        // uniform round fan; roots share the same resolved ground plane.
+        const stem = kind === stubble ? .52 : .72;
+        fan(x * .84 + z * .19, z * .57, bearing, size * .76,
+          height * stem, [0.32, 0.34, 0.117], tile);
+      } else fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
     }
-    if (sprigs && form !== 0) {
+    if (kind === tussock) {
+      // Leaning, narrow seed heads cluster to one side. They use the same
+      // swatch and shared slope template as the low grass at their feet.
+      const heads = near ? 9 : 3;
+      for (let i = 0; i < heads; i++) {
+        const x = -.47 + roll() * .93, z = -.39 + roll() * .59;
+        const angle = 0.9 + roll() * .66, h = .51 + roll() * .19;
+        fan(x, z, angle, .084 + roll() * .09, h, [0.36, 0.36, 0.142], 2,
+          { dx: .14 + roll() * .19, dz: -.12 + roll() * .19, twist: .36 + roll() * .22 });
+      }
+    } else if (sprigs && form !== 0) {
       // Mid uses a prefix of the same radial stems, not a second pose.
       // Shorter peripheral sprays lean outwards; only the centre sends
       // up tall shoots. No reversed billboard or camera yaw is involved.
@@ -301,6 +320,7 @@ export function undergrowth(
   const beside = gardens ? besideGardens(input.reservations) : undefined;
   const wander = (i: number) => (i === 0 || i === cells - 1 ? 0.44 : 3.18);
   const stock = nursery(input);
+  const verge = serviceFringe(input);
   const out: Instance[] = [];
   for (let iz = 0; iz < cells; iz++) {
     input.signal?.throwIfAborted();
@@ -410,12 +430,17 @@ export function undergrowth(
           kind = cutMeadow;
         }
       }
+      // Prefer only already legal rooted plots outside work spaces and
+      // leave the ordinary managed meadow, forest and swale styles alone.
+      const dry = sprigs && !refs.length && !lawn && !grove && !swale && survey.road > 8 &&
+        survey.wet > 10 && grade.slope <= .225 ? verge?.(p, context, footprint) : undefined;
+      if (dry) kind = dry === "stubble" ? stubble : tussock;
       const meshes = stock(kind, grade.slope, sprigs);
       // A small detail permit for the active viewer only. Keep the same
       // habitat and geographic envelope as the authored undergrowth, not
       // an extra scatter pass over every field, path or house. Cropped
       // drive-side lawns and water margins never grant this permit.
-      const shoots = !brush && !refs.length && context.region === "russia" &&
+      const shoots = !dry && !brush && !refs.length && context.region === "russia" &&
         (!context.era || context.era === "modern") && !context.winter && !context.snow &&
         survey.wet > 3 && survey.sea > 5 && survey.field > 3 && survey.road > 3
         ? Math.min(context.urbanDetail ?? 1, context.plantCover ?? 1) : 0;
@@ -428,6 +453,7 @@ export function undergrowth(
         meshes,
         params: {
           brush,
+          ...(dry && { dryVerge: dry }),
           ...(shoots > 0 && {shoots}),
           ...(interior && {
             habitat: grove ? "grove" : lawn ? "meadow" : swale ? "swale" : "island",
