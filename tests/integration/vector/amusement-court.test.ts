@@ -5,6 +5,10 @@ import {
 } from "@scenurgy/generation-pack";
 // eslint-disable-next-line no-restricted-imports -- move a retained vertex beyond its measured dock.
 import { carouselThreshold, dock } from "../../../asset-packs/generation/urban/amusement/dock";
+// eslint-disable-next-line no-restricted-imports -- inject a missing stock provider at the compound boundary.
+import { resolveSite } from "../../../asset-packs/generation/urban/amusement/court";
+// eslint-disable-next-line no-restricted-imports -- use the production public paving and route provider catalog.
+import { routeProviders } from "../../../asset-packs/generation/urban/provider";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 
@@ -363,4 +367,121 @@ it("rejects malformed second-ride requests and an actual stair shifted away from
     return {...m,positions};
   });
   expect(carouselThreshold({...resolved.asset,meshes})).toBeUndefined();
+});
+
+/** @param i - Native instance at the current LOD.
+ * @returns Indexed horizontal extents in the world (fixture yaw included).
+ * Measure real bounds rather than assuming nominal bench settings. */
+function pavingExtents(i: Instance) {
+  let loX = Infinity, loZ = Infinity, hiX = -Infinity, hiZ = -Infinity;
+  const c = Math.cos(i.yaw), s = Math.sin(i.yaw);
+  for (const m of i.meshes) for (const index of m.indices) {
+    const k = Number(index) * 3, x = Number(m.positions[k]), z = Number(m.positions[k+2]);
+    const xx = i.at.x + c*x + s*z, zz = i.at.z + c*z - s*x;
+    loX = Math.min(loX, xx); hiX = Math.max(hiX, xx);
+    loZ = Math.min(loZ, zz); hiZ = Math.max(hiZ, zz);
+  }
+  return { loX, loZ, hiX, hiZ };
+}
+
+for (const [seed, region, radius, cabins, length, road] of [
+  [261, "russia", 15.8, 14, 6.4, 62.57164],
+  [717, "american", 19.6, 16, 8.4, 51.26524],
+] as const) it("adds a coherent " + region + " rest area without moving the authored rides", async () => {
+  const pier = region === "american", open = (extra: Values) => openVectorGeneration({
+    version: 1, mode: "exterior", seed, context: {
+      region, era:"modern", density: 0, walkLeftDemand: 1, walkRightDemand: 1,
+    },
+    features: [town,
+      { id:"avenue", kind:"line", role:"road", width:10, points:[{x:5,z:road},{x:123,z:road}] },
+      { ...pin({radius, cabins, length, mirror:pier, carousel:true, ...extra},0), at:{x:64,z:30} }],
+  });
+  const m = open({landscape:true}), legacy = open({landscape:false});
+  const picks = pier ? ["wait-bed-in","wait-bench-in","wait-bench-out","wait-bed-out"]
+                     : ["quiet-apron","quiet-bench","quiet-bed-first","quiet-bed-last"];
+  const old = (i: Instance) => (i.source === "fair" || i.source === "avenue") &&
+    !picks.some(k => i.id === "court:" + k + ":pin:fair");
+  const digest = (items: readonly Instance[]) => {
+    const d = createHash("sha256");
+    for (const i of items) {
+      d.update(JSON.stringify([i.id,i.at,i.yaw,i.params]));
+      for (const b of i.meshes) d.update(b.positions).update(b.indices);
+    }
+    return d.digest("hex");
+  };
+  let positions: ReadonlyArray<Instance["at"]> | undefined;
+  for (const lod of [2,1,0] as const) {
+    const actual = await m.page({page,lod}), untouched = await legacy.page({page,lod});
+    expect(actual.issues).toEqual([]);
+    expect(untouched.issues).toEqual([]);
+    expect(digest(actual.instances.filter(old))).toBe(digest(untouched.instances.filter(old)));
+    const get = (id: string) => {
+      const i = actual.instances.find(p => p.id === "court:" + id + ":pin:fair");
+      if (!i) throw Error("Missing landscape child: " + id);
+      return i;
+    };
+    const moved = picks.map(get), walk = get("walk"), w = pavingExtents(walk);
+    expect(moved.filter(i => i.providerId === "streetscape.planter")).toHaveLength(2);
+    expect(moved.filter(i => i.providerId === "streetscape.waiting-seats")).toHaveLength(pier ? 2 : 1);
+    const anchors = moved.map(i => i.at);
+    if (positions) for (const [i,a] of anchors.entries()) {
+      const b = positions[i];
+      if (!b) throw Error("Missing canonical landscape anchor");
+      expect(Math.abs(a.x-b.x) + Math.abs(a.y-b.y) + Math.abs(a.z-b.z)).toBeLessThan(1e-4);
+    } else positions = anchors;
+    const grid = new SurfaceGrid({min:{x:0,z:0},max:{x:128,z:128}});
+    for (const i of actual.instances)
+      if (i.classId === "public-paving" || (i.source === "avenue" && i.classId === "road"))
+        for (const p of i.meshes) Array.from(grid.add(i,p));
+    const kerb = Math.round(road * 1000) / 1000 - 5;
+    expect(grid.sample(64,kerb + 0.1)?.kind).toBe("walk");
+    expect(grid.sample(64,road)?.kind).toBe("road");
+    if (!pier) {
+      const pad = get("quiet-apron"), bench = get("quiet-bench");
+      const p = pavingExtents(pad);
+      expect(p.loX).toBeCloseTo(w.hiX,4);
+      expect(bench.at.x).toBeGreaterThan(p.hiX);
+      expect(bench.yaw).toBe(-Math.PI/2);
+      for(let k=0;k<=35;++k) for(const dz of [-0.52,0,0.52])
+        expect(grid.sample(p.loX-0.25+(p.hiX-p.loX+0.1)*k/35,pad.at.z+dz)?.kind).toBe("walk");
+    } else {
+      const inside = pavingExtents(get("wait-bench-in")), outside = pavingExtents(get("wait-bench-out"));
+      expect(inside.loX-outside.hiX).toBeGreaterThanOrEqual(0.99);
+      for (const child of moved) {
+        expect(pavingExtents(child).hiZ).toBeLessThan(w.loZ-0.14);
+        expect(grid.sample(child.at.x,w.loZ+0.18)?.kind).toBe("walk");
+      }
+    }
+    const mark = {page,lod,revision:1,epoch:1};
+    expect(packetBytes(readPacket({result:actual,stamp:mark,elapsedMs:0},mark))).toBeLessThan(LIMITS.pageBytes);
+  }
+}, 20000);
+
+it("rejects non-boolean landscape requests instead of exposing partial furnished stock", async () => {
+  const broken = await openVectorGeneration(world(261,"russia",{landscape:"on"})).page({page,lod:2});
+  expect(broken.issues.some(i => i.source === "fair" && i.code === "unsupported")).toBe(true);
+  expect(broken.instances.some(i => i.source === "fair")).toBe(false);
+});
+
+it("keeps the original offer when optional furniture stock is not installed", async () => {
+  const close = createResolver(routeProviders, { domain:"exterior" });
+  const offer = {
+    id:"garden-test", classId:"amusement-court", lod:2 as const, seed:261,
+    context:{era:"modern",region:"russia"} as const,
+    params:{layout:"garden",radius:15.8,cabins:14,length:6.4,mirror:false} as Values,
+  };
+  let rejected = 0;
+  const withoutPlanters: Parameters<typeof resolveSite>[1] = (r) => {
+    if (r.classId !== "planter") return close(r);
+    ++rejected;
+    return Promise.resolve({issue:{source:r.id,code:"unsupported",message:"No planter in this catalog."}});
+  };
+  const original = await resolveSite(offer, withoutPlanters);
+  if (!original.asset) throw Error(original.issue.message);
+  expect(original.asset.classId).toBe("amusement-court");
+  expect(rejected).toBe(0);
+  const furnished = await resolveSite({...offer,params:{...offer.params,landscape:true}}, withoutPlanters);
+  expect(furnished.issue?.code).toBe("conflict");
+  expect(furnished.asset).toBeUndefined();
+  expect(rejected).toBeGreaterThan(0);
 });

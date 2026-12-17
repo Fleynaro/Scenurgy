@@ -46,6 +46,19 @@ The full aisle width begins one bevel back at Near and Mid;
 an obstructed or undersized site declines the complete requested group.
 No legacy layout gains a new mandatory attraction.
 
+Add `"landscape": true` to explicitly ask for the furnished edge; combine it
+with either one or two attractions. The garden gets a small paved recess
+before the first seat, with a wood bench beyond the end and two separately
+grounded planted beds flanking the sides. The Boardwalk keeps its straight
+shared pavement and adds two seat banks opposite the pavilion, with a free
+gap and low planted ends between the existing seat and light. Region only
+selects the default grammar; authored layouts remain interchangeable.
+Finishes never substitute for different circulation, seat lengths or bay
+depth. Seasonal growth changes the bed, not the accessible path.
+Child dimensions come from all real LODs. Allow the optional edge to fail
+together if the surveyed space, adjacent reservations or terrain cannot
+support it; omit the option for the original proof and geometry.
+
 The site owns a single reserved envelope, including the complete ride and all
 placed children. Native wheel and landing ports, swept rotor and cabin bounds,
 frame separation, kiosk clearance and the bottom tread are checked inside

@@ -1,12 +1,12 @@
-import type { Asset, Bounds, Instance, Resolve, ResolveRequest, Resolved, Values, XYZ } from "../../contracts";
+import type { Asset, Instance, Resolve, ResolveRequest, Resolved, Values, XYZ } from "../../contracts";
 import { boundsOf, dice } from "../../core/geometry";
 import { courtTrees } from "../garden";
 import { offset } from "../metric";
 import { carouselThreshold, dock } from "./dock";
+import { footprint, landscape, type Part } from "./landscape";
 
 const producer = "urban.amusement-court";
 export const amusementCourt = "amusement-court";
-type Part = Readonly<{ asset: Asset; key: string; at: XYZ; yaw: number }>;
 type Site = Readonly<{
   asset: Omit<Asset, "meshes">;
   children: readonly Part[];
@@ -20,7 +20,7 @@ const origin = { x: 0, y: 0, z: 0 };
  * choices, not arbitrary palette changes. Stock validates dimensional limits. */
 function programme(request: ResolveRequest) {
   const v = request.params ?? {};
-  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel"].includes(k))) return;
+  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape"].includes(k))) return;
   const layout = v.layout ?? (request.context?.region === "russia" ? "garden" : "pier");
   if (layout !== "pier" && layout !== "garden") return;
   const pier = layout === "pier";
@@ -29,7 +29,8 @@ function programme(request: ResolveRequest) {
   const radius = v.radius ?? (pier ? 18 : 14) + Math.floor(24 * pick("orbit")) / 10;
   const length = v.length ?? (pier ? 7.8 : 5.8) + Math.floor(11 * pick("ticket")) / 10;
   const mirror = v.mirror ?? pick("side") < 0.5;
-  if ((v.carousel !== undefined && typeof v.carousel !== "boolean") ||
+  if ((v.landscape !== undefined && typeof v.landscape !== "boolean") ||
+      (v.carousel !== undefined && typeof v.carousel !== "boolean") ||
       typeof mirror !== "boolean" || typeof length !== "number" ||
       typeof radius !== "number" || typeof cabins !== "number") return;
   const finish = {
@@ -37,7 +38,8 @@ function programme(request: ResolveRequest) {
     deck: pier ? 0.48 : 0.41, glass: 0x7f9eac, trim: 0x414c57,
   };
   return {
-    pier, params: { layout, radius, cabins, length, mirror, ...(v.carousel === true && { carousel: true }) },
+    pier, params: { layout, radius, cabins, length, mirror, ...(v.carousel === true && { carousel: true }),
+      ...(v.landscape === true && { landscape: true }) },
     // The garden favours small parties in saloons and a fluted raised
     // lantern. A passing frontage favours a dense ring of short-stride
     // mounts below a broad low marquee. Pin each geometric control rather
@@ -72,12 +74,6 @@ function programme(request: ResolveRequest) {
   };
 }
 
-/** @param part - Local component with independent provider evidence. */
-function footprint(part: Part): Bounds {
-  const { asset: { min, max }, at, yaw } = part;
-  return boundsOf([min, max].flatMap(({ x }) => [min, max].map(({ z }) => offset(at, yaw, x, z))));
-}
-
 /** @param children - Wheel, signed dock and separate public programme.
  * Only the docked pair has a narrow phase: its port registration and clear
  * swept volume were proved together. Everything else must have disjoint
@@ -109,8 +105,8 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
       request.context?.landUse === "industrial" || request.context?.landUse === "service")
     return fail("A public amusement court needs modern, non-service land.");
   const { pier, wheel, entry, params, width, depth: nominalRun } = programmeAtPin;
-  const stock = (key: string, classId: string, providerId: string, values: Values) => resolve({
-    id: "court:" + key + ":" + request.id, classId, providerId, params: values, lod: request.lod,
+  const stock = (key: string, classId: string, providerId: string, values: Values, lod = request.lod) => resolve({
+    id: "court:" + key + ":" + request.id, classId, providerId, params: values, lod,
     seed: 1 + Math.floor(dice(request.seed, key) * 2147483646),
     // A crown can be wider at Mid than at Near. Even a visible projection
     // needs the same measured union here: otherwise the trunk would move
@@ -210,6 +206,15 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
       at: pier ? { x: mid, y: 0, z: arrival.z - reach }
         : { x: side * (width / 2 + run + reach), y: 0, z: junction },
     });
+  }
+  if (params.landscape) {
+    // The approach side opposite the optional carousel keeps a coherent
+    // new programme separate from both boarding thresholds.
+    const main = parts.find(p => p.key === "walk");
+    if (!main) return fail("Missing signed public approach.");
+    const additions = await landscape(request, pier, params.mirror ? -1 : 1, main, parts, stock);
+    if (!additions) return fail("Public seating and planting do not fit the surveyed approach.");
+    parts.push(...additions);
   }
   const size = envelope(parts);
   if (!size) return fail("Public walk, foliage or furniture intrudes into another use.");
