@@ -68,10 +68,14 @@ export const doorHalfWidth = 2.2;
  * @param seed - World seed, never a chunk or camera key.
  * @param use - Preferred land use before native stock fitting.
  * @param step - Real height of this paving above the local grade.
+ * @param spur - If present, keep a second, symmetric pair of paths
+ * (positive centre distance and half-width in metres) clear to the kerb.
  * @returns Bounded physical bays. Their longitudinal intervals are disjoint;
  * rejection removes a fitting, never shifts neighbours into the passage.
  */
-export function pockets(lot: Parcel, seed: number, use: string, step: number): Slot[] {
+export function pockets(
+  lot: Parcel, seed: number, use: string, step: number, spur?: { axis: number; half: number },
+): Slot[] {
   const { at, yaw, width, depth, verge, id, corridor, roadWidth, station, block } = lot;
   const pick = (key: string) => dice(seed, id + ":" + key);
   const rural = !step;
@@ -177,10 +181,17 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
   // preceding plot was rejected. Secondary mews alternate lit pockets.
   const side = dice(seed, corridor + ":foot") < 0.5 ? -1 : 1;
   const lit = !rural && (!lot.court || (block + station) % 2 === 0 || park);
-  const half = Math.min(capacity, 5.6);
+  // A three-stair facade has two additional approaches. Partition
+  // the whole verge before drawing amenities, not just their anchors:
+  // a trunk may miss a stair line while its wide soil bin cuts across it.
+  // Keep the original open promenade and outer parcel margin. A narrow
+  // remainder costs the nested planting pair, never the pedestrian route.
+  const half = Math.min(capacity, 5.6, spur ? spur.axis - spur.half - lobby - 0.1 : Infinity);
+  if (half < 1.5) return [];
   const inner = lobby + half / 2;
-  const room = capacity - half;
-  const outer = lobby + half + room / 2;
+  const reserve = spur ? spur.axis + spur.half + 0.1 - lobby : half;
+  const room = capacity - reserve;
+  const outer = lobby + reserve + room / 2;
   if (lit) {
     const x = room >= 2.9 ? outer : inner;
     place("light", side * x, 1.2, [{ classId: "street-light" }]);

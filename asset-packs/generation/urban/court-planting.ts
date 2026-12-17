@@ -10,7 +10,8 @@ import { footingLayout } from "./parcel-ground";
  * @param paving - Native, ungraded slab including the pedestrian apron.
  * @param seed - World seed, independent of crop, page and camera.
  * @param lod - Keep the same crowns and primary fans at Mid; no Far draw.
- * @param soil - Retained soil behind a fitted house, in the foundation frame.
+ * @param soil - Retained foundation soil or signed planting plots in paving coordinates.
+ * @param support - Front gardens root on the installed raised bed, unlike rear soil.
  * @param drifts - Narrow offsets in the certified median or station lawn, not independent plots.
  * @returns A single non-blocking understorey on physical lawn tiles. Never
  * combine this geometry with the pavement used for foot and tyre support.
@@ -22,9 +23,11 @@ export function courtPlanting(
   lod: Lod,
   soil?: readonly Plot[],
   drifts?: readonly Plot[],
+  support?: "entry",
 ): Instance | undefined {
   const p = paving.params,
     c = paving.context ?? lot.context;
+  const frontage = support === "entry" && !!soil && p?.layout === "slab-court";
   const station = !!drifts && p?.layout === "verge" && paving.id.startsWith(lot.id + ":lawn:");
   const wing = soil && (paving.id === lot.id + ":panel-court:walk" ||
     paving.id === lot.id + ":corner-court:walk");
@@ -50,7 +53,7 @@ export function courtPlanting(
   )
     return;
   const detail = Math.min(c.urbanDetail ?? 1, lot.context.urbanDetail ?? 1) *
-    (station ? Math.min(c.plantCover ?? 1, lot.context.plantCover ?? 1) : 1);
+    (station || frontage ? Math.min(c.plantCover ?? 1, lot.context.plantCover ?? 1) : 1);
   const snow = Math.max(c.snow ?? 0, lot.context.snow ?? 0);
   const winter = Math.max(c.winter ?? 0, lot.context.winter ?? 0);
   const vigour = detail * (1 - snow / 0.65) * (1 - winter / 0.8);
@@ -61,17 +64,19 @@ export function courtPlanting(
     colors: number[] = [];
   const uv: number[] = [],
     indices: number[] = [];
-  const strip = wing || drifts;
+  const strip = wing || drifts || frontage;
   const beds = soil ?? drifts ?? (p.layout === "play" || p.layout === "square"
     ? garden(p.layout, width, depth - apron) : []);
   if (!beds.length) return;
-  const key = (station ? paving.id : lot.id) + ":brush:";
+  const key = (station ? paving.id : lot.id) + (frontage ? ":front-brush:" : ":brush:");
   const civic = p.layout === "square";
   const managed =
     0.48 * (c.cost ?? 0.45) +
     0.22 * (c.centrality ?? lot.centerScore) +
     0.3 * dice(seed, lot.corridor + ":gardener");
-  const base = (soil ? 0 : rise) - 0.008;
+  // Stair courts are surveyed on top of the physical raised slab,
+  // unlike the garden in the retained soil behind a house.
+  const base = (soil && !frontage ? 0 : rise) - 0.008;
   let shrubs = 0,
     fans = 0,
     patches = 0;
@@ -159,7 +164,7 @@ export function courtPlanting(
     if (full) {
       patches++;
       for (let i = 0; i < lobes; i++) {
-        if (drifts) {
+        if (drifts || (frontage && bed.depth > bed.width / 2)) {
           // A low thicket, not a row of topiary. Irregular satellites
           // overlap the largest lobe. Reserve 2.10 radii at either end,
           // and (0.65+0.84)*0.32 < 0.48 of the width on either side.
@@ -188,7 +193,7 @@ export function courtPlanting(
     }
     // At most 28 primary fans per bed. Tufts spill beyond each clump;
     // trim by the support radius, never by clamping roots into a row.
-    const count = Math.min(56, Math.ceil(run * span * (wing ? 3.3 : 0.88)));
+    const count = Math.min(56, Math.ceil(run * span * (wing ? 3.3 : frontage ? 2.35 : 0.88)));
     for (let i = 0; i < count; i++) {
       const t = roll(),
         lateral = roll(),
@@ -225,9 +230,11 @@ export function courtPlanting(
   }
   if (!positions.length) return;
   return {
-    id: wing || station ? paving.id + "-beds" : lot.id + (soil ? ":foundation-garden" : ":court-planting"),
+    id: frontage ? lot.id + ":front-garden" : wing || station ? paving.id + "-beds" :
+      lot.id + (soil ? ":foundation-garden" : ":court-planting"),
     classId: "grass",
-    providerId: station ? "generation:station-garden" : wing ? "generation:panel-garden" : soil ? "generation:foundation-garden" : "generation:court-planting",
+    providerId: frontage ? "generation:front-garden" : station ? "generation:station-garden" :
+      wing ? "generation:panel-garden" : soil ? "generation:foundation-garden" : "generation:court-planting",
     source: lot.source,
     at: paving.at,
     yaw: paving.yaw,

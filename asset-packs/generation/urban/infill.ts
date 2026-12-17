@@ -19,7 +19,7 @@ import { fuelAccess, type FuelSurvey } from "./fuel-access";
 import { formerGarageGarden, opposedGarageCourt } from "./garage-court";
 import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
-import { panelCourt } from "./panel";
+import { panelCourt, restBay } from "./panel";
 import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { residentialBlock } from "./residential-block";
@@ -57,6 +57,7 @@ import { gardenStock, groundUse, openUse, type Plan } from "./garden";
 import { streetAtlases } from "./atlas";
 import { gardenGrass } from "./sward";
 import { panelSward } from "./panel-sward";
+import { entryGarden, entryIntent } from "./entry-garden";
 import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
 import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
@@ -383,6 +384,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   slots.push(...(loop ? groveShade(lot, input, loop.stock) : stock));
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
+  let outsideStair: { axis: number; half: number } | undefined;
   if (step) {
     for (const link of lot.courtLink ? [lot.courtLink] : lot.returns)
       slots.push({
@@ -398,7 +400,10 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
       ? stockRequest(input, lot, main, offer, lot.context) : undefined;
     const court = housing?.providerId ? panelCourt(lot, housing, input.map.seed, step) : undefined;
     const ground = !court && housing ? residentialGround(lot, housing, step) : undefined;
-    if (court) slots.push(...court.furniture);
+    if (court) {
+      slots.push(...court.furniture);
+      if (court.paving.centreSpur) outsideStair = { axis: court.paving.axes, half: restBay.half };
+    }
     if (ground) slots.push(...ground);
     else slots.push({
       id: id + ":paving",
@@ -432,6 +437,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
             ? "commercial"
             : primary,
       step,
+      outsideStair,
     ),
   );
   return slots;
@@ -779,6 +785,7 @@ export async function infill(
     // their normal native demands, never enlarge the visible house.
     const perimeter = privateBoundaryPlan(lot, slots, lots, plan.paved, input, surface);
     const enclosure = !perimeter && homeEnclosurePlan(lot, slots, plan, surface, input);
+    const entryUse = entryIntent(lot, slots, plan, input);
     const yardStart = instances.length;
     let yardHome: Instance | undefined, yardApron: Instance | undefined;
     let privateHome: Instance | undefined, privateGate: Instance | undefined;
@@ -1011,6 +1018,10 @@ export async function infill(
       if (lamp) instances.push(lamp);
       const lawn = panelSward(lot, panelPaving, slots, lamp, input.map.seed, input.lod);
       if (lawn) instances.push({ ...lawn, meshes: pool(lawn.meshes) });
+      if (entryUse) {
+        const front = entryGarden(entryUse, lot, panel, panelPaving, slots, lamp, input);
+        if (front) instances.push({ ...front, meshes: pool(front.meshes) });
+      }
     }
   }
   return {

@@ -797,3 +797,23 @@ The [River Town regression](../../../tests/integration/vector/russian-park-front
 exercises the original authored drawing and a second seed with no northern
 host, the two real north road sockets, the separate southern path, and the
 explicit side-zero override.
+
+### Residential front gardens
+
+A private walk-up can use the signed pedestrian bank of a retained local
+street, not the opposite sidewalk or a hypothetical future driveway. A short
+approach to the corner leaves the end lawn open and tucks the sheltered shrubs
+towards the wall. Farther from junctions the bands reverse, leaving pockets
+around seats. A service cut, through corridor, industrial reservation or
+unserved address gives no planting rights. These are pedestrian front gardens,
+not off-street parking or replacements for the public walk. On three-stair
+fronts, the outer street fittings occupy separate shoulder intervals beyond
+the stairs. A tree and its raised planter move as a pair, never leaving a
+planter wall across the pedestrian lane.
+
+The [signed entry regression](../../../tests/integration/vector/russian-three-stair.test.ts)
+exercises a corner (176), a sheltered local address with a bench (194) and an
+unserved frontage (162). Paths, actual native blockers and foliage are tested
+separately. The optional Near and Mid understorey shares the existing brush
+material and is non-colliding. Far, winter dormancy and zero-detail or bare
+planting masks retain the original pavement.
