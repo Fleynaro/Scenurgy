@@ -1,0 +1,254 @@
+import { expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import {
+  LIMITS, createResolver, openVectorGeneration, type Instance, type Lod, type Pin, type Values, type VectorMap,
+} from "@scenurgy/generation-pack";
+// eslint-disable-next-line no-restricted-imports -- move a retained vertex beyond its measured dock.
+import { dock } from "../../../asset-packs/generation/urban/amusement/dock";
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
+import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
+
+// A fair is an authored use in level urban land. On seed 717 bare
+// coordinates instead reach the generated massif (negative control below).
+const town = {
+  kind: "area", role: "settlement", id: "garden-district",
+  points: [{ x:-152, z:-173 }, { x:332, z:-173 }, { x:332, z:301 }, { x:-152, z:301 }],
+} as const;
+const at = { x: 124, z: 56 };
+const page = { x: 0, z: 0 };
+const pin = (params: Values, yaw: number): Pin => ({
+  id: "fair", kind: "point", role: "object", at, need: { classId: "amusement-court", params, yaw },
+});
+
+function world(seed: number, region: "russia" | "american", params: Values = {}): VectorMap {
+  return {
+    version: 1, mode: "exterior", seed,
+    context: { era: "modern", density: 0, region },
+    features: [town, pin(params, region === "russia" ? 0.37 : -0.24)],
+  };
+}
+
+function local(p: Instance, a: Instance) {
+  const dx = a.at.x - p.at.x, dz = a.at.z - p.at.z;
+  return {
+    x: Math.cos(p.yaw) * dx - Math.sin(p.yaw) * dz,
+    z: Math.sin(p.yaw) * dx + Math.cos(p.yaw) * dz,
+  };
+}
+
+/** Actual station contacts, not a nominal promise from the court planner.
+ * The page seam falls inside both silhouettes; query the neighbour first. */
+async function inspect(map: VectorMap, pier: boolean, lod: Lod) {
+  const session = openVectorGeneration(map);
+  const adjacent = await session.page({ page: { x: 1, z: 0 }, lod });
+  expect(adjacent.issues).toEqual([]);
+  const result = await session.page({ page, lod });
+  expect(result.issues).toEqual([]);
+  expect(adjacent.dependencies).toContainEqual(page);
+  expect(adjacent.instances.some((i) => i.source === "fair")).toBe(false);
+  const mark = { page, lod, revision: 1, epoch: 1 };
+  const bytes = packetBytes(readPacket({ result, stamp: mark, elapsedMs: 0 }, mark));
+  expect(bytes).toBeLessThanOrEqual(LIMITS.pageBytes);
+  const rides = result.instances.filter((i) => i.source === "fair");
+  expect(rides).toHaveLength(pier ? 7 : 9);
+  expect(new Set(rides.map((i) => i.id)).size).toBe(rides.length);
+  const one = (name: string) => {
+    const found = rides.filter((i) => i.classId === name);
+    if (!found[0] || found.length !== 1) throw Error("Missing distinct stock " + name);
+    return found[0];
+  };
+  const w = one("observation-wheel"), e = one("ride-entry"), p = one("public-paving");
+  const wp = w.params, ep = e.params, path = p.params;
+  if (!wp || !ep || !path) throw Error("Missing native child controls");
+  expect([w.providerId, e.providerId, p.providerId]).toEqual([
+    "public-space.observation-wheel", "public-space.ride-entry", "base.public-paving",
+  ]);
+  expect(rides.filter((i) => i.classId === "tree")).toHaveLength(pier ? 0 : 2);
+  expect(rides.filter((i) => i.classId === "bench")).toHaveLength(2);
+  expect(rides.filter((i) => i.classId === "street-light")).toHaveLength(2);
+  expect(e.yaw).toBe(w.yaw);
+  expect(w.at.x).toBe(at.x);
+  expect(w.at.z).toBe(at.z);
+  expect(ep.switchback).toBe(pier);
+  expect(ep.deck).toBe(wp.deck);
+  expect(e.at.y).toBe(w.at.y);
+  expect(local(w, e).x).toBeCloseTo(0, 6);
+  expect(local(w, e).z).toBeCloseTo(Number(wp.width) * 0.52 + 0.04, 6);
+  const foot = (ep.mirror ? -1 : 1) * (ep.switchback ? 2 : 0) * Number(ep.lane);
+  const w0 = Number(path.width), d0 = Number(path.depth);
+  expect(w0 > d0).toBe(pier);
+  expect(local(e, p).z - d0 / 2).toBeCloseTo(Number(ep.length) + Number(ep.steps) * Number(ep.tread), 6);
+  const trees = rides.filter((part) => part.classId === "tree");
+  const sockets = trees.map((part) => local(w, part));
+  for (const [i, tree] of trees.entries()) {
+    const socket = sockets[i]!;
+    expect(tree.yaw).toBe(w.yaw);
+    // The inner tips, not just the trunk, must clear the walk in every
+    // projection. Transform along its outward normal for either planted edge.
+    let clearance = Infinity;
+    for (const m of tree.meshes) for (let j = 0; j < m.positions.length; j += 3) {
+      const x = socket.x + Number(m.positions[j]);
+      clearance = Math.min(clearance, x * Math.sign(socket.x) - w0 / 2);
+    }
+    expect(clearance).toBeGreaterThanOrEqual(0.18 - 1e-5);
+  }
+  const grid = new SurfaceGrid({ min: { x: 32, z: 0 }, max: { x: 192, z: 128 } });
+  for (const mesh of p.meshes) Array.from(grid.add(p, mesh));
+  // Two independent traversals, one along the public spine and one
+  // leading directly to the bottom tread. No pavement under the steps.
+  const height = (x: number, z: number) => grid.sample(
+    p.at.x + Math.cos(p.yaw) * x + Math.sin(p.yaw) * z,
+    p.at.z - Math.sin(p.yaw) * x + Math.cos(p.yaw) * z,
+  );
+  for (let i = 0; i < 100; i++) {
+    const u = (i + 0.5) / 100 - 0.5;
+    for (const hit of [height(foot, (d0 - 0.06) * u), height((w0 - 0.06) * u, 0)]) {
+      if (!hit || hit.kind !== "walk" || Math.abs(hit.y - p.at.y - Number(path.rise)) > 0.013)
+        throw Error("Disconnected native approach: " + JSON.stringify({ hit, u, lod }));
+    }
+  }
+  expect(height(foot, -d0 / 2 - 0.08)).toBeUndefined();
+  const hash = createHash("sha256");
+  let triangles = 0;
+  for (const part of rides) {
+    hash.update(JSON.stringify([part.id, part.yaw, part.at, part.params]));
+    for (const m of part.meshes) {
+      triangles += m.indices.length / 3;
+      hash.update(m.positions).update(m.indices);
+    }
+  }
+  console.log("AMUSEMENT", JSON.stringify({ seed: map.seed, pier, lod, bytes, triangles,
+    cabins: wp.cabins, radius: wp.radius, length: ep.length, lane: ep.lane, walk: [w0,d0], at: w.at }));
+  return { triangles, hash: hash.digest("hex"), radius: wp.radius, cabins: wp.cabins, length: ep.length, sockets };
+}
+
+it("links the garden approach to the native boarding datum and existing streetscape at all LODs", async () => {
+  const cases = [];
+  for (const level of [0,1,2] as const) cases.push((await inspect(world(261,"russia"),false,level)).triangles);
+  expect(cases).toEqual([...cases].sort((x,y) => y-x));
+}, 20000);
+
+it("serves a folded pier queue from the long side of the public way at three real LODs", async () => {
+  for (const level of [0,1,2] as const) await inspect(world(717,"american",{ mirror: true }),true,level);
+}, 20000);
+
+it("preserves explicit pin geometry across regions; seed variation stays structural and repeatable", async () => {
+  const first = await inspect(world(717,"russia",{layout:"pier"}),true,1);
+  expect(await inspect(world(717,"russia",{layout:"pier"}),true,1)).toEqual(first);
+  const other = await inspect(world(154,"russia",{layout:"pier"}),true,1);
+  expect([other.radius,other.length]).not.toEqual([first.radius,first.length]);
+  const plan = { layout: "garden", radius: 17.1, cabins: 15, length: 6.4, mirror: false };
+  // This native broad crown previously crossed the path by 149 mm.
+  const fixed = await inspect(world(73,"american",plan),false,1);
+  for (const lod of [0,2] as const)
+    expect((await inspect(world(73,"american",plan),false,lod)).sockets).toEqual(fixed.sockets);
+  expect([fixed.radius,fixed.cabins,fixed.length]).toEqual([17.1,15,6.4]);
+}, 20000);
+
+it("declines a mismatched platform and an altered cabin intruding into the loading strip", async () => {
+  const resolve = createResolver();
+  const ride = async (classId: string, deck: number) => {
+    const r = await resolve({ id: classId, classId, params: { deck, booth: true }, seed: 221, lod: 1 });
+    if (!r.asset) throw Error(r.issue.message);
+    return r.asset;
+  };
+  const wheel = await resolve({ classId: "observation-wheel", id: "wheel", seed: 76, lod: 1, params: {deck:0.42} });
+  if (!wheel.asset) throw Error(wheel.issue.message);
+  const landing = await ride("ride-entry",0.42);
+  expect(dock(wheel.asset, landing)).toBeDefined();
+  expect(dock(wheel.asset, await ride("ride-entry",0.49))).toBeUndefined();
+  const shifted = wheel.asset.meshes.map((m) => {
+    const positions = m.positions.slice();
+    for (const r of m.surfaces ?? []) if (r.part === "car0.lower")
+      for (let j = r.firstIndex; j < r.firstIndex + r.indexCount; j++)
+        positions[Number(m.indices[j]) * 3 + 2] = 2.6;
+    return { ...m, positions };
+  });
+  expect(dock({ ...wheel.asset, meshes: shifted }, landing)).toBeUndefined();
+});
+
+it("rejects reserved, wet and protected land, conflicting controls and quotas without partial stock", async () => {
+  const good = world(512,"russia");
+  const points = [{ x: 80,z: 20 }, { x: 169,z: 20 }, { x: 169,z: 103 }, { x: 80,z: 103 }];
+  const rejected: VectorMap[] = [
+    { ...world(717,"american"), features: [pin({mirror:true}, -0.24)] },
+    { ...good, context: { era: "medieval" } },
+    { ...good, context: { landUse: "industrial" } },
+    { ...good, features: [pin({ bogus: 123 },0)] },
+    { ...good, features: [pin({ cabins: 28 },0)] },
+    { ...good, features: [{ kind: "area", role: "lake", id: "basin", points }, ...good.features] },
+    { ...good, features: [{ kind: "point", role: "object", id: "prior", at, priority: 1,
+      need: { classId: "fountain" } }, ...good.features] },
+    { ...good, features: [{ kind: "area", role: "district", id: "fair", points,
+      required: [{ classId: "amusement-court", id: "quota" }] }] },
+  ];
+  for (const map of rejected) {
+    const r = await openVectorGeneration(map).page({ page, lod: 2 });
+    expect(r.issues.some((i) => i.source === "fair" && (i.code === "conflict" || i.code === "unsupported"))).toBe(true);
+    expect(r.instances.some((i) => i.source === "fair")).toBe(false);
+  }
+  const control = await openVectorGeneration({ ...good, features: [] }).page({ page, lod: 2 });
+  expect(control.issues).toEqual([]);
+  expect(control.instances.some((i) => i.providerId === "public-space.observation-wheel")).toBe(false);
+}, 20000);
+
+it("keeps each complete dry court on the existing footway and refuses a shifted road through the stairs", async () => {
+  for (const [seed, region, radius, cabins, length, street] of [
+    [261, "russia", 15.8, 14, 6.4, 62.57164],
+    [717, "american", 19.6, 16, 8.4, 51.26524],
+  ] as const) {
+    // Independently surveyed addresses. The point marks the same axis in
+    // both plans but the two street mouths are over 11 metres apart.
+    const drawing = (z: number, renderCourt: boolean): VectorMap => ({
+      version: 1, mode: "exterior", seed, context: {
+        region, era:"modern", density: 0, walkLeftDemand: 1, walkRightDemand: 1,
+      },
+      features: [
+        town,
+        { id: "avenue", kind: "line", role: "road", width: 10, points: [{x:5,z}, {x:123,z}] },
+        ...(renderCourt ? [{ ...pin({ radius, cabins, length, mirror: region === "american" },0),
+          at: { x:64,z:30 } }] : []),
+      ],
+    });
+    const show = async (z: number, include: boolean) =>
+      openVectorGeneration(drawing(z,include)).page({ page, lod: 0 });
+    const [before, after] = [await show(street,false), await show(street,true)];
+    expect(before.issues).toEqual([]);
+    expect(after.issues).toEqual([]);
+    const road = (i: Instance) => i.source === "avenue" && i.classId === "road";
+    const copies = before.instances.filter(road);
+    expect(copies.length).toBeGreaterThan(0);
+    const same = (items: readonly Instance[]) => {
+      const hash = createHash("sha256");
+      for (const item of items) {
+        hash.update(JSON.stringify([item.id,item.at,item.yaw,item.params]));
+        for (const m of item.meshes) hash.update(m.positions).update(m.indices);
+      }
+      return hash.digest("hex");
+    };
+    expect(same(after.instances.filter(road))).toBe(same(copies));
+    const grid = new SurfaceGrid({ min:{x:0,z:0}, max:{x:128,z:128} });
+    for (const part of after.instances) if (road(part) || part.classId === "public-paving")
+      for (const m of part.meshes) Array.from(grid.add(part,m));
+    const pad = after.instances.find((i) => i.source === "fair" && i.classId === "public-paving");
+    if (!pad) throw Error("Missing walk on full street map");
+    // Keep the authored sub-millimetre inputs. Test the measured outside
+    // edge against the ADMITTED road station rather than the raw number.
+    const kerb = Math.round(street * 1000) / 1000 - 5;
+    expect(pad.at.z + Number(pad.params?.depth) / 2).toBeCloseTo(kerb, 7);
+    for (const x of [63,64,65]) {
+      for (const dz of [-0.1,0.1]) expect(grid.sample(x,kerb + dz)?.kind).toBe("walk");
+      expect(grid.sample(x,street)?.kind).toBe("road");
+    }
+    const conflict = await show(44,true);
+    expect(conflict.issues.some((v) => v.source === "fair" && v.code === "conflict")).toBe(true);
+    expect(conflict.instances.some((i) => i.source === "fair")).toBe(false);
+    const mark = {page, lod:0 as const, revision:1, epoch:1};
+    const bytes = packetBytes(readPacket({result:after,stamp:mark,elapsedMs:0},mark));
+    expect(bytes).toBeLessThan(LIMITS.pageBytes);
+    console.log("COURT-ROAD", JSON.stringify({ seed, bytes, roadHash: same(copies),
+      family: after.instances.filter(i => i.source === "fair").map(i => [
+        i.id, i.meshes.reduce((sum,m) => sum + m.indices.length/3,0),
+      ]) }));
+  }
+},20000);

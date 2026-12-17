@@ -1,0 +1,52 @@
+# Authored amusement court
+
+One exterior **object pin**, not a random obligation on every town. The pin marks
+the wheel's ground axis; its yaw turns the complete ensemble. Put the pin
+on dry, graded city or settlement ground, not an unsurveyed hillside. An absent layout
+picks a garden approach in a Russian context and a lateral pier-style walk in an
+American context. Both remain usable in either modern region:
+
+```json
+{ "kind": "point", "id": "city-garden", "role": "object",
+  "at": { "x": 124, "z": 56 },
+  "need": { "classId": "amusement-court", "yaw": 0.37, "params": {
+    "layout": "garden", "radius": 17.1, "cabins": 15, "length": 6.4, "mirror": false
+  } } }
+```
+
+```json
+{ "kind": "point", "id": "esplanade", "role": "object",
+  "at": { "x": 54, "z": 64 },
+  "need": { "classId": "amusement-court", "yaw": -0.24, "params": {
+    "layout": "pier", "mirror": true
+  } } }
+```
+
+Radius, station count and queue length respect the [wheel](../../../public-space/observation-wheel/)
+and [admission](../../../public-space/ride-entry/) control ranges. Mirror
+moves the kiosk and the stair path as one. Omitting dimensions varies geometry
+and approach length with the occurrence seed, not a tint. A city-garden axis
+between trees feeds one lane; a broad transverse frontage feeds a three-run
+queue. Each has independent benches, light fixtures and one public paving
+provider. Set tree sockets from the inward all-LOD branch envelope, keeping
+the trunk at one location even when a closer projection has a smaller crown.
+Only the outside end of the walk rounds to a millimetre like authored streets:
+the stair foot stays at its exact provider port. The entry never substitutes
+for a global street right-of-way.
+
+The site owns a single reserved envelope, including the complete ride and all
+placed children. Native wheel and landing ports, swept rotor and cabin bounds,
+frame separation, kiosk clearance and the bottom tread are checked inside
+that envelope. Missing stock, collision, a restricted district, wet or uneven
+land, invalid controls and area quotas decline rather than scatter props. Only
+the owner emits the set. A neighbouring page consumes the dependency.
+
+These are static exterior placements. The Models controls remain the place
+to rotate the wheel and open the admission gate. No passenger simulation,
+automatic park insertion, water-crossing pier or claim of a navigable
+boarding action. A pier-style arrangement still needs dry land.
+
+Spatial references, not replicas: [Perm's urban park](https://parkperm.ru/about-park/history/)
+and [Pacific Park's operator map](https://pacpark.com/map/). No source imagery
+is embedded. See `tests/integration/vector/amusement-court.test.ts` for
+the native two-locale coverage, collision controls and public-walk sampling.

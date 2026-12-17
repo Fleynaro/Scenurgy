@@ -1,3 +1,4 @@
+import { amusementCourt, placeCourt, resolveSite } from "../urban/amusement/court";
 import { corners as streetCorners } from "../urban/metric";
 import { industrialObligations } from "../urban/industry-siting";
 import { stadiumObligations } from "../urban/venue-siting";
@@ -228,6 +229,10 @@ export async function placeRequired(
       continue;
     }
     const nativeApproach = !!(o.approach?.precinct || o.approach?.sports);
+    if (o.need.classId === amusementCourt && (o.area || compiled.map.mode !== "exterior")) {
+      failures.push(failure(o, "unsupported", "An amusement court requires an explicit exterior point."));
+      continue;
+    }
     const params = exactParameters(compiled, o);
     if (params.issue) {
       failures.push({ obligation: o, issue: params.issue });
@@ -278,16 +283,16 @@ export async function placeRequired(
       const key = JSON.stringify(Object.entries(context).sort());
       let result = perAsset.get(key);
       if (!result) {
-        const geometry = await resolve({
+        const geometry = await resolveSite({
           ...request,
           reserveLods: true,
           ...(signal ? { signal } : {}),
-        });
+        }, resolve);
         if (geometry.asset) {
           const { classId, providerId, params, min, max, frontYaw, anchor, bearingRadius } =
             geometry.asset;
           result = {
-            ...(nativeApproach && { venueMeshes: geometry.asset.meshes }),
+            ...(nativeApproach && !("children" in geometry) && { venueMeshes: geometry.asset.meshes }),
             asset: {
               classId,
               providerId,
@@ -350,6 +355,11 @@ export async function placeRequired(
         continue;
       }
       if (profile.min < -1e-6 || profile.max - profile.min > 0.75) continue;
+      // A single ticket landing is not a foundation leveller. Refuse the
+      // entire compound on slopes or across a service/industry boundary.
+      if (request.classId === amusementCourt &&
+          (profile.max - profile.min > 0.01 || compiled.landUseOverlap?.(corners, ["service", "industrial"])))
+        continue;
       const ground = asset.bearingRadius === undefined ? profile.max : surface.groundAt(point);
       const at = { ...where, y: ground - pivot.y };
       let service: RequiredPlacement["service"];
@@ -436,21 +446,20 @@ export async function projectRequired(
         dependencies.set(JSON.stringify(address), address);
       continue;
     }
-    const geometry = await resolve({
+    const geometry = await resolveSite({
       ...p.request,
       providerId: p.asset.providerId,
       lod,
       ...(signal ? { signal } : {}),
-    });
+    }, resolve);
     if (!geometry.asset) {
       issues.push({ ...geometry.issue, source: p.obligation.source });
       continue;
     }
-    const asset = geometry.asset;
     // Stable footprint and pivot remain tied to the canonical recipe.
     // Verify alternate LOD footprints against the admission reservation
     // before publishing rather than introducing silent overlaps.
-    const visible = measure(asset, p.at, p.yaw);
+    const visible = measure(geometry.asset, p.at, p.yaw);
     const dx = Math.max(
       p.reservation.bounds.min.x - visible.bounds.min.x,
       visible.bounds.max.x - p.reservation.bounds.max.x,
@@ -468,6 +477,11 @@ export async function projectRequired(
       });
       continue;
     }
+    if ("children" in geometry) {
+      instances.push(...placeCourt(geometry.children, p.request, p.at, p.yaw, p.obligation.source));
+      continue;
+    }
+    const asset = geometry.asset;
     if (p.service && p.obligation.approach) {
       const { reserve, ground } = p.service;
       const approach = p.obligation.approach;
