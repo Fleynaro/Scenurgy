@@ -1,4 +1,4 @@
-import { ContextConflict, historicalLand, landUseSurvey, corridorIssues, type HistoricLand } from "./era";
+import { ContextConflict, historicalLand, landUseSurvey, quietDensitySurvey, corridorIssues, type HistoricLand } from "./era";
 import type {
   Area,
   Bounds,
@@ -367,6 +367,7 @@ export type Prepared = Readonly<{
   protectedLand?: HistoricLand;
   landUseOverlap?: LandUseQuery;
   landUseCovers?: LandUseQuery;
+  quietDensityCovers?: (ring: readonly XZ[], density: number) => boolean;
   nonHistoricLand?: HistoricLand;
   obligations: readonly Obligation[];
   /** Original normalized lines, before any city or macro endpoint growth. */
@@ -453,7 +454,7 @@ export function prepareMap(input: unknown): {
     return first;
   }
   /** Match the single-axis rules of contextAt on eligible ground areas only. */
-  const areaWinner = (axis: "era" | "landUse") => (areas: readonly Area[], p: XZ) => {
+  const areaWinner = (axis: "era" | "landUse" | "density" | "region") => (areas: readonly Area[], p: XZ) => {
     if (areas.length < 2) return areas[0];
     const rank = Math.max(...areas.map(layer));
     const local = areas.filter((a) => layer(a) === rank);
@@ -466,6 +467,7 @@ export function prepareMap(input: unknown): {
   };
   const eraAt = areaWinner("era");
   const landUses = landUseSurvey(canonical, areaWinner("landUse"));
+  const quietDensityCovers = quietDensitySurvey(canonical, areaWinner("density"), areaWinner("region"));
   const protectedLand = historicalLand(canonical, eraAt);
   const nonHistoricLand = fixed.size ? historicalLand(canonical, eraAt, true) : undefined;
   // A hard transit demand is one source, including the parts on distant
@@ -568,6 +570,7 @@ export function prepareMap(input: unknown): {
       map: completed,
       contextAt,
       ...landUses,
+      ...(quietDensityCovers && { quietDensityCovers }),
       featuresFor,
       forPage: (page) => featuresFor(pageBounds(page)),
       ...(protectedLand && { protectedLand }),

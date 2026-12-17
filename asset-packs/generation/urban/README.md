@@ -1511,3 +1511,23 @@ same map without the optional feature. The signed service-court
 replay at 8,594,960 transport bytes is identical either way, separately
 from the live 16 MiB page bound. QA can compare a known baseline with
 `openVectorGeneration(map, { groveDestinations: false })`.
+
+### A quiet residential pocket drawn inside a larger city
+
+A local density of 0.32–0.53 can request a row of ordinary small plots without
+changing the parent city's measured block spacing. An existing quiet local
+street still owns its native cross-section. An explicitly quieter Russian
+frontage can make the previously lost residential allowance without another
+row, any wider lot, or a street grid redraw. The same seeded vacancy lottery
+retains open gaps and the usual occasional one-storey corner service.
+Unspecified density, absolute zero, industrial and service land, foreign or
+historical compounds and the outer countryside keep their existing rules.
+
+A new offer must fit throughout its complete lease and any street lip.
+The same exact area survey as the other signed planning controls catches
+a narrow or fully enclosed different-density or regional override that
+four corner samples would miss. The existing wet, road clearance and
+reserved-site checks still apply. No new garage, parking or Builder option is
+specified here. [Native tests](../../../tests/integration/vector/russian-authored-private-density.test.ts)
+cover two existing signed Russian worlds, two LODs, real road sidedness
+and nested opt-outs.

@@ -1,4 +1,4 @@
-import type { Area, Bounds, Feature, Issue, LandUseQuery, VectorMap, XZ } from "../contracts";
+import type { Area, Bounds, Context, Feature, Issue, LandUseQuery, VectorMap, XZ } from "../contracts";
 import { boundsOf, pointInPolygon } from "./geometry";
 import { compareId, featureBounds, featureWidth, spatialIndex, touches } from "./spatial";
 
@@ -30,7 +30,7 @@ function cuts(loop: readonly XZ[], box: Bounds) {
   return edges;
 }
 
-type GroundAxis = "era" | "landUse";
+type GroundAxis = "era" | "landUse" | "density" | "region";
 type Winner = (areas: readonly Area[], at: XZ) => Area | undefined;
 
 /** @param map - Canonical source contours, never a streamed window.
@@ -44,10 +44,10 @@ type Winner = (areas: readonly Area[], at: XZ) => Area | undefined;
  * even a thin or fully enclosed strip that all four footprint corners miss.
  * Edge-only contact does not consume a neighbour's land. Bound arrangement
  * work, and report excessive input rather than approving an untested site. */
-function groundSurvey(map: VectorMap, axis: GroundAxis, winner: Winner) {
+function groundSurvey<A extends GroundAxis>(map: VectorMap, axis: A, winner: Winner) {
   const regions = map.features.filter((a): a is Area => a.kind === "area" && a.context?.[axis] !== undefined);
   const nearby = spatialIndex(regions.map((value) => ({ value, bounds: featureBounds(value) })));
-  return (loop: readonly XZ[], matches: (value: string | undefined) => boolean) => {
+  return (loop: readonly XZ[], matches: (value: Context[A] | undefined) => boolean) => {
     const base = matches(map.context?.[axis]) ? "world" : undefined;
     const box = boundsOf(loop);
     const regions = nearby(box).sort(compareId);
@@ -180,6 +180,23 @@ export function landUseSurvey(map: VectorMap, winner: Winner): {
         !survey(polygon, (value) => uses.every((use) => value !== use));
     },
   };
+}
+
+/** @param map - Admitted exterior source, not a transient page crop.
+ * @param densityOwner - Effective area that owns the Director's density.
+ * @param regionOwner - Effective area that owns the building tradition.
+ * @returns Exact whole-footprint approval, only where the designer has
+ * written a local low-rise context. An internal island or hairline strip
+ * of another authority cannot slip past a four-corner check. */
+export function quietDensitySurvey(map: VectorMap, densityOwner: Winner, regionOwner: Winner) {
+  if (map.mode !== "exterior" || !map.features.some(f =>
+    f.kind === "area" && (f.role === "context" || f.role === "district") &&
+    typeof f.context?.density === "number" && f.context.density >= 0.32 && f.context.density <= 0.53)) return;
+  const density = groundSurvey(map, "density", densityOwner);
+  const region = groundSurvey(map, "region", regionOwner);
+  return (ring: readonly XZ[], value: number) =>
+    hasArea(ring) && !density(ring, (d) => d !== value) &&
+    !region(ring, (r) => r !== "russia");
 }
 
 /** @param a - First world station. @param b - Last station.

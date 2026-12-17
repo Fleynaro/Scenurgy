@@ -478,7 +478,21 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
               (0.37 + core * 0.46 + (roadWidth >= collectorWidth ? 0.13 : 0))
             : 0;
           const reclaimed = occupation > base * occupied && recovery > 0;
-          const green = occupation > (base + (1 - base) * recovery) * occupied;
+          const legacyGreen = occupation > (base + (1 - base) * recovery) * occupied;
+          // A drawn private pocket in a large city still uses the same
+          // physically surveyed bank. Restore only the missed residential
+          // allowance; never re-cut the bank, add pitches or borrow the road.
+          const localHome = legacyGreen && !!input.quietDensityCovers && !village && !court &&
+            !residential && !axial && outside === 0 && urbanity >= 0.85 && roadWidth <= collectorWidth &&
+            context.density === density && density >= 0.32 && density <= 0.53 &&
+            context.region === "russia" && (context.era === undefined || context.era === "modern") &&
+            (context.industry ?? 0) < 0.45 && context.urbanDetail !== 0 &&
+            context.landUse !== "industrial" && context.landUse !== "service" &&
+            occupation <= Math.min(0.94, density * 1.84) * occupied;
+          const green = legacyGreen && !localHome;
+          const localPlot = localHome && ((ring: readonly XZ[]) =>
+            input.quietDensityCovers?.(ring, density) === true && !input.protectedLand?.(ring) &&
+              !input.landUseOverlap?.(ring, ["industrial", "service"]));
           // An empty address INSIDE a residential row is not wilderness.
           // Still submit it to the complete clearance, veto and grade tests.
           // In the sparse fringe preserve the natural vegetation instead.
@@ -520,7 +534,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
               surface.seaDistance(center) < Math.hypot(width, depth + verge) * 0.5 + 32
             )
               continue;
-            if (!clear(d, q, loop, bounds)) continue;
+            if (!clear(d, q, loop, bounds) || (localPlot && !localPlot(loop))) continue;
             if (wider || reclaimed) {
               // Verify the WHOLE new lease inside the modern district. A
               // high-density frontage cannot pull the last garden across a
@@ -574,7 +588,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
                   verge + depth + reach,
                 );
                 const edgeBounds = boundsOf(edgeLoop);
-                if (!clear(d, q, edgeLoop, edgeBounds, roadWidth)) continue;
+                if (!clear(d, q, edgeLoop, edgeBounds, roadWidth) || (localPlot && !localPlot(edgeLoop))) continue;
                 pavingWidth = size;
                 kerbReach = reach;
                 retained = edgeBounds;

@@ -322,6 +322,9 @@ export type PageInput = Readonly<{
   landUseOverlap?: LandUseQuery;
   /** True only when the entire footprint has one of the effective requested uses. */
   landUseCovers?: LandUseQuery;
+  /** A whole lease fits one deliberately quieter residential density, with
+   * no thin foreign or higher-density island. No new world/asset control. */
+  quietDensityCovers?: (ring: readonly XZ[], density: number) => boolean;
   /** Only supplied on drawings where a street must keep the same socket
    * layout across different historical and contemporary surface finishes. */
   streetContextAt?: ContextAt;
