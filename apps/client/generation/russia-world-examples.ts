@@ -337,6 +337,26 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
       name: "Russian city · Seeded long avenue",
       map: plan(138, { cost: 0.42, density: 0.71, warmth: 0.46 }, []),
     },
+
+      {
+        name: "Russian city · District sports yard",
+        map: plan(3196, { cost: 0.48, density: 0.68, warmth: 0.5 }, [
+          area("Training-neighbourhood", "city", [
+            [-210,-142], [204,-155], [246,82], [156,212], [-198,188], [-237,64],
+          ]),
+          // One deliberate collector leaves the nearby generated junctions
+          // room to terminate. The positive area is not an excuse to hide an
+          // unsupported owner on the opposite side of the authored district.
+          road("District-collector", 13, [[-185,24],[180,24]]),
+          {
+            ...area("Public-sports-reserve", "context", [
+              [-39.5,-13], [-5.5,-13], [-5.5,19], [-39.5,19],
+            ], { landUse: "mixed" }),
+            required: [{ id: "Half-court", classId: "sports-court",
+              params: { shade: true, rackCount: 3, finish: "rust" } }],
+          },
+        ]),
+      },
     {
       name: "Russian city · District sports square",
       map: plan(151, { cost: 0.41, density: 0.72, warmth: 0.48 }, [

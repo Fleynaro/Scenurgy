@@ -40,7 +40,9 @@ export type Obligation = Readonly<{
     at: XZ; width: number; depth: number; yaw: number;
     /** Wider street-side opening, metres; `width` stays the native gate width. */
     precinct?: Readonly<{ mouth: number }>;
-    /** Original authored corridor for a fitted automatic venue only. */
+    /** A separately drawn public sports site requires native pedestrian fitting. */
+    sports?: true;
+    /** Original authored corridor for native venue fitting. */
     stadiumStreet?: Readonly<{ id: string; width: number }>;
   }>;
 }>;

@@ -340,6 +340,9 @@ the opposite side of the road does not qualify as a connection.
 
 ### Sports precincts
 
+A separately [authored public court](sports/README.md) is a compact neighbourhood use,
+not a stadium fallback or an automatic conversion of a playground.
+
 [Venue siting](venue-siting.ts) can offer one regional sports square beside an
 existing authored surface collector in a suitable modern Russian city. The
 editable **District sports square** and **Metropolitan sports esplanade**

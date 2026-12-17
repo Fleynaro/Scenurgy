@@ -38,6 +38,7 @@ function layer(item: Instance, mesh: ProjectedMesh): Kind | undefined {
   if (item.classId === "public-paving" &&
     (mesh.material === "service-lane" || mesh.material === "service-bay")) return "road";
   if (item.classId === "public-paving" || item.classId === "entry-apron") return "walk";
+  if (item.classId === "sports-court" && mesh.material === "sports-floor") return "walk";
   if (mesh.material === "routes:road" || mesh.material === "routes:verge") return "road";
   if (mesh.material === "routes:walk") return "walk";
   // An inlaid top has three adjacent strips; the two stone rims are

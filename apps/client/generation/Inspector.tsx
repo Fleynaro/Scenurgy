@@ -391,7 +391,7 @@ function Demand<T extends Need>({
       <label>
         Object class
         <input
-          list="eligible-classes"
+          list={!pin && mode === "exterior" ? "eligible-area-classes" : "eligible-classes"}
           type="text"
           value={need.classId}
           onChange={(e) => {
@@ -543,6 +543,9 @@ export function Inspector({
       <h2>
         {label(feature.role)} · {feature.id}
       </h2>
+      {mode === "exterior" && <datalist id="eligible-area-classes">
+        {[...classes.exterior, "sports-court"].map(key => <option key={key} value={key} />)}
+      </datalist>}
       <datalist id="eligible-classes">
         {classes[mode].map((key) => (
           <option key={key} value={key} />

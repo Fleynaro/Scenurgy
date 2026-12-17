@@ -106,7 +106,7 @@ function section(face:Face,x:number) {
   return a&&b&&b.z-a.z>EPS?[a,b] as const:undefined;
 }
 
-function edge(faces:readonly Face[],x:number,nominal:number,street:boolean) {
+function edge(faces:readonly Face[],x:number,nominal:number,street:boolean,publicCourt=false) {
   const sections=faces.flatMap(face=>{const line=section(face,x);return line?[line]:[];});
   const available=sections.map(([a,b])=>street?a:b)
     .filter(p=>Math.abs(p.z-nominal)<0.28)
@@ -116,7 +116,8 @@ function edge(faces:readonly Face[],x:number,nominal:number,street:boolean) {
   // Require usable existing pavement INSIDE either lip, not a tiny optic
   // or the cut-off tip of a tessellated polygon. Solve heights using the
   // same section, admitting a mild native slope but no separate wall top.
-  for(const offset of [0.02,0.13,0.27]){
+  const depth=publicCourt ? [0.02,0.13,0.27,0.6,0.97,1.39] : [0.02,0.13,0.27];
+  for(const offset of depth){
     const z=hit.z+offset*(street?1:-1);
     if(!sections.some(([a,b])=>z>=a.z-EPS&&z<=b.z+EPS&&
       Math.abs(a.y+(b.y-a.y)*(z-a.z)/(b.z-a.z)-hit.y)<=0.025))return;
@@ -215,7 +216,7 @@ export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Sur
   if(stations.length>(apron.precinct?32:18))return;
   const sample=(x:number)=>{
     const streetX=x*flare;
-    const venue=edge(v,x,-end,false),street=edge(w,streetX,end,true);
+    const venue=edge(v,x,-end,false),street=edge(w,streetX,end,true,apron.sports);
     if(!venue||!street||Math.abs(venue.z+end)>0.17||Math.abs(street.z-end)>0.17||
       Math.max(venue.y,street.y)-Math.min(venue.y,street.y)>0.08||
       Math.min(venue.y,street.y)<datum+0.075||Math.max(venue.y,street.y)>datum+0.38)return;

@@ -5,6 +5,7 @@ import { projectTram } from "./transit-stock";
 import { fitCurbStops } from "./tram-stop-access";
 import { croftProvider } from "./croft";
 import { pavingProvider } from "./forecourt";
+import { sportsCourtProvider } from "./sports/stock";
 
 /** The Director cannot supply an opaque graph via arbitrary parameters.
  * Only the local route planner asks this provider for typed street output.
@@ -12,6 +13,7 @@ import { pavingProvider } from "./forecourt";
 export const routeProviders: readonly Provider[] = [
   pavingProvider,
   croftProvider,
+  sportsCourtProvider,
   {
     id: "routes:network",
     eras: ["medieval"],

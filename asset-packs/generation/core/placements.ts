@@ -1,6 +1,8 @@
 import { corners as streetCorners } from "../urban/metric";
 import { industrialObligations } from "../urban/industry-siting";
 import { stadiumObligations } from "../urban/venue-siting";
+import { surveyCourtRoad } from "../urban/sports/siting";
+import { courtProviderId } from "../urban/sports/stock";
 import { precinctBoundary, russianVenue, stadiumEntry, type VenueStreet } from "../urban/venue-access";
 import type {
   Asset,
@@ -195,9 +197,16 @@ export async function placeRequired(
   if (!compiled.obligations.length && !inferred.length) return emptyPlan;
   const placements: RequiredPlacement[] = [];
   const failures: Failed[] = [];
+  const authored = compiled.obligations.flatMap(o => {
+    if (o.need.classId !== "sports-court") return [o];
+    const site = inferIndustry && surveyCourtRoad(compiled, o);
+    if (site) return [site];
+    failures.push(failure(o, "conflict", "A public sports court needs a compatible drawn district/context and a separate surveyed street entrance."));
+    return [];
+  });
   // Exact source pins have precedence over flexible quotas. The two groups
   // retain deterministic author identity ordering, never completion order.
-  const obligations = [...compiled.obligations, ...inferred].sort(
+  const obligations = [...authored, ...inferred].sort(
     (a, b) => Number(!!a.optional) - Number(!!b.optional) || Number(!!a.area) - Number(!!b.area) || b.priority - a.priority || compareId(a, b),
   );
   for (const o of obligations) {
@@ -218,6 +227,7 @@ export async function placeRequired(
       );
       continue;
     }
+    const nativeApproach = !!(o.approach?.precinct || o.approach?.sports);
     const params = exactParameters(compiled, o);
     if (params.issue) {
       failures.push({ obligation: o, issue: params.issue });
@@ -277,7 +287,7 @@ export async function placeRequired(
           const { classId, providerId, params, min, max, frontYaw, anchor, bearingRadius } =
             geometry.asset;
           result = {
-            ...(o.approach?.precinct && { venueMeshes: geometry.asset.meshes }),
+            ...(nativeApproach && { venueMeshes: geometry.asset.meshes }),
             asset: {
               classId,
               providerId,
@@ -326,7 +336,7 @@ export async function placeRequired(
       if (
         blocked.some((r) => overlaps(r.bounds, bounds)) ||
         placements.some((p) => overlaps(p.reservation.bounds, bounds) ||
-          (p.obligation.approach?.precinct && p.service && overlaps(p.service.reserve.bounds, bounds)))
+          ((p.obligation.approach?.precinct || p.obligation.approach?.sports) && p.service && overlaps(p.service.reserve.bounds, bounds)))
       )
         continue;
       const profile = surface.bearing?.(
@@ -354,8 +364,8 @@ export async function placeRequired(
         // without telling the street planner to remove the road itself.
         const reserve = { id: o.id + ":service", bounds: boundsOf(loop) };
         if (placements.some(p=>overlaps(p.reservation.bounds,reserve.bounds) ||
-          (stub.precinct && p.service && overlaps(p.service.reserve.bounds,reserve.bounds)))) continue;
-        if (stub.precinct) {
+          (nativeApproach && p.service && overlaps(p.service.reserve.bounds,reserve.bounds)))) continue;
+        if (nativeApproach) {
           const meshes = result.venueMeshes;
           if (!meshes || !qualifyPrecinct || !await qualifyPrecinct({
             approach: stub, surface, bounds: reserve.bounds, ground: y.max,
@@ -388,7 +398,7 @@ export async function placeRequired(
           signal?.aborted
             ? "Placement was cancelled."
             : (declined?.message ??
-                (o.area
+                (o.approach?.sports ? "No independent dry pedestrian entry to the public sports court." : o.area
                   ? "No valid placement within the bounded candidate set."
                   : "Pinned footprint conflicts with the terrain, water or another reservation.")),
         ),
@@ -462,9 +472,11 @@ export async function projectRequired(
       const { reserve, ground } = p.service;
       const approach = p.obligation.approach;
       const { at, yaw, width, depth } = approach;
-      const venue = entrance && approach.stadiumStreet && p.obligation.optional &&
-        p.obligation.streetPriority === "before-local-layout" && asset.providerId === "buildings.stadium" &&
-        russianVenue(p.request.context) ? await entrance.road(approach, lod) : undefined;
+      const connectedStock = approach.sports ? asset.providerId === courtProviderId :
+        p.obligation.optional && asset.providerId === "buildings.stadium";
+      const venue = entrance && approach.stadiumStreet && connectedStock &&
+        p.obligation.streetPriority === "before-local-layout" && russianVenue(p.request.context)
+        ? await entrance.road(approach, lod) : undefined;
       const fitted = venue && entrance && stadiumEntry(
         approach, { at: p.at, yaw: p.yaw, meshes: asset.meshes }, venue,
         entrance.ground, reserve.bounds, ground, entrance.admit,
@@ -474,13 +486,18 @@ export async function projectRequired(
         classId: "public-paving", providerId: "base.public-paving",
         at: { ...at, y: ground }, yaw, meshes: fitted.meshes,
         params: { width, depth, rise: fitted.rise, fittedVenue: true,
-          ...(approach.precinct && { publicMouth: approach.precinct.mouth }) },
+          ...(approach.precinct && { publicMouth: approach.precinct.mouth }),
+          ...(approach.sports && { sportsApproach: true }) },
       });
       else {
         // A broad civic site has no detached or optimistic mesh fallback.
         // If a later saved projection cannot certify the same two lips, do
         // not present an isolated arena as an accessible civic precinct.
-        if (approach.precinct) continue;
+        if (approach.precinct || approach.sports) {
+          if (approach.sports) issues.push({ code: "conflict", source: p.obligation.source,
+            message: "The native sports-court walkway is no longer supported at this detail." });
+          continue;
+        }
         const stub = await resolve({
           id: reserve.id, classId: "public-paving", providerId: "base.public-paving",
           seed: p.request.seed, lod, params: { width, depth, rise: 0.12 },
