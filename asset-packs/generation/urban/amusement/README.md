@@ -75,6 +75,18 @@ representations. There is no café vendor, ride interaction, or service road.
 The default has no picnic stock; if the full paved approach and terrace do
 not fit, an explicit request declines rather than quietly dropping a table.
 
+Set `"gardenLoop": true` together with `"carousel": true` in a Garden.
+The optional secondary path branches from the existing carousel approach,
+runs outside the measured garden furniture and returns to the main axial
+walk. Prefer the larger loop around mature trees; on a tighter site a
+shorter route goes around the waiting bench, still returning independently
+to the main walk. The pavement varies its turn and width from the actual
+clearance (1.60 to 2.05 m); it does not shift seats, trees, the carousel
+entrance or any previous terrace. A loop is not a new street connection
+and cannot cross the ticket queue. The Boardwalk already has a continuous
+lateral approach and does not receive a Garden loop. A constrained Garden
+that cannot fit either route declines an explicit loop request as a whole.
+
 The site owns a single reserved envelope, including the complete ride and all
 placed children. Native wheel and landing ports, swept rotor and cabin bounds,
 frame separation, kiosk clearance and the bottom tread are checked inside

@@ -623,3 +623,112 @@ it("keeps mirrors usable with a surveyed opposite verge and unshaded winter stoc
   }
   expect(size[0]).not.toEqual(size[1]);
 },18000);
+
+it("closes distinct garden loops through the carousel and main routes without moving their stock", async () => {
+  const template = amusementCourtExamples.find(e=>e.map.context?.region==="russia")?.map;
+  if (!template) throw Error("Missing signed Garden control");
+  const prefix = "court:loop-";
+  const digest = (items: readonly Instance[]) => {
+    const d = createHash("sha256");
+    for (const i of items) {
+      d.update(JSON.stringify([i.id,i.at,i.yaw,i.params]));
+      for (const b of i.meshes) d.update(b.positions).update(b.indices);
+    }
+    return d.digest("hex");
+  };
+  const page = { x: 0, z: 0 };
+  const get = (instances: readonly Instance[], key: string) => {
+    const i = instances.find(p=>p.id === "court:" + key + ":pin:fair");
+    if (!i) throw Error("Missing loop surface: " + key);
+    return i;
+  };
+  const lengths:number[]=[];
+  for (const [seed, programme] of [
+    [261,{ carousel:true, landscape:true, picnic:true }],
+    [280,{ carousel:true }],
+  ] as const) {
+    // Keep the original Garden map for its native road; on the second
+    // seed independently survey where its changed main walk meets a street.
+    let map = {...template,seed};
+    if (seed !== template.seed) {
+      const survey = await openVectorGeneration(withPicnic({
+        ...map,features:map.features.filter(f=>f.id!=="avenue"),
+      },programme)).page({page,lod:2});
+      expect(survey.issues).toEqual([]);
+      const z = Math.round(pavingExtents(get(survey.instances,"walk")).hiZ*1000)/1000 + 5;
+      map = { ...map,features:map.features.map(f=>f.id==="avenue" && f.kind==="line"
+        ? { ...f,points:f.points.map(v=>({...v,z})) } : f) };
+    }
+    const before = openVectorGeneration(withPicnic(map,programme));
+    const after = openVectorGeneration(withPicnic(map,{...programme,gardenLoop:true}));
+    let canonical: readonly Instance["at"][] | undefined;
+    for (const lod of [2,1,0] as const) {
+      const original=await before.page({page,lod}), candidate=await after.page({page,lod});
+      expect(original.issues).toEqual([]);
+      expect(candidate.issues).toEqual([]);
+      expect(digest(candidate.instances.filter(i=>!i.id.startsWith(prefix))))
+        .toBe(digest(original.instances));
+      const newParts = candidate.instances.filter(i=>i.id.startsWith(prefix));
+      expect(newParts).toHaveLength(2);
+      const points=newParts.map(i=>i.at);
+      if (canonical) expect(points).toEqual(canonical);
+      else canonical=points;
+      const outside=get(candidate.instances,"loop-outside"), back=get(candidate.instances,"loop-return");
+      const walk=get(candidate.instances,"walk"), branch=get(candidate.instances,"branch");
+      const a=pavingExtents(outside), b=pavingExtents(back), first=pavingExtents(branch), last=pavingExtents(walk);
+      expect(a.loZ).toBeCloseTo(first.hiZ,5);
+      expect(a.hiZ).toBeCloseTo(b.loZ,5);
+      expect(b.hiX).toBeCloseTo(last.loX,5);
+      const width = a.hiX-a.loX;
+      expect(width).toBeGreaterThanOrEqual(1.6-1e-5);
+      const grid=new SurfaceGrid({min:{x:0,z:0},max:{x:128,z:128}});
+      for(const i of candidate.instances)
+        if(i.classId==="public-paving" || (i.source==="avenue"&&i.classId==="road"))
+          for(const m of i.meshes) Array.from(grid.add(i,m));
+      const height=outside.at.y+Number(outside.params?.rise);
+      const route = [
+        [walk.at.x,last.hiZ-0.8], [walk.at.x,branch.at.z], [outside.at.x,branch.at.z],
+        [outside.at.x,back.at.z], [walk.at.x,back.at.z], [walk.at.x,last.hiZ-0.8],
+      ] as const;
+      let sampled=0;
+      for(let j=1;j<route.length;++j){
+        const [x,z]=route[j-1]!,[xx,zz]=route[j]!, length=Math.hypot(xx-x,zz-z);
+        const steps=Math.ceil(length / 0.13);
+        for(let i=0;i<=steps;i++)for(const r of [-0.69,0,0.69]){
+          const u=i/steps,qx=x+u*(xx-x)+(Math.abs(zz-z)>1e-5?r:0),
+            qz=z+u*(zz-z)+(Math.abs(xx-x)>1e-5?r:0);
+          const hit=grid.sample(qx,qz);
+          if(hit?.kind!=="walk" || Math.abs(hit.y-height)>0.0105)
+            throw Error("Garden loop has no continuous bearing at "+JSON.stringify({seed,lod,j,qx,qz,hit}));
+          ++sampled;
+        }
+      }
+      // A loop makes a clear central planting island, not another plain
+      // rectangle laid over the entire garden.
+      expect(grid.sample((a.hiX+last.loX)/2,(a.loZ+a.hiZ)/2)).toBeUndefined();
+      if(lod===2) lengths.push(a.hiZ-a.loZ);
+      console.log("GARDEN-LOOP",JSON.stringify({ seed,lod,width,length:a.hiZ-a.loZ,sampled,
+        outside:outside.at,back:back.at }));
+    }
+  }
+  expect(lengths).toHaveLength(2);
+  expect(lengths[0]! - lengths[1]!).toBeGreaterThan(5);
+},30000);
+
+it("does not partially soften a constrained Garden loop or add it to the Boardwalk", async () => {
+  const garden=amusementCourtExamples.find(e=>e.map.context?.region==="russia")?.map;
+  const pier=amusementCourtExamples.find(e=>e.map.context?.region==="american")?.map;
+  if(!garden||!pier) throw Error("Missing signed park controls");
+  const old=await openVectorGeneration(withPicnic(garden,{carousel:true,mirror:true})).page({page,lod:2});
+  expect(old.issues).toEqual([]);
+  expect(old.instances.some(i=>i.source==="fair")).toBe(true);
+  for (const [base, options, code] of [
+    [garden,{carousel:true,mirror:true,gardenLoop:true},"conflict"],
+    [garden,{gardenLoop:true},"unsupported"],
+    [pier,{carousel:true,gardenLoop:true},"unsupported"],
+  ] as const) {
+    const r=await openVectorGeneration(withPicnic(base,options)).page({page,lod:2});
+    expect(r.issues.some(i=>i.source==="fair"&&i.code===code)).toBe(true);
+    expect(r.instances.some(i=>i.source==="fair")).toBe(false);
+  }
+},16000);

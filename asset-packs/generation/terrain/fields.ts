@@ -1,6 +1,6 @@
 import { Littoral, type Bank } from "./littoral";
 import { riverfrontFor, terraceHeight } from "./riverfront";
-import { reliefBorder, reliefPatches } from "./relief-context";
+import { reliefBorder, reliefPatches, shoulderVetoes } from "./relief-context";
 import { featureWidth } from "../core/spatial";
 import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
@@ -135,6 +135,7 @@ export class Landscape {
   readonly seed: number;
   private readonly relief: number;
   private readonly localRelief: ReturnType<typeof reliefPatches>;
+  private readonly fillVeto: ReturnType<typeof shoulderVetoes>;
   private readonly density: number;
   /** Reject unrequested regional finishes before any per-station context lookup. */
   private readonly canHaveRussianBank: boolean;
@@ -143,6 +144,8 @@ export class Landscape {
     this.seed = map.seed;
     this.relief = map.context?.urbanRelief ?? 0;
     this.localRelief = reliefPatches(map, urbanDensity);
+    this.fillVeto = map.features.some((f) => f.role === "mountain")
+      ? shoulderVetoes(map, this.localRelief) : [];
     this.density = map.context?.density ?? 0.5;
     this.embankment = riverfrontFor(map);
     this.canHaveRussianBank = map.mode === "exterior" && (
@@ -374,12 +377,34 @@ export class Landscape {
     return massif;
   }
 
+  /** @param p - Absolute integer-lattice terrain station.
+   * @returns True if an adjacent native triangle could enter a literal
+   * zero-relief consent mask. The underlying 88 m base-grade transition
+   * remains unchanged; this veto is only for the optional restored fill.
+   * An authorized positive patch must contain the complete triangle support
+   * to reopen the station. */
+  private declinesInlandFill(p: XZ): boolean {
+    // The farthest point of a triangle incident to this 4 m terrain knot
+    // is its opposite diagonal corner. Masking only inside knots leaves
+    // interpolation from a nearby lifted corner inside the protected area.
+    const support = Math.SQRT2 * PITCH;
+    for (const zero of this.fillVeto) {
+      if (outside(p, zero.bounds) > support || distance(p, zero.area) > support) continue;
+      const reopened = zero.reopening.some((grant) =>
+        outside(p, grant.bounds) === 0 && distance(p, grant.area) < -support,
+      );
+      if (!reopened) return true;
+    }
+    return false;
+  }
+
   /** Recover only the part of a genuine massif which broad urban
    * flattening suppressed. This is a positive hint, not a planning datum;
    * the signed occupancy filter later chooses eligible open soil. */
   inlandHint(p:XZ):number {
     const s=this.survey(p);
     if(this.marine || s.mountain>=-12 || s.road<=35 || s.wet<48 || this.urbanRelief(s)<=0)return 0;
+    if(this.declinesInlandFill(p))return 0;
     const fraction=Math.max(0,fade(s.city-6,48)-fade(s.road-8,26));
     if(!fraction)return 0;
     return .16*fraction*this.massif(p.x,p.z,s,noise(this.seed^47,p.x,p.z,18));

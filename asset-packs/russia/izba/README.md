@@ -32,7 +32,13 @@
 
 ## Evidence and limits
 
-[Integration tests](../../../tests/integration/assets/russia-izba.test.ts) exercise discovery, stable surface picks, dimensions, seeds, cancellation, working controls, optical panes, budget reduction, SDK seals and optional local destruction. Fixed grade supports stay put; unmodelled storeys are independently closed timber or masonry stock, not a hollow tube. The glazing is brittle. These are exterior Models builds, not a world-generation placement rule, saved gameplay interior or a whole-building collapse certification.
+[Attic apertures](gable-openings.ts) sit behind actual cut planks. The
+window schedule shortens or removes lights if a requested row does not fit
+below the gable rake. A service-room classification describes the optical
+projection, not a walkable attic. The front and rear openings retain their
+faces at Far without detailed reveal or flashing stock.
+
+[Integration tests](../../../tests/integration/assets/russia-izba.test.ts) and [gable mesh and generated-town checks](../../../tests/integration/vector/russian-izba-attic-stock.test.ts) exercise discovery, stable surface picks, dimensions, seeds, cancellation, working controls, optical panes, budget reduction, SDK seals and optional local destruction. Fixed grade supports stay put; unmodelled storeys are independently closed timber or masonry stock, not a hollow tube. The glazing is brittle. These are exterior Models builds, not a world-generation placement rule, saved gameplay interior or a whole-building collapse certification.
 
 [Reproduction cameras](views.json) use the shared daylight landscape and native Babylon renderer. From repository root:
 

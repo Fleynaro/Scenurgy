@@ -105,3 +105,40 @@ export function reliefPatches(
   }
   return built.size ? [...built.values()] : undefined;
 }
+
+
+/** A negative consent mask, not a physical grading patch. */
+export interface ShoulderVeto extends Scope {
+  /** Authorized positive patches that can reopen this veto, in order-independent precedence. */
+  readonly reopening: readonly ReliefPatch[];
+}
+
+/** @param map - The same bounded feature window used to prepare the terrain.
+ * @param patches - Fully admitted base relief masks, if there are any.
+ * @returns Negative consent areas and any authorized higher-priority grants.
+ * A zero may straddle a host edge: it can withhold optional work within
+ * the independently authorized city/massif intersection, but cannot add
+ * fill, regrade a road or give its outer portion city rights. Require an
+ * admitted positive patch before reopening. Equal-rank unrelated overlap
+ * never arbitrarily replaces a zero just because its polygon is smaller. */
+export function shoulderVetoes(
+  map: VectorMap,
+  patches: readonly ReliefPatch[] | undefined,
+): readonly ShoulderVeto[] {
+  const vetoes = map.features.flatMap((f) =>
+    f.kind === "area" && f.role === "context" && f.context?.urbanRelief === 0 &&
+    (f.context.era ?? map.context?.era ?? "modern") === "modern" && !f.id.startsWith("~auto:")
+      ? [scope(f)] : [],
+  );
+  if (!vetoes.length) return [];
+  const common = spatialIndex(
+    (patches ?? []).filter((p) => p.strength > 0).map((value) => ({ bounds: value.bounds, value })),
+  );
+  return vetoes.map((zero) => ({
+    ...zero,
+    reopening: common(zero.bounds).filter((other) =>
+      other.priority > zero.priority ||
+      (other.priority === zero.priority && other.size < zero.size && inside(other, zero)),
+    ),
+  }));
+}

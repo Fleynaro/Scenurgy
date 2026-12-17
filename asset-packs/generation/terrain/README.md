@@ -30,6 +30,15 @@ The caller supplies the same intersecting features and bounded halo for every jo
   [Checks](../../../tests/integration/vector/urban-context-relief.test.ts) reproduce a
   mixed hillside, verify the unmodified surroundings, both region policies, grade,
   bearing, protected water and signed seams.
+- An explicitly drawn zero refuses **optional massif shoulder fill** at every
+  lattice knot whose incident terrain triangles could enter the mask. The largest
+  required guard is one 4 m diagonal, including when a hand-drawn boundary lies
+  between knots. A mask that crosses the city boundary may only withhold
+  fill inside the already admitted city/massif overlap, never grant new
+  terrain or zoning. A higher-ranked admitted positive patch reopens only
+  its complete support triangles. Base relief admission and the 88 m grading blend
+  stay unchanged. [Physical boundary checks](../../../tests/integration/vector/inland-zero-envelope.test.ts)
+  verify exact driver-ground contact across an owner seam.
 - A lake uses its polygon, a river its line swept by half the **full** width in metres
   (default 18, minimum 8). Negative signed distance is water. The bank is affine within
   6 m of shore, wider than one lattice diagonal. A wet/dry face therefore shares its

@@ -5,6 +5,7 @@ import { offset } from "../metric";
 import { carouselThreshold, dock } from "./dock";
 import { footprint, landscape, type Part } from "./landscape";
 import { picnicCourt, tableOnPad } from "./picnic";
+import { gardenLoop } from "./garden-loop";
 
 const producer = "urban.amusement-court";
 export const amusementCourt = "amusement-court";
@@ -21,7 +22,7 @@ const origin = { x: 0, y: 0, z: 0 };
  * choices, not arbitrary palette changes. Stock validates dimensional limits. */
 function programme(request: ResolveRequest) {
   const v = request.params ?? {};
-  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape","picnic"].includes(k))) return;
+  if (Object.keys(v).some((k) => !["layout","radius","cabins","mirror","length","carousel","landscape","picnic","gardenLoop"].includes(k))) return;
   const layout = v.layout ?? (request.context?.region === "russia" ? "garden" : "pier");
   if (layout !== "pier" && layout !== "garden") return;
   const pier = layout === "pier";
@@ -30,7 +31,8 @@ function programme(request: ResolveRequest) {
   const radius = v.radius ?? (pier ? 18 : 14) + Math.floor(24 * pick("orbit")) / 10;
   const length = v.length ?? (pier ? 7.8 : 5.8) + Math.floor(11 * pick("ticket")) / 10;
   const mirror = v.mirror ?? pick("side") < 0.5;
-  if ((v.picnic !== undefined && typeof v.picnic !== "boolean") ||
+  if ((v.gardenLoop !== undefined && typeof v.gardenLoop !== "boolean") ||
+      (v.picnic !== undefined && typeof v.picnic !== "boolean") ||
       (v.landscape !== undefined && typeof v.landscape !== "boolean") ||
       (v.carousel !== undefined && typeof v.carousel !== "boolean") ||
       typeof mirror !== "boolean" || typeof length !== "number" ||
@@ -41,7 +43,8 @@ function programme(request: ResolveRequest) {
   };
   return {
     pier, params: { layout, radius, cabins, length, mirror, ...(v.carousel === true && { carousel: true }),
-      ...(v.landscape === true && { landscape: true }), ...(v.picnic === true && { picnic: true }) },
+      ...(v.landscape === true && { landscape: true }), ...(v.picnic === true && { picnic: true }),
+      ...(v.gardenLoop === true && { gardenLoop: true }) },
     // The garden favours small parties in saloons and a fluted raised
     // lantern. A passing frontage favours a dense ring of short-stride
     // mounts below a broad low marquee. Pin each geometric control rather
@@ -105,6 +108,8 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
   const programmeAtPin = programme(request);
   if (!programmeAtPin || (request.providerId !== undefined && request.providerId !== producer))
     return fail("Unknown amusement court programme, control or provider.", "unsupported");
+  if (programmeAtPin.params.gardenLoop && (programmeAtPin.pier || !programmeAtPin.pavilion))
+    return fail("A garden loop needs a Garden layout with the second attraction.", "unsupported");
   if ((request.context?.era && request.context.era !== "modern") ||
       request.context?.landUse === "industrial" || request.context?.landUse === "service")
     return fail("A public amusement court needs modern, non-service land.");
@@ -226,6 +231,13 @@ async function assemble(request: ResolveRequest, resolve: Resolve): Promise<Reso
     const tables = await picnicCourt(request, pier, params.mirror ? -1 : 1, main, parts, stock);
     if (!tables) return fail("The picnic terrace cannot keep a clear paved connection and seating space.");
     parts.push(...tables);
+  }
+  if (params.gardenLoop) {
+    const main = parts.find(p => p.key === "walk"), branch = parts.find(p => p.key === "branch");
+    if (!main || !branch) return fail("A garden loop needs both signed public approaches.");
+    const loop = await gardenLoop(request, main, branch, parts, stock);
+    if (!loop) return fail("The garden loop cannot reconnect to both paths without crossing existing stock.");
+    parts.push(...loop);
   }
   const size = envelope(parts);
   if (!size) return fail("Public walk, foliage or furniture intrudes into another use.");
