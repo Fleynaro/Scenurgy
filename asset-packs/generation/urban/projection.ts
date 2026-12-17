@@ -159,10 +159,11 @@ function graph(route: RouteSpec, context: Context): RoadNetwork {
     return regional ? { ...shape, ...streetPaint(context, span, shape) } : shape;
   };
   return {
-    nodes: route.nodes.map(({ x, y, z, supportY }, i) => ({
+    nodes: route.nodes.map(({ x, y, z, supportY, setback }, i) => ({
       id: "n" + String(i),
       at: [x, y, z],
       ...(supportY !== undefined && { footY: supportY }),
+      ...(setback !== undefined && { setback }),
     })),
     edges: route.links.map((span, i) => ({
       id: "e" + String(i),

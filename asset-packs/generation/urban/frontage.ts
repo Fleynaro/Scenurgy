@@ -157,9 +157,11 @@ function clearance(plan: Plan, input: PageInput, surface: Surface) {
   const roadIndex = spatialIndex(plan.paved.map(({ run }) => ({ bounds: run.bounds, value: run })));
   // A wide six-lane junction cannot reserve only its individual link sweeps:
   // diagonal apron sectors between those links are part of the street, too.
-  // Leave the established straight frontage and older junction tiers alone.
+  // The same exact sectors guard a bounded acute apron, even if its wider
+  // approach has four rather than six lanes.
   const cornerIndex = spatialIndex(plan.pieces.flatMap((piece) => {
-    if (piece.classId !== "junction" || !piece.route.links.some((l) => l.width >= 24))
+    if (piece.classId !== "junction" || !piece.route.links.some((l) => l.width >= 24) &&
+        !piece.route.nodes.some((n) => n.setback !== undefined))
       return [];
     return streetJunctionFootprint(piece.route, input.contextAt(piece.at)).map((sector) => {
       const value = sector.map(([x, , z]) => offset(piece.at, piece.yaw, x, z));

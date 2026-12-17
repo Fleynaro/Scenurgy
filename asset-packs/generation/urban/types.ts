@@ -22,7 +22,11 @@ export interface RouteSpec {
   /** One route-wide documented waiting-point gap was certified before owner projection. */
   readonly curbRecovery?: true;
   /** Degree-one nodes are exposed sockets. Others own a trimmed junction. */
-  readonly nodes: readonly (XYZ & { readonly supportY?: number })[];
+  readonly nodes: readonly (XYZ & {
+    readonly supportY?: number;
+    /** Solver-certified interior junction cut in metres; never a Director override. */
+    readonly setback?: number;
+  })[];
   /** Direction fixes driving orientation, signed curvature and paint station. */
   readonly links: readonly StreetLink[];
   /** Minimum unobstructed vertical gap under any crossing in this assembly. */

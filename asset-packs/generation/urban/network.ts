@@ -11,7 +11,8 @@ import { station, stitch, strokes, subdivide } from "./strokes";
 import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
 
 import { tramPlan, spanCourse, hubCourses } from "./transit";
-import { shareStaggeredThroat, trim, type Junction } from "./junction";
+import { localJunctionRadiusLimit, shareStaggeredThroat, trim, type Junction } from "./junction";
+import { fitAcuteAprons } from "./acute-apron";
 import { allocate } from "./projection";
 import { turnHeadClaims } from "./turn-head";
 
@@ -227,7 +228,8 @@ function hub(
   const yaw = first.angle;
   const water = surface.wetDistance(p) < 0;
   const nodes: RouteSpec["nodes"][number][] = [
-    { x: 0, y: 0, z: 0, ...(water && { supportY: -16 }) },
+    { x: 0, y: 0, z: 0, ...(water && { supportY: -16 }),
+      ...(point.nativeSetback !== undefined && { setback: point.nativeSetback }) },
   ];
   const links: StreetLink[] = [];
   for (const { angle, run, toward } of arms) {
@@ -347,9 +349,12 @@ export function streets(input: SurveyInput, surface: Surface) {
     }
     return true;
   });
+  fitAcuteAprons(input, surface, nodes, edges, (run) => tram.has(run),
+    (node) => hub(node, surface, tram, []), issues);
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
-    if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))
+    if (n.radius > 0 && n.radius < localJunctionRadiusLimit &&
+        inBounds(expand(area, n.radius + 15), n.p))
       pieces.push(hub(n, surface, tram, issues));
   }
   // Do not infer parcel access from a route name, a raw diagonal or a

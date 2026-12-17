@@ -13,6 +13,10 @@ export const turn = (a: number, b: number) =>
  * approach setback (m), including the common near-corner clearance. */
 export const mouthSetback = (outer: number, angle: number) => outer / Math.tan(angle / 2) + 4.1;
 
+/** Greatest permissible local hub reach (m), exclusive. All road and
+ * terrain observers retain the current bounded neighbour envelope. */
+export const localJunctionRadiusLimit = 110;
+
 interface Arm {
   run: Run;
   toward: XZ;
@@ -22,6 +26,8 @@ export interface Junction {
   p: XZ;
   arms: Arm[];
   radius: number;
+  /** Verified inner native cut; the outer trim still owns the public sockets. */
+  nativeSetback?: number;
 }
 
 /** @param runs - Street graph. @returns Required radial cuts. Compute the

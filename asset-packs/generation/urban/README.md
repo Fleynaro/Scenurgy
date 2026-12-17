@@ -257,6 +257,22 @@ route projection owns the zebra. A sign faces the incoming driver; no post is
 placed in the crossing. Skip ramps, flyovers, skew forks, and medieval streets.
 These are initial signal states, not a running traffic clock.
 
+An [acute arterial apron](acute-apron.ts) keeps a connected three-arm fork
+or four-arm crossing where an editor's unequal-width approaches can fit.
+Using the single widest half-section at every corner can overestimate the
+necessary radius and leave a hole across both roads. On eligible flat, dry
+modern Russian layouts the signed adjacent half-widths determine a smaller
+candidate. Inner and outer cut margins remain the ordinary 1.25 m and
+4.1 m; the total hub radius is still less than 110 m. Verify every native
+sidewalk, lane socket and separate road clearance, and exclude the exact
+filled sectors from frontage regardless of lane count. If the stock cannot
+fit (including a separate occupied street), report an unsupported authored
+junction instead of silently abandoning its hub. Do not move an authored
+line, fit a crossing over water, or widen a lane or the streaming budget.
+The [native probes](../../../tests/integration/vector/russian-acute-arterials.test.ts)
+measure both wheels of a real 6/4-lane crossing and 4/2-lane fork, signed
+ownership, and the original frame and approach widths.
+
 For ordinary T and four-arm junctions, test each signed approach separately.
 An automatic zebra and its pedestrian indication need **two** walking banks
 of at least 1.25 m, the native landing threshold. A one-sided street keeps
