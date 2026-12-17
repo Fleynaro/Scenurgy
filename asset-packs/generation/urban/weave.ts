@@ -4,6 +4,7 @@ import type { District, Run, SurveyInput } from "./district";
 import type { fabric } from "./fabric";
 import { address, distance, heading, interpolate, sweep } from "./metric";
 import { collectorWidth } from "./interchange";
+import type { QuayRoom } from "./junction";
 import { terraceWalks } from "./local-walks";
 import { streetGrade, type StreetGrade } from "./street-lift";
 
@@ -64,7 +65,8 @@ export function weave(
     }
     return true;
   }
-  function swap(i: number, j: number, sx: number, sz: number, kind: string): Swap | undefined {
+  function swap(i: number, j: number, sx: number, sz: number, kind: string,
+    room: QuayRoom): Swap | undefined {
     const p = d.at(i, j),
       x = i + sx,
       z = j + sz,
@@ -100,6 +102,9 @@ export function weave(
       frontage: "infill",
     };
     if (!allowed(next)) return;
+    // Do not reject an independently fitted receiving tap when a direct
+    // quay connection would consume a fixed collector's physical mouth.
+    const direct = (prior: string) => kind !== "quay" || room(next, prior);
     const fx = Math.min(i, x),
       fz = Math.min(j, z);
     // Never pave over a break in the grid: a terminating collector can
@@ -136,7 +141,7 @@ export function weave(
       // Turn a minor side lane towards the new corner rather than creating
       // a five- or six-way intersection. The outside block receives a bend;
       // q is still reachable via the original q→p leg (never pruned below).
-      if (other === 1 && clear(x, z, dir + Math.PI, q) && clear(i, j, dir))
+      if (other === 1 && clear(x, z, dir + Math.PI, q) && clear(i, j, dir) && direct(perimeter))
         return { prior: perimeter, next, preserve: prior };
       // A collector is never redirected. Stop at a regular T *before*
       // the major node. Both ties must fit two complete junction mouths.
@@ -145,10 +150,15 @@ export function weave(
         const tie = interpolate(b, q, Math.max(40 / span, 0.43));
         const bend = Math.abs(Math.cos(heading(tie, p) - heading(tie, b)));
         const cut = { ...next, ...sweep(p, tie, radius) };
-        if (bend < 0.65 && clear(i, j, heading(p, tie), q) && allowed(cut))
+        if (bend < 0.65 && clear(i, j, heading(p, tie), q) && allowed(cut) &&
+          (kind !== "quay" || room(cut, prior, perimeter)))
           return { prior, next: cut, split: perimeter };
       }
-      if (through && clear(i, j, dir, q) && (kind === "square" || kind === "quay"))
+      // A coastal diagonal can make an otherwise retained collector
+      // impossible at an existing full hub, even when both centre-lines
+      // clear the shore. Keep the original route when its actual mouths
+      // would no longer fit. This never changes ordinary overland offers.
+      if (through && clear(i, j, dir, q) && (kind === "square" || kind === "quay") && direct(prior))
         return { prior, next };
     }
     return;
@@ -172,7 +182,9 @@ export function weave(
         }
     return true;
   }
-  function inspect(i: number, j: number, p: XZ) {
+  /** @param i - Signed row. @param j - Signed column. @param p - Fitted station.
+   * @param room - Geometry veto from the complete fixed corridor survey. */
+  function inspect(i: number, j: number, p: XZ, room: QuayRoom) {
     // Alternating 2x2 blocks keep the destination fan bounded to two
     // opposite local receivers. Preserve exact ramps and portal tangents.
     if (
@@ -226,7 +238,7 @@ export function weave(
     const used: Run[] = [];
     const protectedArms = new Set<string>();
     const apply = (step: number) => {
-      const result = swap(i, j, step, step * sign, kind);
+      const result = swap(i, j, step, step * sign, kind, room);
       if (result) {
         if (kind === "terrace" && grade === null) grade = streetGrade(input.map, surface);
         const walks = kind === "terrace" && grade ? terraceWalks(input, surface, grade, result.next) : undefined;

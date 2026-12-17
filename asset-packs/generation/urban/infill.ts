@@ -31,6 +31,7 @@ import { yardParkingEdge } from "./yard-parking-edge";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
 import { innerYardLightSlots, seatInnerYardLight } from "./inner-yard-light";
 import { innerYardRestSlots } from "./inner-yard-rest";
+import { cornerResidentsAnchors, cornerResidentsSlots } from "./corner-residents";
 import { panelBorders } from "./panel-borders";
 import { panelPathLight } from "./panel-light";
 import { attributedSite, localProgramme, regionalSite, regionalStock } from "./regional";
@@ -792,6 +793,26 @@ export async function infill(
       }
     }
     if (local) {
+      const room = cornerResidentsSlots(lot, input, surface, slots);
+      const base = room.length ? cornerResidentsAnchors(lot, slots) : undefined;
+      if (base) {
+        const admitted = new Map<string, Asset>();
+        const all = [...Object.values(base), ...room];
+        for (const slot of all) {
+          const option = slot.options[0];
+          if (!option) break;
+          const item = await input.resolve(stockRequest(input, lot, slot, option, input.contextAt(slot.at)));
+          if (item.issue || !innerYardStockFits(slot, item.asset)) break;
+          admitted.set(slot.id, item.asset);
+        }
+        // A missing approach or any failed asset leaves the old corner
+        // housing unchanged. Never add an isolated terrace or furniture.
+        if (admitted.size === all.length) {
+          certifiedStock ??= new Map<string, Asset>();
+          for (const [id, stock] of admitted) certifiedStock.set(id, stock);
+          slots = [...slots, ...room];
+        }
+      }
       const parkingRole=sharedYardAccess(lot,input,slots);
       if (parkingRole) {
         const measured=new Map<string,Asset>();

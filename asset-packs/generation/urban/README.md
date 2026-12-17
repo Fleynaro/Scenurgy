@@ -905,3 +905,18 @@ The [signed feeder regression](../../../tests/integration/vector/russian-feeder-
 uses two editable city layouts with distinct avenues and opposite old walking
 banks. It compares owner and neighbour recipes and checks both real pavement
 sockets in the native results at Near, Mid and Far.
+
+
+### Quay splices keep existing collector clearance
+
+A neighbourhood diagonal near the shore must leave enough length for both
+original street sockets. The planner indexes all admitted base streets at their
+actual widths, then checks the junctions changed by a direct arm or fitted T.
+Narrow approaches contribute their true angles. For a fitted T, both new
+halves of the receiving street count. Leave the old route if any new piece
+cannot fit or a previously viable connection would fall below the normal
+two-metre minimum.
+The ordinary water, frontage, reserved land and trim checks are unchanged.
+The [shore stitch regression](../../../tests/integration/vector/shore-stitch.test.ts)
+measures a retained inland collector, both native sockets and unchanged shore
+path connections across signed observers and geometry LODs.

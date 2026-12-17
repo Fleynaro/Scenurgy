@@ -23,7 +23,7 @@ import type { RoadPiece, StreetLink, Sweep } from "./types";
 import { suburb } from "./suburb";
 import { townGrain, type TownGrain } from "../core/town-grain";
 import { clearsStreet, strokes } from "./strokes";
-import { station, trim } from "./junction";
+import { collectorRoom, station, trim } from "./junction";
 
 type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand" | "landUseCovers">;
 export type SurveyInput = SurveyWindow & {
@@ -530,10 +530,12 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
     }
     const main = design && broadAvenue ? majorAvenue(input, surface, d, design, allowed, roads) : undefined;
     const neighbourhood = weave(d, input, surface, roads, design, allowed);
+    const inspections: [i: number, j: number, station: XZ][] = [];
+    const fixed = new Set<string>();
     cells(d, input.bounds, 240, (i, j) => {
       if (internal(d, i, j)) return;
       const a = at(i, j);
-      neighbourhood?.inspect(i, j, a);
+      if (neighbourhood) inspections.push([i, j, a]);
       const diagonal = design?.diagonal(i, j) ?? 0;
       for (const bearing of diagonal ? [0, 1, 2] : [0, 1]) {
         const horizontal = bearing === 0;
@@ -576,13 +578,23 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
             roads.every((road) => clearsStreet(broad, road))
           ) {
             runs.push(broad);
+            if (neighbourhood) fixed.add(broad.id);
             continue;
           }
         }
         const walks = bearing === 2 ? undefined : localWalks(input, d, run, horizontal, horizontal ? j : i);
         runs.push(walks ? { ...run, walks: workyardWalks(input, run, walks) } : run);
+        if (neighbourhood && major) fixed.add(run.id);
       }
     });
+    // Survey fixed widths before considering direct quay branches. Work
+    // remains inside the signed lattice halo already used by the streets.
+    if (neighbourhood) {
+      let survey: ReturnType<typeof collectorRoom> | undefined;
+      const room = (candidate: Run, replaced: string, tapped?: string) =>
+        (survey ??= collectorRoom(runs.slice(first), fixed))(candidate, replaced, tapped);
+      for (const [i, j, p] of inspections) neighbourhood.inspect(i, j, p, room);
+    }
     if (neighbourhood?.swaps.size) {
       const next = runs.splice(first);
       neighbourhood.extend(next, runs);
