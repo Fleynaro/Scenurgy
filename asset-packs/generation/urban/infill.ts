@@ -81,6 +81,7 @@ import { entryGarden, entryIntent } from "./entry-garden";
 import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./quarter-entrances";
 import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
+import { rolledGardenBank } from "./rolled-garden-bank";
 import { industrialCourt, workyardApproachId, workyardStockFits } from "./industrial-court";
 import { districtCottage } from "./soft-district";
 import { civicFrontage, isLandmark, neighbourhoodInstitution } from "./civic";
@@ -1398,14 +1399,20 @@ export async function infill(
         restored = !referenceTable ? undefined
           : retainedFoundation(surface, lot.bench, rearGarden.item, house, referenceTable, orchard);
       }
-      const pavement = restored?.paving ?? rearGarden.item;
-      if (restored) {
+      // Keep the high supported footprint wherever it was necessary.
+      // A low rear lip can instead merge gradually into the real soil,
+      // provided it cannot undermine a fence course or installed use.
+      const rolled = !restored && house && !perimeter && !enclosure
+        ? await rolledGardenBank(surface, rearGarden.item, lot.bench, slots, house, input)
+        : undefined;
+      const pavement = restored?.paving ?? rolled?.paving ?? rearGarden.item;
+      if (restored || rolled) {
         instances[rearGarden.index] = { ...pavement, meshes: pool(pavement.meshes) };
-        if (restored.orchardShift !== undefined && orchard?.index !== undefined)
+        if (restored?.orchardShift !== undefined && orchard?.index !== undefined)
           instances[orchard.index] = { ...orchard.item,
             at: { ...orchard.item.at, y: orchard.item.at.y + restored.orchardShift } };
       }
-      const turf = gardenGrass(lot, pavement, input.map.seed, input.lod, restored?.grass);
+      const turf = gardenGrass(lot, pavement, input.map.seed, input.lod, restored?.grass ?? rolled?.grass);
       if (turf) instances.push({ ...turf, meshes: pool(turf.meshes) });
     }
     if (perimeter && privateHome && privateGate) {

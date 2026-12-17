@@ -31,6 +31,7 @@ import {
 } from "../terrain";
 import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
 import { sharePageSoil } from "../terrain/aggregate";
+import { farGardenPigment } from "../urban/far-garden-pigment";
 import { coastalWater } from "../terrain/coastal-water";
 import { hits, offset } from "../urban/metric";
 import { frontages } from "../urban/frontage";
@@ -619,9 +620,10 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         // The freshly built land bitmap is page-local. Share it only with
         // surveyed paving that already uses the same opaque soil, leaving
         // cached provider templates, other stock and every UV untouched.
-        const groundStock = terrain.instances.find(i =>
+        const terrainOwner = terrain.instances.find(i =>
           i.providerId === "generation:relief" && i.classId === "terrain",
-        )?.meshes[0]?.surfaceMap;
+        );
+        const groundStock = terrainOwner?.meshes[0]?.surfaceMap;
         const surfaced = { ...urban, instances: sharePageSoil(groundStock, urban.instances) };
         const fields = [required, surfaced, terrain];
         if (circuits) {
@@ -654,6 +656,17 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           candidate => gate(windows, candidate) && (windows === canonical || gate(canonical, candidate)), signal)
           : windows;
         if (signal?.aborted) return stop();
+        // Shading is the last optional refinement. It can never consume
+        // a garden, tram or frontage allowance or invalidate a native page.
+        const finishSoil = (view: PageResult) => {
+          if (input.lod !== 2 || !terrainOwner || view.issues.length)
+            return shareWireStock(view);
+          const instances = farGardenPigment(view.instances, surfaced.instances, terrainOwner);
+          if (instances === view.instances) return shareWireStock(view);
+          const coloured = { ...view, instances };
+          return shareWireStock(bytes(instances) <= LIMITS.pageBytes && (!gate || gate(coloured, coloured))
+            ? coloured : view);
+        };
         // Keep previous optional window/rail leases, canonical transport
         // budget and exact source addressing intact on a declined garden.
         if (gate && gardens.length && !detailed.issues.length && detailed.instances.length < LIMITS.instancesPerPage) {
@@ -665,10 +678,10 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             const instances = [...detailed.instances, item].sort(compareId);
             const candidate = { ...detailed, instances };
             if (bytes(instances) <= LIMITS.pageBytes && gate(detailed, candidate) &&
-                (detailed === canonical || gate(canonical, candidate))) return shareWireStock(candidate);
+                (detailed === canonical || gate(canonical, candidate))) return finishSoil(candidate);
           }
         }
-        return shareWireStock(detailed);
+        return finishSoil(detailed);
       } catch (error) {
         if (signal?.aborted) return stop();
         if (error instanceof ContextConflict) return bad(address, bounds, [error.issue]);

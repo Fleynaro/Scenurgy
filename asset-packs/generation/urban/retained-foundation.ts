@@ -61,7 +61,7 @@ function footprint(stock: ContactStock, pad: Instance): Bounds {
 /** @param home - The actual assembled dwelling. @param pad - Receiving exact paving frame.
  * @returns Only the indexed foundation slab, wing and porch deck. Bay windows,
  * rain pipes, chimney and roof eaves do not authorize a wider stone platform. */
-function groundFootprint(home: ContactStock,pad: Instance): Bounds | undefined {
+export function groundFootprint(home: ContactStock,pad: Instance): Bounds | undefined {
   const support: XZ[] = [];
   let base=false;
   for(const mesh of home.item.meshes)for(const range of mesh.surfaces??[]) {
