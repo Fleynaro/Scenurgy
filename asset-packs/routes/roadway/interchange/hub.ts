@@ -7,6 +7,7 @@ import type { RoadSettings } from "../section";
 import type { PlannedNode } from "./plan";
 import { measuredWidth, shaftCell } from "./verify";
 import type { Cell } from "./verify";
+import { curbReturn } from "./curb-return";
 import { channelSector, type guidewayCutters } from "./motor-bands";
 
 const tau = 2 * Math.PI;
@@ -85,7 +86,7 @@ const orderedMouths = (node: PlannedNode, mouths: readonly Mouth[]) =>
   mouths.map((mouth) => outlet(node, mouth)).sort((a, b) => a.heading - b.heading);
 
 /** Native perimeter fan, before adding any render-only kerb detail. */
-function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMouths>) {
+function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMouths>, rounded = false) {
   const c = node.at;
   for (const [i, a] of arms.entries()) {
     const b = arms[(i + 1) % arms.length];
@@ -96,6 +97,19 @@ function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMout
     const trimB = angle(b.heading, bearing(sub(b.left.outer, c)));
     if (turn - trimA + trimB < 0.001)
       throw new RangeError("Overlapping clipped mouths: enlarge setback at " + node.id);
+    const curved = rounded && turn < Math.PI - 0.01 ? curbReturn(c,
+      { cut: a.right, forward: a.core.forward, lanes: a.core.profile?.lanes ?? 0 },
+      { cut: b.left, forward: b.core.forward, lanes: b.core.profile?.lanes ?? 0 },
+    ) : undefined;
+    if (curved) {
+      let previous = a.right;
+      for (const next of [...curved, b.left]) {
+        // Every small span belongs to the original semantic corner.
+        yield { tag: a.source.edge + ".1", a: previous, b: next, opening: false };
+        previous = next;
+      }
+      continue;
+    }
     const start = angle(a.heading, bearing(sub(a.right.inner, c))) + a.heading;
     const stop = a.heading + turn + angle(b.heading, bearing(sub(b.left.inner, c)));
     // A reflex angle must be split, while an ordinary rectangular street
@@ -145,6 +159,7 @@ export function addHub(
   cells: Cell[],
   footway?: Footway,
   curve?: ReturnType<typeof guidewayCutters>,
+  rounded = false,
 ) {
   const arms = orderedMouths(node, mouths);
   const bend = continuous(arms);
@@ -207,7 +222,7 @@ export function addHub(
       );
     }
   };
-  for (const { tag, a, b, opening } of junctionSectors(node, arms)) fill(tag, a, b, opening);
+  for (const { tag, a, b, opening } of junctionSectors(node, arms, rounded && !curve)) fill(tag, a, b, opening);
   if (bend) {
     // A and B face out of the hub. Along A→B the lateral axes are
     // therefore -A.right and +B.right. Their offset lines intersect at

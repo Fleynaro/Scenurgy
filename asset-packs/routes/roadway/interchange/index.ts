@@ -62,6 +62,7 @@ function assemble(
   separated?: ReadonlySet<string>,
   surveyedTurn = false,
   priorityTable?: PriorityTableEnd,
+  roundedCorners = false,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
@@ -252,7 +253,7 @@ function assemble(
     if (!hub.radius) continue;
     const mouths = openings.get(hub.id);
     if (!mouths || mouths.length < 2) throw new RangeError("Unserved hub " + hub.id);
-    joins += addHub(skin, hub, mouths, common, cells, footway, curve);
+    joins += addHub(skin, hub, mouths, common, cells, footway, curve, roundedCorners);
   }
   const gaps = verifyOverpasses(cells, plan.clearance);
   return { skin, ports, joins, gaps, plan, common };
@@ -269,7 +270,8 @@ function assemble(
  * @param separated - World planner-certified rail arms only, not a Director graph control.
  * @param surveyedTurn - The two external native sockets already bound one actual
  * raised tram curve. Use one shared cut for its fan and both internal throats.
- * @param priorityTable - Single isolated auto feeder with independently certified walks. */
+ * @param priorityTable - Single isolated auto feeder with independently certified walks.
+ * @param roundedCorners - Physically surveyed returns for the world-owned flat public junction. */
 export function projectInterchange(
   graph: RoadNetwork,
   edits: RoadEdits = {},
@@ -282,8 +284,9 @@ export function projectInterchange(
   separated?: ReadonlySet<string>,
   surveyedTurn = false,
   priorityTable?: PriorityTableEnd,
+  roundedCorners = false,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn, priorityTable);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn, priorityTable, roundedCorners);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

@@ -358,6 +358,18 @@ export function projectStreet(
     if (link.raisedTramRoadBands && section?.lanes && section.laneWidth &&
         raisedRailMotorPartition(section.lanes, section.laneWidth)) separated.add("e" + String(i));
   }
+  // Round only ordinary flat modern public collectors. Preserve transit,
+  // junctions on structure, signed walks that decline the corner, giant
+  // arterials and historical/custom assets. Both detail and LOD select
+  // finishes independently of the physical curb return.
+  const widest = Math.max(...route.links.map(link => link.width));
+  const roundedCorners = (regionalAsphalt(context) || (context.region === "american" &&
+      (context.era ?? "modern") === "modern" && (context.scifi ?? 0) <= .65)) &&
+    (context.urbanRelief ?? 0) === 0 && !context.wetness && !context.roadWear &&
+    widest >= 14 && widest <= 22 && (route.links.length === 3 || route.links.length === 4) &&
+    route.links.every(l => l.from === 0 && !l.deck && !l.use && !l.bend && !l.transitOnly && l.width >= 8.8) &&
+    route.nodes.every(n => n.supportY === undefined && n.setback === undefined && n.y === route.nodes[0]?.y) &&
+    !route.tram?.length && !route.turnHeads?.length && !route.drives?.length && !route.priorityTable;
   const native = projectInterchange(
     network,
     edits,
@@ -371,6 +383,7 @@ export function projectStreet(
     route.links.length === 2 && separated.size === 2 &&
       !!route.tram?.some(t => t.hub && t.bend && t.height > 0),
     route.priorityTable,
+    roundedCorners,
   );
   return {
     ...native,

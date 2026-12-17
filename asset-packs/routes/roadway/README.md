@@ -132,3 +132,34 @@ An introduced table reuses both wearing/paint batches. No design approval
 or claim of support for edited/industrial/graded roads follows from this
 narrow product option. See the [regional generator](../../generation/urban/README.md)
 and [native regression tests](../../../tests/integration/vector/russian-raised-feeder-crossing.test.ts).
+
+
+### Measured public-street curb returns
+
+Ordinary at-grade modern collector intersections can reuse the Routes
+hub with rounded curb returns. The existing grid centre, approach
+widths, signed ends, medians, crossing paint and indication positions
+stay in their original coordinate frames. A T does not grow a new
+branch: its paired through road keeps the opposite bank. The 70–124°
+eligible opening interval also leaves acute chamfers available for
+broader turning paths. No rounding is inferred for viaducts, tram
+intersections, motorway transfers, graded or worn hubs, and a missing
+walk never gains an invented raised band.
+
+The stock takes the intersection of the surveyed adjacent curb tangents,
+not the average of two road bearings. Current usable lane count chooses
+a 3.9–6.6 m design target; this is game stock, not a regulatory radius.
+Native tangent room, full walking width and the old fan footprint can
+reduce the radius or keep the earlier chord. The curved kerb and
+concentric pedestrian top share the same physical vertices. Its arc has
+at most 13° per segment and the same segmentation at all physical LODs.
+The hard socket extents and reserved lot boundaries are unchanged.
+For the difference between lane tracking and curb radius, see
+[NACTO, Corner Radii](https://nacto.org/publication/urban-street-design-guide/intersection-design-elements/corner-radii/).
+
+The [collector regression](../../../tests/integration/vector/russian-collector-curb-returns.test.ts)
+loads the actual Market and River Town stock through the World generator,
+then checks both tyre strips, the walking top, signed joins and unchanged
+wide through bank. Separate A/B vehicle sweeps exercise both directions
+of the two 18 m Market Ts, with steering clearance measured in the game's
+ResidentGround. This is not a truck-simulator or roadway design claim.
