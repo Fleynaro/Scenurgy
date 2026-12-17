@@ -9,6 +9,8 @@ import { restDepth, restLayout, restProfile, restWidth, spineWidth } from "./pai
 import { cornerPanelCourt } from "./panel-corner";
 import { reserveCourtProgramme, type CourtProgramme } from "./reserved-courtyard";
 
+import { screenedPanelCourt } from "./screened-court";
+
 const shellWidth = 13.4;
 const shellLength = 22.6;
 
@@ -49,9 +51,18 @@ export function panelPair(
     const fitted = surveyedPair(lot, input, rise, request, draw, mirror, spineX, plan);
     if (fitted) return fitted;
   }
-  if (campaign > (lot.townGrain === "estate" ? 0.92 : 0.65) || draw("lease") > 0.84)
-    return cornerPanelCourt(lot, input, rise, request);
-  return surveyedPair(lot, input, rise, request, draw, mirror, spineX);
+  if (campaign > (lot.townGrain === "estate" ? 0.92 : 0.65) || draw("lease") > 0.84) {
+    const corner = cornerPanelCourt(lot, input, rise, request);
+    if (corner) return corner;
+    return surface && screenedPanelCourt(lot, input, surface, rise, request);
+  }
+  const sides = surveyedPair(lot, input, rise, request, draw, mirror, spineX);
+  // A deep, sheltered court is a distinct district program. Keep existing
+  // explicit destinations and signed motor leases; choose between the two
+  // dry pedestrian geometries before resolving any native building stock.
+  const screen = surface && (!sides || (lot.depth > lot.width && draw("screened-form") < .47))
+    ? screenedPanelCourt(lot, input, surface, rise, request) : undefined;
+  return screen ?? sides;
 }
 
 function surveyedPair(

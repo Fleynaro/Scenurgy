@@ -50,8 +50,9 @@ export interface Parcel {
   readonly quayAccess?: Slot;
   /** Retained street for a potential service crossing. Not an approval. */
   readonly driveFront?: RoadPiece;
-  /** This residential bank already reaches a certified native footway. */
-  readonly panelPairFront?: true;
+  /** Retained at-grade street alongside a complete residential apron.
+   * The route is a survey, not proof that its facing sidewalk exists. */
+  readonly panelPairFront?: RoadPiece;
   /** Only present after a separate lease for the entire drive was admitted. */
   readonly courtAccess?: CourtGate;
   /** Weak prior from the same signed town graph, never an authored axis. */
@@ -627,7 +628,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
             const parcel: Parcel = {
               ...(gate && { gateRise: gate }),
               ...(driveFront && { driveFront }),
-              ...(panelPairFront && { panelPairFront: true as const }),
+              ...(panelPairFront && { panelPairFront }),
               ...(green && { green: true as const }),
               ...(bench && { bench }),
               id,

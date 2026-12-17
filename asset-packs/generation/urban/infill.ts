@@ -24,6 +24,7 @@ import { panelCourt, restBay } from "./panel";
 import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
+import { screenedCourt } from "./screened-court";
 import { estateAmenities } from "./estate-amenities";
 import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
 import { residentialBlock } from "./residential-block";
@@ -762,6 +763,21 @@ export async function infill(
           }
         }
       } else slots = divide(lot, input, survey, false, false, true);
+    }
+    if (local && slots.some(s => s.id.startsWith(lot.id + screenedCourt))) {
+      const installed = new Map<string, Asset>();
+      for (const slot of slots) {
+        const offer = slot.options[0];
+        if (!offer) break;
+        const received = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
+        if (received.issue || (offer.providerId && received.asset.providerId !== offer.providerId) ||
+            !innerYardStockFits(slot, received.asset)) break;
+        installed.set(slot.id, received.asset);
+      }
+      // A rejected fitting, broken section or missing ground kit restores
+      // the original campaign. Never commit only its orphan frontage strip.
+      if (installed.size === slots.length) certifiedStock = installed;
+      else slots = divide(lot, input, survey, false, false, true);
     }
     if (local) {
       const pocket = slots.filter(slot => slot.id.startsWith(lot.id + innerYardPocket));

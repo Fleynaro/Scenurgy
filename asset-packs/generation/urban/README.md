@@ -645,6 +645,32 @@ check the real foot and access triangles at three LODs, not the nominal
 seat box. A seat may have a different **page** owner than the terrace;
 its stable address remains the same.
 
+### Screened crosswise apartment courts
+
+A deep, narrower dry residential station can install two offset bars facing
+across a common court, instead of requiring a vehicle bay or repeating the
+longitudinal pair. [Screened court planning](screened-court.ts) leaves a 2.18 m
+side entry past the front screen, ties it to the owned street apron and lays
+one transverse walk feeding the four measured native stairs. The crosswalk
+shifts away from the children's bay to make that bay deeper without narrowing
+any approach. Sand play fits shallow courts; a larger clear envelope allows
+active climbing. A separate seat addresses the same walk from the opposite
+side. Both pads remove real corners where they can return unpaved ground
+without taking the wheelchair arrival or equipment footprint.
+
+This is strictly a pedestrian layout. It cannot consume a signed vehicle
+approach, existing planned estate activity, L-court, protected land, return,
+public programme, or manually drawn stock. The offset mouth must fall on a
+retained at-grade span with at least 1.40 m of **actual sidewalk on the
+receiving bank**. An apron alone, a shoulder or a walk on the far side is
+not a pedestrian connection. Service, explicit zero detail, unsuitable
+terrain and compact or split-owned receiving sites keep their original layouts. Whole camera-spanning geometry and unchanged street
+ownership are not cropped at the page boundary. An unresolved apartment or
+facility restores the original plan atomically. No cars, garages or animals
+are implied by this lease. Follow the [native multi-seed contacts and refusal
+suite](../../../tests/integration/vector/russian-screened-estates.test.ts).
+Native desktop image review and mobile timing are separate checks.
+
 ### Civic gardens, squares and play grounds
 
 A modern Russian public garden inherits the surrounding soil across its
