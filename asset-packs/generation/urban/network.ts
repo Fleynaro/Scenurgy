@@ -16,6 +16,7 @@ import { localJunctionRadiusLimit, shareStaggeredThroat, trim, type Junction } f
 import { fitAcuteAprons } from "./acute-apron";
 import { allocate } from "./projection";
 import { turnHeadClaims } from "./turn-head";
+import { closeInterruptedStreets } from "./local-reconnect";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
@@ -328,7 +329,7 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
   } = tramPlan(input, surface, towns, drawing, edges, expand(area, 110), issues, campuses);
   for (const d of depots) edges.push(d.siding);
   edges.push(...spans);
-  return { edges, towns, kept, exchanges, area, tram, depots };
+  return { edges, towns, kept, exchanges, area, tram, depots, original: free, survey };
 }
 
 /** @param input - Page-local map and exact obstacle set. @param surface - Shared bed.
@@ -337,8 +338,9 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
  * the same topology. No mesh buffers are allocated during this stage. */
 export function streets(input: SurveyInput, surface: Surface) {
   const issues: Issue[] = [];
-  const { edges, towns, kept, exchanges, area, tram, depots } = bed(input, surface, issues);
-  if (towns.length) edges.push(...riverStreets(input, surface, bed));
+  const { edges: originalEdges, towns, kept, exchanges, area, tram, depots, original, survey } = bed(input, surface, issues);
+  if (towns.length) originalEdges.push(...riverStreets(input, surface, bed));
+  const edges = closeInterruptedStreets(survey, surface, original, kept, originalEdges, tram, exchanges.flatMap(intervals));
   const nodes = trim(edges);
   shareStaggeredThroat(nodes, edges, (edge, a, b) => {
     const middle = interpolate(a.p, b.p, .5);
