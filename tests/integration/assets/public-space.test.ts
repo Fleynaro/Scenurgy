@@ -18,6 +18,7 @@ const modules = import.meta.glob<{ default: readonly GalleryBuilder[] }>(
 );
 const { builders, catalog } = await discover(modules);
 const cases: Record<string, GalleryValues> = {
+  carousel: { stations: 7, radius: 4.94, coaches: 3, headroom: 2.88, stroke: 0.34, bays: 13 },
   "observation-wheel": { cabins: 13, radius: 19.1, laced: false, web: 1.07, drop: 0.48, mullions: 9 },
   "ride-entry": { lane: 1.26, length: 7.7, mirror: true, steps: 5, rail: 1.22, lower: false },
   fountain: {
@@ -109,7 +110,7 @@ function audit(model: GalleryModel) {
   }
   return { bytes, parts, hash: digest.digest("hex"), triangles: measure(model).triangles };
 }
-it("discovers exactly the eleven standalone fixture families without a scene entry", () => {
+it("discovers exactly the twelve standalone fixture families without a scene entry", () => {
   expect(catalog.warnings).toEqual([]);
   expect([...builders.keys()].sort()).toEqual(
     Object.keys(cases)

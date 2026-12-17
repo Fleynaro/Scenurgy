@@ -70,7 +70,10 @@ export const sculptureRoles = [
 export const rideRoles = [
   "axle", "spoke", "gondola", "window", "roof", "deck", "gate", "counter", "handrail", "frame",
 ] as const;
-type Role = (typeof roles)[number] | (typeof sculptureRoles)[number] | (typeof rideRoles)[number];
+/** The 1.3 vocabulary is additive. Earlier pinned symbol lists do not change. */
+export const carouselRoles = ["carriage", "carving", "drum", "saddle", "valance"] as const;
+type Role = (typeof roles)[number] | (typeof sculptureRoles)[number] |
+  (typeof rideRoles)[number] | (typeof carouselRoles)[number];
 interface Detail {
   /** Largest visible level, all if unspecified. */ last?: Level;
   /** Request a stable physics proxy independent of current render detail. */ solid?: boolean;
