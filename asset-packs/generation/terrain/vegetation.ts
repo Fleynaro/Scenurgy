@@ -15,11 +15,12 @@ import { treeSeasonContext } from "../core/season";
 import type { Approach } from "./access";
 import { cultivation } from "./cultivation";
 import { undergrowth } from "./copse";
+import { groveFootprint, groveTreeSeat } from "./grove-ground";
 import { edgeCover, verges, exposed, groveCover } from "./meadow";
 import { cuts, fade, noise, outside, type LandSurface } from "./fields";
 
 type Cover = "tree" | "shrub" | "grass" | "rock" | "flower";
-type Site = { classId: Cover; seed: number; yaw: number; params?: Values };
+type Site = { classId: Cover; seed: number; yaw: number; params?: Values; groundY?: number };
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 /** Capacity for canopy overhang, distinct from root-to-water separation.
  * Also bounds the number of outside candidate centres visited for one page. */
@@ -518,7 +519,7 @@ function* groveSites(
       const context = input.contextAt(p);
       if (context.region !== "russia") continue;
       const mask = field.landscape.survey(p);
-      if (mask.relief || (mask.forest <= 0 && context.plantCover === 0))
+      if (mask.forest <= 0 && context.plantCover === 0)
         continue;
       const weight = groveCover(map.seed, { ...p, ...mask }, context, "canopy");
       if (
@@ -527,6 +528,14 @@ function* groveSites(
         field.waterAt(p) !== undefined
       )
         continue;
+      let groundY;
+      if (mask.relief) {
+        const footprint = groveFootprint(p, 0.8);
+        if (context.landUse === "industrial" || context.landUse === "service" ||
+            input.landUseOverlap?.(footprint, ["industrial", "service"])) continue;
+        groundY = groveTreeSeat(field, p, footprint);
+        if (groundY === undefined) continue;
+      }
       // Fit the mature cohort only where it has room to spread. Do not
       // move a root or clip branches according to the requested LOD.
       const belt = noise(map.seed ^ 5153, p.x, p.z, 31);
@@ -539,6 +548,7 @@ function* groveSites(
       const site: Site = {
         classId: "tree",
         params: young ? poplar : lime,
+        ...(groundY === undefined ? {} : { groundY }),
         yaw:
           (Math.round(turn * 4) * Math.PI) / 2 +
           (turn * 4 - Math.round(turn * 4)) * 0.22,
@@ -698,7 +708,7 @@ export async function populate(
       continue;
     }
     const asset = result.asset;
-    const pose = placement(asset, p, field.groundAt(p), site.yaw);
+    const pose = placement(asset, p, site.groundY ?? field.groundAt(p), site.yaw);
     if (site.classId === "tree" && site.params) {
       const box = groveBounds(
         p,

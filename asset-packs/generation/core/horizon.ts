@@ -149,7 +149,7 @@ export function horizon(
       const box = groveBounds(p, site.yaw, tree.width, tree.depth);
       if (blockers(box).length || surface.works.some((w) => touches(box, w.bounds))) continue;
     }
-    batch(p).tree(id, { ...p, y: surface.groundAt(p) }, site.yaw, tree);
+    batch(p).tree(id, { ...p, y: site.groundY ?? surface.groundAt(p) }, site.yaw, tree);
   }
   // Both representations use the same strand invitations and exclusions.
   // Emit only supported shade silhouettes; booths, nets and terraces

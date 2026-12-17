@@ -4,6 +4,7 @@ import { boundsOf, dice, PAGE_SIZE } from "../core/index";
 import { foliageMap } from "../core/foliage";
 import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
 import type { Approach } from "./access";
+import { groveFootprint, groveGrassSeat } from "./grove-ground";
 import { fade, noise, outside, type LandSurface } from "./fields";
 import { edgeCover, exposed, island, groveCover, mownMargin } from "./meadow";
 
@@ -321,7 +322,7 @@ export function undergrowth(
         survey.wet > 4 &&
         survey.sea > 35 &&
         survey.field > 6;
-      const gap = groves && interior && !refs.length && !survey.relief;
+      const gap = groves && interior && !refs.length;
       if (!lawn && (refs.length || (!gap && interior && survey.major >= 35))) continue;
       const context = input.contextAt(p);
       const grove =
@@ -354,6 +355,15 @@ export function undergrowth(
         continue;
       const grade = orient(p, field, roll("wind") * Math.PI * 2);
       if (!grade) continue;
+      let y = grade.y;
+      if (grove && survey.relief) {
+        const footprint = groveFootprint(p, reach);
+        if (context.landUse === "industrial" || context.landUse === "service" ||
+            input.landUseOverlap?.(footprint, ["industrial", "service"])) continue;
+        const seat = groveGrassSeat(field, p, footprint, grade);
+        if (seat === undefined) continue;
+        y = seat;
+      }
       // Interior median beds get a separate low stock, not 1.6 m thorn
       // bushes on the sight line. Their outermost grass tips remain
       // below 60 cm. An open inspection route remains beside each plot.
@@ -381,7 +391,7 @@ export function undergrowth(
         ? Math.min(context.urbanDetail ?? 1, context.plantCover ?? 1) : 0;
       out.push({
         id,
-        at: { ...p, y: grade.y },
+        at: { ...p, y },
         yaw: grade.yaw,
         classId: "grass",
         providerId: "generation:edge-flora",

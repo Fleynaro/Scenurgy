@@ -31,10 +31,12 @@ function clip(subject: readonly XZ[], edgeA: XZ, edgeB: XZ, sign: number): XZ[] 
 /** Measure the actual piecewise-affine ground under a convex bearing.
  * A pond or hump may lie entirely inside a slab. It would be missed by
  * edges, diagonals, and center samples. Extrema can only be at vertices of
- * the clipped native terrain faces, including interior lattice knots. */
+ * the clipped native terrain faces, including interior lattice knots.
+ * With an affine plane supplied, the same extrema bound signed residuals. */
 export function surveyBearing(
   surface: LandSurface,
   footprint: readonly XZ[],
+  planeAt?: (p: XZ) => number,
 ): GroundBearing | undefined {
   const first = footprint[0];
   if (!first || footprint.length < 3 || footprint.length > 16) return undefined;
@@ -56,7 +58,7 @@ export function surveyBearing(
   // under this bounding rectangle agrees, each affine triangle also agrees
   // exactly, so all clipped points have this same elevation. Never use
   // corners alone, nor this shortcut where an excavation overrides the bed.
-  if (!surface.works.length) {
+  if (!planeAt && !surface.works.length) {
     const y = surface.knot(x0, z0).y;
     let level = true;
     for (let iz = 0; level && iz <= nz; ++iz)
@@ -79,7 +81,7 @@ export function surveyBearing(
       before = point;
     }
     for (const point of covered) {
-      const h = surface.groundAt(point);
+      const h = surface.groundAt(point) - (planeAt?.(point) ?? 0);
       min = Math.min(min, h);
       max = Math.max(max, h);
     }

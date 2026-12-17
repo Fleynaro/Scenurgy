@@ -466,3 +466,22 @@ The focused `tests/integration/vector/urban-retained-foundations.test.ts`
 checks both authored layouts, old walk/soil contacts in the actual game
 surface grid, table/house support, planted roots, fixed Near/Far footprints
 and an explicit flat override using the same editable map parameter.
+
+### Graded groves and soil contacts
+
+Urban relief changes elevations, not whether an existing dry, unused grove can
+grow. Retain the same world-addressed canopy and understorey invitations in
+modern Russian districts. Only on the relief branch, confirm that a real
+bearing patch fits: the upright tree's collar seats on the lowest continuous
+ground beneath it, and each tuft retains the shared contour grade while its
+entire root plane is checked against the native terrain triangles. A steep or
+unsupported patch remains bare rather than floating. Far trees share the same
+socket; Far understorey remains omitted. No road, parcel, water, planting,
+season or cultivation permission is created by the relief slider.
+
+Try the South-lanes and Upper-yard-pocket in **Russian city · River town**
+(seed 23041). An authored Context covering the same existing neighbourhood,
+with its existing density and a nonzero Urban relief, retains the eligible
+plants; an explicit 0 keeps the original ungraded stock. **Kama hillside
+gardens** uses its existing relief without an extra context. **Western
+hillside quarter** remains a separate meadow habitat, not another dense grove.
