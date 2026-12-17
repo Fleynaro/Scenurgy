@@ -22,6 +22,7 @@ import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt, restBay } from "./panel";
 import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
+import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
 import { residentialBlock } from "./residential-block";
 import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
 import { yardParkingEdge } from "./yard-parking-edge";
@@ -313,7 +314,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
     // A drive lease and three certified envelopes are all-or-nothing.
     // The existing pedestrian pairs still have first refusal on leftovers.
     const pair = residentialBlock(lot, input, step, request, skipInnerYard ? undefined : survey?.surface) ??
-      panelPair(lot, input, step, request);
+      panelPair(lot, input, step, request, skipInnerYard ? undefined : survey?.surface);
     if (pair) return pair;
   }
   const boundary: Plan | undefined =
@@ -692,6 +693,18 @@ export async function infill(
       }
       if (resolved.size === mandatory.length) certifiedStock = resolved;
       else slots = divide(lot, input, survey, true);
+    }
+    if (local && slots.some(slot => slot.id.startsWith(lot.id + reservedCourt))) {
+      const resolved = new Map<string, Asset>();
+      for (const slot of slots) {
+        const offer = slot.options[0];
+        if (!offer) break;
+        const verified = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
+        if (verified.issue || !reservedCourtStockFits(slot, verified.asset)) break;
+        resolved.set(slot.id, verified.asset);
+      }
+      if (resolved.size === slots.length) certifiedStock = resolved;
+      else slots = divide(lot, input, survey, false, false, true);
     }
     if (local) {
       const pocket = slots.filter(slot => slot.id.startsWith(lot.id + innerYardPocket));

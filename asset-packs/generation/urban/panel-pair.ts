@@ -1,4 +1,4 @@
-import type { Context, PageInput, ResolveRequest } from "../contracts";
+import type { Context, PageInput, ResolveRequest, Surface } from "../contracts";
 import { dice } from "../core";
 import { panelDoors, regionalOffer, regionalSkyline } from "../resolver/regional";
 import { courtTrees } from "./garden";
@@ -7,6 +7,7 @@ import { corners, offset } from "./metric";
 import { clearWalk, type Kind, type Slot } from "./pockets";
 import { restDepth, restLayout, restProfile, restWidth, spineWidth } from "./pair-rest";
 import { cornerPanelCourt } from "./panel-corner";
+import { reserveCourtProgramme, type CourtProgramme } from "./reserved-courtyard";
 
 const shellWidth = 13.4;
 const shellLength = 22.6;
@@ -29,6 +30,7 @@ export function panelPair(
   input: PageInput,
   rise: number,
   request: (slot: Slot, kind: Kind) => ResolveRequest,
+  surface?: Surface,
 ): Slot[] | undefined {
   const { id, at, yaw, width, pavingWidth, depth } = lot;
   if (!lot.panelPairFront || width < 30.5 || depth < 28 ||
@@ -40,20 +42,39 @@ export function panelPair(
   const seed = input.map.seed;
   const draw = (tag: string) => dice(seed, id + ":paired-panel:" + tag);
   const campaign = dice(seed, `${lot.corridor}:${String(lot.block)}:paired-panel`);
+  const mirror = draw("entry") > 0.5 ? 1 : -1;
+  const spineX = mirror * Math.min(0.5, Math.max(0, (width - 30) / 4));
+  const plan = surface && reserveCourtProgramme(lot, input, surface, rise, spineWidth, spineX);
+  if (plan) {
+    const fitted = surveyedPair(lot, input, rise, request, draw, mirror, spineX, plan);
+    if (fitted) return fitted;
+  }
   if (campaign > (lot.townGrain === "estate" ? 0.92 : 0.65) || draw("lease") > 0.84)
     return cornerPanelCourt(lot, input, rise, request);
+  return surveyedPair(lot, input, rise, request, draw, mirror, spineX);
+}
+
+function surveyedPair(
+  lot: Parcel,
+  input: PageInput,
+  rise: number,
+  request: (slot: Slot, kind: Kind) => ResolveRequest,
+  draw: (tag: string) => number,
+  mirror: number,
+  spineX: number,
+  plan?: CourtProgramme,
+): Slot[] | undefined {
+  const { id, at, yaw, width, pavingWidth, depth } = lot;
   const front = depth / 2;
   const back = -front;
   const street = front + lot.verge + lot.kerbReach;
-  const mirror = draw("entry") > 0.5 ? 1 : -1;
   const crooked = draw("stagger") > 0.47;
-  const spineX = mirror * Math.min(0.5, Math.max(0, (width - 30) / 4));
   const outerGap = (width - 2 * shellWidth - spineWidth) / 2;
   if (Math.abs(spineX) + 0.22 > outerGap) return;
   const gap = spineWidth / 2;
   const slots: Slot[] = [];
   const backs: [number, number] = [0, 0];
-  const stop = back + 3.4;
+  const stop = plan?.rear ?? back + 3.4;
   function piece(tag: string, x: number, z: number, w: number, d: number, options: readonly Kind[]) {
     if (w < 1 || d < 1) return;
     const pos = offset(at, yaw, x, z);
@@ -70,10 +91,13 @@ export function panelPair(
   // Preserve the adjoining continuous street footway; the narrow T arm
   // leaves soil for screen planting instead of infilling the whole lawn.
   if (!paving("street", 0, street - clearWalk / 2, pavingWidth, clearWalk) ||
-      !paving("walk", spineX, (street - clearWalk + back + 3.4) / 2,
-        spineWidth, street - clearWalk - back - 3.4)) return;
+      !paving("walk", spineX, plan ? (street - clearWalk + stop) / 2 : (street - clearWalk + back + 3.4) / 2,
+        spineWidth, plan ? street - clearWalk - stop : street - clearWalk - back - 3.4)) return;
   for (const side of [-1, 1] as const) {
     const lift = side === mirror && draw("height") > 0.21;
+    // The new public programme requires a proven native walk-up entrance.
+    // Leave mixed lift-slab wings to the unchanged original panel layout.
+    if (plan && lift) return;
     const pitch = lift ? 3.2 : 3.25;
     const core = lift ? 3.05 : 2.85;
     const bodyDepth = lift ? 10 : 9.4;
@@ -87,7 +111,8 @@ export function panelPair(
       },
     } satisfies Kind;
     const x = spineX + side * (gap + shellWidth / 2);
-    const z = crooked ? side * mirror * Math.min(2.3, (depth - shellLength) * 0.37) : 0;
+    const z = plan ? plan.wingZ : crooked ? side * mirror * Math.min(2.3, (depth - shellLength) * 0.37) : 0;
+    if (plan && z - shellLength / 2 < plan.front + 0.38) return;
     const b = piece("block" + String(side), x, z, shellWidth, shellLength, [building]);
     if (!b) return;
     const turn = -side * Math.PI / 2;
@@ -124,10 +149,14 @@ export function panelPair(
     if (crown >= 3.6) {
       const t = piece("grove" + String(side), x + (draw("tree-shift" + String(side)) - 0.5) * 2.3,
         edge + 0.5 * crown, crown, crown,
-        courtTrees((draw("tree") > 0.49) === (side === mirror), 0.37 * crown, true));
+        // A reserved rear moves the wing forward, preserving its original
+        // planting socket with a smaller native crown on that shorter bank.
+        courtTrees((draw("tree") > 0.49) === (side === mirror), (plan ? 0.28 : 0.37) * crown, true));
       if (t) slots.push(t);
     }
   }
+  if (plan) return [...slots, ...plan.stock];
+
   // The only new ground lease is the measured 3.4 m tail of this very
   // lot. Where a stagger delays the free side, the curve starts later.
   // Keep the old lane and all door approaches exactly as surveyed.
