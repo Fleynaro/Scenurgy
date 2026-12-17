@@ -815,8 +815,14 @@ same allowed park at two adjacent stations along the complete run. It does not
 reserve a new road or change a Director's explicit zero. Established dual-sided,
 American and unmarked streets keep their existing selection rules and width limits.
 
-A shortcut still needs two real, signed **facing** walks. The bank across the
-carriageway is irrelevant. Existing protected land and water setbacks still apply,
+A through shortcut still needs two real, signed **facing** walks. The bank across
+the carriageway is irrelevant. If a deliberately marked field instead has exactly
+one adjacent drawn street, a shorter curved promenade can leave and return to
+two separate sockets on its park-facing sidewalk. It bends inside the available
+land, rather than painting a rectangle on the field. The same sidewalk, grade
+and parcel checks apply. Where two street sources already bound the field,
+removing a facing sidewalk will not produce a substitute loop. No extra editor
+control or implicit park is added. Existing protected land and water setbacks still apply,
 and explicit industrial or transport-service contours block the occupied trail.
 If its requested road connection is unsafe, a park stays unbuilt there rather
 than placing a path up to a live lane. Native grading and aggregate finish are
@@ -825,7 +831,9 @@ unchanged.
 The [River Town regression](../../../tests/integration/vector/russian-park-frontage.test.ts)
 exercises the original authored drawing and a second seed with no northern
 host, the two real north road sockets, the separate southern path, and the
-explicit side-zero override.
+explicit side-zero override. [Single-frontage checks](../../../tests/integration/vector/russian-park-walk.test.ts)
+compare broad and compact drawn parks, sample both physical mouths and preserve
+the sidewalk and street bytes.
 
 ### Residential front gardens
 

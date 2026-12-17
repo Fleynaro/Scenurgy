@@ -44,7 +44,7 @@ export type Context = Readonly<{
   wetness?: number;
   /** Deliberate urban promenade on a dry riverbank, not a coast-wide default. */
   riverfront?: number;
-  /** Opt in on an authored field to survey paths between public sidewalks. */
+  /** Opt in on an authored field to survey paths between real public sidewalk sockets. */
   parkPaths?: number;
   /** Explicit exterior land programme; omission inherits, and mixed resets an exclusive parent. */
   landUse?: LandUse;

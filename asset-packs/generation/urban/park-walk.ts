@@ -3,7 +3,7 @@ import { boundsOf, dice, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
 import { roadY } from "./district";
 import type { Parcel } from "./frontage";
-import { address, corners, cut, distance, heading, occupies, offset, relative } from "./metric";
+import { address, corners, cut, distance, heading, occupies, offset, relative, sweep, within } from "./metric";
 import type { streets } from "./network";
 import { parkCourses, parkParams } from "./park-walk-paving";
 import type { Slot } from "./pockets";
@@ -12,7 +12,7 @@ import type { AccessCurve } from "./quay-access-paving";
 
 type Plan = ReturnType<typeof streets>;
 type Side = -1 | 0 | 1;
-type Bank = { id: string; at: XZ; yaw: number; length: number; radius: number; left: number; right: number };
+type Bank = { id: string; source: string; at: XZ; yaw: number; length: number; radius: number; left: number; right: number };
 type Candidate = { lot: Parcel; score: number };
 const modern = (c: Context) => c.region === "russia" &&
   (c.era === undefined || c.era === "modern") &&
@@ -74,8 +74,10 @@ export function parkWalks(
     const length = distance(first, last);
     if (length < 12) return [];
     return [{bounds: expand(boundsOf([first,last]), l.width / 2),
-      value: { id: piece.id, at: first, yaw: heading(first,last), radius: l.width / 2, length, left, right }}];
+      value: { id: piece.id, source: piece.source, at: first, yaw: heading(first,last), radius: l.width / 2, length, left, right }}];
   }));
+  const authoredStreets = new Set(input.map.features.flatMap(f => f.kind === "line" && f.role === "road" ? [f.id] : []));
+  const sources = new Map(plan.pieces.map(p => [p.id, p.source]));
   const raw: Candidate[] = [];
   for (const area of areas) {
     const field = boundsOf(area.points);
@@ -84,6 +86,111 @@ export function parkWalks(
     // A cell is a selection scope, never geometry. Work only in the
     // current signed halo of a potentially long park.
     const best = new Map<string, Candidate>();
+    /**
+     * @param a - Start street bank. @param b - End bank (possibly the same physical run).
+     * @param t - Start station in metres. @param u - End station.
+     * @param aSign - Start park-facing side. @param bSign - End park-facing side.
+     * @param bow - Signed inward handle length for a one-frontage excursion.
+     * Try the existing pocket/grade/parcel checks unchanged for either graph.
+     */
+    const propose = (
+      a: Bank, b: Bank, t: number, u: number, aSign: number, bSign: number, bow?: number,
+    ) => {
+      const from = offset(a.at, a.yaw, aSign * a.radius, t);
+      const to = offset(b.at, b.yaw, bSign * b.radius, u);
+      const len = distance(from,to);
+      if (len < 10 || len > 24.5) return;
+      const chord = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
+      // For a same-bank curve both endpoints are at its kerb, but the
+      // park authorizes the apex, not the midpoint of the kerb chord.
+      const anchor = bow === undefined ? chord : offset(chord,a.yaw,aSign*.75*bow,0);
+      const c = input.contextAt(anchor);
+      if (!pointInPolygon(anchor, area.points) || !modern(c) || (c.parkPaths ?? 0) <= 0) return;
+      const id = address(area.id, "park-walk", a.id, t.toFixed(3), b.id, u.toFixed(3));
+      const seed = input.map.seed;
+      const lead = bow ?? len * (0.30 + 0.06 * dice(seed, id + ":bend"));
+      const curve: AccessCurve = [from, offset(from, a.yaw, aSign * lead, 0),
+        offset(to, b.yaw, bSign * lead, 0), to];
+      const sign = dice(seed, id + ":shelter") < 0.5 ? -1 : 1;
+      const station = 5 + Math.floor(dice(seed, id + ":station") * 3);
+      // A returning path should not fill the lawn with a widened sitting
+      // bay. Its mean tangent follows the host; the park-facing sign is
+      // the outside edge of the bow at the rest stations.
+      const options: Side[] = (c.parkPaths ?? 0) < .44 ? [0]
+        : bow === undefined ? [sign, sign === 1 ? -1 : 1, 0] : [aSign < 0 ? -1 : 1, 0];
+      for (const side of options) {
+        const rows = parkCourses(curve, side, station);
+        if (!rows.length) continue;
+        const points = rows.flatMap(q => [q.left, q.right]), bounds = boundsOf(points);
+        const at = {x: (bounds.min.x+bounds.max.x)/2,z: (bounds.min.z+bounds.max.z)/2};
+        const site = input.contextAt(at);
+        if (!modern(site) || (site.parkPaths ?? 0) <= 0) continue;
+        const section = (p: XZ, host: Bank, side: number) =>
+          side * relative(host.at, host.yaw, p).x >= host.radius - 1e-7;
+        if (points.some(p => !modern(input.contextAt(p)) || !section(p,a,aSign) ||
+            !section(p,b,bSign) || surface.wetDistance(p) < 15 ||
+            (surface.seaDistance?.(p) ?? Infinity) < 35)) continue;
+        if (input.reservations.some(r => touches(r.bounds, bounds))) continue;
+        const nearby = lots(expand(bounds, 0.08)), found = roads(bounds), veto = limits(bounds);
+        let blocked = false;
+        const footprint = [];
+        for (let i = 1; !blocked && i < rows.length; i++) {
+          const p = rows[i-1], q = rows[i];
+          if (!p || !q) { blocked = true; break; }
+          const quad = [p.left,p.right,q.right,q.left], box = boundsOf(quad);
+          const axis = {x: q.x - p.x, z: q.z - p.z};
+          const run = Math.min(distance(p.left,q.left),distance(p.right,q.right));
+          footprint.push(box);
+          const house = nearby.some(l => touches(l.bounds, expand(box, 0.08)) &&
+            (l.roadWidth === 0 || overlaps(quad, corners(offset(l.at,l.yaw,0,(l.verge+l.kerbReach)/2),
+              l.yaw, l.pavingWidth, l.depth + l.verge + l.kerbReach))));
+          const g = support(quad);
+          // The first/last mouth can extend a short way to the kerb
+          // beyond the park boundary. It cannot follow an empty field.
+          blocked = (i >= 4 && i <= rows.length - 4 &&
+            (quad.some(v => !pointInPolygon(v, area.points) || (input.contextAt(v).parkPaths ?? 0) <= 0) ||
+             (bow !== undefined && quad.some((v,j) => !within(area.points,v,quad[(j+1)%quad.length] ?? v,0))))) ||
+            ["left","right"].some(k => {
+              const p0 = k === "left" ? p.left : p.right, q0 = k === "left" ? q.left : q.right;
+              return axis.x * (q0.x - p0.x) + axis.z * (q0.z - p0.z) <= 1e-5;
+            }) ||
+            Math.abs(q.y - p.y) > 0.052 * run || house ||
+            !g || g.min < 4.999 || g.max > 5.001 || !!input.protectedLand?.(quad) ||
+            !!input.landUseOverlap?.(quad, ["industrial", "service"]) ||
+            veto.some(v => overlaps(quad,v)) ||
+            found.some(f => f.id !== a.id && f.id !== b.id && occupies(quad, f.run));
+        }
+        if (blocked) continue;
+        const w = bounds.max.x - bounds.min.x + 0.001, d = bounds.max.z - bounds.min.z + 0.001;
+        const slots: Slot[] = [{ id, at, width: w, depth: d, y: 5,
+          options: [{ classId: "public-paving", params: parkParams(at,curve,side,station) }] }];
+        const rest = rows[station];
+        if (side && rest && (site.urbanDetail ?? 1) >= 0.45 && input.lod < 2) {
+          const bench = { x: rest.x + side * 2.23 * rest.side.x, z: rest.z + side * 2.23 * rest.side.z };
+          const face = Math.atan2(-side * rest.side.x, -side * rest.side.z);
+          const apron = [...rows.map(r => r.left), ...rows.map(r => r.right).reverse()];
+          const feet = corners(bench, face, 1.92, 0.84);
+          if (feet.every(p => pointInPolygon(p, apron) && side *
+              ((p.x - rest.x) * rest.side.x + (p.z - rest.z) * rest.side.z) > 1.34))
+            slots.push({ id: id + ":bench", at: bench, turn: face, y: 5 + rest.y, width: 2.75, depth: 2.75,
+              streetside: "square", options: [{ classId: "bench",
+                params: { places: 3, gap: 0, width: 0.54, shell: "wood", armEnds: false, armStep: 0 } }] });
+        }
+        const lot: Parcel = {
+          id, at, yaw: 0, width: w, depth: d, bounds, pavingWidth: w, source: area.id,
+          context: site, verge: 0, kerbReach: 0, roadWidth: 0, returns: [], parkWalk: { slots, footprint },
+          density: site.density ?? 0.63, centerScore: 0, urbanity: 1, court: true,
+          village: false, exposed: false, station: 0, count: 1, block: 0, corridor: a.id,
+        };
+        // An offset spine must never become the quota grid. Rank by
+        // actual length, side seating, and a bounded per-seed preference.
+        const key = address(area.id, Math.floor(at.x / 68), Math.floor(at.z / 68));
+        const score = len - (side ? 1.1 : 0) + 1.2 * dice(seed, id + ":fit");
+        const old = best.get(key);
+        if (!old || score < old.score || (score === old.score && id < old.lot.id)) best.set(key,{lot,score});
+        break;
+      }
+    };
     for (const a of eligible) for (const t of endpoints(a)) {
       const axis = offset(a.at, a.yaw, 0, t);
       if (!touches(expand(boundsOf([axis]), 24), view)) continue;
@@ -98,91 +205,50 @@ export function parkWalks(
         // bank across the carriageway. Both park mouths must already exist.
         if (!aSign || !bSign || (aSign < 0 ? a.left : a.right) < parkWalkMinimum ||
             (bSign < 0 ? b.left : b.right) < parkWalkMinimum) continue;
-        const from = offset(a.at, a.yaw, aSign * a.radius, t);
-        const to = offset(b.at, b.yaw, bSign * b.radius, bt.z);
-        const len = distance(from,to);
-        if (len < 10 || len > 24.5) continue;
-        const anchor = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
-        const c = input.contextAt(anchor);
-        if (!pointInPolygon(anchor, area.points) || !modern(c) || (c.parkPaths ?? 0) <= 0) continue;
-        const id = address(area.id, "park-walk", a.id, t.toFixed(3), b.id, bt.z.toFixed(3));
-        const seed = input.map.seed;
-        const lead = len * (0.30 + 0.06 * dice(seed, id + ":bend"));
-        const curve: AccessCurve = [from, offset(from, a.yaw, aSign * lead, 0),
-          offset(to, b.yaw, bSign * lead, 0), to];
-        const sign = dice(seed, id + ":shelter") < 0.5 ? -1 : 1;
-        const station = 5 + Math.floor(dice(seed, id + ":station") * 3);
-        const options: Side[] = (c.parkPaths ?? 0) >= 0.44 ? [sign, sign === 1 ? -1 : 1, 0] : [0];
-        for (const side of options) {
-          const rows = parkCourses(curve, side, station);
-          if (!rows.length) continue;
-          const points = rows.flatMap(q => [q.left, q.right]), bounds = boundsOf(points);
-          const at = {x: (bounds.min.x+bounds.max.x)/2,z: (bounds.min.z+bounds.max.z)/2};
-          const site = input.contextAt(at);
-          if (!modern(site) || (site.parkPaths ?? 0) <= 0) continue;
-          const section = (p: XZ, host: Bank, side: number) =>
-            side * relative(host.at, host.yaw, p).x >= host.radius - 1e-7;
-          if (points.some(p => !modern(input.contextAt(p)) || !section(p,a,aSign) ||
-              !section(p,b,bSign) || surface.wetDistance(p) < 15 ||
-              (surface.seaDistance?.(p) ?? Infinity) < 35)) continue;
-          if (input.reservations.some(r => touches(r.bounds, bounds))) continue;
-          const nearby = lots(expand(bounds, 0.08)), found = roads(bounds), veto = limits(bounds);
-          let blocked = false;
-          const footprint = [];
-          for (let i = 1; !blocked && i < rows.length; i++) {
-            const p = rows[i-1], q = rows[i];
-            if (!p || !q) { blocked = true; break; }
-            const quad = [p.left,p.right,q.right,q.left], box = boundsOf(quad);
-            const axis = {x: q.x - p.x, z: q.z - p.z};
-            const run = Math.min(distance(p.left,q.left),distance(p.right,q.right));
-            footprint.push(box);
-            const house = nearby.some(l => touches(l.bounds, expand(box, 0.08)) &&
-              (l.roadWidth === 0 || overlaps(quad, corners(offset(l.at,l.yaw,0,(l.verge+l.kerbReach)/2),
-                l.yaw, l.pavingWidth, l.depth + l.verge + l.kerbReach))));
-            const g = support(quad);
-            // The first/last mouth can extend a short way to the kerb
-            // beyond the park boundary. It cannot follow an empty field.
-            blocked = (i >= 4 && i <= rows.length - 4 &&
-              quad.some(v => !pointInPolygon(v, area.points) || (input.contextAt(v).parkPaths ?? 0) <= 0)) ||
-              ["left","right"].some(k => {
-                const p0 = k === "left" ? p.left : p.right, q0 = k === "left" ? q.left : q.right;
-                return axis.x * (q0.x - p0.x) + axis.z * (q0.z - p0.z) <= 1e-5;
-              }) ||
-              Math.abs(q.y - p.y) > 0.052 * run || house ||
-              !g || g.min < 4.999 || g.max > 5.001 || !!input.protectedLand?.(quad) ||
-              !!input.landUseOverlap?.(quad, ["industrial", "service"]) ||
-              veto.some(v => overlaps(quad,v)) ||
-              found.some(f => f.id !== a.id && f.id !== b.id && occupies(quad, f.run));
+        propose(a,b,t,bt.z,aSign,bSign);
+      }
+    }
+
+    if (best.size === 0) {
+      // Only a genuinely single-frontage park can turn back to its own
+      // street. Count physical paved sources before filtering footways:
+      // loss of a facing sidewalk on a two-street site is not permission
+      // to swap the requested connection for a different route.
+      const touching = roads(expand(field, 7)).filter(p =>
+        sources.has(p.id) && occupies(area.points,sweep(p.run.a,p.run.b,p.run.radius+5.25)));
+      const adjacent = new Set(touching.flatMap(p => {
+        const source = sources.get(p.id);
+        return source ? [source] : [];
+      }));
+      const only = [...adjacent][0];
+      if (adjacent.size === 1 && only && authoredStreets.has(only)) {
+        for (const bank of eligible) {
+          // A bent road may wrap the parcel under one source ID. Require
+          // genuinely collinear physical frontage; do not mask a lost mouth.
+          if (bank.source !== only || touching.some(p => [p.run.a,p.run.b].some(v =>
+            Math.abs(relative(bank.at,bank.yaw,v).x)>.12))) continue;
+          const stations = area.points.map(p=>relative(bank.at,bank.yaw,p));
+          const lo = Math.max(3.35,Math.min(...stations.map(p=>p.z))+1.2);
+          const hi = Math.min(bank.length-3.35,Math.max(...stations.map(p=>p.z))-1.2);
+          // Probe only metres that the actual parcel has available.
+          // Sparse shallow parcels prefer a compact curve; deeper frontage
+          // can sustain a longer stay without leaving planted park land.
+          for (const side of [-1,1]) {
+            if ((side < 0 ? bank.left : bank.right) < parkWalkMinimum) continue;
+            const depth = Math.max(...stations.map(p=>side*p.x))-bank.radius;
+            if (depth < 5 || hi-lo < 11.6) continue;
+            for (const [fraction, maximum] of [[.45,15.6],[.65,18.9]] as const) {
+              const span = Math.max(10.5,Math.min(maximum,(hi-lo)*fraction));
+              if (span > hi-lo-.3) continue;
+              const lead = Math.min((depth-1.6)*1.22,span*(.46+.085*dice(input.map.seed,area.id+":promenade")));
+              if (lead < 3.1) continue;
+              for (const position of [.24,.5,.75]) {
+                const t = lo+(hi-lo-span)*position;
+                if (!touches(expand(boundsOf([offset(bank.at,bank.yaw,0,t)]),24),view)) continue;
+                propose(bank,bank,t,t+span,side,side,lead);
+              }
+            }
           }
-          if (blocked) continue;
-          const w = bounds.max.x - bounds.min.x + 0.001, d = bounds.max.z - bounds.min.z + 0.001;
-          const slots: Slot[] = [{ id, at, width: w, depth: d, y: 5,
-            options: [{ classId: "public-paving", params: parkParams(at,curve,side,station) }] }];
-          const rest = rows[station];
-          if (side && rest && (site.urbanDetail ?? 1) >= 0.45 && input.lod < 2) {
-            const bench = { x: rest.x + side * 2.23 * rest.side.x, z: rest.z + side * 2.23 * rest.side.z };
-            const face = Math.atan2(-side * rest.side.x, -side * rest.side.z);
-            const apron = [...rows.map(r => r.left), ...rows.map(r => r.right).reverse()];
-            const feet = corners(bench, face, 1.92, 0.84);
-            if (feet.every(p => pointInPolygon(p, apron) && side *
-                ((p.x - rest.x) * rest.side.x + (p.z - rest.z) * rest.side.z) > 1.34))
-              slots.push({ id: id + ":bench", at: bench, turn: face, y: 5 + rest.y, width: 2.75, depth: 2.75,
-                streetside: "square", options: [{ classId: "bench",
-                  params: { places: 3, gap: 0, width: 0.54, shell: "wood", armEnds: false, armStep: 0 } }] });
-          }
-          const lot: Parcel = {
-            id, at, yaw: 0, width: w, depth: d, bounds, pavingWidth: w, source: area.id,
-            context: site, verge: 0, kerbReach: 0, roadWidth: 0, returns: [], parkWalk: { slots, footprint },
-            density: site.density ?? 0.63, centerScore: 0, urbanity: 1, court: true,
-            village: false, exposed: false, station: 0, count: 1, block: 0, corridor: a.id,
-          };
-          // An offset spine must never become the quota grid. Rank by
-          // actual length, side seating, and a bounded per-seed preference.
-          const key = address(area.id, Math.floor(at.x / 68), Math.floor(at.z / 68));
-          const score = len - (side ? 1.1 : 0) + 1.2 * dice(seed, id + ":fit");
-          const old = best.get(key);
-          if (!old || score < old.score || (score === old.score && id < old.lot.id)) best.set(key,{lot,score});
-          break;
         }
       }
     }

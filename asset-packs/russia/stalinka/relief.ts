@@ -293,40 +293,50 @@ export function balcony(
       }
     }
   }
-  if (d.level < 2) {
-    for (let i = 1; i < n; i += d.level ? 3 : 1) {
-      const x = u + (i / n - 0.5) * (w - bar),
-        spindle = id + ".bar" + String(i);
-      e.box(id, spindle, "Baluster", role, x, y + h / 2, lip, bar * 0.74, h, bar * 0.74);
-      if (!d.level && stone) {
-        e.box(
-          id,
-          spindle,
-          "Baluster",
-          role,
-          x,
-          y + h * 0.31,
-          lip,
-          bar * 1.22,
-          h * 0.29,
-          bar * 1.22,
-        );
-        e.box(
-          id,
-          spindle,
-          "Baluster",
-          role,
-          x,
-          y + h * 0.84,
-          lip,
-          bar * 1.18,
-          h * 0.07,
-          bar * 1.18,
-        );
-      }
+  // The actual World selects this Far stock even close to a building. Keep
+  // a bounded subset of the existing Mid rods down to the slab. Dropping every
+  // spindle made a cast balustrade and an iron guard look like the same bare
+  // two-post frame; choosing from the same station list keeps LOD IDs stable.
+  const stride = d.level ? 3 : 1,
+    stations = Math.ceil((n - 1) / stride),
+    retained = d.level === 2 ? Math.min(4, stations) : stations;
+  for (let k = 0; k < retained; k++) {
+    const index = d.level === 2 && retained > 1
+      ? Math.round(k * (stations - 1) / (retained - 1))
+      : k;
+    const i = 1 + index * stride;
+    const x = u + (i / n - 0.5) * (w - bar),
+      spindle = id + ".bar" + String(i);
+    e.box(id, spindle, "Baluster", role, x, y + h / 2, lip, bar * 0.74, h, bar * 0.74);
+    if (!d.level && stone) {
+      e.box(
+        id,
+        spindle,
+        "Baluster",
+        role,
+        x,
+        y + h * 0.31,
+        lip,
+        bar * 1.22,
+        h * 0.29,
+        bar * 1.22,
+      );
+      e.box(
+        id,
+        spindle,
+        "Baluster",
+        role,
+        x,
+        y + h * 0.84,
+        lip,
+        bar * 1.18,
+        h * 0.07,
+        bar * 1.18,
+      );
     }
-    e.box(id, id + ".shoe", "BottomRail", role, u, y + (stone ? 0.07 : 0.15), lip, w, bar, bar);
   }
+  if (d.level < 2)
+    e.box(id, id + ".shoe", "BottomRail", role, u, y + (stone ? 0.07 : 0.15), lip, w, bar, bar);
   if (!portico) return;
   const height = portico * p.storeyHeight - 0.212;
   for (const s of [-1, 1]) {
