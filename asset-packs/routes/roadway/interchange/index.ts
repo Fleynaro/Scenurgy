@@ -1,7 +1,7 @@
 import type { Footway } from "../footway";
 import type { DriveCut } from "../dropped-crossings";
 import type { PriorityTableEnd } from "../priority-table";
-import { addTurnHead, type TurnEnd } from "../turn-head";
+import { addTurnHead, turnHeadEnd, type TurnHead } from "../turn-head";
 import { RouteSkin } from "../../core/skin";
 import { offset } from "../../core/index";
 import type { RoutePort } from "../../core/index";
@@ -57,7 +57,7 @@ function assemble(
   signal?: AbortSignal,
   look?: RoadSurfaceLook,
   cuts?: readonly DriveCut[],
-  heads?: readonly TurnEnd[],
+  heads?: readonly TurnHead[],
   footway?: Footway,
   separated?: ReadonlySet<string>,
   surveyedTurn = false,
@@ -103,6 +103,8 @@ function assemble(
   if(priorityTable && (plan.spans.length!==1 || graph.edges.length!==1 || heads?.length || separated?.size ||
       surveyedTurn || cuts?.length || plan.spans.some(({edge})=>edge.bridge||edge.oneWay||edge.bend)))
     throw new RangeError("Priority table must stay on an isolated feeder");
+  const startHead = heads?.find(h => turnHeadEnd(h) === "start");
+  const endHead = heads?.find(h => turnHeadEnd(h) === "end");
   const exposure = roadExposure(look);
   const eligible = exposure
     ? plan.spans.filter(({ edge }) => !edge.bridge && !edge.oneWay).length
@@ -146,7 +148,7 @@ function assemble(
       priorityTable,
     );
     const first = skin.contact.length;
-    row.build(!from.radius && !heads?.includes("start"), !to.radius && !heads?.includes("end"),
+    row.build(!from.radius && !startHead, !to.radius && !endHead,
       band ? band.reserve : 0, curve);
     const last = skin.contact.length;
     for (const end of ["start", "end"] as const) {
@@ -178,8 +180,8 @@ function assemble(
         ...(band && envelope && { envelope }) });
       openings.set(node.id, list);
     }
-    if (heads?.includes("start")) addTurnHead(skin, id, from.at, "start", p, footway);
-    if (heads?.includes("end")) addTurnHead(skin, id, to.at, "end", p, footway);
+    if (startHead) addTurnHead(skin, id, from.at, startHead, p, footway);
+    if (endHead) addTurnHead(skin, id, to.at, endHead, p, footway);
     markings(row, edge.oneWay, band ? band.reserve : 0, !!curve);
     const structure = edge.bridge ? bridgeSettings(edge.bridge) : undefined;
     // Reserve the full wearing section plus the actual lateral stock. A
@@ -275,7 +277,7 @@ export function projectInterchange(
   signal?: AbortSignal,
   look?: RoadSurfaceLook,
   cuts?: readonly DriveCut[],
-  heads?: readonly TurnEnd[],
+  heads?: readonly TurnHead[],
   footway?: Footway,
   separated?: ReadonlySet<string>,
   surveyedTurn = false,

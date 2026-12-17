@@ -403,8 +403,8 @@ export function streets(input: SurveyInput, surface: Surface) {
     return runs.filter((run) => touches(run.bounds, area)).map((run) => ({ id: piece.id, run }));
   });
   for (const site of depots) paved.push(depotFootprint(site));
-  for (const { piece, end, run } of turnHeadClaims(pieces, nodes, paved, input, surface)) {
-    const route = { ...piece.route, turnHeads: [...(piece.route.turnHeads ?? []), end] };
+  for (const { piece, head, run } of turnHeadClaims(pieces, nodes, paved, input, surface)) {
+    const route = { ...piece.route, turnHeads: [...(piece.route.turnHeads ?? []), head] };
     // Keep existing piece identity for its frontage and estate-feeder maps.
     Object.assign(piece, { route });
     paved.push({ id: piece.id, run });

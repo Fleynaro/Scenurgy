@@ -102,4 +102,4 @@ export type { RoadNetwork, RoadNode, RoadLink } from "./interchange";
 export { raisedRailMotorPartition, raisedRailRoadEnvelope } from "./interchange/motor-bands";
 export type { RaisedRailMotorPartition } from "./interchange/motor-bands";
 export { diamond, market, orbital } from "./interchange/examples";
-export { turningRings, type TurnEnd } from "./turn-head";
+export { turningRings, turnHeadEnd, turnHeadLateralMax, type TurnEnd, type TurnHead } from "./turn-head";

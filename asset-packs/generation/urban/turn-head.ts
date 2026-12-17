@@ -1,4 +1,4 @@
-import { turningRings, type TurnEnd } from "@scenurgy/routes-pack/roadway";
+import { turnHeadEnd, turnHeadLateralMax, turningRings, type TurnHead } from "@scenurgy/routes-pack/roadway";
 import type { Context, Surface, XZ } from "../contracts";
 import { boundsOf, pointInPolygon } from "../core";
 import { expand, spatialIndex, touches } from "../core/spatial";
@@ -9,30 +9,35 @@ import { cut, occupies, offset, sweep } from "./metric";
 import type { RoadPiece, Sweep } from "./types";
 
 type Probe = { readonly id: string; readonly run: Sweep };
-type Claim = { readonly piece: RoadPiece; readonly end: TurnEnd; readonly run: Sweep };
+type Claim = { readonly piece: RoadPiece; readonly head: TurnHead; readonly run: Sweep };
 
 const modern = (c: Context) => c.region === "russia" &&
   (c.era === "modern" || c.era === undefined) && c.urbanDetail !== 0 &&
   (c.density ?? 0.74) >= 0.27 && (c.industry ?? 0) < 0.64;
 
 /** @param piece - Retained native section, not the underlying draft.
- * @param end - One certified terminal socket before native road tessellation.
+ * @param head - One certified terminal socket and optional offset before tessellation.
  * @returns Exact in-world inner/outer rings and the conservative round
  * reservation. Native and horizon consume the very same dimensions. */
-export function turnHeadContours(piece: RoadPiece, end: TurnEnd) {
+export function turnHeadContours(piece: RoadPiece, head: TurnHead) {
   const l = piece.route.links[0];
   if (!l) return;
+  const end = turnHeadEnd(head);
+  const lateral = typeof head === "string" ? 0 : head.lateral;
   const socket = piece.route.nodes[end === "start" ? l.from : l.to];
   if (!socket) return;
   const w = allocate(l).walkLeft ?? 0;
-  const { inner, outer, centre } = turningRings(l.width / 2 - w, w);
+  const { inner, outer, centre } = turningRings(l.width / 2 - w, w, lateral);
   const at = offset(piece.at, piece.yaw, socket.x, socket.z);
   const turn = piece.yaw + (end === "start" ? Math.PI : 0);
   const project = ({ x, z }: XZ) => offset(at, turn, x, z);
   const land = outer.map(project);
   const radius = 6.2 + w + 0.1;
-  const head = sweep(project(centre), project(centre), radius);
-  const run = { ...head, bounds: expand(boundsOf(land), 0.1) };
+  const pivot = project(centre);
+  // The displaced mouth is not wholly within the bulb's old radial
+  // reservation. Sweeping from the unchanged port also covers its throat.
+  const footprint = sweep(lateral ? at : pivot, pivot, radius);
+  const run = { ...footprint, bounds: expand(boundsOf(land), 0.1) };
   return { at, centre: project(centre), inner: inner.map(project), outer: land, run };
 }
 
@@ -70,12 +75,30 @@ export function turnHeadClaims(
       ? [{ bounds: boundsOf(f.points), value: f.points }]
       : []));
   const claims: Claim[] = [];
+  const flanks: Claim[][] = [];
+  type Contour = NonNullable<ReturnType<typeof turnHeadContours>>;
+  const admissible = ({ at, outer, centre, run }: Contour) =>
+    [at, centre, ...outer].every(q => modern(read(q)) && surface.wetDistance(q) >= 10 &&
+      (surface.seaDistance?.(q) ?? Infinity) >= 26 &&
+      Math.abs(surface.groundAt(q) - (roadY - 0.08)) <= 0.025 &&
+      Math.abs(surface.urbanLiftAt?.(q) ?? 0) <= 0.001) &&
+    !input.protectedLand?.(outer) && !parks(run.bounds).some(loop => intersects(outer, loop)) &&
+    !input.reservations.some(r => touches(r.bounds, run.bounds));
+  const conflicts = (plan: Contour, id: string, margin = 0) =>
+    roads(margin ? expand(plan.run.bounds, margin) : plan.run.bounds).some(r => {
+      if (r.id === id) return false;
+      const test = margin ? { ...r.run, radius: r.run.radius + margin, bounds: expand(r.run.bounds, margin) } : r.run;
+      return occupies(plan.outer, test);
+    });
   for (const piece of pieces) {
     const { route } = piece, edge = route.links[0];
     if (piece.classId !== "road" || route.links.length !== 1 || !edge || edge.deck ||
         edge.use || edge.bend || edge.transitOnly || route.tram?.length ||
         // Preserve at least 1.2 m walking clearance around the taper.
         edge.width < 9 || edge.width > 11 || !modern(read(piece.at))) continue;
+    const section = allocate(edge);
+    // Native stock can only continue equal sidewalks around this bulb.
+    if (section.walkLeft < 1.2 || section.walkLeft !== section.walkRight) continue;
     const a = route.nodes[edge.from], b = route.nodes[edge.to];
     if (!a || !b || a.x || b.x || a.y || b.y || b.z - a.z < 7 ||
         Math.abs(piece.at.y - roadY) > 0.000001) continue;
@@ -87,22 +110,45 @@ export function turnHeadClaims(
           node.arms[0]?.run.overRiver || node.arms[0]?.run.socket || !modern(read(at)))
         continue;
       const fit = turnHeadContours(piece, end);
-      if (!fit) continue;
-      const { outer, centre, run } = fit;
-      if ([at, centre, ...outer].some((q) => !modern(read(q)) ||
-          surface.wetDistance(q) < 10 || (surface.seaDistance?.(q) ?? Infinity) < 26 ||
-          Math.abs(surface.groundAt(q) - (roadY - 0.08)) > 0.025 ||
-          Math.abs(surface.urbanLiftAt?.(q) ?? 0) > 0.001) ||
-        input.protectedLand?.(outer) || parks(run.bounds).some((loop) => intersects(outer, loop)) ||
-        input.reservations.some((r) => touches(r.bounds, run.bounds)) ||
-        roads(run.bounds).some((r) => r.id !== piece.id && occupies(outer, r.run)))
+      if (!fit || !admissible(fit)) continue;
+      if (!conflicts(fit, piece.id)) {
+        claims.push({ piece, head: end, run: fit.run });
         continue;
-      claims.push({ piece, end, run });
+      }
+      // A neighbouring kerb can occupy one side of the centre survey.
+      // Reusing the open flank keeps the full diameter without adding an
+      // outlet inside a nearby T, across rails or into a signed park. Leave
+      // a physical verge between the shifted stock and the other road.
+      const shifted: Claim[] = [];
+      for (const metres of [turnHeadLateralMax / 2, turnHeadLateralMax]) for (const sign of [-1, 1]) {
+        const head = { end, lateral: sign * metres } as const;
+        const alternative = turnHeadContours(piece, head);
+        if (alternative && admissible(alternative) && !conflicts(alternative, piece.id, 0.24))
+          shifted.push({ piece, head, run: alternative.run });
+      }
+      if (shifted.length) flanks.push(shifted);
     }
   }
   // Source ownership decides competing expansions; enumeration and draw
   // distance do not. Include every candidate in the existing survey halo.
   const index = spatialIndex(claims.map((s) => ({ bounds: s.run.bounds, value: s })));
-  return claims.filter((s) => !index(s.run.bounds).some((p) =>
+  const centered = claims.filter(s => !index(s.run.bounds).some(p =>
     p.piece.id < s.piece.id && touches(p.run.bounds, s.run.bounds)));
+  // A new one-sided option may not evict an existing centred head. Keep
+  // author/receipt order out of the fallback leases as well.
+  const established = spatialIndex(centered.map(s => ({ bounds: s.run.bounds, value: s })));
+  const adapted: Claim[] = [];
+  const key = (options: Claim[]) => {
+    const first = options[0];
+    return first ? first.piece.id + ":" + turnHeadEnd(first.head) : "";
+  };
+  for (const options of flanks.sort((a, b) => {
+    const left = key(a), right = key(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  })) {
+    const clear = options.find(s => !established(s.run.bounds).length &&
+      !adapted.some(p => touches(p.run.bounds, s.run.bounds)));
+    if (clear) adapted.push(clear);
+  }
+  return [...centered, ...adapted];
 }

@@ -1,5 +1,5 @@
 import type { Bounds, Context, XYZ, XZ } from "../contracts";
-import type { PriorityTableEnd } from "@scenurgy/routes-pack/roadway";
+import type { PriorityTableEnd, TurnHead } from "@scenurgy/routes-pack/roadway";
 
 /**
  * A local network, not the provider's recipe. All centreline coordinates are
@@ -10,7 +10,7 @@ export interface RouteSpec {
   /** Owner-certified replacement for one existing residential zebra. */
   readonly priorityTable?: PriorityTableEnd;
   /** Degree-one sockets with measured local bearing for a passenger-car turnaround. */
-  readonly turnHeads?: readonly ("start" | "end")[];
+  readonly turnHeads?: readonly TurnHead[];
   /** A directionally fitted crossing has two surveyed landing banks.
    * Use native lowered kerbs on both even outside the split-footway style. */
   readonly pairedLandings?: true;

@@ -1297,6 +1297,22 @@ editor's geometry or the allocated lane/sidewalk width. See the
 for real tread and footway contact, opposite-side/rotated editor layouts
 and the preserved refusal states.
 
+### A turn at a true neighbourhood road end
+
+When the centred turning fan at an actual straight, level modern Russian dead
+end would intersect a retained road, a splayed throat can shift the *same* 6.2 m
+turning radius to the available flank, by 1.2 or 2.4 m. The existing motor and
+walking mouths do not move. The planner also needs clear flat bearing and a
+physical verge to any nearby retained carriageway; a protected park, required
+placement or already accepted centred turnaround is never evicted. It does not
+connect roads or cross railway/bridge reservations to obtain more room. Only
+matched, usable footways share this stock, and no traffic spawn is added inside.
+
+The [admission](turn-head.ts) and native/Horizon graphics use the same local
+contour and stock. The [native road-end checks](../../../tests/integration/vector/russian-turn-head.test.ts)
+measure both types of socket, tyre and walking contact in industrial seed 39
+and the mixed market drawing, including a nearby reserved-green rejection.
+
 ### Walking across a whole civic green block
 
 A broader authored `Field` with positive `parkPaths` may connect its two
