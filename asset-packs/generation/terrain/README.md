@@ -664,3 +664,30 @@ packet was 15,620,864 bytes under the existing limit; none added triangles.
 The American and winter controls were exact. Coarser horizon samples
 retain their existing tessellation. Desktop visual review is separate
 from these native terrain geometry and albedo measurements.
+
+### Preserve ground patches in flat Russian horizon sectors
+
+The populated ground still uses its native 4 m terrain lattice. A flat
+horizon owner can otherwise have only one central pigment sample per 128 m:
+the existing border fan stretches that colour along long triangles and erases
+interior grass, clay and damp ground as the near window recedes. The
+[flat land sampler](horizon-ground.ts) replaces that fan only if two actual
+native samples differ from it by at least 0.045 in linear RGB. A 16 m internal
+lattice restores the large patches, and its zipper keeps the exact 4 m
+perimeter coordinates, normals and pigment of the populated page.
+
+This only affects verified, level, modern Russian urban ground. Owners
+with water, coastal ground, authored fields or forests, a different region,
+winter, service/industrial programme or an explicit planting/detail opt-out
+keep their original survey. Native, sloped and landscape apron paths remain
+unchanged. No grass, textured map, collision, picking source, material or
+draw is added. An admitted 128 m owner adds 48 vertices, 96 flat triangles
+and 2,496 wire bytes (at most 9,984 bytes across a four-owner sector).
+
+[The signed horizon test](../../../tests/integration/vector/russian-flat-horizon-ground.test.ts)
+compares the old fan with actual Native colours in River Town, Panel Estates
+and Capital Avenue. A separate footprint audit excludes broad occupied
+surfaces and shows the remaining exposed-ground colour error (95th
+percentile, linear RGB distance) fall from 0.148 to 0.077, 0.152 to 0.086
+and 0.098 to 0.081 in their tested owners. This is native packet and pigment
+evidence, not a rendered screenshot or GPU performance result.

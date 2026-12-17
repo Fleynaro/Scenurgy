@@ -10,6 +10,7 @@ import { snowCover } from "./season";
 import { riparianDeposit } from "./riparian-deposit";
 import { terracePigment } from "./riverfront";
 import { districtSward } from "./district-sward";
+import { flatHorizonGround, refineFlatHorizon } from "./horizon-ground";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
  * variegated soil, flood sediment and the high snow line depend on the same
@@ -457,6 +458,10 @@ export function surfaceMeshes(
         fan(c, a, south);
       }
     }
+  } else if (compact && refineFlatHorizon(bounds, surface, contextAt, s => soilSample(surface, s, contextAt))) {
+    // Better albedo interpolation only. The compact survey has already
+    // proved a dry, constant-height page, so no shoreline belongs here.
+    flatHorizonGround(bounds, surface, (a, b, c) => indices.push(vertex(a), vertex(b), vertex(c)));
   } else if (compact) {
     const center = vertex(
       surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2),
