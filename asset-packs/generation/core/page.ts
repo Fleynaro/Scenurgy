@@ -2,6 +2,7 @@ import { streetFronts } from "./street-fronts";
 import { streetGuards } from "./street-guards";
 import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
 import { fortificationProviders } from "../resolver/fortification";
+import { shareWireStock } from "./wire-stock";
 import type {
   Bounds,
   Instance,
@@ -579,10 +580,10 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             const instances = [...detailed.instances, item].sort(compareId);
             const candidate = { ...detailed, instances };
             if (bytes(instances) <= LIMITS.pageBytes && gate(detailed, candidate) &&
-                (detailed === canonical || gate(canonical, candidate))) return candidate;
+                (detailed === canonical || gate(canonical, candidate))) return shareWireStock(candidate);
           }
         }
-        return detailed;
+        return shareWireStock(detailed);
       } catch (error) {
         if (signal?.aborted) return stop();
         if (error instanceof ContextConflict) return bad(address, bounds, [error.issue]);
