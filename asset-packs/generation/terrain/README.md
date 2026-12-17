@@ -519,3 +519,7 @@ ordinary signed root, slope and leaf swatch, leaving open soil between
 plants rather than adding a second scattering pass. A local work-use
 override, water, road, existing reservations, managed lawns, groves,
 winter, zero cover or Far projection keep their original behavior.
+An authored medieval area vetoes a modern dry-verge variant only where it
+intersects the plant's existing reserved footprint. A distant medieval
+district does not change the modern verge's shape, and a thin protected
+overlap keeps the original plant even when its root remains outside.

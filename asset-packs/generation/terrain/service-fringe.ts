@@ -8,6 +8,7 @@ const uses = ["industrial", "service"] as const;
 type Use = (typeof uses)[number];
 type Gate = { readonly zone: Area; readonly use: Use; readonly winding: number };
 type DryForm = "stubble" | "tussocks";
+type VergeWindow = Pick<PageInput, "lod" | "map" | "bounds" | "contextAt" | "protectedLand" | "landUseOverlap">;
 const hasUse = (u: LandUse | undefined): u is Use => u === "industrial" || u === "service";
 
 /** @param p - Previously admitted root outside the work enclosure.
@@ -40,9 +41,9 @@ function innerPoint(p: XZ, gate: Gate): XZ | undefined {
  * Exterior plots choose weathered stubble near the disturbed soil and
  * isolated lean seed heads in broad shelter farther out. A work-use
  * mask, author override or occupied path always has precedence. */
-export function serviceFringe(input: PageInput) {
+export function serviceFringe(input: VergeWindow) {
   const overlaps = input.landUseOverlap;
-  if (input.lod === 2 || input.protectedLand || !overlaps) return undefined;
+  if (input.lod === 2 || !overlaps) return undefined;
   const broad = expand(input.bounds, outer + 8);
   const gates = input.map.features.flatMap((zone) => {
     const use = zone.context?.landUse;
@@ -76,8 +77,11 @@ export function serviceFringe(input: PageInput) {
     }
     if (separation === outer) return undefined;
     const { min, max } = footprint;
-    if (overlaps([min, { x: max.x, z: min.z }, max, { x: min.x, z: max.z }], uses))
-      return undefined;
+    const loop = [min, { x: max.x, z: min.z }, max, { x: min.x, z: max.z }];
+    // The era survey is shared by the entire drawing. A distant historic
+    // area does not veto this verge; a protected sliver through its occupied
+    // ground does, even when the root and all four corners remain modern.
+    if (input.protectedLand?.(loop) || overlaps(loop, uses)) return undefined;
     // A connected but uneven belt; coherent gaps and pockets follow the
     // author's oblique edge rather than repeated cells or an axis-aligned pad.
     const patch = noise(seed ^ 4813, p.x + .24 * p.z, p.z, 38) +
