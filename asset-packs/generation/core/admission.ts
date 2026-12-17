@@ -10,7 +10,7 @@ import type {
   VectorMap,
   XZ,
 } from "../contracts";
-import { LAND_USE_AREAS, LAND_USES } from "../contracts";
+import { LAND_USE_AREAS, LAND_USES, RIVER_CONTINUATIONS } from "../contracts";
 import { LIMITS } from "./geometry";
 import { REGIONAL_STYLES } from "../regions";
 
@@ -302,7 +302,7 @@ function array(
   return Array.from(value);
 }
 
-type Budget = { vertices: number; required: number };
+type Budget = { vertices: number; required: number; riverContinuations: number };
 
 /** Resolve ids after sorting so references do not depend on stroke order. */
 function checkCircuits(drawing: readonly Feature[]) {
@@ -371,7 +371,7 @@ function features(
   mode: VectorMap["mode"],
 ): readonly Feature[] {
   const ids = new Set<string>();
-  const budget: Budget = { vertices: 0, required: 0 };
+  const budget: Budget = { vertices: 0, required: 0, riverContinuations: 0 };
   return Object.freeze(
     raw
       .map((item) => {
@@ -496,7 +496,7 @@ function features(
         );
         const points = Object.freeze(list);
         if (kind === "line") {
-          keys(o, [...BASE, "points", "width", "height"], source);
+          keys(o, [...BASE, "points", "width", "height", "continuation"], source);
           const role = select(o.role, LINE, "line role", source);
           if ((mode === "interior") !== (role === "corridor"))
             refuse(
@@ -510,6 +510,15 @@ function features(
               source,
               "unsupported",
             );
+          if (role !== "river" && o.continuation !== undefined)
+            refuse("Continuation applies only to rivers.", source, "unsupported");
+          const continuation = o.continuation === undefined ? undefined
+            : select(o.continuation, RIVER_CONTINUATIONS, "river continuation", source);
+          if (continuation) {
+            budget.riverContinuations += continuation === "both" ? 2 : 1;
+            if (budget.riverContinuations > LIMITS.riverContinuations)
+              refuse("River continuation endpoint budget exceeded.", source, "budget");
+          }
           const elevated =
             role === "tram" && o.height !== undefined && o.height !== 0;
           const cap: readonly [number, number] =
@@ -525,6 +534,7 @@ function features(
             kind,
             role,
             points,
+            ...(continuation && { continuation }),
             ...(o.width !== undefined
               ? { width: num(o.width, cap, "width", source) }
               : {}),

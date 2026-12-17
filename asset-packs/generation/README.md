@@ -160,3 +160,13 @@ Cropped/offscreen owners, Far, authored pins and nonregional material stay stock
 offline A/B control and is not part of authored-map data.
 The [rail construction](../russia/khrushchyovka/README.md) includes actual steel,
 unchanged entries and geometry/transport regressions.
+
+### Bounded river continuation
+
+The optional editor [river continuation](../../apps/client/generation/README.md#continue-a-drawn-river)
+passes a single direction flag on an exterior river. [Source completion](core/river-continuation.ts)
+compiles it once, after authored road completion and before native terrain
+or reservations. The generated tails have their own spatial index and do
+not suppress previously inferred macro water. The construction uses the
+seed, signed source geometry, real swept clearance and the existing sediment,
+water, optics and terrain mesh path. The default has no new source or output.

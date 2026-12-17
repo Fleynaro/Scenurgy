@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 test("New world opens vector authoring with reversible, editable primitives", async ({
   page,
@@ -44,6 +45,9 @@ test("New world opens vector authoring with reversible, editable primitives", as
   await page.mouse.move(box.x + 176, box.y + 222, { steps: 6 });
   await page.mouse.up();
   await expect(page.getByRole("combobox", { name: "Vertex", exact: true })).toContainText("3 / 3");
+  const reach = page.getByLabel("River continuation");
+  await expect(reach).toHaveValue("");
+  await reach.selectOption("both");
   await button("Point").click();
   await board.click({ position: { x: 210, y: 146 } });
   await page.getByLabel("Object class").fill("house");
@@ -52,6 +56,7 @@ test("New world opens vector authoring with reversible, editable primitives", as
   const file = page.waitForEvent("download");
   await button("Export").click();
   const path = await (await file).path();
+  expect(await readFile(path, "utf8")).toMatch(/"continuation"\s*:\s*"both"/u);
   await button("Clear").click();
   const input = page.locator("input[type=file]");
   await input.setInputFiles(path);

@@ -1,6 +1,6 @@
 import { EnclosurePanel } from "./EnclosurePanel";
 import { useState } from "react";
-import { LAND_USE_AREAS, LAND_USES, LIMITS, REGIONAL_STYLES } from "@scenurgy/generation-pack/authoring";
+import { LAND_USE_AREAS, LAND_USES, LIMITS, REGIONAL_STYLES, RIVER_CONTINUATIONS } from "@scenurgy/generation-pack/authoring";
 import type {
   Area,
   Context,
@@ -673,6 +673,23 @@ export function Inspector({
             put(change(feature, "width", v));
           }}
         />
+      )}
+      {feature.kind === "line" && feature.role === "river" && (
+        <label title="Only add a short bend in clear terrain. Existing roads, water and reserved land stay intact.">
+          River continuation
+          <select
+            value={feature.continuation ?? ""}
+            onChange={(e) => {
+              const selected = RIVER_CONTINUATIONS.find((value) => value === e.currentTarget.value);
+              put(change(feature, "continuation", selected));
+            }}
+          >
+            <option value="">Keep drawn endpoints</option>
+            <option value="start">At first vertex</option>
+            <option value="end">At last vertex</option>
+            <option value="both">At both ends</option>
+          </select>
+        </label>
       )}
       {feature.kind === "line" && feature.role === "tram" && (
         <>

@@ -14,6 +14,7 @@ import type {
 import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
 import { completionReach, extendRoad, macroFeatures } from "./macro";
+import { continueRivers } from "./river-continuation";
 import {
   compareId,
   expand,
@@ -403,6 +404,16 @@ export function prepareMap(input: unknown): {
   const index = spatialIndex(
     map.features.map((value) => ({ value, bounds: featureBounds(value) })),
   );
+  // The added wet corridors are source-scoped once per revision. Keep their
+  // separate spatial index so they cannot suppress the pre-existing macro
+  // waters or change which authored strokes participate in the editor.
+  const extras = map.mode === "exterior"
+    ? continueRivers(map, (bounds) => macroFeatures(map, bounds, index(completionReach(bounds))))
+    : [];
+  const continued = extras.length
+    ? spatialIndex(extras.map((value) => ({ value, bounds: featureBounds(value) })))
+    : undefined;
+  const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   const contextual = spatialIndex(
     canonical.features
       .filter((f) => f.context !== undefined)
@@ -500,14 +511,15 @@ export function prepareMap(input: unknown): {
   };
   function featuresFor(bounds: Bounds): VectorMap {
     if (map.mode === "interior") return map;
-    const local = index(expand(bounds, 384)).sort(compareId);
+    const halo = expand(bounds, 384);
+    const local = index(halo);
     const competitors = index(completionReach(bounds));
-    const features = [...local, ...macroFeatures(map, bounds, competitors)].sort(compareId);
+    const features = [...local, ...(continued?.(halo) ?? []), ...macroFeatures(map, bounds, competitors)].sort(compareId);
     return { ...map, features };
   }
   return {
     prepared: {
-      map,
+      map: completed,
       contextAt,
       ...landUses,
       featuresFor,

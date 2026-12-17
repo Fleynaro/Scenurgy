@@ -75,6 +75,24 @@ normalization as any vector drawing.
   imports do not replace the draft. Keep a file before leaving the page;
   the map file does not include rendered geometry, camera pose or runtime checkpoints.
 
+### Continue a drawn river
+
+With a river selected, use **River continuation** to extend the first
+vertex, last vertex or both. **Keep drawn endpoints** is the default,
+including for older imports. The saved v1 line still contains only its
+original points and full width. It can optionally store
+`continuation: "start" | "end" | "both"` (up to 64 requested endpoints
+per map). No generated points are written back to the drawing.
+
+The native worker may add a shallow, seeded bend, starting on the outgoing
+tangent. The search is up to 192 m along that tangent and is discarded if
+less than 64 m is safe. It makes no promise to join a lake and never
+invents a road crossing. Other water, existing roads/rail, pinned or
+required sites and protected land/relief win. A blocked end remains
+literal; the other end can still extend. The same choice applies in all
+regional styles, on either bank and after streaming a neighbouring page.
+See the [native river continuation checks](../../../tests/integration/vector/river-continuation.test.ts).
+
 ### District land use
 
 Draw a City, Settlement, District or Context area in an exterior plan. Select
@@ -194,7 +212,8 @@ two oblique authored river strokes. Reversing feature order and signed page dema
 retains the mesh and support hashes. Switching only the Russian quarter's authored
 relief leaves western stock and both clipped water surfaces unchanged; actual native
 triangles and driver ground prove the wet/dry, finite endpoint and seam checks. This
-is a native generation check, not an automatic river extension or browser smoke test.
+is a native generation check for literal endpoints, not the optional continuation
+mode above or a browser smoke test.
 
 Use the smaller view or lower geometry tier for dense pages. The hard
 packet budget is 16 MiB per page, with a 96 MiB resident frame budget.
