@@ -1,4 +1,5 @@
 import { panelDoors, regionalSkyline } from "../resolver/regional";
+import { planWaitingBay } from "./stop-waiting";
 import { recoverCornerWorkyards, type WorkyardCorner } from "./corner-workyards";
 import type { ParishLease } from "./parish/court";
 import { design } from "../resolver/regional-stock";
@@ -1157,6 +1158,17 @@ export async function infill(
     // Soil and trunk use the same anchor, bounds, crop and page owner.
     // Resolve the soil first and commit it only if its tree fits too.
     const planting: Instance[] = [];
+    if (slots.some(slot => slot.streetside === "platform")) {
+      const waiting = await planWaitingBay(lot, slots, input.lod, (slot, lod) =>
+        input.resolve(stockRequest({ ...input, lod }, lot, slot, slot.options[0]!, input.contextAt(slot.at))),
+        { offset, relative, grade: p => surface.groundAt(p) });
+      if (waiting) {
+        slots = slots.map(s => s.id === waiting.roof.id ? waiting.roof : s.id === waiting.seat.id ? waiting.seat : s);
+        certifiedStock ??= new Map<string, Asset>();
+        certifiedStock.set(waiting.roof.id, waiting.shelterAsset);
+        certifiedStock.set(waiting.seat.id, waiting.seatAsset);
+      }
+    }
     let panel: { instance: Instance; request: ResolveRequest } | undefined;
     let panelPaving: Instance | undefined;
     let dwelling: Asset | undefined;
