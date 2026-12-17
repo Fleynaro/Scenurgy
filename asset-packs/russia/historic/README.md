@@ -241,6 +241,12 @@ Each complete sash, including its transoms, shares one room. The two occupancy c
 | `metalColour`  | Downpipes and coping | #6E6054 | 0…16,777,215 | 1    |
 | `doorColour`   | Entry door           | #624037 | 0…16,777,215 | 1    |
 
+## Fitted street shop glazing
+
+`displayWidth` is an optional clear width in metres. Zero keeps the original divided sash without changing an existing saved recipe. A fitted insert is only placed in an intact non-door bay of the main ground-floor retail frontage. It does not widen side or yard windows or invent new entrances. At least 540 mm of masonry remains to each pier centreline; tall pilasters and larger mouldings require a wider return. If the aperture cannot fit a 1.85 m clear span and a 1.6 m straight opening below the fanlight, the original sash remains.
+
+The insert keeps the original sill datum, arch and exterior wall plane. A fixed lower plate sits below two physically separate upper lights, supported by a continuous transom and an upper-only mullion. The frame is recessed at every LOD; Near plates have thickness while Mid and Far retain separate outward panes. The historic door leaves, swing, approach and foundation remain untouched. The modern Russian urban resolver may widen a qualifying street-facing residential building's retail bay to fit the insert, but only where its masonry bay allows at least 2.1 m; the shared yard and commercial stock remain independent.
+
 ## Reproduce
 
 The [integration tests](../../../tests/integration/assets/russia-historic.test.ts) exercise the card, stock, tier changes, geometry constraints, three signed schedules and independently seeded defects. From the repository root:

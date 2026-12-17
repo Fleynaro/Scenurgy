@@ -135,6 +135,7 @@ export function surveyHistoric(
             entrance,
             deck,
             rich && !!p.hoodPeriod && i % p.hoodPeriod === 0,
+            street,
           );
           if (deck) {
             // Clip the apron to the edge and repeated module spacing, otherwise

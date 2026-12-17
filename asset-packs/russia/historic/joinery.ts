@@ -91,6 +91,55 @@ function ageing(e: Elevation, p: Historic, o: Bay, w: number, detail: number) {
   }
 }
 
+/** A fixed plate-glass insert in an intact former masonry sash bay. The lower
+ * plate shows the goods; the top two lights stop at a continuous transom.
+ * All measures are in the wall chart (u horizontal, y up, z outward). Stock
+ * stops intersect only their glazing seats; no new part projects past the wall.
+ * @param e - One exterior elevation and its owned draft.
+ * @param p - Validated joinery sizes and editable transom station.
+ * @param id - Existing window assembly; the portal is a separate mechanism.
+ * @param u - Horizontal center of the surveyed opening, in metres.
+ * @param base - Height of the existing opening base above local grade.
+ * @param pane - Depth datum of the glazing inside the actual reveal.
+ * @param w - Clear width between the two retained masonry piers.
+ * @param h - Straight portion of the opening below the existing fanlight.
+ * @param frame - Existing new or original joinery material.
+ */
+function streetDisplay(
+  e: Elevation, p: Historic, id: string, u: number, base: number, pane: number,
+  w: number, h: number, frame: Finish,
+) {
+  const rail = p.frame, mid = u - w / 2, peak = base + h;
+  // A commercial insert needs a large lower plate and a real light over it:
+  // keep 0.88 m below and 0.40 m above the rail center even at the extreme
+  // authored transom settings. Max rail thickness is 0.11 m.
+  const cut = Math.max(base + 0.88, Math.min(base + h * p.transom, peak - 0.40));
+  const inner = w - 2 * rail;
+  const trim = (suffix: string, x: number, y: number, width: number, height: number) => {
+    // A 52 mm member seated 18 mm outside the glass still has 36 mm of
+    // masonry reveal in front even at the minimum 80 mm recess.
+    e.box(id, id + ".display." + suffix, "WindowFrame", frame, x, y, pane + 0.018,
+      width, height, 0.052);
+  };
+  trim("left", mid + rail / 2, base + h / 2, rail, h);
+  trim("right", mid + w - rail / 2, base + h / 2, rail, h);
+  trim("sill", u, base + rail / 2, inner, rail);
+  trim("head", u, peak - rail / 2, inner, rail);
+  trim("transom", u, cut, inner, rail);
+  const lowerLo = base + rail, lowerHi = cut - rail / 2;
+  const upperLo = cut + rail / 2, upperHi = peak - rail;
+  trim("upper-mullion", u, (upperLo + upperHi) / 2, rail, upperHi - upperLo);
+  const light = (suffix: string, x: number, lo: number, hi: number, width: number) => {
+    const key = id + ".display." + suffix + ".pane", y = (lo + hi) / 2;
+    if (e.d.level === 0) e.box(id, key, "WindowPane", "glass", x, y, pane, width, hi - lo, 0.016);
+    else e.face(id, key, "WindowPane", "glass", x, y, pane, width, hi - lo);
+  };
+  light("lower", u, lowerLo, lowerHi, inner);
+  const width = (inner - rail) / 2;
+  light("upper-left", u - (width + rail) / 2, upperLo, upperHi, width);
+  light("upper-right", u + (width + rail) / 2, upperLo, upperHi, width);
+}
+
 /** Split the reveal from the optical aperture. A projecting bay and a flat one
  * have equal recess, and the unglazed state never publishes a window chart. */
 export function light(
@@ -102,6 +151,7 @@ export function light(
   axis: boolean,
   deck: boolean,
   hood: boolean,
+  publicFront = false,
 ) {
   const { d } = e,
     { u, y, z, h, bay, wall, f, parent } = o,
@@ -109,14 +159,24 @@ export function light(
     near = d.level === 0,
     full = near && detail > 0,
     sill = deck ? 0.1 : Math.min(p.sill, h * 0.27),
-    w = Math.min(bay - 0.46, axis ? p.axisWidth * bay : f ? p.openingWidth : p.groundWidth * bay),
-    strip = (bay - w) / 2,
+    stockWidth = Math.min(bay - 0.46, axis ? p.axisWidth * bay : f ? p.openingWidth : p.groundWidth * bay),
     margin = hood && f ? Math.min(h * 0.23, p.hoodRise + 0.5) : 0.47,
     top = Math.min(h - margin, p.openingHeight + p.sill),
-    rawRise = Math.min(
+    riseFor = (span: number) => Math.min(
       (top - sill) * 0.44,
-      w * 0.5 * (axis && f ? p.axisRise : f ? p.upperRise : p.groundRise),
+      span * 0.5 * (axis && f ? p.axisRise : f ? p.upperRise : p.groundRise),
     ),
+    absent = d.random(id + ".loss") < p.missing,
+    broken = !absent && d.random(id + ".break") < p.shattered,
+    // Leave at least 0.54 m of bonded masonry on each side; wide orders also
+    // need room for their half-shaft, moulding, and a 140 mm masonry return.
+    side = Math.max(0.54, p.pilaster / 2 + p.surround + 0.14),
+    offered = Math.min(p.displayWidth ?? 0, bay - 2 * side),
+    display = publicFront && f === 0 && !deck && p.streetUse === "retail" && !absent && !broken &&
+      offered >= Math.max(stockWidth, 1.85) && top - sill - riseFor(offered) >= 1.60,
+    w = display ? offered : stockWidth,
+    strip = (bay - w) / 2,
+    rawRise = riseFor(w),
     rise = rawRise > 0.035 ? rawRise : 0,
     spring = y + top - rise,
     base = y + sill,
@@ -125,9 +185,7 @@ export function light(
     pane = z - p.reveal,
     cy = base + height / 2,
     trim = Math.min(strip * 0.63, p.surround),
-    frame = d.random(id + ".sash") < p.replacement ? "trim" : "wood",
-    absent = d.random(id + ".loss") < p.missing,
-    broken = !absent && d.random(id + ".break") < p.shattered;
+    frame = d.random(id + ".sash") < p.replacement ? "trim" : "wood";
   d.group(id, "Window", e.at(u, cy, pane), parent);
   const fill = (x: number, y: number, W: number, H: number) => {
     if (d.level && z === 0) e.face(parent, o.id + ".wall", "ExteriorWall", wall, x, y, z, W, H);
@@ -141,7 +199,8 @@ export function light(
     courses(e, p, parent, o.id + ".bond", u, y, z, bay, h, w, sill, top - sill);
   ageing(e, p, o, w, detail);
 
-  glazing(e, p, id, u, cy, pane, z - 0.262, w, height, full, absent, broken);
+  if (display) streetDisplay(e, p, id, u, base, pane, w, height, frame);
+  else glazing(e, p, id, u, cy, pane, z - 0.262, w, height, full, absent, broken);
   const at = (x: number, Y: number, Z = 0) => e.at(u + x, Y, z + Z),
     rim = (a: V, b: V, g: number) => {
       d.beam(id + ".arch", "Archivolt", "light", a, b, g, g, { parent: id });
@@ -244,7 +303,7 @@ export function light(
         height + 0.06,
         0.11,
       );
-    if (full)
+    if (full && !display)
       e.box(
         id,
         side + ".jamb",
@@ -287,33 +346,35 @@ export function light(
       0.47,
     );
   if (!near) return;
-  for (let i = 1; i < p.lights; i++)
+  if (!display) {
+    for (let i = 1; i < p.lights; i++)
+      e.box(
+        id,
+        id + ".m" + String(i),
+        "WindowFrame",
+        frame,
+        u + w * (i / p.lights - 0.5),
+        cy,
+        pane + 0.02,
+        p.frame * 0.79,
+        height,
+        0.046,
+      );
     e.box(
       id,
-      id + ".m" + String(i),
+      id + ".bar",
       "WindowFrame",
       frame,
-      u + w * (i / p.lights - 0.5),
-      cy,
-      pane + 0.02,
-      p.frame * 0.79,
-      height,
-      0.046,
+      u,
+      base + height * p.transom,
+      pane + 0.032,
+      w,
+      p.frame,
+      0.055,
     );
-  e.box(
-    id,
-    id + ".bar",
-    "WindowFrame",
-    frame,
-    u,
-    base + height * p.transom,
-    pane + 0.032,
-    w,
-    p.frame,
-    0.055,
-  );
-  if (arch)
-    e.box(id, id + ".spring", "WindowFrame", frame, u, spring, pane + 0.026, w, p.frame, 0.052);
+    if (arch)
+      e.box(id, id + ".spring", "WindowFrame", frame, u, spring, pane + 0.026, w, p.frame, 0.052);
+  }
   if (!order || !full) return;
   if (hood && f && !deck && p.hoodRise > 0.01) {
     head(

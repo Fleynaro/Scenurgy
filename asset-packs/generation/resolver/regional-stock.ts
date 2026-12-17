@@ -233,6 +233,15 @@ export function design(r: ResolveRequest, form: Form): Values {
         finish: brick ? "brick" : office ? "stone" : "plaster",
         abandonment: 0, cracks: 0,
       };
+      // Treat a retail lease below occupied homes as an insert in the old
+      // bay rhythm, not a separate modern shop or a widened platform. Take
+      // at most 59% of a broad bay and 1.08 m less than its full structural
+      // span. Automatic procurement only fits a useful 2.10 m display;
+      // narrower buildings retain the smaller divided original windows.
+      const upperUse = sample("programme") < 0.51 ? "residential" : "civic";
+      const displayWidth = Math.floor(Math.min(0.59 * bayWidth, bayWidth - 1.08) * 20 + 1e-8) / 20;
+      const retrofit = !office && dense && r.frontage === "retail" && upperUse === "residential" &&
+        r.params?.groundWidth === undefined && displayWidth >= 2.10;
       return office ? {
         ...shared, floors: 4 + Math.floor(5 * height), forecourt: 0, yard: 0,
         westBays: 0, eastBays: 0, canopy: 1.75, upperUse: "office",
@@ -241,7 +250,8 @@ export function design(r: ResolveRequest, form: Form): Values {
         enamelColour: accent,
       } : {
         ...shared, floors: 2 + Math.floor(3 * height),
-        upperUse: sample("programme") < 0.51 ? "residential" : "civic",
+        upperUse,
+        ...(retrofit && { displayWidth }),
         storeyHeight: 3.85, openingHeight: 2.2,
         pedimentRise: sample("gable") < 0.7 ? 1.15 : 0,
         orderSpacing: sample("moulding") < 0.64 ? 2 : 0,
