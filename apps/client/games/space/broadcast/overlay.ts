@@ -3,7 +3,7 @@ import type { Verdict } from "../battle-clock";
 import { eras, factions, type BattleOptions } from "../battle-roster";
 import type { SpacePose } from "../physics";
 import type { Shot } from "./director";
-import { Milestones, standing } from "./score";
+import { Milestones, milestoneText, standing } from "./score";
 
 function label(parent: HTMLElement, name: string, text = "") {
   const element = document.createElement("div");
@@ -155,18 +155,7 @@ export function television(
       }
       const update = milestones.observe(poses);
       if (update) {
-        const { index, message } = update;
-        const side = battle.parts[index]?.ally ? left : right;
-        change(
-          feed,
-          time.textContent +
-            "  /  " +
-            side +
-            "  ·  " +
-            (names[index] ?? "Ship") +
-            "  /  " +
-            message,
-        );
+        change(feed, time.textContent + "  /  " + milestoneText(update, battle.parts, names, left, right));
         until = at + 3.5;
       }
       feed.hidden = !!verdict || at >= until;
