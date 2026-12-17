@@ -292,7 +292,10 @@ export type Reservation = Readonly<{
     a: XZ;
     b: XZ;
     radius: number;
+    /** Maximum admitted bank width for the broad phase. */
     width: number;
+    /** Physical banks in the direction a → b; absence keeps the common width. */
+    banks?: readonly [left: number, right: number];
     y: number;
   }>;
   id: string;
