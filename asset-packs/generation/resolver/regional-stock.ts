@@ -2,6 +2,7 @@ import type { ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
 import { snowCover, snowyRoof } from "../terrain/season";
 import { housingFinish } from "./regional-housing-finish";
+import { loggiaProgramme } from "./regional-loggia";
 
 const panel = [0xc7c2b5, 0xc1bec1, 0xcab99f, 0xbfb8a3, 0xd2cbba, 0xb6b2a8];
 const refaced = [0xeddcb8, 0xc3d1ce, 0xe3c4a8, 0xe5d8bf, 0xd7c9aa];
@@ -116,7 +117,10 @@ export function design(r: ResolveRequest, form: Form): Values {
         balconyColour: accent,
         replacement: Math.round(100 * (0.22 + 0.65 * cost)) / 100,
       };
-      if (lift)
+      if (lift) {
+        const floors = height < 0.12 ? 5 : height < 0.82 ? 9 : 12;
+        const depth = Math.min(13, Math.max(10, Math.floor(d - 7)));
+        const stagger = sections > 1 && d >= 21 ? 0.64 : 0;
         return {
           ...rhythm,
           ...(dense && {
@@ -126,9 +130,7 @@ export function design(r: ResolveRequest, form: Form): Values {
             ventRise: 0.68 + 0.02 * Math.floor(sample("air-gauge") * 31),
             parapetHeight: 0.24 + 0.02 * Math.floor(sample("upstand") * 12),
           }),
-          floors: height < 0.12 ? 5 : height < 0.82 ? 9 : 12,
-          depth: Math.min(13, Math.max(10, Math.floor(d - 7))),
-          endFinish: finish, stagger: sections > 1 && d >= 21 ? 0.64 : 0,
+          floors, depth, endFinish: finish, stagger,
           coreColour: accent, accentColour: accent,
           plinth: 0.6, entryColour: pick("porch", [0x37657c, 0x385457, 0x5b656b, 0x405b69]), coreStep: -0.28,
           frontRate: 0.94, backRate: 0.83,
@@ -140,7 +142,9 @@ export function design(r: ResolveRequest, form: Form): Values {
           annexDepth: retail && d >= 24 ? 1.3 : 0,
           colourBands: brick ? 0 : 1 + Math.floor(sample("belt") * 4),
           ...(dense && housingFinish("lift-slab", finish, cost, sample)),
+          ...(dense && loggiaProgramme(r, { floors, depth, stagger, sections, bays, bayWidth }, sample)),
         };
+      }
       const roof = sample("ridge") < 0.29 ? "gable" : "flat";
       return {
         ...rhythm, roof, roofing: roof === "gable" ? "metal" : "membrane",
