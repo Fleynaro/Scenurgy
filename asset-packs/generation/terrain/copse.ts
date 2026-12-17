@@ -10,6 +10,7 @@ import { fade, noise, outside, type LandSurface } from "./fields";
 import { edgeCover, exposed, island, groveCover, mownMargin } from "./meadow";
 import { serviceFringe } from "./service-fringe";
 import { townEdgeGrowth } from "./town-edge-growth";
+import { districtStock, districtSward, type SwardStock } from "./district-sward";
 
 // 28/128 cells per metre on the signed world lattice. The largest bush
 // always stays inside the owner: border jitter + reach < half-pitch.
@@ -19,10 +20,10 @@ const cells = 28,
   stride = PAGE_SIZE / cells,
   reach = 2.04;
 type Shade = readonly [number, number, number];
-type StockForm = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-const cutMeadow = 4, stubble = 5, tussock = 6;
+type StockForm = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+const cutMeadow = 4, stubble = 5, tussock = 6, rush = 7;
 
-/** @param input - Owner projection. @returns At most seven forms across five
+/** @param input - Owner projection. @returns At most eight forms across five
  * slopes per regional stock. The same mesh object (not just identical arrays) is
  * required by the Babylon resident's thin-instance grouping. Slopes are
  * local +Z, so a yaw into the fall line also rotates the whole bed. */
@@ -32,7 +33,7 @@ function nursery(input: PageInput) {
   let spring: ReturnType<typeof foliageMap> | undefined;
   const near = input.lod === 0;
   return (kind: StockForm, slope: number, sprigs: boolean) => {
-    const key = (sprigs ? 500 : 0) + kind * 100 + Math.round(100 * slope);
+    const key = (sprigs ? 1000 : 0) + kind * 100 + Math.round(100 * slope);
     const saved = stock.get(key);
     if (saved) return saved;
     // A managed meadow shares the low-grass seed, reach and buried root
@@ -40,8 +41,9 @@ function nursery(input: PageInput) {
     // tip geometry rather than using a different atlas or shrinking the seat.
     const cut = kind === cutMeadow;
     const dry = kind === stubble || kind === tussock;
-    const form = cut || dry ? 0 : kind;
-    let state = 9237 + (dry ? kind : form) * 1117;
+    const damp = kind === rush;
+    const form = cut || dry || damp ? 0 : kind;
+    let state = 9237 + (dry || damp ? kind : form) * 1117;
     const roll = () => {
       state = (Math.imul(1664525, state) + 1013904223) >>> 0;
       return state / 4294967296;
@@ -109,11 +111,14 @@ function nursery(input: PageInput) {
     // different heights without multiplying the number of materials.
     const low = form === 3;
     const bush = form === 2 || low;
-    const grass: Shade = form === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
+    const grass: Shade = damp ? [0.145, 0.28, 0.075]
+      : form === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
     const brush: Shade = [0.18, 0.32, 0.115];
     // Mid keeps exactly every third fan, so the managed stock is 96/32
     // triangles and uses the same rooted scatter and reach limit at both LODs.
-    const n = dry ? (kind === stubble ? 15 : 18) : cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
+    // Wet hollows reuse the stock's covered footprint. Trade fans for
+    // longer upright blades, not a new patch, alpha sheet or draw.
+    const n = damp ? 30 : dry ? (kind === stubble ? 15 : 18) : cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
     for (let i = 0; i < n; i++) {
       const a = roll() * Math.PI * 2,
         r = Math.sqrt(roll());
@@ -137,6 +142,9 @@ function nursery(input: PageInput) {
         const stem = kind === stubble ? .52 : .72;
         fan(x * .84 + z * .19, z * .57, bearing, size * .76,
           height * stem, [0.32, 0.34, 0.117], tile);
+      } else if (damp) {
+        fan(x * 0.83, z * 0.91, bearing, size * (near ? 0.87 : 1.24),
+          height * 1.24, grass, tile);
       } else fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
     }
     if (kind === tussock) {
@@ -457,6 +465,23 @@ export function undergrowth(
         }
       }
       if (edge) kind = edge === "cut" ? cutMeadow : edge === "thin" ? stubble : edge === "long" ? 1 : 3;
+      // The district profile refines only an old, physically admissible
+      // garden root. Retain protected lots, special work verges and
+      // authored groves, and never permit taller stock on a constrained
+      // apron or at the edge of a signed support plane.
+      let sward: SwardStock | undefined;
+      if (sprigs && lawn && !grove && !refs.length && !brush && !dry && !edge && !swale) {
+        const profile = districtSward(map.seed, { ...p, ...survey }, grade.slope, context);
+        const form = districtStock(profile, grade.slope);
+        if (form && (form !== "damp" || (open && kind !== cutMeadow))) {
+          const hull = groveFootprint(p, reach);
+          if (!input.protectedLand?.(hull) && !input.landUseOverlap?.(hull, ["service", "industrial"]) &&
+              groveGrassSeat(field, p, hull, grade) === y) {
+            sward = form;
+            kind = form === "sparse" ? stubble : form === "damp" ? rush : cutMeadow;
+          }
+        }
+      }
       const meshes = stock(kind, grade.slope, sprigs);
       // A small detail permit for the active viewer only. Keep the same
       // habitat and geographic envelope as the authored undergrowth, not
@@ -477,6 +502,7 @@ export function undergrowth(
           brush,
           ...(dry && { dryVerge: dry }),
           ...(edge && { townEdge: edge }),
+          ...(sward && { districtSward: sward }),
           ...(shoots > 0 && {shoots}),
           ...(interior && {
             habitat: grove ? "grove" : lawn ? "meadow" : swale ? "swale" : "island",

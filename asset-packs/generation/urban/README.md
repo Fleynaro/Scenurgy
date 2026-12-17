@@ -387,6 +387,34 @@ occupy the widened footway. Small towns, steep and wet cuts,
 and older neighbourhoods keep their existing streets and bridge approaches.
 The editable **Russian city · Capital avenue** example exposes this hierarchy.
 
+### Bank widths on four- and six-lane avenues
+
+The [wide-bank survey](avenue-walks.ts) only runs on the existing inferred
+18 m and 24 m diagonal, after normal checks have admitted the whole block.
+On an offset alignment with two available frontages, the bank facing the
+city pole receives a 2.4 m sidewalk and the other keeps 1.6 m. Consistently
+busier mixed or housing frontage facing a quieter bank can earn 2.6 m
+against 1.4 m, even on the opposite side of the road. Five signed samples
+must agree. A central approach or divided demand keeps both old walks.
+Authored road or walk choices, slope, shore, protected uses, other regions
+and tram/deck installations retain their existing priority.
+
+The full footway still uses 4 m: four 3.375 m or six 3.25 m lanes, both
+shoulders, corridor boundary and original intersections remain in place.
+Native junction mouths read the same signed banks as the straight piece
+with the correct reversal. The carriageway's small lateral shift stays
+inside the old reserve; no lane or access is removed. The [native avenue
+regression](../../../tests/integration/vector/russian-avenue-walks.test.ts)
+drives the indexed surfaces through both real junction mouths and checks
+both curb banks in independent editor layouts and signed observation windows.
+
+The distinction between major-avenue walking space and active frontages
+takes cues from the [Perm territorial planning institute's Komsomolsky
+Prospekt concept](https://www.permgenplan.ru/portfolio/concept/%D0%BA%D0%BE%D0%BD%D1%86%D0%B5%D0%BF%D1%86%D0%B8%D1%8F-%D0%BF%D0%BE-%D0%BF%D1%80%D0%B5%D0%BE%D0%B1%D1%80%D0%B0%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8E-%D0%BA%D0%BE%D0%BC%D1%81%D0%BE%D0%BC%D0%BE%D0%BB%D1%8C%D1%81)
+and [Samara's municipal street programme](https://dbe-samara.ru/glavnaya/remont-ulichno-dorozhnoj-seti2025/),
+which distinguish full-route and side-by-side sidewalk work. The widths in
+this generator are game geometry, not local design standards or reproductions.
+
 ### Bridgehead walks
 
 A [high-bank landing](riverside.ts) requires two connected native street
@@ -969,3 +997,34 @@ physical diagnostics for genuinely too-close junctions are unchanged.
 The [authored avenue regression](../../../tests/integration/vector/russian-authored-avenue-terminal.test.ts)
 checks the actual editor road geometry and native wheel contact on 12, 18 and
 24 metre avenues crossing contrasting neighbourhoods.
+
+### Walking across a whole civic green block
+
+A broader authored `Field` with positive `parkPaths` may connect its two
+distinct drawn, at-grade streets with a metre-scale public spine. The two
+facing sidewalks must exist: nearby road centre lines, private driveways,
+steep terraces, crossings and tram alignments cannot receive the passage.
+An existing short shortcut, a true single-frontage return, and all
+protected or reserved uses take precedence. No new editor control is
+needed. The spine is not an implicit park in an unmarked lot.
+
+The [survey](park-walk.ts) considers an opposing pair on a field up to
+112 m across. Mouths are 30–63 m apart, with the curved passage capped at
+68 m. Larger areas retain the established short-path planning. Long parallel frontage can support a direct
+3.2 m civic route. A narrow, skewed arrival uses the 2.4 m curved route
+instead. The interior of each swept course stays inside the authored
+field, including along a concave edge. Only the small public-mouth
+transitions can extend to the real kerb. Industrial, Service, zero-walk
+or region overlays, existing leases, wet ground or exposed cuts can
+refuse the whole route, never just one half.
+
+[Native procedural gravel](park-walk-paving.ts) uses one mesh with 24
+sections at all three LODs, on the dry ground. There is no wide
+terrain slab, plaza prop package or new roadway crossing. The visual
+reference is the use of green public circulation in the [Perm municipal
+parks photo archive](https://book.gorodperm.ru/parks); these are measured
+engine fit values, not copied park plans or engineering code dimensions.
+
+[Generation and physical checks](../../../tests/integration/vector/russian-park-spine.test.ts)
+compare parallel and oblique authored blocks, both existing street
+meshes, all three LODs, seam ownership and work/quiet/sidewalk vetoes.

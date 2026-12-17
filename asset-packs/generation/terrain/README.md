@@ -582,3 +582,48 @@ overlap keeps the original plant even when its root remains outside.
 The open modern Russian fringe reuses already admitted native grass and scrub roots, not another scatter layer. Where an actual road and occupied frontage coincide, irregular short-cut grass and low scrub take the place of rougher growth. Out in the verge, signed fresh-bank distance, local wetness and a two-scale continuous exposure field select thin, open stubble, ordinary unspecialized clumps, or fuller tall sprays. The two stock sizes differ in actual height and fan count, not just colour. No extra root, atlas, canopy or Far instance is authorized. An authored planting veto, winter, water, work/historic footprint, private reservation, access cut, established service-edge stock or unsupported grade keeps precedence. Existing paths, protection, collision, interactive vegetation and lighting are unchanged.
 
 [Outer-verge native tests](../../../tests/integration/vector/russian-outer-verge.test.ts) compare original signed positions under independently authored dry/wet weather; inspect root contacts and mesh bounds, and exercise American, service/industrial, winter and zero-cover controls. World Editor or driving captures remain a separate gate.
+
+### Urban dry sward, moisture pockets and tended slopes
+
+A long lawn is not one green rectangle. A [regional sward survey](district-sward.ts)
+blends mineral-rich exposed turf, deeper damp growth and shorter tended
+grass over the actual native terrain. Surveyed road and bank setbacks,
+the slope read from the signed terrain, local weather and occupancy,
+and two world-space scales control the result. The seed changes the patch
+layout inside the district; LOD, view, page neighbours and worker order do
+not. These are linear albedo fractions, not baked light/shadow or a second
+overlay mesh. Adjacent feathered lawn edges deliberately inherit the same
+pigment, while their support, UVs and hard-surface finish stay intact.
+
+The same survey can choose a shorter cut, sparse stubble or a greener,
+more upright cohort for an existing unreserved native meadow root.
+It checks the unchanged whole-footprint terrain bearing and excludes
+existing special verge programmes. Damp stock exchanges 35 simple fans
+for up to 30 rather than increasing the allowed footprint. No new roots,
+per-root mesh slots, atlases, or camera blade quota. Far continues to omit close
+undergrowth, and existing Eco/Standard/HD/Ultra presentation controls are
+unchanged. Authored water/field/forest edges, road corridors, work zones,
+winter, zero detail or cover, non-Russian and historic contexts retain
+their existing policy. A wetness slider affects growth, never water level,
+a road or contact height.
+
+The contextual distinction draws on [Perm's published landscape
+maintenance rules](https://m.invest.gorodperm.ru/o-gorode/Pravila%20blagoustroystva/)
+and [Samara's municipal before/after survey](https://promadm.ru/allfiles/202207/pr_Kirova-1658474569-VCOLa.pdf);
+no source pixels or site layouts are copied. The built-in Kama hillside
+and River Town examples show wider natural transitions. Local wetness
+and slope can instead be changed in the editable map independently.
+
+The [regional sward gate](../../../tests/integration/vector/russian-district-sward.test.ts)
+checks independent wetness, grade and care controls, continuous setbacks,
+and the native signed land and live support path. The before/after survey
+on `b612873` compared 15 signed demands at all three native LODs; the hard
+world and all existing plant addresses matched. On Kama (2,1) and River
+Town (1,1), respectively 127/565 and 46/488 conservatively unobstructed
+Near lattice stations changed by more than 0.032 linear RGB distance.
+Two editable dry and wet controls admitted 31 sparse, 22 damp and 20 cut
+near-tier roots among their original undergrowth. The largest resulting
+packet was 15,620,864 bytes under the existing limit; none added triangles.
+The American and winter controls were exact. Coarser horizon samples
+retain their existing tessellation. Desktop visual review is separate
+from these native terrain geometry and albedo measurements.

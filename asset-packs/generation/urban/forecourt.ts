@@ -5,7 +5,7 @@ import { gateLayout, gatePaving } from "./village-gates";
 import { quayAccessPaving } from "./quay-access-paving";
 import { lowerRiverPaving, lowerWalkLayout } from "./lower-river-paving";
 import { clearQuarterEntry, quarterEntryColour } from "./quarter-entrances";
-import { parkLayout, parkPaving } from "./park-walk-paving";
+import { parkLayout, parkPaving, spineLayout } from "./park-walk-paving";
 import { boulevardFootLayout, boulevardFootPaving } from "./boulevard-foot/paving";
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
@@ -60,7 +60,7 @@ function courtTurf(amount: number, edge: boolean): readonly [number, number, num
 function forecourt(r: ResolveRequest) {
   if (r.params?.layout === grovePathLayout) return grovePaving(r);
   if (r.params?.layout === gateLayout) return gatePaving(r);
-  if (r.params?.layout === parkLayout) return parkPaving(r);
+  if (r.params?.layout === parkLayout || r.params?.layout === spineLayout) return parkPaving(r);
   if (r.params?.layout === boulevardFootLayout) return boulevardFootPaving(r);
   if (r.params?.layout === "quay-access") return quayAccessPaving(r);
   if (r.params?.layout === lowerWalkLayout) return lowerRiverPaving(r);

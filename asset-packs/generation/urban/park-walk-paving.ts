@@ -4,6 +4,9 @@ import { assetResult, rejection } from "../resolver/assets";
 import { accessCourses, type AccessCurve } from "./quay-access-paving";
 
 export const parkLayout = "park-walk";
+export const spineLayout = "park-spine";
+export const spineWidths = [2.4, 3.2] as const;
+export type SpineWidth = (typeof spineWidths)[number];
 const keys = ["ax", "az", "bx", "bz", "cx", "cz", "dx", "dz"] as const;
 const grade = 0.23;
 const soil = 0.075;
@@ -32,6 +35,16 @@ export function parkCourses(curve: AccessCurve, side: -1 | 0 | 1, peak: number) 
   });
 }
 
+/** @param curve - Two opposing authored footways, represented at their native lips.
+ * @param width - 2.4 m for a turning walk or 3.2 m for direct wider passage.
+ * @returns A full block of signed courses. The centre drains into the
+ * surrounding ground, but the public mouths retain the original kerb height. */
+export function parkSpineCourses(curve: AccessCurve, width: SpineWidth) {
+  return accessCourses(curve,{stations:24,half:width/2,minimum:30,maximum:68}).map((row,i) => ({
+    ...row, y: grade - (grade - soil) * Math.sin(Math.PI * i / 24) ** 2,
+  }));
+}
+
 /** @returns Relative geometry settings for the single park lease. */
 export function parkParams(at: XZ, curve: AccessCurve, side: -1 | 0 | 1, peak: number) {
   const data = curve.flatMap(p => [p.x - at.x, p.z - at.z]);
@@ -39,27 +52,43 @@ export function parkParams(at: XZ, curve: AccessCurve, side: -1 | 0 | 1, peak: n
     ...Object.fromEntries(keys.map((k, i) => [k, data[i] ?? 0])) };
 }
 
+/** @param at - Neutral stock pivot. @param curve - Surveyed geometry in
+ * world metres. @param width - Chosen access width before page clipping.
+ * @returns Reproducible long-route parameters (not borrowed short-path data). */
+export function spineParams(at: XZ, curve: AccessCurve, width: SpineWidth) {
+  const data = curve.flatMap(p => [p.x - at.x,p.z - at.z]);
+  return {layout:spineLayout, width, ...Object.fromEntries(keys.map((k,i)=>[k,data[i]??0]))};
+}
+
 /** @returns Actual gravel deck and its shallow bearing edge. No artificial
  * landscape dividers, kerb colliders or special vehicle spawn points. */
 export function parkPaving(r: ResolveRequest) {
   const ctx = r.context, side = r.params?.side, peak = r.params?.parkStation;
+  const spine = r.params?.layout === spineLayout;
+  const width = r.params?.width;
   if (ctx?.region !== "russia" || (ctx.era !== undefined && ctx.era !== "modern") ||
       (ctx.parkPaths ?? 0) <= 0 || ctx.urbanDetail === 0 || r.strictEra === "medieval" ||
-      (side !== -1 && side !== 0 && side !== 1) ||
-      (peak !== 5 && peak !== 6 && peak !== 7) ||
-      Object.keys(r.params ?? {}).some(k => k !== "layout" && k !== "side" &&
-        k !== "parkStation" && !keys.some(a => a === k)))
+      (spine ? width !== 2.4 && width !== 3.2
+        : (side !== -1 && side !== 0 && side !== 1) || (peak !== 5 && peak !== 6 && peak !== 7)) ||
+      Object.keys(r.params ?? {}).some(k => k !== "layout" &&
+        !(spine ? k === "width" : k === "side" || k === "parkStation") && !keys.some(a => a === k)))
     return rejection(r, "unsupported", "Park walk needs a surveyed public park");
   const coords = keys.map(k => Number(r.params?.[k]));
   if (coords.some((n, i) => typeof r.params?.[keys[i] ?? "ax"] !== "number" ||
-      !Number.isFinite(n) || Math.abs(n) > 25))
+      !Number.isFinite(n) || Math.abs(n) > (spine ? 42 : 25)))
     return rejection(r, "unsupported", "Invalid park walk dimensions");
   const curve: AccessCurve = [
     { x: coords[0] ?? 0, z: coords[1] ?? 0 }, { x: coords[2] ?? 0, z: coords[3] ?? 0 },
     { x: coords[4] ?? 0, z: coords[5] ?? 0 }, { x: coords[6] ?? 0, z: coords[7] ?? 0 },
   ];
-  const sections = parkCourses(curve, side, peak);
-  if (!sections.length) return rejection(r, "conflict", "A park walk cannot make this bend");
+  const long = spine && (width === 2.4 || width === 3.2);
+  const old = !spine && (side === -1 || side === 0 || side === 1) &&
+    (peak === 5 || peak === 6 || peak === 7);
+  const params = long ? spineParams({x:0,z:0},curve,width)
+    : old ? parkParams({x:0,z:0},curve,side,peak) : undefined;
+  const sections = long ? parkSpineCourses(curve,width)
+    : old ? parkCourses(curve,side,peak) : [];
+  if (!params || !sections.length) return rejection(r, "conflict", "A park walk cannot make this bend");
   const p: number[] = [], n: number[] = [], tris: number[] = [];
   for (const [i, q] of sections.entries()) {
     p.push(q.left.x, q.y, q.left.z, q.right.x, q.y, q.right.z,
@@ -74,10 +103,10 @@ export function parkPaving(r: ResolveRequest) {
       else tris.push(a, a + 1, b, a + 1, b + 1, b);
     }
   }
-  const label = parseLocalId("park-aggregate", "/paving");
+  const label = parseLocalId(long ? "park-spine-aggregate" : "park-aggregate", "/paving");
   const weather = 0.2 * (ctx.snow ?? 0) - 0.10 * (ctx.wetness ?? 0);
   const pigment = 0.50 + weather;
-  return assetResult(r, "base.public-paving", parkParams({x:0,z:0}, curve, side, peak), [{
+  return assetResult(r, "base.public-paving", params, [{
     part: label, material: "park-path", stock: "gravel", color: [pigment, pigment - 0.055, pigment - 0.118],
     roughness: 0.93, metallic: 0, positions: new Float32Array(p), normals: new Float32Array(n),
     indices: new Uint16Array(tris),

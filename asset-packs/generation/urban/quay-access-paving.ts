@@ -8,17 +8,21 @@ export const quayFinish = 0.04;
 export const streetFinish = 0.23;
 export type AccessCurve = readonly [XZ, XZ, XZ, XZ];
 type Course = { left: XZ; right: XZ; x: number; z: number; y: number; side: XZ };
+type Profile = Readonly<{ stations: number; half: number; minimum: number; maximum: number }>;
+const quayProfile: Profile = { stations: 12, half: accessHalf, minimum: 4.25, maximum: 25 };
 
 /** @param curve - Cubic from the actual river walk to the outer street kerb.
+ * @param profile - A fixed, surveyed clear-width and sampling profile;
+ * ordinary quay/short park calls retain their original resolution and limits.
  * @returns Cross sections, never a bevel that narrows the accessible width.
  * The gradient is distributed by path length instead of station number,
  * so neither end of a short skew connector needs a corrective step. */
-export function accessCourses(curve: AccessCurve): readonly Course[] {
+export function accessCourses(curve: AccessCurve, profile: Profile = quayProfile): readonly Course[] {
   const [a, b, c, d] = curve;
   const rough: { x: number; z: number; side: XZ; length: number }[] = [];
   let length = 0;
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12, s = 1 - t;
+  for (let i = 0; i <= profile.stations; i++) {
+    const t = i / profile.stations, s = 1 - t;
     const part = (k: "x" | "z") =>
       a[k] * s ** 3 + b[k] * 3 * s * s * t + c[k] * 3 * s * t * t + d[k] * t ** 3;
     const tangent = (k: "x" | "z") =>
@@ -31,11 +35,11 @@ export function accessCourses(curve: AccessCurve): readonly Course[] {
     if (prev) length += Math.hypot(x - prev.x, z - prev.z);
     rough.push({ x, z, side, length });
   }
-  if (length < 4.25 || length > 25) return [];
+  if (length < profile.minimum || length > profile.maximum) return [];
   const courses = rough.map(({ x, z, side, length: distance }) => ({
     x, z, side, y: quayFinish + (streetFinish - quayFinish) * (distance / length),
-    left: { x: x - side.x * accessHalf, z: z - side.z * accessHalf },
-    right: { x: x + side.x * accessHalf, z: z + side.z * accessHalf },
+    left: { x: x - side.x * profile.half, z: z - side.z * profile.half },
+    right: { x: x + side.x * profile.half, z: z + side.z * profile.half },
   }));
   for (let i = 1; i < courses.length; i++) {
     const p = courses[i - 1], q = courses[i];

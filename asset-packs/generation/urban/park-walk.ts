@@ -5,7 +5,7 @@ import { roadY } from "./district";
 import type { Parcel } from "./frontage";
 import { address, corners, cut, distance, heading, occupies, offset, relative, sweep, within } from "./metric";
 import type { streets } from "./network";
-import { parkCourses, parkParams } from "./park-walk-paving";
+import { parkCourses, parkParams, parkSpineCourses, spineParams, type SpineWidth } from "./park-walk-paving";
 import type { Slot } from "./pockets";
 import { allocate } from "./projection";
 import type { AccessCurve } from "./quay-access-paving";
@@ -37,8 +37,9 @@ function endpoints(bank: Bank) {
 /** @param occupied - Existing residences, squares and quay approaches
  * are settled first. @param plan - The actual owned street stock.
  * @param input - Signed survey, not a fixture or camera. @param surface - Dry bearing.
- * @returns At most one curved public walk at a park gap. Two verified
- * footway edges receive it, never the lane centre or an inferred stub.
+ * @returns Short walks first, or one full-block spine when two drawn
+ * frontages can receive a long, safely separated public connection.
+ * The two footways, never the lane centre or an inferred stub, receive it.
  * No path from an anonymous field or around an explicit zero overlay. */
 export function parkWalks(
   occupied: readonly Parcel[], plan: Plan, input: PageInput, surface: Surface,
@@ -91,22 +92,30 @@ export function parkWalks(
      * @param t - Start station in metres. @param u - End station.
      * @param aSign - Start park-facing side. @param bSign - End park-facing side.
      * @param bow - Signed inward handle length for a one-frontage excursion.
-     * Try the existing pocket/grade/parcel checks unchanged for either graph.
+     * @param block - Additional topology of a two-street district spine.
+     * Share the pocket/grade/reservation checks; use both physical mouths
+     * and retain the actual park perimeter for the longer interior course.
      */
     const propose = (
-      a: Bank, b: Bank, t: number, u: number, aSign: number, bSign: number, bow?: number,
+      a: Bank, b: Bank, t: number, u: number, aSign: number, bSign: number,
+      bow?: number, block = false,
     ) => {
       const from = offset(a.at, a.yaw, aSign * a.radius, t);
       const to = offset(b.at, b.yaw, bSign * b.radius, u);
       const len = distance(from,to);
-      if (len < 10 || len > 24.5) return;
+      if (block ? len < 30 || len > 63 : len < 10 || len > 24.5) return;
+      // End headings both point into the surveyed field. A street
+      // parallel to the chord cannot masquerade as an aligned mouth.
+      const alignment = block ? Math.min(aSign * relative(from,a.yaw,to).x,
+        bSign * relative(to,b.yaw,from).x) / len : 0;
+      if (block && alignment < .34) return;
       const chord = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
       // For a same-bank curve both endpoints are at its kerb, but the
       // park authorizes the apex, not the midpoint of the kerb chord.
       const anchor = bow === undefined ? chord : offset(chord,a.yaw,aSign*.75*bow,0);
       const c = input.contextAt(anchor);
       if (!pointInPolygon(anchor, area.points) || !modern(c) || (c.parkPaths ?? 0) <= 0) return;
-      const id = address(area.id, "park-walk", a.id, t.toFixed(3), b.id, u.toFixed(3));
+      const id = address(area.id, block ? "park-spine" : "park-walk", a.id, t.toFixed(3), b.id, u.toFixed(3));
       const seed = input.map.seed;
       const lead = bow ?? len * (0.30 + 0.06 * dice(seed, id + ":bend"));
       const curve: AccessCurve = [from, offset(from, a.yaw, aSign * lead, 0),
@@ -116,10 +125,12 @@ export function parkWalks(
       // A returning path should not fill the lawn with a widened sitting
       // bay. Its mean tangent follows the host; the park-facing sign is
       // the outside edge of the bow at the rest stations.
-      const options: Side[] = (c.parkPaths ?? 0) < .44 ? [0]
+      const width: SpineWidth = alignment >= .88 && Math.abs(Math.cos(a.yaw-b.yaw)) > .94 &&
+        (c.parkPaths ?? 0) >= .58 ? 3.2 : 2.4;
+      const options: Side[] = block || (c.parkPaths ?? 0) < .44 ? [0]
         : bow === undefined ? [sign, sign === 1 ? -1 : 1, 0] : [aSign < 0 ? -1 : 1, 0];
       for (const side of options) {
-        const rows = parkCourses(curve, side, station);
+        const rows = block ? parkSpineCourses(curve,width) : parkCourses(curve, side, station);
         if (!rows.length) continue;
         const points = rows.flatMap(q => [q.left, q.right]), bounds = boundsOf(points);
         const at = {x: (bounds.min.x+bounds.max.x)/2,z: (bounds.min.z+bounds.max.z)/2};
@@ -147,9 +158,10 @@ export function parkWalks(
           const g = support(quad);
           // The first/last mouth can extend a short way to the kerb
           // beyond the park boundary. It cannot follow an empty field.
-          blocked = (i >= 4 && i <= rows.length - 4 &&
+          const inside = block ? i > 1 && i < rows.length - 1 : i >= 4 && i <= rows.length - 4;
+          blocked = (inside &&
             (quad.some(v => !pointInPolygon(v, area.points) || (input.contextAt(v).parkPaths ?? 0) <= 0) ||
-             (bow !== undefined && quad.some((v,j) => !within(area.points,v,quad[(j+1)%quad.length] ?? v,0))))) ||
+             ((bow !== undefined || block) && quad.some((v,j) => !within(area.points,v,quad[(j+1)%quad.length] ?? v,0))))) ||
             ["left","right"].some(k => {
               const p0 = k === "left" ? p.left : p.right, q0 = k === "left" ? q.left : q.right;
               return axis.x * (q0.x - p0.x) + axis.z * (q0.z - p0.z) <= 1e-5;
@@ -163,7 +175,8 @@ export function parkWalks(
         if (blocked) continue;
         const w = bounds.max.x - bounds.min.x + 0.001, d = bounds.max.z - bounds.min.z + 0.001;
         const slots: Slot[] = [{ id, at, width: w, depth: d, y: 5,
-          options: [{ classId: "public-paving", params: parkParams(at,curve,side,station) }] }];
+          options: [{ classId: "public-paving",
+            params: block ? spineParams(at,curve,width) : parkParams(at,curve,side,station) }] }];
         const rest = rows[station];
         if (side && rest && (site.urbanDetail ?? 1) >= 0.45 && input.lod < 2) {
           const bench = { x: rest.x + side * 2.23 * rest.side.x, z: rest.z + side * 2.23 * rest.side.z };
@@ -184,7 +197,8 @@ export function parkWalks(
         };
         // An offset spine must never become the quota grid. Rank by
         // actual length, side seating, and a bounded per-seed preference.
-        const key = address(area.id, Math.floor(at.x / 68), Math.floor(at.z / 68));
+        const key = block ? address(area.id,"spine")
+          : address(area.id, Math.floor(at.x / 68), Math.floor(at.z / 68));
         const score = len - (side ? 1.1 : 0) + 1.2 * dice(seed, id + ":fit");
         const old = best.get(key);
         if (!old || score < old.score || (score === old.score && id < old.lot.id)) best.set(key,{lot,score});
@@ -249,6 +263,31 @@ export function parkWalks(
               }
             }
           }
+        }
+      }
+    }
+    // A wide, multiblock green region requires a separate complete survey.
+    // Avoid independent selections in opposite page clips of a huge Field.
+    if (!best.size && Math.max(field.max.x-field.min.x,field.max.z-field.min.z) <= 112) {
+      // A district-length connection is a fallback, not an extra parallel
+      // strip beside an admitted shortcut or a way around missing sidewalks.
+      // Only distinct roads actually drawn by the editor can be its mouths.
+      // Bound the solver before its paired survey on a particularly long field.
+      const banks = eligible.filter(bank=>authoredStreets.has(bank.source) &&
+        occupies(area.points,sweep(bank.at,offset(bank.at,bank.yaw,0,bank.length),bank.radius+3.4)));
+      if (banks.length <= 18) for (const a of banks) for (const t of endpoints(a)) {
+        const axis = offset(a.at,a.yaw,0,t);
+        if (!touches(expand(boundsOf([axis]),36),view)) continue;
+        for (const b of banks) {
+          if (a.source === b.source) continue;
+          const bt = relative(b.at,b.yaw,axis);
+          if (bt.z < 4.1 || bt.z > b.length - 4.1 ||
+              Math.abs(bt.x) < a.radius+b.radius+26 || Math.abs(bt.x) > a.radius+b.radius+65) continue;
+          const aSign = Math.sign(relative(a.at,a.yaw,offset(b.at,b.yaw,0,bt.z)).x);
+          const bSign = Math.sign(bt.x);
+          if (!aSign || !bSign || (aSign < 0 ? a.left : a.right) < 1.24 ||
+              (bSign < 0 ? b.left : b.right) < 1.24) continue;
+          propose(a,b,t,bt.z,aSign,bSign,undefined,true);
         }
       }
     }

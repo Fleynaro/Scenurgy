@@ -1,5 +1,6 @@
 import { laneEnvelope } from "../core/era";
 import { workyardWalks } from "./workyard-walks";
+import { avenueWalks } from "./avenue-walks";
 import { localWalks } from "./local-walks";
 import { weave } from "./weave";
 import { contour, precinct } from "./contour";
@@ -577,7 +578,8 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
             allowed(broad) &&
             roads.every((road) => clearsStreet(broad, road))
           ) {
-            runs.push(broad);
+            const walks = avenueWalks(input, surface, d, broad);
+            runs.push(walks ? { ...broad, walks } : broad);
             if (neighbourhood) fixed.add(broad.id);
             continue;
           }

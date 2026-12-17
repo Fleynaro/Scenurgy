@@ -9,6 +9,7 @@ import { waterColumn, WATER_MAX } from "./water";
 import { snowCover } from "./season";
 import { riparianDeposit } from "./riparian-deposit";
 import { terracePigment } from "./riverfront";
+import { districtSward } from "./district-sward";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
  * variegated soil, flood sediment and the high snow line depend on the same
@@ -120,6 +121,7 @@ export function pigment(
     ? riparianDeposit(seed, p, context ?? contextAt?.(p), zone, grain)
     : undefined;
   const riverfront = p.riverfront ? terracePigment(p.fresh, p.riverfront) : undefined;
+  const district = districtSward(seed, p, slope, context);
   return soil.map((base, i) => {
     const topsoil =
       (farm && harvest
@@ -136,7 +138,12 @@ export function pigment(
     const marginSoil =
       planted * (1 - hedge) +
       Number([0.085, 0.174, 0.052][i]) * hedge * (1 + 0.24 * zone);
-    const loam = marginSoil * (1 - bed) + Number(sediment[i]) * bed;
+    // This modulates the actual native land backplate, not the existing
+    // grass, plot finish or physical solvers. Snow, bank and rock stay last.
+    const sward = district
+      ? marginSoil + (Number(district.rgb[i]) - marginSoil) * district.blend
+      : marginSoil;
+    const loam = sward * (1 - bed) + Number(sediment[i]) * bed;
     const stone =
       loam * (1 - bedrock) + Number(granite[i]) * bedrock * (1 + 0.21 * zone);
     const snow = Math.max(alpineSnow, dryCover);
