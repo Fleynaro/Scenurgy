@@ -374,6 +374,21 @@ compare both curb and shared-road approaches at three native distances.
 The coarse horizon preview is a separate projection, not a fourth
 interactive building.
 
+### Private boundaries on individual street addresses
+
+A walk-only Russian urban homestead on dry, level land can keep a full
+private boundary without inheriting the open plan of a common apartment
+court. The original doorway, public bank, garden, trees and rear terrace
+furniture do not move. Side and back courses return to one real opening
+at the current front path. Straight rail pieces own each post once; they
+keep the original native house owner even where their vertices extend
+over a signed page boundary. Previous front strips are replaced only
+when the complete boundary resolves.
+
+This optional version does not fence vehicle or garage fronts, grades,
+water, authored exclusion strips, settlement gates, two-lot subdivisions
+or the shared apartment courts. It uses the measured private plot, not
+the wider public pavement. See the [native homestead regression](../../../tests/integration/vector/russian-home-enclosure.test.ts).
 ### A civic square on an existing street
 
 A compact civic hall and public square can take a broad, deep, at-grade parcel in an active Russian centre. The adjacent established shop must use the same retained bank. Its frontage remains unchanged; the square's own approach connects to the street instead of claiming a shortcut across the neighbouring lot. Its open middle uses native public paving, and the existing historic provider supplies the working geometry of the street-facing doorway, landing and steps. A choice of hall height and roof, the width of the court, shade and edge seating reflect the site and seed. It is a semantic civic frontage, not an assertion of a playable library interior.

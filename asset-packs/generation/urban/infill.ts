@@ -61,6 +61,7 @@ import { civicSquare, civicStockFits } from "./civic-square";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
+import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
 import { privateSector, privateSectorFenceMeshes } from "./private-sector";
 import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
 import { pavementRise } from "./forecourt";
@@ -685,6 +686,9 @@ export async function infill(
     // piers are out of it. Resolve those dependencies but publish only
     // their normal native demands, never enlarge the visible house.
     const perimeter = privateBoundaryPlan(lot, slots, lots, plan.paved, input, surface);
+    const enclosure = !perimeter && homeEnclosurePlan(lot, slots, plan, surface, input);
+    const yardStart = instances.length;
+    let yardHome: Instance | undefined, yardApron: Instance | undefined;
     let privateHome: Instance | undefined, privateGate: Instance | undefined;
     const privateFront: Instance[] = [];
     for (const slot of slots) {
@@ -706,7 +710,8 @@ export async function infill(
       // to certify its threshold but do not publish its invisible meshes.
       const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
       const rearSupport = gradeContacts && (id === lot.id || id === lot.id + ":dining" || id === lot.id + ":orchard");
-      if (input.crop && outsideCrop && !boundarySupport &&
+      const homeSupport = enclosure && (id === lot.id || id === lot.id + ":paving");
+      if (input.crop && outsideCrop && !boundarySupport && !homeSupport &&
         !(rearSupport && touches(input.crop, lot.bounds)) &&
         !(lot.gateRise && id === lot.id && gateVisible(lot, input.crop))) continue;
       input.signal?.throwIfAborted();
@@ -829,6 +834,8 @@ export async function infill(
           const signs = quarterEntryPlates(instance, request, input.lod);
           if (signs) target.push(signs);
         }
+        if (enclosure && id === lot.id && kind === "house") yardHome = instance;
+        if (enclosure && id === lot.id + ":paving" && layout === "garden-home") yardApron = instance;
         if (id === lot.id) {
           dwelling = result.asset;
           if (!outsideCrop && providerId === "russia.church") parishes.push({church:instance,lot});
@@ -892,6 +899,19 @@ export async function infill(
     if (perimeter && privateHome && privateGate) {
       const closure = await privateBoundary(perimeter, lot, privateHome, privateGate, privateFront, input);
       instances.push(...closure.map(i => ({ ...i, meshes: pool(i.meshes) })));
+    }
+    if (enclosure && yardHome && yardApron && dwelling) {
+      const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input);
+      if (closed.length) {
+        // Withdraw the previous ornamental front strips only after the
+        // full perimeter resolves. A failed course leaves the old yard.
+        for (let i = instances.length - 1; i >= yardStart; i--) {
+          const old = instances[i];
+          if (old?.classId === "fence" && (old.id === lot.id + ":front-west" || old.id === lot.id + ":front-east"))
+            instances.splice(i, 1);
+        }
+        instances.push(...closed.map(item => ({ ...item, meshes: pool(item.meshes) })));
+      }
     }
     if (planting.length === 2) instances.push(...planting);
     if (panel && panelPaving) {
