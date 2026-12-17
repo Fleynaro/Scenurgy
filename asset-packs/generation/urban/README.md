@@ -1393,9 +1393,13 @@ cover both district programmes and read bearings and connections from
 the game ground sampler, a neighboring owner, the compact fallback and a
 roomy estate without authored zoning. No visual or vehicle test is implied.
 
-## Retained street groves
+## Historical same-side grove probe (off by default)
 
-[A small gravel walk](grove-pocket.ts) links two verified indexed contacts on
+The rejected same-kerb return does not appear in generated scenes. It is
+retained only behind the explicit internal regression option; the default
+preserves the original woodland, roads and private access.
+
+The former [small gravel walk](grove-pocket.ts) links two verified indexed contacts on
 the same usable sidewalk beside a sheltered pocket of mature public greenery.
 It fits only inside a genuine low-speed loop joining a collector in a modern
 Russian district. Rejected ownership, protected trees, wet or graded ground,

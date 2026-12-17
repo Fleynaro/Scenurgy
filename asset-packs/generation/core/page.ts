@@ -58,8 +58,8 @@ type PageOptions = Readonly<{
   khrushchyovkaStreetGuards?: false;
   /** Keep original screened-court ground without changing the lease. */
   screenedCourtFoliage?: false;
-  /** Keep original untreated parcels for native before/after validation. */
-  streetGrovePockets?: false;
+  /** Historical same-side route probe for tests only; default preserves the grove. */
+  streetGrovePockets?: true;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
@@ -587,7 +587,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         const baseline = packet(address, bounds, fields);
         // Keep the award supplemental: a new footway cannot make a whole
         // working page fail its stock budget or change its native roads/trees.
-        const pocket = defaults && options.streetGrovePockets !== false &&
+        const pocket = defaults && options.streetGrovePockets === true &&
           !options.providers?.length && !baseline.issues.length
             ? streetGrovePocket(input, actualGround, surfaced, terrain, required)
             : undefined;

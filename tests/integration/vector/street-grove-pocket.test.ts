@@ -92,8 +92,8 @@ it.each([
 ] as const)(
   "connects the original recorded grove on %s without moving a tree, road or access",
   async (_name, map, page, source, span) => {
-    const withPath = openVectorGeneration(map),
-      original = openVectorGeneration(map, { streetGrovePockets: false });
+    const withPath = openVectorGeneration(map, { streetGrovePockets: true }),
+      original = openVectorGeneration(map);
     let previous: Instance | undefined;
     for (const lod of [1, 2, 0] as const) {
       const before = await original.page({ page, lod });
@@ -166,7 +166,7 @@ it.each([
         f.id === "South-lanes" ? { ...f, context: { ...f.context, ...context } } : f,
       ),
     };
-    const scene = await openVectorGeneration(map).page({ page: { x: -2, z: -2 }, lod: 1 });
+    const scene = await openVectorGeneration(map, { streetGrovePockets: true }).page({ page: { x: -2, z: -2 }, lod: 1 });
     expect(scene.issues).toEqual([]);
     expect(findWalk(scene.instances)).toHaveLength(0);
     expect(scene.instances.some((i) => i.source === "Station-street" && i.classId === "road")).toBe(
@@ -187,7 +187,7 @@ it("doesn't build from a virtual sketch or duplicate at a nearby signed owner", 
     [shifted, { x: 0, z: 0 }],
     [riverTown, { x: -2, z: -1 }],
   ] as const) {
-    const data = await openVectorGeneration(map).page({ page, lod: 1 });
+    const data = await openVectorGeneration(map, { streetGrovePockets: true }).page({ page, lod: 1 });
     expect(data.issues).toEqual([]);
     expect(findWalk(data.instances)).toHaveLength(0);
   }
