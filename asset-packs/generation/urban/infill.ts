@@ -84,6 +84,7 @@ import { districtCottage } from "./soft-district";
 import { civicFrontage, isLandmark, neighbourhoodInstitution } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
+import { institutionApproach } from "./institution-approach";
 import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
@@ -778,6 +779,13 @@ export async function infill(
       }
       if (resolved.size === mandatory.length) certifiedStock = resolved;
       else slots = divide(lot, input, survey, true);
+    }
+    if (local && !certifiedStock && slots[0]?.id===lot.id &&
+        ["clinic","community"].includes(String(slots[0].options[0]?.params?.purpose))) {
+      const wardLot=attributedSite(lot,input);
+      const ward=await institutionApproach(wardLot,input,survey,slots,
+        (slot,kind,context)=>stockRequest(input,wardLot,slot,kind,context));
+      if(ward){slots=[...ward.slots];certifiedStock=new Map(ward.stock);}
     }
     if (local && !certifiedStock) {
       const retreat = squareRetreat(lot, input, surface, plan, slots);
