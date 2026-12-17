@@ -15,6 +15,7 @@ import {
 } from "./metric";
 
 import { station, trim, turn } from "./junction";
+import { regionalAsphalt } from "./street-finish";
 export { station, turn };
 
 /** @param line - Admitted polyline. @returns Only genuinely necessary knots.
@@ -128,6 +129,29 @@ function approach(
   return undefined;
 }
 
+// Subdivision does not need to cut a separate segment at its existing ends.
+const splitMargin = 1e-7;
+
+/** @param run - The authored street with one endpoint under consideration.
+ * @param end - Its original endpoint, never a point displaced to the kerb.
+ * @param authored - Other actual Director roads in the same signed window.
+ * @returns True when the native subdivision will attach this endpoint to
+ * another road's interior. A near miss, collinear overlap or crossing far
+ * from the endpoint does not count as a receiving road. Shared end nodes
+ * are already handled by the ordinary degree check in `stitch`. */
+function alreadyAttached(run: Run, end: XZ, authored: readonly Run[]) {
+  const key = station(end);
+  return authored.some((other) => {
+    if (other.source === run.source || !touches(run.bounds, other.bounds)) return false;
+    const joint = cut(run.a, run.b, other.a, other.b);
+    if (!joint || joint.u <= splitMargin || joint.u >= 1 - splitMargin) return false;
+    // Use the receiver's actual subdivision point and its micrometre key.
+    // Width overlap or even a near-terminal crossing is not an exact mate.
+    return station(interpolate(other.a, other.b, joint.u)) === key &&
+      station(interpolate(run.a, run.b, joint.t)) === key;
+  });
+}
+
 /** @param base - Uncut drawing. @param towns - Occupied zones. @param streets - Generated grid.
  * @param input - Active spatial envelope. @param surface - Shared terrain query.
  * @returns The path extended into a real street graph plus retained secondary
@@ -141,6 +165,9 @@ export function stitch(
   surface: Surface,
 ) {
   const linked = [...base];
+  const drawnRoads = new Set(input.map.features.flatMap(f =>
+    f.kind === "line" && f.role === "road" && !f.id.startsWith("~auto:") ? [f.id] : []));
+  const authored = base.filter(r => drawnRoads.has(r.source));
   const fixed = new Set(
     input.map.features.flatMap((f) =>
       f.kind === "area" && f.enclosure ? [f.enclosure.approach] : [],
@@ -160,6 +187,13 @@ export function stitch(
       if (ends.get(station(a)) !== 1 || !inBounds(area, a) || fixed.has(run.source)) continue;
       const town = towns.find((t) => pointInPolygon(a, t.zone.points));
       if (!town) continue;
+      const local = input.contextAt?.(a);
+      // A Director's modern Russian T is already connected before it is
+      // split into geometry. Adding an inferred continuation here can turn
+      // it into a four-way hub, or consume both of a wide avenue's mouths.
+      // Keep genuine free ends and other regions on their existing rules.
+      if (local && regionalAsphalt(local) && drawnRoads.has(run.source) &&
+        alreadyAttached(run, a, authored)) continue;
       // The simplifier legitimately removes straight-through knots. A lane
       // ending on that same hard chord already has a receiving street: let
       // subdivide cut the T instead of extending a spur through the opposite
@@ -261,7 +295,7 @@ export function subdivide(
       if (other === r || !touches(r.bounds, other.bounds)) continue;
       const hit = cut(r.a, r.b, other.a, other.b);
       if (hit) {
-        if (hit.t > 1e-7 && hit.t < 1 - 1e-7) cuts.push(hit.t);
+        if (hit.t > splitMargin && hit.t < 1 - splitMargin) cuts.push(hit.t);
       } else if (
         r.id < other.id &&
         crosses(r, other) &&

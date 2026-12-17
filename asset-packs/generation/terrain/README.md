@@ -172,6 +172,32 @@ plane or flattening a wet channel. Tests check the actual physical cover,
 the queried crest, pigment variance, native material bytes after a real
 transfer and the unchanged apron across era controls.
 
+### Share one measured soil image per native owner
+
+The native land draw can carry the same 128² soil image as several strips
+of public paving. The [aggregate handoff](aggregate.ts) checks successful
+native paving for both producer provenance and exact sampled RGBA bytes.
+It also checks wrap, dimensions, coverage, emission and grain; a graded
+lawn, lush lawn stock, rock, custom map or altered transparent material
+keeps its own texture. Only the image array is shared with the fresh,
+page-local ground draw. Each strip keeps its UVs, material, geometry and
+contact; neither the worker master nor a cached stock template becomes its
+transfer buffer. The receiving renderer's existing identity cache can
+then use one mipmapped RawTexture. No global or cross-page texture pool.
+
+On the exact `4faac2e` native census (Capital, Metropolitan Arena,
+River Park, winter, panel estates, mixed Western district and Garden Fair;
+16 signed owner demands × three LODs), all 48 decoded metadata/geometry/
+pixel fingerprints were identical. Twenty-four demands dropped one
+65,536-byte transferred buffer each, 65,560 bytes including its counted
+view; the other 24, including all Far demands, had unchanged packet charge.
+The [soil stock gate](../../../tests/integration/vector/terrain-soil-stock.test.ts)
+actually posts a transfer-list packet and verifies independent owners,
+then submits the representative Mid land-and-lawn pair via the Babylon installer:
+one fewer texture and 87,380 fewer charged mip bytes, two draws unchanged.
+This is transfer and upload accounting, not an FPS or GPU VRAM benchmark.
+Run `npm exec -- vitest run tests/integration/vector/terrain-soil-stock.test.ts`.
+
 ### Native surface to distant survey
 
 Survey sectors and the coarse apron omit the UV payload and 128² soil

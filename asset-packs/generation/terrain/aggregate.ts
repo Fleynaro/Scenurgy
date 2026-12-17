@@ -1,4 +1,5 @@
 import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
+import type { Instance } from "../contracts";
 
 /** Colour-only stocks. The rock's branching veins are changes in mineral
  * content, not drawn highlights, ambient occlusion or light from the mouth.
@@ -8,6 +9,9 @@ type Stock = "rock" | "soil";
 
 const size = { rock: 256, soil: 128 };
 const cache = new Map<Stock, Uint8Array>();
+// Provenance of this module's transferable copies, not a second strong cache.
+// Never infer shared stock from colour, dimensions or a provider label alone.
+const soilCopies = new WeakSet<Uint8Array>();
 
 function hash(x: number, z: number) {
   let h = Math.imul(x, 0xcf1bbcd3) ^ Math.imul(z, 0x9e3779b1);
@@ -75,14 +79,65 @@ function materialPigment(stock: Stock) {
 /** @returns One page-local copy. Never transfer the worker's master bytes:
  * regenerated or re-demanded pages must get complete stock after eviction. */
 export function aggregate(stock: Stock, uv: number[]): GallerySurfaceMap {
+  const rgba = (cache.get(stock) ?? materialPigment(stock)).slice();
+  if (stock === "soil") soilCopies.add(rgba);
   return {
     width: size[stock],
     height: size[stock],
     uv: new Float32Array(uv),
-    rgba: (cache.get(stock) ?? materialPigment(stock)).slice(),
+    rgba,
     repeatV: true,
     grain: stock === "rock" ? 0.94 : 0.62,
   };
+}
+
+/**
+ * @param ground - The native land draw's fresh copy, unique to this owner.
+ * @param occurrences - Native urban output with possibly cached paving templates.
+ * @returns The original instances or shallow copies that share only their
+ * exact, compatible RGBA stock with this land draw. UVs, per-mesh finish,
+ * geometry, instance identity fields and physical contact are unchanged.
+ * The renderer keys RawTextures by the bytes' object identity, and the worker
+ * structured-clones each page before transferring. Never mutate the paving
+ * cache or alias anything to another page, the master stock or another worker.
+ */
+export function sharePageSoil(
+  ground: GallerySurfaceMap | undefined,
+  occurrences: readonly Instance[],
+): readonly Instance[] {
+  if (!ground || !soilCopies.has(ground.rgba)) return occurrences;
+  const { rgba, width, height, repeatV, alpha, alphaCutoff, emissionMask, grain } = ground;
+  const checked = new Map<Uint8Array, boolean>();
+  // These are aligned full-array copies from aggregate(). Compare real
+  // content once per distinct buffer, not for each strip using that buffer.
+  const source = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4);
+  function identical(other: Uint8Array) {
+    const known = checked.get(other);
+    if (known !== undefined) return known;
+    const candidate = new Uint32Array(other.buffer, other.byteOffset, other.length / 4);
+    let same = candidate.length === source.length;
+    for (let i = 0; same && i < source.length; i++) same = source[i] === candidate[i];
+    checked.set(other, same);
+    return same;
+  }
+  return occurrences.map((item) => {
+    if (item.providerId !== "base.public-paving") return item;
+    let shared = false;
+    const meshes: Instance["meshes"][number][] = [];
+    for (const mesh of item.meshes) {
+      const map = mesh.surfaceMap;
+      if (!map || map.rgba === rgba || !soilCopies.has(map.rgba) ||
+          map.width !== width || map.height !== height || map.repeatV !== repeatV ||
+          map.alpha !== alpha || map.alphaCutoff !== alphaCutoff ||
+          map.emissionMask !== emissionMask || map.grain !== grain || !identical(map.rgba)) {
+        meshes.push(mesh);
+        continue;
+      }
+      shared = true;
+      meshes.push({ ...mesh, surfaceMap: { ...map, rgba } });
+    }
+    return shared ? { ...item, meshes } : item;
+  });
 }
 
 type Pigment = readonly [number, number, number];

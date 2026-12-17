@@ -956,3 +956,16 @@ use two different seed layouts of the editable Hillside Homes drawing
 with Russian region and level ground, comparing actual native road and
 apron joins, turning depth and bench contact, plant exclusion and a
 local editor veto. The test-specific seeds do not occur in the planner.
+
+### Authored T junctions before optional approaches
+
+In a modern Russian context, a drawn road ending at the subdividable interior
+of another drawn road already has a receiving junction. The optional approach
+pass leaves that terminal in place instead of adding a fourth arm, which could
+consume the adjacent avenue spans through the normal junction setback. This
+uses the native segment intersection and signed station checks, not overlapping
+road widths. Free ends, explicit four-way junctions, the American rules and
+physical diagnostics for genuinely too-close junctions are unchanged.
+The [authored avenue regression](../../../tests/integration/vector/russian-authored-avenue-terminal.test.ts)
+checks the actual editor road geometry and native wheel contact on 12, 18 and
+24 metre avenues crossing contrasting neighbourhoods.

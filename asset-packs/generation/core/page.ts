@@ -25,6 +25,7 @@ import {
   soilWithInland,
 } from "../terrain";
 import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
+import { sharePageSoil } from "../terrain/aggregate";
 import { offset } from "../urban/metric";
 import { streetGrade } from "../urban/street-lift";
 import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
@@ -506,12 +507,19 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           presentedGround(surface,signal),
         );
         if (signal?.aborted) return stop();
+        // The freshly built land bitmap is page-local. Share it only with
+        // surveyed paving that already uses the same opaque soil, leaving
+        // cached provider templates, other stock and every UV untouched.
+        const groundStock = terrain.instances.find(i =>
+          i.providerId === "generation:relief" && i.classId === "terrain",
+        )?.meshes[0]?.surfaceMap;
+        const surfaced = { ...urban, instances: sharePageSoil(groundStock, urban.instances) };
         if (circuits) {
           const walls = await raiseCircuits(input, circuits);
           if (walls.issues.length) return bad(address, bounds, walls.issues);
-          return packet(address, bounds, [required, urban, terrain, walls]);
+          return packet(address, bounds, [required, surfaced, terrain, walls]);
         }
-        return packet(address, bounds, [required, urban, terrain]);
+        return packet(address, bounds, [required, surfaced, terrain]);
       } catch (error) {
         if (signal?.aborted) return stop();
         if (error instanceof ContextConflict) return bad(address, bounds, [error.issue]);
