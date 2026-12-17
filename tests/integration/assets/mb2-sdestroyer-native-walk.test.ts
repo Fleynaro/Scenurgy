@@ -15,6 +15,8 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import Havok from "@babylonjs/havok";
 import { parseDurableId, type Vec3 } from "@scenurgy/contracts";
 import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
+import { lowerRouteAtlas } from "./mb2-sdestroyer-route-audit";
+import { groundedCapsuleProfile } from "../../../apps/client/player/grounded-view";
 import { buildDressedLevel } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dressing";
 import { surveyedLayout, sockets } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
 
@@ -76,6 +78,74 @@ it("walks both directions of the original main gates on actual static MB2 contac
     }
     expect(failed,JSON.stringify(failed)).toEqual([]);
     expect(walked).toHaveLength(26);
+  }finally{
+    walker?.dispose();body?.dispose();shape?.dispose();scene.dispose();engine.dispose();
+  }
+}, 18000);
+
+it("continues through three original gates and the dressed lower deck without respawning", async () => {
+  const wasmPath=join(dirname(createRequire(import.meta.url).resolve("@babylonjs/havok")),"HavokPhysics.wasm");
+  const native=await Havok({wasmBinary:new Uint8Array(await readFile(wasmPath)).buffer});
+  const engine=new NullEngine(),scene=new Scene(engine);
+  const frame=parseDurableId("walk:sdestroyer",""), owner=parseDurableId("walk:sdestroyer-ground","");
+  const layout=surveyedLayout(), contacts=buildDressedLevel(1,layout).contact;
+  const actor=groundedCapsuleProfile;
+  let walker:ReturnType<typeof createGroundedTraversal>|undefined;
+  let shape:PhysicsShapeMesh|undefined;
+  let body:PhysicsBody|undefined;
+  try {
+    scene.useRightHandedSystem=true;
+    if(!scene.enablePhysics(Vector3.Zero(),new HavokPlugin(false,native))) throw Error("Real Havok initialization failed");
+    const mesh=new Mesh("exact-mb2-ground-contact",scene);
+    mesh.setVerticesData(VertexBuffer.PositionKind,contacts,false,3);
+    mesh.setIndices(Uint32Array.from({length:contacts.length/3},(_,i)=>i));
+    mesh.computeWorldMatrix(true);
+    shape=new PhysicsShapeMesh(mesh,scene);
+    body=new PhysicsBody(mesh,PhysicsMotionType.STATIC,false,scene);
+    body.shape=shape;
+    const owners=new Map([[body,owner]]);
+    let tick=1;
+    const current=()=>({frame,epoch:1,tick,owners,covered:{min:[-70,-20,-90],max:[70,80,90]} as const});
+    walker=createGroundedTraversal(scene,current,actor);
+    const atlas=lowerRouteAtlas(contacts,actor.radius+actor.skinMetres+.05);
+    const signed=["d0159","d0165","d0175"].flatMap(id=>[-1,1].map(sign=>{
+      const point=atlas.mouths.find(m=>m.gate.endsWith(id)&&m.sign===sign)?.point;
+      if(!point) throw Error("No conservative mouth: "+id+":"+sign);
+      return {id,sign,point};
+    }));
+    const first=signed[0]!;
+    if(walker.reset(current(),[first.point[0],1.03,first.point[1]]).kind!=="Placed")
+      throw Error("Could not spawn in original lower deck");
+    let distance=0;
+    for(let i=1;i<signed.length;i++) {
+      const from=signed[i-1]!,to=signed[i]!;
+      const route=atlas.itinerary(from.point,to.point);
+      expect(route.length,from.id+"→"+to.id).toBeGreaterThan(0);
+      if(from.id===to.id) expect(route.length,"gate "+to.id+" uses direct opening").toBeLessThan(12);
+      for(const [x,z] of route) {
+        for(let sub=0;sub<8;sub++){
+          const [u,,v]=walker.snapshot()!.centre;
+          const dx=x-u,dz=z-v,d=Math.hypot(dx,dz);
+          if(d<.001)break;
+          const ratio=1/Math.max(actor.stepMetres,d);
+          ++tick;
+          const motion=walker.step(current(),[dx*ratio,dz*ratio]);
+          if(motion.kind!=="Moved") throw Error(JSON.stringify({
+            phase:from.id+":"+from.sign+"→"+to.id+":"+to.sign,
+            wanted:[x,z],at:[u,v],motion,
+          }));
+          const [X,,Z]=walker.snapshot()!.centre;
+          distance+=Math.hypot(X-u,Z-v);
+        }
+        const [u,,v]=walker.snapshot()!.centre;
+        expect(Math.hypot(x-u,z-v),"teleport or short stride").toBeLessThan(.001);
+      }
+    }
+    expect(distance).toBeGreaterThan(20);
+    console.info("Signed dressed lower-deck route:", distance.toFixed(2), "m,", tick-1, "native increments");
+    const last=signed.at(-1)!;
+    const [x,,z]=walker.snapshot()!.centre;
+    expect(Math.hypot(x-last.point[0],z-last.point[1])).toBeLessThan(.001);
   }finally{
     walker?.dispose();body?.dispose();shape?.dispose();scene.dispose();engine.dispose();
   }

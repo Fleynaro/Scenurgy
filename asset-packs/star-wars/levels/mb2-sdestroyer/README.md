@@ -37,7 +37,11 @@ Two short visible fittings per opening connect the actual Y8/Y12 seats,
 leaving the original wall, aperture and port positions unchanged. A
 separate headless native Havok test now walks an upright 1.80 m capsule
 through all 13 exposed fixed-stock openings from both sides with the
-production grounded controller. It does not activate or time a dynamic
+production grounded controller. A second native test uses the standard
+player capsule and holds one spawn across 0159, 0165 and 0175 with all
+17 fixed cargo placements loaded. The planner provides only candidate
+steps; native support and clearance accept or reject each one. The test
+does not activate or time a dynamic
 gate, claim an upper route, or substitute for a full live playthrough.
 A read-only eye-level source atlas
 identified 18 sections of at least 4 square metres. All 13 gate pairs have
