@@ -17,7 +17,8 @@ import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } f
 import { completionReach, extendRoad, macroFeatures, ruralContinuations } from "./macro";
 import { continueRivers } from "./river-continuation";
 import { continueRoads } from "./road-continuation";
-import { ruralPort } from "./road-ports";
+import { authoredTownExits } from "./authored-town-exits";
+import { publicTownPorts, ruralPort } from "./road-ports";
 import { caveReservations, surfaceFor } from "../terrain";
 import {
   compareId,
@@ -520,13 +521,14 @@ export function prepareMap(input: unknown): {
   // Preflight at the two canonical receiving owners, not whichever
   // window requested the proposal first. The survey never recursively
   // asks for another optional rural road.
-  const native = (road: Line, at: XZ, local: (bounds: Bounds)=> readonly Feature[]) =>
-    ruralPort(road,at,bounds=>{
-      const focused = { ...map, features:[...local(bounds),road].sort(compareId) };
-      const surface=surfaceFor(focused);
-      return { bounds, map:focused, surface, contextAt, reservations:caveReservations(focused,surface),
-        ...(protectedLand && {protectedLand}), ...(landUses.landUseCovers&&{landUseCovers:landUses.landUseCovers}) };
-    });
+  const streetSurvey = (bounds: Bounds, features: readonly Feature[]) => {
+    const focused = { ...map, features: [...features].sort(compareId) };
+    const surface=surfaceFor(focused);
+    return { bounds, map:focused, surface, contextAt, reservations:caveReservations(focused,surface),
+      ...(protectedLand && {protectedLand}), ...(landUses.landUseCovers&&{landUseCovers:landUses.landUseCovers}) };
+  };
+  const native = (road: Line, at: XZ, local: (bounds: Bounds)=> readonly Feature[], receiver?: string) =>
+    ruralPort(road,at,bounds=>streetSurvey(bounds,[...local(bounds),road]),receiver);
   const roads = map.mode === "exterior" ? continueRoads(map, (bounds) => [
     ...index(bounds), ...macroAt(bounds), ...nearRiver(bounds),
   ], fixed, (road,at,prior)=>native(road,at,bounds=>[...visualSources(bounds),
@@ -541,6 +543,15 @@ export function prepareMap(input: unknown): {
     macroAt, (road,at)=>native(road,at,bounds=>[...visualSources(bounds),
       ...roads.filter(f=>touches(featureBounds(f),expand(bounds,384))),
     ])) : undefined;
+  const authoredExitsAt = ruralAt && authoredTownExits(map,
+    (bounds)=>[...index(bounds), ...(continued?.(bounds) ?? [])],
+    macroAt, ruralAt,
+    (road,at,others,town)=>native(road,at,bounds=>[
+      ...visualSources(bounds),
+      ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ],town.id),
+    (town,facing)=>publicTownPorts(town,bounds=>streetSurvey(bounds,visualSources(bounds)),facing),
+  );
   const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   function featuresFor(bounds: Bounds): VectorMap {
     if (map.mode === "interior") return map;
@@ -548,7 +559,7 @@ export function prepareMap(input: unknown): {
     const local = index(halo);
     const competitors = index(completionReach(bounds));
     const features = [...local, ...(continued?.(halo) ?? []), ...macroFeatures(map, bounds, competitors),
-      ...(ruralAt?.(bounds) ?? [])].sort(compareId);
+      ...(ruralAt?.(bounds) ?? []), ...(authoredExitsAt?.(bounds) ?? [])].sort(compareId);
     return { ...map, features };
   }
   const obligations = requirements(canonical);

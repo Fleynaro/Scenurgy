@@ -100,20 +100,29 @@ function destinations(a: XZ, b: XZ, source: Line, around: readonly Feature[]) {
     p.score - q.score || compareId(p.target, q.target) || p.at.x - q.at.x || p.at.z - q.at.z);
 }
 
-function publicReservations(nearby: readonly Feature[], skipAuthoredTowns = false) {
+function publicReservations(nearby: readonly Feature[], skipAuthoredTowns = false, preserveAuthoredLots = false) {
   return spatialIndex(nearby.flatMap<Entry<Right>>((f) => {
-    if (f.kind === "point") return [{ bounds: expand(featureBounds(f), 96),
-      value: { feature: f, edges: [] as readonly Span[], pad: Math.hypot((f.width ?? 32)/2, (f.depth ?? 32)/2) + 3 } }];
+    if (f.kind === "point") {
+      const pad = Math.hypot((f.width ?? 32)/2, (f.depth ?? 32)/2) + (preserveAuthoredLots ? 35 : 3);
+      return [{ bounds: expand(featureBounds(f), preserveAuthoredLots ? Math.max(96,pad+12) : 96),
+        value: { feature:f, edges:[] as readonly Span[], pad } }];
+    }
     if (f.kind === "line") {
       if (f.role !== "road" && f.role !== "tram") return [];
       return [{ bounds: expand(featureBounds(f), 12),
         value: { feature: f, edges: polyline(f), pad: featureWidth(f) / 2 + 3 } }];
     }
-    if (!f.required?.length && !f.enclosure &&
+    const lot = preserveAuthoredLots && f.role==="district" &&
+      !f.id.startsWith("~auto:") && f.context?.landUse!==undefined;
+    if (!lot && !f.required?.length && !f.enclosure &&
         !(skipAuthoredTowns && town(f) && !f.id.startsWith("~auto:")) &&
         !["cave","mountain"].includes(f.role) &&
         !["industrial","service","recreation"].includes(f.context?.landUse ?? "")) return [];
-    const pad = f.role === "mountain" ? 19 : 8;
+    // The optional outlet must keep its grading fan out of a signed
+    // plot as well as its asphalt. The native grade fades over 8+26 m
+    // from the road edge; keep a further two metres of support margin.
+    const pad = preserveAuthoredLots && (lot || f.required?.length || f.enclosure)
+      ? 36 : f.role === "mountain" ? 19 : 8;
     return [{ bounds: expand(featureBounds(f), pad + 12),
       value: { feature: f, edges: polyline(f), pad } }];
   }));
@@ -230,16 +239,34 @@ export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly
 }
 
 
+/** Both surveyed corners and proper crossings are authority: a near miss
+ * does not create an alternative synthetic exit for the same town. */
+export function townRoadContact(area: Area, road: Line) {
+  const edges = polyline(area);
+  return road.points.some(p=>pointInPolygon(p,area.points)) ||
+    polyline(road).some(s=>edges.some(e=>separation(s,e)<=(road.width ?? 7)/2));
+}
+
+/** Two independently fitted optional routes cannot own the same shoulders. */
+export function ruralCorridorsOverlap(a: Line, b: Line) {
+  const width = (featureWidth(a)+featureWidth(b))/2+2;
+  if (!touches(expand(featureBounds(a),width),featureBounds(b))) return false;
+  const spans = polyline(b);
+  return polyline(a).some(x=>spans.some(y=>separation(x,y)<=width));
+}
+
 /** @returns A full corridor across a rural gap, or no road. The endpoints
  * are exact native stations of two real seeded towns. Grade, shore and
  * signed reservations are surveyed in one common metre frame before any
  * page can see the route. This never grows a graph at the viewing boundary. */
-export function fitRuralCorridor(map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[]) {
+export function fitRuralCorridor(map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[], origin?: Area) {
   const distance = m(a,b);
-  if (distance < 1180 || distance > 2420) return;
+  if (distance < (origin ? 220 : 1180) || distance > 2420) return;
   const width = 6.8 + Math.floor(dice(map.seed,id+":width") * 1.15 * 5) / 5;
   const ground = new LandSurface(new Landscape({ ...map, features: near }));
-  const rights = publicReservations(near,true);
+  // The caller owns only the source town's unopened public approach;
+  // keeping that area in the terrain survey preserves its real grades.
+  const rights = publicReservations(origin ? near.filter(f=>f.id!==origin.id) : near,true,!!origin);
   const samples = Math.ceil(distance/84), cx=(b.x-a.x)/distance, cz=(b.z-a.z)/distance;
   const sign=dice(map.seed,id+":curve")<.5?-1:1;
   const size=Math.min(140,distance*.086);

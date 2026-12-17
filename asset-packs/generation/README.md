@@ -214,3 +214,28 @@ or reservations. The generated tails have their own spatial index and do
 not suppress previously inferred macro water. The construction uses the
 seed, signed source geometry, real swept clearance and the existing sediment,
 water, optics and terrain mesh path. The default has no new source or output.
+
+
+### Outlets from an authored town without a road
+
+A modern, roadless town drawn in the Editor can earn one public country
+outlet. The survey chooses an existing motor junction or terminal with
+room for a new approaching leg on the town's facing side. It looks for a
+real nearby seeded settlement and its receiving streets. Neither end is
+given a nominal point just because it is inside a polygon. A native
+network check certifies both ends; dry width, grading, explicitly zoned
+lots, reserved uses and any roads given by the Editor remain prior constraints. A hill, lake,
+unavailable exit or lack of a safe independent destination still means
+no road.
+
+Only the supported, bounded small-town approach is surveyed. For a large
+receiver, just the facing neighbourhood is inspected. Existing macro
+town pairs and explicit continuations keep their policy and coordinates.
+This optional road cannot replace an existing town approach, and a
+conflicting optional outlet yields in stable source order. It is resolved
+lazily in signed world space, not added to the authored export.
+
+[Native controls](../../tests/integration/vector/authored-town-exits.test.ts)
+cover two differently placed Russian towns and a US non-connection,
+including retained endpoints, receiving pavement, reverse owner order,
+and rejection of a lake through the proposed course.
