@@ -86,6 +86,15 @@ export function television(
   result.setAttribute("role", "status");
   result.hidden = feed.hidden = true;
   const milestones = new Milestones();
+  const overview = "Fleet overview";
+  function clearStory() {
+    delete caption.dataset.pair;
+    delete caption.dataset.chapter;
+    delete caption.dataset.beat;
+    delete caption.dataset.subject;
+    delete caption.dataset.pass;
+    delete caption.dataset.passAt;
+  }
   let finalTime: number | undefined,
     until = 0;
   return {
@@ -97,6 +106,11 @@ export function television(
       finalTime = undefined;
       result.hidden = feed.hidden = true;
       until = 0;
+      // Restart publishes a HUD snapshot before the director's next frame.
+      clearStory();
+      caption.dataset.side = "";
+      change(tag, "Fleet  /  " + orbit);
+      change(title, overview);
     },
     frame(
       shot: Shot | undefined,
@@ -140,16 +154,11 @@ export function television(
             delete caption.dataset.passAt;
           }
         } else if (caption.dataset.pair !== undefined) {
-          delete caption.dataset.pair;
-          delete caption.dataset.chapter;
-          delete caption.dataset.beat;
-          delete caption.dataset.subject;
-          delete caption.dataset.pass;
-          delete caption.dataset.passAt;
+          clearStory();
         }
         change(
           title,
-          (names[shot.subject] ?? "Fleet overview") +
+          (names[shot.subject] ?? overview) +
             (shot.other < 0 ? "" : "  ×  " + (names[shot.other] ?? "")),
         );
       }
