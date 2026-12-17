@@ -7,7 +7,7 @@ import type { Parcel } from "./frontage";
 import { courtTrees } from "./garden";
 import { corners, offset } from "./metric";
 import type { QuarterRequest } from "./panel-corner";
-import { clearWalk, type Kind, type Slot } from "./pockets";
+import { clearWalk, type Kind, type SharedResidentialCourt, type Slot } from "./pockets";
 
 // The same full, sill-to-eaves envelopes as the signed pedestrian pair.
 // Here each side is only one stair section; the rear bar has two.
@@ -65,6 +65,8 @@ export function residentialBlock(
   const inner = halfDrive + walk;
   if (walk < 1.65) return;
   const slots: Slot[] = [];
+  const homes: SharedResidentialCourt["homes"][number][] = [];
+  const exits: SharedResidentialCourt["exits"][number][] = [];
 
   /** @param key - Address relative to this owner. @param x - Along the street.
    * @param z - Signed normal. @param w - Across-site width. @param d - Depth.
@@ -110,6 +112,7 @@ export function residentialBlock(
   const stagger = Math.min(3.8, forward - (back + 16.35 + short / 2));
   if (stagger < 0) return;
   const through = street - clearWalk;
+  const named=(name:string)=>id + ":inward-block:" + name;
   for (const side of [0, -1, 1]) {
     const lift = high === side;
     const x = side === 0 ? rearOffset : side * (width / 2 - face / 2 - 0.05);
@@ -135,6 +138,7 @@ export function residentialBlock(
     if (!silhouette || !doors || doors.length !== count ||
         Math.abs(Number(silhouette.width) - span) > 1e-5) return;
     slots.push(home);
+    const doorPaths:string[] = [];
     const base = params.depth + 2 * bearing;
     if (!pave("base" + String(side), x, z, side ? base : span + 0.42, side ? span + 0.42 : base)) return;
     if (!side) {
@@ -147,6 +151,7 @@ export function residentialBlock(
         if (z + door.approach[1] - 0.55 > cross - 0.12 ||
             !pave("spur0." + String(i),x+door.approach[0],(cross+foot)/2,
               Math.max(1.62,Math.min(2.25,door.stairWidth)),cross-foot)) return;
+        doorPaths.push(named("spur0."+String(i)));
       }
     } else {
       const door = doors[0];
@@ -159,6 +164,9 @@ export function residentialBlock(
           !pave("walk"+String(side),side*(halfDrive+walk/2),(stop+through)/2,walk,through-stop) ||
           !pave("spur"+String(side),side*(inner+foot)/2,z,foot-inner,
             Math.max(1.62,Math.min(2.25,door.stairWidth)))) return;
+
+      doorPaths.push(named("spur"+String(side)));
+      exits.push({walk:named("walk"+String(side)),frontage:named("street"+String(side))});
 
       // Preserve bare ground between the strips. Grow a tree in each
       // available front pocket and optionally in the larger rear fleck,
@@ -177,7 +185,18 @@ export function residentialBlock(
         if(shade) slots.push(shade);
       }
     }
+    homes.push({stock:home.id,walk:named(side ? "walk"+String(side) : "cross"),doorPaths});
   }
+  const cutSide: -1 | 1=hand===1?-1:1;
+  // Derive the land programme from installed apartment and door slots.
+  // The road cut is not regenerated, and no part moves when this receipt
+  // is added. Other housing layouts can produce the same graph later.
+  const sharedCourt:SharedResidentialCourt={
+    kind:"closed-residential",receiving:gate,crossing:named("cross"),
+    parkingSideWalk:named("walk"+String(cutSide)),exits,homes,
+  };
+  slots[0]={...drive,gate,sharedCourt};
+
   const pocket = surface && innerYard(lot, input, surface, slots, rise, c => allowed(c, lot));
   return pocket ? [...slots.filter(s => s.id !== pocket.replacedShade), ...pocket.slots] : slots;
 }

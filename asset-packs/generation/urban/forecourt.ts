@@ -5,11 +5,13 @@ import { quayAccessPaving } from "./quay-access-paving";
 import { lowerRiverPaving, lowerWalkLayout } from "./lower-river-paving";
 import { clearQuarterEntry, quarterEntryColour } from "./quarter-entrances";
 import { parkLayout, parkPaving } from "./park-walk-paving";
+import { boulevardFootLayout, boulevardFootPaving } from "./boulevard-foot/paving";
 import { promenadePaving } from "./promenade-paving";
 import { footingCourses, footingLayout } from "./parcel-ground";
 import { fuelTable } from "./fuel-table";
 import { garageApron } from "./garage-apron";
 import { serviceDrive } from "./court-drive";
+import { parkingLayout, residentialParkingPaving } from "./yard-parking-paving";
 import { panelRest, restLayout } from "./pair-rest";
 import { panelTiles } from "./panel";
 import { recessLayout, ribbonRecess } from "./ribbon-recess";
@@ -55,12 +57,14 @@ function courtTurf(amount: number, edge: boolean): readonly [number, number, num
 function forecourt(r: ResolveRequest) {
   if (r.params?.layout === gateLayout) return gatePaving(r);
   if (r.params?.layout === parkLayout) return parkPaving(r);
+  if (r.params?.layout === boulevardFootLayout) return boulevardFootPaving(r);
   if (r.params?.layout === "quay-access") return quayAccessPaving(r);
   if (r.params?.layout === lowerWalkLayout) return lowerRiverPaving(r);
   if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === restLayout) return panelRest(r);
   if (r.params?.layout === "fuel-crossing") return fuelTable(r);
   if (r.params?.layout === "garage-court" || r.params?.layout === "garage-row-apron") return garageApron(r);
+  if (r.params?.layout === parkingLayout) return residentialParkingPaving(r);
   if (r.params?.layout === "service-drive")
     return serviceDrive(r, courtTurf(r.context?.snow ?? 0, false));
   if (r.params?.layout === recessLayout) return ribbonRecess(r);

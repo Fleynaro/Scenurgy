@@ -23,6 +23,8 @@ import { panelCourt } from "./panel";
 import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { residentialBlock } from "./residential-block";
+import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
+import { yardParkingEdge } from "./yard-parking-edge";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
 import { innerYardLightSlots, seatInnerYardLight } from "./inner-yard-light";
 import { panelBorders } from "./panel-borders";
@@ -60,6 +62,7 @@ import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
 import { industrialCourt, workyardApproach, workyardStockFits } from "./industrial-court";
 import { civicFrontage, isLandmark } from "./civic";
+import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
@@ -347,6 +350,13 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
       options[0] = service.option;
       slots.push(service.drive);
     }
+  }
+  // A nursery may only reuse an unpinned, ordinary civic address. The
+  // signed driveway, clubhouse, retail programme and authored stock win.
+  if (!skipCivic && step && survey && !park && !landmark && !slots.length && purpose === "lobby" &&
+      local?.providerId === "russia.civic-commercial" && options[0] === local && !local.params) {
+    const nursery = nurseryCourt(lot, input, survey, step);
+    if (nursery) return nursery;
   }
   // A public court comes after dedicated venues and real access leases.
   // Only ordinary housing or an existing historic civic frontage may
@@ -644,19 +654,24 @@ export async function infill(
       if (resolved.size === slots.length) certifiedStock = resolved;
       else slots = divide(lot, input, survey, false, true);
     }
-    if (local && slots[0]?.id === lot.id + ":civic-square:hall") {
+    const nursery = slots[0]?.id === lot.id + ":nursery:wing";
+    if (local && (nursery || slots[0]?.id === lot.id + ":civic-square:hall")) {
       const resolved = new Map<string, Asset>();
       // A lost door or rejected slab cannot turn the host plot into an
       // orphan paved island. Reuse these exact bodies in normal projection.
-      // The planner guarantees all three anchors have the same owner.
-      for (const slot of slots.slice(0, 3)) {
+      // All mandatory anchors share one owner; planting is optional.
+      const mandatory = nursery ? slots.filter(s => !s.id.startsWith(lot.id + ":nursery:green:")) : slots.slice(0, 3);
+      for (const slot of mandatory) {
         const offer = slot.options[0];
         if (!offer) break;
         const verified = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
-        if (verified.issue || !civicStockFits(slot, verified.asset)) break;
-        resolved.set(slot.id, verified.asset);
+        if (verified.issue) break;
+        const stock = nursery ? nurseryStock(slot, verified.asset)
+          : civicStockFits(slot, verified.asset) ? verified.asset : undefined;
+        if (!stock) break;
+        resolved.set(slot.id, stock);
       }
-      if (resolved.size === 3) certifiedStock = resolved;
+      if (resolved.size === mandatory.length) certifiedStock = resolved;
       else slots = divide(lot, input, survey, true);
     }
     if (local) {
@@ -692,6 +707,39 @@ export async function infill(
         } else slots = divide(lot, input, survey, false, false, true);
       }
     }
+    if (local) {
+      const parkingRole=sharedYardAccess(lot,input,slots);
+      if (parkingRole) {
+        const measured=new Map<string,Asset>();
+        // Measure one independent detail tier. A crop or Far mesh cannot
+        // relax the footprint that a full-resolution car and resident use.
+        for (const slot of parkingRole.stock) {
+          const option=slot.options[0];
+          if (!option) break;
+          const request=stockRequest(input,lot,slot,option,input.contextAt(slot.at));
+          const exact=(input.lod===1 ? certifiedStock?.get(slot.id):undefined);
+          const read=exact ? {asset:exact,issue:undefined} : await input.resolve({...request,lod:1});
+          if(read.issue) break;
+          measured.set(slot.id,read.asset);
+        }
+        const parking=fitYardParking(lot,input,surface,parkingRole,measured);
+        if (parking) {
+          const driveway=await input.resolve(stockRequest(input,lot,parking.drive,parking.drive.options[0]!,input.contextAt(parking.drive.at)));
+          const pocket=await input.resolve(stockRequest(input,lot,parking.paving,parking.paving.options[0]!,input.contextAt(parking.paving.at)));
+          if(!driveway.issue&&!pocket.issue&&parkingNativeFits(parking,driveway.asset,pocket.asset)) {
+            // The cut and new surface are one transaction. Keep the complete
+            // original resident paths and street if either producer rejects.
+            slots=[...slots.map(s=>s===parkingRole.drive?parking.drive:s),parking.paving];
+            certifiedStock??=new Map<string,Asset>();
+            certifiedStock.set(parking.drive.id,driveway.asset);
+            certifiedStock.set(parking.paving.id,pocket.asset);
+            const edge=yardParkingEdge(lot,input,parking);
+            if (edge) instances.push({...edge,meshes:pool(edge.meshes)});
+          }
+        }
+      }
+    }
+
     if (roadOwner || local) for (const slot of slots) {
       if (!slot.gate) continue;
       const { road, cut } = slot.gate;

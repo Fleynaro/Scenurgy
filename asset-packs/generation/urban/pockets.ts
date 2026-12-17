@@ -12,7 +12,24 @@ export interface Kind {
   classId: string;
   params?: Values;
 }
+/** Local connectivity receipt emitted by the housing planner after
+ * its real door positions have been fitted. No new use is inferred from
+ * the number of buildings, the scene name or a free green rectangle. */
+export interface SharedResidentialCourt {
+  readonly kind: "closed-residential";
+  readonly receiving: CourtGate;
+  readonly crossing: string;
+  readonly parkingSideWalk: string;
+  readonly exits: readonly { readonly walk: string; readonly frontage: string }[];
+  readonly homes: readonly {
+    readonly stock: string;
+    readonly walk: string;
+    readonly doorPaths: readonly string[];
+  }[];
+}
+
 export interface Slot {
+  sharedCourt?: SharedResidentialCourt;
   /** Sidewalk cut reserved by this complete service bay. */
   gate?: CourtGate;
   id: string;

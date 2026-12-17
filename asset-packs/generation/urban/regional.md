@@ -420,6 +420,14 @@ The [side meeting place](civic-forecourt.ts) can share the court with the shop-s
 
 Verification: `tests/integration/vector/russian-civic-square.test.ts` checks physical pedestrian contact in Mixed City (30691), unchanged construction and theatre in River Town (23041), a later editor exclusion and native hall fallback.
 
+### A fenced nursery in the panel belt
+
+The [nursery planner](nursery-court.ts) starts with a service need, not a free rectangle. Only an unpinned civic lobby in a dense estate may consider it. Within an 80 m walk-scale catchment, at least four distinct local apartment addresses must flank the site on both sides of the future public approach. Water separates neighbourhoods. This is a proxy for nearby families, not a population survey or a route-search result. Next, a dry and level 33 × 32 m or larger site must keep both footways on the same signed local street, clear of junctions, reservations, protected ground and conflicting land uses. Clubs, existing housing, commerce and authored plans take precedence.
+
+One gate leads to two activity bays and the nursery's main entrance. The second accepts hand carts at a separate side door, never by driving through the play area or cutting the road. On a busy, broad site the play pad expands, a pair of swings turns across its back, and a low climbing frame occupies the front. Otherwise a single swing uses an outer lane beside the climbing frame. The staff walk takes the less busy flank where the bank allows it. A trellis, seat, cycle parking and staggered beds frame the waiting area. A continuous fence separates both open pedestrian gates. The building, paving, two gates and equipment are admitted together or the old frontage returns, with no orphan driveway.
+
+[Native checks](../../../tests/integration/vector/russian-nursery-court.test.ts) exercise different real estate layouts, editor order, two entrances, missing stock, a narrow exclusion, a retained one-sided office catchment and neighbouring play space. The examples use ordinary world seeds; none select a plan in production.
+
 ### Light industry on explicitly declared working land
 
 A dry, broad Russian parcel on a retained local road can host a short working court, with a warehouse and a smaller workshop sharing one hardstand. Both use the existing Buildings industrial provider. A site and its rear/side margin must be wholly covered by the authored Industrial land-use category, not merely have a high numeric industry slider or an industrial pivot. A single signed curb ramp links to the surveyed road bank. The two loading portals and continuous paved apron occupy the original lease; the open working strip belongs to the site, not a new through street. Buildings are staggered and can mirror based on the seed. The renderer reuses the same native procedural roof and envelope controls as other Buildings assets.
@@ -427,3 +435,20 @@ A dry, broad Russian parcel on a retained local road can host a short working co
 The first implementation admits level encounters on narrow local roads with an actual receiving bank and available clearance, not rail depots, mixed streets, water, grades or arbitrary vacant land. Required pins are retained. If either native building or the apron is unavailable, the compound and its road cut are not published. Service zoning, heavy thermal/refinery leases, old worlds, and the intensity-only legacy choices are unchanged. This is a fictional play-space layout, not a real industrial traffic or engineering certification.
 
 Verification: [native workyard tests](../../../tests/integration/vector/russian-industrial-court.test.ts) inspect two authored areas, three native LODs on the first site, signed contact at both loading portals and negative category, manual pin and stock-rejection cases.
+
+### Off the signed shared residential head
+
+Only an occupied shared residential court with independently assigned
+door paths, a connected walking route and a real public curb receiver can
+reserve this parking family. The number of homes or staircases is not a gate. Only a dry, locally residential pocket
+may lease space from it. The planner keeps the entire longitudinal resident
+course at its old height. One short raised crossing links the existing turning
+head to the ramp, small asphalt feeder and an **empty** berthing space. It does
+not widen the public entrance, displace play, or turn an ordinary courtyard
+walk into a car route. Authored reserves, land-use vetoes, the complete padded
+wheel/body sweep and actual bordering stock can all decline the lease.
+
+This layout is one transverse pocket, not a promise of a universal parking
+pattern. If that form cannot fit, the original court remains open. Some
+physically clear grass edges get a short transparent green welded panel;
+there is no blanket perimeter fence, parked vehicle, or generated animal.

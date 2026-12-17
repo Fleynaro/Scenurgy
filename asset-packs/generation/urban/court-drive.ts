@@ -4,6 +4,33 @@ import type { ResolveRequest } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { lawnMap } from "./sward";
 import { clearWalk } from "./pockets";
+import { parkingThroat } from "./yard-parking-paving";
+
+/** Shared native lane outline. Sample the same segment profile as the
+ * service asset, not an imagined full-width paved rectangle. */
+function serviceBand(half: number, side: number, t: number, first: boolean) {
+  if (first) return [-half + 0.04, half - 0.04] as const;
+  const bend = Math.sin(Math.PI * t), width = 1.9 - 0.19 * bend;
+  const centre = side * 0.62 * bend ** 2;
+  return [centre - width, centre + width] as const;
+}
+
+export function serviceAsphaltAt(x: number, z: number, depth: number, apron: number, side: number) {
+  const back = -depth / 2, head = back + 6.4, end = depth / 2, limit = end - apron;
+  if (z < back || z > end) return false;
+  if (z <= head) return Math.abs(x) <= 2.8;
+  if (z >= limit) return z >= limit + clearWalk && Math.abs(x) <= 1.9;
+  const t = (z - head) / (limit - head);
+  // Certify against both native polygon tessellations. This keeps a
+  // decision fixed across streaming/LOD and uses the smaller hard strip.
+  return [4,8].every(n => {
+    const f = t * n, i = Math.floor(f), q = f - i;
+    const [lo,hi] = serviceBand(2.8,side,i/n,!i);
+    const [l,r] = serviceBand(2.8,side,(i+1)/n,false);
+    return x >= lo + q*(l-lo)-1e-5 && x <= hi+q*(r-hi)+1e-5;
+  });
+}
+
 
 /** @param r - Side strip partitioned out of a registered return.
  * @returns A 3.8 m entrance, traversable pedestrian table, gentle S-bend
@@ -11,7 +38,7 @@ import { clearWalk } from "./pockets";
  * profile meets adjacent door landings without a step in either direction.
  * This is a short reversing court, not a through road or a turning circle. */
 export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, number]) {
-  const { width, depth, side, rise, apron, shortCourt } = r.params ?? {};
+  const { width, depth, side, rise, apron, shortCourt, parkingOpening } = r.params ?? {};
   // The head of a three-house block is bounded by the rear walk. Reserve
   // a complete 6.4 m bay plus at least 7 m of approach before the apron;
   // an ordinary side wing retains its full-depth 26 m admission floor.
@@ -23,8 +50,14 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
         (r.context.era !== undefined && r.context.era !== "modern")
       : shortCourt !== undefined || depth < 26 || depth > 45) ||
     (side !== 1 && side !== -1) ||
-    Object.keys(r.params ?? {}).some((k) => !["layout", "width", "depth", "side", "rise", "apron", "shortCourt"].includes(k)))
+    Object.keys(r.params ?? {}).some((k) => !["layout", "width", "depth", "side", "rise", "apron", "shortCourt", "parkingOpening"].includes(k)))
     return rejection(r, "conflict", "Service court requires a surveyed vehicle crossing");
+  if (parkingOpening !== undefined &&
+      (typeof parkingOpening !== "number" || !Number.isFinite(parkingOpening) || shortCourt !== true ||
+        parkingOpening - parkingThroat / 2 < -depth / 2 ||
+        parkingOpening + parkingThroat / 2 > -depth / 2 + 6.4))
+    return rejection(r, "conflict", "Parking requires a single genuinely signed interior crossing.");
+
   const meshes: GalleryMesh[] = [];
   const h = width / 2, back = -depth / 2, end = -back, threshold = end - apron;
   const snow = r.context?.snow ?? 0;
@@ -42,16 +75,14 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
   tile(head, back, back + 6.4, -h, h);
   const rows = r.lod === 2 ? 4 : 8;
   for (let i = 0; i < rows; i++) {
-    const half = (t: number) => 1.9 - 0.19 * Math.sin(Math.PI * t);
-    const x = (t: number) => side * 0.62 * Math.sin(Math.PI * t) ** 2;
     const z = (t: number) => back + 6.4 + (threshold - back - 6.4) * t;
     const t = i / rows, u = (i + 1) / rows;
     const a = z(t), b = z(u);
-    const l = i ? x(t) - half(t) : -h + 0.04;
-    const v = i ? x(t) + half(t) : h - 0.04;
-    tile(drive, a, b, l, v, x(u) - half(u), x(u) + half(u));
-    tile(green, a, b, -h, l, -h, x(u) - half(u));
-    tile(green, a, b, v, h, x(u) + half(u), h);
+    const [l,v] = serviceBand(h,side,t,!i);
+    const [rightLo,rightHi] = serviceBand(h,side,u,false);
+    tile(drive, a, b, l, v, rightLo, rightHi);
+    tile(green, a, b, -h, l, -h, rightLo);
+    tile(green, a, b, v, h, rightHi, h);
   }
   tile(walk, threshold, threshold + clearWalk, -h, h);
   tile(drive, threshold + clearWalk, end, -1.9, 1.9);
@@ -79,9 +110,19 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
     if (!passage || side === 1) rim(h, a, h, b);
   }
   const connection = back + 3.2;
-  sides(back, connection - clearWalk / 2);
-  sides(connection - clearWalk / 2, connection + clearWalk / 2, true);
-  sides(connection + clearWalk / 2, back + 6.4);
+  if (typeof parkingOpening === "number") {
+    // The old walking opening is never made narrower. Only the inside
+    // retaining skirt changes, not the asphalt, turning head or street.
+    const low = Math.min(connection - clearWalk / 2, parkingOpening - parkingThroat / 2);
+    const high = Math.max(connection + clearWalk / 2, parkingOpening + parkingThroat / 2);
+    sides(back, low);
+    sides(low, high, true);
+    sides(high, back + 6.4);
+  } else {
+    sides(back, connection - clearWalk / 2);
+    sides(connection - clearWalk / 2, connection + clearWalk / 2, true);
+    sides(connection + clearWalk / 2, back + 6.4);
+  }
   rim(-h, back, h, back);
   for (let i = 0; i < rows; i++) {
     const z = (t: number) => back + 6.4 + (threshold - back - 6.4) * t;
@@ -130,6 +171,6 @@ export function serviceDrive(r: ResolveRequest, turf: readonly [number, number, 
   finish(walk, "service-table", [0.63, 0.62, 0.59]);
   finish(green, "service-verge", turf);
   return assetResult(r, "base.public-paving", {
-    layout: "service-drive", width, depth, side, rise, apron, ...(shortCourt && { shortCourt }),
+    layout: "service-drive", width, depth, side, rise, apron, ...(shortCourt && { shortCourt }), ...(parkingOpening !== undefined && { parkingOpening }),
   }, meshes, 0, { x: 0, y: 0, z: 0 });
 }

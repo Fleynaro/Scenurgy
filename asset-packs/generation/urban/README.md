@@ -29,6 +29,10 @@ not the number of proposed buildings, floors or parcels.
 [Tram corridors and measured review](transit.md) describe in-street and
 elevated rails, platforms and overhead supply.
 
+[Short boulevard foot links](boulevard-foot/README.md) match a real neighbourhood
+sidewalk to hard paving on a wider planted public street. Private land, planted heels
+and the vehicle route stay intact; these links do not infer a new motor drive.
+
 ## Adjacent public courts
 
 [The focus policy](court-focus.ts) observes the full signed bank before page
