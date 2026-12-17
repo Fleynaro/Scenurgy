@@ -69,6 +69,7 @@ function openings(hall: Instance) {
   >();
   for (const mesh of hall.meshes)
     for (const s of mesh.surfaces ?? []) {
+      if (s.part.includes(".staff.")) continue; // Measure only vehicle openings.
       const m = /^(.*\.entry)\.jamb([AB])$/.exec(s.part);
       if (!m?.[1]) continue;
       const k = m[1],

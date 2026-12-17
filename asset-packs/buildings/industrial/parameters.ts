@@ -2,7 +2,8 @@ import type { GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { mass, campus, styles } from "./programme";
 import { range, choice, toggle, colour } from "./fields";
-import { facadeControls, gateControls } from "./facade/controls";
+import { facadeControls, gateControls, staffEntryControl, type StaffEntry } from "./facade/controls";
+export { staffDoorWidth, staffDoorX, type StaffEntry } from "./facade/controls";
 import { interiorControls } from "./interior/controls";
 import { roofControls } from "./roof/controls";
 
@@ -91,7 +92,9 @@ const schema = {
   ...colours,
 };
 /** Complete, immutable input to every stage. Units and inclusive domains live above. */
-export type Industrial = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Industrial = {
+  readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"];
+} & { readonly staffEntry?: StaffEntry | "none" };
 
 /** @param source - Sparse admitted assignments, or complete detached data on restore.
  * @returns Complete scalar assignments in a stable order. Reject extras before applying defaults
@@ -101,7 +104,7 @@ export function decodeIndustrial(source: unknown): Industrial {
     !source ||
     typeof source !== "object" ||
     Array.isArray(source) ||
-    Object.keys(source).some((k) => !Object.hasOwn(schema, k))
+    Object.keys(source).some((k) => k !== "staffEntry" && !Object.hasOwn(schema, k))
   )
     throw new ContractFault(
       "InvalidAsset",
@@ -134,6 +137,21 @@ export function decodeIndustrial(source: unknown): Industrial {
         "Outside the industrial construction domain",
       );
   }
+  // Keep the opt-in field absent on historic/default recipes. An explicit
+  // None stays a hard authored setting; older canonical bytes remain intact.
+  if (Object.hasOwn(source, "staffEntry")) {
+    const side: unknown = Reflect.get(source, "staffEntry");
+    if (side !== "none") {
+      if ((side !== "left" && side !== "right") ||
+          values.profile !== "rect" || values.bodies !== 1 || values.floors !== 1 ||
+          values.enclosure !== "closed" || Number(values.gates) < 1)
+        throw new ContractFault(
+          "InvalidAsset", "/industrial/staffEntry",
+          "A separate staff door needs one straight enclosed grade hall with a vehicle portal",
+        );
+    }
+    values.staffEntry = side;
+  }
   // Each key was checked against its own discriminated declaration in the loop.
   return Object.freeze(values) as Industrial;
 }
@@ -147,7 +165,7 @@ export const industrialFields: readonly GalleryField[] = Object.entries({
   "Campus and access": campus,
   "Style mix": styles,
   Facade: facadeControls,
-  Loading: gateControls,
+  Loading: { ...gateControls, staffEntry: staffEntryControl },
   Roof: roofControls,
   Interior: interiorControls,
   Chimneys: stacks,

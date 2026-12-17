@@ -1,4 +1,4 @@
-import { LAND_USES, type Asset, type PageInput, type XZ } from "../contracts";
+import { LAND_USES, type Asset, type PageInput, type Resolved, type XZ } from "../contracts";
 import { boundsOf, dice, owner } from "../core";
 import { touches } from "../core/spatial";
 import { servicedBy } from "./court-access";
@@ -8,6 +8,7 @@ import { corners, distance, offset, relative } from "./metric";
 import { allocate } from "./projection";
 import type { Slot } from "./pockets";
 import { planUtilities } from "./utilities";
+import { occupiedStaffJoint, staffApproach } from "./industrial-staff";
 
 const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
@@ -174,6 +175,16 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   if (2 * x < body + 1.35) return;
 
   const apron = approach(head, use === "service" ? municipalApproach : workyardApproach);
+  /** @param p - Proposed outer footway centre in local apron metres.
+   * @param w - Clear walkway width in metres. @param length - Full surveyed run.
+   * @returns Permission within the already-owned grade; a late fence pin or
+   * special land never becomes a request to cut a new opening. */
+  const footFits = (p: XZ, w: number, length: number) => {
+    const strip = corners(offset(apron.at, yaw, p.x, p.z), yaw, w, length);
+    const box = boundsOf(strip);
+    return !!covers?.(strip, permitted) && !input.protectedLand?.(strip) &&
+      !input.reservations.some(r => r.id.startsWith("pin:") && touches(r.bounds, box));
+  };
   if (use === "service") {
     // One multi-bay maintenance hall, never a railway depot or a factory. Reserve
     // a full-height vehicle staging lane by its flank rather than a second shed.
@@ -195,9 +206,13 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
         roof: older ? "gable" : "monitor", cladding: older ? "brick" : "metal",
       } }],
     };
-    return [garage, apron].every(s => sameOwner(s.at, at)) ? [garage, apron] : undefined;
+    return [garage, apron].every(s => sameOwner(s.at, at))
+      ? [...staffApproach(garage, apron, yaw, footFits)] : undefined;
   }
-  const slots = [bay("warehouse", x * hand, bulkLength), bay("workshop", -x * hand, workLength), apron];
+  // The occupied workshop receives the foot route. The adjacent freight-only
+  // warehouse retains its independent truck apron, roof, and portal.
+  const slots = [bay("warehouse", x * hand, bulkLength),
+    ...staffApproach(bay("workshop", -x * hand, workLength), apron, yaw, footFits)];
   return slots.every(slot => sameOwner(slot.at, at)) ? slots : undefined;
 }
 
@@ -226,4 +241,46 @@ export function workyardStockFits(slot: Slot, stock: Asset) {
   }
   return ["jambA", "jambB"].every(name =>
     stock.meshes.some(mesh => mesh.surfaces?.some(s => s.part.endsWith("." + name) && s.indexCount > 0)));
+}
+
+
+/** @param preferred - The survey's ordinary slots plus one optional staff pair.
+ * @param yaw - Signed apron-to-building orientation, radians.
+ * @param resolve - Unchanged slot resolver from the canonical infill entry.
+ * @returns Both edited partners only if their actual native triangles fit,
+ * otherwise the original full installation. A refused original never leaves
+ * an orphan driveway, and only the proposed pair incurs extra realization. */
+export async function resolveWorkyard(
+  preferred: readonly Slot[], yaw: number,
+  resolve: (slot: Slot, offer: Slot["options"][number]) => Promise<Resolved>,
+) {
+  const hall = preferred.find(s => s.options[0]?.params?.staffEntry !== undefined);
+  const apron = preferred.find(s => s.options[0]?.params?.staffX !== undefined);
+  const targets = new Set([hall?.id, apron?.id]);
+  const original = preferred.map(s => {
+    const offer = s.options[0];
+    if (!offer?.params || !targets.has(s.id)) return s;
+    const { staffEntry: _, staffX: __, staffStart: ___, ...params } = offer.params;
+    return { ...s, options: [{ ...offer, params }, ...s.options.slice(1)] };
+  });
+  const baseline = new Map<string, Asset>();
+  for (const slot of original) {
+    const offer = slot.options[0];
+    if (!offer) return;
+    const item = await resolve(slot, offer);
+    if (item.issue || !workyardStockFits(slot, item.asset)) return;
+    baseline.set(slot.id, item.asset);
+  }
+  const fallback = { slots: original, stock: baseline };
+  if (!hall || !apron) return fallback;
+  const fresh = new Map(baseline);
+  for (const slot of [hall, apron]) {
+    const offer = slot.options[0];
+    if (!offer) return fallback;
+    const result = await resolve(slot, offer);
+    if (result.issue || !workyardStockFits(slot, result.asset)) return fallback;
+    fresh.set(slot.id, result.asset);
+  }
+  return occupiedStaffJoint(fresh, hall, apron, yaw)
+    ? { slots: [...preferred], stock: fresh } : fallback;
 }

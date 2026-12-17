@@ -45,7 +45,8 @@ function gate(hall: Instance) {
   return ["jambA", "jambB"].map(jamb => {
     const vertices: {x:number;y:number;z:number}[] = [];
     for (const mesh of hall.meshes) for (const face of mesh.surfaces ?? []) {
-      if (!face.part.endsWith("." + jamb)) continue;
+      // Staff access is a separate shell aperture, never a loading lane.
+      if (face.part.includes(".staff.") || !face.part.endsWith("." + jamb)) continue;
       for (let i = face.firstIndex; i < face.firstIndex + face.indexCount; i++) {
         const k = 3 * Number(mesh.indices[i]);
         vertices.push({ x: Number(mesh.positions[k]), y: Number(mesh.positions[k+1]), z: Number(mesh.positions[k+2]) });

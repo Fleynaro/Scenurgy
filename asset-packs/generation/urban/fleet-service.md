@@ -19,3 +19,19 @@ and industrial role; the parcel does not inherit a nearby depot's geometry.
 All the road, utility, land-use, pad, owner and native gate checks are shared
 with the wider loading court. A building or apron that fails native fit leaves
 no public kerb cut, and a compatible shop or authored pin is never replaced.
+
+## Split pedestrian arrival
+
+A fitted ordinary workshop or road-fleet hall may have a real outer staff
+entrance beside, never through, its loading route. Select the occupied hall
+and its outer flank relative to the existing yard, not the seed or the
+city's compass. Check the retained van bays, width of the actual slab,
+pinned/protected land, and native joint before activating the paired feature.
+The vehicle throat, grade, frontage fence and former receiving road remain
+unchanged. The small gap beside the taper receives only the narrow staff
+walk; the rest remains undisturbed. A provider that rejects either enhancement
+leaves the complete original hall and apron.
+
+See `tests/integration/vector/russian-industrial-staff.test.ts` for contact
+through the physical taper, two distinct useful types, mirrored placement,
+unchanged vehicle clearances, and an unavailable staff-paving control.

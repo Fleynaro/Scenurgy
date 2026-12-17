@@ -6,6 +6,7 @@ import { edges } from "../apartments/massing";
 import { access } from "./access";
 import { interior } from "./interior";
 import { facade } from "./facade";
+import { staffDoorX } from "./facade/controls";
 import { halls, type Bearing } from "./plan";
 import type { Industrial } from "./parameters";
 import { roof } from "./roof";
@@ -66,6 +67,16 @@ export function survey(
       2;
     interior(d, h, bearings);
     facade(d, h);
+    if (h.p.staffEntry && h.p.staffEntry !== "none") {
+      // The facade just proved the optional bay exists. Report the actual
+      // grade route, not another nominal centre of the loading doorway.
+      entries.push({
+        id: h.id + ".staff-entry",
+        position: [h.x + staffDoorX(h.p.width, h.p.staffEntry), 0,
+          h.z + h.p.depth / 2 + h.p.wallThickness],
+        yaw: 0,
+      });
+    }
     if (!cut) roof(d, h);
     // Guard the workbench before any typed arrays are allocated. The
     // installed provider also enforces the SDK's tighter descriptor limit.

@@ -84,7 +84,7 @@ import { clearQuarterEntry, quarterEntryColour, quarterEntryPlates } from "./qua
 import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
 import { rolledGardenBank } from "./rolled-garden-bank";
-import { industrialCourt, workyardApproachId, workyardStockFits } from "./industrial-court";
+import { industrialCourt, resolveWorkyard, workyardApproachId } from "./industrial-court";
 import { districtCottage } from "./soft-district";
 import { civicFrontage, isLandmark, neighbourhoodInstitution } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
@@ -854,16 +854,12 @@ export async function infill(
     if (local && slots.some(slot => workyardApproachId(slot.id))) {
       // All anchors have the same owner. Resolve the real hall thresholds
       // and the apron before changing any part of the street.
-      const resolved = new Map<string, Asset>();
-      for (const slot of slots) {
-        const offer = slot.options[0];
-        if (!offer) break;
-        const item = await input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
-        if (item.issue || !workyardStockFits(slot, item.asset)) break;
-        resolved.set(slot.id, item.asset);
-      }
-      if (resolved.size === slots.length) certifiedStock = resolved;
-      else slots = divide(lot, input, survey, false, true);
+      const resolved = await resolveWorkyard(slots, lot.yaw, (slot, offer) =>
+        input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at))));
+      if (resolved) {
+        slots = resolved.slots;
+        certifiedStock = resolved.stock;
+      } else slots = divide(lot, input, survey, false, true);
     }
     if (lot.industrialCorner && !slots.length) continue;
     const nursery = slots[0]?.id === lot.id + ":nursery:wing";
