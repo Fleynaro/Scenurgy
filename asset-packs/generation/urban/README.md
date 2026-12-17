@@ -1446,25 +1446,49 @@ cover both district programmes and read bearings and connections from
 the game ground sampler, a neighboring owner, the compact fallback and a
 roomy estate without authored zoning. No visual or vehicle test is implied.
 
-## Historical same-side grove probe (off by default)
+## Destinations inside retained woodland
 
-The rejected same-kerb return does not appear in generated scenes. It is
-retained only behind the explicit internal regression option; the default
-preserves the original woodland, roads and private access.
+[The local grove planner](grove-destination.ts) considers the actual
+existing green, its trees and its street access. It may connect two
+independent native sidewalks when the measured new route materially
+shortens the real detour. A kerb, roadway or nominal mapped width is
+not an exit. It never sends both ends back to the same sidewalk.
 
-The former [small gravel walk](grove-pocket.ts) links two verified indexed contacts on
-the same usable sidewalk beside a sheltered pocket of mature public greenery.
-It fits only inside a genuine low-speed loop joining a collector in a modern
-Russian district. Rejected ownership, protected trees, wet or graded ground,
-authored fields, explicit zoning or park controls, and narrow or missing
-sidewalks leave the original scene alone. The road and housing layout are not
-changed: both mouths keep the original kerb height, and only grass blades
-that would penetrate the new 1.7–2.0 m strip may be removed. The path is not a
-vehicle route, land pad, painted ground plane or replacement grove.
-Initial coverage is fully local native owners (Near, Mid and Far); cropped
-dependency, horizon and wider cross-page park layouts use the original stock.
+Elsewhere a wide wooded site can support several resting places. The
+planner fits the bench footprints under retained mature crowns, keeps
+the 1.82 m walking strip clear and may face benches inward across a
+real turning area. The end of a grouped walk is trimmed immediately
+past the occupied clearing; there is no unused strip just for a
+shape. An inward-facing pair uses only the supported paved extension
+its actual feet require. Tighter areas may instead have a single
+compact rest or two small irregular shoulders, and unfit areas remain
+natural. None of these outcomes is forced by a seed or a fixed count.
 
-The [native signed regression](../../../tests/integration/vector/street-grove-pocket.test.ts)
-checks the River Town woodland and an independently authored rotated crescent,
-including walking contacts, packet limits, original roads and plants,
-authored overrides, and neighbour ownership.
+Signed world-space sections preserve the existing road and every
+woody plant. The path meets inspected sidewalk triangles, comes down
+from the native kerb lip within the checked maximum five-percent
+slope, and provides a flat base before any seat. Only intersecting
+grass tufts may be removed once the complete optional packet is
+accepted. Streets and flows, authored parks/private/work leases and
+woods, existing accesses, grades, wet ground, protected land and the
+owner boundary remain prior claims on the land.
+
+One continuous indexed aggregate path has 192 triangles on compact
+routes, up to 336 for longer woodland walks. Each wood bench uses its
+native mesh provider's 1,312 / 640 / 320 triangle LODs and shares the
+same geometry buffers with the other benches. No lighting is baked.
+In the original River Town drawing, the 38.88 m route links three
+occupied rests, six bench poses and a terminal opposed pair across
+a proper turning space. The independent Mill drawing fits five and
+uses an opposite pair in another orientation. Unsupported plots do not
+receive a bench or a return loop.
+
+[Native coverage](../../../tests/integration/vector/street-grove-pocket.test.ts)
+tests both whole-woodland plans at all three LODs, their genuine sitting
+and turning floors, a separate sidewalk route, the narrow-side access
+denial, explicit park controls, a compact site and an actual small
+settlement. Existing roads and native stock are compared against the
+same map without the optional feature. The signed service-court
+replay at 8,594,960 transport bytes is identical either way, separately
+from the live 16 MiB page bound. QA can compare a known baseline with
+`openVectorGeneration(map, { groveDestinations: false })`.

@@ -1,5 +1,5 @@
 import { streetFronts } from "./street-fronts";
-import { streetGrovePocket } from "../urban/grove-pocket";
+import { streetGroveDestination } from "../urban/grove-destination";
 import { streetGuards } from "./street-guards";
 import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
 import { fortificationProviders } from "../resolver/fortification";
@@ -60,8 +60,8 @@ type PageOptions = Readonly<{
   khrushchyovkaStreetGuards?: false;
   /** Keep original screened-court ground without changing the lease. */
   screenedCourtFoliage?: false;
-  /** Historical same-side route probe for tests only; default preserves the grove. */
-  streetGrovePockets?: true;
+  /** Disable only certified public destinations for same-map baseline checks. */
+  groveDestinations?: false;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
@@ -590,16 +590,19 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         const baseline = packet(address, bounds, fields);
         // Keep the award supplemental: a new footway cannot make a whole
         // working page fail its stock budget or change its native roads/trees.
-        const pocket = defaults && options.streetGrovePockets === true &&
+        const pocket = defaults && options.groveDestinations !== false &&
           !options.providers?.length && !baseline.issues.length
-            ? streetGrovePocket(input, actualGround, surfaced, terrain, required)
+            ? await streetGroveDestination(input, actualGround, surfaced, terrain, required)
             : undefined;
         const withPocket = pocket ? packet(address, bounds, [
           ...fields.map(f => f === terrain
             ? { ...f, instances: f.instances.filter(i => !pocket.tufts.has(i.id)) } : f),
-          { instances: [pocket.walk], issues: [], dependencies: [], reservations: [] },
+          { instances: [pocket.walk, ...pocket.seats], issues: [], dependencies: [], reservations: [] },
         ]) : undefined;
-        const canonical = withPocket && !withPocket.issues.length ? withPocket : baseline;
+        // Asking the wire gate to compare the same physical packet checks its
+        // absolute size without silently spending the separate facade allowance.
+        const canonical = withPocket && !withPocket.issues.length &&
+          (!gate || gate(withPocket, withPocket)) ? withPocket : baseline;
         const shown = frontage ? await frontage.apply(canonical, bytes, LIMITS.pageBytes, signal) : canonical;
         if (signal?.aborted) return stop();
         const windows = shown !== canonical && gate?.(canonical, shown) ? shown : canonical;
