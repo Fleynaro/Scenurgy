@@ -93,6 +93,17 @@ literal; the other end can still extend. The same choice applies in all
 regional styles, on either bank and after streaming a neighbouring page.
 See the [native river continuation checks](../../../tests/integration/vector/river-continuation.test.ts).
 
+### District terrain relief
+
+In a modern low-rise city or settlement, set **Urban relief** on a drawn
+District or Context polygon to vary the native ground. The polygon must fit
+completely inside a real authored host. **Auto** leaves the inherited
+setting alone; an explicit **0** requests flat terrain. High density and
+protected water or major streets still constrain it. A saved District with
+an explicit `urbanRelief` value now takes effect under those rules; older
+builds accepted the value without applying it. Districts without the field
+are unchanged. See [the terrain rules](../../../asset-packs/generation/terrain/README.md).
+
 ### District land use
 
 Draw a City, Settlement, District or Context area in an exterior plan. Select

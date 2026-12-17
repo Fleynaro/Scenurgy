@@ -15,9 +15,12 @@ The caller supplies the same intersecting features and bounded halo for every jo
   field independently of tree cover. Dry town and surface-road centres grade at +5 m
   before an opted-in additive urban hill. Natural feathering happens outside the parcel
   and beyond the full road width plus shoulders.
-- [Context relief masks](relief-context.ts) are explicit `role: context` polygons with
-  their own `urbanRelief` value (0 is a real flat override). They must fit entirely inside
-  one authored modern city or settlement, including their edges. They never promote an
+- [Local relief masks](relief-context.ts) are explicit `role: context` or `role: district` polygons with
+  their own `urbanRelief` value (0 is a real flat override). A saved District that
+  explicitly requested relief now applies it; the editor previously accepted but
+  the terrain ignored that value. Maps without an explicit District value do not change.
+  These masks must fit entirely inside one authored modern city or settlement, including
+  their edges. They never promote an
   inferred town, re-zone land or change a river. Set a local `density` for low-rise terrain,
   or inherit the more general mask, host and map. Strength is unchanged up to 0.47 density,
   fades to zero by 0.58, and still vanishes in the major-road and shore protection bands.
@@ -29,14 +32,17 @@ The caller supplies the same intersecting features and bounded halo for every jo
   [the foundation survey](../urban/terrace.ts).
   [Checks](../../../tests/integration/vector/urban-context-relief.test.ts) reproduce a
   mixed hillside, verify the unmodified surroundings, both region policies, grade,
-  bearing, protected water and signed seams.
+  bearing, protected water and signed seams. [District relief checks](../../../tests/integration/vector/district-relief.test.ts)
+  cover authored Districts, zeros, conflicting/nested Contexts and native support.
 - An explicitly drawn zero refuses **optional massif shoulder fill** at every
   lattice knot whose incident terrain triangles could enter the mask. The largest
   required guard is one 4 m diagonal, including when a hand-drawn boundary lies
   between knots. A mask that crosses the city boundary may only withhold
   fill inside the already admitted city/massif overlap, never grant new
-  terrain or zoning. A higher-ranked admitted positive patch reopens only
-  its complete support triangles. Base relief admission and the 88 m grading blend
+  terrain or zoning. The spill exception belongs to Context only; a District
+  must first fit entirely inside its authored host, even for zero. A higher-ranked
+  admitted positive patch reopens only its complete support triangles. Base relief
+  admission and the 88 m grading blend
   stay unchanged. [Physical boundary checks](../../../tests/integration/vector/inland-zero-envelope.test.ts)
   verify exact driver-ground contact across an owner seam.
 - A lake uses its polygon, a river its line swept by half the **full** width in metres

@@ -41,9 +41,15 @@ function inside(inner: Scope, outer: Scope) {
     a.min.z >= b.min.z && a.max.z <= b.max.z && encloses(inner.area, outer.area);
 }
 
+/** @param area - A real local ground contour, not a component parameter.
+ * @returns Whether this is an explicitly drawn District that may request
+ * the same physical relief as an authorial Context. Inferred districts do
+ * not acquire a second terrain grant from their inherited town settings. */
+const districtRelief = (area: Area) => area.role === "district" && !area.id.startsWith("~auto:");
+
 /** @param map - Signed feature window. Inferred towns cannot grant elevation.
  * @param admitted - The same low-density multiplier used for city relief.
- * @returns Optional sorted physical masks. No opted-in context, no host query
+ * @returns Optional sorted physical masks. No opted-in Context or District, no host query
  * or per-sample allocations on a legacy plan. All masks must fit a complete
  * authored modern city/settlement, not just touch its edge.
  *
@@ -56,7 +62,7 @@ export function reliefPatches(
   admitted: (density: number) => number,
 ): readonly ReliefPatch[] | undefined {
   const pending = map.features.flatMap((area) =>
-    area.kind === "area" && area.role === "context" &&
+    area.kind === "area" && (area.role === "context" || districtRelief(area)) &&
     area.context?.urbanRelief !== undefined ? [scope(area)] : [],
   );
   if (!pending.length) return;
@@ -125,10 +131,17 @@ export function shoulderVetoes(
   map: VectorMap,
   patches: readonly ReliefPatch[] | undefined,
 ): readonly ShoulderVeto[] {
+  // A historic Context zero can spill across the host edge, but a
+  // District's footprint is a structural city requirement. Its zero
+  // participates only after the entire District was actually admitted.
   const vetoes = map.features.flatMap((f) =>
-    f.kind === "area" && f.role === "context" && f.context?.urbanRelief === 0 &&
-    (f.context.era ?? map.context?.era ?? "modern") === "modern" && !f.id.startsWith("~auto:")
-      ? [scope(f)] : [],
+    f.kind === "area" &&
+    f.context?.urbanRelief === 0 &&
+    (f.role === "context" || (districtRelief(f) && patches?.some((p) => p.area === f))) &&
+    (f.context.era ?? map.context?.era ?? "modern") === "modern" &&
+    !f.id.startsWith("~auto:")
+      ? [scope(f)]
+      : [],
   );
   if (!vetoes.length) return [];
   const common = spatialIndex(
