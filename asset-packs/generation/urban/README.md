@@ -981,6 +981,23 @@ uses two editable city layouts with distinct avenues and opposite old walking
 banks. It compares owner and neighbour recipes and checks both real pavement
 sockets in the native results at Near, Mid and Far.
 
+On level modern Russian blocks, a recovered [side street](access.ts) cannot
+pass through a drawn collector or parallel frontage street to reach a more
+distant boulevard. Activate this rule only where its original chord meets
+distinct drawn courses of at least 8.8 m, including an avenue at least 18 m
+wide. Resolve each end independently to the first actual corridor; then
+apply the normal dry-bank, minimum length, clearance, retained-lattice and
+tap spacing checks, together with a sweep of the whole new arm against other
+corridors. If the nearest route cannot support a real mouth, omit the
+optional recovery at that end instead of paving a phantom junction.
+Authored centre lines and lane allocations never move. Elevated rail and
+mixed-style boundaries keep the existing constraints. A single authored
+street, sloped layouts and other regions retain the normal recovery rules.
+The [layered road access checks](../../../tests/integration/vector/russian-layered-road-access.test.ts)
+measure both tyre tracks through the genuine turns and through lanes across
+signed owners, and keep the original walking kerb where a second mouth
+cannot fit.
+
 
 ### Quay splices keep existing collector clearance
 
