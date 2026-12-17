@@ -1,4 +1,5 @@
 import { streetFronts } from "./street-fronts";
+import { streetGrovePocket } from "../urban/grove-pocket";
 import { streetGuards } from "./street-guards";
 import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
 import { fortificationProviders } from "../resolver/fortification";
@@ -54,6 +55,8 @@ type PageOptions = Readonly<{
   khrushchyovkaStreetGuards?: false;
   /** Keep original screened-court ground without changing the lease. */
   screenedCourtFoliage?: false;
+  /** Keep original untreated parcels for native before/after validation. */
+  streetGrovePockets?: false;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
@@ -540,10 +543,11 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             ? await buildUrban({ ...input, surveyAt, transitAt }, surface)
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
+        const actualGround = presentedGround(surface, signal);
         const terrain = await buildTerrain(
           { ...input, reservations: [...input.reservations, ...urban.reservations,
             ...required.reservations.filter(r=>r.id.endsWith(":service"))] },
-          presentedGround(surface,signal),
+          actualGround,
         );
         if (signal?.aborted) return stop();
         // The freshly built land bitmap is page-local. Share it only with
@@ -559,7 +563,19 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           if (walls.issues.length) return bad(address, bounds, walls.issues);
           fields.push(walls);
         }
-        const canonical = packet(address, bounds, fields);
+        const baseline = packet(address, bounds, fields);
+        // Keep the award supplemental: a new footway cannot make a whole
+        // working page fail its stock budget or change its native roads/trees.
+        const pocket = defaults && options.streetGrovePockets !== false &&
+          !options.providers?.length && !baseline.issues.length
+            ? streetGrovePocket(input, actualGround, surfaced, terrain, required)
+            : undefined;
+        const withPocket = pocket ? packet(address, bounds, [
+          ...fields.map(f => f === terrain
+            ? { ...f, instances: f.instances.filter(i => !pocket.tufts.has(i.id)) } : f),
+          { instances: [pocket.walk], issues: [], dependencies: [], reservations: [] },
+        ]) : undefined;
+        const canonical = withPocket && !withPocket.issues.length ? withPocket : baseline;
         const shown = frontage ? await frontage.apply(canonical, bytes, LIMITS.pageBytes, signal) : canonical;
         if (signal?.aborted) return stop();
         const windows = shown !== canonical && gate?.(canonical, shown) ? shown : canonical;

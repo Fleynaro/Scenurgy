@@ -1390,3 +1390,22 @@ measure the real stock at all LODs, including its swing envelope.
 cover both district programmes and read bearings and connections from
 the game ground sampler, a neighboring owner, the compact fallback and a
 roomy estate without authored zoning. No visual or vehicle test is implied.
+
+## Retained street groves
+
+[A small gravel walk](grove-pocket.ts) links two verified indexed contacts on
+the same usable sidewalk beside a sheltered pocket of mature public greenery.
+It fits only inside a genuine low-speed loop joining a collector in a modern
+Russian district. Rejected ownership, protected trees, wet or graded ground,
+authored fields, explicit zoning or park controls, and narrow or missing
+sidewalks leave the original scene alone. The road and housing layout are not
+changed: both mouths keep the original kerb height, and only grass blades
+that would penetrate the new 1.7–2.0 m strip may be removed. The path is not a
+vehicle route, land pad, painted ground plane or replacement grove.
+Initial coverage is fully local native owners (Near, Mid and Far); cropped
+dependency, horizon and wider cross-page park layouts use the original stock.
+
+The [native signed regression](../../../tests/integration/vector/street-grove-pocket.test.ts)
+checks the River Town woodland and an independently authored rotated crescent,
+including walking contacts, packet limits, original roads and plants,
+authored overrides, and neighbour ownership.
