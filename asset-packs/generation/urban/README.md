@@ -1054,3 +1054,31 @@ engine fit values, not copied park plans or engineering code dimensions.
 [Generation and physical checks](../../../tests/integration/vector/russian-park-spine.test.ts)
 compare parallel and oblique authored blocks, both existing street
 meshes, all three LODs, seam ownership and work/quiet/sidewalk vetoes.
+
+### Seating under a public square canopy
+
+A square already assigned a fountain can instead become a shaded meeting
+place when the public approach is certified. The compact court has a
+one-bay open trellis with one bench and a free side. A deeper district
+court gets a two-bay room with seats facing each other. Both have a
+2.2 m open aisle from the gate into and through the room. No additional
+land, car access, private bench reservation or park ownership is implied.
+
+The [survey](square-retreat.ts) checks both tips of the parcel's own
+lateral return on the real sidewalk bank. Unserved or directly road-facing
+squares keep their original programme, as do protected, graded or wet
+land and a locally quiet strip. Terrain grades and other square stock
+stay as before. The trellis reuses the native public space provider.
+Its square has the same slab outline but adjacent walking courses share
+their top edge: two Near bevels would make a small unsupported notch.
+Planting and the outside kerb retain their existing construction. A
+missing roof, bench or floor restores the earlier fountain, never a
+partial room. Civic statues,
+terraces, and squares in other regions keep their earlier options.
+
+The [Pushkin Square municipal concept](https://sgpress.ru/wp-content/uploads/2024/03/62_30032024.pdf#page=21)
+provides a reference for an open public trellis close to a paved pedestrian
+approach. This generator's dimensions are surveyed game-space fit values,
+not a copy of that design. The [native tests](../../../tests/integration/vector/russian-square-retreat.test.ts)
+check the real aisle, both doorway layouts, access across signed page
+owners and a narrow author override.

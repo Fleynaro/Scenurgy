@@ -99,6 +99,10 @@ function forecourt(r: ResolveRequest) {
   const axes = r.params?.axes;
   const verge = layout === "verge";
   const pull = typeof apron === "number" ? apron : 0;
+  const squareAccess = r.params?.squareAccess === true;
+  if (r.params?.squareAccess !== undefined && (!squareAccess || style !== "square" ||
+      r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern")))
+    return rejection(r, "conflict", "A signed public square arrival requires the modern Russian square profile");
   if (
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
@@ -106,6 +110,7 @@ function forecourt(r: ResolveRequest) {
         !(court && (k === "garden" || k === "axes" || k === "centreSpur" || k === "span" || k === "rear" ||
           k === "walkLeft" || k === "walkRight" || k === "frontWalk" || k === "restSide")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
+        !(squareAccess && k === "squareAccess") &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
     )) ||
     (landing !== undefined && landing !== 2.65) ||
@@ -182,7 +187,11 @@ function forecourt(r: ResolveRequest) {
       materialScale: 1,
       // Internal courses meet on a shared plane. At neighbourhood LOD,
       // cutting a bevel along each hidden edge wastes most of a pad's faces.
-      radius: loop || footing || court || landing || side || r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
+      // The separate square course rectangles share a physical top edge.
+      // A through shelter has a signed transverse arrival and cannot turn
+      // that joint into a V notch when the camera crosses the Near tier.
+      radius: loop || footing || court || landing || side || (squareAccess && !turf && !kerb) ||
+        r.lod === 2 || (r.lod === 1 && !kerb) ? 0 : 0.012,
       steps: 1,
       pose: { position: [x, size[1] * 0.5, z], rotation: [0, 0, 0, 1] },
     });
@@ -442,7 +451,7 @@ function forecourt(r: ResolveRequest) {
   return assetResult(
     r,
     "base.public-paving",
-    { width, depth, rise, ...(style && { layout: style, apron: pull }), ...loop },
+    { width, depth, rise, ...(style && { layout: style, apron: pull }), ...(squareAccess && { squareAccess }), ...loop },
     meshes,
     0,
     {

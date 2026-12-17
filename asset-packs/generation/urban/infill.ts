@@ -73,6 +73,7 @@ import { industrialCourt, workyardApproach, workyardStockFits } from "./industri
 import { civicFrontage, isLandmark } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
+import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
@@ -719,6 +720,32 @@ export async function infill(
       }
       if (resolved.size === mandatory.length) certifiedStock = resolved;
       else slots = divide(lot, input, survey, true);
+    }
+    if (local && !certifiedStock) {
+      const retreat = squareRetreat(lot, input, surface, plan, slots);
+      if (retreat) {
+        const offered = retreat.slab.options[0];
+        const roofStock = new Map<string, Asset>();
+        // No orphan seats or vanished fountain if the paved panel, roof or
+        // either seat is unavailable. Use the same fitted assets to publish.
+        for (const slot of offered ? retreat.replacements : []) {
+          const option = slot.options[0];
+          if (!option) break;
+          const result = await input.resolve(stockRequest(input, lot, slot, option, input.contextAt(slot.at)));
+          if (result.issue || !retreatStock(slot, result.asset)) break;
+          roofStock.set(slot.id, result.asset);
+        }
+        if (offered && roofStock.size === retreat.replacements.length) {
+          const course = { ...offered, params: { ...offered.params, squareAccess: true } };
+          const base = await input.resolve(stockRequest(input, lot, retreat.slab, course, input.contextAt(retreat.slab.at)));
+          if (!base.issue && base.asset.providerId === "base.public-paving" &&
+              base.asset.meshes.some(m => m.part === "focus0" && m.indices.length > 0)) {
+            roofStock.set(retreat.slab.id, base.asset);
+            certifiedStock = roofStock;
+            slots = slots.flatMap(s => s === retreat.focus ? retreat.replacements : [s]);
+          }
+        }
+      }
     }
     if (local && slots.some(slot => slot.id.startsWith(lot.id + reservedCourt))) {
       const resolved = new Map<string, Asset>();
