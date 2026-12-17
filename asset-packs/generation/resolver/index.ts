@@ -11,25 +11,31 @@ import { timberProviders } from "./timber";
 export { ruralAccess, ruralRecipe } from "./rural";
 export { timberRecipe, timberAccess } from "./timber";
 import { buildingProviders } from "./buildings";
-import { vegetationProviders } from "./vegetation";
+import { createVegetationProviders, vegetationProviders } from "./vegetation";
 import { furnishingProviders } from "./furnishings";
 import { registry } from "./registry";
 import { templateCache } from "./cache";
 import { rejection } from "./assets";
 
+/** @param plants - Static catalog or the current resolver's native plant offers.
+ * @returns The same registrations in the same order, not constructed meshes. */
+function exteriorStock(plants: readonly Provider[]): readonly Provider[] {
+  return [
+    ...buildingProviders,
+    ...regionalProviders,
+    ...industrialSiteProviders,
+    ...venueProviders,
+    ...timberProviders,
+    ...masonryProviders,
+    ...ruralProviders,
+    ...periodLightProviders,
+    ...plants,
+    ...furnishingProviders,
+  ];
+}
+
 /** Registrations only. Importing this module does not build a single mesh. */
-export const exteriorProviders: readonly Provider[] = [
-  ...buildingProviders,
-  ...regionalProviders,
-  ...industrialSiteProviders,
-  ...venueProviders,
-  ...timberProviders,
-  ...masonryProviders,
-  ...ruralProviders,
-  ...periodLightProviders,
-  ...vegetationProviders,
-  ...furnishingProviders,
-];
+export const exteriorProviders = exteriorStock(vegetationProviders);
 
 /**
  * @param providers - Additional trusted offers; identity collisions are errors.
@@ -46,7 +52,7 @@ export function createResolver(
 ): Resolve {
   const defaults = options.includeDefaults !== false;
   const resolve = registry(
-    defaults ? [...exteriorProviders, ...providers] : providers,
+    defaults ? [...exteriorStock(createVegetationProviders()), ...providers] : providers,
     options.domain,
   );
   const foreign = new Set(providers.flatMap((provider) => provider.classes));

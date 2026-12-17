@@ -4,6 +4,7 @@ import {
   growth,
   growthPresets,
   treeModel,
+  woodlandTreeModels,
   treePortrait,
   projectTreeSeason,
   treeSeason,
@@ -18,16 +19,21 @@ import { assetResult, rejection } from "./assets";
 
 const root = { x: 0, y: 0, z: 0 };
 
-/** World-level tiers deliberately begin at individual-tree LOD 2. The delegate
- * keeps live branches and alpha foliage with its woodland-size shared atlas;
- * hundreds of stands must not eagerly allocate inspection-grade crowns. */
-const trees: Provider = {
-  id: "nature.branching-tree",
-  classes: ["tree"],
-  eras: ["medieval"],
-  variableFootprint: true,
-  build: (r) => Promise.resolve(shape(r)),
-};
+/**
+ * @param woodland - Optional resolver-owned 256px image factory, never
+ * shared across revisions or invoked by gallery inspection.
+ * @returns The existing tree offer. Viewer tiers still select native growth
+ * levels 2/3/4; only a footprint reservation needs to build all of them.
+ */
+function treeProvider(woodland?: ReturnType<typeof woodlandTreeModels>): Provider {
+  return {
+    id: "nature.branching-tree",
+    classes: ["tree"],
+    eras: ["medieval"],
+    variableFootprint: true,
+    build: (r) => Promise.resolve(shape(r, woodland)),
+  };
+}
 
 // A stand needs a shared growing season. Derive nurseries from independent
 // physical controls, never a named species, seed range or preset position.
@@ -96,8 +102,10 @@ export function portraits() {
   };
 }
 
-/** @param r - Admitted stock request. @returns One checked, worker-local representation. */
-function shape(r: ResolveRequest) {
+/** @param r - Admitted stock request.
+ * @param woodland - Optional private atlas factory owned by the resolver.
+ * @returns One checked, worker-local representation. */
+function shape(r: ResolveRequest, woodland?: ReturnType<typeof woodlandTreeModels>) {
   const warmth = r.context?.warmth ?? 0.5;
   if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
     return rejection(r, "invalid", "Tree warmth must be between 0 and 1");
@@ -118,7 +126,12 @@ function shape(r: ResolveRequest) {
     );
   }
   const level = ([2, 3, 4] as const)[r.lod];
-  const model = treeModel(recipe, level, 256);
+  // Multi-tier clearance checks reuse only the identical summer raster.
+  // Normal one-tier trees avoid extra retention; each tier's geometry still
+  // passes its own native stock and reserve admission.
+  const model = r.reserveLods && woodland
+    ? woodland(recipe, level)
+    : treeModel(recipe, level, 256);
   const checked = assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
   // The trunk carries this template. The canopy is a clearance envelope,
   // not dozens of square metres of foundation requiring a level cliff.
@@ -165,10 +178,17 @@ function understory(classId: string, card: GalleryBuilder): Provider {
     },
   };
 }
-export const vegetationProviders: readonly Provider[] = [
-  trees,
+const understoryProviders = [
   understory("shrub", shrub.gallery),
   understory("grass", grass.gallery),
   understory("rock", rock.gallery),
   understory("flower", rosette.gallery),
 ];
+
+/** Stable metadata and ordinary standalone builds need no retained atlas. */
+export const vegetationProviders: readonly Provider[] = [treeProvider(), ...understoryProviders];
+
+/** @returns The same stock with private per-resolver texture ownership. */
+export function createVegetationProviders(): readonly Provider[] {
+  return [treeProvider(woodlandTreeModels()), ...understoryProviders];
+}

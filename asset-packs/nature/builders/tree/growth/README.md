@@ -24,6 +24,16 @@ or leaves. Root reach is relative to the radius above buttressing. Age,
 infection and breakage are visual controls, not a disease simulation.
 Pigments are packed sRGB8. LOD is presentation state outside these values.
 
+In a World resolver, a multi-tier footprint reservation calls the
+[woodland model factory](gallery.ts). Up to eight 256px summer rasters
+(2 MiB of RGBA backing) remain private to that resolver, keyed by complete
+validated morphology, never by LOD or seed alone. Every emitted atlas has
+its own transferable buffer whether it came from a raster or a copy.
+Geometry, seasons, admitted footprint, packet charge and the 512px
+inspection path are unchanged. The [tree season and ownership
+tests](../../../../../tests/integration/nature/tree-season.test.ts) exercise
+all three woodland tiers and distinct texture controls.
+
 [Presets](presets.ts) hold complete editable specimens. To mix the shape of
 two, call `graft(a.values, b.values, 0.42, { leafDensity: 0, seed: 527 })`.
 Linear controls interpolate and snap to their editor pitch; colours interpolate

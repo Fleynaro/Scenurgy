@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deepStrictEqual, notDeepStrictEqual } from "node:assert/strict";
 import {
   growth,
   growthPresets,
@@ -6,6 +7,7 @@ import {
   treeModel,
   treePortrait,
   treeSeason,
+  woodlandTreeModels,
 } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 
@@ -142,5 +144,42 @@ describe("Temperate seasons project the same specimen", () => {
     expect(snow.positions).toEqual(green.positions);
     expect(snow.indices).toEqual(green.indices);
     expect(snow.colors).not.toEqual(green.colors);
+  });
+});
+
+describe("Resolver-local woodland atlas ownership", () => {
+  it("preserves native tier bytes after a caller transfers or edits the previous image", () => {
+    const build = woodlandTreeModels();
+    /** @param model - One generated native tree.
+     * @returns Its owned and fully transferable RGBA allocation. */
+    function rgba(model: ReturnType<typeof treeModel>): Uint8Array {
+      const data = mesh(model).surfaceMap?.rgba;
+      if (!data) throw Error("Missing woodland image");
+      return data;
+    }
+    for (const level of [2, 3, 4] as const) {
+      const baseline = treeModel(oak, level, 256);
+      const built = build(oak, level);
+      deepStrictEqual(built, baseline);
+      const original = rgba(built);
+      const store = original.buffer;
+      if (!(store instanceof ArrayBuffer)) throw Error("Atlas is not transferable");
+      const received = structuredClone(built, { transfer: [store] });
+      expect(store.byteLength).toBe(0);
+      deepStrictEqual(received, baseline);
+      const next = build(oak, level);
+      deepStrictEqual(next, baseline);
+      expect(rgba(next).buffer).not.toBe(rgba(received).buffer);
+      rgba(next)[0] = 0;
+      deepStrictEqual(build(oak, level), baseline);
+    }
+    // Same growth seed and geometric dimensions, but a different
+    // authored bark control must have its own raster.
+    const different = growth({ ...oak, barkGrain: 0 });
+    const negative = treeModel(different, 4, 256);
+    const decay = treeModel(oak, 4, 256);
+    deepStrictEqual(mesh(negative).positions, mesh(decay).positions);
+    notDeepStrictEqual(rgba(negative), rgba(decay));
+    deepStrictEqual(build(different, 4), negative);
   });
 });
