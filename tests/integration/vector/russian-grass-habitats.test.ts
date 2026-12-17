@@ -54,7 +54,11 @@ it.each(sites)("keeps dry rooted summer clumps distinct in $name", async ({ name
     const found = result.instances.filter(i => grass(i) && i.params?.habitat === habitat &&
       i.params?.brush === false && source.contextAt(i.at).density === density);
     if (lod === 2) {
-      expect(result.instances.some(grass)).toBe(false);
+      const distant = result.instances.filter(grass);
+      expect(distant.every(i =>
+        i.params?.habitat === "grove" && Number(i.params.groveFarRadius) > 0)).toBe(true);
+      if (habitat === "grove") expect(found.length).toBeGreaterThan(0);
+      else expect(found).toHaveLength(0);
       continue;
     }
     const grid = new SurfaceGrid(pageBounds(page));

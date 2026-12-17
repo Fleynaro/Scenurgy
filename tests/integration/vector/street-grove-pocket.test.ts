@@ -719,3 +719,105 @@ it("does not touch the existing signed service-court byte ceiling replay", async
       }),
     );
 }, 20_000);
+
+const woodlandDraws = (rows: readonly Instance[]) =>
+  rows.filter((i) => i.providerId === "generation:edge-flora" &&
+    typeof i.params?.groveFarRadius === "number");
+const triCount = (i: Instance) => i.meshes.reduce((s, m) => s + m.indices.length / 3, 0);
+const reachFrom = (item: Instance) => Math.max(...item.meshes.map(m => {
+  let extent = 0;
+  for (let n = 0; n < m.positions.length; n += 3)
+    extent = Math.max(extent, Math.hypot(m.positions[n]!, m.positions[n + 2]!));
+  return extent;
+}));
+
+for (const [label, map, page] of [
+  ["River Town", riverTown, eastBankOwner],
+  ["Mill green pocket", broadMill(47), centreOwner],
+] as const)
+  it(label + " retains a mixed, low-cost subset of native woodland at Far", async () => {
+    const session = openVectorGeneration(map);
+    const far = await session.page({page, lod: 2});
+    const mid = await session.page({page, lod: 1});
+    assert.deepEqual(far.issues, []);
+    assert.deepEqual(mid.issues, []);
+    const flora = woodlandDraws(far.instances);
+    const midById = new Map(mid.instances.map(i => [i.id, i]));
+    assert.ok(flora.length >= 16 && flora.length <= 64);
+    assert.ok(flora.length < mid.instances.filter(i => i.params?.habitat === "grove").length / 2);
+    assert.ok(flora.some(i => i.params?.brush) && flora.some(i => !i.params?.brush));
+    assert.ok(new Set(flora.map(i => triCount(i))).size >= 3,
+      "Both grass heights and bush silhouettes, not the same instance repeated");
+    assert.ok(flora.reduce((count, i) => count + triCount(i), 0) < 2400);
+    const geometry = new Set(flora.flatMap(i => i.meshes.map(m => m.positions)));
+    const atlases = new Set(flora.flatMap(i => i.meshes.map(m => m.surfaceMap?.rgba)));
+    assert.ok(geometry.size <= 15 && atlases.size <= 2 && !atlases.has(undefined),
+      "Use shared LOD prototypes and native leaf sheet");
+    const walk = present(findWalk(far.instances)[0]);
+    const seats = far.instances.filter(i => i.classId === "bench" && i.id.startsWith(walk.id + ":"));
+    const seatClear = new Map(seats.map(i => [i, reachFrom(i) + 0.55]));
+    const grid = new SurfaceGrid(far.bounds);
+    for (const i of far.instances)
+      if (i.classId === "terrain" || i.classId === "water" || i.classId === "public-paving" ||
+        i.meshes.some(m => m.material === "routes:walk" || m.material === "routes:road"))
+        for (const m of i.meshes) Array.from(grid.add(i, m));
+    for (const i of flora) {
+      const native = present(midById.get(i.id), "Far root does not need a second, shifted occurrence");
+      assert.deepEqual([i.at, i.yaw, i.params?.brush], [native.at, native.yaw, native.params?.brush]);
+      assert.ok(triCount(i) < triCount(native));
+      assert.ok(reachFrom(i) <= Number(i.params?.groveFarRadius));
+      for (const [seat, r] of seatClear)
+        assert.ok(Math.hypot(i.at.x - seat.at.x, i.at.z - seat.at.z) +
+          1e-6 >= r + Number(i.params?.groveFarRadius));
+      for (const mesh of i.meshes) {
+        const positions = mesh.positions;
+        for (let n = 0; n < positions.length; n += 3) {
+          const q = offset(i.at, i.yaw, positions[n]!, positions[n + 2]!);
+          const ground = grid.sample(q.x, q.z, i.at.y);
+          assert.equal(ground?.kind, "terrain", "Neither blade nor root extends across the walk, road or water");
+          // Bottom of each two-sided fan: both stem sockets remain buried.
+          if (n % 6 === 0) assert.ok(i.at.y + positions[n + 1]! <= ground!.y + .002);
+        }
+      }
+    }
+    const stamp = { page, lod: 2 as const, epoch: 1, revision: 1 };
+    assert.ok(packetBytes(readPacket({stamp,result:far,elapsedMs:0}, stamp)) < LIMITS.pageBytes);
+    if (map === riverTown) {
+      const edge = far.bounds.max.x;
+      const extra = await session.page({page,lod:2,crop:{
+        min:{x:edge,z:far.bounds.min.z},
+        max:{x:edge+128,z:far.bounds.max.z},
+      }});
+      assert.deepEqual(extra.issues, []);
+      assert.deepEqual(woodlandDraws(extra.instances), [],
+        "An extra owner requested only for overhangs does not seed a truncated group");
+    }
+  }, 30_000);
+
+it("does not project understory through a hand-painted vegetation veto or across native park and climate controls", async () => {
+  const map = broadMill(47);
+  const local: VectorMap = {...map, features: [...map.features,{
+    id:"No-cover-strip",kind:"area",role:"context",priority:12,
+    points:[at(33,52.3),at(74,59.45),at(74,59.83),at(33,52.68)],
+    context:{plantCover:0},
+  }]};
+  const shot = async (drawing: VectorMap) => {
+    const page = await openVectorGeneration(drawing).page({page:centreOwner,lod:2});
+    assert.deepEqual(page.issues, []);
+    return woodlandDraws(page.instances);
+  };
+  const [normal, masked] = [await shot(map), await shot(local)];
+  assert.ok(masked.length > 0, "Retain greenery outside the small deliberate clearing");
+  const a = local.features.at(-1)!;
+  assert.ok(a.kind === "area");
+  const crosses = (i: Instance) => segmentDistance(i.at,a.points[0]!,a.points[1]!) <
+    Number(i.params?.groveFarRadius) && i.at.x>34 && i.at.x<73;
+  assert.ok(normal.some(i => crosses(i) &&
+    segmentDistance(i.at,a.points[0]!,a.points[1]!) > .5),
+    "The narrow strip hits real fan envelope even outside its center");
+  assert.ok(!masked.some(crosses));
+  for (const context of [
+    {winter: 1}, {snow: 1}, {warmth: .87,wetness: 0}, {plantCover: 0},
+    {parkPaths: .8}, {region: "american" as const}, {urbanDetail: 0},
+  ]) assert.deepEqual(await shot({...map,context:{...map.context,...context}}), []);
+}, 30_000);

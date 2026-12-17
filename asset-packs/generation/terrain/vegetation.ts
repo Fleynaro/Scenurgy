@@ -14,7 +14,7 @@ import { expand, pointBounds, spatialIndex, touches } from "../core/spatial";
 import { treeSeasonContext } from "../core/season";
 import type { Approach } from "./access";
 import { cultivation } from "./cultivation";
-import { undergrowth } from "./copse";
+import { undergrowth, type GroveCrown } from "./copse";
 import { groveFootprint, groveTreeSeat } from "./grove-ground";
 import { edgeCover, verges, exposed, groveCover } from "./meadow";
 import { cuts, fade, noise, outside, type LandSurface } from "./fields";
@@ -658,6 +658,7 @@ export async function populate(
   const instances: Instance[] = [],
     issues: Issue[] = [],
     dependencies = new Map<string, Page>();
+  const groveCrowns: GroveCrown[] | undefined = input.lod === 2 ? [] : undefined;
   const blockers = spatialIndex(
     input.reservations.map((r) => ({ bounds: r.bounds, value: r.id })),
   );
@@ -726,6 +727,13 @@ export async function populate(
       )
         continue;
     } else if (blockers(pose.bounds).length) continue;
+    // The rural nursery, planted yards and single authored pins do not
+    // create a native woodland-floor destination.
+    if (groveCrowns && site.classId === "tree" && site.params) {
+      groveCrowns.push({
+        at: p, radius: Number(asset.params?.radius), trunk: asset.bearingRadius ?? 0,
+      });
+    }
     if (!inBounds(bounds, p)) {
       if (
         touches(bounds, pose.bounds) &&
@@ -747,6 +755,6 @@ export async function populate(
       context,
     });
   }
-  instances.push(...undergrowth(input, field, blockers, access));
+  instances.push(...undergrowth(input, field, blockers, access, groveCrowns));
   return { instances, issues, dependencies: [...dependencies.values()] };
 }

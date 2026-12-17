@@ -581,7 +581,7 @@ bearing patch fits: the upright tree's collar seats on the lowest continuous
 ground beneath it, and each tuft retains the shared contour grade while its
 entire root plane is checked against the native terrain triangles. A steep or
 unsupported patch remains bare rather than floating. Far trees share the same
-socket; Far understorey remains omitted. No road, parcel, water, planting,
+socket; the bounded Far grove projection below uses the same bearing. No road, parcel, water, planting,
 season or cultivation permission is created by the relief slider.
 
 Try the South-lanes and Upper-yard-pocket in **Russian city · River town**
@@ -606,14 +606,14 @@ checks. It never places a new clump or changes its address, terrain grade,
 collision or the fine native blade admission. Work ground, wet margins,
 winter and zero cover keep their prior behaviour. The bounded stock adds at
 most one reusable template per grade band; a change to an existing high form
-costs at most 28 more triangles Near or 20 Mid per clump. Far still uses only
-the underlying terrain and other previously available stock.
+costs at most 28 more triangles Near or 20 Mid per clump. Managed meadow
+stock remains Near/Mid only; see the separate native Far woodland rule below.
 
 The editable Western hillside quarter and River Town South-lanes validate
 two different silhouettes in both native tiers on actual dry land. The
 [grass habitat test](../../../tests/integration/vector/russian-grass-habitats.test.ts)
 checks physical height, Near and Mid placement identity, real surface
-contact, packet limits, omission of Far understorey and dormant and zero-cover controls.
+contact, packet limits, a sparse Far woodland subset and dormant and zero-cover controls.
 
 ### Dry verges outside drawn work land
 
@@ -706,3 +706,21 @@ surfaces and shows the remaining exposed-ground colour error (95th
 percentile, linear RGB distance) fall from 0.148 to 0.077, 0.152 to 0.086
 and 0.098 to 0.081 in their tested owners. This is native packet and pigment
 evidence, not a rendered screenshot or GPU performance result.
+
+### Native Far woodland shadow groups
+
+Ordinary Far foreground retains a sparse projection of already approved Russian
+grove roots. It requires a fitted group of native canopies and never seeds a
+park, residential plot or work apron. Several different existing grass and
+shrub heights survive with fewer fans and a shared foliage sheet. Salient
+sections rank a bounded selection independently. An isolated tuft cannot
+justify opening the shared Far foliage sheet: require five fitted roots.
+Close Near/Mid vegetation,
+ground palette, vegetation-zero zones and winter/snow controls remain intact.
+This is physical cover, not a shifted near-camera billboard or a green sheet.
+
+The expanded [native grove tests](../../../tests/integration/vector/street-grove-pocket.test.ts)
+exercise two different drawings, shared LOD roots, actual stem support and
+clearance from walking surfaces and seating, packet cost, protected strip,
+authored park, leaf-off, snow, dry and non-Russian controls. Babylon preview
+remains a separate gate.

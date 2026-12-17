@@ -1,8 +1,9 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Bounds, Context, Instance, PageInput, Reservation, XZ } from "../contracts";
+import type { Area, Bounds, Context, Instance, PageInput, Reservation, XZ } from "../contracts";
 import { boundsOf, dice, PAGE_SIZE } from "../core/index";
+import { polygonsOverlap } from "../core/prepare";
 import { foliageMap } from "../core/foliage";
-import { expand, featureWidth, pointBounds, touches } from "../core/spatial";
+import { expand, featureWidth, pointBounds, spatialIndex, touches } from "../core/spatial";
 import type { Approach } from "./access";
 import { groveFootprint, groveGrassSeat } from "./grove-ground";
 import { surveyBearing } from "./bearing";
@@ -16,12 +17,43 @@ import { districtStock, districtSward, type SwardStock } from "./district-sward"
 // always stays inside the owner: border jitter + reach < half-pitch.
 // Inside, drift can exceed a metre; avoid a telltale grid of identical shrubs.
 // Neither neighbouring page nor load order determines a plant's silhouette.
+// Small, independent neighborhoods bound distant group count without
+// filling all intervening ground or changing the Near/Mid scatter.
+const farCell = 4, farPerCell = 3, minFarRoots = 5;
 const cells = 28,
   stride = PAGE_SIZE / cells,
   reach = 2.04;
 type Shade = readonly [number, number, number];
 type StockForm = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 const cutMeadow = 4, stubble = 5, tussock = 6, rush = 7;
+
+export type GroveCrown = Readonly<{ at: XZ; radius: number; trunk: number }>;
+
+function woodland(crowns: readonly GroveCrown[]) {
+  const index = spatialIndex(crowns
+    .filter(c => c.radius > 1.5 && c.trunk > 0)
+    .map(value => ({ bounds: expand(pointBounds(value.at), value.radius + 8.5), value })));
+  return (p: XZ) => {
+    const nearby = index(pointBounds(p));
+    let close = false, stand = 0;
+    for (const c of nearby) {
+      const gap = Math.hypot(c.at.x - p.x, c.at.z - p.z);
+      // A single ornamental tree does not create a woodland floor. Stay
+      // outside trunk collars and fill irregular groups at crown edges.
+      if (gap < c.trunk + 1.45) return false;
+      if (gap <= c.radius + 4.1) close = true;
+      if (gap <= c.radius + 8.5) stand++;
+    }
+    return close && stand >= 2;
+  };
+}
+
+const farGroveContext = (c: Context) =>
+  c.region === "russia" && (!c.era || c.era === "modern") &&
+  c.landUse !== "industrial" && c.landUse !== "service" &&
+  c.plantCover !== 0 && c.urbanDetail !== 0 && c.parkPaths === undefined &&
+  (c.industry ?? 0) < 0.45 && (c.winter ?? 0) < 0.38 && (c.snow ?? 0) < 0.36 &&
+  !((c.warmth ?? 0.5) >= 0.78 && (c.wetness ?? 0.42) < 0.18);
 
 /** @param input - Owner projection. @returns At most eight forms across five
  * slopes per regional stock. The same mesh object (not just identical arrays) is
@@ -31,7 +63,7 @@ function nursery(input: PageInput) {
   const stock = new Map<number, readonly GalleryMesh[]>();
   let swatch: ReturnType<typeof foliageMap> | undefined;
   let spring: ReturnType<typeof foliageMap> | undefined;
-  const near = input.lod === 0;
+  const near = input.lod === 0, far = input.lod === 2;
   return (kind: StockForm, slope: number, sprigs: boolean) => {
     const key = (sprigs ? 1000 : 0) + kind * 100 + Math.round(100 * slope);
     const saved = stock.get(key);
@@ -128,7 +160,7 @@ function nursery(input: PageInput) {
       const size = 0.18 + roll() * 0.14;
       const bearing = roll() * Math.PI,
         tile = roll() < 0.45 ? 0 : 1;
-      if (!near && i % 3 !== 0) continue;
+      if (!near && i % (far ? 6 : 3) !== 0) continue;
       if (sprigs && form !== 0) {
         // Exchange part of the old grass-card allowance for sprays.
         // Keep the same scatter sequence and exact indices per plant.
@@ -150,7 +182,7 @@ function nursery(input: PageInput) {
     if (kind === tussock) {
       // Leaning, narrow seed heads cluster to one side. They use the same
       // swatch and shared slope template as the low grass at their feet.
-      const heads = near ? 9 : 3;
+      const heads = near ? 9 : far ? 2 : 3;
       for (let i = 0; i < heads; i++) {
         const x = -.47 + roll() * .93, z = -.39 + roll() * .59;
         const angle = 0.9 + roll() * .66, h = .51 + roll() * .19;
@@ -161,7 +193,7 @@ function nursery(input: PageInput) {
       // Mid uses a prefix of the same radial stems, not a second pose.
       // Shorter peripheral sprays lean outwards; only the centre sends
       // up tall shoots. No reversed billboard or camera yaw is involved.
-      const branches = bush ? (near ? 34 : 16) : (near ? 18 : 10);
+      const branches = bush ? (near ? 34 : far ? 8 : 16) : (near ? 18 : far ? 4 : 10);
       for (let j = 0; j < branches; j++) {
         const theta = 2.4 * j + roll() * 0.47;
         const span = Math.sqrt(roll());
@@ -182,13 +214,13 @@ function nursery(input: PageInput) {
         const x = Math.cos(angle) * 0.79,
           z = Math.sin(angle) * 0.45;
         const height = low ? 0.34 + roll() * 0.24 : 0.62 + roll() * 0.98;
-        if (!near && j % 2) continue;
+        if (!near && j % (far ? 4 : 2)) continue;
         fan(x, z, angle + Math.PI / 2, 0.65, height, brush, 3);
         fan(x * 0.64, z * 0.64, angle, 0.62, height * 0.87, [0.29, 0.39, 0.104], 2);
       }
     }
     if (!sprigs && kind === 1) {
-      for (let j = 0; j < 4; j++) {
+      for (let j = 0; j < (far ? 2 : 4); j++) {
         const x = roll() - 0.5,
           z = roll() - 0.5;
         fan(x, z, j * 2.24, 0.67, 0.55 + 0.18 * j, [0.39, 0.47, 0.173], 2);
@@ -281,15 +313,21 @@ function besideGardens(claims: readonly Reservation[]) {
 /** @param input - Same signed reservations as the native plants.
  * @param field - Rendered elevation survey. @param blockers - All protected
  * parcels and pavements (including neighbours). @param access - Farm roads.
- * @returns Decorative ground cover, not collision-bearing objects. Skip
- * Far entirely: the continuous pigment and native vegetation still remain. */
+ * @param crowns - Fitted native grove trees; unused in the ordinary close tiers.
+ * @returns Decorative ground cover, not collision-bearing objects. Far keeps
+ * sparse grounded roots only in genuinely wooded urban pockets. */
 export function undergrowth(
   input: PageInput,
   field: LandSurface,
   blockers: (bounds: Bounds) => readonly string[],
   access?: Approach,
+  crowns?: readonly GroveCrown[],
 ): Instance[] {
-  if (input.lod === 2) return [];
+  const far = input.lod === 2;
+  // Crops request only neighboring overhangs. Every ground-cover form
+  // fits wholly inside its owner; never rerank a truncated patch.
+  if (far && (input.crop || !crowns?.length)) return [];
+  const wood = far && crowns ? woodland(crowns) : undefined;
   const { map, bounds } = input;
   const margin = expand(bounds, 90);
   if (
@@ -332,6 +370,17 @@ export function undergrowth(
   const stock = nursery(input);
   const verge = serviceFringe(input);
   const out: Instance[] = [];
+  // One ranked list per 4×4 patch. Ranking uses existing legal stock and
+  // signed landscape variation, never iteration order or camera height.
+  const offers = far ? new Map<number, { score: number; make: () => Instance }[]>() : undefined;
+  // Keep explicit parks and no-plant contours as real footprint exclusions
+  // even if a narrow strip misses all four corners of a grass envelope.
+  const authoredVeto = far ? spatialIndex(map.features
+    .filter((f): f is Area => f.kind === "area" && (
+      f.role === "forest" || f.role === "field" || f.role === "lake" || f.role === "sea" ||
+      f.context?.plantCover === 0 || f.context?.urbanDetail === 0 || f.context?.density === 0 ||
+      f.context?.parkPaths !== undefined))
+    .map(f => ({bounds:boundsOf(f.points),value:f}))) : undefined;
   for (let iz = 0; iz < cells; iz++) {
     input.signal?.throwIfAborted();
     for (let ix = 0; ix < cells; ix++) {
@@ -341,6 +390,7 @@ export function undergrowth(
         x: bounds.min.x + (ix + 0.5) * stride + (roll("x") - 0.5) * wander(ix),
         z: bounds.min.z + (iz + 0.5) * stride + (roll("z") - 0.5) * wander(iz),
       };
+      if (wood && !wood(p)) continue;
       const footprint = expand(pointBounds(p), reach);
       const refs = blockers(footprint);
       if (
@@ -368,6 +418,8 @@ export function undergrowth(
         gap && !(survey.forest <= 0 && context.plantCover === 0)
           ? groveCover(map.seed, { ...p, ...survey }, context)
           : 0;
+      // Far is a subset of approved native roots, not a separate scatter.
+      if (far && (!grove || refs.length || !farGroveContext(context))) continue;
       // Broadleaf understorey disappears in deep snow or leaf-off. An
       // explicit winter-zero keeps ordinary growing-season behaviour.
       const weight = grove
@@ -395,12 +447,23 @@ export function undergrowth(
       const grade = orient(p, field, roll("wind") * Math.PI * 2);
       if (!grade) continue;
       let y = grade.y;
-      if (grove && survey.relief) {
+      if (grove && (survey.relief || far)) {
         const footprint = groveFootprint(p, reach);
         if (context.landUse === "industrial" || context.landUse === "service" ||
             input.landUseOverlap?.(footprint, ["industrial", "service"])) continue;
+        // The full canopy patch also respects hard authored boundaries,
+        // open water and vegetation zero at the corner of a planted fan.
+        if (far && (input.protectedLand?.(footprint) || grade.slope > 0.225 ||
+          authoredVeto?.(boundsOf(footprint)).some(f => polygonsOverlap(f, {
+            id: "", kind: "area", role: "context", points: footprint,
+          })) ||
+          footprint.some(q => !farGroveContext(input.contextAt(q)) ||
+            field.waterAt(q) !== undefined || field.wetDistance(q) < 3)))
+          continue;
         const seat = groveGrassSeat(field, p, footprint, grade);
-        if (seat === undefined) continue;
+        // No alternate Far root pose. Additional burial belongs only to
+        // the original verified relief path.
+        if (seat === undefined || (far && !survey.relief && seat !== y)) continue;
         y = seat;
       }
       // Interior median beds get a separate low stock, not 1.6 m thorn
@@ -482,7 +545,6 @@ export function undergrowth(
           }
         }
       }
-      const meshes = stock(kind, grade.slope, sprigs);
       // A small detail permit for the active viewer only. Keep the same
       // habitat and geographic envelope as the authored undergrowth, not
       // an extra scatter pass over every field, path or house. Cropped
@@ -491,15 +553,16 @@ export function undergrowth(
         (!context.era || context.era === "modern") && !context.winter && !context.snow &&
         survey.wet > 3 && survey.sea > 5 && survey.field > 3 && survey.road > 3
         ? Math.min(context.urbanDetail ?? 1, context.plantCover ?? 1) : 0;
-      out.push({
+      const make = (): Instance => ({
         id,
         at: { ...p, y },
         yaw: grade.yaw,
         classId: "grass",
         providerId: "generation:edge-flora",
-        meshes,
+        meshes: stock(kind, grade.slope, sprigs),
         params: {
           brush,
+          ...(far && { groveFarRadius: reach }),
           ...(dry && { dryVerge: dry }),
           ...(edge && { townEdge: edge }),
           ...(sward && { districtSward: sward }),
@@ -509,7 +572,26 @@ export function undergrowth(
           }),
         },
       });
+      if (!offers) {
+        out.push(make());
+        continue;
+      }
+      const tile = Math.floor(ix / farCell) + (cells / farCell) * Math.floor(iz / farCell);
+      const book = offers.get(tile) ?? [];
+      // Sheltered brushes and open grassy gaps alternate heights without
+      // changing positions, adopting a uniform palette or filling all ground.
+      const lean = noise(map.seed ^ 137, p.x + 0.19 * p.z, p.z, 22);
+      const score = roll("woodland-far") + 0.36 * (brush ? lean : -lean);
+      book.push({ score, make });
+      book.sort((a, b) => b.score - a.score);
+      if (book.length > farPerCell) book.pop();
+      offers.set(tile, book);
     }
   }
+  // A lonely tuft cannot justify the shared leaf sheet and templates in
+  // an otherwise empty Far packet. Require a useful local planted group.
+  const batches = offers ? [...offers.values()] : [];
+  if (batches.reduce((n, b) => n + b.length, 0) >= minFarRoots)
+    for (const book of batches) for (const o of book) out.push(o.make());
   return out;
 }

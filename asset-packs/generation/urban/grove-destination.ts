@@ -282,35 +282,41 @@ function woody(terrain: Parts) {
   );
 }
 
-/** Only grass instances whose own vertices pierce the new ribbon may disappear.
- * @param out - Broad phase bounds; the final test uses the projected blade centres. */
+/** Grass in the old projection is clipped at actual blade vertices. Far
+ * clumps stay a little farther back so their sparse silhouette cannot hide
+ * the walking lip or intersect the usable space in front of a bench. */
 function clipsHerbs(
   terrain: Parts,
   quads: readonly XZ[][],
   out: ReturnType<typeof boundsOf>,
+  seats: readonly Instance[],
 ) {
-  return new Set(
-    terrain.instances
-      .filter(
-        (i) =>
-          i.classId === "grass" &&
-          touches(expand({ min: i.at, max: i.at }, 1.6), out) &&
-          i.meshes.some((m) => {
-            for (let j = 0; j < m.positions.length; j += 3)
-              if (
-                quads.some((q) =>
-                  pointInPolygon(
-                    offset(i.at, i.yaw, m.positions[j]!, m.positions[j + 2]!),
-                    q,
-                  ),
-                )
-              )
-                return true;
-            return false;
-          }),
-      )
-      .map((i) => i.id),
-  );
+  const far = terrain.instances.some(i => i.params?.groveFarRadius !== undefined);
+  const resting = far ? seats.map(seat => {
+    let extent = 0;
+    for (const mesh of seat.meshes) for (let j = 0; j < mesh.positions.length; j += 3)
+      extent = Math.max(extent, Math.hypot(mesh.positions[j]!, mesh.positions[j + 2]!));
+    return { at: seat.at, extent: extent + 0.55 };
+  }) : [];
+  return new Set(terrain.instances.filter((i) => {
+    if (i.classId !== "grass") return false;
+    const farRadius = Number(i.params?.groveFarRadius ?? 0);
+    if (farRadius > 0) {
+      const radius = farRadius + 0.22;
+      return resting.some(r => distance(i.at, r.at) < farRadius + r.extent) ||
+        (touches(expand({ min: i.at, max: i.at }, radius), out) &&
+          quads.some(q => pointInPolygon(i.at, q) ||
+            q.some((p, j) => segmentDistance(i.at, p, q[(j + 1) % q.length]!) < radius)));
+    }
+    return touches(expand({ min: i.at, max: i.at }, 1.6), out) &&
+      i.meshes.some(m => {
+        for (let j = 0; j < m.positions.length; j += 3)
+          if (quads.some(q => pointInPolygon(
+            offset(i.at, i.yaw, m.positions[j]!, m.positions[j + 2]!), q,
+          ))) return true;
+        return false;
+      });
+  }).map(i => i.id));
 }
 
 /** @param trees - Retained living crown inventory, never fabricated planting.
@@ -1247,6 +1253,7 @@ export async function streetGroveDestination(
             terrain,
             crossSections,
             boundsOf(crossSections.flat()),
+            places.seats,
           ),
         };
       }
@@ -1308,7 +1315,7 @@ export async function streetGroveDestination(
       return {
         walk,
         seats: rests?.map((r) => r.item) ?? [],
-        tufts: clipsHerbs(terrain, quads, bounds),
+        tufts: clipsHerbs(terrain, quads, bounds, rests?.map(r => r.item) ?? []),
       };
     };
 

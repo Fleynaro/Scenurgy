@@ -20,7 +20,7 @@ function localStands(rows: readonly Instance[]) {
     (i.classId === "tree" && i.id.startsWith('["plant",5,')));
 }
 
-const sig = (p: Instance) => [p.id, p.at, p.yaw];
+const sig = (p: Instance) => [p.id, p.at, p.yaw] as const;
 const sizes = (p: Instance) => p.meshes.reduce((n, m) => n + m.indices.length / 3, 0);
 
 function raiseRiverNeighbourhoods(map: VectorMap, urbanRelief: number): VectorMap {
@@ -38,7 +38,7 @@ it("keeps authored River Town groves on true dry ground across all native tiers"
   const world = openVectorGeneration(raised);
   for (const [page, density] of [[{ x: -2, z: -2 }, 0.27], [{ x: 1, z: 1 }, 0.26]] as const) {
     const land = surfaceFor(plan.forPage(page));
-    const crowns: unknown[][] = [], herbs: unknown[][] = [];
+    const crowns: unknown[][] = [], herbs: ReturnType<typeof sig>[][] = [];
     let residentFar: Instance[] = [];
     for (const lod of [1, 0, 2] as const) {
       const result = await world.page({ page, lod });
@@ -50,7 +50,12 @@ it("keeps authored River Town groves on true dry ground across all native tiers"
       const understory = vegetation.filter((i) => i.classId === "grass");
       expect(trees.length).toBeGreaterThanOrEqual(17);
       expect(understory.length).toBeGreaterThanOrEqual(lod === 2 ? 0 : 80);
-      if (lod === 2) expect(understory).toHaveLength(0);
+      if (lod === 2) {
+        expect(understory.every(i => Number(i.params?.groveFarRadius) > 0)).toBe(true);
+        const close = new Map((herbs[0] ?? []).map(([id, at, yaw]) =>
+          [id, [at, yaw] as const] as const));
+        for (const i of understory) expect(close.get(i.id)).toEqual([i.at, i.yaw]);
+      }
       crowns.push(trees.map(sig));
       if (lod === 2) residentFar = trees;
       if (lod !== 2) herbs.push(understory.map(sig));
@@ -91,6 +96,7 @@ it("keeps authored River Town groves on true dry ground across all native tiers"
     if (page.x === -2) {
       const survey = await world.page({page, lod:2, horizon:true});
       expect(survey.issues).toEqual([]);
+      expect(survey.instances.some(i => i.params?.groveFarRadius !== undefined)).toBe(false);
       const shared = new Map(residentFar.map(i=>[i.id,i.at.y]));
       let confirmed = 0;
       for (const i of survey.instances) for (const m of i.meshes) for (const span of m.surfaces ?? []) {
