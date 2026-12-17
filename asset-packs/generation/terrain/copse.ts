@@ -16,8 +16,10 @@ const cells = 28,
   stride = PAGE_SIZE / cells,
   reach = 2.04;
 type Shade = readonly [number, number, number];
+type StockForm = 0 | 1 | 2 | 3 | 4;
+const cutMeadow = 4;
 
-/** @param input - Owner projection. @returns At most 4 habitats × 5
+/** @param input - Owner projection. @returns At most five forms across five
  * slopes per regional stock. The same mesh object (not just identical arrays) is
  * required by the Babylon resident's thin-instance grouping. Slopes are
  * local +Z, so a yaw into the fall line also rotates the whole bed. */
@@ -26,11 +28,16 @@ function nursery(input: PageInput) {
   let swatch: ReturnType<typeof foliageMap> | undefined;
   let spring: ReturnType<typeof foliageMap> | undefined;
   const near = input.lod === 0;
-  return (kind: number, slope: number, sprigs: boolean) => {
+  return (kind: StockForm, slope: number, sprigs: boolean) => {
     const key = (sprigs ? 500 : 0) + kind * 100 + Math.round(100 * slope);
     const saved = stock.get(key);
     if (saved) return saved;
-    let state = 9237 + kind * 1117;
+    // A managed meadow shares the low-grass seed, reach and buried root
+    // plane. Keep a subset of the radial fans and shorten the actual
+    // tip geometry rather than using a different atlas or shrinking the seat.
+    const cut = kind === cutMeadow;
+    const form = cut ? 0 : kind;
+    let state = 9237 + form * 1117;
     const roll = () => {
       state = (Math.imul(1664525, state) + 1013904223) >>> 0;
       return state / 4294967296;
@@ -96,22 +103,24 @@ function nursery(input: PageInput) {
     };
     // Low sprawling willow, upright dogwood and tawny sedge fill
     // different heights without multiplying the number of materials.
-    const low = kind === 3;
-    const bush = kind === 2 || low;
-    const grass: Shade = kind === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
+    const low = form === 3;
+    const bush = form === 2 || low;
+    const grass: Shade = form === 0 ? [0.23, 0.31, 0.062] : [0.17, 0.28, 0.069];
     const brush: Shade = [0.18, 0.32, 0.115];
-    const n = bush ? 43 : kind === 1 ? 38 : 35;
+    // Mid keeps exactly every third fan, so the managed stock is 96/32
+    // triangles and uses the same rooted scatter and reach limit at both LODs.
+    const n = cut ? 24 : bush ? 43 : form === 1 ? 38 : 35;
     for (let i = 0; i < n; i++) {
       const a = roll() * Math.PI * 2,
         r = Math.sqrt(roll());
       const x = 1.48 * r * Math.cos(a),
         z = 1.13 * r * Math.sin(a);
-      const height = low ? 0.12 + roll() * 0.14 : (kind === 0 ? 0.2 : 0.28) + roll() * 0.39;
+      const height = (low ? 0.12 + roll() * 0.14 : (form === 0 ? 0.2 : 0.28) + roll() * 0.39) * (cut ? 0.57 : 1);
       const size = 0.18 + roll() * 0.14;
       const bearing = roll() * Math.PI,
         tile = roll() < 0.45 ? 0 : 1;
       if (!near && i % 3 !== 0) continue;
-      if (sprigs && kind !== 0) {
+      if (sprigs && form !== 0) {
         // Exchange part of the old grass-card allowance for sprays.
         // Keep the same scatter sequence and exact indices per plant.
         const keep = bush ? (near ? 31 : 11) : (near ? 24 : 7);
@@ -119,7 +128,7 @@ function nursery(input: PageInput) {
       }
       fan(x, z, bearing, size * (near ? 1 : 1.46), height, grass, tile);
     }
-    if (sprigs && kind !== 0) {
+    if (sprigs && form !== 0) {
       // Mid uses a prefix of the same radial stems, not a second pose.
       // Shorter peripheral sprays lean outwards; only the centre sends
       // up tall shoots. No reversed billboard or camera yaw is involved.
@@ -377,9 +386,30 @@ export function undergrowth(
       // Taller volunteer shrubs need a full six metres to the nearest
       // corner, porch or path; small gaps receive only low cut foliage.
       const open = (lawn || grove > 0) && !crowded(4);
-      const kind = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
+      let kind: StockForm = interior && !open ? (brush ? 3 : 0) : brush ? 2 : roll("grass") < 0.62 ? 0 : 1;
       const sprigs = context.region === "russia" && (!context.era || context.era === "modern") &&
         !context.winter && !context.snow;
+      // Change form only after the original envelope and seat have passed.
+      // No extra roots, no overgrowth on open work ground, and no tall form
+      // where the existing four-metre clearance rejected taller stock.
+      if (sprigs && !brush && !swale && (lawn || grove) && survey.wet > 14 &&
+          context.plantCover !== 0 && (context.industry ?? 0) < 0.45 &&
+          context.landUse !== "industrial" && context.landUse !== "service") {
+        // Long bands hold patches of one height together; the smaller noise
+        // field breaks their edges. Both are sampled in signed world metres,
+        // keeping the choice stable across crops, LODs and worker order.
+        const patch = noise(map.seed ^ 803, p.x + 0.28 * p.z, p.z, 42) +
+          0.34 * noise(map.seed ^ 2777, p.x, p.z, 13);
+        if (grove) {
+          // A sheltered pocket can keep seed heads. Towards the walk or
+          // steeper grade leave the already-approved stock unmodified.
+          if (open && survey.road > 9 && grade.slope <= 0.225) kind = patch > 0.04 ? 1 : 0;
+        } else if (lawn && (survey.road <= 13 || mownMargin(map.seed, p) < 0.78 || patch < 0.20)) {
+          // In managed ground keep a low verge and feathered mown pockets,
+          // leaving the original clumps in the more sheltered clearings.
+          kind = cutMeadow;
+        }
+      }
       const meshes = stock(kind, grade.slope, sprigs);
       // A small detail permit for the active viewer only. Keep the same
       // habitat and geographic envelope as the authored undergrowth, not

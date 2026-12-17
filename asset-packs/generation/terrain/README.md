@@ -485,3 +485,27 @@ with its existing density and a nonzero Urban relief, retains the eligible
 plants; an explicit 0 keeps the original ungraded stock. **Kama hillside
 gardens** uses its existing relief without an extra context. **Western
 hillside quarter** remains a separate meadow habitat, not another dense grove.
+
+### Managed meadows and sheltered grass
+
+A dry modern Russian suburban meadow can have a short cut margin and feathered
+pockets of uncut grass. The short stock keeps a subset of the same seed-grown
+fans (96 Near and 32 Mid triangles) and shortens their tips, not their buried
+roots. In a grove, tall seed heads group in sheltered, gently sloped pockets
+using the existing high stock, while short grass remains in the breaks. A broad
+42 m world-space noise field and a 13 m edge field avoid choosing independently
+at each root and do not change when the page is streamed or the camera moves.
+
+This choice sits after the original footprint, reservations, water and bearing
+checks. It never places a new clump or changes its address, terrain grade,
+collision or the fine native blade admission. Work ground, wet margins,
+winter and zero cover keep their prior behaviour. The bounded stock adds at
+most one reusable template per grade band; a change to an existing high form
+costs at most 28 more triangles Near or 20 Mid per clump. Far still uses only
+the underlying terrain and other previously available stock.
+
+The editable Western hillside quarter and River Town South-lanes validate
+two different silhouettes in both native tiers on actual dry land. The
+[grass habitat test](../../../tests/integration/vector/russian-grass-habitats.test.ts)
+checks physical height, Near and Mid placement identity, real surface
+contact, packet limits, omission of Far understorey and dormant and zero-cover controls.
