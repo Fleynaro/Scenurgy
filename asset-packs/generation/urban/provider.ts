@@ -39,7 +39,7 @@ export const routeProviders: readonly Provider[] = [
       );
       const detail = request.context?.urbanDetail ?? 1;
       const stops = request.classId === "road" && request.context?.era !== "medieval"
-        ? fitCurbStops(route, meshes, ports, request.lod, detail) : [];
+        ? fitCurbStops(route, meshes, ports, request.lod, detail, route.curbRecovery) : [];
       const transit = route.tram && projectTram(route.tram, request.lod, detail, stops);
       const bounds = route.nodes.map((n) => n.y);
       return Promise.resolve(

@@ -12,6 +12,7 @@ import { hits, offset } from "./metric";
 import type { SurveyInput } from "./district";
 import { streetGrade } from "./street-lift";
 import { streets } from "./network";
+import { recoveryStops } from "./tram-stop-recovery";
 import { infill } from "./infill";
 import { directTraffic, realizeTraffic } from "./traffic";
 import { planUtilities, realizeUtilities } from "./utilities";
@@ -41,6 +42,9 @@ export async function buildUrban(
   // guess at a garage mouth from the local visible building instances.
   const drives = new Map<string, CourtGate["cut"][]>();
   const district = await infill(layout, surface, plan, drives);
+  // Certify optional waiting points only after ordinary access and yards.
+  // Its extra survey must not influence the local layout or driveway leases.
+  const rescue = grade ? undefined : recoveryStops(input, surface, plan);
   const contextFor = (piece: RoadPiece) => {
     const ambient=(input.streetContextAt??input.contextAt)(piece.at);
     return plan.heritage.has(piece.id) ? { ...ambient, era:"medieval" } : ambient;
@@ -86,7 +90,8 @@ export async function buildUrban(
         ? directTraffic(piece, input.contextAt(at), grade)
         : undefined;
     const cuts = drives.get(id);
-    const original=directed?.route ?? (cuts ? { ...piece.route, drives:cuts } : piece.route);
+    const original=directed?.route ?? (cuts ? { ...piece.route, drives:cuts } :
+      rescue?.has(id) ? { ...piece.route, curbRecovery:true as const } : piece.route);
     const replaced=movedZebras.get(id);
     const route=replaced===undefined ? original : {...original,links:original.links.map((span,i)=>{
       if(i!==replaced) return span;

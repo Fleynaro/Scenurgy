@@ -19,6 +19,8 @@ export interface RouteSpec {
   readonly drives?: readonly { station: number; side: -1 | 1 }[];
   /** Tram corridors use their street's reservations, clipping and provider identity. */
   readonly tram?: readonly TramCourse[];
+  /** One route-wide documented waiting-point gap was certified before owner projection. */
+  readonly curbRecovery?: true;
   /** Degree-one nodes are exposed sockets. Others own a trimmed junction. */
   readonly nodes: readonly (XYZ & { readonly supportY?: number })[];
   /** Direction fixes driving orientation, signed curvature and paint station. */

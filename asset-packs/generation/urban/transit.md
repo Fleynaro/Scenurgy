@@ -46,6 +46,31 @@ is a component of a route, not a second independent road layered over it.
   directional bypasses connect receiving streets before the climb, preserving
   eight external sockets. A generated service never follows a freeway slip.
 
+### Recover a genuinely missed curb stop
+
+In a flat modern Russian automatic service, a native stop can be missing
+even when the following block has a continuous walk and two shared vehicle
+lanes. A [bounded signed survey](tram-stop-recovery.ts) verifies the whole
+service chain first. It considers the original optional stop intervals
+before asking for another waiting point. Only a gap of at least 520 m
+between already certified stop pairs can obtain one extra pair, at least
+170 m of line distance from the complete neighbouring stop spans.
+The most balanced eligible location is selected before owner clipping.
+A disconnected survey, short gap, failed curb or a road-owner driveway
+keeps the existing service untouched. Nothing changes the original flags,
+track geometry, station spacing in already served areas, or authored routes.
+
+The signed owner still re-runs the original exact curb, walking and mast
+fit at its actual LOD. The recovery bypasses only the pre-existing
+rough spacing phase, not any physical test; both directions must fit
+together. Far keeps its ordinary omission of small fittings. A larger
+road needs a separately designed boarding facility, not this stock.
+The [recovery gate](../../../tests/integration/vector/russian-tram-stop-recovery.test.ts)
+checks signed load order, actual contacts, the two legacy neighbours, an
+authored cross-river service and a normally served automatic avenue.
+The given spacing is an editable world's generation choice, not a real
+timetable or claim about official public-transport accessibility standards.
+
 ## Scope and verification
 
 `tests/unit/vector-transport.test.ts` probes directed reachability, refusal of

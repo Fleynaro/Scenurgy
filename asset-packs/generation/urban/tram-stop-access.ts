@@ -134,10 +134,11 @@ function fitCourse(
   course: number,
   meshes: readonly GalleryMesh[],
   ports: readonly RoutePort[],
+  recover: boolean,
 ): CurbStop[] {
   const length = Math.hypot(track.a.x - track.b.x, track.a.z - track.b.z);
   if (track.reserved || track.hub || track.bend || track.height || track.garage ||
-      length < 30 || Math.floor((track.start + track.end) / 216) % 3 !== 0) return [];
+      length < 30 || (!recover && Math.floor((track.start + track.end) / 216) % 3 !== 0)) return [];
   const project = trackFrame(track);
   const physical = ports.map(p => ({ port: p, at: project(...p.center) }));
   const roads = physical.filter(x => x.port.surface === "road");
@@ -200,10 +201,16 @@ export function fitCurbStops(
   ports: readonly RoutePort[],
   lod: Lod,
   detail: number,
+  recover = false,
 ) {
   const l = route.links[0];
   if (lod === 2 || detail < .2 || !l || route.links.length !== 1 || route.turnHeads?.length ||
       l.bend || l.deck || l.use || l.transitOnly || l.from === l.to ||
       route.nodes[l.from]?.y !== 0 || route.nodes[l.to]?.y !== 0) return [];
-  return route.tram?.flatMap((track, course) => fitCourse(track, course, meshes, ports)) ?? [];
+  const sites = route.tram?.flatMap((track, course) =>
+    fitCourse(track, course, meshes, ports, recover)) ?? [];
+  // A nominated recovery is an atomic pair. Final owner cuts or a higher
+  // detail must not leave only one direction boarding this particular site.
+  return recover && (sites.length !== 2 || sites[0]?.side !== -1 || sites[1]?.side !== 1)
+    ? [] : sites;
 }
