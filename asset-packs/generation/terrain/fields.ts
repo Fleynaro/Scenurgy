@@ -5,7 +5,8 @@ import { reliefBorder, reliefPatches, shoulderVetoes } from "./relief-context";
 import { featureWidth } from "../core/spatial";
 import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
-import { boundsOf, pointInPolygon, segmentDistance } from "../core/index";
+import { boundsOf, segmentDistance } from "../core/index";
+import { signedPolygonDistance } from "../core/geometry";
 
 /** Fixed across all workers and visible levels: support, shorelines and first
  * derivative samples never depend on which side of a page is currently near. */
@@ -82,18 +83,19 @@ export function cuts(a: XZ, b: XZ, box: Bounds, padding = 0): boolean {
   return true;
 }
 
-/** Unsampled dry/wet distances are useful for protected-column reservations
- * before any terrain mesh exists. A negative polygon distance is interior. */
+/** @param p - World position in metres.
+ * @param feature - The authored area or centreline, never an approximate mesh.
+ * @returns Signed support or shoreline distance. Areas use their winding
+ * classification; a line keeps the declared half-width on either side. */
 export function distance(p: XZ, feature: Area | Line): number {
-  const points = feature.points;
-  let prev = feature.kind === "area" ? points.at(-1) : undefined;
+  if (feature.kind === "area") return signedPolygonDistance(p, feature.points);
+  let prev: XZ | undefined;
   let closest = Infinity;
-  for (const v of points) {
+  for (const v of feature.points) {
     if (prev) closest = min(closest, segmentDistance(p, prev, v));
     prev = v;
   }
-  if (feature.kind === "line") return closest - featureWidth(feature) / 2;
-  return pointInPolygon(p, points) ? -closest : closest;
+  return closest - featureWidth(feature) / 2;
 }
 
 /** Continuous masks plus signed nearest bank. Keep independent channels:

@@ -1,4 +1,8 @@
+import { deepStrictEqual } from "node:assert/strict";
 import { expect, it } from "vitest";
+import {
+  pointInPolygon, segmentDistance, signedPolygonDistance,
+} from "../../../asset-packs/generation/core/geometry";
 import {
   LIMITS, openVectorGeneration, type PageResult, type ProjectedMesh, type VectorMap,
 } from "@scenurgy/generation-pack";
@@ -139,3 +143,52 @@ it("groups truly mixed water once per finish without changing physical triangles
   expect(transfer.filter(b => b === packed.positions.buffer)).toHaveLength(1);
   expect(packetBytes(packet)).toBeLessThan(LIMITS.pageBytes);
 }, 10_000);
+
+it("matches signed polygon distance at edges, concavity and coordinate limits", () => {
+  const elbow = points([[0, 0], [12, 0], [12, 12], [6, 12], [6, 4], [0, 4]]);
+  const signedLimit = points([
+    [-1_048_576, 1_048_536], [-1_048_519, 1_048_537],
+    [-1_048_518, 1_048_576], [-1_048_576, 1_048_575],
+  ]);
+  const repeated = points([[0, 0], [0, 0], [8, 0], [8, 8], [0, 8]]);
+  const shapes = [elbow, signedLimit, repeated, [], points([[0, 0]])];
+  for (const shape of shapes) {
+    for (const ring of [shape, [...shape].reverse()]) {
+      const anchor = ring[0] ?? { x: 0, z: 0 };
+      const cases = [
+        ...ring.flatMap(({ x, z }) => [{ x, z }, { x: x + 1e-8, z }, { x, z: z - 1e-8 }]),
+        ...Array.from({ length: 111 }, (_, i) => ({
+          x: anchor.x + (i % 13) * 5.37 - 7,
+          z: anchor.z + Math.floor(i / 13) * 5.53 - 11,
+        })),
+      ];
+      for (const p of cases) {
+        let before = ring.at(-1), closest = Infinity;
+        for (const at of ring) {
+          if (before) closest = Math.min(closest, segmentDistance(p, before, at));
+          before = at;
+        }
+        // Old two-pass path: first the distance, then the classification.
+        const expected = pointInPolygon(p, ring) ? -closest : closest;
+        expect(signedPolygonDistance(p, ring)).toBe(expected);
+      }
+    }
+  }
+  expect(signedPolygonDistance({ x: 3, z: 7 }, elbow)).toBe(3);
+  expect(signedPolygonDistance({ x: 0, z: 2 }, elbow)).toBe(-0);
+  expect(signedPolygonDistance({ x: -0.5e-8, z: 2 }, elbow)).toBe(-0.5e-8);
+  expect(signedPolygonDistance({ x: -2e-8, z: 2 }, elbow)).toBe(2e-8);
+});
+
+it("keeps parallel signed freshwater owners identical to sequential snapshots", async () => {
+  const source = sketch("lake", 63271, false);
+  const a = { page: { x: -1, z: -1 }, lod: 2 } as const;
+  const b = { page: { x: 0, z: -1 }, lod: 2 } as const;
+  const shared = openVectorGeneration(source), serial = openVectorGeneration(source);
+  const [west, east] = await Promise.all([shared.page(a), shared.page(b)]);
+  const eastFirst = await serial.page(b), westSecond = await serial.page(a);
+  expect(west.issues).toEqual([]);
+  expect(east.issues).toEqual([]);
+  deepStrictEqual(west, westSecond);
+  deepStrictEqual(east, eastFirst);
+});

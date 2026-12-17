@@ -6,6 +6,12 @@ The caller supplies the same intersecting features and bounded halo for every jo
 
 ## Relief and water
 
+- Authored polygons use one [signed edge walk](../core/geometry.ts) for
+  both Euclidean bank distance and the half-open containment ray. The
+  same 0.00000001 m edge tolerance, negative-zero boundary and signed scan
+  apply to relief, soil and water. This calculation does not retain
+  per-page state or alter authored coordinates. The [freshwater seam suite](../../../tests/integration/vector/freshwater-profile-seam.test.ts)
+  checks near-edge classification and concurrent signed owner generation.
 - A fixed 4 m absolute lattice defines support at every visual tier. A 128 m page uses
   32 × 32 cells; each cell shares its high-X/low-Z to low-X/high-Z diagonal with
   `groundAt`. Heights are rounded to Float32 **before** interpolation. One stencil sample

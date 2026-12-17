@@ -58,19 +58,47 @@ export function segmentDistance(p: XZ, a: XZ, b: XZ): number {
   return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
 }
 
+/** Query tolerance in world metres. Admission still uses exact topology. */
+const polygonEdgeEpsilon = 1e-8;
+
+/** @param p - Metric origin of the positive-X ray.
+ * @param a - Leading oriented edge endpoint.
+ * @param b - Trailing oriented edge endpoint.
+ * @returns Whether this half-open crossing changes the parity. Shared
+ * vertex heights count from one side only; horizontal edges never cross. */
+function crossesPolygonRay(p: XZ, a: XZ, b: XZ): boolean {
+  return a.z > p.z !== b.z > p.z && p.x < a.x + ((b.x - a.x) * (p.z - a.z)) / (b.z - a.z);
+}
+
 // This query is for bounded placement, not for admitting authored topology.
 export function pointInPolygon(p: XZ, vertices: readonly XZ[]): boolean {
   let inside = false;
   let a = vertices.at(-1);
   if (!a) return false;
   for (const b of vertices) {
-    if (segmentDistance(p, a, b) < 1e-8) return true;
-    if (a.z > p.z !== b.z > p.z && p.x < a.x + ((b.x - a.x) * (p.z - a.z)) / (b.z - a.z)) {
-      inside = !inside;
-    }
+    if (segmentDistance(p, a, b) < polygonEdgeEpsilon) return true;
+    if (crossesPolygonRay(p, a, b)) inside = !inside;
     a = b;
   }
   return inside;
+}
+
+/** @param p - Metric world point.
+ * @param vertices - Ordered polygon vertices, with an implicit closing edge.
+ * @returns Euclidean distance to the closest edge, negative inside or on
+ * the edge (including negative zero at a vertex), or +Infinity for no edges.
+ * Reuse the same projection for distance and the boundary classification:
+ * a second closest-edge pass cannot improve the signed shoreline sample. */
+export function signedPolygonDistance(p: XZ, vertices: readonly XZ[]): number {
+  let a = vertices.at(-1);
+  if (!a) return Infinity;
+  let inside = false, closest = Infinity;
+  for (const b of vertices) {
+    closest = Math.min(closest, segmentDistance(p, a, b));
+    if (crossesPolygonRay(p, a, b)) inside = !inside;
+    a = b;
+  }
+  return inside || closest < polygonEdgeEpsilon ? -closest : closest;
 }
 
 // Each feature has an independent stream; enumerating a different page or
