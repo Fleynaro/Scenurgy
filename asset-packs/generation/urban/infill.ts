@@ -27,6 +27,7 @@ import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
 import { screenedCourt } from "./screened-court";
 import { longMotorCourt, longMotorStockFits, longResidentialCourt, motorEstateLand } from "./long-residential-court";
 import { longEstateYardStock } from "./long-estate-yard";
+import { offerRoomyFamilyKit } from "./estate-family-install";
 import { longEstatePocketPlants } from "./long-estate-pockets";
 import { screenedPlanting } from "./screened-planting";
 import { estateAmenities } from "./estate-amenities";
@@ -842,7 +843,10 @@ export async function infill(
         const homes=homeSlots.flatMap(s=>{const a=built.get(s.id);return a?[{...a,id:s.id}]:[];});
         const id=lot.id+longResidentialCourt+"parking", deck=built.get(id);
         if(deck)parkingReports.set(id,parkingReceipt(homes,lot,plan,"spacious",true,Number(deck.params.bays)));
-        certifiedStock=built;expandedMotorEstate=!!lot.spaciousEstate;
+        const extra=await offerRoomyFamilyKit(site,input,surface,slots,built,(slot,offer)=>
+          input.resolve(stockRequest(input,lot,slot,offer,input.contextAt(slot.at))));
+        if(extra)slots=extra.slots;
+        certifiedStock=extra?.stock??built;expandedMotorEstate=!!lot.spaciousEstate;
       }else slots=divide(lot,input,survey,false,false,true);
     }
     if (local && slots.some(s => s.id.startsWith(lot.id + screenedCourt))) {

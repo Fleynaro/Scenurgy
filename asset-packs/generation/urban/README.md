@@ -1331,3 +1331,26 @@ The finish uses the same procedural verge sampler as a service yard,
 with no additional mesh and at most 4 KiB of albedo per Far bed.
 [Native comparisons](../../../tests/integration/vector/russian-turf-contact-tint.test.ts)
 check actual sampled colours and physical bearing on both signed banks.
+
+### Family fittings for a zoned roomy estate
+
+An explicitly authored modern Russian residential or mixed-use district
+can give a certified roomy estate a second play approach from its existing
+1.94 m walk. Affluence ranks two complete fittings: a swing and sandpit
+or a slide with a shaded recess. Usable land, bearing, clearance and the
+door-side opening decide what can actually fit; seed and viewer LOD do
+not select the programme. The alternative preserves the position of the gate, existing seat, planting, useful lawn, parking, doors and street connection. The original play surface, approach and sitting pad are regraded together with the new fittings. Sweep reserves stay clear; only the real fittings, landings
+and new path fragments get narrow native surfacing. This preserves a
+continuous strip of turf at least 1.25 × 4.2 m rather than raising the full
+garden. A 2.85 m ramp connects the original 23 cm walking bank to a 3.5 cm
+inset surface. Exposed corners soften toward the ground; edges against
+other floor fragments keep their exact shared bearing line. Walking,
+quiet seating, sand and fall surfaces share that grade, not their finish.
+Mesh colours describe aggregate and edge wear only, never baked light. A denied or incomplete fit leaves the original play stock intact.
+
+[Planner bounds](../../../tests/integration/vector/estate-family-kit.test.ts)
+measure the real stock at all LODs, including its swing envelope.
+[Native owner tests](../../../tests/integration/vector/estate-family-installed.test.ts)
+cover both district programmes and read bearings and connections from
+the game ground sampler, a neighboring owner, the compact fallback and a
+roomy estate without authored zoning. No visual or vehicle test is implied.
