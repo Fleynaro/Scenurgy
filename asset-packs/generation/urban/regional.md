@@ -395,6 +395,25 @@ compare both curb and shared-road approaches at three native distances.
 The coarse horizon preview is a separate projection, not a fourth
 interactive building.
 
+### Timber street houses
+
+The same private address can support a low working cottage, a conversion
+with a lit loft on a deep plan, or a two-storey house with boarded upper
+walls on a masonry base. These are construction rules for existing Russian
+housing suppliers, not copies of named properties. The [Perm library's
+Visim history](https://www.gorkilib.ru/events/10398) documents mixed
+wooden and half-stone stock; the [Perm conservation inventory](https://base.garant.ru/43097654/3e22e51c74db8e0b182fad67b502e640/)
+describes boarded upper floors, masonry window surrounds and hipped roofs.
+
+A loft needs enough roof run for the side dormer. Its chimney is on the
+opposite slope. The two-storey house instead gets two stacks and a shorter
+ridge. Cost affects the frequency of loft conversions and whitewash, not
+storey count. Neither programme moves the front steps, grows the plan or
+adds a second entrance. The native and horizon suppliers use the same
+section; the horizon omits minor chimney and window geometry. Season only
+changes the cover. Manual buildings, protected facade controls, industrial
+or service plots, other regions and zero-detail requests keep their recipe.
+
 ### Private boundaries on individual street addresses
 
 A walk-only Russian urban homestead on dry, level land can keep a full

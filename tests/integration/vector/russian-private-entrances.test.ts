@@ -271,6 +271,64 @@ function points(item: Instance, include: (part: string) => boolean) {
   return values;
 }
 
+it("varies only inferred private timber sections, never an authored roof or land-use veto", async () => {
+  const ask = createResolver();
+  const home = {
+    classId: "house", providerId: "russia.izba", id: "stock-check", lod: 1 as const, seed: 1829,
+    context: { region: "russia" as const }, maxWidth: 14, maxDepth: 18,
+  };
+  const inferred = { ...home, frontage: "private" as const };
+  const variants = await Promise.all([
+    ask(home), ask({ ...inferred, context: { region: "american" } }),
+    ask({ ...inferred, context: { ...home.context, urbanDetail: 0 } }),
+    ask({ ...inferred, context: { ...home.context, landUse: "industrial" } }),
+    ask({ ...inferred, context: { ...home.context, landUse: "service" } }),
+    ask({ ...inferred, frontage: "retail" }),
+  ]);
+  for (const reply of variants) {
+    if (!reply.asset) throw Error("Lost the original timber supplier");
+    expect(reply.asset.params).toEqual(variants[0]?.asset?.params);
+    expect(reply.asset.params?.pitch).toBe(35);
+  }
+  const explicit = await ask({ ...inferred, params: { hip: 0, attic: 0, pitch: 42 } });
+  expect(explicit.asset?.params).toEqual({ ...variants[0]?.asset?.params, hip: 0, attic: 0, pitch: 42 });
+  const controlled = await ask({ ...inferred, params: { depth: 9.5, doorPosition: 0.5 } });
+  expect(controlled.asset?.params?.depth).toBe(9.5);
+  expect(controlled.asset?.params?.doorPosition).toBe(0.5);
+  expect(controlled.asset?.params?.pitch).not.toBe(35);
+});
+
+/** Inspect native signed parts, not declarations alone. The real masonry
+ * core, two roof hips and pair of stacks distinguish a two-storey house;
+ * a converted loft has both the side cheek and the second gable light. */
+function timberShape(home: Instance) {
+  const p = home.params;
+  if (!p) throw Error("Missing timber construction record");
+  const has = (part: string) => points(home, key => key === part).length > 0;
+  expect(has("front.f1.entrance.deck")).toBe(true);
+  expect(has("roof.flue0")).toBe(true);
+  expect(p.front).toBe(3);
+  expect(Math.round(Number(p.doorPosition) * 2)).toBe(1);
+  if (p.floors === 2) {
+    expect(has("roof.front")).toBe(true);
+    expect(has("roof.rear")).toBe(true);
+    expect(has("roof.flue1")).toBe(true);
+    expect(has("roof.dormer.cheek")).toBe(false);
+    expect(home.meshes.some(m => m.stock === p.lower && m.surfaces?.some(s =>
+      s.part === "front.f1.back"))).toBe(true);
+    expect(home.meshes.some(m => m.stock === "timber" && m.surfaces?.some(s =>
+      s.part === "front.f2.back"))).toBe(true);
+    return "mixed";
+  }
+  expect(has("roof.front.window0.pane")).toBe(true);
+  const loft = has("roof.dormer.cheek");
+  expect(has("roof.front.window1.pane")).toBe(loft);
+  expect(has("roof.dormer.pane")).toBe(loft);
+  expect(Number(p.pitch)).toBeGreaterThanOrEqual(loft ? 39 : 27);
+  expect(Number(p.pitch)).toBeLessThanOrEqual(loft ? 43 : 31);
+  return loft ? "loft" : "low";
+}
+
 /** A dormer can split a native slope along its length. Only the four
  * outside deck corners and top ridge ends constrain its distant silhouette. */
 async function compareRoof(seed: number, snow: number) {
@@ -279,6 +337,7 @@ async function compareRoof(seed: number, snow: number) {
   let houses = 0, peaks = 0, delta = 0, bytes = 0, tris = 0;
   let inns = 0, timber = 0, maxTimberGap = 0, timberTris = 0, redHome = 0;
   const roofShapes = new Set<string>();
+  const timberTypes = [];
   for (const x of [0, -1]) {
     const page = { x, z: 0 };
     const source = await run.page({ page, lod: 2 });
@@ -302,6 +361,7 @@ async function compareRoof(seed: number, snow: number) {
       if (home.classId !== "house") continue;
       if (home.providerId === "russia.izba") {
         const shot = timberRoof(home, horizon.instances);
+        timberTypes.push({ id: home.id, type: timberShape(home), pitch: home.params?.pitch });
         timber++;
         maxTimberGap = Math.max(maxTimberGap, shot.delta);
         timberTris += shot.triangles;
@@ -348,12 +408,16 @@ async function compareRoof(seed: number, snow: number) {
   expect(roofShapes).toEqual(new Set(["hip", "gable"]));
   expect(houses).toBe(seed === 138 ? 14 : 7);
   expect(delta).toBeLessThan(0.001);
+  return timberTypes;
 }
 
 it("keeps the eaves and the direction of real compact roof ridges in the skyline", async () => {
-  await compareRoof(138, 0);
-  await compareRoof(138, 1);
-  await compareRoof(909, 1);
+  const clear = await compareRoof(138, 0);
+  expect(await compareRoof(138, 1)).toEqual(clear);
+  const other = await compareRoof(909, 1);
+  const shapes = [...clear, ...other].map(t => t.type);
+  console.log("TimberSections", JSON.stringify(shapes));
+  expect(new Set(shapes)).toEqual(new Set(["low", "loft", "mixed"]));
 }, 30000);
 /** Izbas are not in buildings.houses. Read the native east/west finish
  * planes at their signed peak ends and four outer eave corners, not the

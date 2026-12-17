@@ -3,6 +3,7 @@ import { dice } from "../core/geometry";
 import { snowCover, snowyRoof } from "../terrain/season";
 import { housingFinish } from "./regional-housing-finish";
 import { loggiaProgramme } from "./regional-loggia";
+import { timberProgramme } from "./regional-timber";
 
 const panel = [0xc7c2b5, 0xc1bec1, 0xcab99f, 0xbfb8a3, 0xd2cbba, 0xb6b2a8];
 const refaced = [0xeddcb8, 0xc3d1ce, 0xe3c4a8, 0xe5d8bf, 0xd7c9aa];
@@ -249,13 +250,17 @@ export function design(r: ResolveRequest, form: Form): Values {
     }
     case "timber-home": {
       const stain = pick("stain", [0x856046, 0x918273, 0x7b573d, 0x8e6c4c, 0xab8a64]);
-      return {
-        ...maintenance, roofColour, entrance: "front", plinth: 0.4,
+      const plan = {
         floors: height < 0.82 ? 1 : 2, width: 7 + Math.floor(3 * sample("shop")),
         depth: Math.max(6, Math.min(10, Math.floor(d - 6))),
+      };
+      return {
+        ...maintenance, roofColour, entrance: "front", plinth: 0.4,
+        ...plan,
         cut: sample("woodwork") < 0.53 ? "lap" : "round",
         logColour: stain, sidingColour: pick("clapboard", accents), gableColour: stain,
         shutters: sample("shutters") < 0.68 ? 0.73 : 0.13,
+        ...timberProgramme(r, plan, sample),
         damage: 0, boarding: 0, abandonment: 0,
       };
     }
