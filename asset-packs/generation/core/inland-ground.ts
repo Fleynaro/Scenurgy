@@ -6,10 +6,10 @@ import { offset } from "../urban/metric";
 import { streetJunctionFootprint } from "../urban/projection";
 import type { SurveyInput } from "../urban/district";
 import { type surfaceFor } from "../terrain";
-import { distance } from "../terrain/fields";
+import { distance, fade } from "../terrain/fields";
 import { inlandShoulders } from "../terrain/inland-shoulder";
 import { boundsOf, LIMITS, owner, PAGE_SIZE, pageBounds } from "./geometry";
-import type { Prepared } from "./prepare";
+import { encloses, type Prepared } from "./prepare";
 import { expand, featureWidth, spatialIndex, touches } from "./spatial";
 
 type OwnerInput = Readonly<{
@@ -35,12 +35,34 @@ function* owners(b: Bounds) {
   const min=owner(b.min),max=owner(b.max);
   for(let x=min.x;x<=max.x;x++)for(let z=min.z;z<=max.z;z++)yield {x,z};
 }
-type Pair = Readonly<{city: Area; mountain: Area; bounds: Bounds}>;
+type Site = Readonly<{city: Area; mountain?: Area; bounds: Bounds}>;
+
+/** @param p - Physical 4 m terrain station already inside a literal host.
+ * @param inset - Metres inside the nearest eligible host boundary.
+ * @param surface - Read-only original ground, before optional fill.
+ * @returns A portion of existing suppressed terrain, tapering into the
+ * last occupied streets and city core. Do not generate a second noise
+ * field: a naturally low basin must not suddenly acquire a mound. */
+function rollingFringe(p:XZ,inset:number,surface:ReturnType<typeof surfaceFor>):number {
+  const edge=(1-fade(inset-12,22))*fade(inset-86,38);
+  if(edge<=0)return 0;
+  const land=surface.landscape, s=land.survey(p);
+  if(s.road<=32 || s.wet<=84 || s.field<=8)return 0;
+  const strength=land.urbanRelief(s);
+  if(strength<=0)return 0;
+  const natural=land.elevation(p,{...s,city:Infinity,road:Infinity,relief:0});
+  const graded=land.elevation(p,s);
+  // A bounded fill, no excavation. The actual solver limits the persisted
+  // grade and zeroes every triangle overlapping a hard leased envelope.
+  return Math.max(0,natural-graded)*.53*edge*strength;
+}
 
 /** First-size signed inland authoring pass. Areas with routed water,
  * reservations from mandatory actors, theatres or other unsupported work
  * keep their old entire surface. Close only genuine compact dry polygons;
- * no ordinary seed gains a hill or a second city survey.
+ * no ordinary seed gains a hill or a second city survey. A compact Russian
+ * low-rise author may opt in to restoring the existing low hills without
+ * drawing a separate mountain. This uses exactly the same signed census.
  *
  * Native, Horizon and Apron all receive the returned address sampler.
  * It reads the original owner planners once per revision, never projected
@@ -49,7 +71,6 @@ type Pair = Readonly<{city: Area; mountain: Area; bounds: Bounds}>;
 export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInput) {
   const {map}=prepared;
   if (map.mode!=="exterior" || prepared.obligations.length || prepared.protectedLand ||
-      !map.features.some(f=>f.kind==="area"&&f.role==="mountain") ||
       ((map.context?.urbanRelief??0)<=0 &&
         !map.features.some(f=>(f.context?.urbanRelief??0)>0))) return;
   if ((map.context?.era??"modern")!=="modern" ||
@@ -61,21 +82,41 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   const cities=map.features.filter((f):f is Area=>f.kind==="area"&&
     (f.role==="city"||f.role==="settlement")&&!f.id.startsWith("~auto:"));
   if (!cities.length || mountains.length*cities.length>pairBudget) return;
-  const pairs:Pair[]=[];
+  const lowland=mountains.length===0 &&
+    (map.context?.region==="russia" || map.features.some(f=>f.context?.region==="russia"));
+  if(!mountains.length&&!lowland)return;
+  // Do not widen the existing mountainous pass or alter its regional
+  // semantics. The new fallback is only for layouts with no explicit massif.
+  const rollScopes=lowland?map.features.filter((f):f is Area=>f.kind==="area"&&
+    f.role==="context"&&(f.context?.urbanRelief??0)>0).map(area=>({area,bounds:boundsOf(area.points)})):[];
+  const patches:Site[]=[];
   const budget=new Set<string>();
-  for(const city of cities)for(const mountain of mountains){
-    const bounds=clip(boundsOf(city.points),boundsOf(mountain.points));
-    if(!bounds)continue;
+  function add(site:Site):boolean {
+    const {bounds}=site;
     // Reject giant spreads in O(budget), not kilometres of raster land.
     for(const p of owners(expand(bounds,occupancyReach))){
-      if(Math.abs(p.x)>LIMITS.pageIndex||Math.abs(p.z)>LIMITS.pageIndex)return;
+      if(Math.abs(p.x)>LIMITS.pageIndex||Math.abs(p.z)>LIMITS.pageIndex)return false;
       budget.add(key(p));
-      if(budget.size>ownerBudget)return;
+      if(budget.size>ownerBudget)return false;
     }
-    pairs.push({city,mountain,bounds});
+    patches.push(site);
+    return patches.length<=pairBudget;
   }
-  if(!pairs.length)return;
-  const active=spatialIndex(pairs.map(value=>({bounds:value.bounds,value})));
+  for(const city of cities) {
+    const bounds=boundsOf(city.points);
+    if(lowland) {
+      // Only a real request attached to this host, not another city's mask,
+      // can start the cost of certifying the terrain.
+      const requested=(city.context?.urbanRelief??map.context?.urbanRelief??0)>0 ||
+        rollScopes.some(scope=>touches(scope.bounds,bounds)&&encloses(scope.area,city));
+      if(requested&&!add({city,bounds}))return;
+    } else for(const mountain of mountains) {
+      const both=clip(bounds,boundsOf(mountain.points));
+      if(both&&!add({city,mountain,bounds:both}))return;
+    }
+  }
+  if(!patches.length)return;
+  const active=spatialIndex(patches.map(value=>({bounds:value.bounds,value})));
   const surveyed=new Map<string,ReturnType<typeof surfaceFor>>();
   const leases=new Map<string,readonly Reservation[]|null>();
 
@@ -138,8 +179,26 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
       return {protected:reserved,unknown:unsafe};
     },
     potential(p){
-      if(!active(point(p)).some(a=>distance(p,a.city)<-12&&distance(p,a.mountain)<-12))return 0;
-      return base(p)?.landscape.inlandHint(p)??0;
+      const surface=base(p);
+      if(!surface)return 0;
+      const candidates=active(point(p));
+      if(!lowland)return candidates.some(a=>a.mountain&&distance(p,a.city)<-12&&distance(p,a.mountain)<-12)
+        ? surface.landscape.inlandHint(p) : 0;
+      let potential=0;
+      for(const {city} of candidates) {
+        const inset=-distance(p,city);
+        if(inset<=12||inset>=124)continue;
+        // Apply inherited values, including an explicit nested zero or a
+        // change to nonresidential or American stock. A disputed context
+        // does not grant fill; the base page handles its own diagnostics.
+        try {
+          const c=prepared.contextAt(p);
+          if(c.region!=="russia"||(c.urbanRelief??0)<=0||(c.density??.5)>.49||
+              c.landUse==="industrial"||c.landUse==="service"||(c.industry??0)>=.45)continue;
+        } catch { continue; }
+        potential=Math.max(potential,rollingFringe(p,inset,surface));
+      }
+      return potential;
     },
     wetDistance(p){return base(p)?.wetDistance(p)??0;},
   });

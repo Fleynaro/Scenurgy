@@ -888,3 +888,20 @@ sites, dry level support and actual native planter triangles. If any bed does
 not fit, keep the already installed facilities: the garden is never a reason
 to reroute or narrow the approach or the signed motor yard. No new paving or
 parking is produced by these beds.
+
+
+### Footways on reclaimed street mouths
+
+A generated residential feeder that survives as a shorter link to a drawn
+avenue keeps its original physical walking bank, even when its bearing is
+reversed to reach the new T. This also keeps the wider side of a pair and
+holds any zero-width bank at zero. The change concerns only an existing
+inferred connection to a Director road inside a modern Russian context.
+Macro corridors keep their existing frontage recipe. It does not reserve a
+new tap, move the Director's avenue, narrow traffic lanes, or change the
+existing rules for crosswalks, water, rail and protected land.
+
+The [signed feeder regression](../../../tests/integration/vector/russian-feeder-walk-orientation.test.ts)
+uses two editable city layouts with distinct avenues and opposite old walking
+banks. It compares owner and neighbour recipes and checks both real pavement
+sockets in the native results at Near, Mid and Far.
