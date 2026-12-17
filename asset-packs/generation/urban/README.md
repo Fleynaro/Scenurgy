@@ -928,3 +928,31 @@ The ordinary water, frontage, reserved land and trim checks are unchanged.
 The [shore stitch regression](../../../tests/integration/vector/shore-stitch.test.ts)
 measures a retained inland collector, both native sockets and unchanged shore
 path connections across signed observers and geometry LODs.
+
+### Walkable green gaps in residential rows
+
+A vacant Russian residential frontage already reserved as a spinney can
+receive a quiet gravel walk. This does not turn a private yard, an authored
+park, a shoreline, or a gap at the edge of buildable land into a park. Use
+the same retained frontage apron, a level real street with at least 1.45 m
+of facing footway and a surveyed dry foundation. A work-zone overlap, a
+hard pin, significant relief, no planting, low detail and authored park
+control (including zero) all take precedence. Existing roads, trees and
+parcel ownership remain in place; only the grass fans that could cross
+the new walked space are trimmed after the provider succeeds.
+
+The [grove survey and stock](grove-path.ts) fit a 1.95 m compact turning
+route or a 2.45 m longer approach leading to an off-centre wooded room,
+depending on the available physical depth, width and stem clearance.
+Only the entry is at public sidewalk level; the main walk drops to
+7.5 cm above the existing ground, preserving the planting on both sides.
+Inspiration: the smaller green spaces and path networks in [Perm's
+municipal photo archive](https://book.gorodperm.ru/parks), not dimensions
+or layouts copied from a specific park. There is no through drive or
+second cut. Geometry uses procedural gravel and one draw at all LODs.
+
+[Native contact checks](../../../tests/integration/vector/russian-grove-trail.test.ts)
+use two different seed layouts of the editable Hillside Homes drawing
+with Russian region and level ground, comparing actual native road and
+apron joins, turning depth and bench contact, plant exclusion and a
+local editor veto. The test-specific seeds do not occur in the planner.

@@ -1,3 +1,4 @@
+import { grovePathLayout, grovePaving } from "./grove-path";
 import { loopKeys, loopRings, readLoop } from "./grove-loop";
 import { loopSlab } from "./loop-slab";
 import { gateLayout, gatePaving } from "./village-gates";
@@ -57,6 +58,7 @@ function courtTurf(amount: number, edge: boolean): readonly [number, number, num
  * @returns Native graded kerb and paving courses. They are disjoint strips
  * of the same bearing plane, never a floating decal on the carriageway. */
 function forecourt(r: ResolveRequest) {
+  if (r.params?.layout === grovePathLayout) return grovePaving(r);
   if (r.params?.layout === gateLayout) return gatePaving(r);
   if (r.params?.layout === parkLayout) return parkPaving(r);
   if (r.params?.layout === boulevardFootLayout) return boulevardFootPaving(r);

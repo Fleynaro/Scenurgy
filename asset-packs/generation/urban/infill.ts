@@ -1,6 +1,7 @@
 import type { ParishLease } from "./parish/court";
 import { design } from "../resolver/regional-stock";
 import { groveShade, loopPlanting } from "./grove-shade";
+import { groveTrail } from "./grove-path";
 import { groveLoop } from "./grove-loop";
 import { featherGarden, featherPromenade, featherServiceVerge, panelEdges } from "./garden-edge";
 import { gatePath, gateVisible } from "./village-gates";
@@ -664,6 +665,26 @@ export async function infill(
     const survey = { plan, surface, lots:homeLots };
     let slots = local || garden || roadOwner ? (leases.get(lot.id) ?? divide(lot, input, survey)) : [];
     let certifiedStock: Map<string, Asset> | undefined;
+    let greenCourse: ReturnType<typeof groveTrail>;
+    if (local && lot.green && slots.length) {
+      const offer = groveTrail(lot,input,surface,plan,slots);
+      const option = offer?.path.options[0];
+      if (offer && option) {
+        const response = await input.resolve(stockRequest(input,lot,offer.path,option,input.contextAt(offer.path.at)));
+        // Missing optional gravel stock leaves the original grove, including
+        // all of its brush. A seat must never float over an unbuilt path.
+        if (!response.issue && response.asset.providerId === "base.public-paving" &&
+            !response.asset.frontYaw && !response.asset.anchor?.x && !response.asset.anchor?.y &&
+            !response.asset.anchor?.z &&
+            Math.max(Math.abs(response.asset.min.x),Math.abs(response.asset.max.x))<=offer.path.width/2+.0001 &&
+            Math.max(Math.abs(response.asset.min.z),Math.abs(response.asset.max.z))<=offer.path.depth/2+.0001 &&
+            response.asset.meshes.some(m=>m.indices.length>0&&m.material==="grove-gravel")) {
+          greenCourse=offer;
+          certifiedStock=new Map([[offer.path.id,response.asset]]);
+          slots=[...slots,offer.path,offer.seat];
+        }
+      }
+    }
     if (local && slots.some(slot => slot.id === lot.id + workyardApproach)) {
       // All three anchors have the same owner. Resolve both real thresholds
       // and the load apron before changing any part of the street.
@@ -865,7 +886,7 @@ export async function infill(
       const address = owner(lot.at);
       required.set(JSON.stringify(address), address);
     } else if (lot.green && (!input.crop || touches(input.crop, lot.bounds))) {
-      const brush = rough(lot, surface, input.map.seed, input.lod);
+      const brush = rough(lot, surface, input.map.seed, input.lod, greenCourse?.exclusion);
       if (brush) instances.push({ ...brush, meshes: pool(brush.meshes) });
     }
     // Soil and trunk use the same anchor, bounds, crop and page owner.
