@@ -100,7 +100,7 @@ function destinations(a: XZ, b: XZ, source: Line, around: readonly Feature[]) {
     p.score - q.score || compareId(p.target, q.target) || p.at.x - q.at.x || p.at.z - q.at.z);
 }
 
-function publicReservations(nearby: readonly Feature[]) {
+function publicReservations(nearby: readonly Feature[], skipAuthoredTowns = false) {
   return spatialIndex(nearby.flatMap<Entry<Right>>((f) => {
     if (f.kind === "point") return [{ bounds: expand(featureBounds(f), 96),
       value: { feature: f, edges: [] as readonly Span[], pad: Math.hypot((f.width ?? 32)/2, (f.depth ?? 32)/2) + 3 } }];
@@ -110,6 +110,7 @@ function publicReservations(nearby: readonly Feature[]) {
         value: { feature: f, edges: polyline(f), pad: featureWidth(f) / 2 + 3 } }];
     }
     if (!f.required?.length && !f.enclosure &&
+        !(skipAuthoredTowns && town(f) && !f.id.startsWith("~auto:")) &&
         !["cave","mountain"].includes(f.role) &&
         !["industrial","service","recreation"].includes(f.context?.landUse ?? "")) return [];
     const pad = f.role === "mountain" ? 19 : 8;
@@ -126,7 +127,7 @@ type Local = ReturnType<typeof publicReservations>;
  * width + clearance (not a point query at the centre), guarded against
  * both water and an implausibly deep cut into otherwise ungraded land. */
 function accepts(points: readonly XZ[], width: number, survey: LandSurface, land: Local,
-  before: Line, first: Span, destination: Destination) {
+  before?: Line, first?: Span, destination?: Destination, endpointsOwn = false) {
   const radius = width / 2;
   for (const [i, a] of points.entries()) {
     const b = points[i + 1];
@@ -144,11 +145,20 @@ function accepts(points: readonly XZ[], width: number, survey: LandSurface, land
       } else {
         if (feature.kind === "area" && [a,b].some(p => pointInPolygon(p, feature.points))) return false;
         for (const e of edges) {
-          const ownMouth = (i === 0 && feature === before && (e.a === first.b || e.b === first.b) &&
-            (e.a === first.a || e.b === first.a)) ||
-            (i === points.length - 2 && feature === destination.target && destination.socket &&
-              (e.a === destination.socket.a || e.b === destination.socket.a) &&
-              (e.a === destination.socket.b || e.b === destination.socket.b));
+          const shares = (p: XZ, q: XZ) => m(p,q) < 0.0004;
+          const hooked = (from: XZ, towards: XZ) => {
+            const opposite = shares(e.a,from) ? e.b : shares(e.b,from) ? e.a : undefined;
+            // Opposite rays (a straight-through road) pass; shallow folds
+            // against an existing arm do not earn an artificial shared port.
+            return opposite && outward(from,opposite,towards) > -0.26;
+          };
+          const ownMouth = (i === 0 && feature === before && first &&
+              (e.a === first.b || e.b === first.b) && (e.a === first.a || e.b === first.a)) ||
+            (i === points.length - 2 && destination && feature === destination.target &&
+              destination.socket && (e.a === destination.socket.a || e.b === destination.socket.a) &&
+              (e.a === destination.socket.b || e.b === destination.socket.b)) ||
+            (endpointsOwn && feature.kind === "line" && feature.role === "road" &&
+              ((i === 0 && hooked(a,b)) || (i === points.length - 2 && hooked(b,a))));
           if (!ownMouth && separation(axis, e) <= distance) return false;
         }
       }
@@ -217,4 +227,30 @@ export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly
     }
   }
   return emitted;
+}
+
+
+/** @returns A full corridor across a rural gap, or no road. The endpoints
+ * are exact native stations of two real seeded towns. Grade, shore and
+ * signed reservations are surveyed in one common metre frame before any
+ * page can see the route. This never grows a graph at the viewing boundary. */
+export function fitRuralCorridor(map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[]) {
+  const distance = m(a,b);
+  if (distance < 1180 || distance > 2420) return;
+  const width = 6.8 + Math.floor(dice(map.seed,id+":width") * 1.15 * 5) / 5;
+  const ground = new LandSurface(new Landscape({ ...map, features: near }));
+  const rights = publicReservations(near,true);
+  const samples = Math.ceil(distance/84), cx=(b.x-a.x)/distance, cz=(b.z-a.z)/distance;
+  const sign=dice(map.seed,id+":curve")<.5?-1:1;
+  const size=Math.min(140,distance*.086);
+  for (const choice of [0,size*sign,-size*sign,size*sign*.47,-size*sign*.47]) {
+    const points = [a,...Array.from({length:samples-1},(_,i)=>{
+      const t=(i+1)/samples,p=lerp(a,b,t);
+      const shift=choice*Math.sin(Math.PI*t)**2;
+      return {x:mm(p.x-shift*cz),z:mm(p.z+shift*cx)};
+    }),b];
+    if (accepts(points,width,ground,rights,undefined,undefined,undefined,true))
+      return { id, kind:"line", role:"road", width, points } satisfies Line;
+  }
+  return undefined;
 }

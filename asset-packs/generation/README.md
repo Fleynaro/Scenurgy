@@ -56,6 +56,30 @@ See the [native Editor road gates](../../tests/integration/vector/editor-road-co
 for rotated strokes, modern Russian and US maps, medieval stock and a
 blocked lake case. The road and river admission limits are independent.
 
+
+### Native roads beyond the drawn world
+
+A selected pair of seeded towns can share an additional complete road
+across an intervening field or forest, not only on immediately adjacent
+macro stations. This is part of default exterior generation even without
+a drawn road. The signed pair has one address and one surveyed route,
+reevaluated lazily in any requesting window. Finite candidate work and a
+small revision-local cache replace any world-scale connectivity pass.
+
+Normal neighbouring macro roads, signed land/roads and existing bridges
+retain priority. The optional country route has a motor shoulder rather
+than two urban footways, uses the applicable regional and era materials,
+and only appears when it can clear the measured terrain and actually
+attach to both receiving street graphs. It currently looks for dry,
+modestly graded passes; it will not invent a bridge into a dam or lake.
+No promise is made that all towns or all settlements share a single
+continent-wide component.
+
+The [default native tests](../../tests/integration/vector/rural-road-defaults.test.ts)
+sample complete km-scale roadway meshes across signed native owners, on
+modern US and medieval Russian maps and through a mixed-history scope.
+Three owner packets are regenerated in reverse order.
+
 ## Exterior observer survey
 
 For the default exterior catalog, use

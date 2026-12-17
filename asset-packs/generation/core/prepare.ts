@@ -14,7 +14,7 @@ import type {
 } from "../contracts";
 import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
-import { completionReach, extendRoad, macroFeatures } from "./macro";
+import { completionReach, extendRoad, macroFeatures, ruralContinuations } from "./macro";
 import { continueRivers } from "./river-continuation";
 import { continueRoads } from "./road-continuation";
 import { ruralPort } from "./road-ports";
@@ -536,13 +536,19 @@ export function prepareMap(input: unknown): {
   const continued = extras.length
     ? spatialIndex(extras.map((value) => ({ value, bounds: featureBounds(value) })))
     : undefined;
+  const ruralAt = map.mode === "exterior" ? ruralContinuations(map,
+    (bounds) => [...index(bounds), ...(continued?.(bounds) ?? [])],
+    macroAt, (road,at)=>native(road,at,bounds=>[...visualSources(bounds),
+      ...roads.filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ])) : undefined;
   const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   function featuresFor(bounds: Bounds): VectorMap {
     if (map.mode === "interior") return map;
     const halo = expand(bounds, 384);
     const local = index(halo);
     const competitors = index(completionReach(bounds));
-    const features = [...local, ...(continued?.(halo) ?? []), ...macroFeatures(map, bounds, competitors)].sort(compareId);
+    const features = [...local, ...(continued?.(halo) ?? []), ...macroFeatures(map, bounds, competitors),
+      ...(ruralAt?.(bounds) ?? [])].sort(compareId);
     return { ...map, features };
   }
   const obligations = requirements(canonical);
