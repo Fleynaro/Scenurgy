@@ -14,6 +14,7 @@ import { serviceDrive } from "./court-drive";
 import { parkingLayout, residentialParkingPaving } from "./yard-parking-paving";
 import { panelRest, restLayout } from "./pair-rest";
 import { estateApron, estateApronLayout } from "./estate-apron";
+import { estateGradeLayout, estateGradePaving } from "./estate-grade";
 import { panelTiles } from "./panel";
 import { recessLayout, ribbonRecess } from "./ribbon-recess";
 import { lawnMap } from "./sward";
@@ -64,6 +65,7 @@ function forecourt(r: ResolveRequest) {
   if (r.params?.layout === "promenade") return promenadePaving(r);
   if (r.params?.layout === restLayout) return panelRest(r);
   if (r.params?.layout === estateApronLayout) return estateApron(r);
+  if (r.params?.layout === estateGradeLayout) return estateGradePaving(r);
   if (r.params?.layout === "fuel-crossing") return fuelTable(r);
   if (r.params?.layout === "garage-court" || r.params?.layout === "garage-row-apron") return garageApron(r);
   if (r.params?.layout === parkingLayout) return residentialParkingPaving(r);

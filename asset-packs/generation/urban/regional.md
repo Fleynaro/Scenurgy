@@ -295,6 +295,18 @@ homes, original planting and road profile are unchanged. Wet, protected,
 incompatible or too-small reservations and missing asset stock leave the
 already complete court as it was.
 
+Only free outboard edges of the play floor and furnished table terrace
+can meet the lawn through a short compacted-gravel shoulder. The native
+bearing mesh falls from the unchanged 23 cm top to a 2 mm gauged toe
+above the original ground over 0.95 m (0.83 m on a tighter fit). It
+tapers toward unmodified ground at both ends. The shoulder is not an
+accessible route or a widening of the footway: all original approaches,
+equipment envelopes and foot bands are independent of it. The surveyed
+shoulder stays inside the estate owner's parcel, away from stock,
+wet or relieved ground, and utilities that claim or protect the land.
+No garden grade field, original curb, furnished stock or authorized traffic
+route is changed when the bank is accepted or refused.
+
 ### Contemporary asphalt walks
 
 The street keeps the director's full corridor, not a separately expanded

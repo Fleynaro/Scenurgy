@@ -24,6 +24,7 @@ import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { reservedCourt, reservedCourtStockFits } from "./reserved-courtyard";
 import { estateAmenities } from "./estate-amenities";
+import { estateGradeSlot, estateGradeStockFits } from "./estate-grade";
 import { residentialBlock } from "./residential-block";
 import { fitYardParking, parkingNativeFits, sharedYardAccess } from "./yard-parking";
 import { yardParkingEdge } from "./yard-parking-edge";
@@ -724,6 +725,17 @@ export async function infill(
           if (furniture.size === additions.length) {
             for (const [id, stock] of furniture) resolved.set(id, stock);
             slots = [...slots, ...additions];
+          }
+        }
+        // Finish only a free outboard ground edge. Missing bank stock or
+        // unsuitable ground never undoes this already installed programme.
+        const shoulder = estateGradeSlot(lot, input, surface, slots);
+        const recipe = shoulder?.options[0];
+        if (shoulder && recipe) {
+          const received = await input.resolve(stockRequest(input, lot, shoulder, recipe, input.contextAt(shoulder.at)));
+          if (!received.issue && estateGradeStockFits(shoulder, received.asset)) {
+            resolved.set(shoulder.id, received.asset);
+            slots = [...slots, shoulder];
           }
         }
       } else slots = divide(lot, input, survey, false, false, true);

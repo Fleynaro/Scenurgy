@@ -5,6 +5,9 @@ import { ResidentGround } from "../../../apps/client/games/drive/ground";
 import { walkUpContact } from "../../../apps/client/games/drive/walk-up-contact";
 import { offset, relative } from "../../../asset-packs/generation/urban/metric";
 import { estateAmenity, estateWatchLayout } from "../../../asset-packs/generation/urban/estate-amenities";
+import {
+  estateGradeFootprint, estateGradeGeometry, estateGradeRole, estateGradeRise, estateGradeToe,
+} from "../../../asset-packs/generation/urban/estate-grade";
 
 const context = { era: "modern", region: "russia", density: 0.71, cost: 0.42, urbanDetail: 0.85, warmth: 0.46 } as const;
 const role = ":reserved-court:";
@@ -103,6 +106,32 @@ it("reserves two genuinely different complete shared courts before the paired ho
       if (apron) expect(floor?.y).toBeCloseTo(spine!.at.y + 0.23, 1);
       if (standing) expect(standAt(ground, { ...p, yaw: spine!.yaw, y: floor!.y })).toBeDefined();
     }
+    const grade = from(estateGradeRole + (x.variant === "family" ? "play" : "rest"));
+    const apron = x.variant === "family" ? activity : from(estateAmenity + "chat-terrace");
+    if (!grade || !apron) throw Error("Missing admitted outboard ground connection");
+    expect(grade.providerId).toBe("base.public-paving");
+    expect(grade.meshes).toHaveLength(1);
+    expect(grade.meshes[0]?.material).toBe("estate-compacted-gravel");
+    expect(grade.meshes[0]?.indices.length).toBe(24);
+    const width = Number(grade.params?.width), run = Number(grade.params?.depth), out = Number(grade.params?.side);
+    expect([.95, .83]).toContain(width);
+    const projectedApron = relative(spine.at, spine.yaw, apron.at);
+    const projectedGrade = relative(spine.at, spine.yaw, grade.at);
+    expect(Math.sign(projectedGrade.x - projectedApron.x)).toBe(Math.sign(projectedApron.x));
+    // Sample the real contact plane, not its render normal or its class.
+    // Don't count these slopes toward any of the independent walking bands.
+    for (const z of [-run / 2 + .36, 0, run / 2 - .36]) {
+      for (const t of [.05, .20, .50, .80, .95]) {
+        const p = offset(grade.at, grade.yaw, out * (t - .5) * width, z);
+        const floor = ground.sample(p.x, p.z, grade.at.y + .29);
+        expect(floor?.kind).toBe("walk");
+        expect(floor?.y).toBeCloseTo(grade.at.y + estateGradeRise * (1 - t) + estateGradeToe * t, 3);
+      }
+    }
+    const high = offset(grade.at, grade.yaw, -out * (width / 2 + .04), 0);
+    const soil = offset(grade.at, grade.yaw, out * (width / 2 + .07), 0);
+    expect(ground.sample(high.x, high.z, grade.at.y + .29)?.y).toBeCloseTo(grade.at.y + estateGradeRise, 2);
+    expect(ground.sample(soil.x, soil.z, grade.at.y + .29)?.y).toBeCloseTo(grade.at.y, 2);
     const half = Number(spine.params?.depth) / 2;
     for (const side of [-0.81, 0, 0.81]) {
       for (let z = -half + 0.18; z <= half + 0.46; z += 0.25) walkable(side, z);
@@ -161,6 +190,23 @@ it("reserves two genuinely different complete shared courts before the paired ho
   }
 }, 24_000);
 
+it("keeps both grades mirrored, and refuses a straight edge shortened by occupied corners", () => {
+  const pad = { x: 0, z: 0, width: 5.55, depth: 6.45 };
+  const left = estateGradeFootprint(pad, [.62, .97, 1.45, 1.27], -1, .95);
+  const right = estateGradeFootprint(pad, [1.27, 1.45, .97, .62], 1, .95);
+  if (!left || !right) throw Error("Expected two equivalent free straight runs");
+  expect(right).toEqual({ ...left, x: -left.x });
+  expect(estateGradeFootprint({ ...pad, depth: 2.80 }, [1, 1, 1, 1], 1, .95)).toBeUndefined();
+  for (const side of [-1, 1] as const) {
+    const mesh = estateGradeGeometry(.95, right.depth, side, estateGradeRise);
+    expect(mesh.indices).toHaveLength(24);
+    expect(mesh.positions[1]).toBe(estateGradeRise);
+    expect(mesh.positions[7]).toBe(estateGradeToe);
+    expect(mesh.normals[1]).toBeGreaterThan(.96);
+    expect(Math.sign(mesh.normals[0]!)).toBe(side);
+  }
+});
+
 it("does not fit a guardian perch through a protected sweep, even on a full rectangular deck", () => {
   const pad = { x: 0, z: 0, width: 3.40, depth: 3.30 };
   const sweep = { x: -0.10, z: 0, width: 3.10, depth: 3 };
@@ -179,6 +225,6 @@ it("preserves earlier narrow vehicle-access courts, including their existing sig
     expect(rows.find(i => i.id === host + ":inward-block:drive")?.params?.width).toBe(5.6);
     expect(rows.filter(i => i.id.startsWith(host + ":inward-block:bar") && i.classId === "apartment")).toHaveLength(3);
     expect(rows.filter(i => i.id.startsWith(host + ":inward-block:spur"))).toHaveLength(4);
-    expect(rows.some(i => i.id.startsWith(host + role))).toBe(false);
+    expect(rows.some(i => i.id.startsWith(host + role) || i.id.startsWith(host + estateGradeRole))).toBe(false);
   }
 }, 24_000);
