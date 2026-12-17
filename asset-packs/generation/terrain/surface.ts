@@ -357,10 +357,11 @@ export function surfaceMeshes(
     // 39x39-page apron of fields remains well below 16-bit indices.
     const rates = new Map<Knot, number>();
     const rate = (p: Knot) => {
-      if (p.field >= 0 || p.wet < 48 || !contextAt) return 1;
+      const crop = p.field < 0 && p.wet >= 48 ? contextAt : undefined;
+      if (!crop && !surface.inlandApronDetail) return 1;
       const old = rates.get(p);
       if (old !== undefined) return old;
-      const n = contextAt(p).cultivation
+      const n = surface.inlandApronDetail?.(p) ? 4 : crop?.(p).cultivation
         ? outside(p, opening) <= 6 * stride
           ? 4
           : 2

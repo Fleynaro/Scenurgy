@@ -22,6 +22,7 @@ import {
   prepareExcavations,
   surfaceFor,
   surfaceMeshes,
+  soilWithInland,
 } from "../terrain";
 import { buildUrban, routeProviders, streetReservations, streets } from "../urban";
 import { offset } from "../urban/metric";
@@ -29,6 +30,7 @@ import { streetGrade } from "../urban/street-lift";
 import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
+import { inlandGround } from "./inland-ground";
 import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds } from "./geometry";
 import { placeRequired, projectRequired } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
@@ -39,6 +41,8 @@ type PageOptions = Readonly<{
   includeDefaults?: boolean;
   /** Opt-in visual experiment on signed horizon owners only; no authored-map change. */
   horizonEntries?: true;
+  /** Compare the exact same original authoring during physical QA. */
+  inlandShoulder?: false;
 }>;
 /** Off-window owners may reject disjoint stock before costly native builds.
  * The worker still clips remaining *whole* occurrences against real faces. */
@@ -203,6 +207,25 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       reservations: [...caveReservations(map, surface), ...reservations, ...claims(bounds)],
     };
   }
+  // Only compact, genuinely authored inland shoulders create a shared
+  // terrain authority. Its pure survey reads the old signed native layout,
+  // never runs an asset provider or recursively requests a page.
+  const inland=prepared&&defaults&&!options.providers?.length&&options.inlandShoulder!==false
+    ? inlandGround(prepared,(page)=>{
+      const bounds=pageBounds(page);
+      const at={x:(bounds.min.x+bounds.max.x)/2,z:(bounds.min.z+bounds.max.z)/2};
+      const {surface,...source}=surveyAt(at);
+      const layout:PageInput & {surveyAt:typeof surveyAt;transitAt:typeof transitAt}={
+        ...source,page,lod:1,contextAt:prepared.contextAt,surveyAt,transitAt,
+        resolve:async()=>{throw new Error("Inland census cannot resolve stock");},
+      };
+      return {surface,layout};
+    }):undefined;
+  const presentedGround=(surface:ReturnType<typeof surfaceFor>,signal?:AbortSignal)=>
+    inland?soilWithInland(surface,(x,z)=>inland.knot(x,z,signal),
+      p=>inland.apronDetail(p,signal)):surface;
+
+
   /** @param reservations - Exact civic and other placements tested in this survey.
    * @param signal - Cancelled page/admission request, never starts a second job.
    * @returns A bounded native host resolver which rechecks the signed road
@@ -383,7 +406,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         if (job.apron) {
           const fields = surfaceMeshes(
             bounds,
-            surface,
+            presentedGround(surface,signal),
             () => false,
             signal,
             prepared.contextAt,
@@ -442,6 +465,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             crowns,
             circuits,
             options.horizonEntries === true,
+            presentedGround(surface,signal),
           );
           return packet(address, bounds, [level]);
         }
@@ -479,7 +503,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         const terrain = await buildTerrain(
           { ...input, reservations: [...input.reservations, ...urban.reservations,
             ...required.reservations.filter(r=>r.id.endsWith(":service"))] },
-          surface,
+          presentedGround(surface,signal),
         );
         if (signal?.aborted) return stop();
         if (circuits) {

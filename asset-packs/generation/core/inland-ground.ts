@@ -1,0 +1,172 @@
+import type { Area, Bounds, Page, PageInput, Reservation, XZ } from "../contracts";
+import { publicWay } from "../urban/sidewalk";
+import { streets } from "../urban/network";
+import { frontages } from "../urban/frontage";
+import { offset } from "../urban/metric";
+import { streetJunctionFootprint } from "../urban/projection";
+import type { SurveyInput } from "../urban/district";
+import { type surfaceFor } from "../terrain";
+import { distance } from "../terrain/fields";
+import { inlandShoulders } from "../terrain/inland-shoulder";
+import { boundsOf, LIMITS, owner, PAGE_SIZE, pageBounds } from "./geometry";
+import type { Prepared } from "./prepare";
+import { expand, featureWidth, spatialIndex, touches } from "./spatial";
+
+type OwnerInput = Readonly<{
+  surface: ReturnType<typeof surfaceFor>;
+  layout: PageInput & SurveyInput;
+}>;
+const ownerBudget = 48;
+const pairBudget = 32;
+// Authoritative route/parcel planners already query larger halos. Survey
+// one extra complete native owner beyond every positive soil footprint so
+// a gradual bank never eats an occurrence arriving from an adjacent page.
+const occupancyReach = PAGE_SIZE + 12;
+const allowedAreas = new Set(["context", "city", "district", "settlement", "mountain", "forest"]);
+const key = ({ x, z }: Page) => x + ":" + z;
+const point = (p: XZ): Bounds => ({ min: p, max: p });
+
+function clip(a: Bounds,b: Bounds): Bounds | undefined {
+  const q={min:{x:Math.max(a.min.x,b.min.x),z:Math.max(a.min.z,b.min.z)},
+    max:{x:Math.min(a.max.x,b.max.x),z:Math.min(a.max.z,b.max.z)}};
+  return q.max.x>q.min.x && q.max.z>q.min.z ? q : undefined;
+}
+function* owners(b: Bounds) {
+  const min=owner(b.min),max=owner(b.max);
+  for(let x=min.x;x<=max.x;x++)for(let z=min.z;z<=max.z;z++)yield {x,z};
+}
+type Pair = Readonly<{city: Area; mountain: Area; bounds: Bounds}>;
+
+/** First-size signed inland authoring pass. Areas with routed water,
+ * reservations from mandatory actors, theatres or other unsupported work
+ * keep their old entire surface. Close only genuine compact dry polygons;
+ * no ordinary seed gains a hill or a second city survey.
+ *
+ * Native, Horizon and Apron all receive the returned address sampler.
+ * It reads the original owner planners once per revision, never projected
+ * pages, stock or viewpoints. A missing/failed owner excludes its full
+ * uncertainty reach rather than borrowing a neighbour’s lease capacity. */
+export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInput) {
+  const {map}=prepared;
+  if (map.mode!=="exterior" || prepared.obligations.length || prepared.protectedLand ||
+      !map.features.some(f=>f.kind==="area"&&f.role==="mountain") ||
+      ((map.context?.urbanRelief??0)<=0 &&
+        !map.features.some(f=>(f.context?.urbanRelief??0)>0))) return;
+  if ((map.context?.era??"modern")!=="modern" ||
+      map.features.some(f=>(f.context?.era??"modern")!=="modern" ||
+        (f.context?.cultivation??0)>0 || (f.context?.parkPaths??0)>0 ||
+        (f.kind==="area" ? !!f.enclosure || !allowedAreas.has(f.role) :
+          f.kind!=="line" || f.role!=="road" || featureWidth(f)>=17))) return;
+  const mountains=map.features.filter((f):f is Area=>f.kind==="area"&&f.role==="mountain"&&!f.id.startsWith("~auto:"));
+  const cities=map.features.filter((f):f is Area=>f.kind==="area"&&
+    (f.role==="city"||f.role==="settlement")&&!f.id.startsWith("~auto:"));
+  if (!cities.length || mountains.length*cities.length>pairBudget) return;
+  const pairs:Pair[]=[];
+  const budget=new Set<string>();
+  for(const city of cities)for(const mountain of mountains){
+    const bounds=clip(boundsOf(city.points),boundsOf(mountain.points));
+    if(!bounds)continue;
+    // Reject giant spreads in O(budget), not kilometres of raster land.
+    for(const p of owners(expand(bounds,occupancyReach))){
+      if(Math.abs(p.x)>LIMITS.pageIndex||Math.abs(p.z)>LIMITS.pageIndex)return;
+      budget.add(key(p));
+      if(budget.size>ownerBudget)return;
+    }
+    pairs.push({city,mountain,bounds});
+  }
+  if(!pairs.length)return;
+  const active=spatialIndex(pairs.map(value=>({bounds:value.bounds,value})));
+  const surveyed=new Map<string,ReturnType<typeof surfaceFor>>();
+  const leases=new Map<string,readonly Reservation[]|null>();
+
+  function lease(page:Page):readonly Reservation[]|null {
+    const id=key(page);
+    if(leases.has(id))return leases.get(id)!;
+    let owned:readonly Reservation[]|null=null;
+    try {
+      if(!budget.has(id) || prepared.zoningIssues(pageBounds(page)).length)return null;
+      const {surface,layout}=read(page);
+      if(surface.issues.length||surface.portals.length||surface.landscape.marine)return null;
+      const plan=streets(layout,surface);
+      if(plan.issues.length||plan.depots.length)return null;
+      const way=publicWay(plan,layout,surface);
+      const lots=frontages(plan,way.layout,surface);
+      const junctions:Reservation[]=[];
+      for(const piece of plan.pieces){
+        if(piece.classId!=="junction")continue;
+        const context=(layout.streetContextAt??layout.contextAt)(piece.at);
+        for(const [i,sector] of streetJunctionFootprint(piece.route,context).entries()){
+          const bounds=boundsOf(sector.map(([x,,z])=>offset(piece.at,piece.yaw,x,z)));
+          junctions.push({id:piece.id+":soil-junction:"+i,bounds});
+        }
+      }
+      owned=[
+        ...way.layout.reservations,...way.pavement,...junctions,
+        ...lots.flatMap(lot=>lot.parkWalk
+          ? lot.parkWalk.footprint.map((bounds,i)=>({id:lot.id+":"+i,bounds}))
+          : [{id:lot.id,bounds:lot.bounds}]),
+      ];
+      surveyed.set(id,surface);
+      return owned;
+    } catch {
+      // An optional display feature cannot make an otherwise valid page
+      // unavailable. Coverage around the uncertain owner remains flat.
+      return null;
+    } finally {
+      leases.set(id,owned);
+    }
+  }
+  const base=(p:XZ)=>surveyed.get(key(owner(p)));
+  const field=inlandShoulders({
+    active:core=>active(core).length>0,
+    census(window){
+      const covered=new Set<string>();
+      const unsafe:Bounds[]=[];
+      const reserved:Reservation[]=[];
+      for(const pair of active(window)){
+        const need=clip(pair.bounds,window);
+        if(!need)continue;
+        for(const page of owners(expand(need,occupancyReach))){
+          const id=key(page);
+          if(covered.has(id))continue;
+          covered.add(id);
+          const bounds=pageBounds(page), ledgers=lease(page);
+          if(!ledgers)unsafe.push(expand(bounds,PAGE_SIZE));
+          else reserved.push(...ledgers.filter(r=>touches(window,r.bounds)));
+        }
+      }
+      return {protected:reserved,unknown:unsafe};
+    },
+    potential(p){
+      if(!active(point(p)).some(a=>distance(p,a.city)<-12&&distance(p,a.mountain)<-12))return 0;
+      return base(p)?.landscape.inlandHint(p)??0;
+    },
+    wetDistance(p){return base(p)?.wetDistance(p)??0;},
+  });
+  const coarse=new Map<string,boolean>();
+  return {
+    ...field,
+    apronDetail(p:XZ,signal?:AbortSignal){
+      const id=p.x+":"+p.z;
+      const have=coarse.get(id);
+      if(have!==undefined)return have;
+      if(!active(expand(point(p),64)).length)return false;
+      let needed=false;
+      // Both cells sharing this coarse station use one immutable metric.
+      // Looking one coarse cell around it guarantees that a genuinely
+      // raised inner 16 m sample gets a finer neighbouring edge. Do not
+      // turn author boxes or empty census masks into extra tessellation.
+      for(let dz=-64;dz<=64&&!needed;dz+=16)
+        for(let dx=-64;dx<=64;dx+=16){
+          signal?.throwIfAborted();
+          if(field.knot(p.x+dx,p.z+dz,signal)>.125){needed=true;break;}
+        }
+      coarse.set(id,needed);
+      if(coarse.size>256){
+        const oldest=coarse.keys().next().value;
+        if(oldest!==undefined)coarse.delete(oldest);
+      }
+      return needed;
+    },
+  };
+}

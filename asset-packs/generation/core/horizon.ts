@@ -38,6 +38,7 @@ export function horizon(
   crowns: ReturnType<typeof portraits>,
   circuits?: Circuits,
   entries = false,
+  ground = surface,
 ): Parts {
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
@@ -140,7 +141,7 @@ export function horizon(
   const blockers = spatialIndex(reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
   for (const { id, p, site, context } of planting(
     { ...input, reservations },
-    surface,
+    ground,
     true,
     blockers,
   )) {
@@ -149,7 +150,7 @@ export function horizon(
       const box = groveBounds(p, site.yaw, tree.width, tree.depth);
       if (blockers(box).length || surface.works.some((w) => touches(box, w.bounds))) continue;
     }
-    batch(p).tree(id, { ...p, y: site.groundY ?? surface.groundAt(p) }, site.yaw, tree);
+    batch(p).tree(id, { ...p, y: site.groundY ?? ground.groundAt(p) }, site.yaw, tree);
   }
   // Both representations use the same strand invitations and exclusions.
   // Emit only supported shade silhouettes; booths, nets and terraces
@@ -194,7 +195,7 @@ export function horizon(
     for (let z = bounds.min.z; z < bounds.max.z; z += PAGE_SIZE) {
       const at = { x, y: 0, z };
       const b = pageBounds(owner(at));
-      const relief = surfaceMeshes(b, surface, () => false, signal, contextAt, true);
+      const relief = surfaceMeshes(b, ground, () => false, signal, contextAt, true);
       const mass = batch(at).finish();
       const meshes = relief.flatMap((i) => i.meshes);
       if (mass) meshes.push(mass);

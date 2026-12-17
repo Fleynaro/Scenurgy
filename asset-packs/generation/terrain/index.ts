@@ -29,6 +29,22 @@ export function surfaceFor(
   });
 }
 
+/** Keep planning on the original surface; only draw and actual ground
+ * contacts in certified free land see the shared additive knot sampler. */
+export function soilWithInland(
+  surface: ReturnType<typeof surfaceFor>,
+  lift: (x:number,z:number)=>number,
+  apronDetail: (p:XZ)=>boolean,
+) {
+  const output=new LandSurface(surface.landscape,surface.works,lift,apronDetail);
+  return Object.assign(output,{
+    portals:surface.portals,
+    issues:surface.issues,
+    bearing:(footprint:readonly XZ[])=>surveyBearing(output,footprint),
+  });
+}
+
+
 /** @returns Reserved excavation columns, available before any infill pass. */
 export function caveReservations(
   map: VectorMap,

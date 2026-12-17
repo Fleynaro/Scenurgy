@@ -331,6 +331,50 @@ export class Landscape {
     );
   }
 
+  private massif(x:number,z:number,s:Survey,detail:number):number {
+    const seed=this.seed;
+    const upland = fade(s.mountain, 84);
+    let massif = 0;
+    if (upland > 0) {
+      // A large mountain ring can hold a spine with several shoulders.
+      // A small isolated hill should NOT climb to the same height just
+      // because the fine noise reaches its local maximum. Keep the long
+      // carrier well above the 64 m outer sample pitch; high-frequency
+      // detail shapes the flanks rather than placing the actual summits.
+      const wx = x + 44 * noise(seed ^ 31, x, z, 119);
+      const wz = z + 37 * noise(seed ^ 17, x, z, 143);
+      const ridge = 1 - Math.abs(noise(seed ^ 37, wx + wz * 0.4, wz, 82));
+      const spur = 1 - Math.abs(noise(seed ^ 79, wx, wz - wx * 0.6, 31));
+      const interior = 1 - fade(-s.mountain, 374);
+      // An oblique drainage divide and a longer modulation break up the
+      // apparent rim of identical conical hilltops. Absolute coordinates
+      // keep the same crest under every resident owner and apron.
+      const spine =
+        1 -
+        Math.abs(
+          noise(seed ^ 1013, wx * 0.72 - wz * 0.42, wz + wx * 0.38, 378),
+        );
+      const chain = 0.5 + 0.5 * noise(seed ^ 519, x, z, 527);
+      const uplift = (0.18 + 0.82 * chain) * spine ** 2;
+      const shoulder = 6 + 21 * ridge ** 3 + 6 * spur ** 2 + 2.4 * detail;
+      massif =
+        upland * (shoulder + interior * (16 + (166 + 26 * ridge) * uplift));
+    }
+    return massif;
+  }
+
+  /** Recover only the part of a genuine massif which broad urban
+   * flattening suppressed. This is a positive hint, not a planning datum;
+   * the signed occupancy filter later chooses eligible open soil. */
+  inlandHint(p:XZ):number {
+    const s=this.survey(p);
+    if(this.marine || s.mountain>=-12 || s.road<=35 || s.wet<48 || this.urbanRelief(s)<=0)return 0;
+    const fraction=Math.max(0,fade(s.city-6,48)-fade(s.road-8,26));
+    if(!fraction)return 0;
+    return .16*fraction*this.massif(p.x,p.z,s,noise(this.seed^47,p.x,p.z,18));
+  }
+
+
   /** @param p - World address. @param s - Survey at the same address.
    * @returns Local nearshore profile, only within the exposed band. */
   shore(p: XZ, s: Survey) {
@@ -350,33 +394,7 @@ export class Landscape {
       const broad = noise(seed ^ 13, x, z, 250);
       const hills = noise(seed ^ 29, x, z, 66);
       const detail = noise(seed ^ 47, x, z, 18);
-      const upland = fade(s.mountain, 84);
-      let massif = 0;
-      if (upland > 0) {
-        // A large mountain ring can hold a spine with several shoulders.
-        // A small isolated hill should NOT climb to the same height just
-        // because the fine noise reaches its local maximum. Keep the long
-        // carrier well above the 64 m outer sample pitch; high-frequency
-        // detail shapes the flanks rather than placing the actual summits.
-        const wx = x + 44 * noise(seed ^ 31, x, z, 119);
-        const wz = z + 37 * noise(seed ^ 17, x, z, 143);
-        const ridge = 1 - Math.abs(noise(seed ^ 37, wx + wz * 0.4, wz, 82));
-        const spur = 1 - Math.abs(noise(seed ^ 79, wx, wz - wx * 0.6, 31));
-        const interior = 1 - fade(-s.mountain, 374);
-        // An oblique drainage divide and a longer modulation break up the
-        // apparent rim of identical conical hilltops. Absolute coordinates
-        // keep the same crest under every resident owner and apron.
-        const spine =
-          1 -
-          Math.abs(
-            noise(seed ^ 1013, wx * 0.72 - wz * 0.42, wz + wx * 0.38, 378),
-          );
-        const chain = 0.5 + 0.5 * noise(seed ^ 519, x, z, 527);
-        const uplift = (0.18 + 0.82 * chain) * spine ** 2;
-        const shoulder = 6 + 21 * ridge ** 3 + 6 * spur ** 2 + 2.4 * detail;
-        massif =
-          upland * (shoulder + interior * (16 + (166 + 26 * ridge) * uplift));
-      }
+      const massif = this.massif(x,z,s,detail);
       const base = 12 + 6 * broad + 4 * hills + 1.1 * detail;
       const relief = mix(base, 7 + 2 * broad + hills, fade(s.field, 28));
       height = mix(relief + massif, APRON, paved);
@@ -456,6 +474,8 @@ export class LandSurface implements Surface {
   constructor(
     readonly landscape: Landscape,
     readonly works: readonly Grading[] = [],
+    private readonly inlandLift?: (x:number,z:number)=>number,
+    readonly inlandApronDetail?: (p:XZ)=>boolean,
   ) {}
 
   /** @param p - World metres. @returns Signed to the marine field only;
@@ -494,6 +514,8 @@ export class LandSurface implements Surface {
               : mix(altered, y, max(fade(s.road - 8, 12), fade(s.wet - 6, 8)));
         }
       }
+    const rise = this.inlandLift?.(x,z);
+    if(rise)y+=rise;
     const sample: Knot = {
       ...p,
       ...s,
