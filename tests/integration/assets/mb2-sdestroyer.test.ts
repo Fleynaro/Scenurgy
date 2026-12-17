@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildCargoDressing, buildDressedLevel, measuredAdditionalCargo } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dressing";
 import { lowerRouteAtlas } from "./mb2-sdestroyer-route-audit";
 import { ladderModule, ladderPoint } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/ladders";
 import { budgetLevelPracticals, factoryLightModule, factoryLightPoint, factoryPractical } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
@@ -57,6 +58,28 @@ function hasDeck(l: Layout, x: number, z: number, y: number) {
 }
 
 describe("private SDestroyer modular structural survey", () => {
+  it("dresses the full map with all seventeen source cargo placements without spending the shell LOD budget", () => {
+    const plan=surveyedLayout(), extra=measuredAdditionalCargo();
+    expect(extra).toHaveLength(14);
+    expect(extra.filter(p=>Math.abs(p.width-1.2)<1e-8)).toHaveLength(3);
+    const originalIds=new Set([...(plan.cargo??[]),...extra].map(p=>p.id));
+    expect(originalIds.size).toBe(17);
+    const contact=buildCargoDressing(0,extra).contact;
+    for(const tier of [0,1,2] as const) {
+      const bare=buildStructure(plan,tier), scene=buildDressedLevel(tier,plan,extra);
+      const placed = new Set(scene.meshes.flatMap(m=>(m.surfaces??[]).map(r=>r.part.split(".").slice(0,3).join("."))));
+      expect([...originalIds].every(id=>placed.has(id))).toBe(true);
+      expect(scene.ports).toEqual(bare.ports);
+      expect(scene.shellTriangles).toBe(bare.tri);
+      expect(scene.tri).toBe(bare.tri+scene.dressingTriangles);
+      expect(Buffer.from(scene.contact.buffer,0,bare.contact.byteLength)
+        .equals(Buffer.from(bare.contact.buffer))).toBe(true);
+      expect(Buffer.from(scene.contact.buffer,bare.contact.byteLength).equals(Buffer.from(contact.buffer))).toBe(true);
+      if(tier===2) expect(scene.dressingTriangles).toBe(168);
+    }
+    expect(()=>buildDressedLevel(2,plan,[plan.cargo![0]!])).toThrow(/fixed cargo body/);
+  });
+
   it("maps fixed lower-deck clearance from the native construction", () => {
     const route = lowerRouteAtlas();
     expect(route.mouths).toHaveLength(26);

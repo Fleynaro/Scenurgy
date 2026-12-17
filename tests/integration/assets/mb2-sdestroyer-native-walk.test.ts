@@ -15,14 +15,15 @@ import "@babylonjs/core/Physics/v2/physicsEngineComponent";
 import Havok from "@babylonjs/havok";
 import { parseDurableId, type Vec3 } from "@scenurgy/contracts";
 import { createGroundedTraversal } from "../../../apps/client/physics/traversal";
-import { buildStructure, surveyedLayout, sockets } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
+import { buildDressedLevel } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/dressing";
+import { surveyedLayout, sockets } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
 
 it("walks both directions of the original main gates on actual static MB2 contact", async () => {
   const wasmPath=join(dirname(createRequire(import.meta.url).resolve("@babylonjs/havok")),"HavokPhysics.wasm");
   const native=await Havok({wasmBinary:new Uint8Array(await readFile(wasmPath)).buffer});
   const engine=new NullEngine(),scene=new Scene(engine);
   const frame=parseDurableId("walk:sdestroyer",""), owner=parseDurableId("walk:sdestroyer-ground","");
-  const layout=surveyedLayout(), contacts=buildStructure(layout,1).contact;
+  const layout=surveyedLayout(), contacts=buildDressedLevel(1,layout).contact;
   const actor={height:1.8,radius:.35,stepMetres:.13,maxGrade:.5,skinMetres:.02,groundSearchMetres:.3,endpointError:.0005};
   expect(layout.gates).toHaveLength(13);
   expect(layout.thresholdBevels?.map((b)=>b.id)).toEqual([

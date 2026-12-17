@@ -201,6 +201,13 @@ not a claim that all vertical circulation or every wall is reconstructed.
   The shared procedural PBR stock and 12 triangles at each tier add no
   batch, light, attachment or gameplay behaviour.
 
+- [Dressed level](dressing.ts): the private presentation composes all
+  seventeen original cargo placements across the map. The original three
+  stay integral; the other fourteen reuse two procedural case sizes in
+  a bounded dress layer. At Far that layer retains twelve visible
+  triangles per box and shares the same authored stationary collision
+  as Near. No destructive behavior or source material data is copied.
+
 - [Private construction contract](semantic.ts): per-part roles, relative
   stock poses, typed opaque finish slots separated from material
   substance, native ports, protected fixed shell classification, and
@@ -214,7 +221,7 @@ not a claim that all vertical circulation or every wall is reconstructed.
 | Principal deck and 13 main openings | Original ground-mask samples and 26 native mouths; east service-side diagonal has a separate source witness | Finish other off-axis room boundaries and certify adjacent room and gate approach dimensions; run a complete first-person traversal only after the level is installed |
 | High bays, hangar and exterior void | Eight major ceiling zones, central and west U members, aft beams, down-facing strips and the original open perimeter | Remaining independent transverse shell runs, oversized pipe layout and upper volumes; distinguish sky-only proxies from actual backing |
 | Upper landings and service recess | Two supported catwalks, three source ladders, original lower collar and open upper ledge | No verified gameplay climbing, controller or path to the high U ledge; retain the open void rather than creating access |
-| Props and controls | A small subset of source cargo, fixtures and instrument contexts, and two preview-controlled gates | Remaining named props, independent procedural finishes, other door control state and dynamic World collision; no public/default registry entry |
+| Props and controls | All seventeen surveyed cargo positions via the private dressed entry, plus installed fixtures/instrument contexts and two preview-controlled gates | Usable mechanisms, more procedural instrument finishes, other door control state and dynamic World collision; no public/default registry entry |
 | Reuse, detail and review | Four tests in the independent T-landed [fixture](../../../../tests/integration/assets/mb2-sdestroyer-alternate.test.ts), signed source checks, and scoped Native Near/HD evidence | A multi-view pass of the final assembled original and user visual acceptance; the fixture is not a finished level or avatar traversal proof |
 
 The two high glazed observation bays are installed from the same
@@ -337,8 +344,7 @@ not establish whole-room completion, travel or render behavior at all
 distances. Far is 14,768 triangles.
 
 Still absent: full sloped shell and all upper volumes, gameplay climbing or
-traversal to the upper walks, calibrated tread finish, 14 of 17 named
-cargo entities, six source usable entities and one of seven source
-static props. Real collision while opening/closing is not implemented. No claim
+traversal to the upper walks, calibrated tread finish, six source usable
+entities and one of seven source static props. Real collision while opening/closing is not implemented. No claim
 of complete scene fidelity, production visuals, physical mobile
 performance or redistributability follows from this checkpoint.
