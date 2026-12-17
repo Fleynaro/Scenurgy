@@ -861,6 +861,19 @@ welded mesh are outside this increment. See the [native yard
 test](../../../tests/integration/vector/russian-private-boundary.test.ts)
 for clearance, ownership, crop and LOD evidence.
 
+Both these village returns and the independently split two-home sector use
+[straight physical fence courses](private-boundary.ts). Segment at every
+actual turn as well as after five bays: an occurrence has one rectangular
+movement proxy, so a curved or L-shaped batch would otherwise make empty
+interior ground solid. All original stake positions and entrance widths
+are retained; the preceding course still owns one shared corner post.
+This changes the installed bounds of each generated fence occurrence,
+not the placement of the house, parking/garage or public route. An
+explicitly authored hinged fence remains its own occurrence. See the
+[native resident collision checks](../../../tests/integration/vector/russian-private-fence-turns.test.ts)
+for real corners on two district families, a readback of retained solid
+rails, and independent authored access stock.
+
 ### Authored park shortcuts at an outer street
 
 An explicitly authored Field with positive `parkPaths` may retain the optional

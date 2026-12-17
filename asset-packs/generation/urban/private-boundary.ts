@@ -114,10 +114,37 @@ export function privateBoundaryPlan(lot: Parcel, slots: readonly Slot[], neighbo
   return { points, ends: [west, east] };
 }
 
+/** @param feet - Ordered surveyed post feet in one private lot chart, metres.
+ * @returns Contiguous straight runs of at most five bays. Two runs share
+ * one endpoint; the previous run owns that post. The live Yard collider
+ * uses an oriented rectangle per stock occurrence: covering two sides of
+ * a corner with one occurrence would also fill the empty land between
+ * them, even though no native rail or post spans that area. Keep every
+ * original bay and split at direction changes as well as native capacity. */
+export function straightBoundaryCourses(feet: readonly Foot[]): readonly (readonly Foot[])[] {
+  const courses: Array<readonly Foot[]> = [];
+  let first = 0;
+  for (let i = 1; i + 1 < feet.length; i++) {
+    const a = feet[i - 1], b = feet[i], c = feet[i + 1];
+    if (!a || !b || !c) return [];
+    const ux = b[0] - a[0], uz = b[2] - a[2], vx = c[0] - b[0], vz = c[2] - b[2];
+    const mag = Math.hypot(ux, uz) * Math.hypot(vx, vz);
+    // Use a scale-independent cross-product tolerance on the XZ plan.
+    // Even perfectly collinear backtracking is not a continuous course.
+    const straight = ux * vx + uz * vz > 0 && Math.abs(ux * vz - uz * vx) <= mag * 1e-8;
+    if (straight && i - first < 5) continue;
+    courses.push(feet.slice(first, i + 1));
+    first = i;
+  }
+  if (first + 1 < feet.length) courses.push(feet.slice(first));
+  return courses;
+}
+
 /** @param m - One native material draw. @param posts - Earlier owners of
  * the terminal uprights. @returns All original indices except complete
- * duplicate pier ranges. Unreferenced vertices keep the native UV frame:
- * they do not draw, collide, or acquire a second semantic owner. */
+ * duplicate pier ranges. Unreferenced vertices keep the native UV frame
+ * but do not draw or claim a second semantic owner. A straight collision
+ * course still meets the preceding owner's physical post at its endpoint. */
 export function withoutPosts(m: GalleryMesh, posts: readonly number[]): GalleryMesh | undefined {
   const pieces = m.surfaces;
   if (!pieces?.some(s => posts.some(p => s.part.startsWith("pier." + p + ".")))) return m;
@@ -193,11 +220,10 @@ export async function privateBoundary(plan: Plan, lot: Parcel, home: Instance, g
   const controls = { ...style };
   delete controls.lod;
   const result: Instance[] = [];
-  // Use the native maximum of five bays per resolution, including true
-  // right-angle stations. The existing west/east front piers own the
-  // ends. At each split the preceding native course owns the shared pier.
-  for (let first = 0; first + 1 < plan.points.length; first += 5) {
-    const points = plan.points.slice(first, first + 6);
+  // The existing west/east front piers own the ends. At each straight
+  // course split the preceding native stock owns the shared pier.
+  const courses = straightBoundaryCourses(plan.points);
+  for (const [k, points] of courses.entries()) {
     const crop = input.crop;
     const visible = !crop || points.slice(1).some((p, i) => {
       const q = points[i];
@@ -208,7 +234,7 @@ export async function privateBoundary(plan: Plan, lot: Parcel, home: Instance, g
     const x = (Math.min(...points.map(p => p[0])) + Math.max(...points.map(p => p[0]))) / 2;
     const z = (Math.min(...points.map(p => p[2])) + Math.max(...points.map(p => p[2]))) / 2;
     const at = offset(lot.at, lot.yaw, x, z);
-    const id = lot.id + ":private-boundary:" + String(first / 5);
+    const id = lot.id + ":private-boundary:" + String(k);
     const open = style.picketStock === "metal";
     const request = await input.resolve({
       id, classId: "fence", providerId: provider, lod: input.lod, seed: input.map.seed,
@@ -234,7 +260,7 @@ export async function privateBoundary(plan: Plan, lot: Parcel, home: Instance, g
         return end !== m.indices.length;
       }))
       return [];
-    const stop = first + points.length === plan.points.length;
+    const stop = k === courses.length - 1;
     const posts = stop ? [0, points.length - 1] : [0];
     const meshes = stock.meshes.map(m => withoutPosts(m, posts)).filter(m => m !== undefined);
     if (!meshes.length) return [];

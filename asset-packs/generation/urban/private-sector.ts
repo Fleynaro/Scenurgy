@@ -10,7 +10,7 @@ import { villageWall } from "./garden-wall";
 import { homestead } from "./homestead";
 import { corners, distance, interpolate, occupies, offset, relative, sweep } from "./metric";
 import { type Kind, type Slot } from "./pockets";
-import { withoutPosts } from "./private-boundary";
+import { straightBoundaryCourses, withoutPosts } from "./private-boundary";
 import { allocate } from "./projection";
 import { halfPath } from "./yard";
 
@@ -147,17 +147,20 @@ function perimeter(lot: Parcel, step: number, timber: boolean, finish: number): 
     a=b;
   }
   const slots: Slot[] = [];
-  for (let i=0;i<feet.length-1;i+=5){
-    const chain=feet.slice(i,i+6);
-    const {min,max}=boundsOf(chain), x=(min.x+max.x)/2, z=(min.z+max.z)/2;
+  // Each rectangle in the movement layer covers just one straight wall,
+  // not the open garden inside an L. Stock and support stations still
+  // come from the same closed private footprint.
+  const courses = straightBoundaryCourses(feet.map(p=>[p.x,0,p.z]));
+  for (const [i, chain] of courses.entries()) {
+    const {min,max}=boundsOf(chain.map(p=>({x:p[0],z:p[2]}))), x=(min.x+max.x)/2, z=(min.z+max.z)/2;
     const offer=villageWall(3.2,timber,finish);
     // Bounds cover both ends of native rails and square piers. Deliberately
     // use low-contrast consistent runs; the 90° turns are actual post axes.
     slots.push({
-      id:id + ":fence:" + String(i/5),
+      id:id + ":fence:" + String(i),
       at:offset(at,yaw,x,z), width:max.x-min.x+.44, depth:max.z-min.z+.44,
       step, tightCrop:true, options:[{...offer,params:{
-        ...offer.params,survey:JSON.stringify(chain.map(p=>[p.x-x,0,p.z-z])),
+        ...offer.params,survey:JSON.stringify(chain.map(p=>[p[0]-x,p[1],p[2]-z])),
       }}],
     });
   }
