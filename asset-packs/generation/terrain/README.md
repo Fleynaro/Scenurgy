@@ -471,6 +471,27 @@ terrain, water and reservation checks still apply. The same crown stream
 feeds nearby pages and distant silhouettes. Optional verge furniture and
 authored objects use their own controls.
 
+#### Explicit open fields inside an occupied city
+
+An intentionally planted Editor Field (`plantCover > 0`) with effective
+`density: 0` keeps its development and geometry cleared. On dry, uncultivated
+urban soil it now blends native grassy/straw albedo inward from the signed
+outline instead of inheriting featureless town aggregate. It does not add
+individual plants or make an empty plot into a public venue. Leaving cover
+omitted, even if a positive value is inherited from the map, does not declare
+a new Field finish. An explicit local zero, including a nested Context, leaves
+the original soil, and cultivated ground, water, carriageways, sidewalks and
+accepted hard placements stay on their own surfaces. The layer runs below
+the existing snow, bank, stone and approved park finishes.
+
+Native bits other than the terrain's pigment are unchanged. An affected
+flat Horizon owner uses the existing 16 m display-only interior grid
+(+48 vertices, +96 triangles and 2,496 bytes), while keeping every original
+4 m boundary knot. Owners outside the opted-in colour and the coarse
+landscape apron remain unchanged. [Native Editor checks](../../../tests/integration/vector/editor-authored-field-soil.test.ts)
+use two real example cities and signed native/Horizon seams, including a lake,
+a street, a paved pin and an explicit nested clearing.
+
 ### Inter-block groves
 
 Modern Russian residential gaps use the ordinary signed planting stream, not
@@ -691,7 +712,7 @@ native samples differ from it by at least 0.045 in linear RGB. A 16 m internal
 lattice restores the large patches, and its zipper keeps the exact 4 m
 perimeter coordinates, normals and pigment of the populated page.
 
-This only affects verified, level, modern Russian urban ground. Owners
+This automatic albedo check only affects verified, level, modern Russian urban ground. Owners
 with water, coastal ground, authored fields or forests, a different region,
 winter, service/industrial programme or an explicit planting/detail opt-out
 keep their original survey. Native, sloped and landscape apron paths remain

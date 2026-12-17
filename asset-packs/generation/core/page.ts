@@ -4,6 +4,7 @@ import { streetGuards } from "./street-guards";
 import { enclose, raiseCircuits, type Circuits } from "../urban/fortified/lease";
 import { fortificationProviders } from "../resolver/fortification";
 import { shareWireStock } from "./wire-stock";
+import { authoredMeadows } from "../terrain/authored-meadow";
 import type {
   Bounds,
   Instance,
@@ -168,6 +169,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   // Unlike the physical terrain halo, complete authored water sources
   // select one optical stock independent of the requested owner tier.
   const optics = prepared ? coastalWater(prepared.map) : undefined;
+  const meadow = prepared && authoredMeadows(prepared.map);
   const defaults = options.includeDefaults ?? options.providers === undefined;
   const enclosed = prepared?.map.features.some((f) => f.kind === "area" && !!f.enclosure);
   let circuits: Circuits | undefined;
@@ -554,6 +556,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             options.horizonEntries === true,
             presentedGround(surface,signal),
             approvedParkCover,
+            meadow,
           );
           return packet(address, bounds, [level]);
         }
@@ -610,6 +613,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             ...required.reservations.filter(r=>r.id.endsWith(":service"))] },
           actualGround,
           approvedParkCover,
+          meadow,
         );
         if (signal?.aborted) return stop();
         // The freshly built land bitmap is page-local. Share it only with

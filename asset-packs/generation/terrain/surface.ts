@@ -11,6 +11,7 @@ import { riparianDeposit } from "./riparian-deposit";
 import { terracePigment } from "./riverfront";
 import { districtSward } from "./district-sward";
 import { parkSward } from "./park-sward";
+import { meadowInterior, meadowSward, type MeadowCover } from "./authored-meadow";
 import type { ParkCover } from "../urban/amusement/ground-pockets";
 import { flatHorizonGround, refineFlatHorizon } from "./horizon-ground";
 
@@ -25,6 +26,7 @@ export function pigment(
   hasSeasonalSnow = false,
   pitch = PITCH,
   parkCover?: ParkCover,
+  meadowCover?: MeadowCover,
 ): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
@@ -126,6 +128,8 @@ export function pigment(
     : undefined;
   const riverfront = p.riverfront ? terracePigment(p.fresh, p.riverfront) : undefined;
   const district = districtSward(seed, p, slope, context);
+  const fieldCover = meadowCover?.at(p, context);
+  const meadow = fieldCover ? meadowSward(seed, p, slope, context, fieldCover) : undefined;
   const plantedGround = parkCover?.at(p);
   const park = plantedGround && parkSward(seed,p,slope,context,plantedGround);
   return soil.map((base, i) => {
@@ -149,7 +153,8 @@ export function pigment(
     const sward = district
       ? marginSoil + (Number(district.rgb[i]) - marginSoil) * district.blend
       : marginSoil;
-    const tended = park ? sward + (Number(park.rgb[i]) - sward) * park.mix : sward;
+    const open = meadow ? sward + (Number(meadow.rgb[i]) - sward) * meadow.mix : sward;
+    const tended = park ? open + (Number(park.rgb[i]) - open) * park.mix : open;
     const loam = tended * (1 - bed) + Number(sediment[i]) * bed;
     const stone =
       loam * (1 - bedrock) + Number(granite[i]) * bedrock * (1 + 0.21 * zone);
@@ -183,6 +188,7 @@ export function soilSample(
   contextAt?: ContextAt,
   pitch = PITCH,
   parkCover?: ParkCover,
+  meadowCover?: MeadowCover,
 ) {
   const dx =
     (surface.knot(s.x + pitch, s.z).y - surface.knot(s.x - pitch, s.z).y) /
@@ -200,6 +206,7 @@ export function soilSample(
     surface.landscape.hasSeasonalSnow,
     pitch,
     parkCover,
+    meadowCover,
   );
   return {
     nx: -dx / len,
@@ -329,6 +336,7 @@ export function surfaceMeshes(
   /** Omit the entire populated square when making a coarse apron. */
   opening?: Bounds,
   parkCover?: ParkCover,
+  meadowCover?: MeadowCover,
 ): Instance[] {
   const { min, max } = bounds;
   const positions: number[] = [],
@@ -363,7 +371,7 @@ export function surfaceMeshes(
         s.x > opening.max.x ||
         s.z < opening.min.z ||
         s.z > opening.max.z);
-    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH, parkCover);
+    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH, parkCover, meadowCover);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(v.nx, v.ny, v.nz);
     if (!distant) soilUV(uv, min, s);
@@ -381,6 +389,9 @@ export function surfaceMeshes(
         compact = false;
         break;
       }
+  const parkGrid = compact && parkCover?.meets(bounds);
+  const meadowGrid = compact && !parkGrid &&
+    meadowInterior(bounds, (x, z) => surface.knot(x, z), contextAt, meadowCover);
   if (opening) {
     // The 64 m grid is tied to the absolute landscape, not the view. Only
     // cells bordering the inner window need a zipper. Their finer vertices
@@ -470,12 +481,12 @@ export function surfaceMeshes(
         fan(c, a, south);
       }
     }
-  } else if (compact && (parkCover?.meets(bounds) ||
+  } else if (compact && (parkGrid || meadowGrid ||
     refineFlatHorizon(bounds, surface, contextAt, s => soilSample(surface, s, contextAt)))) {
     // Better albedo interpolation only. The compact survey has already
     // proved a dry, constant-height page, so no shoreline belongs here.
     flatHorizonGround(bounds, surface, (a, b, c) => indices.push(vertex(a), vertex(b), vertex(c)),
-      parkCover?.meets(bounds) ? 2 * PITCH : undefined);
+      parkGrid ? 2 * PITCH : meadowGrid ? 4 * PITCH : undefined);
   } else if (compact) {
     const center = vertex(
       surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2),

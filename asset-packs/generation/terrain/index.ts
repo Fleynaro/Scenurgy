@@ -4,6 +4,7 @@ import { Landscape, LandSurface } from "./fields";
 import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
+import type { AuthoredMeadows } from "./authored-meadow";
 import { farmAccess } from "./driveway";
 import { approaches } from "./access";
 import { furnishBeach } from "./beach";
@@ -60,6 +61,7 @@ export async function buildTerrain(
   input: PageInput,
   surface: ReturnType<typeof surfaceFor>,
   parkCover?: ParkCover,
+  meadow?: AuthoredMeadows,
 ): Promise<Parts> {
   const { bounds, signal } = input;
   const basins = unresolvedBasins(input.map, bounds, signal);
@@ -92,6 +94,7 @@ export async function buildTerrain(
           false,
           undefined,
           parkCover,
+          meadow?.(bounds, input.reservations),
         );
   for (const p of portals) {
     signal?.throwIfAborted();
