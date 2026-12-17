@@ -1,5 +1,6 @@
 import type { Bounds, Issue, XZ, Surface } from "../contracts";
 import { authoredDepots } from "./authored-depot";
+import type { Depot } from "./depot";
 import { services } from "./service";
 import type { District, Run, SurveyInput } from "./district";
 import { distance, heading, hits, interpolate } from "./metric";
@@ -61,6 +62,7 @@ function hasRaisedRoadTurnRoom(
  * @param drawing - Only original strokes, not optional last-mile connectors.
  * @param runs - Edges split by incident streets, before physical setback.
  * @param area - Visibility window. @param issues - Explicit refusals.
+ * @param campuses - Preflighted signed terminations with independent motor access.
  * @returns Transit associated with the same roads that reserve urban ground.
  * Survey collector circuits around dense cores. No service follows a slip,
  * isolated block or a wet bank. An authored service replaces the defaults. */
@@ -72,6 +74,7 @@ export function tramPlan(
   runs: readonly Run[],
   area: Bounds,
   issues: Issue[],
+  campuses: readonly Depot[],
 ) {
   const { map } = input;
   const plan = new Map<Run, Approach>();
@@ -127,7 +130,9 @@ export function tramPlan(
   const count = new Map<string, number>();
   const keyOf = (p: XZ, service: string) => service + "@" + station(p);
   const automatic = new Map<string, Approach>();
-  const acceptedAuthored = authoredDepots(input, surface, runs).filter(site => {
+  const campusSources = new Set(campuses.map(site => site.line));
+  const remaining = authoredDepots(input, surface, runs).filter(site => !campusSources.has(site.line));
+  const acceptedAuthored = [...campuses, ...remaining].filter(site => {
     const anchor = authored.get(site.line)?.get(station(site.siding.a));
     if (!anchor || !hits(area, site.siding)) return false;
     const lead = site.siding;

@@ -299,6 +299,20 @@ const tramServiceYard = plan(1467, { density: 0.78, urbanRelief: 0 }, [
   ], { landUse: "service" }),
   road("Workshop-access", 9, [[851, -156], [1005, -146]]),
 ]);
+// A tram and utility corridor already exist on both urban networks. The
+// Director reserves the site, but does not choose the shed transform, fence
+// orientation, private road or junction. Change the works district to
+// Residential to leave the tram and motor streets without a depot campus.
+const tramIndustrialDistrict = plan(39, { density: 0.68, urbanRelief: 0 }, [
+  area("Terminal-city", "city", [[-550,-460], [550,-460], [550,480], [-550,480]]),
+  area("Service-zone", "district", [[-155,92], [164,92], [164,258], [-155,258]], {
+    landUse: "industrial", density: 0.58, centrality: 0.24,
+  }),
+  { id: "Works-tram", kind: "line", role: "tram", width: 12, points: points([[-37,-146], [-37,119]]) },
+  road("Plant-road", 9, [[30,-21], [30,261]]),
+  road("City-collector", 12, [[-202,77], [134,77]]),
+]);
+
 export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
   [
     {
@@ -425,4 +439,5 @@ export const russiaWorldExamples: readonly { name: string; map: VectorMap }[] =
       ]),
     },
     { name: "Russian city · Tram service yard", map: tramServiceYard },
+    { name: "Russian city · Industrial tram campus", map: tramIndustrialDistrict },
   ];

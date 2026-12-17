@@ -177,6 +177,9 @@ function alreadyAttached(run: Run, end: XZ, authored: readonly Run[]) {
 
 /** @param base - Uncut drawing. @param towns - Occupied zones. @param streets - Generated grid.
  * @param input - Active spatial envelope. @param surface - Shared terrain query.
+ * @param privateTerminals - Preflighted rail-only continuations of a drawn
+ * line. Their reserved land and independent motor frontage are already
+ * certified. Do not invent a competing approach through the depot fence.
  * @returns The path extended into a real street graph plus retained secondary
  * streets. When an inferred arm conflicts it yields to the authored strip;
  * never draw two surfaces through one another to simulate an intersection. */
@@ -186,6 +189,7 @@ export function stitch(
   streets: readonly Run[],
   input: SurveyInput,
   surface: Surface,
+  privateTerminals?: ReadonlySet<string>,
 ) {
   const linked = [...base];
   const drawnRoads = new Set(input.map.features.flatMap(f =>
@@ -207,7 +211,8 @@ export function stitch(
       [run.a, run.b],
       [run.b, run.a],
     ] as const) {
-      if (ends.get(station(a)) !== 1 || !inBounds(area, a) || fixed.has(run.source)) continue;
+      if (run.socket || ends.get(station(a)) !== 1 || !inBounds(area, a) || fixed.has(run.source) ||
+        privateTerminals?.has(station(a))) continue;
       const town = towns.find((t) => pointInPolygon(a, t.zone.points));
       if (!town) continue;
       const local = input.contextAt?.(a);

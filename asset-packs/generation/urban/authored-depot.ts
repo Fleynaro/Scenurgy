@@ -2,7 +2,7 @@ import type { LandUse, Surface } from "../contracts";
 import { laneEnvelope } from "../core/era";
 import { boundsOf } from "../core/geometry";
 import { expand, touches } from "../core/spatial";
-import type { Depot } from "./depot";
+import { depotWidth as shedWidth, depotDepth as shedDepth, type Depot } from "./depot";
 import type { Run, SurveyInput } from "./district";
 import {
   address, corners, crosses, distance, heading, hits, occupies, offset, sweep,
@@ -13,7 +13,7 @@ const transportLand: readonly LandUse[] = ["service", "industrial"];
 const leadLength = 31;
 // Housing must not sit directly against the service shed. The working
 // footprint is smaller than its zoning admission and physical access belt.
-const shedWidth = 26, shedDepth = 34, separation = 10;
+const separation = 10;
 
 /**
  * An explicit at-grade tram may continue from its drawn end into an

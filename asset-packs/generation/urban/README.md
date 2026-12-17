@@ -162,6 +162,21 @@ one city together. A station on the full authored river surveys both banks
 once, without requesting another generated page. It ranks short, nearly
 perpendicular alignments by detour and continuity, checks host junction trims,
 neighbouring roads, fixed sites, protected districts, tram beds and depots.
+
+An authored terminal can also claim a maintenance campus **inside the
+city**. [`depot-campus.ts`](depot-campus.ts) surveys the whole side plot,
+rail approach and motor apron against explicit service/industrial land,
+required stock, dry bearing and protected rights of way. A separate
+6.4 m motor leg needs a same-grade T with real tangent room on a connected
+local motor road; proximity to an isolated strip is insufficient. Neither
+an existing Director street nor a primary avenue is replaced. Route
+only eligible inferred local streets around the signed plot;
+its terminal may not acquire a competing inferred outlet from the public
+tram street. A plot with no safe campus fit gets the prior shed-only
+survey and normal optional road planning. Existing exterior site and
+rail-head datums are unchanged. The editable **Industrial tram campus**
+and **Tram service yard** examples cover the urban and exterior cases
+through the normal vector request path.
 Each candidate needs at least five connected dry knots on **each** bank.
 The two dry approaches reuse the signed socket cuts; the intervening native
 deck has one continuous bearing rhythm rather than a new pier pattern at

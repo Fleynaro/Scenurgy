@@ -84,6 +84,60 @@
       "values": {
         "lod": "near"
       }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tram-depot",
+      "file": "tram-depot-campus-west.jpg",
+      "preset": 0,
+      "camera": [
+        -69,
+        23,
+        -47,
+        -15,
+        2,
+        -1,
+        0.84
+      ],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "near",
+        "campus": true,
+        "serviceSide": -1,
+        "serviceSpan": 34,
+        "gateStation": -11,
+        "fenceStock": "steel",
+        "servicePitch": 0.22
+      }
+    },
+    {
+      "pack": "streetscape",
+      "model": "tram-depot",
+      "file": "tram-depot-campus-east.jpg",
+      "preset": 0,
+      "camera": [
+        67,
+        20,
+        -42,
+        14,
+        2,
+        -1,
+        0.84
+      ],
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "context": true,
+      "values": {
+        "lod": "mid",
+        "campus": true,
+        "serviceSide": 1,
+        "serviceSpan": 29,
+        "gateStation": -9,
+        "fenceStock": "precast",
+        "servicePitch": 0.14
+      }
     }
   ]
 }

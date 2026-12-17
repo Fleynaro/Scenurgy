@@ -1,6 +1,7 @@
 import { laneEnvelope } from "../core/era";
 import { riverStreets } from "./river";
 import { depotFootprint } from "./depot";
+import { authoredDepotCampuses, depotCampusOccupies, depotCampusReserves } from "./depot-campus";
 import { streetAccess } from "./access";
 import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
 import { inBounds } from "../core";
@@ -288,8 +289,21 @@ export function intervals(piece: RoadPiece): Sweep[] {
 function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
   const drawing = strokes(input);
   const { towns, runs, exchanges } = districts(input, surface, drawing);
-  const { linked, kept } = stitch(drawing, towns, runs, input, surface);
-  const { legs, taps } = streetAccess(input, linked, runs, kept, surface);
+  // A signed and accessible transport plot outranks an inferred local
+  // frontage, but not any user-authored course or a primary route/portal.
+  const campuses = authoredDepotCampuses(input, surface, drawing,
+    [...runs.filter(r => r.socket || r.use || r.width >= 17), ...exchanges.flatMap(intervals)]);
+  const free = campuses.length ? runs.filter(r =>
+    !campuses.some(site => depotCampusOccupies(site, r))) : runs;
+  const survey = campuses.length ? { ...input,
+    reservations: [...input.reservations, ...campuses.flatMap(depotCampusReserves)],
+  } : input;
+  const motor = campuses.map(c => c.campus.motor);
+  const terminals = campuses.length ? new Set(campuses.map(c => station(c.siding.a))) : undefined;
+  const { linked, kept } = stitch(motor.length ? [...drawing, ...motor] : drawing, towns, free, survey, surface, terminals);
+  // Fit optional feeders on the remaining original motor graph, not the
+  // exclusive service driveway ending at the fenced gate.
+  const { legs, taps } = streetAccess(survey, motor.length ? linked.filter(r => !motor.includes(r)) : linked, free, kept, surface);
   const edges = subdivide(input, linked, issues, taps);
   for (const run of kept) {
     if (!run.tap) {
@@ -311,7 +325,7 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
     plan: tram,
     depots,
     spans,
-  } = tramPlan(input, surface, towns, drawing, edges, expand(area, 110), issues);
+  } = tramPlan(input, surface, towns, drawing, edges, expand(area, 110), issues, campuses);
   for (const d of depots) edges.push(d.siding);
   edges.push(...spans);
   return { edges, towns, kept, exchanges, area, tram, depots };
