@@ -187,6 +187,15 @@ multiple building classes and oblique frontages. It checks that three
 geometry tiers keep the same instances and owner pages. This is a sampling
 gate, not a guarantee that every city or page has identical density.
 
+The [mixed authoring matrix](../../../tests/integration/vector/editor-mixed-water-relief.test.ts)
+uses the board's real feature creation path and a JSON import round-trip. Two held-out
+seeds resolve separate Russian and American cities, different district contexts and
+two oblique authored river strokes. Reversing feature order and signed page demand
+retains the mesh and support hashes. Switching only the Russian quarter's authored
+relief leaves western stock and both clipped water surfaces unchanged; actual native
+triangles and driver ground prove the wet/dry, finite endpoint and seam checks. This
+is a native generation check, not an automatic river extension or browser smoke test.
+
 Use the smaller view or lower geometry tier for dense pages. The hard
 packet budget is 16 MiB per page, with a 96 MiB resident frame budget.
 A measured dense Mid page uses about 9.2 MiB, above the 4 MiB target.
