@@ -174,6 +174,8 @@ export function present(
       canvas.dataset.apron = String(frame.apron?.meshes.length ?? 0);
       canvas.dataset.retained = String(lease.retained);
       canvas.dataset.windowUploadBytes = String(lease.bytes);
+      canvas.dataset.windowSurfaceTextureBytes = String(lease.surfaceTextureBytes);
+      canvas.dataset.windowReusedFoliageTextureBytes = String(lease.reusedFoliageTextureBytes);
       canvas.dataset.packetBytes = String(frame.stats.bytes);
       canvas.dataset.activeMeshes = String(lease.binding.size);
       return viewpoints(frame, center, size, floor);
@@ -458,6 +460,8 @@ export function present(
         engine.dispose();
         delete canvas.dataset.ready;
         delete canvas.dataset.follow;
+        delete canvas.dataset.windowSurfaceTextureBytes;
+        delete canvas.dataset.windowReusedFoliageTextureBytes;
         if (entryExperiment) delete canvas.dataset.horizonEntryAtlases;
       },
     };

@@ -387,7 +387,17 @@ The preview separates generation, staging and swap-to-ready time.
 Staging elapsed time includes waits between callbacks. Its CPU column
 is the sum of time spent inside those callbacks, including any synchronous
 driver waits. Inspect the canvas data attributes for peak slice bytes,
-window upload bytes and overlap bytes. See the [focused tests](../../../tests/unit/vector-streaming.test.ts)
+window upload bytes and overlap bytes. Native tree bark/spray atlases share
+scene storage only when their original 256 × 256 encoded RGBA bytes and
+alpha-test sampler settings match exactly. A bounded weak index proposes
+candidates; it does not identify a texture by hash alone. UV, material
+tint, ownership, geometry, and packet allocation/transfer accounting
+never change. Staging and retirement use the same scene image keys;
+Babylon keeps the canonical bytes to rebuild after context loss.
+The World canvas reports the active surface mip ledger as
+`data-window-surface-texture-bytes` and the repeated foliage bytes avoided
+within that window as `data-window-reused-foliage-texture-bytes`.
+Neither counter measures VRAM, traffic, generation latency, or FPS. See the [focused tests](../../../tests/unit/vector-streaming.test.ts)
 for cancellation, readiness, retained transforms, accounting and ownership.
 
 **Flight probe (2026-12-14).** Metropolis seed 321, Aerial, 3 × 3 Far,

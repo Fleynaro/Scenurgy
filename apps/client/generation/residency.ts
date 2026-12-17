@@ -9,6 +9,7 @@ import { terraceViews, type TerraceViews } from "./terrace-views";
 import { FacadePreview, type WarmDraw } from "./facades";
 import { observer } from "./cameras";
 import type { surfaces } from "./materials";
+import type { FoliageImage, SurfaceImage } from "./foliage-textures";
 import type { FrameData } from "./gateway";
 import { offset, surveyRunway } from "./follow";
 import { entryPathFixture, PERIOD_LIGHT_PROVIDER } from "./street-lighting";
@@ -22,7 +23,11 @@ export interface WindowLease {
   readonly runway: ReturnType<typeof surveyRunway>;
   /** Submitted geometry and native mip chains, not driver allocation. */
   readonly bytes: number;
-  readonly images: ReadonlySet<Uint8Array>;
+  /** Mipmapped surface image bytes in the admitted draw set; excludes the separate entry tables. */
+  readonly surfaceTextureBytes: number;
+  /** Mipmapped allocations avoided among distinct, exact foliage images in this same set. */
+  readonly reusedFoliageTextureBytes: number;
+  readonly images: ReadonlySet<SurfaceImage>;
   readonly origin: ReturnType<typeof offset>;
   readonly binding: Binding;
   readonly templates: Map<ProjectedMesh, Mesh>;
@@ -119,8 +124,11 @@ function* build(
 ): Upload {
   const origin = offset(frame.center),
     toLocal = observer(frame.center);
-  const images = new Set<Uint8Array>();
+  const images = new Set<SurfaceImage>();
+  const foliageOrigins = new Map<FoliageImage, Set<Uint8Array>>();
   let bytes = 0,
+    surfaceTextureBytes = 0,
+    reusedFoliageTextureBytes = 0,
     overlapBytes = old?.bytes ?? 0;
   const groups = new Map<ProjectedMesh, Instance[]>();
   const binding: Binding = new Map();
@@ -164,11 +172,21 @@ function* build(
       !horizon.has(part) && (part.opacity ?? 1) >= 0.98 && !part.unlit && !part.background;
     const draw = payload(part, instances.length);
     const map = part.surfaceMap;
-    const image = map && !images.has(map.rgba) ? mipBytes(map) : 0;
+    const source = create.surfaceImage(part);
+    const image = map && source && !images.has(source) ? mipBytes(map) : 0;
     const entry = part.entryCourses;
     const atlas = entry && !images.has(entry) ? entry.byteLength : 0;
     bytes += draw + image + atlas;
-    if (map) images.add(map.rgba);
+    surfaceTextureBytes += image;
+    // Count only a second distinct incoming source in this draw set. A cached
+    // canonical image from a departed window is not itself a saving here.
+    if (map && source && !(source instanceof Uint8Array)) {
+      let origins = foliageOrigins.get(source);
+      if (!origins) foliageOrigins.set(source, (origins = new Set()));
+      if (origins.size && !origins.has(map.rgba)) reusedFoliageTextureBytes += mipBytes(map);
+      origins.add(map.rgba);
+    }
+    if (source) images.add(source);
     if (entry) images.add(entry);
     const candidate = old?.templates.get(part);
     const prior = candidate && old?.binding.get(candidate)?.instances;
@@ -184,7 +202,7 @@ function* build(
     } else {
       const incoming =
         draw +
-        (map && old?.images.has(map.rgba) ? 0 : image) +
+        (source && old?.images.has(source) ? 0 : image) +
         (entry && old?.images.has(entry) ? 0 : atlas);
       overlapBytes += incoming;
       if (overlapBytes > OVERLAP_LIMIT)
@@ -273,6 +291,8 @@ function* build(
       ...(courts.size && { terraceViews: courts }),
       runway: surveyRunway(frame, ceiling),
       bytes,
+      surfaceTextureBytes,
+      reusedFoliageTextureBytes,
       images,
       origin,
       binding,

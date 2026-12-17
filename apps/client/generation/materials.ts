@@ -2,6 +2,7 @@ import { EarthFinish } from "./earth-finish";
 import { MarineFinish } from "./sea";
 import { RutFinish } from "./rut-finish";
 import { hasVertexAlpha } from "./channels";
+import { foliageTextures, type SurfaceImage } from "./foliage-textures";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { periodLightPower } from "@scenurgy/indoor-props-pack/period-lights/profile";
 import { entryPathFixture, periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
@@ -211,7 +212,15 @@ export function surfaces(
   lightBudget = 4,
   entryExperiment = false,
 ) {
-  const textures = new Map<Uint8Array, RawTexture>();
+  const textures = new Map<SurfaceImage, RawTexture>();
+  const foliage = foliageTextures();
+  // Babylon rebuilds RawTextures from the original immutable bytes on context
+  // restoration. Keep scene keys stable through that event, and release them
+  // only when the scene itself is disposed.
+  scene.onDisposeObservable.addOnce(() => {
+    foliage.clear();
+    textures.clear();
+  });
   const finishes = new Map<string, PBRMaterial>();
   const entryTextures = new Map<Uint8Array, EntryAtlas>();
   const entryMesh = new WeakMap<Mesh, EntryAtlas>();
@@ -305,11 +314,14 @@ export function surfaces(
     return canReadEntries && p.part === "horizon" && p.material === "survey" && !!p.courseProfile;
   }
 
-  function texture(map: GallerySurfaceMap) {
-    let image = textures.get(map.rgba);
+  /** @param map - Per-draw sampler and material controls, kept independent of UVs and vertex tint.
+   * @param source - Exactly the image admitted by the active/staging upload ledger.
+   * @returns A reusable scene texture; only eligible, byte-identical foliage shares across packets. */
+  function texture(map: GallerySurfaceMap, source: SurfaceImage) {
+    let image = textures.get(source);
     if (!image) {
       image = RawTexture.CreateRGBATexture(
-        map.rgba,
+        source instanceof Uint8Array ? source : source.rgba,
         map.width,
         map.height,
         scene,
@@ -322,13 +334,14 @@ export function surfaces(
       image.wrapU = Texture.WRAP_ADDRESSMODE;
       image.wrapV = map.repeatV ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
       image.anisotropicFilteringLevel = quality.anisotropy;
-      textures.set(map.rgba, image);
+      textures.set(source, image);
     }
     return image;
   }
   function finish(p: ProjectedMesh) {
     const map = p.surfaceMap;
-    const image = map && texture(map);
+    const source = foliage.image(p);
+    const image = map && source ? texture(map, source) : undefined;
     const stock = effectiveStock(p);
     const windows = derivatives && showsWindows(p);
     const key = [
@@ -374,7 +387,7 @@ export function surfaces(
     material.backFaceCulling = !!p.frontFacesOnly;
     material.twoSidedLighting = !p.frontFacesOnly;
     material.enableSpecularAntiAliasing = hd && derivatives;
-    if (image) {
+    if (map && image) {
       material.albedoTexture = image;
       if (p.courseWidth)
         new WindowCourses(
@@ -542,6 +555,7 @@ export function surfaces(
   }
   return Object.assign(make, {
     sweep,
+    surfaceImage: foliage.image,
     setQuality,
     periodFlame,
     entryLens,
