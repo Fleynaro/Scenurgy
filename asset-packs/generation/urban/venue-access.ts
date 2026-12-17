@@ -67,7 +67,7 @@ function upward(a:Point,b:Point,c:Point) {
 
 /** Tagged exterior walking triangles only; roof faces, top of standing
  * walls, asphalt and the decorative outer bevel cannot sponsor an entry. */
-function courses(body:Shell, apron:Apron, route:boolean, includeFlushOuterStone=false) {
+function courses(body:Shell, apron:Apron, route:boolean, includeFlushOuterStone=false, park=false) {
   const result:Face[]=[];
   const pivot=relative(apron.at,apron.yaw,body.at), turn=body.yaw-apron.yaw;
   const angle=Math.cos(turn), cross=Math.sin(turn);
@@ -80,13 +80,17 @@ function courses(body:Shell, apron:Apron, route:boolean, includeFlushOuterStone=
     if(route?!(m.material==="routes:walk" ||
         m.material==="routes:kerb" && (part.part.endsWith(".street-lip") ||
           includeFlushOuterStone && part.part.endsWith(".garden-lip"))):
-        !part.part.startsWith("access.walk."))continue;
+        !(park ? m.part !== "bedding" && (m.material === "paving" || m.material === "paving-edge")
+          : part.part.startsWith("access.walk.")))continue;
     const point=(index:number):Point=>{
       const i=3*Number(m.indices[index]), x=Number(m.positions[i]), z=Number(m.positions[i+2]);
       return {x:pivot.x+angle*x+cross*z,z:pivot.z-cross*x+angle*z,y:body.at.y+Number(m.positions[i+1])};
     };
     for(let j=part.firstIndex;j<part.firstIndex+part.indexCount;j+=3){
       const a=point(j),b=point(j+1),c=point(j+2);
+      // For the fair, fit the original horizontal top of the one
+      // supplied plaza slab, never the outer bevel or foundation faces.
+      if(park && !route && Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y)>0.00005)continue;
       if(!upward(a,b,c) || Math.min(a.x,b.x,c.x)>half+EPS || Math.max(a.x,b.x,c.x)<-half-EPS)continue;
       if(route ? Math.max(a.z,b.z,c.z)<end-0.02||Math.min(a.z,b.z,c.z)>end+0.35
         : Math.max(a.z,b.z,c.z)<-end-0.35||Math.min(a.z,b.z,c.z)>-end+0.02)continue;
@@ -111,7 +115,7 @@ function section(face:Face,x:number) {
   return a&&b&&b.z-a.z>EPS?[a,b] as const:undefined;
 }
 
-function edge(faces:readonly Face[],x:number,nominal:number,street:boolean,publicCourt=false) {
+function edge(faces:readonly Face[],x:number,nominal:number,street:boolean,publicCourt=false,parkRim=false) {
   const sections=faces.flatMap(face=>{const line=section(face,x);return line?[line]:[];});
   const available=sections.map(([a,b])=>street?a:b)
     .filter(p=>Math.abs(p.z-nominal)<0.28)
@@ -121,7 +125,11 @@ function edge(faces:readonly Face[],x:number,nominal:number,street:boolean,publi
   // Require usable existing pavement INSIDE either lip, not a tiny optic
   // or the cut-off tip of a tessellated polygon. Solve heights using the
   // same section, admitting a mild native slope but no separate wall top.
-  const depth=publicCourt ? [0.02,0.13,0.27,0.6,0.97,1.39] : [0.02,0.13,0.27];
+  // This native slab's distinct 28 cm rim has an inner bevel at Near.
+  // Read its own continuous wearing course, not an unrelated face behind
+  // that profile break. Legacy precinct and sports tests are unchanged.
+  const depth=parkRim ? [0.02,0.08,0.13,0.21] : publicCourt
+    ? [0.02,0.13,0.27,0.6,0.97,1.39] : [0.02,0.13,0.27];
   for(const offset of depth){
     const z=hit.z+offset*(street?1:-1);
     if(!sections.some(([a,b])=>z>=a.z-EPS&&z<=b.z+EPS&&
@@ -142,7 +150,7 @@ function grade(a:Point,b:Point,c:Point) {
   return Math.hypot(nx,nz)/Math.abs(ny);
 }
 
-function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]|undefined {
+function geometry(rows:readonly Row[], datum:number,bottom:number, park=false):GalleryMesh[]|undefined {
   const positions:number[]=[],normals:number[]=[],indices:number[]=[];
   const top=(x:number,p:Socket):Point=>({x,z:p.z,y:p.y-datum});
   const lower=(p:Point):Point=>({...p,y:bottom-datum});
@@ -168,7 +176,8 @@ function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]
   for(let i=1;i<rows.length;i++){
     const a=rows[i-1]!,b=rows[i]!;
     const p=top(a.x,a.venue),q=top(a.streetX,a.street),r=top(b.streetX,b.street),s=top(b.x,b.venue);
-    if(!upward(p,q,r)||!upward(p,r,s)||grade(p,q,r)>0.12||grade(p,r,s)>0.12||!quad(p,q,r,s))return;
+    const limit=park ? .052 : .12;
+    if(!upward(p,q,r)||!upward(p,r,s)||grade(p,q,r)>limit||grade(p,r,s)>limit||!quad(p,q,r,s))return;
     end.push([p,q],[s,r]);
   }
   const deckCount=indices.length;
@@ -179,9 +188,10 @@ function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]
     if(i===0&&!quad(a,lower(a),lower(b),b))return;
     if(i===end.length-2&&!quad(d,c,lower(c),lower(d)))return;
   }
-  const part=parseLocalId("venue-entry","/stadium/access");
-  const tread=parseLocalId("venue-entry.walk","/stadium/access");
-  const foundation=parseLocalId("venue-entry.foundation","/stadium/access");
+  const key=park?"amusement-court-entry":"venue-entry";
+  const part=parseLocalId(key,park ? "/amusement/access" : "/stadium/access");
+  const tread=parseLocalId(key+".walk",park ? "/amusement/access" : "/stadium/access");
+  const foundation=parseLocalId(key+".foundation",park ? "/amusement/access" : "/stadium/access");
   return [{part,material:"paving",stock:"paving",color:[0.59,0.605,0.606],roughness:0.91,
     positions:new Float32Array(positions),normals:new Float32Array(normals),indices:new Uint16Array(indices),
     surfaces:[
@@ -197,17 +207,18 @@ function geometry(rows:readonly Row[], datum:number,bottom:number):GalleryMesh[]
  * @param reserved - World-page ownership already granted to the complete approach.
  * @param datum - Pedestrian stock origin in world metres.
  * @param admit - Checks the actual footprint against local use and protection.
- * @param receiver - Optional flush-stone profile. Omit for existing venue
- * contracts; neither mode changes native depth or continuity tolerances.
+ * @param receiver - Flush-stone host or the native low fair rim. Default
+ * venue continuity and grade requirements stay exactly as before.
  * @returns One supported course between two ordered native lips. A precinct
  * fans out to a broad city footway without widening the original stadium
  * gate. Neither mode may extend to a page outside the accepted reservation. */
 export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Surface,
-  reserved:Bounds, datum:number, admit:(walk:readonly XZ[])=>boolean, receiver?: "flush-stone") {
+  reserved:Bounds, datum:number, admit:(walk:readonly XZ[])=>boolean, receiver?: "flush-stone" | "amusement") {
+  const park=receiver==="amusement";
   const mouth=apron.precinct?.mouth ?? apron.width;
   if(apron.width<2.1 || apron.width>6 || apron.depth<3 ||
     apron.depth>(apron.precinct?16:8) || mouth<apron.width || mouth>18)return;
-  const v=courses(venue,apron,false),w=courses(walkway,apron,true,receiver==="flush-stone");
+  const v=courses(venue,apron,false,false,park),w=courses(walkway,apron,true,receiver==="flush-stone");
   if(!v.length||!w.length)return;
   const half=apron.width/2, streetHalf=mouth/2, end=apron.depth/2, flare=mouth/apron.width;
   // Transform native street vertices into the gate's station domain. Each
@@ -223,10 +234,10 @@ export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Sur
   if(stations.length>(apron.precinct?32:18))return;
   const sample=(x:number)=>{
     const streetX=x*flare;
-    const venue=edge(v,x,-end,false),street=edge(w,streetX,end,true,apron.sports);
+    const venue=edge(v,x,-end,false,false,park),street=edge(w,streetX,end,true,apron.sports);
     if(!venue||!street||Math.abs(venue.z+end)>0.17||Math.abs(street.z-end)>0.17||
-      Math.max(venue.y,street.y)-Math.min(venue.y,street.y)>0.08||
-      Math.min(venue.y,street.y)<datum+0.075||Math.max(venue.y,street.y)>datum+0.38)return;
+      Math.max(venue.y,street.y)-Math.min(venue.y,street.y)>(park ? .25 : .08)||
+      Math.min(venue.y,street.y)<datum+(park ? .043 : .075)||Math.max(venue.y,street.y)>datum+0.38)return;
     return {x,streetX,venue,street};
   };
   const rows:Row[]=[];
@@ -253,7 +264,7 @@ export function stadiumEntry(apron:Apron, venue:Shell, walkway:Shell, ground:Sur
   if(!soil||soil.max-soil.min>0.033||Math.abs(soil.max-datum)>0.025||
       [...edgePoints,apron.at].some(p=>ground.waterAt(p)!==undefined))return;
   const endpoints=[first.venue.y,last.venue.y,first.street.y,last.street.y];
-  if(Math.min(...endpoints)<soil.max+0.07)return;
-  const stock=geometry(rows,datum,soil.min-0.012);
+  if(Math.min(...endpoints)<soil.max+(park ? .043 : .07))return;
+  const stock=geometry(rows,datum,soil.min-0.012,park);
   return stock&&{meshes:stock, rise:(endpoints.reduce((a,b)=>a+b,0)/endpoints.length)-datum};
 }

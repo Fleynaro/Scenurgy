@@ -29,9 +29,13 @@ server-side; do not put API keys in client code.
 **Amusement · Garden fair** and **Amusement · Boardwalk fair** are editable
 exterior examples with an existing street and one amusement point. Both
 preserve the surveyed street-to-entrance dimensions. For a new plan, use
-**Point** → **Object class** → **amusement-court**. It is not an Area quota.
-Export/import retains the controls and uses the same millimetre coordinate
-normalization as any vector drawing.
+**Point** → **Object class** → **amusement-court** for exact placement. For a
+surveyed location, add a single required `amusement-court` to a **District**
+with **Mixed** land use and draw it to an existing public sidewalk.
+A spacious, explicitly mixed modern district can also receive an optional
+fair when its context and native road access support it; other districts
+are not required to have one. Export/import retains both forms and uses
+the same millimetre coordinate normalization as any vector drawing.
 
 - **District sports square** (seed 151) and **Metropolitan sports esplanade**
   (seed 152) use editable city areas and existing authored collector strokes.

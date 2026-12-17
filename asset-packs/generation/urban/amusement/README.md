@@ -1,6 +1,6 @@
 # Authored amusement court
 
-One exterior **object pin**, not a random obligation on every town. The pin marks
+Place one exterior **object pin** or explicitly require one court in a mixed-use district. A spare mixed-use district can also opt into an optional site through ordinary context. The pin marks
 the wheel's ground axis; its yaw turns the complete ensemble. Put the pin
 on dry, graded city or settlement ground, not an unsurveyed hillside. An absent layout
 picks a garden approach in a Russian context and a lateral pier-style walk in an
@@ -21,6 +21,23 @@ American context. Both remain usable in either modern region:
     "layout": "pier", "mirror": true
   } } }
 ```
+
+In the World Editor, give a **District** the **Mixed** land use, draw its
+outer edge to the facing sidewalk of a nearby authored road, and add one
+`amusement-court` under **Required within area**. The bounded survey
+places the requested Garden or Boardwalk inside the district; no wheel
+coordinate is needed. It preserves any explicit heading, layout, and
+optional family or ride programme. The road and footway remain where the
+author drew them. The generator finds a dry, level compound footprint and
+physically fits a 2.2 m wide paved approach between the native slab and
+footway, including the 18 cm standard height difference. The short approach
+never turns a neighbourhood lane, tram crossing, industrial/service strip
+or bare terrain into a sidewalk. A separate owning page may supply the road:
+the court and approach still have one compound owner. If the terrain and
+native access cannot both be supported, the Editor reports a refusal and
+emits neither the rides nor an isolated walkway.
+
+Without a required court or a manual pin, the generator may offer one in a roomy, explicitly mixed, modern district. The stable opportunity uses that district's density and urban detail, favors public town frontage over the densest commercial core, and is never a mandatory city quota. Two native attractions share the site; a family play court is contextual. No eligible source guarantees an opportunity. Unsuitable terrain, any overlapping authored industrial/service/residential or natural ground, a missing sidewalk, or an incompatible region quietly prevents an automatic site.
 
 Radius, station count and queue length respect the [wheel](../../../public-space/observation-wheel/)
 and [admission](../../../public-space/ride-entry/) control ranges. Mirror
@@ -116,7 +133,7 @@ The site owns a single reserved envelope, including the complete ride and all
 placed children. Native wheel and landing ports, swept rotor and cabin bounds,
 frame separation, kiosk clearance and the bottom tread are checked inside
 that envelope. Missing stock, collision, a restricted district, wet or uneven
-land, invalid controls and area quotas decline rather than scatter props. Only
+land, invalid controls and ineligible district requests decline rather than scatter props. Only
 the owner emits the set. A neighbouring page consumes the dependency.
 For an invalid pin, the Editor reports the first placement gate that failed:
 water at the pin, an overlapping reservation (by ID), a footprint below the
@@ -126,7 +143,7 @@ not just the pin centre. No rejected court emits partial stock.
 
 These are static exterior placements. The Models controls remain the place
 to rotate the rides, switch marquee lamps and open the admission gate. No passenger simulation,
-automatic park insertion, water-crossing pier or claim of a navigable
+automatic insertion outside a suitable mixed district, water-crossing pier or claim of a navigable
 boarding action. A pier-style arrangement still needs dry land.
 
 Spatial references, not replicas: [Perm's urban park](https://parkperm.ru/about-park/history/)

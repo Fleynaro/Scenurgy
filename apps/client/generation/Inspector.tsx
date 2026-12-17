@@ -538,8 +538,8 @@ export function Inspector({
   const isRoom =
     feature.kind === "point" &&
     ["room", "entry", "exit"].includes(feature.role);
-  // The amusement compound owns a surveyed point and approach; it is
-  // not permitted as an Area quota or an Interior object suggestion.
+  // Point authoring stays independent of district-wide street surveys.
+  const fairDistrict=feature.kind==="area" && feature.role==="district" && feature.context?.landUse==="mixed";
   const pinClasses = mode === "exterior" && feature.kind === "point" && feature.role === "object"
     ? [...classes.exterior, "amusement-court"]
     : classes[mode];
@@ -549,7 +549,7 @@ export function Inspector({
         {label(feature.role)} · {feature.id}
       </h2>
       {mode === "exterior" && <datalist id="eligible-area-classes">
-        {[...classes.exterior, "sports-court"].map(key => <option key={key} value={key} />)}
+        {[...classes.exterior, "sports-court", ...(fairDistrict?["amusement-court"]:[])].map(key => <option key={key} value={key} />)}
       </datalist>}
       <datalist id="eligible-classes">
         {pinClasses.map((key) => (

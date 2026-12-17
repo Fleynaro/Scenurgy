@@ -33,6 +33,7 @@ import { sharePageSoil } from "../terrain/aggregate";
 import { coastalWater } from "../terrain/coastal-water";
 import { offset } from "../urban/metric";
 import { streetGrade } from "../urban/street-lift";
+import { parkContext, publicParkWalk } from "../urban/amusement/siting";
 import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
@@ -286,7 +287,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       if (!piece || read.id !== piece.id || JSON.stringify(read.route) !== JSON.stringify(piece.route) ||
           read.yaw !== piece.yaw || read.at.y !== piece.at.y) return;
       const context = (protection.streetContextAt ?? drawing.contextAt)(piece.at);
-      if (!russianVenue(context)) return;
+      if (apron.amusement ? !parkContext(context) : !russianVenue(context)) return;
       const road = await resolve({
         id: piece.id, classId: "road", seed: drawing.map.seed, route: piece.route, context, lod,
         ...(context.roadWear || context.wetness ? { routeTransform: { x: piece.at.x, z: piece.at.z, yaw: piece.yaw } } : {}),
@@ -301,6 +302,9 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
    * @returns Whether this optional modern precinct preserves local land-use intent. */
   function admitsVenue(walk: readonly XZ[]) {
     return walk.every(p => russianVenue(prepared?.contextAt(p))) && !prepared?.protectedLand?.(walk);
+  }
+  function admitsAmusement(walk:readonly XZ[]) {
+    return !!prepared && publicParkWalk(prepared,walk);
   }
   let prepass: ReturnType<typeof placeRequired> | undefined;
   async function plan(signal?: AbortSignal): ReturnType<typeof placeRequired> {
@@ -356,9 +360,23 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       return { surface: site.surface, blocked: exact ? site.authored : site.allStreets() };
     }
     const work = placeRequired(prepared, siteFor, resolve, signal, defaults,
-      async ({ approach, surface, bounds, ground, venue, reservations }) => {
-        const host = await ingress(reservations, signal)(approach, 2);
-        return !!host && !!stadiumEntry(approach, venue, host, surface, bounds, ground, admitsVenue);
+      async ({ approach, surface, bounds, ground, venue, parkDeck, reservations }) => {
+        const signed=ingress(reservations,signal);
+        const host=await signed(approach,2);
+        const fit=host&&stadiumEntry(approach,venue,host,surface,bounds,ground,
+          parkDeck ? admitsAmusement : admitsVenue, parkDeck ? "amusement" : undefined);
+        if(!fit)return false;
+        if(!parkDeck)return true;
+        // The pad has a different genuine rim and the streets a different
+        // physical course at each LOD. Reject a bad site before reserving
+        // it, rather than letting an already visited park disappear nearby.
+        for(const lod of [1,0] as const){
+          const street=await signed(approach,lod);
+          if(!street)return false;
+          const slab=await parkDeck(lod);
+          if(!slab||!stadiumEntry(approach,slab,street,surface,bounds,ground,admitsAmusement,"amusement"))return false;
+        }
+        return true;
       });
     prepass = work;
     try {
@@ -511,7 +529,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           signal,
           defaults ? {
             ground: surface, road: venueRoad,
-            admit: admitsVenue,
+            admit: admitsVenue, admitAmusement: admitsAmusement,
           } : undefined,
         );
         if (signal?.aborted) return stop();

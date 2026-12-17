@@ -6,6 +6,7 @@ import type {
   Feature,
   Issue,
   LandUseQuery,
+  Line,
   Need,
   Page,
   VectorMap,
@@ -43,6 +44,8 @@ export type Obligation = Readonly<{
     precinct?: Readonly<{ mouth: number }>;
     /** A separately drawn public sports site requires native pedestrian fitting. */
     sports?: true;
+    /** A named mixed-district fair must physically meet authored street stock. */
+    amusement?: true;
     /** Original authored corridor for native venue fitting. */
     stadiumStreet?: Readonly<{ id: string; width: number }>;
   }>;
@@ -160,7 +163,7 @@ function requirements(map: VectorMap): readonly Obligation[] {
         points: [feature.at],
       });
     } else if (feature.kind === "area" && feature.required?.length) {
-      const triangles = weightedTriangles(feature.points);
+      const triangles = feature.required.some(n=>n.classId!=="amusement-court") ? weightedTriangles(feature.points) : [];
       for (const { id, count = 1, ...need } of feature.required) {
         for (let i = 0; i < count; ++i) {
           const key = "area:" + feature.id.length + ":" + feature.id + ":" + id + ":" + i;
@@ -171,7 +174,8 @@ function requirements(map: VectorMap): readonly Obligation[] {
             ...floor,
             area: feature,
             need,
-            points: candidates(map.seed, key, triangles),
+            // A district fair searches only real authored sidewalk mouths.
+            points: need.classId === "amusement-court" ? [] : candidates(map.seed, key, triangles),
           });
         }
       }
@@ -361,6 +365,8 @@ export type Prepared = Readonly<{
   landUseCovers?: LandUseQuery;
   nonHistoricLand?: HistoricLand;
   obligations: readonly Obligation[];
+  /** Original normalized lines, before any city or macro endpoint growth. */
+  authoredRoads: readonly Line[];
   zoningIssues: (bounds: Bounds) => readonly Issue[];
 }>;
 
@@ -517,6 +523,7 @@ export function prepareMap(input: unknown): {
     const features = [...local, ...(continued?.(halo) ?? []), ...macroFeatures(map, bounds, competitors)].sort(compareId);
     return { ...map, features };
   }
+  const obligations = requirements(canonical);
   return {
     prepared: {
       map: completed,
@@ -526,7 +533,9 @@ export function prepareMap(input: unknown): {
       forPage: (page) => featuresFor(pageBounds(page)),
       ...(protectedLand && { protectedLand }),
       ...(nonHistoricLand && { nonHistoricLand }),
-      obligations: requirements(canonical),
+      obligations,
+      authoredRoads: (obligations.some(o=>o.area && o.need.classId==="amusement-court") || canonical.features.some(f => f.kind === "area" && f.role === "district" && f.context?.landUse === "mixed" && f.context.urbanDetail !== 0))
+        ? canonical.features.filter((f):f is Line => f.kind === "line" && f.role === "road").sort(compareId) : [],
       zoningIssues: (bounds) => zoning.issues.filter((i) => !i.bounds || touches(i.bounds, bounds)),
     },
     issues: [],
