@@ -50,6 +50,8 @@ type PageOptions = Readonly<{
   horizonEntries?: true;
   /** Disable optional inferred profiles for same-map baseline QA. */
   softDistricts?: boolean;
+  /** Disable only optional corner workyards when comparing a signed drawing. */
+  industrialCornerBanks?: false;
   /** Compare the exact same original authoring during physical QA. */
   inlandShoulder?: false;
   /** Disable optional, late street façade detail without changing native placement. */
@@ -193,6 +195,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
     );
   const protection = {
     ...(options.softDistricts !== false && { softDistricts: true as const }),
+    ...(defaults && options.industrialCornerBanks !== false && { industrialCornerBanks: true as const }),
     ...(prepared?.protectedLand && { protectedLand: prepared.protectedLand }),
     ...(prepared?.landUseOverlap && { landUseOverlap: prepared.landUseOverlap }),
     ...(prepared?.landUseCovers && { landUseCovers: prepared.landUseCovers }),

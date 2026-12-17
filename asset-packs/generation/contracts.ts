@@ -312,6 +312,8 @@ export type PageInput = Readonly<{
   signal?: AbortSignal;
   /** Opt-in planning experiment. Never a source or a wire/asset field. */
   softDistricts?: true;
+  /** Native signed industrial lots at clipped two-bank corners. */
+  industrialCornerBanks?: true;
   /** Spatial hard limit, tested over the whole occupied shape. */
   protectedLand?: HistoricLand;
   /** True when a nonzero part of the footprint has an effective requested land use. */

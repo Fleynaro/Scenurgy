@@ -1181,6 +1181,19 @@ On an inferred, flat modern Russian local street, an explicitly residential fron
 Both land uses must own continuous six-metre-deep strips between the turning mouths. A site touching one corner is insufficient. Authored roads, explicit walking demands, other regions, park frontages, slopes and protected land do not opt in. Regional context: [Motovilikha in the Perm Museum of Local Lore](https://old.museumperm.ru/exhibition/61/) and [Samara State Technical University research on the residential quarters of Bezymyanka](https://journals.eco-vector.com/2542-0151/article/view/54053); the measured widths in this planner are a gameplay allocation, not widths taken from either reference. The geometry is checked on generated settlement/service and city/industrial sites, with both orientations, signed owner and neighbour plans, and the actual road/footway contacts in a Mid-LOD owner packet (no image claim).
 
 
+### Reusing a clipped industrial corner
+
+A flat Russian urban block sometimes keeps two perpendicular local street banks,
+but a single depth axis leaves the properly signed industrial corner vacant. The
+ordinary plan keeps its priority. Only a completely covered industrial site with
+no existing building, park, woodland, hard pin, crossing, or authored zero-density
+mask can receive one compact warehouse or workshop. Use the retained street and
+the ordinary light-workyard street table: just one kerb and sidewalk splice, with
+no carriageway, rail or new street. The physical block owns the decision once;
+no neighbour can subdivide the same corner differently. Width, position and
+stock depend on the measured surviving approaches and the town seed.
+See the [native contacts and exclusions](../../../tests/integration/vector/russian-corner-workyards.test.ts).
+
 ### An inhabited border on a wide inward court
 
 A certified inner apartment courtyard can place two or three low resident

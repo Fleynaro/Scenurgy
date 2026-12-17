@@ -1,3 +1,4 @@
+import { recoverCornerWorkyards, type WorkyardCorner } from "./corner-workyards";
 import type { ParishLease } from "./parish/court";
 import { design } from "../resolver/regional-stock";
 import { groveShade, loopPlanting } from "./grove-shade";
@@ -244,6 +245,8 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
  * the door centre, and give a footway a separate civic/service margin. */
 function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
+  if (lot.industrialCorner)
+    return !skipWorkyard&&survey ? industrialCourt(lot,input,survey,"compact")??[] : [];
   let { at, width } = lot;
   const pick = (tag: string) => dice(input.map.seed, id + ":" + tag);
   // Optional lots do not own the adjoining land. Skip a straddling
@@ -666,8 +669,14 @@ export async function infill(
   plan: ReturnType<typeof streets>,
   drives = new Map<string, CourtGate["cut"][]>(),
 ): Promise<Parts & { readonly parishes: readonly ParishLease[] }> {
-  const lots = frontages(plan, input, surface, true);
+  const cornerTrials: WorkyardCorner[] = [];
+  const lots = frontages(plan,input,surface,true,input.industrialCornerBanks && input.landUseCovers
+    ? corner=>cornerTrials.push(corner) : undefined);
   const homeLots = lots.filter(p=>!p.fitness);
+  if (cornerTrials.length) {
+    const survey={plan,surface,lots:homeLots};
+    lots.push(...recoverCornerWorkyards(cornerTrials,input,survey,lots,p=>divide(p,input,survey)));
+  }
   const issues: Issue[] = [],
     instances: Instance[] = [];
   const required = new Map<string, XZ>();
@@ -749,6 +758,7 @@ export async function infill(
       if (resolved.size === slots.length) certifiedStock = resolved;
       else slots = divide(lot, input, survey, false, true);
     }
+    if (lot.industrialCorner && !slots.length) continue;
     const nursery = slots[0]?.id === lot.id + ":nursery:wing";
     if (local && (nursery || slots[0]?.id === lot.id + ":civic-square:hall")) {
       const resolved = new Map<string, Asset>();

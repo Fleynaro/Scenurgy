@@ -1,3 +1,4 @@
+import { surveyWorkyardCorner, type WorkyardBank, type WorkyardCorner } from "./corner-workyards";
 import { blockFace } from "./block-face";
 import { inferDistrict, type SoftDistrict } from "./soft-district";
 import { gateRise } from "./village-gates";
@@ -39,6 +40,8 @@ type Plan = ReturnType<typeof streets>;
 export interface Parcel {
   /** A separately fitted public sports ground, never a housing lot. */
   readonly fitness?: FitnessLease;
+  /** Optional light-industry lease; never a fallback house or exhibition. */
+  readonly industrialCorner?: true;
   /** A signed public-only walk reservation, not a buildable lot or motor gate. */
   readonly parkWalk?: { readonly slots: readonly Slot[]; readonly footprint: readonly Bounds[] };
   /** Shared public verge, admitted only on a surviving native sidewalk. */
@@ -337,7 +340,8 @@ function joinCourtWalks(
  * @param surface - Continuous ground and water.
  * @returns Parcels straddling or owned by this page. No remote mesh work.
  */
-export function frontages(plan: Plan, input: PageInput, surface: Surface, includeFitness = false): Parcel[] {
+export function frontages(plan: Plan, input: PageInput, surface: Surface, includeFitness = false,
+  workyardCorner?: (trial: WorkyardCorner)=>void): Parcel[] {
   const cols = new Map(plan.kept.map((r) => [r.id, r.width]));
   const clear = clearance(plan, input, surface);
   const pedestrian = (occupied: readonly Parcel[]) => {
@@ -389,6 +393,14 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
         ? inferDistrict(input,surface,d,i,j,[a,b,c,e],[south,east,north,west]) : undefined;
       const ns = Number(!!south) + Number(!!north),
         ew = Number(!!east) + Number(!!west);
+      if (workyardCorner && !village && !axial && ns===1 && ew===1 &&
+          input.landUseOverlap?.([a,b,c,e],["industrial"])) {
+        const banks:readonly WorkyardBank[] = south ? [ ["s",south,a,b,c,e] ] : [ ["n",north,c,e,a,b] ];
+        const lateral:WorkyardBank = west ? ["w",west,e,a,b,c] : ["e",east,b,c,e,a];
+        const corner=surveyWorkyardCorner(source,i,j,[...banks,lateral],input,surface,
+          (q,ring,bounds,width)=>clear(d,q,ring,bounds,width));
+        if(corner)workyardCorner(corner);
+      }
       const northSouth =
         !axial &&
         (ns > ew ||
