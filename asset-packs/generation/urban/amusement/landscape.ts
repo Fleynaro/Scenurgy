@@ -2,8 +2,12 @@ import type { Asset, Bounds, Lod, ResolveRequest, Resolved, Values, XYZ } from "
 import { boundsOf, dice } from "../../core/geometry";
 import { offset } from "../metric";
 
-export type Part = Readonly<{ asset: Asset; key: string; at: XYZ; yaw: number }>;
-type Stock = (key: string, classId: string, providerId: string, values: Values, lod?: Lod) => Promise<Resolved>;
+export type Part = Readonly<{
+  asset: Asset; key: string; at: XYZ; yaw: number;
+  /** Named bearing slab for a picnic fixture; the compound verifies this contact. */
+  on?: string;
+}>;
+export type Stock = (key: string, classId: string, providerId: string, values: Values, lod?: Lod) => Promise<Resolved>;
 
 /** @param part - An independent provider, measured in its own axes.
  * @returns Conservative horizontal bounds in court coordinates, in metres. */
@@ -18,7 +22,7 @@ export function footprint(part: Part): Bounds {
  * @returns A single visible mesh set reserved against all three real sizes.
  * Furniture mesh samples are not assumed to share a footprint (e.g. planter
  * foliage or angled plinths). Ground contacts may not move between tiers. */
-async function measure(stock: Stock, level: Lod, key: string, c: string, p: string, values: Values) {
+export async function measure(stock: Stock, level: Lod, key: string, c: string, p: string, values: Values) {
   const active = await stock(key, c, p, values, level);
   if (!active.asset) return;
   const tiers = [active.asset];

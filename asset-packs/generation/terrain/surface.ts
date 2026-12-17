@@ -7,6 +7,7 @@ import type { Knot, LandSurface } from "./fields";
 import { fade, noise, outside, PITCH, STAGE } from "./fields";
 import { waterColumn, WATER_MAX } from "./water";
 import { snowCover } from "./season";
+import { riparianDeposit } from "./riparian-deposit";
 import { terracePigment } from "./riverfront";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
@@ -112,6 +113,12 @@ export function pigment(
       ? Math.abs(noise(seed ^ 1801, p.x + p.z * 0.45, 1.3 * p.z + 2.5 * p.y, 8))
       : 0;
   const mineral = (0.56 + 0.44 * dry) * (0.64 + 0.94 * vein + 0.24 * grain);
+  // Consult the local region only on literal freshwater margins otherwise
+  // outside every context-sensitive mask. Do not feed this new lookup to
+  // the existing farmland, season, or town pigment on ordinary terrain.
+  const deposit = p.literalMargin
+    ? riparianDeposit(seed, p, context ?? contextAt?.(p), zone, grain)
+    : undefined;
   const riverfront = p.riverfront ? terracePigment(p.fresh, p.riverfront) : undefined;
   return soil.map((base, i) => {
     const topsoil =
@@ -136,7 +143,10 @@ export function pigment(
     const finish = riverfront
       ? stone + (Number(riverfront.rgb[i]) - stone) * riverfront.mix
       : stone;
-    const land = (1 - snow) * finish + snow * Number(ice[i]);
+    const bankFinish = deposit
+      ? finish + (Number(deposit.rgb[i]) - finish) * deposit.weight
+      : finish;
+    const land = (1 - snow) * bankFinish + snow * Number(ice[i]);
     const beach = Number(quartz[i]) * (1 + 0.04 * zone);
     const bankColour =
       beach * (1 - rock - marsh) +

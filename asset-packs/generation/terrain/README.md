@@ -44,6 +44,8 @@ The caller supplies the same intersecting features and bounded halo for every jo
   The maximum uncut soil is 2,048 triangles. Each wet face yields at most two water triangles.
   Work is linear in page knots × active feature edges before broad-phase pruning.
 
+Unengineered, explicitly drawn freshwater margins in modern Russian regions can show open sand and gravel bars or darker organic silts. The visible dry width varies along a shoreline with the inherited substrate, wetness, rock and adjacent forest; a wet margin need not trace the entire lake with one colour. This changes native ground albedo only. It adds no draw, collision surface or art texture and never extends a river, moves a lake vertex or regrades a bank. Saltwater, developed riverfront works, field/road shoulders and winter retain their existing finish. [Freshwater deposit checks](../../../tests/integration/vector/russian-fresh-deposit.test.ts) compare real native/horizon output, local regional overrides and two map seeds.
+
 Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts`. The checks read
 the actual indexed surfaces at signed boundaries and independently interpolate random
 interiors, including an oblique river meeting a lake and a road that must not dam it.

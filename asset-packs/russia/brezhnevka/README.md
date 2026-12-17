@@ -31,6 +31,18 @@ builder or dispatch on a style name.
   gable. Give it its own narrow window stacks with `endLights`, or assemble
   the blue-tiled shop block with full `colourBands` and a nonzero `annexDepth`.
   Keep the flat parapet and lift rooms or switch to a pitched metal roof.
+- The [stair landing](landing.ts), not the occupied apartment window, has two
+  construction orders in the same facade bay. A tall factory opening has a
+  shared concrete waterboard and an upper light. A split landing has two
+  deeper jambed openings, a solid intervening pier, and independent metal
+  flashings. Room hits retain the landing role. A close optical opening is
+  not a playable passage. `auto` chooses once per building, weighting by
+  facing and seed; `single` and `split` are independent of facing, and
+  `legacy` reproduces the previous landing. The historic precedents are the
+  [Perm city typology, p. 34](https://permgenplan.ru/wp-content/uploads/2023/03/%D0%93%D0%9F-2022-%D0%9A%D0%9E%D0%9D%D0%A6%D0%95%D0%9F%D0%A6%D0%98%D0%AF-%D0%9F%D0%A0%D0%9E%D0%A1%D0%A2%D0%A0%D0%90%D0%9D%D0%A1%D0%A2%D0%92%D0%95%D0%9D%D0%9D%D0%9E%D0%93%D0%9E-%D0%A0%D0%90%D0%97%D0%92%D0%98%D0%A2%D0%98%D0%AF-%D0%9F%D0%95%D0%A0%D0%9C%D0%A1%D0%9A%D0%9E%D0%93%D0%9E-%D0%93%D0%9E%D0%A0%D0%9E%D0%94%D0%A1%D0%9A%D0%9E%D0%93%D0%9E-%D0%9E%D0%9A%D0%A0%D0%A3%D0%93%D0%90-.pdf#page=34)
+  and [photographs of the Samara panel streets](https://drugoigorod.ru/sun_street/).
+  They ground the range of mass-housing stock; the builder does not replicate a
+  catalog series or infer universal window details from a single building.
 - Old paint (`age`), loss of finish (`wear`), dirt (`grime`), panel repair,
   metal oxidation, glazing haze and sash replacement are separate inputs.
   The seed picks variations by semantic address, not by draw order. Tint
@@ -65,6 +77,7 @@ None of these options selects a material tier. In the fixed close camera of
 masonry, HD adds the view-dependent optical rooms, and Ultra HD refines the
 response at the same **43,448 triangles** on the brick sample.
 
+The historical images and counts below predate the new landing options.
 These images use the shared Models landscape stage, 1536 × 864 Babylon /
 Chromium, Near + Ultra HD. Panel seed 3051 and brick seed 51021 come from
 presets 0 and 5. Panel overview + brick detail framed above; the review plan
@@ -83,11 +96,17 @@ probe and a 2048 shadow target. Interactive partitioning may split the door
 batches. No mobile FPS measurement. Dense custom combinations may exceed
 host budgets; reduce sections or detail rather than discard semantic ranges.
 The signed SDK counts the complete description, including Near features, even
-when building a lower LOD.
+when building a lower LOD. In a verified paired recipe the split landing adds
+up to 60 Near, 34 Mid and 10 Far triangles per landing versus `legacy`, with
+no added material draws. A single opening does not raise the Near or Far
+triangle count; Mid retains one 12-triangle waterboard per landing. The
+[window clearance suite](../../../tests/integration/assets/russia-landing-construction.test.ts)
+casts through the emitted stock, checks all distance tiers, and guards the
+unchanged apartment/entry schedule.
 
 From the repository root, using the workspace's Chromium installation:
 
 ```sh
-npx vitest run tests/integration/assets/russia-brezhnevka.test.ts
+npx vitest run tests/integration/assets/russia-brezhnevka.test.ts tests/integration/assets/russia-landing-construction.test.ts
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs .brezhnevka-review asset-packs/russia/brezhnevka/views.json
 ```

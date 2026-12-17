@@ -6,6 +6,7 @@ import { opening, condenser, type Bay } from "./facade";
 import { loggia } from "./loggia";
 import { crown } from "./crown";
 import { entrance } from "./entrance";
+import { landingOrder, landingOpening, type LandingOrder } from "./landing";
 import { liftEntryFace, liftSection, liftSectionWidth } from "./site";
 
 /** Interior stock begins 3 m under each long wall datum. This covers even a
@@ -16,6 +17,7 @@ const inner = -3;
 /** @param e - Entrance or yard chart. @param p - Admitted component choices.
  * @param owner - Stable section name. @param x - Section axis in chart space.
  * @param width - Room for the two wings and central stair. @param front - Entry face.
+ * @param landing - Construction appointed to the entrance-elevation stair landings.
  * @param top - Roof bearing. The opposite chart rotates 180°, preserving
  * outward depth and the visible quad ordering of the common pane projector. */
 function elevation(
@@ -26,6 +28,7 @@ function elevation(
   width: number,
   front: boolean,
   top: number,
+  landing: LandingOrder,
 ) {
   const { d } = e,
     side = owner + (front ? ".front" : ".rear"),
@@ -81,7 +84,7 @@ function elevation(
   d.group(core, "StairTowerBay", e.at(x, p.plinth, z), side);
   for (let j = front ? 1 : 0; j < p.floors; j++) {
     const id = core + ".floor" + String(j + 1);
-    opening(e, p, {
+    const bay: Bay = {
       owner: core,
       id,
       role: front ? "plaster" : "wall",
@@ -91,7 +94,9 @@ function elevation(
       face: z,
       inner,
       kind: front ? "stair" : "window",
-    });
+    };
+    if (front && landing !== "legacy") landingOpening(e, p, bay, landing);
+    else opening(e, p, bay);
   }
   if (front && p.coreStep > 0 && !retail)
     e.box(
@@ -349,6 +354,7 @@ export function surveyBrezhnevka(
   if (!Number.isInteger(level) || level < 0 || level > 2)
     throw RangeError("Unknown Brezhnevka LOD");
   const d = new Draft(level, seed, interactive);
+  const landing = landingOrder(d, p);
   const width = liftSectionWidth(p),
     height = p.floors * p.storeyHeight,
     top = p.plinth + height;
@@ -386,6 +392,7 @@ export function surveyBrezhnevka(
         width,
         s === 1,
         top,
+        landing,
       );
     if (i === 0) endWall(new Elevation(d, -Math.PI / 2, width / 2 - x), p, id, z);
     if (i === p.sections - 1) endWall(new Elevation(d, Math.PI / 2, width / 2 + x), p, id, -z);

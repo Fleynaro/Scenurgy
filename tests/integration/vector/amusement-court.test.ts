@@ -10,6 +10,7 @@ import { resolveSite } from "../../../asset-packs/generation/urban/amusement/cou
 // eslint-disable-next-line no-restricted-imports -- use the production public paving and route provider catalog.
 import { routeProviders } from "../../../asset-packs/generation/urban/provider";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
+import { amusementCourtExamples } from "../../../apps/client/generation/amusement-court-examples";
 import { packetBytes, readPacket } from "../../../apps/client/generation/packet";
 
 // A fair is an authored use in level urban land. On seed 717 bare
@@ -500,3 +501,125 @@ it("keeps the original offer when optional furniture stock is not installed", as
   expect(furnished.asset).toBeUndefined();
   expect(rejected).toBeGreaterThan(0);
 });
+
+/** @param map - The actual editable map from the Editor.
+ * @param options - Extra park demands used alone or with previous additions.
+ * @returns The same authored terrain and street controls, no fixture-only placement code. */
+function withPicnic(map: VectorMap, options: Values) {
+  const features = map.features.map(f => f.kind === "point" && f.need?.classId === "amusement-court"
+    ? { ...f, need: { ...f.need, params: { ...f.need.params, ...options } } } : f);
+  return { ...map, features };
+}
+
+for (const { name, map } of amusementCourtExamples) it("connects the picnic layout of " + name, async () => {
+  const pier = map.context?.region === "american";
+  const common = { carousel: true, landscape: true }, old = openVectorGeneration(withPicnic(map, common));
+  const next = openVectorGeneration(withPicnic(map, { ...common, picnic: true }));
+  const prefix = "court:picnic-";
+  const digest = (items: readonly Instance[]) => {
+    const d = createHash("sha256");
+    for (const i of items) {
+      d.update(JSON.stringify([i.id,i.at,i.yaw,i.params]));
+      for (const b of i.meshes) d.update(b.positions).update(b.indices);
+    }
+    return d.digest("hex");
+  };
+  let reference: readonly {id: string; at: Instance["at"]}[] | undefined;
+  for (const lod of [2,1,0] as const) {
+    const a = await next.page({page,lod}), b = await old.page({page,lod});
+    expect(a.issues).toEqual([]);
+    expect(b.issues).toEqual([]);
+    const unchanged = (i: Instance) => (i.source === "fair" || i.source === "avenue") && !i.id.startsWith(prefix);
+    expect(digest(a.instances.filter(unchanged))).toBe(digest(b.instances.filter(unchanged)));
+    const newParts = a.instances.filter(i=>i.id.startsWith(prefix));
+    expect(newParts).toHaveLength(3);
+    const get = (key: string) => {
+      const i = a.instances.find(p=>p.id === "court:" + key + ":pin:fair");
+      if (!i) throw Error("Missing picnic surface: " + key);
+      return i;
+    };
+    const tables = newParts.filter(i=>i.classId==="park-table");
+    expect(tables).toHaveLength(pier ? 2 : 1);
+    expect(tables.some(i=>i.params?.shade === true)).toBe(true);
+    const positions = newParts.map(({ id, at }) => ({ id, at }));
+    if (reference) expect(positions).toEqual(reference);
+    else reference = positions;
+    const pad = get("picnic-pad"), walk = get("walk"), w = pavingExtents(walk), p = pavingExtents(pad);
+    const grid = new SurfaceGrid({min:{x:0,z:0},max:{x:128,z:128}});
+    for (const i of a.instances)
+      if (i.classId==="public-paving" || (i.source==="avenue" && i.classId==="road"))
+        for (const m of i.meshes) Array.from(grid.add(i,m));
+    const height = pad.at.y + Number(pad.params?.rise);
+    const sample = (x: number,z: number) => {
+      const hit = grid.sample(x,z);
+      expect(hit?.kind, "native route at " + x + " " + z).toBe("walk");
+      // Near paving bevels both mating courses by 9 mm. A native
+      // continuous strip must keep that shallow seam, not force a flat box.
+      expect(Math.abs((hit?.y ?? Infinity) - height)).toBeLessThan(0.0105);
+    };
+    for (const table of tables) {
+      let lowest = Infinity;
+      for(const m of table.meshes) for(const j of m.indices)
+        lowest = Math.min(lowest, table.at.y + Number(m.positions[3*j+1]));
+      expect(lowest).toBeCloseTo(height,5);
+      sample(table.at.x,table.at.z);
+    }
+    // Both real approaches remain connected. The routes below sample
+    // a 1.4m-wide strip, not a row of exact coplanar edge vertices.
+    const start = pier ? w.loX+0.18 : w.hiX-0.18;
+    const end = pier ? p.loX+0.25 : pavingExtents(tables[0]!).loX-0.13;
+    const routeZ = pier ? p.hiZ - 0.88 : pad.at.z;
+    for (let n=0;n<=96;n++) for (const dz of [-0.69,0,0.69])
+      sample(start + (end-start)*n/96,routeZ+dz);
+    if(pier) for(const table of tables) expect(pavingExtents(table).hiZ).toBeLessThan(p.hiZ-1.64);
+    else {
+      const link = get("picnic-link"), l = pavingExtents(link);
+      expect(l.loX).toBeCloseTo(w.hiX,5);
+      expect(l.hiX).toBeCloseTo(p.loX,5);
+      expect(pavingExtents(tables[0]!).loX-p.loX).toBeGreaterThan(1.6);
+    }
+    const mark = {page,lod,revision:1,epoch:1};
+    expect(packetBytes(readPacket({result:a,stamp:mark,elapsedMs:0},mark))).toBeLessThan(LIMITS.pageBytes);
+    console.log("PICNIC",JSON.stringify({name,lod,pad:pad.at,bounds:p,tables:tables.map(i=>[i.at,i.params?.seats])}));
+  }
+}, 24000);
+
+it("does not reserve picnic stock by default and rejects a blocked new terrace intact", async () => {
+  const map = amusementCourtExamples.find(e=>e.map.context?.region==="american")?.map;
+  if (!map) throw Error("Missing boardwalk control");
+  const obstruction: Pin = { id:"new-terrace-occupied", kind:"point", role:"object", priority:1,
+    at:{x:34,z:43.9}, need:{classId:"fountain",params:{radius:1.55}} };
+  const drawing = {...map,features:[obstruction,...map.features]};
+  const run = (options: Values) => openVectorGeneration(withPicnic(drawing,options)).page({page,lod:2});
+  const old = await run({}), bad = await run({ picnic: true });
+  expect(old.issues).toEqual([]);
+  expect(old.instances.some(i=>i.source==="fair")).toBe(true);
+  expect(old.instances.some(i=>i.source===obstruction.id)).toBe(true);
+  expect(old.instances.some(i=>i.classId==="park-table")).toBe(false);
+  expect(bad.issues.some(i=>i.source==="fair" && i.code==="conflict")).toBe(true);
+  expect(bad.instances.some(i=>i.source==="fair")).toBe(false);
+  expect(bad.instances.some(i=>i.source===obstruction.id)).toBe(true);
+  const malformed = await run({picnic:"false"});
+  expect(malformed.issues.some(i=>i.source==="fair" && i.code==="unsupported")).toBe(true);
+}, 18000);
+
+it("keeps mirrors usable with a surveyed opposite verge and unshaded winter stock", async () => {
+  const size: number[][] = [];
+  for (const [seed, region] of [[261,"russia"],[280,"russia"],[717,"american"]] as const) {
+    const original = amusementCourtExamples.find(e=>e.map.context?.region===region)?.map;
+    if (!original) throw Error("Missing park mirroring control");
+    const authored = withPicnic({ ...original, seed, context: { ...original.context, winter: 0.9 } },
+      { picnic:true, mirror:region==="russia" });
+    const result = await openVectorGeneration(authored).page({page,lod:2});
+    expect(result.issues).toEqual([]);
+    const pad = result.instances.find(i=>i.id==="court:picnic-pad:pin:fair");
+    const walk = result.instances.find(i=>i.id==="court:walk:pin:fair");
+    if (!pad || !walk) throw Error("Expected mirror side or independently clear fallback");
+    expect(pavingExtents(pad).loX).toBeGreaterThanOrEqual(pavingExtents(walk).hiX-1e-4);
+    const tables = result.instances.filter(i=>i.source==="fair"&&i.classId==="park-table");
+    expect(tables).toHaveLength(region==="russia" ? 1 : 2);
+    expect(tables.every(i=>i.params?.shade===false)).toBe(true);
+    size.push(tables.map(i=>Number(i.params?.seats)));
+  }
+  expect(size[0]).not.toEqual(size[1]);
+},18000);

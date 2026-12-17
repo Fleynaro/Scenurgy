@@ -103,6 +103,8 @@ interface Survey {
   sea: number;
   /** Independent fresh channels, including ones crossing dry islands. */
   fresh: number;
+  /** Only a literal lake/river owns the nearest freshwater margin; never coastal fill. */
+  literalMargin?: true;
   /** Optional authored-bank signal; absent on ordinary terrain. */
   riverfront?: number;
   road: number;
@@ -134,6 +136,8 @@ export class Landscape {
   private readonly relief: number;
   private readonly localRelief: ReturnType<typeof reliefPatches>;
   private readonly density: number;
+  /** Reject unrequested regional finishes before any per-station context lookup. */
+  private readonly canHaveRussianBank: boolean;
   private readonly embankment: ReturnType<typeof riverfrontFor>;
   constructor(map: VectorMap) {
     this.seed = map.seed;
@@ -141,6 +145,9 @@ export class Landscape {
     this.localRelief = reliefPatches(map, urbanDensity);
     this.density = map.context?.density ?? 0.5;
     this.embankment = riverfrontFor(map);
+    this.canHaveRussianBank = map.mode === "exterior" && (
+      map.context?.region === "russia" || map.features.some(f => f.context?.region === "russia")
+    );
     this.marine = map.features.some((f) => f.role === "sea");
     this.shoreline = this.marine
       ? new Littoral((p) => this.survey(p))
@@ -184,6 +191,7 @@ export class Landscape {
     let river = Infinity,
       lake = Infinity,
       fresh = Infinity,
+      authoredFresh = Infinity,
       sea = Infinity,
       island = Infinity,
       road = Infinity,
@@ -210,6 +218,7 @@ export class Landscape {
       )
         continue;
       const d = distance(p, f);
+      if (this.canHaveRussianBank && wetFeature && !f.id.startsWith("~auto:")) authoredFresh = min(authoredFresh, d);
       if (
         (f.role === "city" || f.role === "settlement") &&
         !f.id.startsWith("~auto:")
@@ -289,6 +298,8 @@ export class Landscape {
     const work = river === fresh ? embankment?.(p, { river, lake, sea, road }) : undefined;
     return {
       wet: min(fresh, sea),
+      ...(fresh > -6 && fresh < 18 && sea > 65 && fresh === authoredFresh &&
+        { literalMargin: true as const }),
       fresh,
       ...(work && { riverfront: work }),
       sea,

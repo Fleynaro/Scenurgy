@@ -59,6 +59,22 @@ Child dimensions come from all real LODs. Allow the optional edge to fail
 together if the surveyed space, adjacent reservations or terrain cannot
 support it; omit the option for the original proof and geometry.
 
+Add `"picnic": true` in the point's **Overrides** to commission a picnic
+terrace, optionally alongside the carousel and furnished edge. The Garden
+uses a narrow branch to a paved recess with one radial family table beyond
+the passing path. Connector and platform positions are selected from bounded
+space clear of the actual park furniture and planting. If the preferred verge
+is full, try its opposite with the same clearance checks. The Boardwalk takes a
+direct extension with two compact tables aligned along one edge and at least
+1.65 m of unoccupied bypass behind them. The original access and rides stay
+where they were. Table and seat stock is shared with the existing
+[park café](../../../streetscape/park-table/) builder. Seat count varies with
+the occurrence seed; the shade fabric is omitted under strong winter or snow
+demand. Furniture rests on its own nominated paving, checked on all three
+representations. There is no café vendor, ride interaction, or service road.
+The default has no picnic stock; if the full paved approach and terrace do
+not fit, an explicit request declines rather than quietly dropping a table.
+
 The site owns a single reserved envelope, including the complete ride and all
 placed children. Native wheel and landing ports, swept rotor and cabin bounds,
 frame separation, kiosk clearance and the bottom tread are checked inside
