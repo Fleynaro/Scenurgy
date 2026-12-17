@@ -244,6 +244,29 @@ across a drawn river. It does not attach tracks to every generated bridge.
   bank service, four continuous head offsets and LOD geometry. Negative
   maps keep the lakes, reserves and unsupported spans free of invented links.
 
+### Closely staggered authored T-junctions
+
+Two dry flat modern Russian three-way junctions can share the spare outer
+setback of one straight four-lane boulevard. If normal setbacks would delete
+a short surviving link, release at most 0.28 m from each matched mouth and
+retain a continuous minimum 2.025 m paved connector. Neither the authored
+centerline, road width, feeder angle, crossing structure, nor outgoing lane
+profile is reclassified. One party cannot use another approach's reserve:
+the two feeders must be on opposite sides and the pair cannot compete with
+another tight throat. Rail, bridges, relief fitting, protected land and other
+regional stock keep their original admission. Where the native margins do
+not fit, the route still reports the existing diagnostic rather than
+inventing a new road or concealing an unresolvable overlap.
+
+[Native signed-page tests](../../../tests/integration/vector/staggered-throat-continuity.test.ts)
+use an editable Staggered Market variant: at world Z = 18 m, draw an 18 m
+boulevard across X = 0 and two opposite 10.6 m feeders at X = ±13.85 m.
+The sampled connector traverses the tile boundary without a vertical step,
+eight wheel tracks stay supported, and every road and sidewalk mouth mates
+at all three geometry tiers. The 36 m placement remains native old stock;
+the 20 m placement remains refused. These are geometry checks, not a vehicle
+routing, automatic conflict-referee, or performance claim.
+
 ### Opt-in service yard at an authored tram terminus
 
 In the Editor preset **Russian city · Tram service yard**, an ordinary

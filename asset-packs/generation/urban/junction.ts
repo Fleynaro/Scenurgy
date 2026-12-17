@@ -57,3 +57,76 @@ export function trim(runs: readonly Run[]) {
   }
   return nodes;
 }
+
+// Native Roads needs two metres of real contact between projected ends.
+// Staggered authored mouths leave a larger inset on their own arm for the
+// structural hub and a 1.50 m zebra + 1.00 m support tail. Spend only its
+// surplus; this is not a tolerance for overlap or a synthetic road link.
+const sharedSpan = 2.025;
+const spareMouth = 0.28;
+const alignment = 2 * Math.PI / 180;
+
+/**
+ * @param nodes - Original signed hub ownership after trim.
+ * @param runs - Segmented source edges, with both actual mouths.
+ * @param eligible - World-level veto for terrain, rail, and local usage.
+ * @returns Nothing; compacts the existing radii in place, only when the
+ * authored connector can honor both native mouths. Coordinates, widths
+ * and every other route remain authoritative. Changes to a group of three
+ * or more competing mouths are deliberately not inferred.
+ */
+export function shareStaggeredThroat(
+  nodes: Map<string, Junction>,
+  runs: readonly Run[],
+  eligible: (edge: Run, first: Junction, second: Junction) => boolean,
+): void {
+  // Spans far longer (or shorter) than the window are never touched.
+  const changes: { first: Junction; second: Junction; shorten: number }[] = [];
+  const claims = new Map<Junction, number>();
+  for (const edge of runs) {
+    if (!edge.hard || edge.overRiver || edge.use || edge.transitOnly || !edge.baseline) continue;
+    const first = nodes.get(station(edge.a)), second = nodes.get(station(edge.b));
+    if (!first || !second || first === second || first.arms.length !== 3 || second.arms.length !== 3) continue;
+    const length = Math.hypot(edge.a.x - edge.b.x, edge.a.z - edge.b.z);
+    const left = length - first.radius - second.radius;
+    if (left >= 2 || left < sharedSpan - 2 * spareMouth) continue;
+    // Do not retune a member of a larger short-link group. In particular
+    // a second unusable connection is not evidence of another free mouth.
+    if ([first, second].some(n => n.arms.some(({ run, toward }) => {
+      if (run === edge) return false;
+      const next = nodes.get(station(toward));
+      return Math.hypot(toward.x - n.p.x, toward.z - n.p.z) -
+        n.radius - (next?.radius ?? 0) < 2;
+    }))) continue;
+    const along = heading(edge.a, edge.b);
+    /**
+     * @param node - One of the two signed junctions.
+     * @param direction - Bearing toward the other junction.
+     * @returns Side of its strictly local feeder, in the original shared
+     * bearing. A skew, feeder on the same side, or width taper is left to
+     * the standard junction assembly.
+     */
+    function side(node: Junction, direction: number) {
+      if (node.arms.some(a => !a.run.hard || a.run.overRiver || a.run.use || a.run.transitOnly))
+        return;
+      const chosen = node.arms.find(a => a.run === edge);
+      const other = node.arms.find(a => a.run !== edge && a.run.source === edge.source &&
+        a.run.width === edge.width && turn(a.angle, direction) >= Math.PI - alignment);
+      const feeder = node.arms.find(a => a !== chosen && a !== other);
+      if (!chosen || !other || !feeder || feeder.run.source === edge.source ||
+          feeder.run.width >= edge.width || Math.abs(turn(feeder.angle, direction) - Math.PI / 2) > alignment)
+        return;
+      return Math.sign(Math.sin(feeder.angle - along));
+    }
+    const a = side(first, along), b = side(second, along + Math.PI);
+    if (a === undefined || b === undefined || a === b || !eligible(edge, first, second)) continue;
+    const shorten = (sharedSpan - left) / 2;
+    changes.push({ first, second, shorten });
+    for (const node of [first, second]) claims.set(node, (claims.get(node) ?? 0) + 1);
+  }
+  for (const { first, second, shorten } of changes) {
+    if (claims.get(first) !== 1 || claims.get(second) !== 1) continue;
+    first.radius -= shorten;
+    second.radius -= shorten;
+  }
+}

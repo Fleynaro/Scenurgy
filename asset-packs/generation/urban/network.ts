@@ -11,7 +11,8 @@ import { station, stitch, strokes, subdivide } from "./strokes";
 import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
 
 import { tramPlan, spanCourse, hubCourses } from "./transit";
-import { trim, type Junction } from "./junction";
+import { shareStaggeredThroat, trim, type Junction } from "./junction";
+import { allocate } from "./projection";
 import { turnHeadClaims } from "./turn-head";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
@@ -317,6 +318,29 @@ export function streets(input: SurveyInput, surface: Surface) {
   const { edges, towns, kept, exchanges, area, tram, depots } = bed(input, surface, issues);
   if (towns.length) edges.push(...riverStreets(input, surface, bed));
   const nodes = trim(edges);
+  shareStaggeredThroat(nodes, edges, (edge, a, b) => {
+    const middle = interpolate(a.p, b.p, .5);
+    // No overlays on an authored rail, marine approach, elevated street,
+    // inherited terrain fit, or another region's crossing rules. Sampling
+    // both ports and the sketched connector keeps seam owners in agreement.
+    for (const [p, reach] of [[a.p, a.radius], [middle, edge.radius], [b.p, b.radius]] as const) {
+      const c = input.contextAt?.(p);
+      if (c?.region !== "russia" || (c.era ?? "modern") !== "modern" || (c.scifi ?? 0) > .65 ||
+          (c.urbanRelief ?? 0) !== 0 || surface.wetDistance(p) <= reach + edge.radius + 2)
+        return false;
+    }
+    if (input.protectedLand?.(laneEnvelope(edge.a, edge.b, edge.radius, .75))) return false;
+    const c = input.contextAt?.(middle);
+    const motorLanes = (r: Run) => allocate({ from: 0, to: 1, width: r.width,
+      ...(r.walks && { walks: r.walks }) }, c).lanes;
+    for (const n of [a, b]) {
+      if (n.arms.some(({ run }) => tram.has(run)) ||
+          n.arms.filter(({ run }) => run.source === edge.source && motorLanes(run) === 4).length !== 2 ||
+          n.arms.filter(({ run }) => run.source !== edge.source && motorLanes(run) === 2).length !== 1)
+        return false;
+    }
+    return true;
+  });
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))
