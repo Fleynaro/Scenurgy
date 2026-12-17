@@ -846,3 +846,25 @@ unserved frontage (162). Paths, actual native blockers and foliage are tested
 separately. The optional Near and Mid understorey shares the existing brush
 material and is non-colliding. Far, winter dormancy and zero-detail or bare
 planting masks retain the original pavement.
+
+## Raised neighbourhood feeder crossings
+
+An automatically generated, dry Russian 10.6/10.6/8.8 metre T can carry a
+pedestrian-priority table on its narrow existing feeder. This is not a different
+topology: all original corridors, tyre widths, collector junction stock and
+sidewalk elevations are retained. First require the ordinary feeder crossing,
+then verify its two walking banks, an actual straight feeder, neighbourhood
+context, and one owner for both the receiving road and departing zebra. Include
+signed existing driveway, street utility, authored feature, terrain and rail
+vetoes; don't move them to fit. Where the feeder is unsupported, keep the same
+ordinary lowered crossing.
+
+The actual wearing surface rises 0.15 m to the retained walking datum. Two
+smooth native ramps preserve the untouched sockets. Paint uses the same
+indexed wearing surface, and a successful replacement physically removes the
+old feeder zebra and lowered pads. Resolve the replacement provider before
+changing the old junction; a declined build leaves both entirely intact.
+Through arms or protected junctions that never qualified are unchanged.
+The native acceptance fixture covers two real editable maps and an independently
+authored control. It checks old route ports, physical tyres and both walking
+banks at every geometry LOD rather than relying on markings or a flat decal.

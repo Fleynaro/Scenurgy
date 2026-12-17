@@ -117,3 +117,18 @@ walk width lowers both roadward rims over the painted span. A rising
 or curved approach still follows its 3D frames but does not infer
 an unsurveyed ramp. Old roads and standalone Models recipes need no
 new setting. Check the [indexed geometry and drive sampler](../../../tests/integration/vector/regional-footways.test.ts).
+
+### Internal raised feeder table
+
+Regional generation can pass a single admitted feeder-end table through
+the optional native projection argument (not an authored/interchange builder
+setting). It requires an isolated level road, two normal 0.15 m kerbs,
+no drive cuts, curves, blocked guideways or independently fitted grades.
+Its adaptive stations refine only the two short ramps and the raised top.
+The main roadway, shoulder, real contact and transferred zebra use the
+same indexed support; the fixed sidewalk datum instead tapers its inside
+kerb smoothly to the wearing surface. Original end ports are unchanged.
+An introduced table reuses both wearing/paint batches. No design approval
+or claim of support for edited/industrial/graded roads follows from this
+narrow product option. See the [regional generator](../../generation/urban/README.md)
+and [native regression tests](../../../tests/integration/vector/russian-raised-feeder-crossing.test.ts).

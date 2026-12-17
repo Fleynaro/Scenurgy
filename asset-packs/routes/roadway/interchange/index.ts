@@ -1,5 +1,6 @@
 import type { Footway } from "../footway";
 import type { DriveCut } from "../dropped-crossings";
+import type { PriorityTableEnd } from "../priority-table";
 import { addTurnHead, type TurnEnd } from "../turn-head";
 import { RouteSkin } from "../../core/skin";
 import { offset } from "../../core/index";
@@ -60,6 +61,7 @@ function assemble(
   footway?: Footway,
   separated?: ReadonlySet<string>,
   surveyedTurn = false,
+  priorityTable?: PriorityTableEnd,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
@@ -98,6 +100,9 @@ function assemble(
       plan.spans.some(({ from, to, edge }) => from.radius || to.radius || edge.bridge || edge.bend ||
         from.at[0] !== to.at[0] || from.at[1] !== to.at[1] || from.at[2] >= to.at[2])))
     throw new RangeError("Turn head needs a true straight level terminal");
+  if(priorityTable && (plan.spans.length!==1 || graph.edges.length!==1 || heads?.length || separated?.size ||
+      surveyedTurn || cuts?.length || plan.spans.some(({edge})=>edge.bridge||edge.oneWay||edge.bend)))
+    throw new RangeError("Priority table must stay on an isolated feeder");
   const exposure = roadExposure(look);
   const eligible = exposure
     ? plan.spans.filter(({ edge }) => !edge.bridge && !edge.oneWay).length
@@ -138,6 +143,7 @@ function assemble(
       edge.bridge || edge.oneWay ? undefined : style,
       cuts,
       footway,
+      priorityTable,
     );
     const first = skin.contact.length;
     row.build(!from.radius && !heads?.includes("start"), !to.radius && !heads?.includes("end"),
@@ -260,7 +266,8 @@ function assemble(
  * and packed geometry as the sealed pathway. No authority to bind or write.
  * @param separated - World planner-certified rail arms only, not a Director graph control.
  * @param surveyedTurn - The two external native sockets already bound one actual
- * raised tram curve. Use one shared cut for its fan and both internal throats. */
+ * raised tram curve. Use one shared cut for its fan and both internal throats.
+ * @param priorityTable - Single isolated auto feeder with independently certified walks. */
 export function projectInterchange(
   graph: RoadNetwork,
   edits: RoadEdits = {},
@@ -272,8 +279,9 @@ export function projectInterchange(
   footway?: Footway,
   separated?: ReadonlySet<string>,
   surveyedTurn = false,
+  priorityTable?: PriorityTableEnd,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn, priorityTable);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

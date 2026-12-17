@@ -1,4 +1,5 @@
 import type { Bounds, Context, XYZ, XZ } from "../contracts";
+import type { PriorityTableEnd } from "@scenurgy/routes-pack/roadway";
 
 /**
  * A local network, not the provider's recipe. All centreline coordinates are
@@ -6,6 +7,8 @@ import type { Bounds, Context, XYZ, XZ } from "../contracts";
  * Director never has to name internal links, sockets or a graph provider.
  */
 export interface RouteSpec {
+  /** Owner-certified replacement for one existing residential zebra. */
+  readonly priorityTable?: PriorityTableEnd;
   /** Degree-one sockets with measured local bearing for a passenger-car turnaround. */
   readonly turnHeads?: readonly ("start" | "end")[];
   /** A directionally fitted crossing has two surveyed landing banks.

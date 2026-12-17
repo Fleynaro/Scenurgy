@@ -3,6 +3,8 @@ import { regionalAsphalt } from "./street-finish";
 import type { CourtGate } from "./court-access";
 import { publicWay } from "./sidewalk";
 import { depotAsset } from "./depot";
+import { priorityCrossings } from "./priority-crossings";
+import type { RoadPiece, RouteSpec } from "./types";
 import type { Instance, Issue, PageInput, Parts, Surface } from "../contracts";
 import { boundsOf, inBounds, owner } from "../core";
 import { expand, touches } from "../core/spatial";
@@ -39,6 +41,39 @@ export async function buildUrban(
   // guess at a garage mouth from the local visible building instances.
   const drives = new Map<string, CourtGate["cut"][]>();
   const district = await infill(layout, surface, plan, drives);
+  const contextFor = (piece: RoadPiece) => {
+    const ambient=(input.streetContextAt??input.contextAt)(piece.at);
+    return plan.heritage.has(piece.id) ? { ...ambient, era:"medieval" } : ambient;
+  };
+  /** Build the exact original owner recipe, or its checked local replacement. */
+  const resolveRoad = (piece: RoadPiece, route: RouteSpec) => {
+    const { id,classId,at,yaw }=piece;
+    const context=contextFor(piece);
+    const verifyLevelBed=grade && context.wetness && context.roadWear &&
+      regionalAsphalt(context) && grade.localBed(piece);
+    return input.resolve({
+      id,classId,seed:input.map.seed,route,
+      ...(context.roadWear || context.wetness || (grade && regionalAsphalt(context))
+        ? { routeTransform:{ x:at.x,z:at.z,yaw,
+          ...(grade && { verticalPostfit:true as const }),
+          ...(verifyLevelBed && { verifyLevelBed:true as const }),
+        } } : {}),
+      context,lod:input.lod,...(input.signal && {signal:input.signal}),
+    });
+  };
+  const tables=new Map<string,Awaited<ReturnType<typeof resolveRoad>>>();
+  const movedZebras=new Map<string,number>();
+  // Replace a complete crossing, never only its paint. Resolve/check the
+  // real raised roadway first. If a provider declines there is no edit at
+  // either actor and the normal lowered zebra stays at the old hub.
+  if(!grade) for(const site of priorityCrossings(input,pieces,surface,drives,plan.heritage)) {
+    const candidate=await resolveRoad(site.road,{ ...site.road.route,priorityTable:site.end });
+    if(candidate.issue || !candidate.asset.meshes.some(m=>m.surfaces?.some(s=>
+      s.part.endsWith(".priority-table.plateau") && s.indexCount>0)) ||
+      !candidate.asset.meshes.some(m=>m.surfaces?.some(s=>s.part.includes(".priority-table.crossing.stripe.") && s.indexCount>0))) continue;
+    tables.set(site.road.id,candidate);
+    movedZebras.set(site.hub.id,site.arm);
+  }
   const dependencies = new Map<string, ReturnType<typeof owner>>();
   const visible = new Set<string>();
   for (const { id, run } of paved) {
@@ -51,7 +86,13 @@ export async function buildUrban(
         ? directTraffic(piece, input.contextAt(at), grade)
         : undefined;
     const cuts = drives.get(id);
-    const route = directed?.route ?? (cuts ? { ...piece.route, drives: cuts } : piece.route);
+    const original=directed?.route ?? (cuts ? { ...piece.route, drives:cuts } : piece.route);
+    const replaced=movedZebras.get(id);
+    const route=replaced===undefined ? original : {...original,links:original.links.map((span,i)=>{
+      if(i!==replaced) return span;
+      const {crossing: _oldDroppedCrossing,...retained}=span;
+      return retained;
+    })};
     if (directed)
       await realizeTraffic(
         input,
@@ -97,34 +138,8 @@ export async function buildUrban(
         continue;
     }
     input.signal?.throwIfAborted();
-    const ambient = (input.streetContextAt ?? input.contextAt)(at);
-    const context = plan.heritage.has(id)
-      ? { ...ambient, era: "medieval" }
-      : ambient;
-    // A neighbouring hill enables the fitter even on untouched streets.
-    // Only its measured tyre bed, not the map flag, can certify level water.
-    const verifyLevelBed = grade && context.wetness && context.roadWear &&
-      regionalAsphalt(context) && grade.localBed(piece);
-    const result = await input.resolve({
-      id,
-      classId,
-      seed: input.map.seed,
-      route,
-      ...(context.roadWear || context.wetness || (grade && regionalAsphalt(context))
-        ? {
-            routeTransform: {
-              x: at.x,
-              z: at.z,
-              yaw,
-              ...(grade && { verticalPostfit: true as const }),
-              ...(verifyLevelBed && { verifyLevelBed: true as const }),
-            },
-          }
-        : {}),
-      context,
-      lod: input.lod,
-      ...(input.signal && { signal: input.signal }),
-    });
+    const context = contextFor(piece);
+    const result = tables.get(id) ?? await resolveRoad(piece,route);
     if (result.issue) {
       const problem: Issue = { ...result.issue, source };
       issues.push(problem);

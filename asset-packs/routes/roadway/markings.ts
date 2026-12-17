@@ -127,15 +127,11 @@ export function markings(row: Pavement, oneWay = false, reserve = 0, curvedGuide
       if (i === divider) {
         for (const sign of p.doubleLine ? [-1, 1] : [0]) {
           const left = x + (sign * 0.9 - 0.5) * line;
-          row.ribbon(
-            id + ".median." + String(sign + 1),
-            "divider",
-            start,
-            end,
-            left,
-            left + line,
-            0.009,
-          );
+          const tag = id + ".median." + String(sign + 1);
+          if (row.table) {
+            row.ribbon(tag,"divider",start,row.table.plateauStart,left,left+line,0.009);
+            row.ribbon(tag,"divider",row.table.plateauEnd,end,left,left+line,0.009);
+          } else row.ribbon(tag,"divider",start,end,left,left+line,0.009);
         }
       } else if (p.gap === 0)
         row.ribbon(id + ".continuous", "paint", start, end, x - line / 2, x + line / 2, 0.009);
@@ -184,6 +180,16 @@ export function markings(row: Pavement, oneWay = false, reserve = 0, curvedGuide
           );
         }
       }
+  }
+  // A neighbourhood's unstriped carriageway may still have a signed crossing.
+  // This paint belongs to the table programme, never to the lane-divider guard.
+  if (row.table) {
+    const bars=Math.max(2,Math.floor(2*running/0.8)), width=2*running/bars;
+    for(let i=0;i<bars;i++) {
+      const x=-running+(i+0.22)*width;
+      row.ribbon("priority-table.crossing.stripe."+String(i),"paint",
+        row.table.plateauStart+0.15,row.table.plateauEnd-0.15,x,x+0.56*width,0.01);
+    }
   }
   if (!skin.lod && p.reflectorPitch) {
     for (const side of [-1, 1]) {

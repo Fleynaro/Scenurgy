@@ -1,4 +1,5 @@
 import { pavedTop, type Footway } from "./footway";
+import { priorityTableProfile, type PriorityTableEnd, type PriorityTableProfile } from "./priority-table";
 import { channelSector, type guidewayCutters } from "./interchange/motor-bands";
 import { droppedCrossings, type DriveCut } from "./dropped-crossings";
 import { cross, dot, offset, routeFrame, shift, sub } from "../core/index";
@@ -43,12 +44,15 @@ export class Pavement {
   readonly step: number;
   readonly bays: number;
   readonly damaged = new Set<number>();
+  readonly table: PriorityTableProfile | undefined;
+  private readonly levelFrames: readonly RouteFrame[] | undefined;
   private rutFits = 0;
   private repairFits = 0;
   /** @param skin - Receiver. @param id - Edge address. @param path -
    * Finished alignment. @param p - Validated dimensions. @param verticalDepth -
    * Exact two-station planar slab with vertical, rather than normal, depth.
-   * The caller must have admitted a straight constant-grade one-bay section. */
+   * The caller must have admitted a straight constant-grade one-bay section.
+   * @param tableEnd - Optional planner-owned flat, isolated feeder crossing. */
   constructor(
     readonly skin: RouteSkin,
     readonly id: string,
@@ -58,6 +62,7 @@ export class Pavement {
     readonly exposure?: ReturnType<typeof roadExposure>,
     readonly cuts?: readonly DriveCut[],
     readonly footway?: Footway,
+    tableEnd?: PriorityTableEnd,
   ) {
     admitRoad(path, p);
     if (
@@ -67,9 +72,21 @@ export class Pavement {
       throw new RangeError("Vertical grade strip requires one straight intact slab");
     // A constant-grade plane needs no extra stations; intermediate Float32
     // rounding would otherwise kink an exact foundation/support interface.
-    this.frames = verticalDepth ? [routeFrame(path, 0), routeFrame(path, 1)] : stations(path);
+    const base = verticalDepth ? [routeFrame(path, 0), routeFrame(path, 1)] : stations(path);
+    this.step = path.length / (base.length - 1);
+    if (tableEnd && (verticalDepth || path.bend || path.rise || path.bank || cuts?.length ||
+        !footway || footway.postfit || p.crossing || p.holes || exposure ||
+        Math.min(p.walkLeft,p.walkRight) < 1.25))
+      throw new RangeError("Priority table is not an independently admitted level crossing");
+    this.table = tableEnd ? priorityTableProfile(path.length,tableEnd,p.curb,base.length-1) : undefined;
+    // Move only the wearing stripe's datum. A pedestrian stays at the old
+    // sidewalk height; the kerb tapers away into the road at the flush top.
+    this.levelFrames = this.table?.stations.map(s=>routeFrame(path,s/path.length));
+    this.frames = this.levelFrames?.map((frame,i)=>{
+      const lift=this.table!.lift(this.table!.stations[i]!);
+      return lift ? {...frame,center:shift(frame.center,[0,1,0],lift)} : frame;
+    }) ?? base;
     this.bays = this.frames.length - 1;
-    this.step = path.length / this.bays;
     this.section = roadSection(p);
   }
   /** @param i - Inclusive frame index. @returns Actual structural cross-section. */
@@ -78,10 +95,30 @@ export class Pavement {
     if (!f) throw new RangeError("Station outside section");
     return f;
   }
+  /** @param i - Inclusive station index. @returns Station before local elevation. */
+  station(i: number) { return this.table?.stations[i] ?? i*this.step; }
+  /** @param i - Bay index. @returns Real cut length, preserving ordinary grid arithmetic. */
+  span(i: number) { return this.table ? this.station(i+1)-this.station(i) : this.step; }
+  /** @param s - A signed path station. @returns The containing road bay index. */
+  private bay(s: number) {
+    let low=0, high=this.bays;
+    while (high-low>1) {
+      const n=(low+high)>>>1;
+      if(this.station(n)<=s) low=n;
+      else high=n;
+    }
+    return low;
+  }
+  /** @param i - Inclusive station index. @returns Undisturbed sidewalk datum. */
+  private walkFrame(i: number) { return this.levelFrames?.[i] ?? this.frame(i); }
   /** @param s - Length coordinate. @param x - Signed lateral position.
    * @param h - Normal height. @returns Chord-interpolated point; decorative
    * strips must meet the same piecewise support as the driving surface. */
   point(s: number, x: number, h = 0): Point {
+    if(this.table) {
+      const q=Math.max(0,Math.min(s,this.path.length)), i=this.bay(q);
+      return mix(offset(this.frame(i),x,h),offset(this.frame(i+1),x,h),(q-this.station(i))/this.span(i));
+    }
     const u = Math.max(0, Math.min(this.bays, s / this.step));
     const index = Math.min(this.bays - 1, Math.floor(u));
     return mix(offset(this.frame(index), x, h), offset(this.frame(index + 1), x, h), u - index);
@@ -103,12 +140,11 @@ export class Pavement {
     h: number,
     skipDamage = false,
   ) {
-    const first = Math.max(0, Math.floor(s0 / this.step));
-    const stop = Math.min(this.bays, Math.ceil(s1 / this.step));
+    const first = this.table ? this.bay(s0) : Math.max(0, Math.floor(s0 / this.step));
+    const stop = this.table ? this.bay(s1)+1 : Math.min(this.bays, Math.ceil(s1 / this.step));
     for (let i = first; i < stop; i++) {
       if (skipDamage && this.damaged.has(i)) continue;
-      const start = Math.max(s0, i * this.step),
-        end = Math.min(s1, (i + 1) * this.step);
+      const start = Math.max(s0,this.station(i)), end = Math.min(s1,this.station(i+1));
       if (end - start < 1e-5) continue;
       this.skin.quad(
         this.id + "." + name,
@@ -128,8 +164,7 @@ export class Pavement {
   crater(lane: number, i: number, x: number, name: string, look?: RutTreatment) {
     const p = this.p,
       rand = look?.random ?? ((j: number) => noise(p.seed, lane, i, j));
-    const s0 = i * this.step,
-      sw = this.step;
+    const s0 = this.station(i), sw = this.span(i);
     const w = p.laneWidth,
       inset = look ? wearInset(p, this.exposure) : 0,
       cx = look
@@ -195,10 +230,11 @@ export class Pavement {
       const a = this.frame(i),
         b = this.frame(i + 1);
       const rand = (salt: number) => noise(p.seed, lane, i, salt);
-      const start = i * this.step;
-      const reserved =
+      const start = this.station(i), step = this.span(i);
+      const table = this.table && start < this.table.end && start + step > this.table.start;
+      const reserved = table ||
         (p.crossing & 1 && start < p.crossDepth + 1) ||
-        (p.crossing & 2 && start + this.step > this.path.length - p.crossDepth - 1);
+        (p.crossing & 2 && start + step > this.path.length - p.crossDepth - 1);
       if (!reserved && rand(0) < p.holes) {
         this.crater(lane, i, l, name);
         continue;
@@ -226,7 +262,9 @@ export class Pavement {
         dot(cross(sub(C, A), sub(D, A)), b.up) <= 0
       )
         throw new RangeError("Folded lane surface");
-      skin.quad(name, "road", A, B, C, D, true);
+      const top = table && start >= this.table!.plateauStart-1e-7 && start+step <= this.table!.plateauEnd+1e-7;
+      skin.quad(table ? name+(top ? ".priority-table.plateau" : ".priority-table.ramp") : name,
+        "road", A, B, C, D, true);
       if (style && style.kind === "repair") {
         repair(this, l, i, style.random, name + ".repair." + String(i));
         this.repairFits++;
@@ -234,10 +272,10 @@ export class Pavement {
       if (skin.lod === 0 && !reserved && rand(1) < p.crackDensity) {
         const id = name + ".crack." + String(i);
         let x = l + p.laneWidth * (0.21 + 0.15 * rand(2)),
-          s = start + 0.13 * this.step;
+          s = start + 0.13 * step;
         for (let j = 0; j < 4; j++) {
           const y = l + p.laneWidth * (0.28 + 0.13 * j + 0.11 * rand(30 + j)),
-            end = s + 0.18 * this.step;
+            end = s + 0.18 * step;
           const thickness = 0.009 + 0.019 * rand(40 + j);
           skin.quad(
             id,
@@ -288,30 +326,35 @@ export class Pavement {
           true,
         );
       if (!w || lowered) continue;
+      const u=this.walkFrame(i), v=this.walkFrame(i+1);
       if (p.curb) {
-        // The exposed inner face carries a kerb identity. The continuous
-        // under-slab owns the underside, so avoid buried duplicate quads.
-        const a0 = offset(a, x0),
-          a1 = offset(a, x1),
-          b0 = offset(b, x0),
-          b1 = offset(b, x1);
-        const A = offset(a, x0, p.curb),
-          B = offset(b, x0, p.curb),
-          C = offset(b, x1, p.curb),
-          D = offset(a, x1, p.curb);
-        skin.quad(name + (leftSide ? ".fascia" : ".kerb"), "kerb", a0, b0, B, A, true);
-        skin.quad(name + (leftSide ? ".kerb" : ".fascia"), "kerb", a1, D, C, b1, true);
+        // Only the inside face approaches the raised wearing surface. Do
+        // not move the bank or dispatch a degenerate collider at the crest.
+        const a0 = offset(leftSide ? u : a, x0),
+          a1 = offset(leftSide ? a : u, x1),
+          b0 = offset(leftSide ? v : b, x0),
+          b1 = offset(leftSide ? b : v, x1);
+        const A = offset(u, x0, p.curb),
+          B = offset(v, x0, p.curb),
+          C = offset(v, x1, p.curb),
+          D = offset(u, x1, p.curb);
+        const left = name + (leftSide ? ".fascia" : ".kerb");
+        const right = name + (leftSide ? ".kerb" : ".fascia");
+        if (!this.table || leftSide || B[1]-b0[1]>1e-6) skin.tri(left,"kerb",a0,b0,B,true);
+        if (!this.table || leftSide || A[1]-a0[1]>1e-6) skin.tri(left,"kerb",a0,B,A,true);
+        if (!this.table || !leftSide || D[1]-a1[1]>1e-6) skin.tri(right,"kerb",a1,D,C,true);
+        if (!this.table || !leftSide || C[1]-b1[1]>1e-6) skin.tri(right,"kerb",a1,C,b1,true);
         if (!i && start) skin.quad(name + ".endcap.start", "kerb", a0, A, D, a1, true);
         if (i === this.bays - 1 && end) skin.quad(name + ".endcap.end", "kerb", b0, b1, C, B, true);
       }
       if (stock) {
         skin.contactQuad(
-          offset(a, x0, p.curb), offset(b, x0, p.curb),
-          offset(b, x1, p.curb), offset(a, x1, p.curb),
+          offset(u, x0, p.curb), offset(v, x0, p.curb),
+          offset(v, x1, p.curb), offset(u, x1, p.curb),
         );
         if (flat && i % 4) continue;
-        const next = flat ? this.frame(Math.min(this.bays, i + 4)) : b;
-        const from = leftSide ? a : next, to = leftSide ? next : a;
+        const next = flat ? this.walkFrame(Math.min(this.bays, i + 4)) : v;
+        const from = leftSide ? u : next, to = leftSide ? next : u;
         const edge = leftSide ? x1 : x0, outside = leftSide ? x0 : x1;
         pavedTop(
           skin, name + ".sidewalk", stock,
@@ -362,8 +405,8 @@ export class Pavement {
         skin,
         this.id + ".foundation",
         "base",
-        this.frame(i),
-        this.frame(i + 1),
+        this.walkFrame(i),
+        this.walkFrame(i + 1),
         section.left,
         section.right,
         -p.thickness,

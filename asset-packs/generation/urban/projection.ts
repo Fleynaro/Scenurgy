@@ -14,6 +14,13 @@ import {
 import type { Context, Lod, ResolveRequest } from "../contracts";
 import type { RouteSpec, StreetLink } from "./types";
 
+type RoadSectionEdit = NonNullable<RoadLink["section"]>;
+// Unlike an authored section override, every allocation fills these five
+// measurements before downstream clearance checks inspect the actual lanes.
+type AllocatedStreet = RoadSectionEdit & Required<Pick<
+  RoadSectionEdit, "lanes" | "laneWidth" | "shoulder" | "walkLeft" | "walkRight"
+>>;
+
 /**
  * @param span - Directed road use and the Director's full corridor width.
  * @param context - Local occupation. A blank scope preserves the general street.
@@ -21,7 +28,7 @@ import type { RouteSpec, StreetLink } from "./types";
  * Keep two walks unless the corridor has a signed local survey. Shared lanes
  * still have a real 1.8 m minimum driving surface, not two fictitious lanes.
  */
-export function allocate(span: StreetLink, context?: Context): NonNullable<RoadLink["section"]> {
+export function allocate(span: StreetLink, context?: Context): AllocatedStreet {
   const w = span.width;
   if (!Number.isFinite(w) || w < 2 || w > 30) throw new RangeError("Road corridor outside 2–30 m");
   if (span.use === "ramp") {
@@ -320,7 +327,9 @@ export function projectStreet(
   const { spans } = planNetwork(network, roadSettings(edits));
   // Validate graph size and node indices before traversing the transfer network.
   verifyTransfers(route);
-  let grade = 0;
+  // The compact crossing has level sockets; the peak of its internal
+  // 0.15 m smooth ramp is steeper than the ordinary path's centreline.
+  let grade = route.priorityTable ? 1.5*0.15/2.8 : 0;
   for (const { path, p } of spans) {
     // The inner lane travels a shorter arc than the road centreline. Include
     // the full cross-section here, including the side with the longest walk.
@@ -360,6 +369,7 @@ export function projectStreet(
     separated,
     route.links.length === 2 && separated.size === 2 &&
       !!route.tram?.some(t => t.hub && t.bend && t.height > 0),
+    route.priorityTable,
   );
   return {
     ...native,
