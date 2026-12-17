@@ -197,6 +197,47 @@ function crown(d: Draft, p: Block, width: number, top: number) {
     }
 }
 
+/** @param e - Front elevation carrying this compact stair.
+ * @param p - Existing walk-up profile; no secondary construction seed.
+ * @param section - Owner of this stair and its service hardware.
+ * @param c - Signed centreline in metres.
+ * @param top - Top of the wall, excluding coping and roof.
+ * @returns Nothing. Adds visual stock only on the camera-side wall at local
+ * world scale. Keep clear of the door swing, treads, address and first sill. */
+function stairServices(e: Elevation, p: Block, section: string, c: number, top: number) {
+  const x = p.coreWidth / 2;
+  // The plinth projects 25 mm past the wall. Set the louvres INTO its
+  // exposed face, not on a plane floating in front of the steps.
+  for (const s of [-1, 1]) {
+    const bay = section + (s < 0 ? ".left1" : ".right1");
+    if (e.d.random(bay + ".vent") >= p.ventilation) continue;
+    const u = c + s * (x + 0.52 * p.bayWidth);
+    const id = bay + ".vent";
+    e.box(section, id, "FoundationVent", "rail", u, p.plinth * 0.56, 0.035, 0.72, p.plinth * 0.34, 0.034);
+    e.box(section, id + ".lip", "Louvre", "metal", u, p.plinth * 0.71, 0.055, 0.78, 0.036, 0.085);
+  }
+  // Locate the wall cabinet beneath the lowest ordinary (non-balcony)
+  // sill. An older box has a single cover; a refurbished one has a split
+  // door and wider hood. Neither can project over the approach.
+  const wide = p.finish === "plaster";
+  const meter = section + ".service", u = c + x + 0.63;
+  const y = p.plinth + 0.39, w = wide ? 0.69 : 0.42;
+  e.box(section, meter, "ServiceCabinet", "metal", u, y, 0.086, w, 0.49, 0.184);
+  e.box(section, meter + ".lip", "DripCap", "rail", u, y + 0.25, 0.107, w + 0.065, 0.038, 0.237);
+  if (wide) e.face(section, meter + ".seam", "PanelJoint", "rail", u, y, 0.18, 0.016, 0.45);
+
+  if (p.roof !== "gable" || !p.pipes) return;
+  // Connect the outlet to the actual rotated eave instead of ending at
+  // the top of the walls. The exposed elbow overlaps both ends and stays
+  // inside the existing roof overhang. Flat roofs use an internal drain.
+  const id = section + ".drain0", axis = c - x + 0.05;
+  const lip = top + 0.26 - p.overhang * Math.tan(p.pitch * Math.PI / 180);
+  e.box(section, id, "Drainpipe", "metal", axis, (lip + 0.22) / 2, 0.05, 0.112, lip - 0.22, 0.112);
+  e.box(section, id + ".head", "DrainInlet", "metal", axis, lip - 0.08,
+    p.overhang / 2, 0.145, 0.12, p.overhang);
+  e.box(section, id + ".shoe", "DrainOutlet", "metal", axis, 0.21, 0.15, 0.124, 0.14, 0.27, false, 0.44);
+}
+
 /** Repeated frontage. The bay number increases outwards from either side
  * of the stairwell. Balcony alignment is hashed by vertical stack, never by
  * floor. Feature-local strings keep other choices stable when a count changes.
@@ -253,6 +294,11 @@ function frontage(
       if (f && p.beltHeight > 0 && !d.level)
         e.box(row, row + ".belt", "BeltCourse", "mortar", c, y, 0.012, step, p.beltHeight, 0.032);
     }
+    // The short wings leave a full service zone outside the 2.4 m
+    // approach. Keep Models, single/pair entrances and Far unchanged.
+    if (front && revealRows && pedestrianPrivacy && p.sections === 3 && p.bays === 1 &&
+        p.startFloor > 1 && p.coreWidth >= 2.8 && p.canopyWidth <= 2.4)
+      stairServices(e, p, section, c, top);
     if (d.level < 2)
       for (let k = 0; k < p.pipes; k++) {
         const x = c + (k ? 1 : -1) * (p.coreWidth / 2 + 0.046),

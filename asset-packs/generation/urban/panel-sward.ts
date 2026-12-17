@@ -88,7 +88,7 @@ export function panelSward(
   const { width, depth, apron, garden, axes, rise } = p;
   if (typeof width !== "number" || typeof depth !== "number" || typeof apron !== "number" ||
       typeof garden !== "number" || typeof axes !== "number" || typeof rise !== "number") return;
-  const tiles = panelTiles(width, depth, apron, garden, axes);
+  const tiles = panelTiles(width, depth, apron, garden, axes, undefined, p.centreSpur === true);
   if (!tiles) return;
   const lawn = tiles.filter((t) => t.use === "grass" && Math.min(t.width, t.depth) >= 0.63);
   const occupied = slots.filter((s) => s.id !== paving.id && s.id !== lot.id);

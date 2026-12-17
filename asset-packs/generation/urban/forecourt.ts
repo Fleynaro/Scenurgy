@@ -93,7 +93,7 @@ function forecourt(r: ResolveRequest) {
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
         !(style === "walk" && loopKeys.some(key => k === key)) &&
-        !(court && (k === "garden" || k === "axes" || k === "span" || k === "rear" ||
+        !(court && (k === "garden" || k === "axes" || k === "centreSpur" || k === "span" || k === "rear" ||
           k === "walkLeft" || k === "walkRight" || k === "frontWalk" || k === "restSide")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
         !["width", "depth", "rise", "layout", "apron", "skew", "side"].includes(k),
@@ -258,7 +258,11 @@ function forecourt(r: ResolveRequest) {
     );
   }
   if (court) {
-    const { span, rear, walkLeft, walkRight, frontWalk, restSide } = r.params ?? {};
+    const { span, rear, walkLeft, walkRight, frontWalk, restSide, centreSpur } = r.params ?? {};
+    if (centreSpur !== undefined && (centreSpur !== true || r.context?.region !== "russia" ||
+        (r.context.era !== undefined && r.context.era !== "modern") || width < 28 ||
+        typeof axes !== "number" || axes < 8.6 || walkLeft !== undefined || walkRight !== undefined))
+      return rejection(r, "conflict", "A third stair requires a full, level residential frontage");
     if (restSide !== undefined && (frontWalk === undefined || (restSide !== 1 && restSide !== -1)))
       return rejection(r, "conflict", "A rest bay requires an outer side of a signed footway");
     if (frontWalk !== undefined && (typeof frontWalk !== "number" ||
@@ -275,7 +279,7 @@ function forecourt(r: ResolveRequest) {
       ? { span, rear, ...(typeof restSide === "number" && { restSide }), ...(typeof frontWalk === "number" && { frontWalk }), ...(typeof walkLeft === "number" && typeof walkRight === "number" &&
           { walkLeft, walkRight }) } : undefined;
     const tiles = typeof axes === "number" && typeof setback === "number"
-      ? panelTiles(width, depth, pull, setback, axes, trim) : undefined;
+      ? panelTiles(width, depth, pull, setback, axes, trim, centreSpur === true) : undefined;
     if (!tiles || typeof axes !== "number" || typeof setback !== "number")
       return rejection(r, "conflict", "Entrance aprons do not fit this residential court");
     const snow = r.context?.snow ?? 0;
@@ -299,7 +303,7 @@ function forecourt(r: ResolveRequest) {
         tile.use === "kerb", tile.use === "grass");
     }
     return assetResult(r, "base.public-paving",
-      { width, depth, rise, layout: "slab-court", garden: setback, apron: pull, axes, ...trim },
+      { width, depth, rise, layout: "slab-court", garden: setback, apron: pull, axes, ...(centreSpur && { centreSpur }), ...trim },
       meshes, 0, { x: 0, y: 0, z: 0 });
   }
   if (home && typeof setback === "number" && typeof drive === "number") {

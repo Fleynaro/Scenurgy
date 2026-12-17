@@ -96,7 +96,7 @@ export async function panelPathLight(
   if (typeof width !== "number" || typeof depth !== "number" || typeof apron !== "number" ||
       typeof garden !== "number" || typeof axes !== "number" || typeof rise !== "number") return;
   const entries = panelDoors(host.request);
-  const tiles = panelTiles(width, depth, apron, garden, axes);
+  const tiles = panelTiles(width, depth, apron, garden, axes, undefined, pad.params.centreSpur === true);
   if (!entries?.length || !tiles) return;
   const phase = dice(input.map.seed, b.id + ":entry-light-order");
   const ordered = phase < 0.5 ? entries : [...entries].reverse();

@@ -17,14 +17,16 @@ type Bay = { left: number; right: number; entrance: boolean };
 
 /** @param width - Uncut and surveyed paving, not trimmed street stock.
  * @param axes - Symmetric pair of stair cores, or zero for a single core.
+ * @param centreSpur - Retain a third opening between two outer cores.
  * @returns A full partition of the available width into lawns and paths.
  * Reject a request whose landing would need to be outside its tile. */
-function bays(width: number, axes: number): Bay[] | undefined {
-  if (!Number.isFinite(axes) || axes < 0 || (axes && axes < half + 0.2) ||
+function bays(width: number, axes: number, centreSpur: boolean): Bay[] | undefined {
+  if (!Number.isFinite(width + axes) || axes < 0 || (axes && axes < half + 0.2) ||
+      (centreSpur && axes < 2 * half + 0.2) ||
       axes + half >= width / 2 - 0.2) return;
   const plan: Bay[] = [];
   let left = -width / 2;
-  for (const x of axes ? [-axes, axes] : [0]) {
+  for (const x of centreSpur ? [-axes, 0, axes] : axes ? [-axes, axes] : [0]) {
     plan.push({ left, right: x - half, entrance: false });
     plan.push({ left: x - half, right: x + half, entrance: true });
     left = x + half;
@@ -41,11 +43,16 @@ function bays(width: number, axes: number): Bay[] | undefined {
  * Keep the standard clear apron on shallow or incompatible sites. */
 export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: number) {
   const entries = panelDoors(r);
-  if (!entries?.length || entries.length > 2 || !entries[0]) return;
-  const axes = Math.abs(entries[0].approach[0]);
-  if ((entries.length === 1 && axes > 0.0001) || (entries.length === 2 &&
-      (axes === 0 || !entries[1] || Math.abs(entries[1].approach[0] - axes) > 0.0001))) return;
-  const plan = bays(lot.pavingWidth, axes);
+  if (!entries?.length || entries.length > 3 || !entries[0]) return;
+  const [left, firstToe] = entries[0].approach;
+  const axes = Math.abs(left);
+  const centreSpur = entries.length === 3;
+  if (centreSpur && (r.providerId !== "russia.khrushchyovka" || r.frontage !== "private" ||
+      r.context?.region !== "russia" || entries.some(e => Math.abs(e.approach[1] - firstToe) > 0.0001))) return;
+  const stations = centreSpur ? [-axes, 0, axes] : entries.length === 2 ? [-axes, axes] : [0];
+  if ((entries.length > 1 && !axes) || entries.some((e, i) =>
+    Math.abs(e.approach[0] - Number(stations[i])) > 0.0001)) return;
+  const plan = bays(lot.pavingWidth, axes, centreSpur);
   if (!plan) return;
   // Never place even shallow planting on top of an exterior tread.
   // Staggered façades share a straight, continuous construction line.
@@ -54,7 +61,7 @@ export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: n
   if (garden < 1.5) return;
   const paving = {
     layout: "slab-court", apron: lot.verge + lot.kerbReach,
-    garden, axes,
+    garden, axes, ...(centreSpur && { centreSpur }),
   } satisfies Values;
   const furniture: Slot[] = [];
   const room = garden - shoulder - kerb;
@@ -87,13 +94,17 @@ type Course = {
  * @param apron - Public portion. @param garden - Setback to outermost toe.
  * @param axes - Distance to each entrance, zero for a single centred door.
  * @param trim - Fitted seat, rear release and measured ends of street-facing paving.
+ * @param centreSpur - Cut a full-width third spur from turf and kerb, never on a skew terrace.
  * @returns Interior-disjoint slabs in native pad metres. The 12 cm kerb
  * itself is cut at each real stair, never placed over a continuous decal. */
 export function panelTiles(
   width: number, depth: number, apron: number, garden: number, axes: number,
   trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number; frontWalk?: number; restSide?: -1 | 1 },
+  centreSpur = false,
 ) {
-  const plan = bays(width, axes);
+  if (centreSpur && (trim?.walkLeft !== undefined || trim?.walkRight !== undefined ||
+      trim?.frontWalk !== undefined || trim?.restSide !== undefined)) return;
+  const plan = bays(width, axes, centreSpur);
   const { span, rear } = trim ?? { span: width, rear: 0 };
   if (!Number.isFinite(span + rear) ||
       span < Math.max(6, 2 * (axes + half)) || span > width ||
@@ -101,7 +112,7 @@ export function panelTiles(
   if (!plan || !Number.isFinite(apron + garden) || apron < 2.5 || apron > 7 ||
       garden < 1.5 || garden > (depth - apron) / 2 - 1) return;
   const leftEdge = trim?.walkLeft ?? width / 2, rightEdge = trim?.walkRight ?? width / 2;
-  // Both independent approach strips retain their complete clear width.
+  // All independent approach strips retain their complete clear width.
   if (!Number.isFinite(leftEdge + rightEdge) || Math.min(leftEdge, rightEdge) < axes + half + 0.2 ||
       Math.max(leftEdge, rightEdge) > width / 2) return;
   // A measured terrace can keep a public through walk on its street edge

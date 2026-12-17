@@ -20,6 +20,7 @@ import { formerGarageGarden, opposedGarageCourt } from "./garage-court";
 import { garageYard } from "./garage";
 import { fittedGround, residentialGround } from "./parcel-ground";
 import { panelCourt } from "./panel";
+import { threeStairOffer } from "./three-stair";
 import { panelPair } from "./panel-pair";
 import { residentialBlock } from "./residential-block";
 import { innerYardPocket, innerYardStockFits } from "./inner-yard";
@@ -355,6 +356,13 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   if (!skipCivic && step && survey && civicHost && !park && !landmark && !slots.length) {
     const civic = civicSquare(input, lot, step, survey);
     if (civic) return civic;
+  }
+  // Only a surviving, ordinary frontage can take a different stair rhythm.
+  // The same updated offer reaches both the skyline and the fitted bed.
+  if (step && !slots.length && !park && !landmark && !boundary && local &&
+      options[0] === local && local.providerId === "russia.khrushchyovka") {
+    const stock = stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context);
+    options[0] = threeStairOffer(lot, stock, input.map.seed, step) ?? local;
   }
   // Pull a private facade back by reserving a symmetric 1.7 m garden
   // margin on both sides. Native and horizon projections keep one pivot.
