@@ -11,7 +11,7 @@ import { station, turn } from "./strokes";
  * @param drawnRoads - Authoritative motor corridors (never tram or macro source IDs).
  * @param contextAt - Signed effective region, shared by neighbouring observers.
  * @returns One non-leapfrogging receiving corridor for each end of a
- * layered modern Russian boulevard block. An unfit near street blocks
+ * layered block of modern Russian motor streets. An unfit near street blocks
  * that arm; it is not permission to pave across its curb into a farther one.
  * Other contexts and a single crossing retain the established planner. */
 function layeredReceivers(
@@ -33,8 +33,10 @@ function layeredReceivers(
       ? [{ r, order: hit.u, at: interpolate(r.a, r.b, hit.t) }] : [];
   });
   const drawing = result.filter(({ r }) => r.width >= 8.8 && drawnRoads.has(r.source));
-  if (!drawing.some(({ r }) => r.width >= 18) ||
-      new Set(drawing.map(({ r }) => r.source)).size < 2 ||
+  // Width controls how much space a mouth will need, not whether a
+  // retained motor street may be overpaved. Two ordinary collectors can
+  // leave the same opaque kerb across a recovered arm as a wide avenue.
+  if (new Set(drawing.map(({ r }) => r.source)).size < 2 ||
       new Set(drawing.map(({ at }) => station(at))).size < 2 ||
       !result.every(({ at }) => eligible(at))) return undefined;
   // Other admitted corridors can stand in front of both drawn streets.

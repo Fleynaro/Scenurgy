@@ -95,7 +95,7 @@ async function native(map: VectorMap, pieces: readonly RoadPiece[], center: XZ, 
   }
   const session = openVectorGeneration(map), seen = new Set<string>();
   for (const [key,page] of [...pages.entries()].reverse()) {
-    const result = await session.page({page,lod});
+    const result = await session.page({page,lod,crop:{min,max}});
     expect(result.issues).toEqual([]);
     for (const p of result.instances) {
       if (!keys.has(p.id)) continue;
@@ -135,13 +135,15 @@ function turn(center: XZ, from: number, to: number, wheel: Probe) {
 }
 
 const cases = [
-  {seed:138, level:0, gap:51, witness:pt(-40,62), lod:1},
-  {seed:405, level:53, gap:47, witness:pt(134,113), lod:0},
-  {seed:176, level:-65, gap:51, witness:pt(-88,-4), lod:1},
-] satisfies {seed:number;level:number;gap:number;witness:XZ;lod:Lod}[];
+  {seed:138, level:0, gap:51, witness:pt(-40,62), lod:1, width:18, outerLane:5.0625},
+  {seed:405, level:53, gap:47, witness:pt(134,113), lod:0, width:18, outerLane:5.0625},
+  {seed:176, level:-65, gap:51, witness:pt(-88,-4), lod:1, width:18, outerLane:5.0625},
+  {seed:138, level:0, gap:51, witness:pt(-40,62), lod:2, width:14, outerLane:3.1667},
+  {seed:405, level:53, gap:47, witness:pt(134,113), lod:1, width:16, outerLane:4.3125},
+] satisfies {seed:number;level:number;gap:number;witness:XZ;lod:Lod;width:number;outerLane:number}[];
 
-it.each(cases)("lands an unchanged local chord on the first fitting street (seed $seed)", async ({seed,level,gap,witness,lod}) => {
-  const {map,main,local} = drawing(seed,level,gap,18);
+it.each(cases)("lands an unchanged local chord on the first fitting street (seed $seed, $width m)", async ({seed,level,gap,witness,lod,width,outerLane}) => {
+  const {map,main,local} = drawing(seed,level,gap,width);
   const q = survey(map), edited = survey({ ...map, features: [...map.features].reverse() });
   const at = owner(witness);
   const pieces = q(at);
@@ -172,6 +174,14 @@ it.each(cases)("lands an unchanged local chord on the first fitting street (seed
   const neighbour = owner(far);
   const pages = [...pieces,...q(neighbour),...q({x:at.x,z:at.z-1})];
   const unique = [...new Map(pages.map(r=>[r.id,r])).values()];
+  // Every true feeder connects through a retained native socket, never
+  // through the middle of a second signed carriageway as a second draw.
+  for (const feeder of unique.filter(feed)) for (const road of [main, local]) {
+    const [u,v] = endpoints(feeder), [one,two] = road.points;
+    if (!u || !v || !one || !two) throw Error("Missing feeder or receiving road ends");
+    const hit = cut(u,v,one,two);
+    expect(!!(hit && hit.t>1e-5 && hit.t<1-1e-5)).toBe(false);
+  }
   for (const physical of [candidate,route.r]) for(const plan of [q(neighbour),edited(at)])
     expect(plan.find(p=>p.id===physical.id)).toEqual(physical);
   const { grid,seen } = await native(map,unique,candidate.at,lod);
@@ -188,13 +198,14 @@ it.each(cases)("lands an unchanged local chord on the first fitting street (seed
   for (let s=3; s<=distance(candidate.at,far)-1; s+=0.5)
     for (const tyre of [-0.74,0.74]) wheel(offset(candidate.at,localYaw,tyre,s));
   for (const direction of [bearing,bearing+Math.PI]) turn(candidate.at,localYaw,direction,wheel);
-  through(main,candidate.at,5.0625,wheel);
+  through(main,candidate.at,outerLane,wheel);
   through(local,candidate.at,1.525,wheel);
   console.info("Native receiving roads, sound through wheels and turns", { seed, lod, count, owners:[at,owner(route.r.at)] });
 }, 90000);
 
-it("does not paint an unfit feeder across a second drawn street beside a six-lane avenue", async () => {
-  const {map,main,local} = drawing(176,0,62,24);
+it.each([{width:24, outerLane:8.125}, {width:14, outerLane:3.1667}])(
+"keeps both walk edges if a secondary lane cannot land on the nearer road ($width m)", async ({width,outerLane}) => {
+  const {map,main,local} = drawing(176,0,62,width);
   const ghost=pt(-231.643477,69.125258), at=owner(ghost), q=survey(map);
   const pieces=q(at), [a,b]=local.points;
   if (!a || !b) throw Error("Missing the drawn receiving corridor");
@@ -214,7 +225,7 @@ it("does not paint an unfit feeder across a second drawn street beside a six-lan
     const hit=grid.sample(p.x,p.z);
     if(hit?.kind!==kind || Math.abs(hit.y-y)>0.004) throw Error(JSON.stringify({p,kind,hit}));
   };
-  through(main,ghost,8.125,p=>{ level(p,"road",5.08); });
+  through(main,ghost,outerLane,p=>{ level(p,"road",5.08); });
   through(local,ghost,1.525,p=>{ level(p,"road",5.08); });
   for(let s=-6;s<=6;s+=0.5) for(const side of [-1,1])
     level(offset(ghost,yaw,side*4.4,s),"walk",5.23);

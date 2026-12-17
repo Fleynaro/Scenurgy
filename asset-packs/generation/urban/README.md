@@ -1202,9 +1202,11 @@ sockets in the native results at Near, Mid and Far.
 
 On level modern Russian blocks, a recovered [side street](access.ts) cannot
 pass through a drawn collector or parallel frontage street to reach a more
-distant boulevard. Activate this rule only where its original chord meets
-distinct drawn courses of at least 8.8 m, including an avenue at least 18 m
-wide. Resolve each end independently to the first actual corridor; then
+distant road. Activate this rule where its original chord meets distinct
+Director-drawn roads at least 8.8 m wide, including a pair of ordinary
+collectors without a boulevard. Width still governs the actual junction
+setback, not whether a reachable kerb may be overpaved. Resolve each end
+independently to the first actual corridor; then
 apply the normal dry-bank, minimum length, clearance, retained-lattice and
 tap spacing checks, together with a sweep of the whole new arm against other
 corridors. If the nearest route cannot support a real mouth, omit the
