@@ -153,3 +153,83 @@ it("keeps a single whole route across the two signed owners, independent of obse
   const vertices=route.meshes[0]?.positions;
   expect(vertices?.some((z,i)=>i%3===2&&z+route.at.z>128)).toBe(true);
 },20_000);
+
+/** @param map - Admitted editor drawing with a field authorizing the spine.
+ * @param intensity - Explicit local equipment intensity, not a global override.
+ * @returns The same streets and land, with a different optional park programme. */
+function programme(map: VectorMap, intensity: number): VectorMap {
+  return {...map,features:map.features.map(f=>f.id==="District-green"
+    ? {...f,context:{...f.context,parkPaths:intensity}} : f)};
+}
+
+for (const skew of [false,true]) it("reserves fitted rest places off the "+(skew?"oblique":"parallel")+" public passage", async()=>{
+  const map = drawing(skew), plain = openVectorGeneration(programme(map,.80));
+  const equipped = openVectorGeneration(programme(map,.94));
+  const compare = (i: Instance) => i.source === "District-green" && i.id.includes(":rest:");
+  const variants = new Set<string>();
+  for (const lod of [2,1,0] as const) {
+    const original = await plain.page({page:west,lod});
+    const result = await equipped.page({page:west,lod});
+    expect(original.issues).toEqual([]);expect(result.issues).toEqual([]);
+    expect(original.instances.filter(road)).toEqual(result.instances.filter(road));
+    expect(original.instances.filter(compare)).toEqual([]);
+    const base=original.instances.find(spine), path=result.instances.find(spine);
+    const stock=base?.meshes[0], mesh=path?.meshes[0];
+    if (!base || !path || !stock || !mesh) throw Error("Missing park connection");
+    expect(path.id).toBe(base.id);
+    expect(path.at).toEqual(base.at);
+    // Outer sections and their original sidewalk supports are byte-for-byte identical.
+    for(const offset of [0,18*23]) expect(mesh.positions.slice(offset,offset+36))
+      .toEqual(stock.positions.slice(offset,offset+36));
+    expect(mesh.indices).toEqual(stock.indices);
+    const furniture=result.instances.filter(compare);
+    expect(furniture.filter(i=>i.classId==="bench")).toHaveLength(2);
+    expect(furniture.filter(i=>i.classId==="litter-bin")).toHaveLength(2);
+    expect(Math.sign(Number(path.params?.restFirst))).not.toBe(Math.sign(Number(path.params?.restSecond)));
+    variants.add(JSON.stringify([path.id,path.params,furniture.map(i=>[i.id,i.at,i.yaw])]));
+    const grid=new SurfaceGrid(result.bounds);
+    Array.from(grid.add(path,mesh));
+    for (const f of furniture) {
+      expect(f.meshes.length).toBeGreaterThan(0);
+      // Sample actual bottom vertices (those less than 10 mm above the
+      // provider pivot); no guessed metadata box can satisfy the test.
+      let contacts=0;
+      for(const m of f.meshes)for(let k=0;k<m.positions.length;k+=3) {
+        const y=Number(m.positions[k+1]);
+        if(y<-.01 || y>.010) continue;
+        const p=world(f,Number(m.positions[k]),Number(m.positions[k+2]));
+        const floor=grid.sample(p.x,p.z);
+        expect(floor?.kind).toBe("walk");
+        expect(floor?.y).toBeCloseTo(f.at.y,3);
+        contacts++;
+      }
+      expect(contacts).toBeGreaterThan(3);
+    }
+    const stamp={page:west,lod,epoch:1,revision:1};
+    expect(packetBytes(readPacket({result,elapsedMs:0,stamp},stamp))).toBeLessThan(LIMITS.pageBytes);
+  }
+  expect(variants.size).toBe(1);
+},35_000);
+
+it("keeps off-line furniture and the original spine owner across a signed page seam",async()=>{
+  const original=programme(drawing(false),.94);
+  // Move two bays to opposite sides of the page boundary without moving
+  // the terrain, owner grid, or position of either street mouth.
+  const map={...original,features:original.features.map(f=>f.id!=="Town"&&f.kind!=="point"
+    ? {...f,points:f.points.map(p=>pt(p.x,p.z+65))} : f)};
+  const forward=openVectorGeneration(map), reversed=openVectorGeneration(map);
+  const a=await forward.page({page:west,lod:2});
+  const b=await forward.page({page:adjacent,lod:2});
+  const b2=await reversed.page({page:adjacent,lod:2});
+  const a2=await reversed.page({page:west,lod:2});
+  const rest=(i: Instance)=>i.source==="District-green"&&i.id.includes(":rest:");
+  for (const q of [a,b,a2,b2]) expect(q.issues).toEqual([]);
+  expect(a.instances.filter(spine)).toHaveLength(1);
+  expect(a.instances.filter(spine)).toEqual(a2.instances.filter(spine));
+  expect(b.instances.some(spine)).toBe(false);
+  expect(b.dependencies).toContainEqual(west);
+  expect(a.instances.filter(rest)).toHaveLength(2);
+  expect(b.instances.filter(rest)).toHaveLength(2);
+  expect(a.instances.filter(rest)).toEqual(a2.instances.filter(rest));
+  expect(b.instances.filter(rest)).toEqual(b2.instances.filter(rest));
+},20_000);

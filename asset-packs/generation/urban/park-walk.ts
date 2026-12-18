@@ -6,6 +6,7 @@ import type { Parcel } from "./frontage";
 import { address, corners, cut, distance, heading, occupies, offset, relative, sweep, within } from "./metric";
 import type { streets } from "./network";
 import { parkCourses, parkParams, parkSpineCourses, spineParams, type SpineWidth } from "./park-walk-paving";
+import { parkRestAllowed, type SpineBays } from "./park-spine-bays";
 import type { Slot } from "./pockets";
 import { allocate } from "./projection";
 import type { AccessCurve } from "./quay-access-paving";
@@ -13,7 +14,11 @@ import type { AccessCurve } from "./quay-access-paving";
 type Plan = ReturnType<typeof streets>;
 type Side = -1 | 0 | 1;
 type Bank = { id: string; source: string; at: XZ; yaw: number; length: number; radius: number; left: number; right: number };
-type Candidate = { lot: Parcel; score: number };
+type Candidate = {
+  lot: Parcel;
+  score: number;
+  enrich?: (unclaimed: (bounds: Parcel["bounds"]) => boolean) => Parcel;
+};
 const modern = (c: Context) => c.region === "russia" &&
   (c.era === undefined || c.era === "modern") &&
   c.urbanDetail !== 0 && c.parkPaths !== 0 && (c.industry ?? 0) < 0.45 &&
@@ -136,43 +141,51 @@ export function parkWalks(
         const at = {x: (bounds.min.x+bounds.max.x)/2,z: (bounds.min.z+bounds.max.z)/2};
         const site = input.contextAt(at);
         if (!modern(site) || (site.parkPaths ?? 0) <= 0) continue;
-        const section = (p: XZ, host: Bank, side: number) =>
-          side * relative(host.at, host.yaw, p).x >= host.radius - 1e-7;
-        if (points.some(p => !modern(input.contextAt(p)) || !section(p,a,aSign) ||
-            !section(p,b,bSign) || surface.wetDistance(p) < 15 ||
-            (surface.seaDistance?.(p) ?? Infinity) < 35)) continue;
-        if (input.reservations.some(r => touches(r.bounds, bounds))) continue;
-        const nearby = lots(expand(bounds, 0.08)), found = roads(bounds), veto = limits(bounds);
-        let blocked = false;
-        const footprint = [];
-        for (let i = 1; !blocked && i < rows.length; i++) {
-          const p = rows[i-1], q = rows[i];
-          if (!p || !q) { blocked = true; break; }
-          const quad = [p.left,p.right,q.right,q.left], box = boundsOf(quad);
-          const axis = {x: q.x - p.x, z: q.z - p.z};
-          const run = Math.min(distance(p.left,q.left),distance(p.right,q.right));
-          footprint.push(box);
-          const house = nearby.some(l => touches(l.bounds, expand(box, 0.08)) &&
-            (l.roadWidth === 0 || overlaps(quad, corners(offset(l.at,l.yaw,0,(l.verge+l.kerbReach)/2),
-              l.yaw, l.pavingWidth, l.depth + l.verge + l.kerbReach))));
-          const g = support(quad);
-          // The first/last mouth can extend a short way to the kerb
-          // beyond the park boundary. It cannot follow an empty field.
-          const inside = block ? i > 1 && i < rows.length - 1 : i >= 4 && i <= rows.length - 4;
-          blocked = (inside &&
-            (quad.some(v => !pointInPolygon(v, area.points) || (input.contextAt(v).parkPaths ?? 0) <= 0) ||
-             ((bow !== undefined || block) && quad.some((v,j) => !within(area.points,v,quad[(j+1)%quad.length] ?? v,0))))) ||
-            ["left","right"].some(k => {
-              const p0 = k === "left" ? p.left : p.right, q0 = k === "left" ? q.left : q.right;
-              return axis.x * (q0.x - p0.x) + axis.z * (q0.z - p0.z) <= 1e-5;
-            }) ||
-            Math.abs(q.y - p.y) > 0.052 * run || house ||
-            !g || g.min < 4.999 || g.max > 5.001 || !!input.protectedLand?.(quad) ||
-            !!input.landUseOverlap?.(quad, ["industrial", "service"]) ||
-            veto.some(v => overlaps(quad,v)) ||
-            found.some(f => f.id !== a.id && f.id !== b.id && occupies(quad, f.run));
-        }
-        if (blocked) continue;
+        // Survey the stock strip first. Reuse exactly the same geometry
+        // checks if an accepted park later proposes a larger public footprint.
+        const survey = (rows: ReturnType<typeof parkSpineCourses>) => {
+          const points = rows.flatMap(q => [q.left,q.right]), bounds = boundsOf(points);
+          const section = (p: XZ, host: Bank, side: number) =>
+            side * relative(host.at, host.yaw, p).x >= host.radius - 1e-7;
+          if (points.some(p => !modern(input.contextAt(p)) || !section(p,a,aSign) ||
+              !section(p,b,bSign) || surface.wetDistance(p) < 15 ||
+              (surface.seaDistance?.(p) ?? Infinity) < 35)) return;
+          if (input.reservations.some(r => touches(r.bounds, bounds))) return;
+          const nearby = lots(expand(bounds, 0.08)), found = roads(bounds), veto = limits(bounds);
+          let blocked = false;
+          const footprint = [];
+          for (let i = 1; !blocked && i < rows.length; i++) {
+            const p = rows[i-1], q = rows[i];
+            if (!p || !q) { blocked = true; break; }
+            const quad = [p.left,p.right,q.right,q.left], box = boundsOf(quad);
+            const axis = {x: q.x - p.x, z: q.z - p.z};
+            const run = Math.min(distance(p.left,q.left),distance(p.right,q.right));
+            footprint.push(box);
+            const house = nearby.some(l => touches(l.bounds, expand(box, 0.08)) &&
+              (l.roadWidth === 0 || overlaps(quad, corners(offset(l.at,l.yaw,0,(l.verge+l.kerbReach)/2),
+                l.yaw, l.pavingWidth, l.depth + l.verge + l.kerbReach))));
+            const g = support(quad);
+            // The first/last mouth can extend a short way to the kerb
+            // beyond the park boundary. It cannot follow an empty field.
+            const inside = block ? i > 1 && i < rows.length - 1 : i >= 4 && i <= rows.length - 4;
+            blocked = (inside &&
+              (quad.some(v => !pointInPolygon(v, area.points) || (input.contextAt(v).parkPaths ?? 0) <= 0) ||
+               ((bow !== undefined || block) && quad.some((v,j) => !within(area.points,v,quad[(j+1)%quad.length] ?? v,0))))) ||
+              ["left","right"].some(k => {
+                const p0 = k === "left" ? p.left : p.right, q0 = k === "left" ? q.left : q.right;
+                return axis.x * (q0.x - p0.x) + axis.z * (q0.z - p0.z) <= 1e-5;
+              }) ||
+              Math.abs(q.y - p.y) > 0.052 * run || house ||
+              !g || g.min < 4.999 || g.max > 5.001 || !!input.protectedLand?.(quad) ||
+              !!input.landUseOverlap?.(quad, ["industrial", "service"]) ||
+              veto.some(v => overlaps(quad,v)) ||
+              found.some(f => f.id !== a.id && f.id !== b.id && occupies(quad, f.run));
+          }
+          return blocked ? undefined : { bounds, footprint };
+        };
+        const admission = survey(rows);
+        if (!admission) continue;
+        const {footprint} = admission;
         const w = bounds.max.x - bounds.min.x + 0.001, d = bounds.max.z - bounds.min.z + 0.001;
         const slots: Slot[] = [{ id, at, width: w, depth: d, y: 5,
           options: [{ classId: "public-paving",
@@ -201,7 +214,65 @@ export function parkWalks(
           : address(area.id, Math.floor(at.x / 68), Math.floor(at.z / 68));
         const score = len - (side ? 1.1 : 0) + 1.2 * dice(seed, id + ":fit");
         const old = best.get(key);
-        if (!old || score < old.score || (score === old.score && id < old.lot.id)) best.set(key,{lot,score});
+        if (!old || score < old.score || (score === old.score && id < old.lot.id)) {
+          // Positive walk intensity alone does not fill every green space.
+          // Only the equipped whole-block programme can reserve interior
+          // recesses, after the base spine's route selection is settled.
+          const enrich: Candidate["enrich"] = block && len >= 34 && parkRestAllowed(site) ? unclaimed => {
+            let bays: SpineBays = {first:0,second:0}, kept = admission;
+            const furnishings: Slot[] = [];
+            for (const [part, base] of [["first",7],["second",15]] as const) {
+              const shift = Math.floor(dice(seed,id + ":rest-station:" + part) * 3);
+              const aim = base + shift;
+              const handed = (bays.first ? -Math.sign(bays.first)
+                : dice(seed,id + ":rest-side") < 0.5 ? -1 : 1);
+              for (const hand of [handed,-handed]) {
+                const tryBays = {...bays,[part]:hand*aim};
+                const wider = parkSpineCourses(curve,width,tryBays);
+                const fit = survey(wider), row = wider[aim];
+                if (!fit || !row || !unclaimed(fit.bounds)) continue;
+                // The two fittings face the clear band. Their support
+                // rectangles must lie on the common level portion, not
+                // on a narrowing shoulder or reserved adjoining ground.
+                const apron = wider.slice(aim-1,aim+2);
+                const pad = apron.map(r=>r.left).concat(apron.map(r=>r.right).reverse());
+                const set = (along: number, out: number): XZ => ({
+                  x:row.x+hand*(row.side.x*out+row.side.z*along),
+                  z:row.z+hand*(row.side.z*out-row.side.x*along),
+                });
+                const f = Math.atan2(-hand*row.side.x,-hand*row.side.z);
+                const bench = set(-0.34,width/2+1.52), bin = set(1.05,width/2+1.68);
+                const onPad = (p: XZ, w: number, d: number) => corners(p,f,w,d).every(q =>
+                  pointInPolygon(q,pad) && parkRestAllowed(input.contextAt(q)) &&
+                  hand*((q.x-row.x)*row.side.x + (q.z-row.z)*row.side.z) > width/2+0.45);
+                if (!onPad(bench,1.92,0.84) || !onPad(bin,0.70,0.70)) continue;
+                furnishings.push(
+                  {id:id+":rest:"+part+":bench", at:bench, turn:f, y:5+row.y, width:2.55, depth:2.55,
+                    streetside:"square", options:[{classId:"bench",
+                      params:{places:3,gap:0,width:0.54,shell:"wood",armEnds:false,armStep:0}}]},
+                  {id:id+":rest:"+part+":bin", at:bin, turn:f, y:5+row.y, width:0.75, depth:0.75,
+                    streetside:"square", options:[{classId:"litter-bin"}]},
+                );
+                bays=tryBays;
+                kept=fit;
+                break;
+              }
+            }
+            if (!furnishings.length) return lot;
+            // Keep the original route owner and pivot even when an
+            // asymmetrical recess grows past its bounds into a next page.
+            const extent = (axis: keyof XZ) => 2 * Math.max(at[axis]-kept.bounds.min[axis],
+              kept.bounds.max[axis]-at[axis]) + 0.001;
+            const widthM = extent("x"), depthM = extent("z");
+            return {...lot, bounds:kept.bounds,width:widthM,depth:depthM,pavingWidth:widthM,
+              parkWalk:{footprint:kept.footprint,slots:[
+                {id,at,width:widthM,depth:depthM,y:5,options:[{classId:"public-paving",
+                  params:spineParams(at,curve,width,bays)}]},
+                ...furnishings,
+              ]}};
+          } : undefined;
+          best.set(key,{lot,score,...(enrich ? {enrich} : {})});
+        }
         break;
       }
     };
@@ -296,5 +367,6 @@ export function parkWalks(
   const claims = spatialIndex(raw.map(value => ({ bounds: expand(value.lot.bounds, 9), value })));
   return raw.filter(s => touches(view, s.lot.bounds) &&
     !claims(expand(s.lot.bounds, 9)).some(p => p.score < s.score ||
-      (p.score === s.score && p.lot.id < s.lot.id))).map(p => p.lot);
+      (p.score === s.score && p.lot.id < s.lot.id))).map(p =>
+        p.enrich?.(bounds => !claims(expand(bounds,9)).some(q=>q!==p)) ?? p.lot);
 }

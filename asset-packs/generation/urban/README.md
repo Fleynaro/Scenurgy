@@ -1400,6 +1400,32 @@ engine fit values, not copied park plans or engineering code dimensions.
 compare parallel and oblique authored blocks, both existing street
 meshes, all three LODs, seam ownership and work/quiet/sidewalk vetoes.
 
+### Furnished recesses outside a long park spine
+
+An equipped authored green block (`parkPaths >= 0.82` and at least 0.65
+resolved detail) can reserve one or two off-line resting places. It
+keeps the plain spine if the public programme, available ground, or
+surrounding uses cannot receive a bay. A 34 m minimum chord leaves room
+for two separate interior station bands, well away from the street
+mouths. Seeded station addresses and side preferences choose staggered
+positions; the actual perimeter can refuse one or force the other side.
+Quiet greens and shorter primary connections keep their unobstructed
+plain deck, not a row of unauthorised furniture.
+
+The [bay courses](park-spine-bays.ts) flare 2.45 m outside the existing
+2.4 or 3.2 m through band. Each supported pad brings a native bench and
+bin, with the paved standing space facing the through band. The public
+mouths, original route ID, anchor and page owner stay fixed. No bay
+releases land from another park lease, changes the sidewalk or changes
+the terrain. The entire widened ribbon is re-surveyed against existing
+uses, water, protected land, cross-lot vetoes and actual bearing before
+the two provider slots are laid. The geometry is replayed from the same
+compact parameters at each LOD without an extra paving mesh.
+Contemporary references include the walk and rest areas in
+[Perm's municipal parks archive](https://book.gorodperm.ru/parks) and
+[Samara's Dubovaya Roshcha square](https://visit-samara.ru/places/square-oak-grove).
+These are circulation ideas, not site plans or prescriptive dimensions.
+
 ### Seating under a public square canopy
 
 A square already assigned a fountain can instead become a shaded meeting

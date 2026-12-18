@@ -2,6 +2,7 @@ import { parseLocalId } from "@scenurgy/contracts";
 import type { ResolveRequest, XZ } from "../contracts";
 import { assetResult, rejection } from "../resolver/assets";
 import { accessCourses, type AccessCurve } from "./quay-access-paving";
+import { bayKeys, fitSpineBays, parkRestAllowed, readSpineBays, spineBayParams, type SpineBays } from "./park-spine-bays";
 
 export const parkLayout = "park-walk";
 export const spineLayout = "park-spine";
@@ -37,12 +38,14 @@ export function parkCourses(curve: AccessCurve, side: -1 | 0 | 1, peak: number) 
 
 /** @param curve - Two opposing authored footways, represented at their native lips.
  * @param width - 2.4 m for a turning walk or 3.2 m for direct wider passage.
+ * @param bays - Optional surveyed rest recesses outside the clear band.
  * @returns A full block of signed courses. The centre drains into the
  * surrounding ground, but the public mouths retain the original kerb height. */
-export function parkSpineCourses(curve: AccessCurve, width: SpineWidth) {
-  return accessCourses(curve,{stations:24,half:width/2,minimum:30,maximum:68}).map((row,i) => ({
+export function parkSpineCourses(curve: AccessCurve, width: SpineWidth, bays?: SpineBays) {
+  const rows = accessCourses(curve,{stations:24,half:width/2,minimum:30,maximum:68}).map((row,i) => ({
     ...row, y: grade - (grade - soil) * Math.sin(Math.PI * i / 24) ** 2,
   }));
+  return bays ? fitSpineBays(rows,bays) : rows;
 }
 
 /** @returns Relative geometry settings for the single park lease. */
@@ -54,10 +57,12 @@ export function parkParams(at: XZ, curve: AccessCurve, side: -1 | 0 | 1, peak: n
 
 /** @param at - Neutral stock pivot. @param curve - Surveyed geometry in
  * world metres. @param width - Chosen access width before page clipping.
+ * @param bays - Certified optional seating pad addresses.
  * @returns Reproducible long-route parameters (not borrowed short-path data). */
-export function spineParams(at: XZ, curve: AccessCurve, width: SpineWidth) {
+export function spineParams(at: XZ, curve: AccessCurve, width: SpineWidth, bays?: SpineBays) {
   const data = curve.flatMap(p => [p.x - at.x,p.z - at.z]);
-  return {layout:spineLayout, width, ...Object.fromEntries(keys.map((k,i)=>[k,data[i]??0]))};
+  return {layout:spineLayout, width, ...Object.fromEntries(keys.map((k,i)=>[k,data[i]??0])),
+    ...(bays ? spineBayParams(bays) : {})};
 }
 
 /** @returns Actual gravel deck and its shallow bearing edge. No artificial
@@ -66,12 +71,15 @@ export function parkPaving(r: ResolveRequest) {
   const ctx = r.context, side = r.params?.side, peak = r.params?.parkStation;
   const spine = r.params?.layout === spineLayout;
   const width = r.params?.width;
+  const bays = spine ? readSpineBays(r.params ?? {}) : undefined;
   if (ctx?.region !== "russia" || (ctx.era !== undefined && ctx.era !== "modern") ||
       (ctx.parkPaths ?? 0) <= 0 || ctx.urbanDetail === 0 || r.strictEra === "medieval" ||
-      (spine ? width !== 2.4 && width !== 3.2
+      (spine ? (width !== 2.4 && width !== 3.2) || !bays ||
+        ((bays.first !== 0 || bays.second !== 0) && !parkRestAllowed(ctx))
         : (side !== -1 && side !== 0 && side !== 1) || (peak !== 5 && peak !== 6 && peak !== 7)) ||
       Object.keys(r.params ?? {}).some(k => k !== "layout" &&
-        !(spine ? k === "width" : k === "side" || k === "parkStation") && !keys.some(a => a === k)))
+        !(spine ? k === "width" || bayKeys.some(key => key === k) : k === "side" || k === "parkStation") &&
+        !keys.some(a => a === k)))
     return rejection(r, "unsupported", "Park walk needs a surveyed public park");
   const coords = keys.map(k => Number(r.params?.[k]));
   if (coords.some((n, i) => typeof r.params?.[keys[i] ?? "ax"] !== "number" ||
@@ -84,9 +92,9 @@ export function parkPaving(r: ResolveRequest) {
   const long = spine && (width === 2.4 || width === 3.2);
   const old = !spine && (side === -1 || side === 0 || side === 1) &&
     (peak === 5 || peak === 6 || peak === 7);
-  const params = long ? spineParams({x:0,z:0},curve,width)
+  const params = long ? spineParams({x:0,z:0},curve,width,bays)
     : old ? parkParams({x:0,z:0},curve,side,peak) : undefined;
-  const sections = long ? parkSpineCourses(curve,width)
+  const sections = long ? parkSpineCourses(curve,width,bays)
     : old ? parkCourses(curve,side,peak) : [];
   if (!params || !sections.length) return rejection(r, "conflict", "A park walk cannot make this bend");
   const p: number[] = [], n: number[] = [], tris: number[] = [];
