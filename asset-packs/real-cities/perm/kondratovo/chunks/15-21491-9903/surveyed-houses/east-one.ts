@@ -87,7 +87,14 @@ function porch(d:Survey,centred=false) {
     const s=side*(edge+.02);
     d.quad(stem+".slope."+side,"porchRoof","roof",at(s,eave-.02,-.023),at(s,eave-.02,front+.10),
       at(0,ridge+.04,front+.10),at(0,ridge+.04,-.023),[0,1,0]);
-    d.box(stem+".leg."+side,"porchPier","salmonPanel",at(side*(edge-.17),(bottom+.055)/2,front-.115),t,n,.34,bottom+.055,.27);
+    const pier=stem+".leg."+side,centre=side*(edge-.17),lo=centre-.17,hi=centre+.17,back=front-.25,outer=front+.02,top=bottom+.055;
+    if(d.lod==="far"){
+      // At Far the top is enclosed by the fascia, the bottom is on the
+      // ground, and the rear faces toward the wall. Keep the 3 visible faces.
+      d.quad(pier,"porchPier","salmonPanel",at(lo,0,outer),at(hi,0,outer),at(hi,top,outer),at(lo,top,outer),away);
+      d.quad(pier,"porchPier","salmonPanel",at(lo,0,back),at(lo,0,outer),at(lo,top,outer),at(lo,top,back),[-t[0],0,-t[1]]);
+      d.quad(pier,"porchPier","salmonPanel",at(hi,0,outer),at(hi,0,back),at(hi,top,back),at(hi,top,outer),[t[0],0,t[1]]);
+    }else d.box(pier,"porchPier","salmonPanel",at(centre,top/2,front-.115),t,n,.34,top,.27);
     if(d.lod!=="far"){
       for(const row of [3.38,3.58])d.quad(stem+".recess."+side+"."+row,"porchRecess","darkBrick",
         at(side*.25,row,front+.012),at(side*1.65,row,front+.012),at(side*1.65,row+.12,front+.012),at(side*.25,row+.12,front+.012),away);
