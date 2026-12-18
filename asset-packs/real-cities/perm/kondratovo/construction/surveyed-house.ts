@@ -1,0 +1,175 @@
+import type {GalleryValues} from "@scenurgy/asset-sdk";
+import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../construction/observed-model";
+import {sourcePoint} from "../coords";
+
+type EdgeSide="east"|"west"|"north"|"south";
+type Family="russet-loggia"|"red-rhythm"|"cocoa-gallery"|"ochre-columns"|"warm-patchwork"|"plain";
+type Part={id:string;height:number;rings:number[][][];roof:number[];source:(number|string)[][]};
+export interface SurveyedHouse {
+  id:string;group:string;label:string;number:string;ownerTile:string;anchorTile:number[];units:number;parts:Part[];
+  doors:{source:(number|string)[];point:number[];part:string;edge:number}[];
+}
+export interface SurveyFacade {
+  family:Family;
+  /** Typical opening spacing and non-repeating course break, pinned to this
+   * elevation, not shared controls users could morph into another address. */
+  bayM:number;
+  wall:Ink;
+  detail:Ink;
+}
+export interface HouseReview {
+  readonly description:string;
+  readonly unobserved:SurveyFacade;
+  readonly fronts:Partial<Record<EdgeSide,SurveyFacade>>;
+  /** Street photo IDs are evidence only. No textures or stored photographic pixels. */
+  readonly sightings:readonly string[];
+  readonly floors?:(part:Part)=>number;
+  readonly streetPlinth?:Ink;
+}
+const roundedGlass=["smokeGlass","skyGlass","glass2","curtain","glass","glass3"] as const;
+const outlineArea=(points:readonly XZ[])=>points.reduce((sum,a,i)=>{const n=points[(i+1)%points.length]!;return sum+a[0]*n[1]-a[1]*n[0];},0)/2;
+const asPoint=(s:SurveyedHouse,p:number[]):XZ=>sourcePoint(s.anchorTile[1]!,p[0]!/s.units,p[1]!/s.units,s.anchorTile[0]!);
+function inPolygon(p:XZ,r:readonly XZ[]){
+  let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){
+    const a=r[i]!,b=r[j]!;
+    if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;
+  }return hit;
+}
+/** A small reusable exterior grammar. Identity, roof and plan are fixed to the
+ * address. Visible course/finish rules are supplied by its independent file.
+ * In an unobserved elevation use an explicit, compatible approximation. */
+export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,centered=false) {
+  const pos=s.parts.map(part=>part.rings.map(r=>r.map(v=>asPoint(s,v))));
+  const flat=pos.flat(2), along=flat.map(p=>p[0]), north=flat.map(p=>p[1]);
+  const ox=centered?(Math.min(...along)+Math.max(...along))/2:0,oz=centered?(Math.min(...north)+Math.max(...north))/2:0;
+  let windowGroups=0,anchoredDoors=0;
+  for(const [p,part] of s.parts.entries()){
+    const h=part.height,id="kondratovo."+s.group+"."+part.id;
+    const rings=pos[p]!.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
+    const floors=design.floors?.(part)??Math.max(1,Math.round(h/3));
+    const plinth=Math.min(h*.27,1.06), step=(h-.70)/floors,roofMargin=Math.min(.5,step*.15);
+    const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&s.parts[j]!.height>v[1]+.04&&
+      inPolygon([v[0]+ox,v[2]+oz],other[0]!)&&!other.slice(1).some(r=>inPolygon([v[0]+ox,v[2]+oz],r)));
+    for(let idx=0;idx<part.roof.length;idx+=3){
+      const a=verts[part.roof[idx]!]!,b=verts[part.roof[idx+1]!]!,c=verts[part.roof[idx+2]!]!;
+      d.tri(id+".roof","flatRoof","roof",[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],[0,1,0]);
+      d.tri(id+".base","foundation","stone",[a[0],0,a[1]],[b[0],0,b[1]],[c[0],0,c[1]],[0,-1,0]);
+    }
+    for(const [ri,r] of rings.entries()){
+      const sign=Math.sign(outlineArea(r))*(ri? -1:1);
+      for(const [i,a] of r.entries()){
+        const b=r[(i+1)%r.length]!,length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<=.003)continue;
+        const t:XZ=[(b[0]-a[0])/length,(b[1]-a[1])/length],n:XZ=[sign*t[1],-sign*t[0]],normal:XYZ=[n[0],0,n[1]];
+        const at=(u:number,y:number,depth=0):XYZ=>[a[0]+t[0]*u+n[0]*depth,y,a[1]+t[1]*u+n[1]*depth];
+        const face=id+".wall."+ri+"."+i;
+        const side:EdgeSide=Math.abs(n[0])>=Math.abs(n[1])?(n[0]>0?"east":"west"):(n[1]>0?"north":"south");
+        const palette=(!ri&&design.fronts[side])||design.unobserved,type=palette.family;
+        const box=(tag:string,kind:string,ink:Ink,u:number,y:number,w:number,dy:number,dep:number)=>
+          d.box(face+"."+tag,kind,ink,at(u,y,dep/2),t,n,w,dy,dep);
+        function rect(tag:string,kind:string,ink:Ink,xa:number,xb:number,lo:number,hi:number,depth=0){
+          if(xb-xa<.002||hi-lo<.002)return;
+          d.quad(face+"."+tag,kind,ink,at(xa,lo,depth),at(xb,lo,depth),at(xb,hi,depth),at(xa,hi,depth),normal);
+        }
+        const roofH=h-roofMargin;
+        const baseStyle=design.streetPlinth??"stone";
+        // Shape follows the archivable wall plane. Thin architectural stock is an
+        // overlay, with separated intervals where practical instead of image decals.
+        rect("foot","plinth",baseStyle,0,length,0,plinth);
+        rect("field","brickWall",palette.wall,0,length,plinth,h);
+        if(d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
+          box("eave","metalRainEdge","roof",length/2,h-.07,length,.12,.12);
+        const crossEnd=side==="north"||side==="south";
+        if(type==="russet-loggia"&&crossEnd){
+          for(let k=1;k<floors;k++){
+            const y=step*k+.53;rect("plainStripe."+k,"brickBelt","chalk",0,length,y,y+.19,.014);}
+        }
+        if(type==="russet-loggia"||type==="red-rhythm"){
+          const top=Math.min(step+.51,3.1);
+          rect("russetBase","brickBelt","russet",0,length,plinth,top,.025);
+          if(type==="russet-loggia"&&d.lod!=="far")for(let k=1;k<=3;k++){
+            const y=plinth+(top-plinth)*k/4;rect("whiteCourse."+k,"brickBelt","chalk",0,length,y,y+.047,.044);}
+          if(type==="red-rhythm")for(const [k,y]of [roofH-1.20,roofH-3.74].entries())
+            if(y>plinth)rect("redUpperCourse."+k,"brickBelt","russet",0,length,y,y+.37,.028);
+        }
+        if(length<1.80)continue;
+        const doors=s.doors.filter(x=>ri===0&&x.part===part.id&&x.edge===i).map(door=>{
+          const [x,z]=asPoint(s,door.point),dx=x-ox-a[0],dz=z-oz-a[1];
+          return {door,u:dx*t[0]+dz*t[1],depth:Math.max(.04,dx*n[0]+dz*n[1])};});
+        const bays=Math.max(1,Math.round(length/palette.bayM)),wBay=length/bays;
+        for(let k=0;k<bays;k++){
+          const u=(k+.5)*wBay;
+          const r1=palette.family==="russet-loggia"&&!crossEnd&&k%3!==1;
+          const r2=palette.family==="red-rhythm"&&!crossEnd&&k%3!==2;
+          const r3=type==="cocoa-gallery"&&k%4!==2;
+          const r4=type==="ochre-columns"&&k%3!==2;
+          const broad=r1||r2||r3||r4;
+          const wide=Math.min(wBay*.87,type==="cocoa-gallery"?5.45:4.15);
+          const projection=r1?.60:r2?.27:r3?.34:r4?.48:0;
+          if((r3||r4||r2)&&wide>1.55){
+            const c=Math.min(step+.47,h-.6);
+            rect("loggiaTint."+k,"verticalBrickField",palette.detail,u-wide/2,u+wide/2,c,h-.11,.038);
+          }
+          if(type==="warm-patchwork"){
+            const cellN=d.lod==="far"?1:Math.max(2,Math.trunc(wBay/1.3));
+            for(let j=0;j<floors;j++)for(let l=0;l<cellN;l++){
+              const band=(i*7+k*17+j*23+l*11+p*3)%13;
+              const color=band<3?"honey":band<6?"warmBand":band<9?"russet":band<11?"darkBrick":"warmBrick";
+              rect("patch."+k+"."+j+"."+l,"variegatedBrick",color,
+                u-wBay/2+l*wBay/cellN,u-wBay/2+(l+1)*wBay/cellN,.50+j*step,.50+(j+1)*step,.032);
+            }
+          }
+          for(let f=0;f<floors;f++){
+            const y=.41+(f+.57)*step;if(y>roofH-.45||covered(at(u,y,.14)))continue;
+            // Retain visible photograph-derived rhythm (full-depth red loggias,
+            // or widely separated multi-pane groups) even in the Far model.
+            const floorIsGallery=broad&&f>=1&&wide>1.58;
+            if(f===0&&doors.some(v=>Math.abs(v.u-u)<1.64))continue;
+            const name="bay."+k+"."+f;
+            const paneHeight=Math.min(floorIsGallery?1.47:1.37,step*.55);
+            const wp=floorIsGallery?wide:Math.min(crossEnd&&type==="russet-loggia"?1.12:1.57,wBay*.67);
+            const x0=u-wp/2,x1=u+wp/2;
+            if(d.lod!=="far"&&floorIsGallery){
+              const dep=projection;
+              const low=y-paneHeight/2-.4, baseH=r1?.74:.40;
+              box(name+".spandrel","balconyParapet",r1||r2?"russet":palette.detail,u,low,wp,baseH,dep+.039);
+              box(name+".returns","glazedBay","frame",u,y,wp,paneHeight,dep+.024);
+              if(d.lod==="near")box(name+".sill","windowSill","sill",u,y-paneHeight/2-.025,wp+.07,.076,dep+.092);
+            }else rect(name+".frame","windowFrame","frame",x0,x1,y-paneHeight/2,y+paneHeight/2,.06);
+            const dep=d.lod!=="far"&&floorIsGallery?projection+.037:.074;
+            const lights=floorIsGallery?(d.lod==="far"?2:Math.max(3,Math.round(wp/.68))):d.lod==="far"?1:2;
+            for(let c=0;c<lights;c++){
+              const l=x0+c*wp/lights+.038,v=x0+(c+1)*wp/lights-.037;
+              rect(name+".pane."+c,"windowPane",roundedGlass[(i*5+c+k*3+f*7+p)%roundedGlass.length]!,
+                l,v,y-paneHeight/2+.068,y+paneHeight/2-.066,dep);
+            }
+            windowGroups++;
+          }
+        }
+        for(const {door,u,depth} of doors){
+          const tag="entry."+door.source[2],p=at(u,1.16,depth);
+          if(covered(p))continue;
+          rect(tag+".reveal","entranceReveal","stone",u-.74,u+.74,.04,2.49,depth+.014);
+          rect(tag+".leaf","entranceDoor","door",u-.53,u+.53,.10,2.29,depth+.035);
+          if(d.lod!=="far"){
+            box(tag+".shelter","entranceCanopy","sill",u,2.58,2.0,.115,1.10);
+            box(tag+".landing","entranceLanding","stone",u,.108,1.57,.216,.89);
+          }
+          anchoredDoors++;
+        }
+      }
+    }
+  }
+  return {windowGroups,sourceVolumes:s.parts.length,anchoredDoors,sourceDoorAnchors:s.doors.length,
+    facadeObservations:design.sightings.length,archiveRoofMaxM:Math.max(...s.parts.map(p=>p.height))};
+}
+export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
+  const build=(lod:LOD)=>{
+    const d=new Survey(lod);const facts=drawSurveyedHouse(d,source,design,true);
+    return d.model({...facts,sourceGroup:source.group,sourceOwner:source.ownerTile,address:source.number,
+      facadeEvidence:"visible finishes and rhythm from street panoramas; hidden elevations inferred",
+      elevationEvidence:"archive nominal; no survey-to-roof correction yet"});
+  };
+  const card=observedCard(source.id,"Кондратово, дом "+source.number,"Пермь / Кондратово / Дома",design.description,build);
+  return {card:{...card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near")},
+    place:(draw:Survey)=>drawSurveyedHouse(draw,source,design)};
+}
