@@ -92,7 +92,7 @@ describe("source-owned Yablokova north fork",()=>{
   expect(lens(false,false).join(" ")).not.toContain("1579903913");
   expect(lens(false,false).join(" ")).toContain("1579912453");
   expect(lens(false,false).join(" ")).toContain("1579912953");
-  expect(lens(false,true).join(" ")).toContain("1579913053");
+  expect(lens(false,false).join(" ")).toContain("1579913053");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.road");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.axis");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.walk");
