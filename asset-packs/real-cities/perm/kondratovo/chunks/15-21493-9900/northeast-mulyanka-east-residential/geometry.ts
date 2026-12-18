@@ -1,6 +1,7 @@
 import {Survey,observedCard,type Ink,type XYZ} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import baked from "./generated.json";
+import {drawKufoninaEastThroughWalk,kufoninaEastThroughBounds} from "../kufonina-east-through-walk";
 import {drawObservedPublicCourt} from "./observed-court";
 import {drawKufoninaPublicLawnPlants,drawKufoninaLawnSapling} from "./observed-park-lawn";
 
@@ -8,7 +9,13 @@ const up:XYZ=[0,1,0];
 export type EastResidentialId=keyof typeof source.building;
 export const eastResidentialSource=source;
 export const eastResidentialMetrics=baked.metrics;
-export const eastResidentialBounds=baked.bounds;
+type CellBounds=readonly [number,number,number,number];
+const extents:Record<string,readonly number[]>={...baked.bounds};
+for(const [k,v] of Object.entries(kufoninaEastThroughBounds)){
+ const a=extents[k];
+ extents[k]=a?[Math.min(a[0]!,v[0]!),Math.min(a[1]!,v[1]!),Math.max(a[2]!,v[2]!),Math.max(a[3]!,v[3]!)]:v;
+}
+export const eastResidentialBounds=extents as Record<string,CellBounds>;
 export const eastResidentialOwners=baked.owners;
 type FacadeEvidence={
  face:readonly number[];wall:Ink;paint:Ink;rows:number;view:readonly string[];
@@ -158,6 +165,7 @@ export function drawEastResidentialGround(s:Survey,cell?:string):void{
     kind==="site"?"neutralPreviewGround":kind==="rubber"?"observedPublicRubber":kind==="observedLawn"?"observedPublicLawn":"archivePublic"+kind,ink,p(a!),p(b!),p(c!),up);
   }
  }
+ drawKufoninaEastThroughWalk(s,cell);
  drawObservedPublicCourt(s,cell);
  drawKufoninaPublicLawnPlants(s,cell);
  for(const [i,t] of baked.trees.entries()){
