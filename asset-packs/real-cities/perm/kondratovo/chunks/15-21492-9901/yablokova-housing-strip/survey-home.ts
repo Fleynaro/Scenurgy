@@ -3,6 +3,7 @@ import {observedCard,Survey,type XYZ,type XZ} from "../../../../../construction/
 
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {shkolnayaCoarsePanorama} from "./coarse-panorama";
+import {drawObservedShkolnayaFacade} from "./shkolnaya-observed-facades";
 
 type Geometry = readonly (readonly number[])[];
 type Polygon = {ring:Geometry;top:Geometry;};
@@ -26,12 +27,12 @@ export function surveyHome(source:HomeSource){
  const bounds:Bounds=[Math.min(...xs)-.0002,Math.min(...zs)-.0002,Math.max(...xs)+.0002,Math.max(...zs)+.0002];
  const prefix="kondratovo."+source.id,evidence=shkolnayaCoarsePanorama[source.id];
  const signed:Readonly<Record<string,readonly XZ[]>>={
-  "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105]],
+  "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105],[921.96179,1097.72284],[904.82119,1119.97130]],
   "1562720972":[[975.0007,1073.3013],[995.623,1089.49],[1020.6867,1109.2102]],
  };
  const entries=signed[source.id]??[];
- function emit(s:Survey,local=false,detailed=false){
-  let windows=0,modeledEntrances=0;
+ function emit(s:Survey,local=false,detailed=false,observed=true){
+  let windows=0,modeledEntrances=0,observedWalls=0;
   const pos=(p:readonly number[],y:number):XYZ=>[p[0]!-(local?cx:0),y,p[1]!-(local?cz:0)];
   for(const [pi,part] of source.parts.entries())for(const [fi,fragment] of part.fragments.entries()){
    const h=part.heightM!==null&&part.heightM>0?part.heightM:undefined,y=h??.013,tag=prefix+".p"+pi+".f"+fi;
@@ -52,6 +53,8 @@ export function surveyHome(source:HomeSource){
       const ex=x-a[0]!,ez=z-a[1]!,at=(ex*dx+ez*dz)/l,away=Math.abs(ex*n[0]+ez*n[2]);
       return away<.95&&at>.65&&at<l-.65?[at]:[];
      });
+     const cut=observed?drawObservedShkolnayaFacade(s,{key:source.id+".p"+pi+".f"+fi+"."+j+"."+k,id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],floor,height:h,entries:matches}):undefined;
+     if(cut){observedWalls+=cut.observed;windows+=cut.windows;modeledEntrances+=cut.entrances;continue;}
      const painted=paintBaseFacade(s,{id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],bottom:floor,top:h,entriesAt:matches},style);
      windows+=painted.windowCount;modeledEntrances+=painted.schematicEntrances;
      continue;
@@ -60,13 +63,14 @@ export function surveyHome(source:HomeSource){
    }
   }
   return {sourceGroup:source.id,sourceParts:source.parts.length,archiveEntranceAnchors:source.archiveEntranceCount,
-   modeledEntrances,maxM:Math.max(...source.parts.map(p=>p.heightM??0)),owner:cell,windows,evidence:detailed?evidence?.basis?"coarse-panorama":"schematic":"archive only"};
+   modeledEntrances,observedWalls,maxM:Math.max(...source.parts.map(p=>p.heightM??0)),owner:cell,windows,evidence:detailed?evidence?.basis?"coarse-panorama":"schematic":"archive only"};
  }
- const build=(v:GalleryValues)=>{const s=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");return s.model(emit(s,true,v.facade==="base"));};
+ const build=(v:GalleryValues)=>{const s=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");return s.model(emit(s,true,v.facade==="base"||v.facade==="coarse",v.facade!=="coarse"));};
  const base=observedCard("perm-kondratovo-yablokova-shell-"+source.id,
   "Кондратово, жилой корпус "+source.id,"Пермь / Кондратово / Яблокова",
   "Архивный объём: исходный контур, положение и высоты частей. Фасады и входы не реконструированы.",lod=>build({lod}));
- return {source,cell,bounds,card:{...base,fields:[...base.fields,{key:"facade",kind:"select" as const,label:"Фасад",group:"Модель",options:[{value:"archive",label:"Исходная оболочка"},{value:"base",label:"Базовый фасад"}]}],build},
+ return {source,cell,bounds,card:{...base,fields:[...base.fields,{key:"facade",kind:"select" as const,label:"Фасад",group:"Модель",options:[{value:"archive",label:"Исходная оболочка"},{value:"base",label:"Фасад по панораме"},{value:"coarse",label:"Первый проход"}]}],build},
   place:(s:Survey,gameCell?:string)=>gameCell===undefined||gameCell===cell?emit(s):undefined,
-  placeBase:(s:Survey,gameCell?:string)=>gameCell===undefined||gameCell===cell?emit(s,false,true):undefined};
+  placeBase:(s:Survey,gameCell?:string)=>gameCell===undefined||gameCell===cell?emit(s,false,true):undefined,
+  placeCoarse:(s:Survey,gameCell?:string)=>gameCell===undefined||gameCell===cell?emit(s,false,true,false):undefined};
 }
