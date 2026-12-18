@@ -2,6 +2,7 @@ import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model
 import type {AreaTile} from "../../../area/types";
 import data from "./surfaces.generated.json";
 import source from "./evidence.json";
+import {drawSadovoeRetailWestBank} from "../sadovoe-retail-west-bank";
 
 export const eastRingCrossingId=source.crossing;
 export const eastRingCrossingCells:ReadonlySet<string>=new Set([source.south.owner,source.north.owner]);
@@ -86,4 +87,14 @@ export function drawEastRingCrossing(d:Survey,tiles:readonly AreaTile[],cell?:st
     tally.eastRingYellowTraces=groups.size-tally.eastRingWhiteBands;
   }
   return tally;
+}
+/** Full/detail wrapper; the surveyed crossing itself stays independently
+ * testable and its streamed footprint does not change. */
+export function drawEastRingCrossingWithWestBank(d:Survey,tiles:readonly AreaTile[],cell?:string){
+ const proof=drawEastRingCrossing(d,tiles,cell);
+ const tile=tiles.find(t=>t.available&&t.key===source.tile);
+ if((!cell||cell===source.north.owner)&&
+    ["13683564","1264862"].every(id=>tile?.streets.some(f=>f.id===id&&f.kind==="walk")))
+  drawSadovoeRetailWestBank(d,cell);
+ return proof;
 }
