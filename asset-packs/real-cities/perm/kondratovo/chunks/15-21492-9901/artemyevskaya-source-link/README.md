@@ -1,0 +1,3 @@
+# Artemyevskaya public link
+
+Source via the MapToGame HTTP reader: road 7874130, footway 1773914 and crossing 4950460 in source page 15/21492/9901. The road starts at the same vertex as the Shkolnaya T-junction. Walk and asphalt are clipped at sector longitude E56.12050 with a 1 mm margin for rounding. Only the mapped crossing has stripes; no other markings, private access, west landing or unobserved connectors are inferred. Standard widths match nearby previous passes, not survey measurements. Scenurgy partitions the new triangle mesh into 96 m cells without duplication. Verify reproducibility using `python compile.py --check` (Shapely >= 2.1).
