@@ -6,6 +6,7 @@ import {kioskForecourt} from "../../asset-packs/real-cities/perm/kondratovo/chun
 import {ownedNorthernApron} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/public-parking-apron";
 import {anchorApron} from "../../asset-packs/real-cities/perm/kondratovo/reference/north-road-profile";
 import {survey} from "../../asset-packs/real-cities/perm/kondratovo/reference/survey-north";
+import {streetParking} from "../../asset-packs/real-cities/perm/kondratovo/parking";
 import {parkingPoseGuides} from "../../asset-packs/real-cities/perm/kondratovo/parking-guides";
 import type {PlanPoint as P} from "../../asset-packs/real-cities/perm/kondratovo/coords";
 const contains=(ring:readonly P[],p:P)=>{let inPoly=false; for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -37,10 +38,15 @@ describe("public unmarked northern apron and real virtual positions",()=>{
  it("review-only geometry partitions by real game owner and does not create physical cars or painted bays",()=>{
   const all=parkingPoseGuides(),n=parkingPoseGuides("x-1-z-1"),s=parkingPoseGuides("x-1-z-2");
   // One earlier southern observation is at N=-95.27 and correctly belongs north of the -96m game seam.
-  expect([all.length,n.length,s.length]).toEqual([13,6,3]);
+  expect([n.length,s.length]).toEqual([6,3]);
+  expect(all.map(m=>m.part)).toEqual(streetParking.slots.map(p=>"diagnostic/virtual-parking/"+p.id));
+  expect(new Set(all.map(m=>m.part)).size).toBe(all.length);
   expect(parkingPoseGuides("x4-z-3").map(m=>m.material)).toEqual(["review-reserved-accessible","review-reserved-accessible"]);
   expect(parkingPoseGuides("x3-z-3").map(m=>m.material)).toEqual(["review-measurement","review-measurement"]);expect(parkingPoseGuides("x20-z1")).toEqual([]);
-  expect(all.filter(m=>m.material==="review-measurement")).toHaveLength(4);
+  for(const p of streetParking.slots){
+   const guide=all.find(m=>m.part.endsWith("/"+p.id))!;
+   expect(guide.material).toBe(p.access==="reserved-accessible"?"review-reserved-accessible":p.access==="ordinary"?"review-pose":"review-measurement");
+  }
   expect(ownedNorthernApron()!.part).not.toMatch(/diagnostic|vehicle/);
   for(const p of northParkingSlots){const m=n.find(m=>m.part.endsWith(p.id))!;
     const [E,_,N]=p.position;const xs=Array.from(m.positions).filter((_,i)=>i%3===0),zs=Array.from(m.positions).filter((_,i)=>i%3===2);

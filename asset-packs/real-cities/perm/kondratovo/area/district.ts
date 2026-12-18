@@ -1,4 +1,5 @@
 import {drawNortheastRecordedCrossings,northeastCrossingAxisIds} from "../chunks/northeast-kamskaya-crossings";
+import {drawNortheastKamskayaHump} from "../chunks/15-21490-9902/northeast-kamskaya-hump";
 import {drawNortheastKamskayaVerges} from "../chunks/15-21491-9902/northeast-kamskaya-verges";
 import {drawNorthwestPairedSign} from "../chunks/15-21490-9902/northwest-public-roadside";
 import {drawKamaWestWalkEdge,kamaWestWalkEvidence} from "../chunks/15-21491-9903/kama-west-walk-edge";
@@ -62,7 +63,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  drawSouthCentralStreets(streetExtras);drawSouthCentralCourt(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
  drawNorthwestPairedSign(streetExtras);
  drawNorthCentralPublicStreet(streetExtras,areaTiles);drawSoutheastGreenEdges(streetExtras,areaTiles);
- if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);}
+ if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);drawNortheastKamskayaHump(streetExtras);}
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);

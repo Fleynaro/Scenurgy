@@ -58,6 +58,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const arc=archiveDistrict(src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  await drawDraftJobs(jobs,drafts,"panorama");
  if(newCrossings){newCrossings.drawNortheastRecordedCrossings(s,id);const verges=await import("../chunks/15-21491-9902/northeast-kamskaya-verges");verges.drawNortheastKamskayaVerges(s,id);}
+ if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
  if(kamaWest)kamaWest.drawKamaWestWalkEdge(s,src.tiles,id);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  // Source geometry remains in the archive layer; each observed addition owns just one physical cell.
