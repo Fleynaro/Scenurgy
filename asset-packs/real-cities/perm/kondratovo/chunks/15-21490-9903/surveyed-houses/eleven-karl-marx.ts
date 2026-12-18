@@ -1,3 +1,4 @@
+import {drawElevenPublicEnds,elevenPublicEnds} from "./eleven-public-ends";
 import source from "./eleven-karl-marx.json";
 import {surveyedHouse,type HouseReview,type ReviewedWall} from "../../../construction/surveyed-house";
 import type {Ink} from "../../../../../construction/observed-model";
@@ -99,5 +100,16 @@ const review:HouseReview={
  },
  buildObservedWall:frontage,
 };
-export const houseEleven=surveyedHouse(source,review);
+const original=surveyedHouse(source,review);
+const observed=surveyedHouse(source,{...review,
+ sightings:[...new Set([...review.sightings,...elevenPublicEnds.stations])],
+ facadeEvidence:"Street side already surveyed. The north brick end and southern corner returns are independently confirmed; hidden walls remain provisional.",
+ buildObservedWall:w=>drawElevenPublicEnds(w)??frontage(w),
+});
+export const houseEleven={
+ card:{...observed.card,build:(v:Parameters<typeof original.card.build>[0])=>(v.heightMode==="archive"?original:observed).card.build(v)},
+ place(s:Parameters<typeof original.place>[0],mode:"panorama"|"archive"="panorama"){
+  return (mode==="archive"?original:observed).place(s,mode);
+ },
+};
 export const houseElevenSourceId=source.group;
