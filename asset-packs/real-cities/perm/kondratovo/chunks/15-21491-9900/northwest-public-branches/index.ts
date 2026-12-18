@@ -1,0 +1,27 @@
+import type {Survey} from "../../../../../construction/observed-model";
+import generated from "./network.generated.json";
+
+type Box=readonly [number,number,number,number];
+type Triangle=[number[],number[],number[]];
+const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<"road"|"walk",Triangle[]>>>>;
+/** Original centerlines, explicit measured source contacts, and clipped provenance. */
+export const northwestPublicBranchesEvidence=generated;
+/** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
+export const northwestPublicBranchesBounds=generated.bounds as unknown as Readonly<Record<string,Box>>;
+/** Draw the union of validated public ribbons, or one independently streamed cell.
+ * @param d destination metric Survey. @param cell omitted for the complete network.
+ * @returns Number of modeled pavement triangles. */
+export function drawNorthwestPublicBranches(d:Survey,cell?:string):number{
+ let n=0;
+ for(const [id,t] of Object.entries(tiles)){
+  if(cell!==undefined&&cell!==id)continue;
+  const key="kondratovo.northwest.public-branches."+id;
+  for(const kind of ["road","walk"] as const){
+   const walk=kind==="walk",ink=walk?"footwayLinkPaving":"roadWingTarmac",y=walk?.029:.027;
+   for(const [a,b,c] of t[kind]??[]){
+    d.tri(key+"."+kind,walk?"archivedPedestrianLink":"archivedCarriageway",ink,[a[0]!,y,a[1]!],[b[0]!,y,b[1]!],[c[0]!,y,c[1]!],[0,1,0]);
+    n++;
+   }
+  }
+ }return n;
+}
