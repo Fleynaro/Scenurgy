@@ -1,5 +1,7 @@
 import type { GalleryMesh, GalleryModel, GalleryStock } from "@scenurgy/asset-sdk";
 import type { PlanPoint } from "./coords";
+import { anchorLaneWidth,anchorApron,anchorPaint,eastAt } from "./reference/north-road-profile";
+import { vergeCurb } from "./chunks/15-21490-9903/streets/curb-observations";
 import { parkingBayOutline } from "./chunks/15-21490-9903/streets/parking-bay";
 import { crossingFinish } from "./chunks/15-21490-9903/streets/finishes";
 import { vergeBlades } from "./verge-detail";
@@ -11,13 +13,13 @@ export interface StreetFeature {
 }
 /** Only the listed owner supplies surfaces; adjacent source tiles can complete buildings in separate modules. */
 export interface StreetSurvey { readonly schema:"real-cities/street-1"; readonly tile:{readonly z:number; readonly x:number; readonly y:number};
- readonly bounds:readonly [number,number,number,number]; readonly sourceSha256:string; readonly objects:readonly StreetFeature[]; }
+ readonly bounds:readonly [number,number,number,number]; readonly sourceSha256:string; readonly usage?:"read-only-reference"; readonly objects:readonly StreetFeature[]; }
 export type StreetLod="near"|"mid"|"far";
 type V=readonly [number,number,number];
 type RGB=readonly [number,number,number];
 type Category="road"|"walk"|"green"|"paint"|"base";
 const palette:Record<Category,RGB>={
- road:[.435,.436,.418],walk:[.45,.445,.414],green:[.34,.413,.225],paint:[.755,.743,.684],base:[.38,.389,.379],
+ road:[.429,.416,.395],walk:[.438,.422,.393],green:[.29,.35,.174],paint:[.755,.743,.684],base:[.38,.389,.379],
 };
 /** Flat-shaded output, split by source feature. Normals and winding follow actual triangle orientation.
  * Separate faces may intentionally meet at sharp edges, never interpolate a roof/curb normal into a vertical face. */
@@ -88,12 +90,34 @@ function ribbon(line:readonly PlanPoint[],width:number,h:number,sides:boolean):T
  }
  return out;
 }
+/** Survey-confirmed concrete lip. Use finite stone lengths in the foreground, a simpler
+ * continuous strip at distance, and omit artificial edges on the geographic crop plane. */
+function vergeEdge(feature:StreetFeature,bounds:StreetSurvey["bounds"],lod:StreetLod):Triangles {
+ const out=new Triangles(),loop=feature.paths[0];if(!loop)return out;
+ for(let i=0;i<loop.length;i++){const a=loop[i]!,b=loop[(i+1)%loop.length]!,len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if(len<.08)continue;
+  if(([0,1,2,3] as const).some(k=>Math.abs(a[k%2]!-bounds[k])<.003&&Math.abs(b[k%2]!-bounds[k])<.003))continue;
+  const n=side(a,b),count=lod==="near"?Math.max(1,Math.round(len/.96)):1;
+  for(let j=0;j<count;j++){
+   const gap=lod==="near"?Math.min(.004/len,.06/count):0;
+   const p=mix(a,b,j/count+gap),q=mix(a,b,(j+1)/count-gap),l=shift(p,n,.068),r=shift(p,n,-.068),k=shift(q,n,.068),h=shift(q,n,-.068);
+   out.top(l,k,h,r,.10);vertical(out,k,l,.10,.009);vertical(out,r,h,.10,.009);
+  }
+ }return out;
+}
 /** @param line The crossing's walking direction explicitly supplied by the source, not a road label.
  * Generate stripes transverse to the walking direction; an unknown paint colour stays neutral. */
-function crossing(line:readonly PlanPoint[],extent=2.54,pigment:0|1=0):Triangles{
+function crossing(line:readonly PlanPoint[],extent=2.54,pigment:0|1=0,original=false):Triangles{
  const out=new Triangles(),a=line[0],b=line.at(-1);if(!a||!b)return out;
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.7)return out;
  const normal=side(a,b),count=Math.max(2,Math.round(length/.9)),halfWidth=extent/2;
+ if(original){
+  const {trimStart:lo,trimEnd:hi,bandCount}=anchorPaint;
+  for(let i=pigment;i<bandCount;i+=2){
+    const u=mix(a,b,lo+(hi-lo)*(i+.085)/bandCount),v=mix(a,b,lo+(hi-lo)*(i+.915)/bandCount);
+    out.top(shift(u,normal,halfWidth),shift(v,normal,halfWidth),shift(v,normal,-halfWidth),shift(u,normal,-halfWidth),.047);
+  }return out;
+ }
  for(let i=0;i<count;i++){const u=mix(a,b,(i+(pigment?.57:.07))/count),v=mix(a,b,(i+(pigment?.95:.48))/count);
   out.top(shift(u,normal,halfWidth),shift(v,normal,halfWidth),shift(v,normal,-halfWidth),shift(u,normal,-halfWidth),.047);
  }return out;
@@ -124,22 +148,40 @@ export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", l
  const meshes:GalleryMesh[]=[];const crossings=survey.objects.filter(f=>f.kind==="crossing");let constrained=0;
  // A single neutral display support is added outside this source builder; there is no stacked
  // rectangle at the crop boundary competing with it for sub-centimetre depth precision.
- const bay=category!=="green"?parkingBayOutline(survey.objects):undefined;
+ const bay=survey.tile.y===9903&&category!=="green"?parkingBayOutline(survey.objects):undefined;
+ const northPreview=survey.usage==="read-only-reference";
+ const apron=northPreview&&category!=="green"?anchorApron(survey.objects):undefined;
+ if(apron)meshes.push(polygonMesh([apron],.019).mesh("perm/kondratovo/photo-supported-roadside-apron","unmarked-bay-asphalt",[.425,.410,.389],"asphalt"));
  if(bay)meshes.push(polygonMesh([bay],.019).mesh("perm/kondratovo/parking/observed-bay-north","unmarked-bay-asphalt",[.445,.439,.418],"asphalt"));
  for(const f of survey.objects){
   if(category==="green"&&f.kind!=="lawn"||category==="streets"&&f.kind==="lawn")continue;
   const path=f.paths[0];if(!path||path.length<2)continue;
-  const profile=f.kind==="carriageway"?roadWidth(f,crossings):{width:0,count:0};if(profile.count)constrained++;
+  const profile=f.kind==="carriageway"?roadWidth(f,crossings):{width:0,count:0};if(northPreview&&f.id==="11852634")profile.width=anchorLaneWidth(survey.objects)??profile.width;if(profile.count)constrained++;
+  const original=northPreview&&f.id===anchorPaint.sourceId;
+  const marking=northPreview?(original?{extent:anchorPaint.extent,yellow:true}:undefined):crossingFinish[f.id];
   const opts:readonly [Triangles,string,RGB,GalleryStock?] = f.kind==="lawn"
    ?[polygonMesh(f.paths,.012),"vegetation",palette.green]
-   : f.kind==="crossing"?[crossing(path,crossingFinish[f.id]?.extent),"crosswalk-paint",palette.paint,"marking"]
+   : f.kind==="crossing"?[crossing(path,marking?.extent,0,original),"crosswalk-paint",original?anchorPaint.white:palette.paint,"marking"]
    : f.kind==="carriageway"?[ribbon(path,profile.width,f.class==="7"?.032:.026,false),"asphalt",palette.road,"asphalt"]
    :[ribbon(path,f.kind==="stairs"?1.5:1.75,.081,true),f.kind==="stairs"?"unresolved-stair-profile":"footway",palette.walk,"paving"];
   const [geometry,material,color,stock]=opts;if(geometry.indices.length)
    meshes.push(geometry.mesh("perm/kondratovo/"+f.key,material,color,stock));
-  if(f.kind==="crossing"&&crossingFinish[f.id]?.yellow){const yellow=crossing(path,crossingFinish[f.id]!.extent,1);
-   meshes.push(yellow.mesh("perm/kondratovo/"+f.key+"/yellow","weathered-yellow-marking",[.666,.563,.293],"marking"));}
-  if(f.kind==="lawn"){const micro=vergeBlades(f,lod);if(micro)meshes.push(micro)}
+  if(f.kind==="crossing"&&marking?.yellow){const yellow=crossing(path,marking!.extent,1,original);
+   meshes.push(yellow.mesh("perm/kondratovo/"+f.key+"/yellow","weathered-yellow-marking",original?anchorPaint.ochre:[.666,.563,.293],"marking"));}
+  // The photographed roadway side of the eastern pavement has a raised pale kerb;
+  // stop before the archived through-drive instead of fencing off its mouth.
+  if(northPreview&&f.id==="2104640"&&category!=="green"){
+   const drive=survey.objects.find(t=>t.id==="6504970")?.paths[0]?.[0],end=path.at(-1)!;
+   if(drive){const z=drive[1]+2.1,s=eastAt(path,z);
+    if(s!==undefined){
+     const x=end[0]-.875;const curb=ribbon([[x,end[1]],[s-.875,z]],.17,.142,true);
+     meshes.push(curb.mesh("perm/kondratovo/observed-east-pavement-kerb","worn-grey-kerb",[.45,.43,.392],"concrete"));
+    }
+   }
+  }
+  if(f.kind==="lawn"){const micro=vergeBlades(f,lod);if(micro)meshes.push(micro);
+   if(vergeCurb[f.id]||(northPreview&&f.id==="1850470")){const kerb=vergeEdge(f,survey.bounds,lod);if(kerb.indices.length)meshes.push(kerb.mesh("perm/kondratovo/"+f.key+"/kerb","observed-verge-kerb",[.606,.601,.565],"concrete"));}
+  }
  }
  return {meshes,facts:{"Map source tile":survey.tile.z+"/"+survey.tile.x+"/"+survey.tile.y,"Named source features":survey.objects.length,"Roads with crossing-span evidence":constrained,"Road width":"mapped transverse crossing spans where available, class estimates otherwise; no measured curb polygons","Ground height":"local datum, no claimed terrain survey","Parking":"semantic evidence, no vehicle meshes"}};
 }

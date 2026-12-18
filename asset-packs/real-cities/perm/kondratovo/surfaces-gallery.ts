@@ -1,4 +1,6 @@
 import type { GalleryBuilder,GalleryField,GalleryModel,GalleryValues } from "@scenurgy/asset-sdk";
+import {originalCamera} from "./reference/original-camera";
+import {originalContext} from "./reference/north-context";
 import { neutralPreviewGround } from "./preview-ground";
 import { survey } from "./chunks/15-21490-9903/streets/survey";
 import { buildSurfaces, type StreetLod } from "./street-surface";
@@ -7,7 +9,8 @@ const field:GalleryField={key:"lod",kind:"select",label:"Detail",group:"Represen
  {value:"near",label:"Near"},{value:"mid",label:"Mid"},{value:"far",label:"Far"}]};
 const fields:readonly GalleryField[]=[field,{key:"view",kind:"select",label:"Camera",group:"View",options:[
  {value:"overview",label:"Street overview"},{value:"street",label:"Public panorama: along Karl Marx"},
- {value:"school",label:"Public panorama: arts school and residential wings"}]}];
+ {value:"school",label:"Public panorama: arts school and residential wings"},{value:"original",label:"Исходный снимок пользователя"}]},
+ {key:"northContext",kind:"select",label:"Соседняя архивная карта (только просмотр)",group:"View",options:[{value:"off",label:"Только рабочий чанк"},{value:"on",label:"Фон исходной камеры"}]}];
 export const sourceCards:readonly GalleryBuilder[] = [
  {id:"perm-kondratovo-road-survey",name:"Карла Маркса · дороги и тротуары",description:"Physical street centrelines, surfaced footways and recorded crossings, locally measured in plan.",
  category:"Пермь / Кондратово / Улица",tags:["Kondratovo","Perm","Кондратово","дороги"],fields:[],presets:[
@@ -28,17 +31,19 @@ export const surveyViews={
 export function streetCard(furniture?:(lod:StreetLod)=>GalleryModel):GalleryBuilder{
  function build(v:GalleryValues):GalleryModel{
   const lod=v.lod==="near"||v.lod==="far"?v.lod:"mid",road=buildSurfaces(survey,undefined,lod),extras=furniture?.(lod);
-  const pieces=[...road.meshes,...(extras?.meshes??[])],support=neutralPreviewGround(pieces);
-  return {...nativeModel({meshes:[support,...pieces]}),facts:{...road.facts,...extras?.facts,
+  const ref=v.northContext==="on"?originalContext(lod):undefined;
+  const pieces=[...road.meshes,...(extras?.meshes??[]),...(ref?.meshes??[])],support=neutralPreviewGround(pieces);
+  return {...nativeModel({meshes:[support,...pieces]}),facts:{...road.facts,...extras?.facts,...ref?.facts,
    "Outside surveyed strip":"Neutral presentation support only, not mapped street or vegetation",
    "Map -> native frame":"east/up/north -> east/up/south; clockwise geographic heading; no mirrored street",
-   "Panorama views":"Actual stations in primary tile; estimated camera height, constant ground datum"},
-   stage:{profile:"landscape",floor:"none",sky:"day",atmosphere:{phase:.07,visibility:3200},
-   camera:v.view==="street"?surveyViews.street:v.view==="school"?surveyViews.school:obliqueCamera(support)}};
+   "Panorama views":"Original at A in 9902; two alternative public stations in 9903; estimated camera heights, constant ground datum"},
+   stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,atmosphere:{phase:.03,visibility:3200,cloudCover:v.view==="overview"?.28:.97},
+   camera:v.view==="original"?originalCamera:v.view==="street"?surveyViews.street:v.view==="school"?surveyViews.school:obliqueCamera(support)}};
  }
  return {id:"perm-kondratovo-karl-marx",name:"Карла Маркса · Кондратово",description:"Обмеренный участок возле дома №4 и общественного здания школы искусств. Покрытия, переходы, озеленение и здания остаются отдельными объектами.",
  category:"Пермь / Кондратово",tags:["Perm","Пермь","Карла Маркса","Кондратово","real street"],featured:true,fields,
- presets:[{name:"Участок улицы",description:"Общий вид всей собранной части улицы.",values:{lod:"near",view:"overview"}},
- {name:"С тротуара",description:"Обзор вдоль улицы: реальная публичная станция панорамы B.",values:{lod:"near",view:"street"}},
- {name:"Школа искусств · с улицы",description:"Общий фасад с публичной станции E; это не схема учреждения.",values:{lod:"near",view:"school"}}],build};
+ presets:[{name:"Участок улицы",description:"Общий вид всей собранной части улицы.",values:{lod:"near",view:"overview",northContext:"off"}},
+ {name:"С тротуара",description:"Обзор вдоль улицы: реальная публичная станция панорамы B.",values:{lod:"near",view:"street",northContext:"off"}},
+ {name:"Школа искусств · с улицы",description:"Общий фасад с публичной станции E; это не схема учреждения.",values:{lod:"near",view:"school",northContext:"off"}},
+ {name:"Исходная панорама",description:"Точка присланного фото. Направление восстановлено из оригинала; фон 9902 отключается отдельно.",values:{lod:"near",view:"original",northContext:"on"}}],build};
 }
