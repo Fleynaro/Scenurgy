@@ -53,12 +53,14 @@ export function* walkUpContact(
   if (provider !== "russia.khrushchyovka" &&
       provider !== "russia.stalinka" && provider !== "russia.brezhnevka") return;
   const p = item.params;
-  const key = [provider, p?.sections, p?.plinth, p?.stairRise, p?.depth, p?.step, p?.steps].join(":");
+  const key = [provider, p?.sections, p?.plinth, p?.stairRise, p?.depth, p?.step, p?.steps, p?.groundShop].join(":");
   const known = cache.get(item.meshes);
   if (known?.key === key) return known.contact ?? undefined;
-  const result = provider === "russia.khrushchyovka"
+  const retailWalkUp = provider === "russia.khrushchyovka" &&
+    (p?.groundShop === "left" || p?.groundShop === "right");
+  const result = provider === "russia.khrushchyovka" && !retailWalkUp
     ? yield* verify(item)
-    : yield* verifyStreetWalkUps(item, provider === "russia.stalinka");
+    : yield* verifyStreetWalkUps(item, provider === "russia.stalinka", retailWalkUp);
   cache.set(item.meshes, { key, contact: result ?? null });
   return result;
 }

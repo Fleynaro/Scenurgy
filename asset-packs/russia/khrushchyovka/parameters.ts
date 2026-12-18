@@ -89,6 +89,9 @@ const entry = {
   canopySlope: range("Canopy slope", 3, 0, 9, 1, "°"),
   stairRise: m("Target step rise", 0.16, 0.12, 0.21),
 };
+const storefront = {
+  groundShop: choice("Ground-floor grocery, street wing (needs 2+ bays)", "none", "left", "right"),
+};
 const paint = {
   wallColour: colour("Wall", 0xbfbdb2),
   endColour: colour("End wall", 0xaba89f),
@@ -112,10 +115,12 @@ const schema = {
   ...balconies,
   ...roof,
   ...entry,
+  ...storefront,
   ...paint,
 };
 /** Parameter record after admission. Counts, swatches and intrinsic choices use the same wire values in both contexts. */
-export type Block = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type BuildingFields = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Block = Omit<BuildingFields, "groundShop"> & { readonly groundShop?: BuildingFields["groundShop"] };
 /** One set of field domains drives UI controls, model prompts and recipe validation. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Section plan": structure,
@@ -125,9 +130,10 @@ export const fields: readonly GalleryField[] = Object.entries({
   Balconies: balconies,
   "Roof and services": roof,
   Entrance: entry,
+  "Ground-floor use": storefront,
   Palette: paint,
 }).flatMap(([group, pins]) =>
-  Object.entries<(typeof schema)[keyof Block]>(pins).map(([key, { initial, ...field }]) => ({
+  Object.entries<(typeof schema)[keyof BuildingFields]>(pins).map(([key, { initial, ...field }]) => ({
     ...field,
     key,
     group,
@@ -143,7 +149,11 @@ export function decodeBlock(source: unknown): Block {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/russia", "Expected building parameters");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...base, ...source })) as Block;
+    const decoded = checkedGalleryValues({ fields }, { ...base, ...source }) as BuildingFields;
+    const { groundShop, ...domestic } = decoded;
+    // The disabled optional lease must not change ordinary native packets
+    // or the geometry/cache keys of the existing residential stock.
+    return Object.freeze(groundShop === "none" ? domestic : decoded);
   } catch (e) {
     throw new ContractFault(
       "InvalidAsset",

@@ -92,6 +92,7 @@ import { civicSquare, civicStockFits } from "./civic-square";
 import { institutionApproach } from "./institution-approach";
 import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
+import { groceryOffer } from "./grocery-frontage";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
 import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
@@ -423,6 +424,14 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
     const stock = stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context);
     options[0] = threeStairOffer(lot, stock, input.map.seed, step) ?? local;
   }
+  // Give existing yard, civic, garage and work leases first refusal. A
+  // grocery reuses the already urbanised face, independently of those owners.
+  if (step && survey && !slots.length && !park && !landmark && !boundary &&
+      local && options[0] === local && local.providerId === "russia.khrushchyovka") {
+    const offer = groceryOffer(lot, input, survey,
+      stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context), step);
+    if (offer) options.unshift(offer);
+  }
   // Pull a private facade back by reserving a symmetric 1.7 m garden
   // margin on both sides. Native and horizon projections keep one pivot.
   if (!park) slots.unshift({ id, at, width, depth: boundary ? depth - 3.4 : depth, options, step });
@@ -433,6 +442,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
   let outsideStair: { axis: number; half: number } | undefined;
+  let shopAxis: number | undefined;
   if (step) {
     for (const link of lot.courtLink ? [lot.courtLink] : lot.returns)
       slots.push({
@@ -450,6 +460,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
     const ground = !court && housing ? residentialGround(lot, housing, step) : undefined;
     if (court) {
       slots.push(...court.furniture);
+      shopAxis = "shopAxis" in court.paving ? court.paving.shopAxis : undefined;
       if (court.paving.centreSpur) outsideStair = { axis: court.paving.axes, half: restBay.half };
     }
     if (ground) slots.push(...ground);
@@ -486,7 +497,8 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
             : primary,
       step,
       outsideStair,
-    ),
+    ).filter(child => shopAxis === undefined || Math.abs(relative(lot.at, lot.yaw, child.at).x - shopAxis) >=
+      1.29 + child.width / 2),
   );
   return slots;
 }

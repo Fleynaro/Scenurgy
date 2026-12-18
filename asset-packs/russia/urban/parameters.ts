@@ -1,5 +1,6 @@
 /** Cold parameter-only port: no builder, gallery, vehicle or geometry imports. */
 export { decodeBlock, type Block } from "../khrushchyovka/parameters";
+export { walkUpGrocery } from "../khrushchyovka/site";
 export { decodeBrezhnevka, type Brezhnevka } from "../brezhnevka/parameters";
 export { decodeStalinka, type Stalinka } from "../stalinka/parameters";
 export { decodeHistoric, type Historic } from "../historic/parameters";

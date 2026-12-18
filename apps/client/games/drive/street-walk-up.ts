@@ -6,6 +6,8 @@ import type { WalkUpStrip, WalkUpTread } from "./walk-up-contact";
  * their indexed surface inventory cannot account for the complete approach. */
 const stoop = /^street\.front\.b\d+\.f1\.portal\.(stoop|step(\d+))$/;
 const platform = /^section([1-9]\d*)\.front\.entry\.(platform|step(\d+))$/;
+const walkUpStoop = /^front\.s(\d+)\.f1\.core\.entrance\.(landing|step(\d+))$/;
+const groceryStoop = /^front\.s(\d+)\.f1\.grocery\.tread\.(\d+)$/;
 const landingType = "russia:StairLanding",
   treadType = "russia:StairTread";
 const eps = 0.0001; // local Float32 packing tolerance, not walker clearance
@@ -96,11 +98,14 @@ function prism(
 
 /** @param item - Closed native Russian apartment. @param masonry - Select the
  * Stalinka stoop vocabulary; otherwise use the Brezhnevka lift-entry inventory.
+ * @param retailWalkUp - Optional Khrushchyovka has one separately verified
+ * small commercial stair beside its unchanged ordinary residential cores.
  * @returns Shared support/collision proof, or undefined when incomplete,
  * unnavigable, outside the ordinary range, or occupied by other actual stock. */
 export function* verifyStreetWalkUps(
   item: Instance,
   masonry: boolean,
+  retailWalkUp = false,
 ): Generator<
   undefined,
   | {
@@ -112,14 +117,15 @@ export function* verifyStreetWalkUps(
 > {
   const sectionCount = Number(item.params?.sections),
     top = Number(item.params?.plinth);
-  const targetRise = Number(masonry ? item.params?.step : item.params?.steps);
+  const targetRise = Number(retailWalkUp ? item.params?.stairRise : masonry ? item.params?.step : item.params?.steps);
   const wall = Number(item.params?.depth) / 2;
   const count = Math.ceil(top / targetRise);
   if (
     !Number.isInteger(sectionCount) ||
     sectionCount < 1 ||
-    sectionCount > (masonry ? 5 : 4) ||
-    !(targetRise >= 0.12 && targetRise <= 0.2 && count >= 2 && count <= 6) ||
+    sectionCount > (retailWalkUp ? 8 : masonry ? 5 : 4) ||
+    (retailWalkUp && !(top >= 0.36 && top <= 0.6)) ||
+    !(targetRise >= 0.12 && targetRise <= (retailWalkUp ? 0.21 : 0.2) && count >= 2 && count <= 6) ||
     !(wall >= 5 && wall <= 8.5)
   )
     return;
@@ -148,9 +154,10 @@ export function* verifyStreetWalkUps(
         yield undefined;
       }
       if (partType !== treadType && partType !== landingType) continue;
-      const match = (masonry ? stoop : platform).exec(part);
-      if (!match || (!masonry && Number(match[1]) > sectionCount)) return;
-      const n = Number(match[masonry ? 2 : 3] ?? 0);
+      const grocery = retailWalkUp && groceryStoop.exec(part);
+      const match = grocery || (retailWalkUp ? walkUpStoop : masonry ? stoop : platform).exec(part);
+      if (!match || (retailWalkUp ? Number(match[1]) >= sectionCount : !masonry && Number(match[1]) > sectionCount)) return;
+      const n = Number(match[grocery || masonry ? 2 : 3] ?? 0);
       if ((n === 0) !== (partType === landingType) || n < 0 || n >= count) return;
       const key = part.slice(0, part.lastIndexOf("."));
       let flight = flights.get(key);
@@ -174,13 +181,14 @@ export function* verifyStreetWalkUps(
     }
     if (end !== indices.length) return;
   }
-  if (flights.size !== sectionCount) return;
+  if (flights.size !== sectionCount + Number(retailWalkUp) ||
+      (retailWalkUp && [...flights.keys()].filter(id => id.endsWith(".grocery.tread")).length !== 1)) return;
 
   const strips: Strip[] = [];
   for (const [id, flight] of flights) {
     const land = flight.get(0);
     if (!land || flight.size !== count || land.max[2] - land.min[2] < 1.1) return;
-    let last = land;
+    let last = land, minX = land.min[0], maxX = land.max[0];
     for (let n = 1; n < count; n++) {
       const next = flight.get(n);
       // Continuous ascent of equal width: a partial, laterally offset or
@@ -188,17 +196,22 @@ export function* verifyStreetWalkUps(
       if (
         !next ||
         Math.abs(last.max[2] - next.min[2]) > eps ||
-        Math.abs(land.min[0] - next.min[0]) > eps ||
-        Math.abs(land.max[0] - next.max[0]) > eps ||
-        last.max[1] - next.max[1] > 0.2 + eps
+        (retailWalkUp ? next.min[0] < land.min[0] - eps || next.max[0] > land.max[0] + eps :
+          Math.abs(land.min[0] - next.min[0]) > eps || Math.abs(land.max[0] - next.max[0]) > eps) ||
+        last.max[1] - next.max[1] > (retailWalkUp ? 0.21 : 0.2) + eps
       )
         return;
+      minX = Math.max(minX, next.min[0]);
+      maxX = Math.min(maxX, next.max[0]);
       last = next;
     }
+    // A porch may be wider than its flight. Open only their common
+    // corridor and keep the shop rail in the intact side obstruction.
+    if (maxX - minX < 1.45) return;
     strips.push({
       id,
-      minX: land.min[0] + shoulder,
-      maxX: land.max[0] - shoulder,
+      minX: minX + shoulder,
+      maxX: maxX - shoulder,
       lowFront: -Infinity,
       cut: top + headroom,
       land,

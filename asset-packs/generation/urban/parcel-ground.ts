@@ -67,7 +67,15 @@ function fittedPanel(walk: ResolveRequest, block?: Asset): ResolveRequest {
  * A substitute apartment uses its own conservative measured envelope;
  * unknown / failed alternatives never inherit a hole under their foundation. */
 export function fittedGround(bed: ResolveRequest, native?: Asset): ResolveRequest {
-  if (bed.params?.layout === "slab-court") return fittedPanel(bed, native);
+  if (bed.params?.layout === "slab-court") {
+    // A provider declining the leased ground wing still builds the ordinary
+    // apartment. Do not pave a passage to an absent shop in that fallback.
+    const { shopAxis, ...plain } = bed.params;
+    const liveBed = typeof shopAxis === "number" && native &&
+      native.params.groundShop !== "left" && native.params.groundShop !== "right"
+      ? { ...bed, params: plain } : bed;
+    return fittedPanel(liveBed, native);
+  }
   const { width, depth, rise, accessSide } = bed.params ?? {};
   if (typeof width !== "number" || typeof depth !== "number" || typeof rise !== "number") return bed;
   const bare = { ...bed, params: { width, depth, rise } };

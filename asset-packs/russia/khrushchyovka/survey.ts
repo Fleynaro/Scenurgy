@@ -5,7 +5,8 @@ import type { Block } from "./parameters";
 import { bay } from "./elevations";
 import { Elevation } from "../elevation";
 import { streetRevealRows } from "./recess";
-import { walkUpAxis, walkUpSectionWidth } from "./site";
+import { walkUpAxis, walkUpGrocery, walkUpSectionWidth } from "./site";
+import { groceryFront } from "./grocery";
 
 /** The roof is closed at both short ends. Pitch is roof-to-horizontal, in
  * degrees. Set the ridge height from the *wall* span; an overhang adds roof
@@ -255,6 +256,7 @@ function frontage(
 ) {
   const { d } = e,
     side = front ? "front" : "rear";
+  const shop = front ? walkUpGrocery(p) : undefined;
   for (let i = 0; i < p.sections; i++) {
     const c = walkUpAxis(p, i, step),
       section = side + ".s" + String(i);
@@ -265,8 +267,11 @@ function frontage(
       d.group(row, "Storey", e.at(c, y), section);
       const reveal = f < revealRows;
       bay(e, p, row + ".core", c, p.coreWidth, f, front, false, false, false, 0, i + 1, reveal);
+      const store = f === 0 && shop?.section === i ? shop : undefined;
+      if (store) groceryFront(e, p, row, store);
       for (const sign of [-1, 1])
         for (let k = 0; k < p.bays; k++) {
+          if (store?.hand === sign && k >= store.firstBay) continue;
           const name = (sign < 0 ? ".left" : ".right") + String(k + 1);
           const x = c + sign * (p.coreWidth / 2 + (k + 0.5) * p.bayWidth);
           const stack =
@@ -351,6 +356,7 @@ function frontage(
       // Stop across the doorway gap. End risers land behind the porch rather
       // than entering a clear opening or crossing the stair flight.
       for (const s of [-1, 1]) {
+        if (shop?.section === i && shop.hand === s) continue;
         const run = (step - p.coreWidth) / 2;
         e.box(
           section,

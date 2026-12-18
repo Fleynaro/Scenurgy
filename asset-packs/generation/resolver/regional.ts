@@ -4,6 +4,7 @@ import {
   decodeBlock,
   type Block,
   panelEntrances,
+  walkUpGrocery,
   decodeBrezhnevka,
   decodeStalinka,
   decodeHistoric,
@@ -88,6 +89,14 @@ export function panelDoors(r: ResolveRequest) {
     return panelEntrances({ kind: "brezhnevka",
       params: decodeBrezhnevka({ ...design(r, stock.form), ...r.params }) });
   return;
+}
+
+/** @param r - Native housing lease with an explicitly chosen ground wing.
+ * @returns The same commercial door for geometry and its approach. */
+export function walkUpRetail(r: ResolveRequest) {
+  if (r.providerId !== "russia.khrushchyovka" ||
+      (r.params?.groundShop !== "left" && r.params?.groundShop !== "right")) return;
+  return walkUpGrocery(decodeBlock({ ...design(r, "walk-up"), ...r.params }));
 }
 
 /** @param stock - Installed building-only producer. @returns Opt-in

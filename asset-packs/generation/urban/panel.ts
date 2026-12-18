@@ -1,6 +1,6 @@
 import type { ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
-import { panelDoors } from "../resolver/regional";
+import { panelDoors, walkUpRetail } from "../resolver/regional";
 import type { Parcel } from "./frontage";
 import { offset } from "./metric";
 import { clearWalk, type Slot } from "./pockets";
@@ -20,13 +20,20 @@ type Bay = { left: number; right: number; entrance: boolean };
  * @param centreSpur - Retain a third opening between two outer cores.
  * @returns A full partition of the available width into lawns and paths.
  * Reject a request whose landing would need to be outside its tile. */
-function bays(width: number, axes: number, centreSpur: boolean): Bay[] | undefined {
+function bays(width: number, axes: number, centreSpur: boolean, shopAxis?: number): Bay[] | undefined {
   if (!Number.isFinite(width + axes) || axes < 0 || (axes && axes < half + 0.2) ||
       (centreSpur && axes < 2 * half + 0.2) ||
       axes + half >= width / 2 - 0.2) return;
   const plan: Bay[] = [];
   let left = -width / 2;
-  for (const x of centreSpur ? [-axes, 0, axes] : axes ? [-axes, axes] : [0]) {
+  const paths = centreSpur ? [-axes, 0, axes] : axes ? [-axes, axes] : [0];
+  if (shopAxis !== undefined) {
+    if (!Number.isFinite(shopAxis) || Math.abs(shopAxis) + half >= width / 2 - 0.2 ||
+        paths.some(axis => Math.abs(axis - shopAxis) < 2 * half + 0.2)) return;
+    paths.push(shopAxis);
+    paths.sort((a, b) => a - b);
+  }
+  for (const x of paths) {
     plan.push({ left, right: x - half, entrance: false });
     plan.push({ left: x - half, right: x + half, entrance: true });
     left = x + half;
@@ -52,7 +59,8 @@ export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: n
   const stations = centreSpur ? [-axes, 0, axes] : entries.length === 2 ? [-axes, axes] : [0];
   if ((entries.length > 1 && !axes) || entries.some((e, i) =>
     Math.abs(e.approach[0] - Number(stations[i])) > 0.0001)) return;
-  const plan = bays(lot.pavingWidth, axes, centreSpur);
+  const shopAxis = walkUpRetail(r)?.door;
+  const plan = bays(lot.pavingWidth, axes, centreSpur, shopAxis);
   if (!plan) return;
   // Never place even shallow planting on top of an exterior tread.
   // Staggered façades share a straight, continuous construction line.
@@ -61,7 +69,7 @@ export function panelCourt(lot: Parcel, r: ResolveRequest, seed: number, step: n
   if (garden < 1.5) return;
   const paving = {
     layout: "slab-court", apron: lot.verge + lot.kerbReach,
-    garden, axes, ...(centreSpur && { centreSpur }),
+    garden, axes, ...(centreSpur && { centreSpur }), ...(shopAxis !== undefined && { shopAxis }),
   } satisfies Values;
   const furniture: Slot[] = [];
   const room = garden - shoulder - kerb;
@@ -101,10 +109,11 @@ export function panelTiles(
   width: number, depth: number, apron: number, garden: number, axes: number,
   trim?: { span: number; rear: number; walkLeft?: number; walkRight?: number; frontWalk?: number; restSide?: -1 | 1 },
   centreSpur = false,
+  shopAxis?: number,
 ) {
   if (centreSpur && (trim?.walkLeft !== undefined || trim?.walkRight !== undefined ||
       trim?.frontWalk !== undefined || trim?.restSide !== undefined)) return;
-  const plan = bays(width, axes, centreSpur);
+  const plan = bays(width, axes, centreSpur, shopAxis);
   const { span, rear } = trim ?? { span: width, rear: 0 };
   if (!Number.isFinite(span + rear) ||
       span < Math.max(6, 2 * (axes + half)) || span > width ||
