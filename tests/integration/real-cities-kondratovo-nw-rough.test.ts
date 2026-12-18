@@ -34,10 +34,11 @@ describe("NW: frozen, georeferenced rough owners",()=>{
    expect(design.maxHeightM).toBe(4);expect(design.sourceHeights).toBe(0);expect(design.windowCount).toBe(0);expect(archive.maxHeightM).toBe(.013);
  });
 
- it("has independently identified partial public frontage on ten owners; comparison contains none of those finishes",async()=>{
-   for(const [id,feature] of [["1580456644",".russetRoofSlope"],["3115924457",".observedOchreFace"],["772955985",".saffronFace"],["3115918087",".publicMuralSky"],["1580474764",".visibleSiding"],["1580474964",".slatePitch"],["1580475834",".longSlope"],["3904384920",".hip"],["57228563",".publicGlass"],["1580607134",".wordmark"]]){
+ it("has independently identified partial public frontage on eleven owners; comparison contains none of those finishes",async()=>{
+   for(const [id,feature] of [["1580473564",".skylightGlass"],["1580456644",".russetRoofSlope"],["3115924457",".observedOchreFace"],["772955985",".saffronFace"],["3115918087",".publicMuralSky"],["1580474764",".visibleSiding"],["1580474964",".slatePitch"],["1580475834",".longSlope"],["3904384920",".hip"],["57228563",".publicGlass"],["1580607134",".wordmark"]]){
      const {place}=await northwestRoughOwners[id as keyof typeof northwestRoughOwners]();const s=new Survey("near"),a=new Survey("near");
      const facts=place(s,"panorama");place(a,"archive");
+     if(id==="1580473564"){expect(facts.maxHeightM).toBe(7.8);expect(Math.max(...a.model().meshes.flatMap(m=>Array.from(m.positions).filter((_,i)=>i%3===1)))).toBeCloseTo(.013,3);}
      if(id==="1580456644"){expect(facts.maxHeightM).toBe(7.5);expect(Math.max(...a.model().meshes.flatMap(m=>Array.from(m.positions).filter((_,i)=>i%3===1)))).toBeCloseTo(.013,3);}
      if(id==="3115924457"){expect(facts.maxHeightM).toBe(8.6);const roof=a.model().meshes.flatMap(m=>Array.from(m.positions).filter((_,i)=>i%3===1));expect(Math.max(...roof)).toBe(6);}
      expect("photoWitnessCount" in facts&&Number(facts.photoWitnessCount)>=(id==="1580474764"?1:2)).toBe(true);

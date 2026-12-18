@@ -38,7 +38,7 @@ for(const tile of chunks){
 }
 const nw=all.filter(o=>o.z>=(57.976415-57.977484)*111376.7&&o.x<(56.102473333-56.103061)*59168).sort((a,b)=>a.g.id.localeCompare(b.g.id));
 const draft=nw.filter(o=>!reviewed.has(o.g.id));
-const screened=new Set(['3786344570','6798526304','1580473564','6798531424','1580456674','1580473684']);
+const screened=new Set(['3786344570','6798526304','6798531424','1580456674','1580473684']);
 const ownerLines=[],rows=[];
 for(const o of draft){
  const {tile,g,x,z,t,label,floorplate,h}=o,num=label??'';
@@ -52,7 +52,7 @@ for(const o of draft){
  const provisional=nullCount&&heights.length?Math.min(h>0?Math.min(3,h):9,heights[Math.floor(heights.length/2)]):undefined;
  const profile={type:t,...(num?{number:num}:{}),...(provisional?{provisionalHeightM:provisional}:{}),
    ...(num&&floorplate>=45&&!screened.has(g.id)&&['urban-residential','urban-edu','urban-sport'].includes(t)?{inferBays:true}:{})};
- const photo=new Set(['1580456644','3115924457','772955985','3115918087','1580474764','1580474964','1580475834','3904384920','1580607134','57228563']).has(g.id);
+ const photo=new Set(['1580473564','1580456644','3115924457','772955985','3115918087','1580474764','1580474964','1580475834','3904384920','1580607134','57228563']).has(g.id);
  const method=photo?'northwestPublicOwner':'roughOwner',helper=photo?'northwest-public-exteriors':'rough-owner';
  const rel='../chunks/'+tile+'/rough-nw/g'+g.id;
  const src='import {'+method+'} from "../../../construction/'+helper+'";\n'+
