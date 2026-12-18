@@ -30,7 +30,7 @@ export function roughOwner(g:RoughFootprint,profile:RoughProfile={},tile=""){
  const kind=profile.type??"unknown";
  const base:Ink=profile.wall??(kind==="urban-sport"?"panelConcrete":kind==="urban-edu"?"pale":"chalk");
  const cap:Ink=profile.cap??(kind==="urban-edu"||kind==="urban-sport"?"roof":"fadedZincRoof");
- function draw(s:Survey,mode:Mode,local=false){
+ function draw(s:Survey,mode:Mode,local=false,capsOnly=false){
    let inferredHeights=0,sourceHeights=0,footprintsOnly=0,windowCount=0,maxY=0;
    const xyz=(p:CM,h:number):XYZ=>[p[0]/100-(local?cx:0),h,p[1]/100-(local?cz:0)];
    for(let pidx=0;pidx<g.parts.length;pidx++){
@@ -42,7 +42,7 @@ export function roughOwner(g:RoughFootprint,profile:RoughProfile={},tile=""){
        const id=partKey+".p"+pidx+".d"+di,flat=[...d.rings.flat(),...(d.extra??[])];
        for(let i=0;i<d.roof.length;i+=3)s.tri(id+".cap","roof",mode==="archive"?"roof":cap,
          xyz(flat[d.roof[i]!]!,h),xyz(flat[d.roof[i+1]!]!,h),xyz(flat[d.roof[i+2]!]!,h),[0,1,0]);
-       if(h<=.014)continue;
+       if(capsOnly||h<=.014)continue;
        for(const [ri,ring] of d.rings.entries()){
          const area2=ring.reduce((sum,a,i)=>{const b=ring[(i+1)%ring.length]!;return sum+a[0]*b[1]-b[0]*a[1]},0);
          const sign=Math.sign(area2)*(ri===0?1:-1);
@@ -83,5 +83,6 @@ export function roughOwner(g:RoughFootprint,profile:RoughProfile={},tile=""){
  return {card:{...card,fields:[...card.fields,{key:"heightMode",kind:"select" as const,label:"Высоты",group:"Источник",
     options:[{value:"panorama",label:"Рабочий черновик"},{value:"archive",label:"Только архив"}]}],
     build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")},
-   place:(s:Survey,mode:Mode="panorama")=>draw(s,mode)};
+   place:(s:Survey,mode:Mode="panorama")=>draw(s,mode),
+   placeOverview:(s:Survey)=>draw(s,"archive",false,true)};
 }

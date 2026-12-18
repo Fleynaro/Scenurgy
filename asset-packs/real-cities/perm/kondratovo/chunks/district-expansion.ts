@@ -25,5 +25,5 @@ export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.fre
 
 /** One 1:1 ENU frame, one owner per archived group, independent east/west routes. */
 export function drawDistrictExpansion(s:Survey,id?:string,overview=false){
- return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id).groups+drawKirovaTaezhnaya(s,id).groups+drawTaezhnayaRaduzhnaya(s,id).groups+drawRaduzhnayaNorthwest(s,id).groups+drawPoputnayaLesnaya(s,id).groups;
+ return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id,overview).groups+drawKirovaTaezhnaya(s,id,overview).groups+drawTaezhnayaRaduzhnaya(s,id,overview).groups+drawRaduzhnayaNorthwest(s,id,overview).groups+drawPoputnayaLesnaya(s,id,overview).groups;
 }
