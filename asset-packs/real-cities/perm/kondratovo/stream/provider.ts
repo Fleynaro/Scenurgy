@@ -74,6 +74,14 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  if(extension)drawKondratovoYablokovaApproach(s,id);
  await drawDraftJobs(jobs,drafts,"panorama");
+ if(v.heightMode!=="archive"&&id==="x-1-z-1"){
+  const {drawSixANorthVerge}=await import("../chunks/15-21490-9902/north-six-a-verge");
+  drawSixANorthVerge(s,src.tiles,id);
+ }
+ if(v.heightMode!=="archive"&&["x1-z0","x1-z1","x2-z0","x2-z1"].includes(id)){
+  const {drawNorthCentralHallStreet}=await import("../chunks/15-21490-9902/north-central-draft/hall-street");
+  drawNorthCentralHallStreet(s,src.tiles,id);
+ }
  if(westMouth)westMouth.drawNortheastKamskayaWestMouth(s,id);
  if(eightWest)eightWest.drawEightWestCrossings(s,src.tiles,id);
  if(v.heightMode!=="archive"&&/^x(?:-1|0)-z[012]$/.test(id)){const frontage=await import("../chunks/15-21490-9902/north-central-draft/eight-west-frontage");frontage.drawEightWestFrontage(s,src.tiles,id);}
