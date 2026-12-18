@@ -3,7 +3,8 @@ import {measuredFoliage,type CrownKnot} from "../../../../../../construction/fol
 import {courtyardCrownCoverage} from "../../../15-21490-9902/northwest-playgrounds/leaf-coverage";
 import type {GalleryMesh,GalleryModel,GalleryValues} from "@scenurgy/asset-sdk";
 import type {northwestRoad} from "../../../../construction/northwest-road";
-import {drivePoint,mixedDriveSurvey,right} from "./survey";
+import {buildNorthwestEastApron,eastApronSurvey,northwestEastApronParking} from "../northwest-east-apron";
+import {drivePoint,mixedDriveSurvey,mixedDriveParking,right} from "./survey";
 export {mixedDriveSurvey,mixedDriveParking} from "./survey";
 type LOD="near"|"mid"|"far";const up:XYZ=[0,1,0],prefix="nw.drive19391052.";
 const start=-31.55,turn=-5.35,k=-turn,R=k-2.10,arcLength=Math.PI*R/2,after=turn+arcLength;
@@ -119,7 +120,7 @@ export function withNorthwestMixedDrive(original:ReturnType<typeof northwestRoad
  return {...original,card:{...original.card,build:async(v:GalleryValues)=>{
   const raw=await original.card.build(v),lod=v.lod==="far"?"far":v.lod==="mid"?"mid":"near";
   if(v.heightMode==="archive")return raw;const cx=Number(raw.facts?.worldCentreEastM),cz=Number(raw.facts?.worldCentreNorthM);
-  const local=buildNorthwestMixedDrive(lod,mixedDriveSurvey.cell).meshes.map(m=>({...m,positions:m.positions.map((p,i)=>i%3===0?p-cx:i%3===2?p-cz:p)}));
-  return {...raw,meshes:[...raw.meshes,...local],facts:{...raw.facts,panoramaStations:4,unmarkedParkingPoses:2,groundProfile:"one raised rounded walk, opposite unmarked shoulder; retained original line"}};
+  const local=[...buildNorthwestMixedDrive(lod,mixedDriveSurvey.cell).meshes,...buildNorthwestEastApron(lod,eastApronSurvey.cell).meshes].map(m=>({...m,positions:m.positions.map((p,i)=>i%3===0?p-cx:i%3===2?p-cz:p)}));
+  return {...raw,meshes:[...raw.meshes,...local],facts:{...raw.facts,panoramaStations:new Set([...mixedDriveSurvey.photos.map(p=>p.station),...eastApronSurvey.stations]).size,unmarkedParkingPoses:mixedDriveParking.length+northwestEastApronParking.length,groundProfile:"west raised walk and unmarked shoulder; east motor court and public refuse enclosure; original line retained"}};
  }}};
 }

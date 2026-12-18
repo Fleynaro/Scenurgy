@@ -32,7 +32,7 @@ it("contains only an unmarked shoulder, two independent opposed virtual poses an
 });
 it("renders one independently selectable road with its mapped path intact, responsive meshes and no traffic or repeated asphalt",async()=>{
  const o=await northwestRoadInspectors["19391052"]();const a=await o.card.build({lod:"near",heightMode:"archive"}),n=await o.card.build({lod:"near"});
- expect(a.meshes.length).toBe(o.buildSurveyed().meshes.length);expect(n.facts?.sourceRoad).toBe("19391052");expect(n.facts?.unmarkedParkingPoses).toBe(2);expect(n.meshes.length).toBeGreaterThan(a.meshes.length);
+ expect(a.meshes.length).toBe(o.buildSurveyed().meshes.length);expect(n.facts?.sourceRoad).toBe("19391052");expect(n.facts?.unmarkedParkingPoses).toBe(6);expect(n.meshes.length).toBeGreaterThan(a.meshes.length);
  const ds=(["near","mid","far"]as const).map(lod=>{const mesh=buildNorthwestMixedDrive(lod,mixedDriveSurvey.cell).meshes;
  const parts=new Set(mesh.flatMap(m=>(m.surfaces??[]).map(s=>s.part)));expect(parts.has("nw.drive19391052.walk")).toBe(true);expect(parts.has("nw.drive19391052.curbCap")).toBe(true);
  expect(parts.has("nw.drive19391052.rail.top")).toBe(true);expect(parts.has("nw.drive19391052.northUnmarkedBay")).toBe(true);expect(parts.has("nw.drive19391052.cornerApron")).toBe(true);
