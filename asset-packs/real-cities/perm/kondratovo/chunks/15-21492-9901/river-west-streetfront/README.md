@@ -1,0 +1,5 @@
+# West Mulyanka: residential streetfront
+- Coordinates are absolute ENU metres in the existing Kondratovo frame. Stable 96 m cell boundaries are not authoring chunk boundaries.
+- Vector 15/21492/9901 supplied one class-8 road and five pedestrian axes, plus 93 candidate grass polygons. The area recipe unions actual lawns and removes archived road, footway and building footprints; the same clipping removes overlap at joins. Neither widths nor the fixed preview terrain datum are a field measurement.
+- Four gray street poles, one low shrub clump and a 17 m court-fence edge are coarse geometry derived from visible panorama footpoints, with a 2.2 m assumed camera height and local clearance checks. Some nearest lawn placements are shifted 1–1.5 m from the initial ground-ray intersection. The fence is a single visible edge, not its inferred perimeter.
+- No scanned source imagery, private source store, parked cars, persons, inferred river objects or ground-height guarantees. Textures are material-stock PBR. This is the first residential street pass, not a fully modeled play court or finished block.
