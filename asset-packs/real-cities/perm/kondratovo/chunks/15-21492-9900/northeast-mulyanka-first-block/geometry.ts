@@ -1,6 +1,7 @@
 import {baseFacadeStyle,paintBaseFacade,type BaseFacadeEvidence} from "../../../construction/base-facade";
 import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-model";
 import {drawObservedNifantovaWall,drawNifantovaObservedPaths,nifantovaObservedWalkBounds} from "./observed-nifantova";
+import {drawEasternPocketPark,easternPocketBounds} from "./eastern-park";
 import source from "./source.json";
 export type Owner=keyof typeof source.groups;
 const up:XYZ=[0,1,0];
@@ -48,6 +49,7 @@ type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
 export function drawSourceBeds(d:Survey,cell?:string){
  drawNifantovaObservedPaths(d,cell);
+ drawEasternPocketPark(d,cell);
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];
@@ -64,4 +66,5 @@ const extend=(cell:string,p:readonly number[])=>{const [x,z]=p as XZ,v=bounds[ce
 for(const [c,b] of Object.entries(source.cells))for(const ts of Object.values(b))for(const triangle of ts)for(const p of triangle)extend(c,p);
 for(const id of Object.keys(source.groups) as Owner[]){const c=ownerCell(id);for(const q of source.groups[id])for(const ring of q.rings)for(const p of ring)extend(c,p);}
 for(const [id,b] of Object.entries(nifantovaObservedWalkBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(easternPocketBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaFirstBlockCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
