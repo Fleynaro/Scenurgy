@@ -1,8 +1,12 @@
 import source from "./one-painted-east.json";
-import {surveyedHouse,type HouseReview,type ReviewedWall} from "../../../construction/surveyed-house";
+import {surveyedHouse,type HouseReview,type ReviewedWall,type StudyHeightMode} from "../../../construction/surveyed-house";
 import {bank,field} from "../../../construction/registered-openings";
 
-function frontage(w:ReviewedWall):number|undefined{
+import {drawNewPaintedFrontage} from "./one-painted-frontages";
+
+function frontage(w:ReviewedWall,mode:StudyHeightMode):number|undefined{
+  const fresh=drawNewPaintedFrontage(w,mode);
+  if(fresh!==undefined)return fresh;
   const V=w.length;
   if(w.partId!=="105882370")return;
   const courses=[2.28,4.99,7.72,10.43,13.13];
@@ -32,11 +36,15 @@ function frontage(w:ReviewedWall):number|undefined{
   return n;
 }
 const design:HouseReview={
- displayNote:"охристый торец",
- description:"Дом №1: охристо-кирпичный торец, белая вставка и окрашенные уступы со стороны улицы; низкая фасадная часть показана отдельно. Непросмотренные стены обозначены приблизительно.",
- unobserved:{family:"plain",wall:"warmBrick",detail:"salmonPanel",bayM:3.50},
- fronts:{north:{family:"two-tone",wall:"salmonPanel",detail:"warmBand",bayM:3.8}},
- sightings:["1408447485_649020842_23_1759224373","1408444317_649020606_23_1759224366"],
- limitedFrontage:true, streetPlinth:"chalk",buildObservedWall:frontage,
+ displayNote:"расписной корпус",
+ description:"Дом №1: жёлто-белые панели, лососевые вставки, отдельные лоджии, белые лестничные простенки и синяя пристройка пекарни. Уточнены северный и дворовый фасады, сохранены оба контура.",
+ unobserved:{family:"plain",wall:"panelConcrete",detail:"salmonPanel",bayM:3.58},
+ fronts:{},
+
+ sightings:["1408447485_649020842_23_1759224373","1408444317_649020606_23_1759224366",
+   "1408439157_649011657_23_1759224109","1408442277_649011870_23_1759224104",
+   "1408438209_649020437_23_1759224352","1408447664_649013880_23_1759222390"],
+ facadeEvidence:"North, courtyard, old east and the attached retail wall surveyed separately; blind edges approximate",
+ overlappingExteriorParts:true,streetPlinth:"chalk",buildObservedWall:frontage,
 };
 export const houseOnePaintedEast=surveyedHouse(source,design);
