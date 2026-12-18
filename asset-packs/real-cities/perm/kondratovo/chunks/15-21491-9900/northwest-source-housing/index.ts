@@ -1,3 +1,4 @@
+import {detstvaBerezLinkEvidence} from "../detstva-berezovaya-link/index";
 import {westDetstvaLoopEvidence} from "../west-detstva-loop/index";
 import {drawWestShosseynayaTwoRoofPlans} from "../shosseynaya-roof-pair/index";
 import {paintOuterStroiteleyMosaic} from "../stroiteley-outer-frontage/index";
@@ -22,10 +23,10 @@ interface Envelope {
  source:readonly (readonly [string,number,string,number])[];
 }
 /** One immutable descriptor per source building. Existing detailed buildings are excluded. */
-export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
+export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
 export const northwestHousingStitches=generated.stitchM2;
 const houses=Object.entries(northwestHousing);
-const archiveOnlyExpansion=new Set(Object.keys(westDetstvaLoopEvidence.groups));
+const archiveOnlyExpansion=new Set([...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups)]);
 const byCell=new Map<string,(typeof houses)[number][]>();
 const boxes:Record<string,Box>={};
 for(const entry of houses){
@@ -83,7 +84,7 @@ export const northwestHousingCards=houses.map(([id,g])=>{
  });
 });
 /** Draw the complete shell inventory or an individual streamed owner. All LODs preserve exact volumes.
- * @param d destination Survey. @param cell omitted for all 208 owners. @returns Number of groups drawn. */
+ * @param d destination Survey. @param cell omitted for all owners. @returns Number of groups drawn. */
 export function drawNorthwestHousing(d:Survey,cell?:string):number{
  const entries=cell===undefined?houses:byCell.get(cell)??[];
  for(const [id,g] of entries)draw(d,id,g,[0,0],false);
