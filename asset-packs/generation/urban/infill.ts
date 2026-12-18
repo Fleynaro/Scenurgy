@@ -1,6 +1,7 @@
 import { garageThreshold, installedGarageThreshold, type GarageThreshold } from "./garage-threshold";
 import { panelDoors, regionalSkyline } from "../resolver/regional";
 import { planWaitingBay } from "./stop-waiting";
+import { educationActivity } from "./education-activity";
 import { recoverCornerWorkyards, type WorkyardCorner } from "./corner-workyards";
 import type { ParishLease } from "./parish/court";
 import { design } from "../resolver/regional-stock";
@@ -1030,8 +1031,18 @@ export async function infill(
         if (!stock) break;
         resolved.set(slot.id, stock);
       }
-      if (resolved.size === mandatory.length) certifiedStock = resolved;
-      else slots = divide(lot, input, survey, true);
+      if (resolved.size === mandatory.length) {
+        certifiedStock = resolved;
+        if (nursery) {
+          const site = attributedSite(lot, input);
+          const activity = await educationActivity(site, input, surface, slots, resolved,
+            (slot, offer, ctx) => stockRequest(input, site, slot, offer, ctx));
+          if (activity) {
+            slots = activity.slots;
+            certifiedStock = activity.stock;
+          }
+        }
+      } else slots = divide(lot, input, survey, true);
     }
     if (local && !certifiedStock && slots[0]?.id===lot.id &&
         ["clinic","community"].includes(String(slots[0].options[0]?.params?.purpose))) {
