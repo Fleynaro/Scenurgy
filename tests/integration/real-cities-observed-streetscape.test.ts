@@ -25,6 +25,7 @@ const landscapeCells = ["x-3-z-2","x-2-z-2"] as const;
 const bankCells = ["x3-z-4","x3-z-5",...eastCrossingCells] as const;
 const fourCourtCells = ["x0-z-1","x1-z-1"] as const;
 const scWestCells = ["x-1-z-3","x-1-z-4","x0-z-3","x0-z-4"] as const;
+const eightWestCells = ["x0-z1","x0-z2"] as const;
 const nwPlayCells = ["x-1-z-1","x-2-z-1"] as const;
 const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
   .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
@@ -40,7 +41,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells,...nwPlayCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells,...nwPlayCells,...eightWestCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -69,6 +70,13 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(splitParts.every(p=>p.length>0)).toBe(true);
     expect([...new Set(splitParts.flat())].sort()).toEqual(parts(full,"nc8street."));
     expect(parts(archive,"nc8street.")).toEqual([]);
+    const eightWestModels=await Promise.all(eightWestCells.map(key=>card.spatial!.cell(values,key,"mid")));
+    const eightWestParts=eightWestModels.map(model=>parts(model,"nc8.westCross."));
+    expect(eightWestParts.every(list=>list.length>0)).toBe(true);
+    expect(eightWestParts.flat().sort()).toEqual(parts(full,"nc8.westCross."));
+    expect(parts(archive,"nc8.westCross.")).toEqual([]);
+    const oldCross=(model:GalleryModel,id:string)=>model.meshes.flatMap(m=>m.surfaces??[]).some(s=>s.part.includes(".f"+id+".crossing."));
+    for(const id of ["13257790","17412876"]){ expect(oldCross(archive,id),id).toBe(true); expect(oldCross(full,id),id).toBe(false); expect(eightWestModels.some(m=>oldCross(m,id)),id).toBe(false); }
     const paint = await Promise.all(paintSeam.map(key => card.spatial!.cell(values, key, "mid")));
     const paintParts = paint.map(m=>parts(m,"nw.speedTable3495268."));
     expect(paintParts.every(p=>p.length>0)).toBe(true);

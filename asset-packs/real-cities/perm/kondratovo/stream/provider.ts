@@ -56,11 +56,13 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const kamaWest=v.heightMode!=="archive"&&id==="x3-z-2"?await import("../chunks/15-21491-9903/kama-west-walk-edge"):undefined;
  const eastRing=v.heightMode!=="archive"&&(id==="x4-z-4"||id==="x4-z-5")?await import("../chunks/15-21491-9903/east-ring-crossing"):undefined;
  const neEdges=v.heightMode!=="archive"&&["x2-z1","x2-z2","x3-z-1","x3-z0"].includes(id)?await import("../chunks/northeast-public-edges"):undefined;
- const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[])]):detailedCrossingAxes;
+ const eightWest=v.heightMode!=="archive"&&(id==="x0-z1"||id==="x0-z2")?await import("../chunks/15-21490-9902/north-central-draft/eight-west-crossings"):undefined;
+ const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[])]):detailedCrossingAxes;
  const westMouth=v.heightMode!=="archive"&&id==="x2-z2"?await import("../chunks/15-21490-9902/northeast-kamskaya-west-mouth"):undefined;
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  await drawDraftJobs(jobs,drafts,"panorama");
  if(westMouth)westMouth.drawNortheastKamskayaWestMouth(s,id);
+ if(eightWest)eightWest.drawEightWestCrossings(s,src.tiles,id);
  if(newCrossings){const guidance=await import("../chunks/northeast-kamskaya-guidance");guidance.drawNortheastKamskayaGuidance(s,id);}
  if(newCrossings){newCrossings.drawNortheastRecordedCrossings(s,id);const verges=await import("../chunks/15-21491-9902/northeast-kamskaya-verges");verges.drawNortheastKamskayaVerges(s,id);}
  if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
