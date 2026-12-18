@@ -71,3 +71,5 @@ no detail is duplicated in adjacent cells. Run
 `npx.cmd vitest run tests/unit/real-city-kamskaya-approaches.test.ts tests/integration/real-cities-reviewed-crossing-ownership.test.ts`
 to check real triangle support, no crossing intrusions, visible LOD budgets
 and exactly matching full/stream geometry.
+
+[Neighbouring Sadovoe Koltso corridor](../sadovoe-ring-corridor/README.md) supplies the independently reviewed walkway, side-drive mouth, street trees and fixtures across the same game owners.

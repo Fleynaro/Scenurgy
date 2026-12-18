@@ -1,5 +1,5 @@
 import { Survey, observedCard, type Ink, type XYZ, type XZ } from "../construction/observed-model";
-export type SignKind="crossing"|"no-stopping"|"priority"|"parking"|"hump";
+export type SignKind="crossing"|"no-stopping"|"priority"|"parking"|"hump"|"hump-board"|"children-warning";
 /** Complete native sign unit. Local bearing is clockwise from geographic north towards
  * the visible face; the pole base is never inferred from this bearing or from traffic flow. */
 export function roadSign(d:Survey,id:string,kind:SignKind,x:number,z:number,yaw:number,withPost=true,atHeight?:number,space:"survey"|"standalone"="survey"){
@@ -40,6 +40,29 @@ export function roadSign(d:Survey,id:string,kind:SignKind,x:number,z:number,yaw:
   }else if(kind==="priority"){
     for(const [suffix,ink,r,q] of [["base","white",.46,.01],["rim","black",.412,.012],["white","white",.395,.015],["field","yellow",.31,.018]] as const){
       tri(suffix,ink,[-r,0],[0,r],[r,0],q);tri(suffix,ink,[-r,0],[r,0],[0,-r],q);}
+  }else if(kind==="hump-board"){
+    d.box(id+".plate","signPlate","blue",p(0,h),t,n,.635,.635,.036);
+    tri("triangle","white",[-.254,-.206],[0,.245],[.254,-.206],.020);
+    // Blue raised-feature board uses a solid hump under a white triangle,
+    // unlike the separate red triangular advance warning.
+    for(let i=0;i<8;i++){
+      const at=(j:number):XZ=>[.149*Math.cos(j*Math.PI/8),-.164+.126*Math.sin(j*Math.PI/8)];
+      tri("humpSilhouette","black",[0,-.164],at(i),at(i+1),.023);
+    }
+  }else if(kind==="children-warning"){
+    d.box(id+".plate","signPlate","yellow",p(0,h),t,n,.80,.80,.039);
+    tri("rim","red",[-.338,-.259],[.338,-.259],[0,.33],.023);
+    tri("inset","white",[-.258,-.20],[.258,-.20],[0,.24],.026);
+    // The two generic pedestrian figures are hand-drawn silhouettes, not
+    // text inferred from a particular nearby building or a source photo.
+    for(const [i,u] of [-.085,.085].entries()){
+      const q=i===0?.114:.067,b=i===0?-.009:-.047,k="figure."+i;
+      disc(k+".head","black",u,q,.028,.030);
+      stroke(k+".body","black",[u,q-.034],[u-.007,b],.044,.032);
+      stroke(k+".arm","black",[u-.028,b+.04],[u+.076,b-.013],.025,.034);
+      stroke(k+".leg1","black",[u-.005,b],[u-.063,-.17],.036,.035);
+      stroke(k+".leg2","black",[u-.005,b],[u+.054,-.159],.033,.035);
+    }
   }else if(kind==="hump"){
     tri("rim","red",[-.32,-.22],[.32,-.22],[0,.32],.022);tri("field","white",[-.262,-.182],[.262,-.182],[0,.262],.024);
     stroke("road","black",[-.206,-.125],[.206,-.125],.024,.028);tri("crest","black",[-.142,-.124],[.136,-.124],[0,.005],.029);

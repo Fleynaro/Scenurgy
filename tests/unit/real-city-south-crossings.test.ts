@@ -95,9 +95,12 @@ it("supports both wider markings on immutable road ribbons plus disjoint local p
  const model=d.model();
  const wings=model.meshes.filter(m=>m.part==="realcity.roadWingTarmac");
  expect(wings).toHaveLength(1);
- expect(wings[0]!.indices.length/3).toBeLessThan(40);
+ // Batches are shared by material with other newly reviewed fragments.
+ // Keep the support/budget assertion scoped to the two actual apron parts.
+ const approved=wings.flatMap(m=>(m.surfaces??[]).filter(s=>s.part==="sadovoe.cross4939183.apron"||s.part==="sadovoe.cross13248060.apron").flatMap(s=>triangles(m,s.firstIndex,s.indexCount)));
+ expect(approved.length).toBe(27);
  expect(facts.southObservedPavementWingM2).toBeCloseTo(298.352,2);
- const support=[...archivedTriangles,...wings.flatMap(m=>triangles(m))];
+ const support=[...archivedTriangles,...approved];
  let checked=0;
  for(const m of model.meshes)for(const s of m.surfaces??[]){
   if(!/^sadovoe\.cross(4939183|13248060)\.zebra\./.test(s.part))continue;
