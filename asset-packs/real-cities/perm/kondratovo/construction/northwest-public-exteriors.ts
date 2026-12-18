@@ -226,8 +226,10 @@ export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:
  const pts=g.parts.flatMap(p=>p.polys.flatMap(s=>s.rings.flat())),cx=(Math.max(...pts.map(p=>p[0]))+Math.min(...pts.map(p=>p[0])))*.005,cz=(Math.max(...pts.map(p=>p[1]))+Math.min(...pts.map(p=>p[1])))*.005;
  // The red-area archive remains an independent comparison surface. Replace the roof-wall
  // heights only in the working owner, rather than drawing a second interior cap at six metres.
+ // A continuous ochre masonry finish is a low-risk extrapolation below the screened band;
+ // a white backdrop would falsely read as an observed stripe. No unseen doors/windows are invented.
  const working=g.id==="3115924457"?roughOwner({...g,parts:g.parts.map(p=>p.id==="1580611384"?{...p,h:8.6}:p)},
-   {...profile,inferBays:false,wall:"chalk",cap:"roof",description:src.note},tile):rough;
+   {...profile,inferBays:false,wall:"goldBrick",cap:"roof",description:src.note},tile):rough;
  const place=(s:Survey,mode:Mode="panorama")=>{const facts=(mode==="panorama"?working:rough).place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
    maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
