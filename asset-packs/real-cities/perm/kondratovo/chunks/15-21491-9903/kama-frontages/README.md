@@ -1,0 +1,28 @@
+# Kamaskaya and Kultura: one contiguous public frontage
+
+Built from seven distinct source owners in the same eastern grid coverage, with one
+stable builder/card per observed building. The existing archive polygons and ground
+positions are retained verbatim. We first checked projected floor and roof outlines
+against at least three real saved public directions per building, including parts of
+the naturally obscured shop line. Station identifiers are provenance, and no photo,
+traffic, people, full copied advert or member of a neighboring building is an asset.
+
+| Map owner | Observed exterior | Saved evidence |
+|---|---|---|
+| 1580621614 | 1A flowers: dark siding, roof clipped to curved cyan profile, ivory fronts | 2025-09-15; 17–27 m viewpoints |
+| 1580621664 | 1B: dark two-section grocery, green fascia and light junction strip | 2025-09-15; 20–44 m |
+| 1956066021 | 1V brick pharmacy and café row with two adjoining visible façades | 2025-09-15; 9–24 m |
+| 4164971589 | Produce stall: supported canopy, dark backing, open public bay and geometric produce crates | 2025-09-15; 14–35 m |
+| 4164971749 | Adjoining small booth: timber wall, separate white pillars and serving-pane rhythm | 2025-09-15; 13–39 m |
+| 6798533214 | Separate brown confectionery with ivory reveals and tall glazing | 2023-08-15; 4–10 m; no assertion about later signage |
+| 7091594176 | Part 1580394334 is a shop with a green hipped roof. Part 7091594116 remains visibly unfinished behind the green public worksite screen. | 2025-09-15; 9–34 m across both observed portions |
+
+Archive mode keeps the source height and the original closed archival envelopes.
+Panorama mode models the green hipped roof shape visible on multiple images and the
+published-date unfinished wing with thin trusses, rather than an invented final shell.
+The construction outline is accurate to the source group; truss/trim thickness and
+heights are visual estimates only. The simple cut letters and warm stock window panels
+are procedural, not copies of logos or photographs.
+
+Repeat tile/owner and geometry checks:
+    npx.cmd vitest run tests/unit/real-city-kama-frontages.test.ts

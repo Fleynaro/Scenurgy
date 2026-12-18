@@ -4,7 +4,7 @@ import type {StudyHeightMode} from "./surveyed-house";
 
 export type VerifiedSource=ArchiveBuilding&{
  readonly ownerTile:string;readonly label:string;
- readonly pitched?:{readonly part:string;readonly triangles:readonly (readonly XYZ[])[];readonly borders:readonly (readonly XYZ[])[]}
+ readonly pitched?:{readonly part:string;readonly eaveM?:number;readonly triangles:readonly (readonly XYZ[])[];readonly borders:readonly (readonly XYZ[])[]}
 };
 export interface FrontWall {
  readonly key:string;readonly length:number;readonly top:number;readonly lod:LOD;
@@ -12,11 +12,14 @@ export interface FrontWall {
  wall(tag:string,kind:string,ink:Ink,a:number,b:number,y:number,t:number,d?:number):void;
  solid(tag:string,kind:string,ink:Ink,u:number,y:number,w:number,h:number,depth:number):void;
  pediment(tag:string,ink:Ink,cap:Ink,u:number,width:number,start:number,rise:number,depth:number,offset?:number):void;
+ strut(tag:string,ink:Ink,x0:number,y0:number,x1:number,y1:number,r:number,depth?:number):void;
 }
 export interface FacadeDesign {
  readonly heading:string;readonly category:"Дома"|"Магазины";
  readonly description:string;readonly witnesses:readonly string[];
- readonly mainInk:Ink;readonly base:Ink;readonly roof:Ink;
+ readonly mainInk:Ink;readonly base:Ink;readonly roof:Ink;readonly gableInk?:Ink;
+ readonly openSide?:(part:string,edge:number)=>boolean;
+ readonly noRoof?:(part:string)=>boolean;
  readonly renderHeight?:(part:string,source:number,mode:StudyHeightMode)=>number;
  readonly draw:(w:FrontWall,mode:StudyHeightMode)=>void;
 }
@@ -35,15 +38,16 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
    if(p.h===null)throw Error("Recorded construction has no height: "+p.id);
    const tall=design.renderHeight?.(p.id,p.h,mode)??p.h;
    const roof=mode==="panorama"&&source.pitched?.part===p.id?source.pitched:undefined;
-   const slab=roof?3.35:tall;
-   top=Math.max(top,tall);
+   const slab=roof?(roof.eaveM??3.35):tall;
+   const openPlan=mode==="panorama";
+   top=Math.max(top,tall,...(roof?.triangles??[]).flatMap(t=>t.map(v=>v[1])));
    for(const [pi,q] of p.polys.entries()){
     const id="kondratovo."+source.id+"."+p.id+".outline"+pi, rings=geo(q);
     const v=[...rings.flat(),...(q.extra??[]).map(([x,z])=>[x/100,z/100] as XZ)];
     for(let j=0;j<q.roof.length;j+=3){
      const a=v[q.roof[j]!]!,b=v[q.roof[j+1]!]!,c=v[q.roof[j+2]!]!;
      scene.tri(id+".closedBase","foundation","stone",orient(...a,.008),orient(...b,.008),orient(...c,.008),[0,-1,0]);
-     if(!roof)scene.tri(id+".roof","roofSurface",design.roof,orient(...a,tall),orient(...b,tall),orient(...c,tall),[0,1,0]);
+     if(!roof&&(!openPlan||!design.noRoof?.(p.id)))scene.tri(id+".roof","roofSurface",design.roof,orient(...a,tall),orient(...b,tall),orient(...c,tall),[0,1,0]);
     }
     if(roof&&pi===0)for(const t of roof.triangles){
      const [a,b,c]=t as readonly[XYZ,XYZ,XYZ];scene.tri(id+".foldedRoof","metalRoof",design.roof,orient(a[0],a[2],a[1]),orient(b[0],b[2],b[1]),orient(c[0],c[2],c[1]),[0,1,0]);
@@ -70,16 +74,22 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
        scene.quad(edge+"."+tag+".slopeRight","roofFlashing",cap,peak,ridge,yr,xr,[0,1,0]);
        top=Math.max(top,start+rise);
       }
+      function strut(tag:string,ink:Ink,x0:number,y0:number,x1:number,y1:number,r:number,depth=0){
+       if(Math.min(x0,x1)<0||Math.max(x0,x1)>len)return;
+       scene.rod(edge+"."+tag,"visibleBrace",ink,out(x0,y0,depth),out(x1,y1,depth),r,r,4);
+       top=Math.max(top,y0+r,y1+r);
+      }
       // Exact shell walls do not use the decorative clearances above.
-      scene.quad(edge+".base","plinth",design.base,out(0,.008),out(len,.008),out(len,.46),out(0,.46),normal);
-      scene.quad(edge+".wall","masonryWall",design.mainInk,out(0,.46),out(len,.46),out(len,slab),out(0,slab),normal);
+      const open=openPlan&&design.openSide?.(p.id,i),plinth=open?.11:.46;
+      scene.quad(edge+".base","plinth",design.base,out(0,.008),out(len,.008),out(len,plinth),out(0,plinth),normal);
+      if(!open)scene.quad(edge+".wall","masonryWall",design.mainInk,out(0,plinth),out(len,plinth),out(len,slab),out(0,slab),normal);
       if(roof&&pi===0&&ri===0){
        const row=roof.borders[i]??[];for(let j=0;j+1<row.length;j++){
         const p=row[j]!,q=row[j+1]!,l=(p[0]-a[0])*t[0]+(p[2]-a[1])*t[1],h=(q[0]-a[0])*t[0]+(q[2]-a[1])*t[1];
-        scene.quad(edge+".gable","atticWall","russet",out(l,slab),out(h,slab),out(h,q[1]),out(l,p[1]),normal);
+        scene.quad(edge+".gable","atticWall",design.gableInk??"russet",out(l,slab),out(h,slab),out(h,q[1]),out(l,p[1]),normal);
        }
       }
-      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment},mode);
+      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,strut},mode);
       edges++;
      }
     }
@@ -102,6 +112,10 @@ export function windows(w:FrontWall,key:string,left:number,right:number,bottom:n
 /** Short, hand-authored Cyrillic architectural captions: no image decal, no baked lighting. */
 // Five columns, seven rows. Outer zeroes stay blank, and horizontal runs use a single quad.
 const glyphs:Readonly<Record<string,readonly number[]>>={
+ "Б":[31,16,16,30,17,17,30],"Д":[14,10,10,10,10,31,17],"Ж":[21,21,14,4,14,21,21],
+ "З":[14,17,1,6,1,17,14],"Л":[7,9,9,9,9,9,17],"П":[31,17,17,17,17,17,17],
+ "У":[17,17,17,15,1,17,14],"Ф":[4,14,21,21,21,14,4],"Х":[17,17,10,4,10,17,17],"Ц":[18,18,18,18,18,31,1],"Ч":[17,17,17,15,1,1,1],
+ "Ь":[16,16,16,30,17,17,30],
  "А":[14,17,17,31,17,17,17],"В":[30,17,17,30,17,17,30],"Г":[31,16,16,16,16,16,16],"И":[17,17,19,21,25,17,17],
  "Й":[10,4,17,19,21,25,17],"К":[17,18,20,24,20,18,17],"Е":[31,16,16,30,16,16,31],"О":[14,17,17,17,17,17,14],"М":[17,27,21,21,17,17,17],
  "Н":[17,17,17,31,17,17,17],"Р":[30,17,17,30,16,16,16],"С":[15,16,16,16,16,16,15],
