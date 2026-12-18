@@ -69,6 +69,17 @@ measure actual mesh extents, negative and positive drive offset, invalid
 layouts, access to both garage hands, materialized tree sockets and the
 same surveyed homes after thinning the decorative layer.
 
+An ordinary Russian property with an installed side garage, built-in
+garage or carport can keep the whole rear garden behind a private boundary.
+The native paving carries both the central footpath and the side lane
+through separate openings. The new fence faces must clear these openings,
+the actual home and any outbuilding. This is not a new road or kerb cut.
+An existing ramp stays in place; an older driveway without one does not
+become a certified street connection. A tight annex, painted exclusion or
+failed native stock keeps its earlier frontage. See the
+[motor enclosure checks](../../../tests/integration/vector/russian-private-drive-enclosure.test.ts)
+for the four native homes and the tested narrow painted access.
+
 ## Measured hillsides and ornamental blades
 
 With `urbanRelief` enabled, [terrace](terrace.ts) surveys the clipped

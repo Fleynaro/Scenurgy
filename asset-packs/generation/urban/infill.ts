@@ -1328,6 +1328,7 @@ export async function infill(
     const entryUse = entryIntent(lot, slots, plan, input);
     const yardStart = instances.length;
     let yardHome: Instance | undefined, yardApron: Instance | undefined;
+    let yardShed: { item:Instance; asset:Asset } | undefined;
     let privateHome: Instance | undefined, privateGate: Instance | undefined;
     const privateFront: Instance[] = [];
     const threshold = garageThreshold(lot, slots, input, surface, plan);
@@ -1351,7 +1352,8 @@ export async function infill(
       // to certify its threshold but do not publish its invisible meshes.
       const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
       const rearSupport = gradeContacts && (id === lot.id || id === lot.id + ":dining" || id === lot.id + ":orchard");
-      const homeSupport = enclosure && (id === lot.id || id === lot.id + ":paving");
+      const homeSupport = enclosure && (id === lot.id || id === lot.id + ":paving" ||
+        (enclosure.shed && id===lot.id+":garage"));
       const garageSupport = threshold && (id === threshold.home || id === threshold.shed || id === threshold.slab);
       if (input.crop && outsideCrop && !boundarySupport && !homeSupport && !garageSupport &&
         !(rearSupport && touches(input.crop, lot.bounds)) &&
@@ -1503,6 +1505,8 @@ export async function infill(
         if (threshold && garageSupport) garageStock |= installedGarageThreshold(threshold, instance);
         if (enclosure && id === lot.id && kind === "house") yardHome = instance;
         if (enclosure && id === lot.id + ":paving" && layout === "garden-home") yardApron = instance;
+        if (enclosure && id === lot.id + ":garage" && kind==="garage-row")
+          yardShed={item:instance,asset:result.asset};
         if (id === lot.id) {
           dwelling = result.asset;
           if (!outsideCrop && providerId === "russia.church") parishes.push({church:instance,lot});
@@ -1584,7 +1588,7 @@ export async function infill(
       instances.push(...[...closure, ...activities].map(i => ({ ...i, meshes: pool(i.meshes) })));
     }
     if (enclosure && yardHome && yardApron && dwelling) {
-      const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input);
+      const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input, yardShed);
       if (closed.length) {
         // Withdraw the previous ornamental front strips only after the
         // full perimeter resolves. A failed course leaves the old yard.
