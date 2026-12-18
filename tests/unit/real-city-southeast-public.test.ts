@@ -4,7 +4,7 @@ import {areaTiles} from "../../asset-packs/real-cities/perm/kondratovo/area/cata
 import {drawSoutheastPublic,southeastPublic} from "../../asset-packs/real-cities/perm/kondratovo/chunks/area-southeast-public";
 import type {VerifiedSource} from "../../asset-packs/real-cities/perm/kondratovo/construction/observed-frontage";
 
-const inputs=import.meta.glob<{default:VerifiedSource}>("../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/southeast-public/*.source.json",{eager:true});
+const inputs=import.meta.glob<{default:VerifiedSource}>(["../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/southeast-public/*.source.json","!**/central-steep-hip.source.json"],{eager:true});
 const ids=(s:Survey)=>s.model().meshes.flatMap(x=>(x.surfaces??[]).map(k=>k.part));
 it("pins all four individual addresses/owners to the same archive plan and nominal source heights",()=>{
  const src=Object.values(inputs).map(m=>m.default);

@@ -14,3 +14,5 @@ Model station point and dimensions remain source or tagged photographic interpre
 ## Reproduction
 
 Load the assigned asset ID in the browser Models entry page; select Near, Mid or Far independently of its material quality. Source verification: `npx.cmd vitest run tests/unit/real-city-southeast-public.test.ts`. For the related contiguous block see [Kamaskaya and Kultura frontages](../kama-frontages/README.md).
+
+The additional [Centralnaya facade](central-steep-hip.ts) has an unchanged nominal 6 m source shell and an independently dated roof study (about 7.2–8.0 m in September 2025 poses, 7.61 m displayed). Its dark hip and ochre siding only apply in Panorama. No unseen entrances and no copied advertisements.
