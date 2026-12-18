@@ -9,6 +9,7 @@ import { waterColumn, WATER_MAX } from "./water";
 import { snowCover } from "./season";
 import { riparianDeposit } from "./riparian-deposit";
 import { terracePigment } from "./riverfront";
+import { riverShoulder, shoulderColour } from "./river-shoulder";
 import { districtSward } from "./district-sward";
 import { parkSward } from "./park-sward";
 import { meadowInterior, meadowSward, type MeadowCover } from "./authored-meadow";
@@ -127,6 +128,8 @@ export function pigment(
     ? riparianDeposit(seed, p, context ?? contextAt?.(p), zone, grain)
     : undefined;
   const riverfront = p.riverfront ? terracePigment(p.fresh, p.riverfront) : undefined;
+  const succession = riverfront ? riverShoulder(seed,p,context??contextAt?.(p)) : 0;
+  const shoulder = succession > 0 ? shoulderColour(seed,p,succession) : undefined;
   const district = districtSward(seed, p, slope, context);
   const fieldCover = meadowCover?.at(p, context);
   const meadow = fieldCover ? meadowSward(seed, p, slope, context, fieldCover) : undefined;
@@ -159,9 +162,10 @@ export function pigment(
     const stone =
       loam * (1 - bedrock) + Number(granite[i]) * bedrock * (1 + 0.21 * zone);
     const snow = Math.max(alpineSnow, dryCover);
-    const finish = riverfront
+    const terrace = riverfront
       ? stone + (Number(riverfront.rgb[i]) - stone) * riverfront.mix
       : stone;
+    const finish = shoulder ? terrace + (Number(shoulder.rgb[i])-terrace)*shoulder.mix : terrace;
     const bankFinish = deposit
       ? finish + (Number(deposit.rgb[i]) - finish) * deposit.weight
       : finish;

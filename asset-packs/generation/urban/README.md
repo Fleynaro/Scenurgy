@@ -1426,6 +1426,30 @@ Contemporary references include the walk and rest areas in
 [Samara's Dubovaya Roshcha square](https://visit-samara.ru/places/square-oak-grove).
 These are circulation ideas, not site plans or prescriptive dimensions.
 
+### Planted riverfront reaches and open outlooks
+
+An admitted authored river promenade keeps its clear width, curbs, gates
+and lower grade contacts. The [river nursery](promenade-bank-stock.ts)
+composes young stands, taller shade trees, irregular copses and open
+outlooks from corridor addresses, plant cover and season. The same
+[native course profile](promenade-paving.ts) signs both the pavement and
+the root footprint. The existing supplier fits the actual canopy from
+quantized stock, above the unobstructed through way. Street-side
+boulevard planting is unchanged.
+
+The [dry riparian shoulder](../terrain/river-shoulder.ts) adds
+landscape-scale soil variation and small native sedge and brush clusters
+between the two terraces. It may not occupy the lower walking shelf,
+road, upper path or water. Explicit vegetation and riverfront opt-outs,
+protected uses and winter remain authoritative. Neither system changes
+the grade, roads, terrain topology, or waterfront zoning.
+
+[Perm's parks archive](https://book.gorodperm.ru/parks) and
+[Samara's planted Dubovaya Roshcha square](https://visit-samara.ru/places/square-oak-grove)
+inform the alternation of shade and open passages, not dimensions or a
+copied city layout. [Native checks](../../../tests/integration/vector/russian-river-promenade.test.ts)
+inspect the vegetation, sidewalks and the underlying terrace together.
+
 ### Seating under a public square canopy
 
 A square already assigned a fountain can instead become a shaded meeting

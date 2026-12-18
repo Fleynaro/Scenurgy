@@ -3,6 +3,8 @@ import { dice } from "../core";
 import type { Parcel } from "./frontage";
 import { offset } from "./metric";
 import type { Slot } from "./pockets";
+import { bankFurnish } from "./promenade-bank-stock";
+import { promenadeProfile } from "./promenade-paving";
 
 /** @param bright - Upright silver birch or fuller linden. @param radius - Nominal
  * crown radius, metres. The nursery still measures all native LODs before fit. */
@@ -49,6 +51,10 @@ export function promenadeStock(lot: Parcel, seed: number, sidewalk: number): Slo
   // The second, shaded walking lane keeps 2.05 m clear even behind a
   // utility pole. The seat is INSIDE the widened bay, facing the street.
   if (rest) add("bench", 0, lot.roadWidth === 0 ? 1.77 : 2.27, 2.62, 1.08, [{ classId: "bench", params: { places: 3 } }]);
+  if (lot.roadWidth === 0) {
+    const courses = promenadeProfile({width,phase,rise,rest,start,end,...caps});
+    return out.concat(bankFurnish(lot, seed, courses, rise, crown));
+  }
   const n = width >= 9.7 && detail >= 0.57 ? 2 : 1;
   const spacing = width / n;
   for (let j = 0; j < n; j++) {
@@ -76,7 +82,7 @@ export function promenadeStock(lot: Parcel, seed: number, sidewalk: number): Slo
       const high = side === 1 || (!side && pick("height") > 0.52);
       const shrub = { depth: 0.61, lean: 0, flowers: 0.01, berries: 0.04,
         height: high ? 1.12 : 0.86, radius: high ? 0.69 : 0.62, leaf: 0x48632e, fresh: 0x9bad51 };
-      add("privet." + String(side), side * 1.02, lot.roadWidth === 0 ? -0.17 : 0.33, 2, 1.84, [
+      add("privet." + String(side), side * 1.02, 0.33, 2, 1.84, [
         { classId: "shrub", params: shrub },
         { classId: "shrub", params: { ...shrub, radius: 0.52, lean: 0, forkLength: 0.31 } },
       ]);

@@ -18,9 +18,10 @@ import { undergrowth, type GroveCrown } from "./copse";
 import { groveFootprint, groveTreeSeat } from "./grove-ground";
 import { edgeCover, verges, exposed, groveCover } from "./meadow";
 import { cuts, fade, noise, outside, type LandSurface } from "./fields";
+import { riverShoulder } from "./river-shoulder";
 
 type Cover = "tree" | "shrub" | "grass" | "rock" | "flower";
-type Site = { classId: Cover; seed: number; yaw: number; params?: Values; groundY?: number };
+type Site = { classId: Cover; seed: number; yaw: number; params?: Values; groundY?: number; accessClearance?: number };
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 /** Capacity for canopy overhang, distinct from root-to-water separation.
  * Also bounds the number of outside candidate centres visited for one page. */
@@ -567,6 +568,60 @@ function* groveSites(
   }
 }
 
+/** @param input - Approved local terrain owner, land uses and exclusions.
+ * @param field - Exact rendered water and support surface.
+ * @param blockers - Reservations of buildings, paving and pinned objects.
+ * @returns Bounded native sedges and brush only in dry parts of the
+ * non-walking shoulder between two graded terraces. The page grid never
+ * advances a shared random stream, and the same roots serve every LOD. */
+function* riverShoulderSites(input:PageInput,field:LandSurface,
+  blockers:(bounds:Bounds)=>readonly string[]) {
+  const {map,bounds}=input;
+  const claims=map.features.flatMap(f=>f.kind==="area" && f.role==="context" &&
+    !f.id.startsWith("~auto:") && (f.context?.riverfront??0)>0 ? [boundsOf(f.points)] : [])
+    .filter(b=>touches(b,bounds));
+  if (!claims.length) return;
+  const pitch=2.46;
+  for(let z=Math.floor(bounds.min.z/pitch);z*pitch<bounds.max.z;z++){
+    input.signal?.throwIfAborted();
+    for(let x=Math.floor(bounds.min.x/pitch);x*pitch<bounds.max.x;x++){
+      const id=JSON.stringify(["river-shoulder",x,z]);
+      const pick=(k:string)=>dice(map.seed,id+":"+k);
+      const p={x:pitch*(x+.19+.62*pick("x")),z:pitch*(z+.19+.62*pick("z"))};
+      if (!inBounds(bounds,p) || !claims.some(b=>inBounds(b,p)) ||
+        (input.crop && outside(p,input.crop)>1.35)) continue;
+      const context=input.contextAt(p),m=field.landscape.survey(p);
+      if ((m.riverfront??0)<.42 || m.fresh<16.75 || m.fresh>22.55 ||
+        m.road<11 || field.waterAt(p)!==undefined) continue;
+      const weight=riverShoulder(map.seed,{...p,...m},context);
+      if (weight<.135 || pick("place")>weight*2.35) continue;
+      const brush=m.fresh>20 && weight>.36 && pick("family")>.41;
+      const reach=brush?1.2:.69, dry=groveFootprint(p,reach);
+      if (input.landUseOverlap?.(dry,["industrial","service"]) ||
+        blockers(expand(pointBounds(p),reach+.23)).length ||
+        dry.some(q=>field.wetDistance(q)<16.2||field.wetDistance(q)>23.7||
+          field.waterAt(q)!==undefined||riverShoulder(map.seed,{...q,...field.landscape.survey(q)},
+            input.contextAt(q))<.055)) continue;
+      if (field.works.some(w=>outside(p,w.bounds)<reach+.23)) continue;
+      const heights=dry.map(q=>field.groundAt(q));
+      const low=Math.min(...heights), high=Math.max(...heights);
+      // The dry shoulder may lean slightly; retain the lower collar so
+      // the stock never floats over an eroded edge or a fast slope break.
+      if (high-low>(brush?.23:.15)) continue;
+      const tall=pick("height")>.44;
+      const site:Site=brush
+        ? {classId:"shrub",params:{height:tall?.96:.63,radius:tall?.80:.64,depth:.79,lean:0,
+          canes:9,forks:3,leaves:7,flowers:.03,berries:0,leaf:0x5f7748,fresh:0x82995a},
+          seed:tall?877031:523771,yaw:pick("turn")*2*Math.PI,groundY:low+.003,accessClearance:1.2}
+        : {classId:"grass",params:{height:tall?.69:.47,radius:tall?.38:.31,
+          blades:tall?30:24,fan:1.04,width:25,culms:tall?3:2,grains:3,dry:.28,
+          green:0x758848,young:0xabb265},
+          seed:tall?474311:601341,yaw:pick("turn")*2*Math.PI,groundY:low+.008};
+      yield {id,p,site,context};
+    }
+  }
+}
+
 /** @param input - Shared street and soil reservations.
  * @param field - Canonical terrain. @param crowns - Restrict distant views to owned canopy sites.
  * @param blockers - Index of the materialization-independent exclusions.
@@ -581,6 +636,7 @@ export function* planting(
 ) {
   const { map, bounds, signal } = input;
   yield* groveSites(input, field, crowns, blockers);
+  if (!crowns) yield* riverShoulderSites(input,field,blockers);
   const urbanVerge =
     !crowns &&
     map.features.some(
@@ -674,7 +730,7 @@ export async function populate(
   )) {
     if (
       broken.has(site.classId) ||
-      access?.used(p, site.classId === "tree" ? 1.2 : 0.84)
+      access?.used(p, site.accessClearance ?? (site.classId === "tree" ? 1.2 : .84))
     )
       continue;
     const season =

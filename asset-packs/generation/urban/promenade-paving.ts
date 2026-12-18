@@ -5,29 +5,26 @@ import { assetResult, rejection } from "../resolver/assets";
 import { lawnMap } from "./sward";
 
 /** A lateral sample of the continuous public easement, in local metres. */
-type Station = { x: number; edge: number; bank: number; lip: number };
+export type PromenadeCourse = { x: number; edge: number; bank: number; lip: number };
 
-/** @param r - A bounded interval on a signed street; +Z is the street edge.
- * @returns Disjoint through paving, soil, and a sloping heel. The walk is
- * flush against the sidewalk throughout; no elevated line crosses a gate.
- * Adjacent intervals sample a common wave at their shared edge. */
-export function promenadePaving(r: ResolveRequest) {
-  const { width, depth, rise, phase, rest, start, end, capStart, capEnd } = r.params ?? {};
-  if (Object.keys(r.params ?? {}).some(k => !["layout","width","depth","rise","phase","rest","start","end","capStart","capEnd"].includes(k)) ||
-      r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern") ||
-      r.strictEra === "medieval" || typeof width !== "number" || depth !== 10 || (rise !== 0.23 && rise !== 0.04) ||
-      ((capStart !== undefined || capEnd !== undefined) &&
-        (rise !== 0.04 || typeof capStart !== "boolean" || typeof capEnd !== "boolean" ||
-          (capStart && !start) || (capEnd && !end))) ||
-      typeof start !== "boolean" || typeof end !== "boolean" ||
-      typeof rest !== "boolean" || typeof phase !== "number" || !Number.isFinite(width + phase) ||
-      width < 7.9 || width > 12.00001)
-    return rejection(r, "unsupported", "Invalid public tree-walk course");
-  const stations: Station[] = [];
-  const front = depth / 2;
-  // Transition to the native upper river terrace along the full length,
-  // without lifting a second kerb or reaching into the bank grading.
-  const bevel = rise === 0.04 ? 0.5 : 0;
+type Profile = Readonly<{
+  width: number;
+  phase: number;
+  rise: number;
+  rest: boolean;
+  start: boolean;
+  end: boolean;
+  capStart?: boolean;
+  capEnd?: boolean;
+}>;
+
+/** @param recipe - Certified 10 m section, world-spanning phase and terminal
+ * flags. @returns The same physical profile for paving and planted roots.
+ * An internal seam keeps its exact established course; only a terminal bends. */
+export function promenadeProfile(recipe: Profile): PromenadeCourse[] {
+  const { width, phase, rest, rise, start, end, capStart, capEnd } = recipe;
+  const front = 5, bevel = rise === 0.04 ? 0.5 : 0;
+  const stations: PromenadeCourse[] = [];
   // Sample the same eight intervals even on Far: each crown, seat and
   // wheel support must keep its actual bearing; only fine turf is optional.
   for (let k = 0; k <= 8; k++) {
@@ -51,6 +48,28 @@ export function promenadePaving(r: ResolveRequest) {
       cut === 1 ? -2.92 + 0.16 * Math.cos(angle) : -4.51 + 0.42 * Math.cos(angle);
     stations.push({ x, edge, bank, lip });
   }
+  return stations;
+}
+
+/** @param r - A bounded interval on a signed street; +Z is the street edge.
+ * @returns Disjoint through paving, soil, and a sloping heel. The walk is
+ * flush against the sidewalk throughout; no elevated line crosses a gate.
+ * Adjacent intervals sample a common wave at their shared edge. */
+export function promenadePaving(r: ResolveRequest) {
+  const { width, depth, rise, phase, rest, start, end, capStart, capEnd } = r.params ?? {};
+  if (Object.keys(r.params ?? {}).some(k => !["layout","width","depth","rise","phase","rest","start","end","capStart","capEnd"].includes(k)) ||
+      r.context?.region !== "russia" || (r.context.era !== undefined && r.context.era !== "modern") ||
+      r.strictEra === "medieval" || typeof width !== "number" || depth !== 10 || (rise !== 0.23 && rise !== 0.04) ||
+      ((capStart !== undefined || capEnd !== undefined) &&
+        (rise !== 0.04 || typeof capStart !== "boolean" || typeof capEnd !== "boolean" ||
+          (capStart && !start) || (capEnd && !end))) ||
+      typeof start !== "boolean" || typeof end !== "boolean" ||
+      typeof rest !== "boolean" || typeof phase !== "number" || !Number.isFinite(width + phase) ||
+      width < 7.9 || width > 12.00001)
+    return rejection(r, "unsupported", "Invalid public tree-walk course");
+  const bevel = rise === 0.04 ? 0.5 : 0;
+  const stations = promenadeProfile({width,phase,rest,rise,start,end,
+    ...(capStart !== undefined && capEnd !== undefined && {capStart,capEnd})});
   const cover = r.context.snow ?? 0;
   const turf = [0.42 + cover * 0.42, 0.52 + cover * 0.355, 0.32 + cover * 0.58] as const;
   const meshes: GalleryMesh[] = [];
