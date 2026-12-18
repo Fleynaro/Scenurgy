@@ -24,6 +24,8 @@ export const addressLoads:Record<string,()=>Promise<Place>>={
  "105900457":()=>import("../chunks/15-21490-9902/surveyed-houses/eight-b").then(m=>m.houseEightB.place),
  "105902963":()=>import("../chunks/15-21490-9903/surveyed-houses/two-south").then(m=>m.houseTwoSouth.place),
  "105904287":()=>import("../chunks/15-21491-9903/surveyed-houses/east-six").then(m=>m.houseEastSix.place),
+ "1580474634":()=>import("../chunks/15-21490-9902/west-photo-houses/thirty-nine-one").then(m=>m.houseWestThirtyNineOne.place),
+ "1580474854":()=>import("../chunks/15-21490-9902/west-photo-houses/twenty-hip").then(m=>m.houseWestTwentyHipped.place),
  "1580477284":()=>import("../chunks/15-21490-9903/surveyed-houses/thirty-five-a").then(m=>m.houseThirtyFiveA.place),
  "1580478404":()=>import("../chunks/15-21490-9903/surveyed-houses/fifty-four").then(m=>m.houseFiftyFour.place),
  "1580484764":()=>import("../chunks/15-21490-9903/surveyed-houses/four-south-dormers").then(m=>m.houseFourSouthDormers.place),

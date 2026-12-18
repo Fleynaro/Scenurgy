@@ -12,6 +12,7 @@ export const surveyViews={
  school:cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306),
  parking:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
  parkingSite:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
+ westHousing:cameraFromSurvey(-221.83,2.2,-28.95,-49,4,80,784/480),
  garageStreet:cameraFromSurvey(55.678190,2.2,54.352489,60.3,3,69,16/9),
  grocer31:cameraFromSurvey(321.976,2.2,-403.841,-146.2100,-3.6116,48.7416,784/480),
  eastCafe:cameraFromSurvey(262.250857,2.2,-145.227322,38,-3.7,50,784/480),
