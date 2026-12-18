@@ -1,5 +1,11 @@
 import { Survey, type LOD } from "../../construction/observed-model";
 import { signCards } from "../../signs/public-street-signs";
+import {houseSeven,placeSeven} from "./chunks/15-21490-9903/houses/number-seven/builder";
+import {southwestHousingCards,drawSouthwestHousing} from "./chunks/15-21490-9903/houses-block-southwest";
+import {northHousingCards,drawNorthHousing} from "./chunks/15-21490-9902/houses-block-north";
+import {westHousingCards,drawWestHousing} from "./chunks/15-21490-9903/houses-block-west";
+import {houseEight,placeEight} from "./chunks/15-21490-9902/houses/number-eight/builder";
+import {redResidenceCard,drawRedResidence} from "./chunks/15-21490-9903/houses/residential-105861801";
 import { houseFour, placeFour } from "./chunks/15-21490-9903/houses/number-four";
 import { houseSix, placeSix } from "./chunks/15-21490-9903/houses/number-six";
 import { houseSixA, placeSixA } from "./chunks/15-21490-9903/houses/number-six-a";
@@ -8,12 +14,17 @@ import type { GalleryBuilder,GalleryModel } from "@scenurgy/asset-sdk";
 import type { HeightMode } from "./chunks/15-21490-9903/houses/vertical-survey";
 export type { HeightMode } from "./chunks/15-21490-9903/houses/vertical-survey";
 export {parkingSlots,parkingAreas} from "./chunks/15-21490-9903/street-observations";
-export const featureCards: readonly GalleryBuilder[] = [houseFour,houseSix,houseSixA,...furnitureCards,...signCards];
+export const featureCards: readonly GalleryBuilder[] = [houseFour,houseSix,houseSixA,houseEight,houseSeven,redResidenceCard,...southwestHousingCards,...northHousingCards,...westHousingCards,...furnitureCards,...signCards];
 /** Full street reference frame only: independent house cards recenter for orbital inspection. */
 export function buildStreetDressing(lod:LOD,mode:HeightMode="panorama"):GalleryModel{
   const survey=new Survey(lod), a=placeFour(survey,mode), b=placeSixA(survey,mode),c=placeSix(survey,mode),props=drawFixtures(survey);
   return survey.model({residentialBuildings:2,mixedUseGroups:1,sourceBuildingVolumes:a.sourceParts+b.sourceParts+c.sourceParts,
     residentialSourceEntrances:a.doors+b.doors,windowGroups:a.windows+b.windows+c.windows,projectingLoggias:a.loggias+b.loggias+c.loggias,
     buildingHeightMode:mode,photoRoofParts:a.photoRoofParts+b.photoRoofParts+c.photoRoofParts,...props});
+}
+/** New address owners are composed without mutating the original three-house pilot goldens. */
+export function buildDistrictDressing(lod:LOD,mode:HeightMode="panorama"):GalleryModel{
+ const pilot=buildStreetDressing(lod,mode),d=new Survey(lod),red=drawRedResidence(d),north=drawNorthHousing(d,mode),west=drawWestHousing(d,mode),sw=drawSouthwestHousing(d,mode);placeEight(d,mode);placeSeven(d,mode);
+ const extension=d.model();return {meshes:[...pilot.meshes,...extension.meshes.map(m=>({...m,part:"district/"+m.part}))],facts:{...pilot.facts,...north,...west,...sw,additionalPhotoMatchedGroups:3+north.northBuildings+west.westBuildings+sw.southwestBuildings,visibleRedLoggiaRows:red.photoVisibleLightLoggiaRows}};
 }
 

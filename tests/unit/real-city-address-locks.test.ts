@@ -5,15 +5,17 @@ import {houseSix} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-
 import {houseSixA} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/number-six-a";
 /** A different address's builder or a neighbour's survey must not change the
  * already-reviewed house. Preserve both independent receipts. In particular
- * the old archive receipts predate the verified elevation correction. */
+ * the original receipt fixture was built around an approximate Mercator stub. These
+ * values instead come from the independent, pre-expansion integrated commit
+ * f2c659b3 using the canonical exact WGS84 ECEF frame, before changing any current builder. */
 describe("separate archived-address builders are immutable across additions",()=>{
  const owners=[
-  {card:houseFour, archive:["c340c728c5b78943e17b","3625a0089212eff204fb","7b7e9640610d8f70792e"],
-    panorama:["bbb66d9d5664e792ab11","cefe04c806c82c3de156","ab2589e8cf958ff8f228"]},
-  {card:houseSix, archive:["83058425292e3d641a5c","f78a18c296efe83e8f57","e57ed7bb224c13c67f78"],
-    panorama:["1513020f59becdd2bdb1","2b98f93389e2e9893c56","80245181a0b2485ec8cf"]},
-  {card:houseSixA, archive:["2e4ecad1db9dd05f74a4","02b59c047afb37c11975","19de584fafa5811d7489"],
-    panorama:["867eebadf4c5a9a1a0b9","929dd2e88bc43cb1c1c2","b4c21aa40af3d889a011"]},
+  {card:houseFour, archive:["b2be516197c98dbd2d95","d6cb0257fbd5021daf61","59fbf3df770f254b474e"],
+    panorama:["24d89895a61e335ed1cf","456dd6e34a8a1a4f32e7","a095d6817c41997ac3c1"]},
+  {card:houseSix, archive:["c528f0be4b362a9795f2","41a49ad62544e60c4990","daa5f8bd37b9a4463840"],
+    panorama:["5feeec0d8e3bfc5460bd","bcb5f70a4e66197ac35c","618733ceb7ac78c80de9"]},
+  {card:houseSixA, archive:["5e2557af9e01ee94f577","d82d16f543c59fd5f579","9e37bf95d5876abe691e"],
+    panorama:["c5804ca3b69814d76946","fc2bc9d6300c5dd5e955","c987d9a24133bbbd4804"]},
  ] as const;
  for(const owner of owners)for(const heightMode of ["archive","panorama"] as const)
   for(const [idx,lod] of (["near","mid","far"] as const).entries())

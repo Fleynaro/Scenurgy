@@ -3,18 +3,18 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { sourcePoint, geoPoint } from "./coords.ts";
-const arg=process.argv[2];if(!arg)throw Error("Use --http http://127.0.0.1:4186 | --response <saved v1 tile JSON>");
+const inputs=process.argv.slice(2).filter(v=>v!=="--reference-north");const arg=inputs[0];if(!arg)throw Error("Use --http http://127.0.0.1:4186 | --response <saved v1 tile JSON>");
 const reference=process.argv.includes("--reference-north");
 const tile={z:15,x:21490,y:reference?9902:9903};const tileKey=Object.values(tile).join("/");
 let doc,digest;
 if(arg==="--http"||arg==="--response"){
  let response;
- if(arg==="--http"){const endpoint=new URL("/v1/chunks/"+tileKey,process.argv[3]||"http://127.0.0.1:4186");
+ if(arg==="--http"){const endpoint=new URL("/v1/chunks/"+tileKey,inputs[1]||"http://127.0.0.1:4186");
   if(endpoint.protocol!=="http:"||!["127.0.0.1","localhost","[::1]"].includes(endpoint.hostname)||endpoint.username||endpoint.password)throw Error("The private map server must be local");
   const token=process.env.MAP_READ_TOKEN;if(!token)throw Error("Set MAP_READ_TOKEN for the local server");
   const res=await fetch(endpoint,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(15000)});
   if(!res.ok)throw Error("Map API returned "+res.status);response=await res.json();
- }else response=JSON.parse(fs.readFileSync(process.argv[3],"utf8"));
+ }else response=JSON.parse(fs.readFileSync(inputs[1],"utf8"));
  if(response.schema!=="maptogame.street-source.v1"||response.tile!==tileKey||response.frame?.id!=="perm-kondratovo-enu-v1"||
  !Array.isArray(response.features)||!(/^[a-f0-9]{64}$/).test(response.source?.vectorSha256??""))throw Error("Invalid v1 tile, frame or source digest");
  digest=response.source.vectorSha256;doc={features:response.features.map(f=>({sourceLayer:f.source.layer,id:f.source.id,sourceIndex:f.source.index,properties:f.properties,geometry:f.geometry}))};
