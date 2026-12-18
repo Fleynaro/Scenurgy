@@ -13,6 +13,8 @@ import { productionApproachId, productionBuilt, productionCourt, productionHallI
 import { productionStockBuilt, productionStockId } from "./industrial-production-stock";
 import { compactEquipment, compactOutfitId, compactPerimeterId, compactWorkyard, fitCompactOutfit } from "./compact-workyard";
 
+import { logisticsApproachId, logisticsCargoId, logisticsCargoJoint, logisticsRoofBuilt, logisticsRoofId, logisticsStaffJoint, logisticsYard } from "./industrial-logistics";
+
 const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
 const workyardApproach = ":workyard:approach", municipalApproach = ":fleet-service:approach";
@@ -20,7 +22,7 @@ const compactApproach = ":compact-workyard:approach";
 
 /** Both private approaches use the same certified public kerb drop. */
 export const workyardApproachId = (id: string) =>
-  id.endsWith(workyardApproach) || id.endsWith(municipalApproach) || id.endsWith(compactApproach) || productionApproachId(id);
+  id.endsWith(workyardApproach) || id.endsWith(municipalApproach) || id.endsWith(compactApproach) || productionApproachId(id) || logisticsApproachId(id);
 
 /** @param a - Physical slot or road datum. @param b - Anchor of the whole lease.
  * @returns Whether both anchors belong to one native projection owner. */
@@ -33,15 +35,15 @@ function sameOwner(a: XZ, b: XZ) {
  * @param input - Effective authored categorical zones and prior hard leases.
  * @param survey - Original grade, named road pieces and neighbouring lots.
  * @param programme - Full loading court, local fleet base, or compact light industry.
- * Non-paired programmes reuse a frontage only after a housing proposal was excluded.
+ * Compact fallback sites reuse a frontage only after a prior proposal was excluded.
  * @param allowProduction - Permit the optional whole production plan. Native rejection retries the ordinary workyard once.
  * @returns An atomic complex with its public access fitted to existing roads.
  * The receiver owns one local driveway tablet, not a district or a through street. */
 export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey,
-  programme: "industrial" | "service" | "compact" | "inferred" = "industrial",
+  programme: "industrial" | "service" | "compact" | "inferred" | "logistics" = "industrial",
   allowProduction = true,
 ) {
-  const inferred = programme === "inferred";
+  const inferred = programme === "inferred", logistics = programme === "logistics";
   const compact = programme === "compact" || inferred;
   const use = programme === "service" ? "service" : "industrial";
   const covers = input.landUseCovers;
@@ -49,12 +51,12 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   const { plan, surface, lots } = survey;
   const c = input.contextAt(at);
   if (!lots || (inferred ? c.landUse !== undefined || c.industry === 0 : !covers || c.landUse !== use) ||
-      c.region !== "russia" ||
+      c.region !== "russia" || (logistics && (c.industry ?? .5) < .46) ||
       (c.era !== undefined && c.era !== "modern") || c.density === 0 || c.urbanDetail === 0 ||
       lot.village || lot.court || lot.exposed || lot.bench || lot.ribbon || lot.bank ||
       lot.quayAccess || lot.parkWalk || lot.promenade || lot.estateGarden || lot.ribbonPocket ||
       lot.green || lot.terraceCourt || lot.recreation || lot.courtLink || lot.returns.length ||
-      !lot.kerbReach || width < (compact ? 23 : 36) || depth < (compact ? 28 : 32) ||
+      !lot.kerbReach || width < (logistics ? 24 : compact ? 23 : 36) || depth < (logistics ? 23.4 : compact ? 28 : 32) ||
       pavingWidth < width || roadWidth < 8.8 || roadWidth > 11)
     return;
   const reach = lot.verge + lot.kerbReach, front = depth / 2 + reach;
@@ -166,6 +168,10 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
     return !!covers?.(strip, permitted) && !input.protectedLand?.(strip) &&
       !input.reservations.some(r => r.id.startsWith("pin:") && touches(r.bounds, box));
   });
+  if (logistics) return logisticsYard(lot,c,basis,padWidth,rise,approach,(p,w,length)=>{
+    const strip=corners(offset(at,yaw,p.x,p.z),yaw,w,length);
+    return !!covers?.(strip,permitted)&&!input.protectedLand?.(strip);
+  },point=>sameOwner(point,at));
   if (allowProduction && use === "industrial") {
     const candidate = productionCourt(lot, c, basis, back, padWidth, rise, approach, fitStaff);
     if (candidate?.every(slot => sameOwner(slot.at, at))) return [...candidate];
@@ -234,9 +240,10 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
  * No driveway cut may survive a rejected hall or surface. */
 export function workyardStockFits(slot: Slot, stock: Asset) {
   const paving = workyardApproachId(slot.id);
+  const roof = logisticsRoofId(slot.id);
   const perimeter = productionPerimeterId(slot.id) || compactPerimeterId(slot.id);
-  const prepared = productionStockId(slot.id) || compactEquipment(slot.id);
-  if ((!perimeter && !prepared && stock.providerId !== (paving ? "base.public-paving" : "buildings.industrial")) ||
+  const prepared = productionStockId(slot.id) || compactEquipment(slot.id) || logisticsCargoId(slot.id);
+  if ((!roof && !perimeter && !prepared && stock.providerId !== (paving ? "base.public-paving" : "buildings.industrial")) ||
       !stock.meshes.some(m => m.indices.length > 0)) return false;
   const yaw = (slot.turn ?? 0) - (stock.frontYaw ?? 0);
   const at = offset({x:0,z:0}, yaw, -(stock.anchor?.x ?? 0), -(stock.anchor?.z ?? 0));
@@ -247,6 +254,7 @@ export function workyardStockFits(slot: Slot, stock: Asset) {
   }
   if (paving) return ["service-lane", "service-bay", "service-table"].every(
     material => stock.meshes.some(m => m.material === material && m.indices.length > 0));
+  if (roof) return logisticsRoofBuilt(stock);
   if (prepared) return productionStockBuilt(stock, slot.options[0]?.classId ?? "");
   if (perimeter || productionHallId(slot.id)) return productionBuilt(stock, !perimeter);
   if (slot.id.endsWith(":fleet-service:maintenance")) {
@@ -272,6 +280,26 @@ export async function resolveWorkyard(
 ) {
   const hall = preferred.find(s => s.options[0]?.params?.staffEntry !== undefined);
   const apron = preferred.find(s => s.options[0]?.params?.staffX !== undefined);
+  const logistics = preferred.find(s=>logisticsApproachId(s.id));
+  if (logistics) {
+    // A dispatch address is new; unlike an already installed workshop it
+    // owes the complete staff, vehicle and operational pair before any cut.
+    const roofs=preferred.filter(s=>logisticsRoofId(s.id));
+    const crew=roofs.find(s=>s.id.endsWith(":crew")), cargo=roofs.find(s=>s!==crew);
+    if (!crew || !cargo || roofs.length!==2 || apron !== logistics) return;
+    const full = new Map<string,Asset>();
+    for(const slot of preferred){
+      const offer=slot.options[0];
+      if(!offer)return;
+      const found=await resolve(slot,offer);
+      if(found.issue||!workyardStockFits(slot,found.asset))return;
+      full.set(slot.id,found.asset);
+    }
+    const yard=preferred.filter(s=>compactOutfitId(s.id)),loads=preferred.filter(s=>logisticsCargoId(s.id));
+    return logisticsStaffJoint(logistics,crew,full,yaw)&&logisticsCargoJoint(cargo,loads,full,yaw)&&
+      fitCompactOutfit(logistics,[...roofs,logistics],yard,full,yaw)&&fitCompactOutfit(logistics,[logistics],loads,full,yaw)
+      ? {slots:[...preferred],stock:full}:undefined;
+  }
   const targets = new Set([hall?.id, apron?.id]);
   const extra = preferred.filter(s => compactOutfitId(s.id));
   const original = preferred.filter(s => !compactOutfitId(s.id)).map(s => {

@@ -68,3 +68,26 @@ zero-intensity settings retain their original contents.
 `npx vitest run tests/integration/vector/russian-compact-industrial-outfit.test.ts`
 checks two native street layouts around a thermal plant, physical supports
 at all local LODs, the open working mouth, and a provider refusal.
+
+## Shared access for small logistics plots
+
+The [compact logistics programme](industrial-logistics.ts) is a last offer
+for an otherwise empty frontage inside an explicitly industrial Russian
+district. It does not remove a working warehouse, filling station, public
+walk, pin or planted site. A hard veto or `industry: 0` still withdraws the
+offer. Rejected optional stock does not leave either a stub apron or road cut.
+
+Short addresses are loading/exchange yards, not miniature factories. Their
+native weather roofs stand over a dedicated work-side path and separately
+supported equipment or material loads. The operating pair outside the cargo
+roof remains independent. The signed full-width private apron maintains a
+6.4 m central feed and the original 3.8 m public driveway; the paved 1.72 m
+staff strip connects the public walk to its own canopy. Whole steel or cast
+courses appear only if every section stays within the surveyed owner. No
+unmanaged loading on the public road or claim of HGV turning is made.
+
+The [native regression](../../../tests/integration/vector/russian-logistics-yard.test.ts)
+checks two distinct street arrangements, both yard programmes, actual indexed
+support and motor/foot approach, explicit withdrawal and simulated stock
+refusal. Native roof size, stock, fabrication and lateral side are independent
+seeded roles within the existing dry grade and proof constraints.

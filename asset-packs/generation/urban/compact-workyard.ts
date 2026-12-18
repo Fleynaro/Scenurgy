@@ -22,15 +22,16 @@ export const compactEquipment = (id: string) => compactOutfitId(id) && !compactP
  * @param older - Frozen local history prior, not a city or seed selector.
  * @param pick - Stable per-purpose variation key independent of LOD and page.
  * @param owns - Tests whether a requested actor can be certified by the lot's signed page.
+ * @param staff - Signed transverse centre of an exclusive pedestrian walk, if fitted.
  * @returns Operational stock, plus a complete native fence only when it all fits.
  * The centre lane and the hall landing stay clear. Do not scatter props on
  * arbitrary free pixels or borrow a public footway as an equipment surface. */
 export function compactWorkyard(lot: Parcel, nose: number, width: number, rise: number,
-  store: boolean, older: boolean, pick: (key:string)=>number, owns: (p:XZ)=>boolean): Slot[] {
+  store: boolean, older: boolean, pick: (key:string)=>number, owns: (p:XZ)=>boolean, staff?:number): Slot[] {
   const edge = width / 2;
   const lane = 6.1;
   if (edge < lane + 2.35) return [];
-  const preferred = pick("outfit-hand") < .5 ? -1 : 1;
+  const preferred = staff === undefined ? (pick("outfit-hand") < .5 ? -1 : 1) : -Math.sign(staff);
   /** @param sign - One side of the untouched central freight lane.
    * @returns A matched pair on that physical flank, or a smaller rejected offer. */
   const stockFor = (sign:number) => {
@@ -70,10 +71,10 @@ export function compactWorkyard(lot: Parcel, nose: number, width: number, rise: 
   };
   const supported = (yard:readonly Slot[]) => yard.length===2 && yard.every(s=>owns(s.at));
   const chosen=stockFor(preferred);
-  const yard=supported(chosen)?chosen:stockFor(-preferred);
+  const yard=supported(chosen)?chosen:staff===undefined?stockFor(-preferred):[];
   if (!supported(yard)) return [];
   const coat = pick("compact-fence-stock");
-  const perimeter=workyardPerimeter(lot,coat,undefined,older&&store,enclosure);
+  const perimeter=workyardPerimeter(lot,coat,staff,older&&store,enclosure);
   // Ownership at the end of one narrow course is not ownership of the
   // circuit. Keep the two useful paired fixtures, never half a fence.
   return perimeter.every(s=>owns(s.at)) ? [...perimeter,...yard] : yard;

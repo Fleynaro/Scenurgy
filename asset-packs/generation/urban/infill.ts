@@ -219,7 +219,10 @@ function forHousehold(lot: Parcel, slot: Slot, candidate: Kind, input: PageInput
 function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false, skipDualFrontage = false): Slot[] {
   const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard, skipInnerYard, skipProduction, skipDualFrontage);
   const overlap = input.landUseOverlap;
-  if (!overlap || !slots.length) return slots;
+  if (!overlap) return slots;
+  const vacant = () => !skipWorkyard && survey && !lot.industrialCorner &&
+    input.contextAt(lot.at).landUse === "industrial" ? industrialCourt(lot,input,survey,"logistics") ?? [] : [];
+  if (!slots.length) return vacant();
   const choices = slots.flatMap(slot => {
     const homes = slot.options.filter(offer => forHousehold(lot, slot, offer, input));
     return homes.length ? [{ slot, homes }] : [];
@@ -236,7 +239,7 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
     if (!skipWorkyard && survey) {
       const use = input.contextAt(lot.at).landUse;
       if (use === "service") return industrialCourt(lot, input, survey, "service") ?? [];
-      if (use === "industrial") return industrialCourt(lot, input, survey, "compact") ?? [];
+      if (use === "industrial") return industrialCourt(lot, input, survey, "compact") ?? vacant();
     }
     return [];
   }
@@ -246,7 +249,10 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
     parcelBlocked || blocked(slot.at, slot.width, slot.depth)
       ? [[slot, { ...slot, options: slot.options.filter(offer => !homes.includes(offer)) }] as const]
       : []));
-  return filtered.size ? slots.map(slot => filtered.get(slot) ?? slot) : slots;
+  const remaining = filtered.size ? slots.map(slot => filtered.get(slot) ?? slot) : slots;
+  // Preserve any actually admitted prior land programme. Entirely empty
+  // choices are not reserved, including a prohibited last-resort dwelling.
+  return remaining.some(slot=>slot.options.length) ? remaining : vacant();
 }
 
 /** @param lot - Unobstructed land from kerb to rear yard.
