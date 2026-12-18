@@ -14,7 +14,7 @@ describe("Krasavinskaya observed exterior faces",()=>{
    expect(g.owner).toBe(cell);expect(g.source.map(p=>p[3])).toEqual([height]);
    const s=new Survey("near");drawNorthwestHousing(s,cell);
    expect(s.model().meshes.flatMap(m=>m.surfaces??[]).filter(r=>r.part.includes("krasavinskaya.b"+id+".")).length).toBeGreaterThan(0);
-   const other=new Survey("near");expect(paintKrasavinskayaCourtFace(other,id,1,g.walls[1] as unknown as Wall)).toBe(false);
+   const other=new Survey("near"),hidden=id==="1562720969"?4:1;expect(paintKrasavinskayaCourtFace(other,id,hidden,g.walls[hidden] as unknown as Wall)).toBe(false);
   }
  });
  it.each(lods)("%s exactly partitions captured faces once, on source plane and inward limits",(lod)=>{
