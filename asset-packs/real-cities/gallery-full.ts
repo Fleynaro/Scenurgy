@@ -42,8 +42,9 @@ import {naberezhnayaHouses} from "./perm/kondratovo/chunks/15-21491-9903/naberez
 import {naberezhnayaWestLinkHouses} from "./perm/kondratovo/chunks/15-21491-9902/naberezhnaya-west-link";
 import {northNaberezhnayaHouses} from "./perm/kondratovo/chunks/15-21491-9902/naberezhnaya-north";
 import {eastShkolnayaCourtApproachCards} from "./perm/kondratovo/chunks/15-21492-9901/east-shkolnaya-court-approach";
+import {northBoundaryArchiveCards} from "./perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-boundary-extension";
 import {eastFootpathCourtsCards} from "./perm/kondratovo/chunks/15-21492-9901/east-footpath-courts";
-const naberezhnayaCards:GalleryBuilder[]=[...Object.values(naberezhnayaHouses),...Object.values(northNaberezhnayaHouses),...Object.values(naberezhnayaWestLinkHouses),...[...eastFootpathCourtsCards,...eastShkolnayaCourtApproachCards].map(card=>({card}))].map(({card})=>({...card,build:v=>nativeModel(card.build(v))}));
+const naberezhnayaCards:GalleryBuilder[]=[...Object.values(naberezhnayaHouses),...Object.values(northNaberezhnayaHouses),...Object.values(naberezhnayaWestLinkHouses),...[...eastFootpathCourtsCards,...eastShkolnayaCourtApproachCards,...northBoundaryArchiveCards].map(card=>({card}))].map(({card})=>({...card,build:v=>nativeModel(card.build(v))}));
 const northwesternShellCards:GalleryBuilder[]=northwestRowHomes.map(({card})=>({...card,build:async v=>nativeModel(await card.build(v))}));
 const yablokovaShellCards:GalleryBuilder[]=yablokovaHousingStrip.map(({card})=>({...card,build:v=>nativeModel(card.build(v))}));
 const yablokovaSixCard:GalleryBuilder={...yablokovaSix.card,build:v=>{
