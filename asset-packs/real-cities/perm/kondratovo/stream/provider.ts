@@ -170,6 +170,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(v.heightMode!=="archive"&&id==="x-2-z-3"){const bend=await import("../chunks/15-21490-9903/streets/sadovoe-south-bend");bend.drawSadovoeSouthBend(s,src.tiles,id);}
  if(v.heightMode!=="archive"&&["x-2-z-3","x-2-z-4"].includes(id)){const p=await import("../chunks/15-21490-9903/streets/sadovoe-south-footway-join");p.drawSadovoeSouthFootwayJoin(s,id);}
  if(v.heightMode!=="archive"&&["x0-z-3","x1-z-3"].includes(id)){const p=await import("../chunks/15-21490-9903/streets/sadovoe-small-play-court");p.drawSadovoeSmallPlayCourt(s,id);}
+ if(expand&&id==="x3-z-4"){const p=await import("../chunks/15-21491-9903/sadovoe-four-eastern-play-court");p.drawSadovoeFourEasternPlayCourt(s,id);}
  if(v.heightMode!=="archive"&&["x1-z-4","x2-z-4"].includes(id)){const p=await import("../chunks/15-21490-9903/streets/sadovoe-eight-public-entry");p.drawSadovoeEightPublicEntry(s,id);}
  if(v.heightMode!=="archive"&&["x0-z-4","x1-z-4"].includes(id)){const p=await import("../chunks/15-21490-9903/streets/sadovoe-south-fence-walk");p.drawSadovoeSouthFenceWalk(s,id);}
  if(id==="x-2-z-3"||id==="x-3-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
