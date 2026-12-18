@@ -70,11 +70,17 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const eastRing=v.heightMode!=="archive"&&(id==="x4-z-4"||id==="x4-z-5")?await import("../chunks/15-21491-9903/east-ring-crossing"):undefined;
  const neEdges=v.heightMode!=="archive"&&["x2-z1","x2-z2","x3-z-1","x3-z0"].includes(id)?await import("../chunks/northeast-public-edges"):undefined;
  const eightWest=v.heightMode!=="archive"&&(id==="x0-z1"||id==="x0-z2")?await import("../chunks/15-21490-9902/north-central-draft/eight-west-crossings"):undefined;
- const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[])]):detailedCrossingAxes;
+ const krasavinsky=v.heightMode!=="archive"&&(id==="x0-z-2"||id==="x1-z-2")?await import("../chunks/15-21490-9903/drafts-south-central/streets/krasavinsky-approach"):undefined;
+ const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest||krasavinsky?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[]),...(krasavinsky?[krasavinsky.krasavinskyCrossingAxis]:[])]):detailedCrossingAxes;
  const westMouth=v.heightMode!=="archive"&&id==="x2-z2"?await import("../chunks/15-21490-9902/northeast-kamskaya-west-mouth"):undefined;
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  const expansionOwnerDraws=extension?drawNortheastExpansion(s,id):0;
  await drawDraftJobs(jobs,drafts,"panorama");
+ if(krasavinsky)krasavinsky.drawKrasavinskyApproach(s,src.tiles,id);
+ if(v.heightMode!=="archive"&&(id==="x3-z-5"||id==="x4-z-5")){
+  const {drawOneSouthCourt}=await import("../chunks/15-21491-9903/one-south-court-play");
+  drawOneSouthCourt(s,src.tiles,id);
+ }
  if(v.heightMode!=="archive"&&id==="x-1-z-1"){
   const {drawSixANorthVerge}=await import("../chunks/15-21490-9902/north-six-a-verge");
   drawSixANorthVerge(s,src.tiles,id);

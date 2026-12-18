@@ -22,6 +22,8 @@ import {drawKamaWestWalkEdge,kamaWestWalkEvidence} from "../chunks/15-21491-9903
 import {drawSoutheastGreenEdges} from "../chunks/15-21491-9903/southeast-approach-planting";
 import {drawSouthCentralCourt} from "../chunks/15-21490-9903/drafts-south-central/streets/public-playground";
 import {drawSouthCentralLane} from "../chunks/15-21490-9903/drafts-south-central/streets/lane2293416-verge";
+import {drawOneSouthCourt} from "../chunks/15-21491-9903/one-south-court-play";
+import {drawKrasavinskyApproach,krasavinskyCrossingAxis} from "../chunks/15-21490-9903/drafts-south-central/streets/krasavinsky-approach";
 import {drawSouthCentralWestLink} from "../chunks/15-21490-9903/drafts-south-central/streets/karl-marx-west-link";
 import {drawSouthCentralMemorial} from "../chunks/15-21490-9903/drafts-south-central/streets/public-memorial";
 import {drawEightLanePlants} from "../chunks/15-21490-9903/number-eight-public-verge";
@@ -88,7 +90,7 @@ import meta from "./manifest.json";
 export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressIds,kioskSource]);
 export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>=new Set()):GalleryModel {
- const nativeCrossingAxes=v.heightMode==="archive"?detailedCrossingAxes:new Set([...detailedCrossingAxes,...northeastCrossingAxisIds,kamaWestWalkEvidence.axis,eastRingCrossingId,...northeastUnpaintedReviewedAxes,...eightWestCrossingIds]);
+ const nativeCrossingAxes=v.heightMode==="archive"?detailedCrossingAxes:new Set([...detailedCrossingAxes,...northeastCrossingAxisIds,kamaWestWalkEvidence.axis,eastRingCrossingId,...northeastUnpaintedReviewedAxes,...eightWestCrossingIds,krasavinskyCrossingAxis]);
  const region=archiveDistrict(v.heightMode==="archive"?areaTiles:westMouthDetailTiles(areaTiles),new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,reviewedRingSeam);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const streetExtras=new Survey(plants.lod);
@@ -106,6 +108,8 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
   drawSixANorthVerge(streetExtras,areaTiles);
   drawNorthCentralHallStreet(streetExtras,areaTiles);
   drawNortheastKamskayaSchoolFront(streetExtras);
+  drawOneSouthCourt(streetExtras,areaTiles);
+  drawKrasavinskyApproach(streetExtras,areaTiles);
  }
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
