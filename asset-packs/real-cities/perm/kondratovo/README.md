@@ -14,3 +14,5 @@
 5. Собираем участок в native Models; проверяем стык тайлов, абсолютный масштаб, ориентацию, исходные ячейки, опору под полной геометрией и запрет дублей, затем сверяем настоящее изображение Babylon со снимком с той же станции. Перед переходом к следующему отрезку сохраняем локальные изменения и проверочные кадры. Локальные снимки/привязанные архивные данные не публикуются.
 
 Re-capture the curated tile: `node asset-packs/real-cities/perm/kondratovo/capture-layout.mjs --http http://127.0.0.1:4186` (MAP_READ_TOKEN supplied via environment); for offline comparison use `--response <v1 JSON>`. Only the named geometry receipt is written. Metric reconstruction is deterministic across chunk/order. Near/Mid/Far change facade microdetail and visibility of grass blades, not the footprint of a house or alignment of a road.
+
+[Two Sadovoe Koltso crossings](chunks/south-pedestrian-crossings/README.md) hold independently dated road paint, public signs and short curb fragments with separate 96 m game-cell ownership.
