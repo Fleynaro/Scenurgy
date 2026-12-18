@@ -93,7 +93,7 @@ export function drawNorthwestHousing(d:Survey,cell?:string):number{
 /** Draw only surfaces already present in the archive, projected onto one overview plane.
  * No walls or 3D details are uploaded.
  * @param d destination Survey. @returns Number of plan-only groups. */
-export function drawNorthwestHousingOverview(d:Survey):number{
- for(const [id,g] of houses)draw(d,id,g,[0,0],true);
- return houses.length;
+export function drawNorthwestHousingOverview(d:Survey,includeStreamedAdditions=true):number{
+ for(const [id,g] of houses)if(includeStreamedAdditions||!archiveOnlyExpansion.has(id))draw(d,id,g,[0,0],true);
+ return houses.length-(includeStreamedAdditions?0:archiveOnlyExpansion.size);
 }
