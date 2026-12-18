@@ -47,9 +47,10 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
 }
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
-export function drawSourceBeds(d:Survey,cell?:string){
+export function drawSourceBeds(d:Survey,cell?:string,detail=true){
  drawNifantovaObservedPaths(d,cell);
- drawEasternPocketPark(d,cell);
+ // The district-wide map retains the original planting footprints, not small furniture or foliage.
+ if(detail)drawEasternPocketPark(d,cell);
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];

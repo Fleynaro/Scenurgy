@@ -8,7 +8,7 @@ import {block6982546500} from "./house-6982546500";
 
 export {mulyankaFirstBlockCellBounds};
 export function drawNortheastMulyankaFirstBlock(s:Survey,cell?:string,showArchiveShells=true,detail=true):number{
- drawSourceBeds(s,cell);
+ drawSourceBeds(s,cell,detail);
  if(!showArchiveShells)return 0;
  return [block5413008086,block5413011396,block5170197746,block6981208850,block6982546500].reduce((n,b)=>n+Number(b(s,cell,detail)),0);
 }
