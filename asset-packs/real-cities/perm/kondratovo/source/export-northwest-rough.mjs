@@ -52,7 +52,7 @@ for(const o of draft){
  const provisional=nullCount&&heights.length?Math.min(h>0?Math.min(3,h):9,heights[Math.floor(heights.length/2)]):undefined;
  const profile={type:t,...(num?{number:num}:{}),...(provisional?{provisionalHeightM:provisional}:{}),
    ...(num&&floorplate>=45&&!screened.has(g.id)&&['urban-residential','urban-edu','urban-sport'].includes(t)?{inferBays:true}:{})};
- const photo=new Set(['772955985','3115918087','1580474764','1580474964','1580475834','3904384920','1580607134','57228563']).has(g.id);
+ const photo=new Set(['3115924457','772955985','3115918087','1580474764','1580474964','1580475834','3904384920','1580607134','57228563']).has(g.id);
  const method=photo?'northwestPublicOwner':'roughOwner',helper=photo?'northwest-public-exteriors':'rough-owner';
  const rel='../chunks/'+tile+'/rough-nw/g'+g.id;
  const src='import {'+method+'} from "../../../construction/'+helper+'";\n'+

@@ -6,6 +6,7 @@ type Mode="archive"|"panorama";
 const source:Record<string,{ids:readonly string[];note:string}>={
  "1580474964":{ids:["1408385906_649004134_23_1759223601","1408386067_649000912_23_1759223539"],note:"№37/3: высокая тёмная двускатная кровля с низким скатом и древесиной фронтона; светлая нижняя часть. Дворовая сторона не обследована."},
  "1580474764":{ids:["1408386753_648991963_23_1759223522"],note:"С улицы видна лишь часть светлой горизонтальной обшивки с секционным окном. Сильное перекрытие деревьями; форма кровли не подтверждена."},
+ "3115924457":{ids:["1408410017_648986932_23_1759223872","1408403277_648976366_23_1759223487","1408400342_648977455_23_1759223491"],note:"Спортивный корпус 1Б: на двух уличных проекциях различимы охристая верхняя стена и длинный плоский край кровли. Высота главного объёма около 8,6 м оценена; низкая пристройка и закрытые деревьями фасады не уточнялись."},
  "772955985":{ids:["1408410214_648983698_23_1759223867","1408410399_648980599_23_1759223863"],note:"Два этажа охристого кирпича с ритмом парных и одиночных светлых окон на восточном уличном фасаде. Кроны скрывают часть нижнего яруса."},
  "3115918087":{ids:["1408400342_648977455_23_1759223491","1408397448_648978454_23_1759223495"],note:"Невысокий серый корпус; уличный торец с цветовым пятном настенной росписи, сбоку приглушённо-синие панели. Рисунок передан обобщённо."},
  "1580475834":{ids:["1408385721_649007503_23_1759223609","1408385637_649010602_23_1759223615","1408386932_649012196_23_1691911527"],note:"Красный кирпич, высокий зелёно-серый вальмовый верх, три арочных окна верхнего этажа. Противоположная стена не обследована."},
@@ -105,6 +106,24 @@ function finish(s:Survey,g:RoughFootprint){
  for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
 
 
+  if(g.id==="3115924457"){
+   if(part.id!=="1580611384")continue; // Do not raise or colour the separately recorded 3m annex.
+   for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);if(w.L<.7||!(w.nx>.88||w.nz>.88))continue;
+    // In the east view the small foreground roofs cross the bottom of the facade. The top
+    // of this much wider volume can be matched against the angular outline from the north.
+    w.rect("observedOchreFace","goldBrick",0,w.L,4.55,8.52);
+    w.rect("continuousRoofLip","roof",0,w.L,8.48,8.6,.049);
+    if(w.nz>.93&&w.L>12){
+     // Only two upper dark groups are legible near the eastern part of this facing. The rest
+     // is masked by trees and foreground bodies; a tiled row of identical windows would be false.
+     for(const [u0,u1] of [[.62,.68],[.81,.91]]){const lo=w.L*u0!,hi=w.L*u1!;
+      w.rect("upperOpening","warmBand",lo-.08,hi+.08,5.48,6.51,.036);
+      w.rect("upperGlass","smokeGlass",lo,hi,5.55,6.44,.048);
+      if(s.lod!=="far"&&hi-lo>1.2)w.rect("upperDivider","frame",(lo+hi)*.5-.035,(lo+hi)*.5+.035,5.55,6.44,.062);
+     }
+    }
+   }continue;
+  }
   if(g.id==="772955985"){
    for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);if(w.nx<.95)continue;
      // Distinct from the pale three-floor teaching block elsewhere in this sector.
@@ -205,7 +224,11 @@ export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:
  const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:g.id==="1580474964"?{provisionalHeightM:3.15}:{}),
    wall:house||garage?"russet":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.note},tile);
  const pts=g.parts.flatMap(p=>p.polys.flatMap(s=>s.rings.flat())),cx=(Math.max(...pts.map(p=>p[0]))+Math.min(...pts.map(p=>p[0])))*.005,cz=(Math.max(...pts.map(p=>p[1]))+Math.min(...pts.map(p=>p[1])))*.005;
- const place=(s:Survey,mode:Mode="panorama")=>{const facts=rough.place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
+ // The red-area archive remains an independent comparison surface. Replace the roof-wall
+ // heights only in the working owner, rather than drawing a second interior cap at six metres.
+ const working=g.id==="3115924457"?roughOwner({...g,parts:g.parts.map(p=>p.id==="1580611384"?{...p,h:8.6}:p)},
+   {...profile,inferBays:false,wall:"chalk",cap:"roof",description:src.note},tile):rough;
+ const place=(s:Survey,mode:Mode="panorama")=>{const facts=(mode==="panorama"?working:rough).place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
    maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
  return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
