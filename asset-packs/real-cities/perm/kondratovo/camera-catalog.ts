@@ -15,6 +15,7 @@ export const surveyViews={
  marketLawn:cameraFromSurvey(323.967734,2.2,-149.566510,25.16086,-6.5,48,784/480),
  kamskayaZebraNorth:[242.70,2.95,-202.71,242.10,.4,-191.98,.82] as const,
  kamskayaZebraSouth:[256.08,2.90,-105.48,252.22,.5,-116.43,.82] as const,
+ fiveBNorthPublic:[76,17,-200,121.7,5.4,-155,.628] as const,
  churchSevenA:cameraFromSurvey(142,5.1,208,124.21570,5.19743,55.03288,1250/690),
  sevenPublicApron:cameraFromSurvey(173,26,169,341.93953,-24.45114,77.94629,1250/690),
  sadovyyPlayCourtWide:cameraFromSurvey(40,14,-310,-8,-24,67,16/9),
