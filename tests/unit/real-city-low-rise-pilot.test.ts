@@ -12,7 +12,11 @@ describe("low-rise evidence gate",()=>{
    const draw=new Survey(lod),facts=drawSouthernLowProvisional(draw);
    expect(facts.sourceVolumes).toBe(3);
    expect(facts.sourceDoorAnchors).toBe(0);
-   expect(facts.renderedRoofMaxM).toBe(6);
+   expect(facts.renderedRoofMaxM).toBe(10.4);
+   const archive=drawSouthernLowProvisional(new Survey(lod),"archive");
+   expect(archive.renderedRoofMaxM).toBe(6);
+   expect(archive.sourceVolumes).toBe(facts.sourceVolumes);
+   expect(archive.sourceDoorAnchors).toBe(0);
   }
  });
 });

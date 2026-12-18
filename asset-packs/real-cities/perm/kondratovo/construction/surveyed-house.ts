@@ -45,6 +45,8 @@ export interface HouseReview {
   /** Material can be observed even where a roof profile cannot be reconciled. */
   readonly flatRoofPigments?:Readonly<Record<string,Ink>>;
   readonly limitedFrontage?:boolean;
+  /** Distinguish a checked roof-only silhouette from an observed facade. */
+  readonly facadeEvidence?:string;
   /** Exact directional detail is optional and belongs to a single frozen house.
    * Returning undefined requests the general compatible unobserved treatment. */
   readonly buildObservedWall?:(wall:ReviewedWall)=>number|undefined;
@@ -246,7 +248,7 @@ export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
   const build=(lod:LOD,mode:StudyHeightMode="panorama")=>{
     const d=new Survey(lod);const facts=drawSurveyedHouse(d,source,design,true,mode);
     return d.model({...facts,sourceGroup:source.group,sourceOwner:source.ownerTile,address:source.number,
-      facadeEvidence:design.limitedFrontage?"one clear public face; other elevations provisional":"visible finishes and rhythm from street panoramas; hidden elevations inferred",
+      facadeEvidence:design.facadeEvidence??(design.limitedFrontage?"one clear public face; other elevations provisional":"visible finishes and rhythm from street panoramas; hidden elevations inferred"),
       elevationEvidence:mode==="panorama"&&design.calibratedFlat?"independently corroborated photo elevation; archive stored separately":
         design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":"archive nominal; no survey-to-roof correction"});
   };

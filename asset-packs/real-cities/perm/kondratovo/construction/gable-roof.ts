@@ -11,6 +11,13 @@ export interface GableRoof {
   readonly material:Ink;
   /** Four roof planes; an observed Dutch end is optional. */
   readonly dutchHip?:{readonly runM:number;readonly upperBreakM?:number;readonly at:"northward"|"southward"};
+  /** Existing recipes default to their usual attic detail, but exterior
+   * roof studies can explicitly keep the screened gable completely blank. */
+  readonly atticLights?:boolean;
+  /** A narrow observed roof lantern, not a whole extra building storey.
+   * It rests on a lower hip and lies entirely within the source footprint. */
+  readonly loft?:{readonly lowerRidgeM:number;readonly eaveM:number;readonly depthM:number;
+    readonly from:number;readonly to:number;readonly finish:Ink;readonly northGlass?:boolean};
   readonly stationIds:readonly string[];
 }
 const mix=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
@@ -52,7 +59,7 @@ export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,dra
     // The two plain attic lights on the photographed gable are part of its
     // silhouette reading. Do not copy the adjacent fence or any identifying items.
     const edgeLen=Math.hypot(a[0]-b[0],a[1]-b[1]);
-    if(splitAt!==undefined&&edgeLen>5.5&&Math.abs(normal[2])>.7){
+    if(profile.atticLights!==false&&splitAt!==undefined&&edgeLen>5.5&&Math.abs(normal[2])>.7){
       for(const [i,t] of [.35,.64].entries()){
         const f=mix(a,b,t),y=Math.min(profile.eaveM+1.45,raise(f)[1]-.57);
         if(y<profile.eaveM+.45)continue;

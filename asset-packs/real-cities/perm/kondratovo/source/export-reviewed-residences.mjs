@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-const [archiveRoot,areaManifest]=process.argv.slice(2);
+const [archiveRoot,areaManifest,...requestedFiles]=process.argv.slice(2);
 if(!archiveRoot||!areaManifest)throw Error('Usage: node export-reviewed-residences.mjs MAPTOGAME AREA_BUILDINGS_MANIFEST');
 const atlas=JSON.parse(fs.readFileSync(areaManifest,'utf8'));
 if(atlas.schema!=='scenurgy.real-cities.area-building-inventory.v1')throw Error('Use the checked MapToGame area manifest');
@@ -91,6 +91,8 @@ const owners=[
  ['57228590','north-one-a-public-hall',true,false,false,true],
  ['3319951865','north-blue-small-pavilion',true,false,false,true],
  ['105867266','north-blind-ochre-block',true,false,false,true],
+ ['1580479574','forty-eight-zinc',true,false,true],['1580479504','fifty-pale-gable',true,false,true],
+ ['6151909149','two-six-east-hip',true],
 ];
 const verifiedPublicAncillaryTypes=new Set(['urban-structure','urban-public','urban-business-center']);
 const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false,publicAncillary=false])=>{
@@ -137,7 +139,10 @@ for(const [tk,{doc,unit}] of chunks)for(const [index,f] of doc.features.entries(
   if(near.some(r=>r[1]!==best[1]&&r[0]-best[0]<2))continue;
   best[1].doors.push({source:[tk,index,String(f.id)],point:p,part:best[2],edge:best[3]});
 }
+const only=new Set(requestedFiles);
+for(const filename of only)if(!selected.some(x=>x.file===filename))throw Error('Unknown reviewed export: '+filename);
 for(const {file,exteriorOnly:_,...record} of selected){
+  if(only.size&&!only.has(file))continue;
   const name=record.ownerTile.replaceAll('/','-'), dest=fileURLToPath(new URL('../chunks/'+name+'/surveyed-houses/'+file+'.json',import.meta.url));
   fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,JSON.stringify(record)+'\n','utf8');
   console.log(record.group,record.number,name,record.parts.length,'volumes;',record.doors.length,'residential points');

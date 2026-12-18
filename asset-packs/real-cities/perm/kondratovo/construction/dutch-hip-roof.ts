@@ -27,7 +27,9 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
   const loU=Math.min(...outline.map(u)),hiU=Math.max(...outline.map(u));
   const loV=Math.min(...outline.map(v)),hiV=Math.max(...outline.map(v));
   const halfU=(hiU-loU)*.5,halfV=(hiV-loV)*.5;
-  const run=Math.min(hip.runM,halfV*.94),rise=profile.ridgeM-profile.eaveM,br=hip.upperBreakM;
+  const loft=profile.loft,roofPeak=loft?.lowerRidgeM??profile.ridgeM;
+  const run=Math.min(hip.runM,halfV*.94),rise=roofPeak-profile.eaveM,br=hip.upperBreakM;
+  if(rise<=0||loft&&(br!==undefined||loft.eaveM<=roofPeak||loft.eaveM>=profile.ridgeM))throw Error("Invalid loft section "+id);
   const form=br===undefined?"hipRoof":"dutchHipRoof";
   if(halfU<.2||run<.2||br!==undefined&&(br<.2||br>=run))throw Error("Invalid hip roof span");
   const wallEnd=hip.at==="northward";
@@ -87,6 +89,43 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
         const r=points[j-1]!,s=points[j]!;
         draw.quad(face,"hipEaveReturn",ink,point(r,profile.eaveM),point(s,profile.eaveM),cap(s,active),cap(r,active),normal);
       }
+    }
+  }
+  if(loft){
+    const uc=(loU+hiU)/2,half=loft.depthM/2,span=hiV-loV;
+    const a=loV+span*loft.from,b=loV+span*loft.to;
+    if(!(loft.from>0&&loft.to<1&&b-a>.5&&half>.25&&half<halfU*.55))throw Error("Invalid loft bounds "+id);
+    // The loft is wholly inside the polygon, as verified by the owner tests.
+    // Its four walls begin at their true intersections with the supporting hip.
+    // There is no invented volume on the ground plan and no floating fascia.
+    const uv=(u:number,v:number):XZ=>[n[0]*u+t[0]*v,n[1]*u+t[1]*v];
+    const loftPoint=(u:number,v:number,y:number)=>point(uv(u,v),y), e=loft.eaveM,r=profile.ridgeM;
+    for(const sign of [-1,1]){
+      const s=uc+sign*half,aa=uv(s,a),bb=uv(s,b),front:XYZ=[n[0]*sign,0,n[1]*sign];
+      const stops=breakpoints(aa,bb,full).map(k=>blend(aa,bb,k));
+      for(let k=1;k<stops.length;k++){
+        const p=stops[k-1]!,q=stops[k]!;
+        draw.quad(id+".loft.wall","hipLoftWall",loft.finish,cap(p,false),cap(q,false),point(q,e),point(p,e),front);
+      }
+      draw.quad(id+".loft.cover","loftRoof",profile.material,loftPoint(s,a,e),loftPoint(s,b,e),
+        loftPoint(uc,b,r),loftPoint(uc,a,r),[0,1,0]);
+      if(loft.northGlass&&front[2]>.4){
+        const k=s+.029*sign,mid=(a+b)/2;
+        for(const j of [-1,1]){
+          const c=mid+j*.29;
+          draw.quad(id+".loft.glass","loftUpperGlazing","smokeGlass",loftPoint(k,c-.24,e-.62),
+            loftPoint(k,c+.24,e-.62),loftPoint(k,c+.24,e-.18),loftPoint(k,c-.24,e-.18),front);
+        }
+      }
+    }
+    for(const [j,v] of [a,b].entries()){
+      const x=uv(uc-half,v),y=uv(uc+half,v),sign=j===0?-1:1,normal:XYZ=[t[0]*sign,0,t[1]*sign];
+      const stops=breakpoints(x,y,full).map(k=>blend(x,y,k));
+      for(let k=1;k<stops.length;k++){
+        const p=stops[k-1]!,q=stops[k]!;
+        draw.quad(id+".loft.end","hipLoftEnd",loft.finish,cap(p,false),cap(q,false),point(q,e),point(p,e),normal);
+      }
+      draw.tri(id+".loft.end","hipLoftEnd",loft.finish,point(x,e),point(y,e),loftPoint(uc,v,r),normal);
     }
   }
   return {slope,wall};
