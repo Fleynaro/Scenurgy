@@ -13,6 +13,8 @@ export interface FrontWall {
  wall(tag:string,kind:string,ink:Ink,a:number,b:number,y:number,t:number,d?:number):void;
  solid(tag:string,kind:string,ink:Ink,u:number,y:number,w:number,h:number,depth:number):void;
  pediment(tag:string,ink:Ink,cap:Ink,u:number,width:number,start:number,rise:number,depth:number,offset?:number):void;
+ /** Closed convex architectural plaque; edge-local [u,height] metres. */
+ plaque(tag:string,role:string,ink:Ink,outline:readonly XZ[],offsetM:number,thicknessM:number):void;
  strut(tag:string,ink:Ink,x0:number,y0:number,x1:number,y1:number,r:number,depth?:number):void;
 }
 export interface FacadeDesign {
@@ -95,6 +97,22 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
        scene.quad(edge+"."+tag+".slopeRight","roofFlashing",cap,peak,ridge,yr,xr,[0,1,0]);
        top=Math.max(top,start+rise);
       }
+      function plaque(tag:string,role:string,ink:Ink,q:readonly XZ[],offsetM:number,thicknessM:number){
+       if(q.length<3||thicknessM<=0||q.some(([x,y])=>x<0||x>len||y<0||!Number.isFinite(y)))return;
+       const front=q.map(([x,y])=>out(x,y,offsetM+thicknessM)),back=q.map(([x,y])=>out(x,y,offsetM));
+       const name=edge+"."+tag,inv:XYZ=[-normal[0],0,-normal[2]],sign=Math.sign(area(q));
+       if(!sign)return;
+       for(let j=2;j<q.length;j++){
+        scene.tri(name,role,ink,front[0]!,front[j-1]!,front[j]!,normal);
+        scene.tri(name,role,ink,back[0]!,back[j-1]!,back[j]!,inv);
+       }
+       for(const [j,[x,y]] of q.entries()){
+        const k=(j+1)%q.length,[a,b]=q[k]!;
+        scene.quad(name,role,ink,back[j]!,back[k]!,front[k]!,front[j]!,
+         [t[0]*(b-y)*sign,-(a-x)*sign,t[1]*(b-y)*sign]);
+       }
+       top=Math.max(top,...q.map(v=>v[1]));
+      }
       function strut(tag:string,ink:Ink,x0:number,y0:number,x1:number,y1:number,r:number,depth=0){
        if(Math.min(x0,x1)<0||Math.max(x0,x1)>len)return;
        scene.rod(edge+"."+tag,"visibleBrace",ink,out(x0,y0,depth),out(x1,y1,depth),r,r,4);
@@ -110,7 +128,7 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
         scene.quad(edge+".gable","atticWall",design.gableInk??"russet",out(l,slab),out(h,slab),out(h,q[1]),out(l,p[1]),normal);
        }
       }
-      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,strut},mode);
+      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,plaque,strut},mode);
       edges++;
      }
     }
