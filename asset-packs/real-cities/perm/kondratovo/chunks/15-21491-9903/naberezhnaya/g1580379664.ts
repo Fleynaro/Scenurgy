@@ -1,0 +1,2 @@
+import {roughOwner} from "../../../construction/rough-owner";
+export const g1580379664=roughOwner({"id":"1580379664","parts":[{"id":"1580395904","h":6,"polys":[{"rings":[[[66309,-3110],[65226,-3300],[65004,-2189],[66083,-1999]]],"roof":[3,1,2,1,3,0]}]},{"id":"4339035520","h":3,"polys":[{"rings":[[[64845,-1233],[65924,-1042],[66083,-1999],[65004,-2189]]],"roof":[0,1,2,2,3,0]}]}]} as const,{type:"urban-structure",suppressBays:true}, "15/21491/9902");
