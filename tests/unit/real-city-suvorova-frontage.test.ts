@@ -15,6 +15,9 @@ describe("A second surveyed frontage on Suvorova",()=>{
   expect(layout.seams[0]).toEqual(seam(layout.road[0]!));expect(layout.seams[1]).toEqual(seam(layout.road[1]!));const walks=old.streets.find(s=>s.id===layout.walk)?.lines??[]; expect(walks.flatMap(line=>[line[0],line.at(-1)]).filter(Boolean).map(p=>p!.map(v=>v/100))).toContainEqual(layout.seams[2]);
   expect(layout.lengthsM[0]).toBeGreaterThan(140);expect(layout.lengthsM[1]).toBeGreaterThan(50);expect(layout.lengthsM[2]).toBeGreaterThan(85);
   expect(layout.widthsM[0]).toBeGreaterThan(11);expect(layout.widthsM[1]).toBeGreaterThan(6.7);
+  expect(layout.seamWidthsM).toEqual([7.4,6.5,1.6]);expect(layout.taperM).toEqual([28,16]);
+  const a=layout.seams[0]!,dx=.412,dz=-.911,x=a[0]!+dx*.6,z=a[1]!+dz*.6;
+  expect(covered(x-dz*3.55,z+dx*3.55)).toBe(true);expect(covered(x-dz*4.05,z+dx*4.05)).toBe(false);
  });
  it("does not put the continuation verge or footway across the present drivable surface",()=>{
   const all=new Survey("near"),cap=new Survey("far"),t=drawSuvorovaFrontage(all);

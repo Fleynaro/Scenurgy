@@ -6,8 +6,8 @@ export const suvorovaFrontageCells=Object.keys(layout.groups);
 export const suvorovaFrontageCellBounds:Readonly<Record<string,readonly number[]>>=layout.bounds;
 const data=layout.groups as Readonly<Record<string,Readonly<Record<string,number[][][]>>>>;
 const profiles:Readonly<Record<string,{material:Ink;kind:string;y:number}>>={
- asphalt:{material:"roadWingTarmac",kind:"archivedSuvorovaCarriageway",y:.026},
- footway:{material:"footwayLinkPaving",kind:"archivedSuvorovaFootway",y:.081},
+ asphalt:{material:"roadWingTarmac",kind:"archivedSuvorovaCarriageway",y:.025},
+ footway:{material:"footwayLinkPaving",kind:"archivedSuvorovaFootway",y:.052},
  verge:{material:"roadsideTurf",kind:"photographicSuvorovaVerge",y:.012},
 };
 const ids={asphalt:"13565979-11852634",footway:"6155426",verge:"east-visible-verge"} as const;

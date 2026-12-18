@@ -3,7 +3,7 @@ import argparse,json,math,runpy,statistics
 from collections import defaultdict
 from pathlib import Path
 from shapely import constrained_delaunay_triangles
-from shapely.geometry import LineString,Point,box,shape
+from shapely.geometry import LineString,Point,Polygon,box,shape
 from shapely.ops import substring,transform,unary_union
 
 here=Path(__file__).resolve().parent
@@ -48,10 +48,27 @@ side_end=Point(side.coords[-1]);assert side_end.distance(source)<.15
 walk_end=Point(walk.coords[0]);
 new= slice_from(source,start,end);connector=slice_from(side,start_side,side_end);approach=slice_from(walk,start_walk,walk_end)
 width=surveyed_width(prior,'6');side_width=surveyed_width(old_side,'7')
-old_road=unary_union([prior.buffer(width/2,cap_style='flat',join_style='bevel'),old_side.buffer(side_width/2,cap_style='flat',join_style='bevel')]);
-road=unary_union([new.buffer(width/2,cap_style='flat',join_style='bevel'),connector.buffer(side_width/2,cap_style='flat',join_style='bevel')]).difference(old_road)
-old_path=old_walk.buffer(.875,cap_style='flat',join_style='bevel')
-paving=approach.buffer(.875,cap_style='flat',join_style='bevel').difference(old_path.union(road.buffer(.10)))
+# The production archive area renderer (area/draw.ts) uses 7.4/6.5 m at the exact
+# entrances and a 1.6 m footway, not the independent panorama-profile painter's
+# measured width. Match that mesh at chainage zero; blend to the observed profile after it.
+archive_main=7.4;archive_side=6.5;archive_walk=1.6
+
+def taper(line,start_width,full_width,distance):
+ offsets=[0.,line.length,min(line.length,distance)]
+ offsets.extend(line.project(Point(p)) for p in list(line.coords)[1:-1])
+ stations=[line.interpolate(t).coords[0] for t in sorted(set(offsets))]
+ distance_at=sorted(set(offsets)); highs=[];lows=[]
+ for i,(x,z) in enumerate(stations):
+  L=stations[max(0,i-1)];R=stations[min(len(stations)-1,i+1)]; dx=R[0]-L[0];dz=R[1]-L[1]
+  u=distance_at[i];frac=min(1.,u/distance);blend=frac*frac*(3-2*frac)
+  w=(start_width+(full_width-start_width)*blend)*.5/math.hypot(dx,dz)
+  highs.append((x-dz*w,z+dx*w));lows.append((x+dz*w,z-dx*w))
+ return Polygon([*highs,*reversed(lows)])
+
+old_road=unary_union([prior.buffer(archive_main/2,cap_style='flat',join_style='bevel'),old_side.buffer(archive_side/2,cap_style='flat',join_style='bevel')]);
+road=unary_union([taper(new,archive_main,width,28.),taper(connector,archive_side,side_width,16.)]).difference(old_road)
+old_path=old_walk.buffer(archive_walk*.5,cap_style='flat',join_style='bevel')
+paving=approach.buffer(archive_walk*.5,cap_style='flat',join_style='bevel').difference(old_path.union(road.buffer(.10)))
 # Preserve old mapped greenery surfaces; add a grass strip only on the east curb where all
 # six cameras agree. This narrow shape describes visible ground, not a vegetation survey.
 east=new.parallel_offset(width*.5+2.8,'left',join_style='bevel')
@@ -75,5 +92,5 @@ def pack(g,layer):
 for g,key in [(road,'asphalt'),(paving,'footway'),(verge,'verge')]:pack(g,key)
 result=dict(tile=j['tile'],frame=j['frame']['id'],road=['13565979','11852634'],walk='6155426',eastVergeBasis='approximate interior of consistently photographed roadside grass; no curb survey',
  seams=[shortcut(start.coords[0]),shortcut(start_side.coords[0]),shortcut(start_walk.coords[0])],junction=shortcut(side_end.coords[0]),junctionResidualM=round(side_end.distance(source),3),end=shortcut(end.coords[0]),
- lengthsM=[round(new.length,3),round(connector.length,3),round(approach.length,3)],widthsM=[round(width,3),round(side_width,3),1.75],bounds=bounds,groups=groups)
+ lengthsM=[round(new.length,3),round(connector.length,3),round(approach.length,3)],widthsM=[round(width,3),round(side_width,3),archive_walk],seamWidthsM=[archive_main,archive_side,archive_walk],taperM=[28,16],bounds=bounds,groups=groups)
 (here/'layout.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n',encoding='utf-8',newline='\n')
