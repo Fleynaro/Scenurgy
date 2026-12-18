@@ -5,6 +5,7 @@ import type {AreaTile,CM} from "../../area/types";
 import data from "./connector.generated.json";
 import east from "./east.generated.json";
 import {ringEast2025} from "./east-survey";
+import {drawSadovoeOutbound} from "./draw-outbound";
 import {driveReturns,driveRoad,eastFootway,eastTile,ringAt,ringBushes,ringLamps,ringManhole,ringRoad,ringScuffs,ringTrees,ringWarning,westFootway,westTile} from "./survey";
 const prefix="sadovoe.link.";
 const yRoad=.025;
@@ -216,5 +217,5 @@ export function drawSadovoeRingCorridor(d:Survey,tiles:readonly AreaTile[],cell?
  for(const t of ringTrees)if(owns(t.center)&&green(t.green,eastTile,t.center)){streetTree(d,t);tree++;}
  for(const s of ringBushes)if(owns(s.center)&&green(s.green,s.tile,s.center)){bush(d,prefix+"bush."+s.id,s.center[0],s.center[1],s.size,true);shrubs++;}
  for(const l of ringLamps)if(owns(l.center)&&green(l.green,eastTile,l.center)){streetMast(d,l);lamps++;}
- return {...drawEastJoin(d,tiles,cell),ringFootwayM2:walk,ringFanM2:corner,ringArchiveJoinM2:join,ringCurbRuns:curb,ringTrees:tree,ringBushes:shrubs,ringLamps:lamps,ringBoards:boards,ringWearSpans:wear,ringServiceCovers:covers};
+ return {...drawEastJoin(d,tiles,cell),...drawSadovoeOutbound(d,tiles,cell),ringFootwayM2:walk,ringFanM2:corner,ringArchiveJoinM2:join,ringCurbRuns:curb,ringTrees:tree,ringBushes:shrubs,ringLamps:lamps,ringBoards:boards,ringWearSpans:wear,ringServiceCovers:covers};
 }

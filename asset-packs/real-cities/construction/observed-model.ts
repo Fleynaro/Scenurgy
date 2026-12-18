@@ -41,6 +41,7 @@ export const swatches = {
   roadWearDark:[0x575854,"asphalt",.96,0,"asphalt"],
   roadWearDry:[0x646059,"asphalt",.95,0,"asphalt"],
   vergeAutumnLeaf:[0x877749,"plaster",.96,0,"foliage"],
+  roadsideTurf:[0x5d6c3d,"turf",.94,0,"soil"], vergeDirtTread:[0x796d56,"stone",.979,0,"soil"],
   roadWingTarmac:[0x6c6a65,"asphalt",.94,0,"asphalt"],
   roadPaintBrightYellow:[0xd7ae5b,"marking",.85,0,"paint"],
   roadPaintErodedYellow:[0xa89a78,"marking",.92,0,"paint"],
@@ -110,7 +111,7 @@ export class Survey {
   }
   model(facts:Record<string,string|number>={}):GalleryModel{
     return {meshes:[...this.buckets].map(([ink,q]):GalleryMesh=>{const [rgb,stock,roughness,metallic]=swatches[ink];
-      return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:stock==="broadleaf"?.91:ink==="roadWingTarmac"||ink==="footwayLinkPaving"?.37:stock==="brick"?.6:.32,roughness,metallic,
+      return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:ink==="roadsideTurf"?.77:stock==="broadleaf"?.91:ink==="roadWingTarmac"||ink==="footwayLinkPaving"?.37:stock==="brick"?.6:.32,roughness,metallic,
         color:[((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255],positions:new Float32Array(q.positions),
         normals:new Float32Array(q.normals),indices:q.positions.length/3>65535?new Uint32Array(q.indices):new Uint16Array(q.indices),surfaces:q.surfaces};
     }),facts};

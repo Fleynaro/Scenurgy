@@ -72,3 +72,26 @@ once in the native Models scene. Deterministic generation:
 
     python -B asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/compile-east.py --check
     npx.cmd vitest run tests/unit/real-city-sadovoe-corridor.test.ts tests/unit/real-city-south-crossings.test.ts tests/integration/real-cities-reviewed-crossing-ownership.test.ts
+
+### Next eastern frontage E337–371
+
+[The local visual fit](outbound-survey.ts) uses the same September 2025
+road run, looking both ways from two saved stations (a third establishes
+the wider context). The existing branch 2709689 keeps its actual axis.
+Its curb returns remain open; the archive walk and mapped lawn stay
+separate. Only 8.516 m² of missing turning surface is inserted, plus
+31.877 m² of grass seams, subtracting the actual archive features.
+The 15.421 m² worn-ground strip stays inside visible lawn: it is an
+informal dirt tread, not a new paved sidewalk.
+
+The long low railing rounds the photographed corner and then follows
+the grass. It has 14 diamond-form panels and 15 posts founded on the
+mapped or patched turf. The already verified pedestrian crossing still
+has seven white bars. Farther east the photographs show distinct west
+and east marks attached to a single locally calmed road zone. Both edges
+are represented in their physical order, never at either previous
+checker position. No bump height, new roadside lane or legal/current
+sign meaning is inferred. Geometry outside this fitted clip still
+comes from the archive; the two other southern segments are unchanged.
+
+    python -B asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/compile-outbound.py --check

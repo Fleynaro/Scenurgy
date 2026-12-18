@@ -8,6 +8,7 @@ import type {AreaTile} from "../../asset-packs/real-cities/perm/kondratovo/area/
 import {drawSadovoeRingCorridor} from "../../asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor";
 import {drawSouthCrossings,southCrossingEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/south-pedestrian-crossings";
 import {ringEast2025} from "../../asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/east-survey";
+import {ringOutbound} from "../../asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/outbound-survey";
 import {eastFootway,eastTile,ringDate,ringManhole,ringRoad,ringAt,ringTrees,ringWitnesses,westFootway,westTile} from "../../asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/survey";
 
 type Tri=readonly[XZ,XZ,XZ];
@@ -75,8 +76,8 @@ it("uses four varied rooted crowns, two confirmed lamp locations and one 2025 si
   const d=new Survey(lod),stats=drawSadovoeRingCorridor(d,areaTiles);
   expect(stats).toMatchObject({ringTrees:4,ringBushes:3,ringLamps:2,ringBoards:2,ringServiceCovers:1});
   const model=d.model();
-  const east=model.meshes.flatMap(m=>m.surfaces??[]).filter(s=>s.part.startsWith("sadovoe.link.east."));
-  total[lod]=model.meshes.reduce((n,m)=>n+m.indices.length/3,0)-east.reduce((n,s)=>n+s.indexCount/3,0);
+  total[lod]=model.meshes.flatMap(m=>m.surfaces??[]).filter(s=>s.part.startsWith("sadovoe.link.")&&!s.part.startsWith("sadovoe.link.east."))
+   .reduce((n,s)=>n+s.indexCount/3,0);
   const foliage=model.meshes.flatMap(m=>(m.surfaces??[]).filter(q=>q.part.startsWith("sadovoe.link.tree.")&&q.partType==="real-cities:leafCluster").map(q=>({m,q})));
   for(const p of ringTrees){
    const c=foliage.filter(({q})=>q.part.startsWith("sadovoe.link.tree."+p.id+"."));
@@ -151,4 +152,56 @@ it("shows only the 2025 white zebra and keeps its separate checker 22m away",()=
  }
  expect(total[0]!).toBeLessThan(2500);
  expect(total[0]!).toBeGreaterThan(total[1]!);expect(total[1]!).toBeGreaterThan(total[2]!);
+});
+
+it("keeps the observed next road, turf and dirt beside rather than over the public drive",()=>{
+ const roadIds=[ringOutbound.road,ringOutbound.drive],greenIds=["3689459","2073293","4708395","1667463","4708399"];
+ const context=archiveDistrict(ringOnly(eastTile,[...roadIds,...greenIds,"10020421","17840231"]),new Set(),false).meshes;
+ const road=context.filter(m=>m.part.endsWith("/roads")).flatMap(m=>triangles(m));
+ const grass=context.filter(m=>m.part.endsWith("/greens")).flatMap(m=>triangles(m));
+ const source=context.flatMap(m=>triangles(m));
+ const d=new Survey("near"),stats=drawSadovoeRingCorridor(d,areaTiles,ringOutbound.owner);
+ expect(stats.outboundMouthM2).toBeCloseTo(8.516,3);
+ expect(stats.outboundGrassM2).toBeCloseTo(31.877,3);
+ expect(stats.outboundWornSoilM2).toBeCloseTo(15.421,3);
+ expect(stats).toMatchObject({outboundFencePanels:14,outboundWarningBoards:2,outboundBushes:3});
+ const surfaces=d.model().meshes.flatMap(m=>(m.surfaces??[]).filter(s=>s.part.startsWith("sadovoe.outbound.")).map(s=>({m,s})));
+ const filter=(ending:string)=>surfaces.filter(({s})=>s.part==="sadovoe.outbound."+ending).flatMap(({m,s})=>triangles(m,s.firstIndex,s.indexCount));
+ const centre=([a,b,c]:Tri):XZ=>[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3];
+ for(const f of ["turf","drive"])for(const t of filter(f))expect(source.some(a=>contains(a,centre(t))),f+":"+centre(t)).toBe(false);
+ for(const t of filter("tread")){
+  expect(grass.some(a=>contains(a,centre(t)))).toBe(true);
+  expect(road.some(a=>contains(a,centre(t)))).toBe(false);
+ }
+ // Every real visible fence post remains on grass, not set into the
+ // open through-way or hovering at a discarded grassy vertex.
+ const supports=[...grass,...filter("turf")];
+ for(const {m,s} of surfaces.filter(({s})=>s.part.startsWith("sadovoe.outbound.guard.post."))){
+  const xx=v(m,m.indices[s.firstIndex]!);
+  expect(supports.some(a=>contains(a,xx)),s.part+" "+xx).toBe(true);
+  expect(road.some(a=>contains(a,xx))).toBe(false);
+ }
+ const coverage=[...road,...filter("drive")];
+ for(const n of [-375.54,-373.29,-371,-368.43,-364.8]){
+  const e=340.79+(n+378.24)/40.63*3.49,q:XZ=[e,n];
+  expect(coverage.some(t=>contains(t,q))).toBe(true);
+ }
+ expect(drawSadovoeRingCorridor(new Survey("near"),areaTiles,"x3-z-5").outboundFencePanels).toBe(0);
+});
+it("preserves one new physical marking pair, the earlier checker and the true zebra in their source order",()=>{
+ const r=archiveDistrict(ringOnly(eastTile,[ringOutbound.road]),new Set(),false).meshes.flatMap(m=>triangles(m));
+ const counts:number[]=[];
+ for(const lod of ["near","mid","far"] as const){
+  const d=new Survey(lod),f=drawSouthCrossings(d,areaTiles,ringOutbound.owner);
+  const measures=d.model().meshes.flatMap(m=>(m.surfaces??[]).map(s=>({m,s})));
+  const selected=(v:string)=>measures.filter(({s})=>s.part.startsWith(v)).flatMap(({s,m})=>triangles(m,s.firstIndex,s.indexCount).flat());
+  const boxes=["sadovoe.cross17391250.checker.","sadovoe.cross17391250.zebra.","sadovoe.outbound.calm.west.","sadovoe.outbound.calm.east."].map(selected);
+  expect(f.outboundCalmSquares).toBe(30);expect(f.southZebraBars).toBe(7);expect(f.southCheckerSquares).toBe(15);
+  expect(boxes.every(b=>b.length>0)).toBe(true);
+  for(let i=1;i<boxes.length;i++)expect(Math.min(...boxes[i]!.map(p=>p[0]))).toBeGreaterThan(Math.max(...boxes[i-1]!.map(p=>p[0])));
+  for(const b of boxes.slice(2))for(const p of b)expect(r.some(t=>contains(t,p))).toBe(true);
+  expect(measures.filter(({s})=>s.partType==="real-cities:publicFenceDiamond").length).toBe(56);
+  counts.push(measures.filter(({s})=>s.part.startsWith("sadovoe.outbound.")).reduce((total,{s})=>total+s.indexCount/3,0));
+ }
+ expect(counts[0]!).toBeLessThan(5200);expect(counts[0]!).toBeGreaterThan(counts[1]!);expect(counts[1]!).toBeGreaterThan(counts[2]!);
 });
