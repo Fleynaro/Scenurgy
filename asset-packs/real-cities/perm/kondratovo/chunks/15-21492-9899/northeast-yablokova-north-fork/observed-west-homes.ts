@@ -6,6 +6,7 @@ type PhotoHome={
  windows:WindowSet;attic:readonly number[];stationIds:readonly string[];
  partId?:string;
  blueCarvedOn?:readonly number[];
+ timberZigzagOn?:readonly number[];
  hipInset?:number;
  chimney?:{ridgeFraction:number;height:number};
  bays?:{side:number;centers:readonly number[];width:number;height:number};
@@ -18,6 +19,12 @@ type PhotoHome={
  * Back faces are kept solid, and no interiors/entries are inferred.
  */
 const profiles:Readonly<Record<string,PhotoHome>>={
+ "1579914113":{wall:"shopWalnut",gable:"shopWalnut",roof:"weatheredAnthraciteRoof",plinth:"bark",
+  frontGable:2,rise:1.15,hipInset:.24,windows:{1:[.17,.39,.61,.83]},attic:[],timberZigzagOn:[1],
+  chimney:{ridgeFraction:.43,height:.38},stationIds:["1408529793"]},
+ "1579813053":{partId:"1579913083",wall:"pale",gable:"pale",roof:"weatheredAnthraciteRoof",plinth:"panelConcrete",
+  frontGable:0,rise:1.55,hipInset:.28,windows:{2:[.51],3:[.17,.40,.65,.82]},attic:[],
+  stationIds:["1408529793","1408527025"]},
  "1579891743":{partId:"1579914513",wall:"shopWalnut",gable:"shopWalnut",roof:"brownSlateRoof",plinth:"umber",
   frontGable:2,rise:1.28,hipInset:.22,windows:{0:[.29,.58],1:[.18,.39,.60,.81]},attic:[],blueCarvedOn:[1],
   stationIds:["1408524090","1408527025"]},
@@ -81,6 +88,26 @@ export function drawWestObservedHome(s:Survey,id:string,key:string,corners:reado
   if(p.paintedFront?.side===side){
    const fac=p.paintedFront;
    rect("paintedInfill","observedPaintedFront",fac.ink,len*fac.start,len*fac.end,band,eave-.13,.008);
+  }
+  if(p.timberZigzagOn?.includes(side)&&s.baseFacadeLod!=="far"){
+   // Only the photographed street face has a diagonal board band beneath the
+   // four openings. It is an assembled board pattern, not a copied image.
+   const lo=.65,hi=len-.60,y0=.43,y1=.86;
+   rect("timberBandBacking","observedTimberBand","shopWalnut",lo,hi,y0,y1,.010);
+   rect("timberBandBottom","observedTimberBandRail","bark",lo,hi,y0,y0+.045,.018);
+   rect("timberBandTop","observedTimberBandRail","bark",lo,hi,y1-.045,y1,.018);
+   if(s.baseFacadeLod==="near"){
+    const bays=8,w0=(hi-lo)/bays;
+    for(let i=0;i<bays;i++){
+     const a0=lo+i*w0,d0=a0+w0*.5,b0=a0+w0-.07;
+     const diagon=(name:string,x0:number,x1:number,h0:number,h1:number)=>{
+      s.quad(pkey+".board."+name,"observedDiagonalTimberBoard","bark",
+       point(x0,h0,.026),point(x0+.06,h0,.026),point(x1+.06,h1,.026),point(x1,h1,.026),out);
+     };
+     diagon(i+".up",a0,d0,y0+.043,y1-.045);
+     diagon(i+".down",d0,b0,y1-.045,y0+.043);
+    }
+   }
   }
   if(p.bays?.side===side){
    const bays=p.bays;
