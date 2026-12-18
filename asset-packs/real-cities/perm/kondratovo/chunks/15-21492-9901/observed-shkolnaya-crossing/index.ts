@@ -9,7 +9,7 @@ const [a,b]=source.crossing.points,len=Math.hypot(b![0]!-a![0]!,b![1]!-a![1]!);
 const ux=(b![0]!-a![0]!)/len,uz=(b![1]!-a![1]!)/len;
 const height=(name:string,x:number,z:number)=>{
  if(name.startsWith("stripe-"))return .036;
- if(name!=="signed-edge-pad")return .12;
+ if(name!=="signed-edge-pad"&&name!=="signed-edge-joint")return .12;
  // The archived crossing reaches beyond the existing asphalt deck. Only
  // the real crossing axis is ramped from the deck to the existing walk.
  const along=(x-a![0]!)*ux+(z-a![1]!)*uz,{pavingRampStartM,pavingRampEndM}=data.metrics;

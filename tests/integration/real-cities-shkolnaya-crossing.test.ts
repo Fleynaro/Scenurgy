@@ -13,6 +13,7 @@ describe("Surveyed pedestrian zebra on the lower Shkolnaya segment",()=>{
   expect(source.walks[1]!.points.at(-1)).toEqual(yablokovaSchoolLinkSource.walks[0]!.points[0]);
   expect(shkolnayaCrossingMetrics.paintAreaM2).toBeGreaterThan(5);
   expect(shkolnayaCrossingMetrics.walkM2).toBeGreaterThan(7);
+  expect(shkolnayaCrossingMetrics.pavingJointGapM2).toBe(0);
  });
  it("places six painted bars and two approaches exactly once in street Models",()=>{
   for(const lod of ["near","mid","far"] as const){
@@ -21,6 +22,7 @@ describe("Surveyed pedestrian zebra on the lower Shkolnaya segment",()=>{
    expect([...tags].filter(t=>t.includes(".stripe-"))).toHaveLength(6);
    expect(tags).toContain("kondratovo.shkolnaya.crossing.699830.10008861");
    expect(tags).toContain("kondratovo.shkolnaya.crossing.699830.signed-edge-pad");
+   expect(tags).toContain("kondratovo.shkolnaya.crossing.699830.signed-edge-joint");
    expect(tags).not.toContain("kondratovo.shkolnaya.crossing.699830.14310698");
    expect(shkolnayaCrossingMetrics.alreadyOnDeck).toEqual(["14310698"]);
   }

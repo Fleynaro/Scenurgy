@@ -2,7 +2,7 @@
 import argparse,runpy,json,math
 from pathlib import Path
 from shapely import unary_union
-from shapely.geometry import LineString,Polygon
+from shapely.geometry import LineString,Polygon,Point
 HERE=Path(__file__).resolve().parent
 SCHOOL=HERE.parent/'yablokova-school-link'
 COMMON=runpy.run_path(str(HERE.parent/'yablokova-public-advance'/'compile-public-advance.py'))
@@ -29,6 +29,15 @@ def main():
  # The archived line starts on the deck and continues beyond it to the mapped footway.
  pad=ribbon([a,b],1.75).difference(claim)
  if pad.area>.02:surf['signed-edge-pad']=pad
+ # Both source lines share b. Their clip caps have differing bearings; a
+ # half-width joint eliminates the pavement notch without adding a route.
+ seam=Point(b).buffer(.875,quad_segs=12)
+ joined=claim.union(pad)
+ joint=seam.difference(joined)
+ assert joint.area>.02
+ surf['signed-edge-joint']=joint
+ seamGap=seam.difference(joined.union(joint)).area
+ assert seamGap<1e-8
  axis=LineString([a,b]); active=highway.buffer(-.040).intersection(axis)
  assert active.geom_type=='LineString'
  lo=axis.project(active.boundary.geoms[0]); hi=axis.project(active.boundary.geoms[1])
@@ -51,7 +60,7 @@ def main():
  assert p[0]<=bounds[0]<=bounds[2]<=p[2] and p[1]<=bounds[1]<=bounds[3]<=p[3]
  walks=[v for k,v in surf.items() if not k.startswith('stripe')]
  assert max((a.intersection(b).area for a in walks for b in [highway,oldwalk]),default=0)<=1e-8
- return {'bounds':bounds,'triangles':cells,'metrics':{'paintAreaM2':round(sum(v.area for k,v in surf.items() if k.startswith('stripe')),4),'walkM2':round(sum(p.area for p in walks),4),'alreadyOnDeck':empty,'pavingRampStartM':round(hi+.04,5),'pavingRampEndM':round(d-.06,5),'walkLengthsM':{p['id']:round(LineString(p['points']).length,4) for p in s['walks']}}}
+ return {'bounds':bounds,'triangles':cells,'metrics':{'paintAreaM2':round(sum(v.area for k,v in surf.items() if k.startswith('stripe')),4),'walkM2':round(sum(p.area for p in walks),4),'alreadyOnDeck':empty,'pavingJointGapM2':round(seamGap,8),'pavingRampStartM':round(hi+.04,5),'pavingRampEndM':round(d-.06,5),'walkLengthsM':{p['id']:round(LineString(p['points']).length,4) for p in s['walks']}}}
 if __name__=='__main__':
  cli=argparse.ArgumentParser(description=__doc__);cli.add_argument('--check',action='store_true')
  result=json.dumps(main(),separators=(',',':'),sort_keys=True)+'\n';dst=HERE/'generated.json'
