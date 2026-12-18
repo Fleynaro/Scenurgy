@@ -9,7 +9,7 @@ describe("east Mulyanka mixed archive and observed block",()=>{
  it("keeps all complete source footprints, exact archived heights and true junctions",()=>{
   expect(eastResidentialCards).toHaveLength(11);
   expect(eastResidentialMetrics.groups).toBe(11);
-  expect(eastResidentialMetrics.junctions).toBe(23);
+  expect(eastResidentialMetrics.junctions).toBe(26);
   expect(eastResidentialMetrics.archiveOverlapM2).toBe(0);
   expect(eastResidentialMetrics.hiddenSeamM).toBeGreaterThan(9.5);
   expect(eastResidentialSource.building["105902519"].height).toBe(30);

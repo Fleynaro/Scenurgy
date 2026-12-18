@@ -1,6 +1,7 @@
 import {Survey,observedCard,type Ink,type XYZ} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import baked from "./generated.json";
+import {drawObservedPublicCourt} from "./observed-court";
 
 const up:XYZ=[0,1,0];
 export type EastResidentialId=keyof typeof source.building;
@@ -147,15 +148,16 @@ export function makeEastResidentialOwner(id:EastResidentialId){
 }
 
 export function drawEastResidentialGround(s:Survey,cell?:string):void{
- const colors={site:["seamConcrete",-.04],green:["roadsideTurf",.018],walk:["footwayLinkPaving",.032],road:["roadWingTarmac",.029]} as const;
+ const colors={rubber:["eastCourtRubber",.026],site:["seamConcrete",-.04],green:["roadsideTurf",.018],walk:["footwayLinkPaving",.032],road:["roadWingTarmac",.029]} as const;
  for(const [id,block] of Object.entries(baked.cells)){
   if(cell!==undefined&&cell!==id)continue;
   for(const [kind,ts] of Object.entries(block)){
    const [ink,h]=colors[kind as keyof typeof colors],p=(a:readonly number[]):XYZ=>[a[0]!/1000,h,a[1]!/1000];
    for(const [a,b,c] of ts)s.tri("kondratovo.mulyanka.eastResidential."+id+"."+kind,
-    kind==="site"?"neutralPreviewGround":"archivePublic"+kind,ink,p(a!),p(b!),p(c!),up);
+    kind==="site"?"neutralPreviewGround":kind==="rubber"?"observedPublicRubber":"archivePublic"+kind,ink,p(a!),p(b!),p(c!),up);
   }
  }
+ drawObservedPublicCourt(s,cell);
  for(const [i,t] of baked.trees.entries()){
   if(cell!==undefined&&cell!==t.cell)continue;
   const {e,n}=t,v=.88+(i*3%5)*.11,k="kondratovo.mulyanka.eastResidential.schematicTree."+i,ring=s.lod==="near"?8:5;

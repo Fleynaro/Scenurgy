@@ -1,6 +1,7 @@
 """Bake original road/landscape positions and unscaled building envelopes."""
 import argparse,json
 from math import floor
+from shapely.affinity import rotate,translate
 from pathlib import Path
 from shapely import unary_union,constrained_delaunay_triangles
 from shapely.geometry import Polygon,LineString,Point,box
@@ -61,9 +62,21 @@ def bake(raw):
    assert LineString(axis).distance(Point(q["at"]))<q.get("tolM",.002), (q,k,LineString(axis).distance(Point(q["at"])))
   assert unary_union([road,walk]).buffer(.004).covers(Point(q["at"]))
  assert all(a.intersection(b).area<1e-7 for a,b in [(road,walk),(road,green),(road,solid),(walk,green),(walk,building),(green,building)])
+ court=read(P/"observed-court-source.json")
+ assert all(raw["route"][k]["group"]=="walk" for k in court["linkedSourcePaths"])
+ # This inferred surface can replace grass underneath, but cannot take over
+ # the surveyed public crossings, drive lanes or measured house outlines.
+ rubber=unary_union([Polygon(q) for q in court["nominalRubberRings"]]).difference(unary_union([building,road,walk]).buffer(.035)).intersection(window)
+ green=green.difference(rubber)
+ assert rubber.is_valid and rubber.area>375
+ assert max(rubber.intersection(g).area for g in (road,walk,building,green))<1e-8
+ for fixture in court["fixtures"]:
+  w,h=fixture["half"];x,y=fixture["at"]
+  footprint=translate(rotate(box(-w,-h,w,h),fixture["bearing"],origin=(0,0)),x,y)
+  assert rubber.covers(footprint), (fixture["id"],float(footprint.difference(rubber).area))
  # Let the viewer retain a modest untextured base for this disconnected preview
  # region. This is like the other neutral outer pads, not reconstructed terrain.
- layers={"road":road,"walk":walk,"green":green,"site":window}
+ layers={"road":road,"walk":walk,"green":green,"rubber":rubber,"site":window}
  owner={};cells={};bounds={}
  def grow(k,x,z):
   a=bounds.get(k,[x,z,x,z]);bounds[k]=[min(a[0],x),min(a[1],z),max(a[2],x),max(a[3],z)]
@@ -89,7 +102,7 @@ def bake(raw):
   t=q.representative_point();x,z=round(t.x,3),round(t.y,3)
   k=f"x{floor(x/96)}-z{floor(z/96)}"
   tree.append(dict(ref=i,cell=k,e=x,n=z))
- metrics=dict(groups=len(owner),reviewedFaces=sum(len(q["face"]) for q in raw["facade"].values()),
+ metrics=dict(courtRubberM2=round(rubber.area,3),courtApparatus=len(court["fixtures"]),groups=len(owner),reviewedFaces=sum(len(q["face"]) for q in raw["facade"].values()),
   roadM2=round(road.area,3),walkM2=round(walk.area,3),greenM2=round(green.area,3),junctions=len(raw["junctions"]),
   hiddenSeamM=round(seam.length,4),arcadeM2=round(arcade.area,4),arcadeAxisM=round(passage_axis.length,3),archiveOverlapM2=round(houses[a].intersection(houses[b]).area,7))
  return dict(bounds=bounds,cells=cells,owners=owner,trees=tree,metrics=metrics)

@@ -1,0 +1,158 @@
+{
+  "evidence": "Public panorama projections for a first-pass surface and small fixtures; ENU approximation, not survey. Archived pavement and building positions are authoritative.",
+  "stations": [
+    "1408594919_648817741_23_1727876840",
+    "1408597369_648812939_23_1727876171",
+    "1408598090_648817465_23_1727876786"
+  ],
+  "linkedSourcePaths": [
+    "1780877",
+    "10152302",
+    "14304677",
+    "9957288"
+  ],
+  "nominalRubberRings": [
+    [
+      [
+        1821.8,
+        1790.8
+      ],
+      [
+        1840,
+        1792.55
+      ],
+      [
+        1837.6,
+        1810.95
+      ],
+      [
+        1820.62,
+        1809.85
+      ]
+    ],
+    [
+      [
+        1839.45,
+        1792.32
+      ],
+      [
+        1853.8,
+        1793.7
+      ],
+      [
+        1852.4,
+        1809.9
+      ],
+      [
+        1837.4,
+        1808.6
+      ]
+    ]
+  ],
+  "fixtures": [
+    {
+      "id": "rest-west",
+      "type": "bench",
+      "at": [
+        1836.97,
+        1793.0
+      ],
+      "bearing": 8,
+      "half": [
+        0.91,
+        0.37
+      ]
+    },
+    {
+      "id": "rest-east",
+      "type": "bench",
+      "at": [
+        1847.95,
+        1794.08
+      ],
+      "bearing": 8,
+      "half": [
+        0.91,
+        0.37
+      ]
+    },
+    {
+      "id": "bin-west",
+      "type": "bin",
+      "at": [
+        1837.45,
+        1794.13
+      ],
+      "bearing": 8,
+      "half": [
+        0.24,
+        0.24
+      ]
+    },
+    {
+      "id": "bin-east",
+      "type": "bin",
+      "at": [
+        1845.92,
+        1793.71
+      ],
+      "bearing": 8,
+      "half": [
+        0.23,
+        0.23
+      ]
+    },
+    {
+      "id": "green-pedals-west",
+      "type": "stepper",
+      "at": [
+        1824.8,
+        1792.47
+      ],
+      "bearing": 7,
+      "half": [
+        0.84,
+        0.77
+      ]
+    },
+    {
+      "id": "green-pedals-east",
+      "type": "cycle",
+      "at": [
+        1830.31,
+        1793.53
+      ],
+      "bearing": 7,
+      "half": [
+        0.78,
+        0.65
+      ]
+    },
+    {
+      "id": "slide",
+      "type": "slide",
+      "at": [
+        1833.85,
+        1802.6
+      ],
+      "bearing": 8,
+      "half": [
+        1.6,
+        1.03
+      ]
+    },
+    {
+      "id": "swing",
+      "type": "swing",
+      "at": [
+        1846.35,
+        1804.45
+      ],
+      "bearing": 8,
+      "half": [
+        2.38,
+        1.28
+      ]
+    }
+  ]
+}

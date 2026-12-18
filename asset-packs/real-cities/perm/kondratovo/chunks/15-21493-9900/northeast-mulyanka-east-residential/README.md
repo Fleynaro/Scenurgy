@@ -54,3 +54,18 @@ street under the 30 m mass, and the roof outline is unchanged. The photo of the
 other canopy identifies entrance 5. Its position projects the original approach
 6003117 onto the visible west wall; canopy dimensions remain estimated. No
 northern page, other passage, interiors, raw photos, people or cars were added.
+
+### Public park cross-link and photo-read furnishings
+
+The eastern public leg of archive pedestrian line 10152302 adds 51.652 m
+between the published routes 9957288, 1780877 and 18462626. It follows three
+unchanged original coordinates; the mapped west junction has a 0.077 m
+centreline gap inside the 1.65 m nominal width. Its unverified parking spur is
+not imported and no other drive or building footprints are changed.
+
+The red porous playing surface and the types of its eight fixtures are visible
+from both sides. Exact boundary and furniture dimensions are approximated, as
+specified by the separate source evidence, not attributed to the geometry
+archive. The bake excludes the surveyed paths and buildings and verifies that
+each fixture fits on the 480.120 m² retained surface. No people, vehicles,
+embedded panorama texture or utility installations are modelled.
