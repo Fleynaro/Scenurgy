@@ -24,6 +24,7 @@ import {yablokovaHousingStrip} from "./perm/kondratovo/chunks/15-21492-9901/yabl
 import {northwestRowHomes} from "./perm/kondratovo/chunks/15-21491-9901/northwest-residential-row";
 import {eastMidDistrictCards} from "./perm/kondratovo/chunks/15-21492-9901/east-mid-archive/district-layer";
 import {northwestHousingCards} from "./perm/kondratovo/chunks/15-21491-9900/northwest-source-housing";
+import {kufoninaNorthCrossPageCards} from "./perm/kondratovo/chunks/15-21493-9899/kufonina-north-crosspage-homes";
 import {vodoprovodnayaFrontageCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-frontage";
 import {vodoprovodnayaBrickFrontCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-brick-front";
 import {lowerVodoprovodnayaCourtCards} from "./perm/kondratovo/chunks/15-21491-9902/lower-vodoprovodnaya-court";
@@ -37,6 +38,7 @@ const vodoprovodnayaCards:GalleryBuilder[]=([...vodoprovodnayaFrontageCards,...v
 import {industrialFrontageCards} from "./perm/kondratovo/chunks/15-21491-9901/vodoprovodnaya-industrial";
 const industrialCards:GalleryBuilder[]=industrialFrontageCards.map(card=>({...card,build:async values=>nativeModel(await card.build(values))}));
 const northwestArchiveCards:GalleryBuilder[]=northwestHousingCards.map(card=>({...card,build:async v=>nativeModel(await card.build(v))}));
+const kufoninaNorthCards:GalleryBuilder[]=kufoninaNorthCrossPageCards.map(card=>({...card,build:async v=>nativeModel(await card.build(v))}));
 const eastMidShellCards:GalleryBuilder[]=eastMidDistrictCards.map(card=>({...card,build:async v=>nativeModel(await card.build(v))}));
 import {naberezhnayaHouses} from "./perm/kondratovo/chunks/15-21491-9903/naberezhnaya";
 import {naberezhnayaEastBlockHouses} from "./perm/kondratovo/chunks/15-21491-9902/naberezhnaya-east-block";
@@ -183,5 +185,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
  return result.model;
 }};
 
-export default stagedGallery([districtCard,...cards,shkolnayaPublicCard,artemyevskayaShellCard,artemyevskayaClinicCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...vodoprovodnayaCards,...industrialCards,...naberezhnayaCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
+export default stagedGallery([districtCard,...cards,shkolnayaPublicCard,artemyevskayaShellCard,artemyevskayaClinicCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...vodoprovodnayaCards,...industrialCards,...naberezhnayaCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...kufoninaNorthCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
   {profile:"landscape",floor:"none",sky:"day"});
