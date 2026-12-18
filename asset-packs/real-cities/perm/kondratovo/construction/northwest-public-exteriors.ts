@@ -111,8 +111,8 @@ function redPublicGable(s:Survey,key:string,r:readonly CM[]){
  const a=r[1]!,b=r[2]!,c=r[3]!,d=r[0]!,eave=3.12,ridge=7.5,t=.42;
  const v=(p:CM,q:CM,f:number,h:number):XYZ=>[(p[0]+(q[0]-p[0])*f)*.01,h,(p[1]+(q[1]-p[1])*f)*.01];
  const A=point(a,eave),B=point(b,eave),C=point(c,eave),D=point(d,eave),F=v(a,b,t,ridge),R=v(d,c,t,ridge);
- s.quad(key+".russetRoofSlope","roof","terra",A,D,R,F,[0,1,0]);
- s.quad(key+".russetRoofSlope","roof","terra",B,F,R,C,[0,1,0]);
+ s.quad(key+".russetRoofSlope","roof","wineSheetRoof",A,D,R,F,[0,1,0]);
+ s.quad(key+".russetRoofSlope","roof","wineSheetRoof",B,F,R,C,[0,1,0]);
  const front=publicWall(s,key,r,1),back=publicWall(s,key,r,3);
  s.tri(key+".publicTimberGable","wall","shopWalnut",A,B,F,front.normal);
  s.tri(key+".inferredRearClosure","wall","umber",C,D,R,back.normal);
@@ -129,8 +129,8 @@ function redPublicGable(s:Survey,key:string,r:readonly CM[]){
    for(let j=1;j<15;j++){
      const v=j/15,rr:XYZ=[F[0]+(R[0]-F[0])*v,F[1]+.012,F[2]+(R[2]-F[2])*v];
      const aa:XYZ=[A[0]+(D[0]-A[0])*v,eave+.011,A[2]+(D[2]-A[2])*v],bb:XYZ=[B[0]+(C[0]-B[0])*v,eave+.011,B[2]+(C[2]-B[2])*v];
-     s.rod(key+".roofStandingSeam","roof","terra",aa,rr,.014,.014,4);
-     s.rod(key+".roofStandingSeam","roof","terra",bb,rr,.014,.014,4);
+     s.rod(key+".roofStandingSeam","roof","wineSheetRoof",aa,rr,.014,.014,4);
+     s.rod(key+".roofStandingSeam","roof","wineSheetRoof",bb,rr,.014,.014,4);
    }
  }
 }

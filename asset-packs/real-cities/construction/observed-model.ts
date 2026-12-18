@@ -50,6 +50,8 @@ export const swatches = {
   roadPaintHistoricWhite:[0xd5d0bc,"marking",.84,0,"paint"],
   roadPaintFadedWhite:[0xc3ba9e,"marking",.87,0,"paint"],
   roadPaintFadedYellow:[0xc4a05b,"marking",.88,0,"paint"],
+  // Muted red-violet sheet steel seen on the real attic roof, without baking sky or lighting into the texture.
+  wineSheetRoof:[0x885d66,"metal",.72,.26,"metal"],
   brownSlateRoof:[0x534540,"asphalt",.88,0,"roofing"],
   tanShingle:[0x8f7e68,"asphalt",.90,0,"roofing"],
   roofCyan:[0x438f9b,"metal",.62,.37,"metal"], shopCharcoal:[0x354246,"metal",.77,.13,"metal"],
