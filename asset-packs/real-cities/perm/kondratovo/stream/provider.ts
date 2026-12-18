@@ -52,6 +52,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];
  if(id==="x3-z-2"){const {drawKamaPlanting}=await import("../chunks/15-21491-9903/kama-public-planting");drawKamaPlanting(s,src.tiles);const {drawKamaIsland}=await import("../chunks/15-21491-9903/market-green-island");drawKamaIsland(s,src.tiles,id);const {drawMarketCanopy}=await import("../chunks/15-21491-9903/market-canopy");drawMarketCanopy(s,src.tiles,id);}
+ if(id==="x0-z0"){const {drawEightVerge}=await import("../chunks/15-21490-9902/number-eight-verge");drawEightVerge(s,src.tiles,id);}
  if(id===northSlot||id==="x1-z-1"){
   const {drawFourNorthWalk}=await import("../chunks/15-21490-9902/residential-four-north/draw");drawFourNorthWalk(s,src.tiles,id);
  }

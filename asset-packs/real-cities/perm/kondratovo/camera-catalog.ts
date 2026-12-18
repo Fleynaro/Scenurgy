@@ -13,6 +13,8 @@ export const surveyViews={
  parking:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
  parkingSite:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
  marketLawn:cameraFromSurvey(323.967734,2.2,-149.566510,25.16086,-6.5,48,784/480),
+ cultureWestCrossing:cameraFromSurvey(262.25085758,2.2,-145.22732195,106.49,-11,80,784/480),
+ eightWestVerge:cameraFromSurvey(61.891806568,2.2,-.77916177,-74.51881482,-4,62,784/480),
  sixAWestWalk:cameraFromSurvey(-5.62127,2.2,-86.65149,315.88,-10,89,784/480),
  fourNorthWalk:cameraFromSurvey(123.3105246,2.2,-9.57654224,261.533,-11,82,784/480),
  twentyTwoNorth:cameraFromSurvey(-138.98981,2.2,13.25631,155.7525,22,78,784/480),
