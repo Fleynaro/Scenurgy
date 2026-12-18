@@ -1,6 +1,6 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
 import {Survey} from "../../../construction/observed-model";
-import {detailedCrossingAxes,southCrossingCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
+import {detailedCrossingAxes,southCrossingCells,kamskayaApproachCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
 import {archiveDistrict} from "../area/draw";import type {AreaTile} from "../area/types";
 import {neutralPreviewGround} from "../preview-ground";import {nativeModel} from "../native-frame";
 import {districtOverview} from "../area/overview";import {fixedStreetCamera} from "../camera-catalog";
@@ -40,7 +40,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load)throw Error("Unknown game cell.");
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
  // Suppress clipped source-axis fragments also in adjacent game cells, but import the detailed feature once per owner.
- const crossings=southCrossingCells.has(id)?await import("../chunks/south-pedestrian-crossings"):undefined;
+ const crossings=(southCrossingCells.has(id)||kamskayaApproachCells.has(id))?await import("../chunks/south-pedestrian-crossings"):undefined;
  const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes),s=new Survey(lod);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}

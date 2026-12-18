@@ -6,6 +6,7 @@ import {detailedCrossingAxes} from "../chunks/reviewed-crossing-owners";
 import {drawMarketPavedMouth} from "../chunks/15-21491-9903/market-forecourt-seam";
 import {drawMarketForecourt} from "../chunks/15-21491-9903/market-forecourt";
 import {drawBrickSideParking} from "../chunks/15-21491-9903/brick-side-parking";
+import {acceptedAddressIds} from "../chunks/accepted-addresses.generated";
 import {northwestRoofRevisitIds} from "../chunks/area-northwest-roof-revisit";
 import {northwestHouseIds} from "../chunks/area-northwest-houses";
 import {smallFrontageIds} from "../chunks/area-small-frontages";
@@ -33,7 +34,7 @@ import {areaTiles} from "./catalog.generated";
 import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
-export const promotedAddressGroups=new Set([...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
+export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
  const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes);

@@ -1,6 +1,8 @@
+import {acceptedAddressLoads} from "./accepted-addresses.generated";
 import type {Survey} from "../../../construction/observed-model";
 export type Place=(s:Survey,mode:"panorama"|"archive")=>unknown;
 export const addressLoads:Record<string,()=>Promise<Place>>={
+ ...acceptedAddressLoads,
  "2048267370":()=>import("../chunks/15-21490-9902/surveyed-houses/nw-sixty-four-blue-gable").then(m=>m.northwestSixtyFourBlueGable.place),
  "1580473654":()=>import("../chunks/15-21490-9902/surveyed-houses/nw-eighteen-green-ridge").then(m=>m.northwestEighteenGreenRidge.place),
  "1580473324":()=>import("../chunks/15-21490-9902/surveyed-houses/nw-thirteen-a-red-hip").then(m=>m.northwestThirteenARedHip.place),
