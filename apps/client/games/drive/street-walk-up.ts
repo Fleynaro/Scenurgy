@@ -1,12 +1,13 @@
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { WalkUpStrip, WalkUpTread } from "./walk-up-contact";
 
-/** Resolve ordinary street-facing stair stock, not any group named entrance.
+/** Resolve the known exterior stair inventory, not any group named entrance.
  * Decline before modifying the proxy if the closed, ground-rooted solids or
  * their indexed surface inventory cannot account for the complete approach. */
 const stoop = /^street\.front\.b\d+\.f1\.portal\.(stoop|step(\d+))$/;
 const platform = /^section([1-9]\d*)\.front\.entry\.(platform|step(\d+))$/;
 const walkUpStoop = /^front\.s(\d+)\.f1\.core\.entrance\.(landing|step(\d+))$/;
+const rearWalkUpStoop = /^rear\.s(\d+)\.f1\.core\.entrance\.(landing|step(\d+))$/;
 const groceryStoop = /^front\.s(\d+)\.f1\.grocery\.tread\.(\d+)$/;
 const landingType = "russia:StairLanding",
   treadType = "russia:StairTread";
@@ -19,12 +20,23 @@ const shoulder = 0.18;
 const headroom = 1.92;
 
 type V = [number, number, number];
-type Strip = WalkUpStrip & {
+type Direction = -1 | 1;
+/** The proof works in positive outward metres before converting its cut to asset Z. */
+type Strip = Omit<WalkUpStrip, "outward" | "lowFront"> & {
   lowFront: number;
+  readonly direction: Direction;
   readonly land: WalkUpTread;
   readonly toe: WalkUpTread;
 };
-type Flight = Map<number, WalkUpTread>;
+type Flight = { direction: Direction; treads: Map<number, WalkUpTread> };
+/** @param member - Native unreflected bounds. @param direction - Facade outward normal.
+ * @returns The interior-facing edge measured in the outward chart, metres. */
+const inwardEdge = (member: WalkUpTread, direction: Direction) =>
+  direction > 0 ? member.min[2] : -member.max[2];
+/** @param member - Native unreflected bounds. @param direction - Facade outward normal.
+ * @returns The furthest edge measured in the outward chart, metres. */
+const outwardEdge = (member: WalkUpTread, direction: Direction) =>
+  direction > 0 ? member.max[2] : -member.min[2];
 /** @param mesh - Installed material batch. @param id - Stable indexed part.
  * @param start - First index. @param end - Exclusive end.
  * @returns Only an upright six-face cuboid with two outward top triangles.
@@ -98,14 +110,16 @@ function prism(
 
 /** @param item - Closed native Russian apartment. @param masonry - Select the
  * Stalinka stoop vocabulary; otherwise use the Brezhnevka lift-entry inventory.
- * @param retailWalkUp - Optional Khrushchyovka has one separately verified
- * small commercial stair beside its unchanged ordinary residential cores.
+ * @param retailWalkUp - Optional Khrushchyovka has a separately verified
+ * street stair in addition to its residential cores.
+ * @param rear - Khrushchyovka residential treads face local -Z; the shop is +Z.
  * @returns Shared support/collision proof, or undefined when incomplete,
  * unnavigable, outside the ordinary range, or occupied by other actual stock. */
 export function* verifyStreetWalkUps(
   item: Instance,
   masonry: boolean,
   retailWalkUp = false,
+  rear = false,
 ): Generator<
   undefined,
   | {
@@ -115,17 +129,18 @@ export function* verifyStreetWalkUps(
     }
   | undefined
 > {
+  const walkUp = retailWalkUp || rear;
   const sectionCount = Number(item.params?.sections),
     top = Number(item.params?.plinth);
-  const targetRise = Number(retailWalkUp ? item.params?.stairRise : masonry ? item.params?.step : item.params?.steps);
+  const targetRise = Number(walkUp ? item.params?.stairRise : masonry ? item.params?.step : item.params?.steps);
   const wall = Number(item.params?.depth) / 2;
   const count = Math.ceil(top / targetRise);
   if (
     !Number.isInteger(sectionCount) ||
     sectionCount < 1 ||
-    sectionCount > (retailWalkUp ? 8 : masonry ? 5 : 4) ||
-    (retailWalkUp && !(top >= 0.36 && top <= 0.6)) ||
-    !(targetRise >= 0.12 && targetRise <= (retailWalkUp ? 0.21 : 0.2) && count >= 2 && count <= 6) ||
+    sectionCount > (walkUp ? 8 : masonry ? 5 : 4) ||
+    (walkUp && !(top >= 0.36 && top <= 0.6)) ||
+    !(targetRise >= 0.12 && targetRise <= (walkUp ? 0.21 : 0.2) && count >= 2 && count <= 6) ||
     !(wall >= 5 && wall <= 8.5)
   )
     return;
@@ -155,26 +170,28 @@ export function* verifyStreetWalkUps(
       }
       if (partType !== treadType && partType !== landingType) continue;
       const grocery = retailWalkUp && groceryStoop.exec(part);
-      const match = grocery || (retailWalkUp ? walkUpStoop : masonry ? stoop : platform).exec(part);
-      if (!match || (retailWalkUp ? Number(match[1]) >= sectionCount : !masonry && Number(match[1]) > sectionCount)) return;
+      const vocabulary = rear ? rearWalkUpStoop : retailWalkUp ? walkUpStoop : masonry ? stoop : platform;
+      const match = grocery || vocabulary.exec(part);
+      if (!match || (walkUp ? Number(match[1]) >= sectionCount : !masonry && Number(match[1]) > sectionCount)) return;
+      const direction: Direction = rear && !grocery ? -1 : 1;
       const n = Number(match[grocery || masonry ? 2 : 3] ?? 0);
       if ((n === 0) !== (partType === landingType) || n < 0 || n >= count) return;
       const key = part.slice(0, part.lastIndexOf("."));
       let flight = flights.get(key);
       if (!flight) {
-        flight = new Map();
+        flight = { direction, treads: new Map() };
         flights.set(key, flight);
       }
-      if (flight.has(n)) return;
+      if (flight.direction !== direction || flight.treads.has(n)) return;
       const box = prism(mesh, part, firstIndex, end);
       if (
         !box ||
         Math.abs(box.max[1] - top * (1 - n / count)) > eps ||
-        box.min[2] < wall - 2 ||
-        box.max[2] > wall + 5.3
+        inwardEdge(box, direction) < wall - 2 ||
+        outwardEdge(box, direction) > wall + 5.3
       )
         return;
-      flight.set(n, box);
+      flight.treads.set(n, box);
       const rows = byMesh.get(mesh);
       if (rows) rows.push(box);
       else byMesh.set(mesh, [box]);
@@ -185,20 +202,20 @@ export function* verifyStreetWalkUps(
       (retailWalkUp && [...flights.keys()].filter(id => id.endsWith(".grocery.tread")).length !== 1)) return;
 
   const strips: Strip[] = [];
-  for (const [id, flight] of flights) {
-    const land = flight.get(0);
-    if (!land || flight.size !== count || land.max[2] - land.min[2] < 1.1) return;
+  for (const [id, { treads, direction }] of flights) {
+    const land = treads.get(0);
+    if (!land || treads.size !== count || land.max[2] - land.min[2] < 1.1) return;
     let last = land, minX = land.min[0], maxX = land.max[0];
     for (let n = 1; n < count; n++) {
-      const next = flight.get(n);
+      const next = treads.get(n);
       // Continuous ascent of equal width: a partial, laterally offset or
       // overlapping flight keeps the untouched conservative proxy.
       if (
         !next ||
-        Math.abs(last.max[2] - next.min[2]) > eps ||
-        (retailWalkUp ? next.min[0] < land.min[0] - eps || next.max[0] > land.max[0] + eps :
+        Math.abs(outwardEdge(last, direction) - inwardEdge(next, direction)) > eps ||
+        (walkUp ? next.min[0] < land.min[0] - eps || next.max[0] > land.max[0] + eps :
           Math.abs(land.min[0] - next.min[0]) > eps || Math.abs(land.max[0] - next.max[0]) > eps) ||
-        last.max[1] - next.max[1] > (retailWalkUp ? 0.21 : 0.2) + eps
+        last.max[1] - next.max[1] > (walkUp ? 0.21 : 0.2) + eps
       )
         return;
       minX = Math.max(minX, next.min[0]);
@@ -213,11 +230,14 @@ export function* verifyStreetWalkUps(
       minX: minX + shoulder,
       maxX: maxX - shoulder,
       lowFront: -Infinity,
+      direction,
       cut: top + headroom,
       land,
       toe: last,
     });
   }
+  // A single conservative shell partition is shared by both facade banks.
+  // Decline overlapping X reservations even if their Z signs are opposite.
   strips.sort((a, b) => a.minX - b.minX);
   for (let n = 1; n < strips.length; n++) {
     if (Number(strips[n - 1]?.land.max[0]) >= Number(strips[n]?.land.min[0]) - eps) return;
@@ -258,30 +278,29 @@ export function* verifyStreetWalkUps(
         cx = Number(positions[c]);
       const left = Math.min(ax, bx, cx),
         right = Math.max(ax, bx, cx);
-      const front = Math.max(
-        Number(positions[a + 2]),
-        Number(positions[b + 2]),
-        Number(positions[c + 2]),
-      );
-      if (!Number.isFinite(left + right + front)) return;
+      const az = Number(positions[a + 2]), bz = Number(positions[b + 2]), cz = Number(positions[c + 2]);
+      if (!Number.isFinite(left + right + az + bz + cz)) return;
+      const front = Math.max(az, bz, cz), back = -Math.min(az, bz, cz);
       for (const strip of strips)
         if (left <= strip.maxX && right >= strip.minX)
-          strip.lowFront = Math.max(strip.lowFront, front);
+          strip.lowFront = Math.max(strip.lowFront, strip.direction > 0 ? front : back);
     }
   }
   if (!(highest > top + headroom)) return;
-  for (const { lowFront, land, toe } of strips)
+  for (const { lowFront, land, toe, direction } of strips)
     if (
       !(
-        lowFront >= land.min[2] - 0.34 &&
-        land.max[2] - lowFront >= 0.68 &&
-        toe.max[2] - lowFront >= 0.95
+        lowFront >= inwardEdge(land, direction) - 0.34 &&
+        outwardEdge(land, direction) - lowFront >= 0.68 &&
+        outwardEdge(toe, direction) - lowFront >= 0.95
       )
     )
       return;
   return {
     mode: "strips",
     byMesh,
-    strips: strips.map(({ id, minX, maxX, lowFront, cut }) => ({ id, minX, maxX, lowFront, cut })),
+    strips: strips.map(({ id, minX, maxX, lowFront, cut, direction }) => ({
+      id, minX, maxX, lowFront: direction * lowFront, cut, ...(direction < 0 && { outward: -1 as const }),
+    })),
   };
 }

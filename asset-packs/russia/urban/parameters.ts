@@ -9,5 +9,5 @@ export { decodeChurch, type Church } from "../church/parameters";
 export { decodeIzba, izbaRoofSection, type Izba } from "../izba/parameters";
 export { decodeGarage, garagePins, garagePlan, type Garage } from "../garages/parameters";
 export { privateHousePins, type PrivateHouseContext } from "../private-homes/parameters";
-export { panelEntrances } from "./entrances";
+export { panelApproachLead, panelEntrances } from "./entrances";
 export type { PanelRecipe, EntranceApproach } from "./measure";

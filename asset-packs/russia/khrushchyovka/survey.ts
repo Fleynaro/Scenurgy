@@ -5,7 +5,7 @@ import type { Block } from "./parameters";
 import { bay } from "./elevations";
 import { Elevation } from "../elevation";
 import { streetRevealRows } from "./recess";
-import { walkUpAxis, walkUpGrocery, walkUpSectionWidth } from "./site";
+import { walkUpAxis, walkUpEntrySide, walkUpGrocery, walkUpSectionWidth } from "./site";
 import { groceryFront } from "./grocery";
 
 /** The roof is closed at both short ends. Pitch is roof-to-horizontal, in
@@ -256,6 +256,9 @@ function frontage(
 ) {
   const { d } = e,
     side = front ? "front" : "rear";
+  // The door, landing, stair lights and entrance control move together.
+  // Shops always keep the street chart regardless of the stair elevation.
+  const entrance = side === walkUpEntrySide(p);
   const shop = front ? walkUpGrocery(p) : undefined;
   for (let i = 0; i < p.sections; i++) {
     const c = walkUpAxis(p, i, step),
@@ -266,7 +269,7 @@ function frontage(
         y = p.plinth + p.storeyHeight * f;
       d.group(row, "Storey", e.at(c, y), section);
       const reveal = f < revealRows;
-      bay(e, p, row + ".core", c, p.coreWidth, f, front, false, false, false, 0, i + 1, reveal);
+      bay(e, p, row + ".core", c, p.coreWidth, f, entrance, false, false, false, 0, i + 1, reveal);
       const store = f === 0 && shop?.section === i ? shop : undefined;
       if (store) groceryFront(e, p, row, store);
       for (const sign of [-1, 1])
@@ -303,7 +306,7 @@ function frontage(
     }
     // The short wings leave a full service zone outside the 2.4 m
     // approach. Keep Models, single/pair entrances and Far unchanged.
-    if (front && revealRows && pedestrianPrivacy && p.sections === 3 && p.bays === 1 &&
+    if (front && entrance && revealRows && pedestrianPrivacy && p.sections === 3 && p.bays === 1 &&
         p.startFloor > 1 && p.coreWidth >= 2.8 && p.canopyWidth <= 2.4)
       stairServices(e, p, section, c, top);
     if (d.level < 2)

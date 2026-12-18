@@ -256,14 +256,15 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       s.minX > extent.west && s.maxX < extent.east && s.lowFront > extent.south &&
       s.lowFront < extent.north && s.cut < extent.high)) {
     // All unmeasured frontage remains occupied. Partition the old OBB in X,
-    // carve only the clear forward volume of each real entrance, and retain
-    // both the solid shell behind it and the original overhead envelope.
+    // carve only on the physically measured outward side of each flight,
+    // and retain the solid shell and overhead envelope on both elevations.
     let x = extent.west;
     for (const s of porch.strips) {
       yield stripBlock(item, x === extent.west ? undefined : s.id + ".shoulder",
         [x, extent.low, extent.south], [s.minX, extent.high, extent.north]);
       yield stripBlock(item, s.id + ".body",
-        [s.minX, extent.low, extent.south], [s.maxX, s.cut, s.lowFront]);
+        [s.minX, extent.low, s.outward === -1 ? s.lowFront : extent.south],
+        [s.maxX, s.cut, s.outward === -1 ? extent.north : s.lowFront]);
       yield stripBlock(item, s.id + ".overhead",
         [s.minX, s.cut, extent.south], [s.maxX, extent.high, extent.north]);
       x = s.maxX;

@@ -53,7 +53,7 @@ const windowPins = {
   stairHeight: m("Landing window height", 1.65, 1.12, 2.1),
 };
 const balconies = {
-  frontRate: range("Entry-side stacks", 0.65),
+  frontRate: range("Street-side stacks", 0.65),
   rearRate: range("Yard-side stacks", 0.93),
   interval: count("Stack spacing in bays", 2, 1, 4),
   offset: count("First balcony bay from stair", 1, 0, 3),
@@ -83,6 +83,7 @@ const roof = {
   guardHeight: m("Roof safety rail", 0.42, 0, 0.85),
 };
 const entry = {
+  entranceSide: choice("Residential entrances", "front", "rear"),
   doorWidth: m("Entry leaf width", 1.05, 0.83, 1.26),
   canopyWidth: m("Porch width", 2.31, 1.8, 2.46),
   canopyDepth: m("Porch depth", 1.52, 1.12, 2),
@@ -120,7 +121,11 @@ const schema = {
 };
 /** Parameter record after admission. Counts, swatches and intrinsic choices use the same wire values in both contexts. */
 type BuildingFields = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
-export type Block = Omit<BuildingFields, "groundShop"> & { readonly groundShop?: BuildingFields["groundShop"] };
+/** Disabled optional programmes are omitted to preserve ordinary packet and cache keys. */
+export type Block = Omit<BuildingFields, "groundShop" | "entranceSide"> & {
+  readonly groundShop?: BuildingFields["groundShop"];
+  readonly entranceSide?: BuildingFields["entranceSide"];
+};
 /** One set of field domains drives UI controls, model prompts and recipe validation. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Section plan": structure,
@@ -150,10 +155,12 @@ export function decodeBlock(source: unknown): Block {
     throw new ContractFault("InvalidAsset", "/russia", "Expected building parameters");
   try {
     const decoded = checkedGalleryValues({ fields }, { ...base, ...source }) as BuildingFields;
-    const { groundShop, ...domestic } = decoded;
-    // The disabled optional lease must not change ordinary native packets
-    // or the geometry/cache keys of the existing residential stock.
-    return Object.freeze(groundShop === "none" ? domestic : decoded);
+    const { entranceSide, ...ordinary } = decoded;
+    const facing = entranceSide === "front" ? ordinary : decoded;
+    const { groundShop, ...domestic } = facing;
+    // Disabled optional programmes leave native packets and cache keys
+    // unchanged. Destructuring preserves all surviving field order.
+    return Object.freeze(groundShop === "none" ? domestic : facing);
   } catch (e) {
     throw new ContractFault(
       "InvalidAsset",

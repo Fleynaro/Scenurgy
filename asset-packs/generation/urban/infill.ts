@@ -94,6 +94,8 @@ import { institutionApproach } from "./institution-approach";
 import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
 import { groceryOffer } from "./grocery-frontage";
+import { dualFrontageBounds, dualFrontageReach, dualFrontageStockFits,
+  dualFrontGrocery, mayHaveDualFrontage } from "./dual-front-grocery";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
 import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
@@ -214,8 +216,8 @@ function forHousehold(lot: Parcel, slot: Slot, candidate: Kind, input: PageInput
  * @param survey - Adjacent streets and existing access already measured.
  * @param skipCivic - Retry the unmodified baseline after failed civic stock.
  * @returns Only whole automatic programmes admitted before road cuts. */
-function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false): Slot[] {
-  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard, skipInnerYard, skipProduction);
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false, skipDualFrontage = false): Slot[] {
+  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard, skipInnerYard, skipProduction, skipDualFrontage);
   const overlap = input.landUseOverlap;
   if (!overlap || !slots.length) return slots;
   const choices = slots.flatMap(slot => {
@@ -251,7 +253,7 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false): Slot[] {
+function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false, skipDualFrontage = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
   if (lot.industrialCorner)
     return !skipWorkyard&&survey ? industrialCourt(lot,input,survey,"compact")??[] : [];
@@ -429,9 +431,15 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   // grocery reuses the already urbanised face, independently of those owners.
   if (step && survey && !slots.length && !park && !landmark && !boundary &&
       local && options[0] === local && local.providerId === "russia.khrushchyovka") {
-    const offer = groceryOffer(lot, input, survey,
-      stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context), step);
-    if (offer) options.unshift(offer);
+    const request = stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context);
+    const offer = groceryOffer(lot, input, survey, request, step);
+    if (offer) {
+      // The public shop and the private door bank may claim separate ramps
+      // only before ordinary paving or furniture reserves either approach.
+      const court = !skipDualFrontage && dualFrontGrocery(lot, input, survey, request, offer, step);
+      if (court) return [{ id, at, width: court.buildingWidth, depth, options: [court.offer], step }, ...court.slots];
+      options.unshift(offer);
+    }
   }
   // Pull a private facade back by reserving a symmetric 1.7 m garden
   // margin on both sides. Native and horizon projections keep one pivot.
@@ -639,7 +647,9 @@ export function sharedEstatePlans(lots:readonly Parcel[],input:PageInput,survey:
     const homes:EstateParkingHome[]=[];
     for(const h of plot.homes){
       if(!programmes.has(h.id)){
-        const slots=divide(h,input,survey);
+        // A later optional shop/court split must not change the dwelling
+        // count used to admit this established parking and play programme.
+        const slots=divide(h,input,survey,false,false,false,false,true);
         const original=slots.find(x=>x.id===h.id);
         programmes.set(h.id,original&&!slots.some(p=>p.gate||p.sharedCourt||
           p.id!==h.id&&(p.options[0]?.classId==="apartment"||p.options.some(o=>
@@ -653,7 +663,7 @@ export function sharedEstatePlans(lots:readonly Parcel[],input:PageInput,survey:
     // Preflight all real walks, play, green and native stock rather than
     // growing the tract into the rear tree belt to get six parallel bays.
     if(route.width>=56&&route.depth>=35){
-      const facing=plot.homes.flatMap(h=>divide(h,input,survey).map(slot=>({h,slot})));
+      const facing=plot.homes.flatMap(h=>divide(h,input,survey,false,false,false,false,true).map(slot=>({h,slot})));
       const held=facing.some(({slot})=>slot.gate||slot.sharedCourt||slot.options.some(option=>nonEstateStock.has(option.classId)));
       const plain=facing.filter(({slot})=>slot.options[0]?.classId==="apartment");
       if(!held&&plain.length>=3){
@@ -828,7 +838,9 @@ export async function infill(
   const baseSurvey={plan,surface,lots:originalLots.filter(l=>!l.fitness)};
   // The parcel and the cut have the same signed owner. A foreign survey
   // keeps its catalogue plots but never builds plate/yard/half a driveway.
-  for(const shared of sharedEstatePlans(originalLots,input,baseSurvey)){
+  const estatePlans=sharedEstatePlans(originalLots,input,baseSurvey);
+  const estateRight=new Set(estatePlans.flatMap(s=>s.plot.homes.map(h=>h.id)));
+  for(const shared of estatePlans){
     const site=shared.plot.lot;
     if(!inBounds(input.bounds,site.at))continue;
     const built=new Map<string,Asset>();
@@ -883,7 +895,7 @@ export async function infill(
     }
   const lamps = historic ? periodPermits(permits, PERIOD_FRONTAGES) : undefined;
   for (const lot of lots) {
-    const local = touches(lot.bounds, input.bounds);
+    let local = touches(lot.bounds, input.bounds);
     if (lot.fitness) {
       if (!local || (input.crop && !touches(lot.bounds,input.crop))) continue;
       const group=await fitFitnessGround(lot,input,surface);
@@ -898,8 +910,34 @@ export async function infill(
       input.lod !== 2 && lot.density >= 0.32 && lot.density <= 0.53 && touches(lot.bounds, halo);
     const roadOwner = lot.driveFront && inBounds(input.bounds, lot.driveFront.at);
     const survey = { plan, surface, lots:homeLots };
-    let slots = local || garden || roadOwner ? (sharedSlots.get(lot.id) ?? leases.get(lot.id) ?? divide(lot, input, survey)) : [];
+    // The local page can own a quiet-side mouth whose apartment is next
+    // door. The extra probe uses the same fixed maximum verge, not this LOD.
+    const acrossPage = !local && mayHaveDualFrontage(lot) &&
+      touches(lot.bounds, expand(input.bounds, dualFrontageReach));
+    let slots = local || garden || roadOwner || acrossPage
+      ? (sharedSlots.get(lot.id) ?? leases.get(lot.id) ??
+        divide(lot, input, survey, false, false, false, false, estateRight.has(lot.id))) : [];
     let certifiedStock: Map<string, Asset> | undefined;
+    let dualBounds = dualFrontageBounds(lot, slots);
+    if (dualBounds && touches(dualBounds, input.bounds)) {
+      const needed = slots.filter(s => s.id === lot.id || s.options[0]?.classId === "public-paving");
+      const received = new Map<string, Asset>();
+      for (const s of needed) {
+        const offer = s.options[0];
+        if (!offer) break;
+        const item = await input.resolve(stockRequest(input, lot, s, offer, input.contextAt(s.at)));
+        if (item.issue || !dualFrontageStockFits(lot, s, item.asset)) break;
+        received.set(s.id, item.asset);
+      }
+      if (received.size === needed.length) {
+        certifiedStock = received;
+        local = true;
+      } else {
+        dualBounds = undefined;
+        slots = divide(lot, input, survey, false, false, false, false, true);
+      }
+    }
+    if (!local && !garden && !roadOwner) continue;
     let rearMotorCourt:Slot|undefined;
     const parkingReports=new Map<string,ReturnType<typeof parkingReceipt>>();
     let greenCourse: ReturnType<typeof groveTrail>;
@@ -1221,7 +1259,7 @@ export async function infill(
     if (lot.parkWalk)
       reservations.push(...lot.parkWalk.footprint.map((bounds, i) => ({ id: lot.id + ":" + String(i), bounds })));
     else reservations.push(expandedMotorEstate&&lot.spaciousEstate ? {id:lot.id,bounds:lot.spaciousEstate.bounds}
-      : garden ? claim(lot, slots) : { id: lot.id, bounds: lot.bounds });
+      : garden ? claim(lot, slots) : { id: lot.id, bounds: dualBounds ?? lot.bounds });
     if (!local) continue;
     // Natural ground remains the only terrain inside a spinney. The
     // planted layer shares the oriented plot, not the road's broad AABB.

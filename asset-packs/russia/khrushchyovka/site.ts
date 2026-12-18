@@ -7,7 +7,11 @@ export const walkUpSectionWidth = (p: Block) => p.bays * 2 * p.bayWidth + p.core
 export const walkUpAxis = (p: Block, index: number, width: number) =>
   (index + 0.5 - p.sections / 2) * width;
 
-/** @param p - Ground, door and canopy parameters. @returns Porch profile in the local +Z elevation.
+/** @param p - Complete walk-up recipe. @returns The facade receiving its residential stair cores.
+ * In asset metres the street remains +Z even when the approach faces the court at -Z. */
+export const walkUpEntrySide = (p: Block) => p.entranceSide === "rear" ? "rear" : "front";
+
+/** @param p - Ground, door and canopy parameters. @returns Porch profile in outward elevation metres.
  * The canopy fixes landing depth, while the riser count controls the full run before it. */
 export function walkUpPorch(p: Block) {
   return {

@@ -1,4 +1,5 @@
 import { rotateVector } from "@scenurgy/asset-sdk";
+import { panelApproachLead } from "./entrances";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { Shape, V } from "@scenurgy/buildings-pack/houses/draft";
 import { rotation } from "@scenurgy/buildings-pack/houses/mesh";
@@ -106,8 +107,8 @@ const flat = (b: { readonly min: V; readonly max: V }): PlanRect => ({
 
 /** @param d - Near stock and its named entrance parents.
  * @param levels - Sets of leaf IDs in all three native schedules.
- * @returns Door, threshold and conservative ground approach witnesses for
- * proven +Z oriented stock; excludes decorative portals or unserved leaves. */
+ * @returns Axial door, threshold and conservative ground approach witnesses;
+ * excludes decorative portals, lateral doors and unserved leaves. */
 function approaches(
   d: BuildingSurvey["d"],
   levels: readonly ReadonlySet<string>[],
@@ -131,9 +132,11 @@ function approaches(
     const treads = leased.filter((p) => p.options.solid && p.type !== "EntranceDoor");
     if (!leaves.length || !treads.length || leaves.some((p) => levels.some((l) => !l.has(p.id))))
       continue;
-    // These apartment families install real closed leaves only along their
-    // +Z elevation. A mislabelled side door must not get a front approach.
-    if (leaves.some((p) => Math.abs(p.options.rotateY ?? 0) > 1e-8)) continue;
+    // Only the two longitudinal elevations have a certified external entry.
+    // Validate the measured orientation, not a front/rear identifier alone.
+    const outward = Math.cos(leaves[0]?.options.rotateY ?? 0) < 0 ? -1 : 1;
+    if (leaves.some((p) => Math.abs(Math.cos(p.options.rotateY ?? 0) - outward) > 1e-12 ||
+      Math.abs(Math.sin(p.options.rotateY ?? 0)) > 1e-8)) continue;
     const [, y] = group.position;
     const spans = leaves.map(measure);
     const west = Math.min(...spans.map((p) => p.min[0])),
@@ -145,7 +148,11 @@ function approaches(
     // The wider exterior corridor is protected independently of door width.
     const usableWidth = Math.min(stairWidth, east - west - 0.04);
     if (usableWidth <= 0) continue;
-    const end = Math.max(z, ...treads.map((p) => measure(p).max[2]));
+    const end = Math.max(outward * z, ...treads.map((p) => {
+      const b = measure(p);
+      return outward > 0 ? b.max[2] : -b.min[2];
+    }));
+    const reach = outward * (end + 2.4);
     const w = Math.max(0.75, Math.min(1.2, stairWidth / 2));
     results.push({
       id,
@@ -154,9 +161,9 @@ function approaches(
       usableWidth,
       stairWidth,
       landingRise: y,
-      normal: [0, 1],
-      approach: [x, end + 0.55],
-      clearance: { min: [x - w, z], max: [x + w, end + 2.4] },
+      normal: [0, outward],
+      approach: [x, outward * (end + panelApproachLead)],
+      clearance: { min: [x - w, Math.min(z, reach)], max: [x + w, Math.max(z, reach)] },
     });
   }
   return results;

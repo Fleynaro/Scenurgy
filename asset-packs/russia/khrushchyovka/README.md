@@ -10,7 +10,7 @@
 
 ## How it is built
 
-1. [Survey](survey.ts) uses right-handed metres with the origin at the footprint centre on grade, +Y up, +Z towards the entrances. Each of the `sections` repeats one stair module and two equal runs of apartment bays. Width is `sections × (coreWidth + 2 × bays × bayWidth)`. The occupied volume rises from `plinth` to `plinth + floors × storeyHeight`. A flat deck carries its own parapet; the pitched ridge rises by `depth/2 × tan(pitch)` above the wall plate. Eaves extend the roof slope, not the rise.
+1. [Survey](survey.ts) uses right-handed metres with the origin at the footprint centre on grade, +Y up, +Z towards the street. Each of the `sections` repeats one stair module and two equal runs of apartment bays. Width is `sections × (coreWidth + 2 × bays × bayWidth)`. The occupied volume rises from `plinth` to `plinth + floors × storeyHeight`. A flat deck carries its own parapet; the pitched ridge rises by `depth/2 × tan(pitch)` above the wall plate. Eaves extend the roof slope, not the rise.
 2. [Elevations](elevations.ts) use an outward chart per side. The end grid may be blind, centred or offset, independent of the two long facades. At Near, four wall returns leave a real opening; frames, sills, transoms and glass lie inside the reveal. A balcony stack is selected by bay and section. Each floor then chooses its own replacement joinery, clad or open guard, glazing and cover. A variation seed hashes feature addresses; adding a vent does not reroll a balcony.
 3. [Finishes](finishes.ts) declare physical stock independently of paint. Concrete has fine aggregate. Choosing brick on either side suppresses that side’s panel joints (the joint widths are retained for changing back) and sharply reduces panel-scale repair tint. Brick uses staggered courses; weathered steel and intact enamel differ in roughness and metal content. Intrinsic lot tint, age, dirt, corrosion, replacement rate and glass haze are separate. No baked lighting. The [shared material path](../../../apps/client/gallery/rendering/README.md) reduces to tint/PBR in Eco, adds filtered pigment and roughness in Standard, fine relief in HD, and a higher-frequency band in Ultra HD. Quality never alters the floor plan or geometry LOD.
 4. **Window depth is optical.** Only intact apartment and stair panes receive stable opening keys. Eco and Standard use closed tinted glass; HD adds view-dependent room parallax, Ultra HD adds a nearer layer. Transparent balcony enclosures remain distinct. Entering destructible inspection disables the implied room to avoid ghost interiors. There is no navigable flat, corridor or artificial room behind each balcony.
@@ -94,7 +94,7 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 | Control        | Meaning                      | Domain      | Default |
 | -------------- | ---------------------------- | ----------- | ------- |
-| `frontRate`    | Entry-side stacks            | 0–1         | 0.65    |
+| `frontRate`    | Street-side stacks           | 0–1         | 0.65    |
 | `rearRate`     | Yard-side stacks             | 0–1         | 0.93    |
 | `interval`     | Stack spacing in bays        | 1–4         | 2       |
 | `offset`       | First balcony bay from stair | 0–3         | 1       |
@@ -130,11 +130,14 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 | Control       | Meaning          | Domain      | Default |
 | ------------- | ---------------- | ----------- | ------- |
+| `entranceSide` | Residential stairs | `front` / `rear` | `front` |
 | `doorWidth`   | Entry leaf width | 0.83–1.26 m | 1.05    |
 | `canopyWidth` | Porch width      | 1.8–2.46 m  | 2.31    |
 | `canopyDepth` | Porch depth      | 1.12–2 m    | 1.52    |
 | `canopySlope` | Canopy slope     | 0–9 °       | 3       |
 | `stairRise`   | Target step rise | 0.12–0.21 m | 0.16    |
+
+`rear` puts the occupied stair cores, leaves and their full-height porch assemblies on the courtyard elevation (-Z). The optional grocery remains on the street elevation (+Z), with its own stair and entrance. The cold [approach survey](../urban/entrances.ts) signs normals and clearances in asset metres; the [independent shape measure](../urban/measure.ts) checks both directions from the actual pieces. The [game contact proof](../../../apps/client/games/drive/street-walk-up.ts) retains solid occupied and overhead volumes, with bounded clearance only along verified flights. A complete, measured ground path is still the separate site planner’s responsibility. See the [native regression](../../../tests/integration/vector/russian-dual-front-stock.test.ts) for Near/Mid/Far treads, contrast with ordinary stock, and negative controls.
 
 ### Palette
 

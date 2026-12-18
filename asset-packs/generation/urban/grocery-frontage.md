@@ -20,3 +20,33 @@ The signed Capital avenue seed 138 test exercises actual Native Mid/Far
 geometry, the road-only sidewalk, two separate certified stair strips and
 the unchanged neighbouring apartment. Seed 176 guards the existing shared
 residential yard against a retail false positive.
+
+## Independent inner court on an eligible corner
+
+A terminal occupied block can reuse the collector-facing shop while the
+walk-up's core opens from the opposite, unpaved garden side. Before choosing
+a narrower building recipe the planner reserves a continuous 2.4 m resident
+path. It first tries a separate retained local sidewalk along the side
+street; otherwise a physically separate gable passage reaches the same
+collector without sharing the shop mouth, touching a neighbour, or cutting
+the kerb for cars. Both road ends must be complete, level and free of utility
+posts. A 10 mm sidewalk overlap closes the Mid paving bevel without
+taking any carriageway. A cramped frontage keeps its original, independently reachable shop
+and front stairs.
+
+The stair paths meet the physical lowest tread, not the pose chart's point
+which stands 55 cm away. The paths and communal rear walk meet on the same
+built elevation. Existing shared parking and play leases are assessed
+before the optional mixed-use frontage is considered.
+Only free gaps between the stair arrivals can receive seats. Paths are native
+public paving; doors remain independent model components. Adoption is atomic:
+unsupported wall stock or any mandatory fitted paving piece preserves the
+original address rather than producing a sealed rear entrance. This does
+not generate a vehicle court, an accessible building interior, or parking.
+
+`russian-dual-frontage.test.ts` follows a retained shop, the signed rear stair
+contact, and both native sidewalks across the boundary of the Staggered
+market junction Editor fixture. Capital avenue remains the tight-site
+negative control; Seeded panel estates protects an existing 75-dwelling,
+eight-space shared courtyard across observer tiers. The layout is selected from physical space and inherited
+land use, not the example name or seed.

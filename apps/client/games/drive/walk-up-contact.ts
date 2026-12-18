@@ -10,12 +10,15 @@ export type WalkUpTread = {
   readonly start: number;
   readonly end: number;
 };
-/** One exterior entrance strip in building-local metres. Only its forward
- * ground-level extension is removed from the original obstruction. */
+/** One exterior entrance strip in building-local metres. Only the extension
+ * on its measured outward side is removed from the original obstruction. */
 export type WalkUpStrip = {
   readonly id: string;
   readonly minX: number;
   readonly maxX: number;
+  /** -Z-facing courtyard stair; omitted for the original +Z street steps. */
+  readonly outward?: -1;
+  /** Retained inside cut on the local Z axis, signed even for a rear door. */
   readonly lowFront: number;
   readonly cut: number;
 };
@@ -53,14 +56,15 @@ export function* walkUpContact(
   if (provider !== "russia.khrushchyovka" &&
       provider !== "russia.stalinka" && provider !== "russia.brezhnevka") return;
   const p = item.params;
-  const key = [provider, p?.sections, p?.plinth, p?.stairRise, p?.depth, p?.step, p?.steps, p?.groundShop].join(":");
+  const rear = provider === "russia.khrushchyovka" && p?.entranceSide === "rear";
+  const key = [provider, p?.sections, p?.plinth, p?.stairRise, p?.depth, p?.step, p?.steps, p?.groundShop, rear].join(":");
   const known = cache.get(item.meshes);
   if (known?.key === key) return known.contact ?? undefined;
   const retailWalkUp = provider === "russia.khrushchyovka" &&
     (p?.groundShop === "left" || p?.groundShop === "right");
-  const result = provider === "russia.khrushchyovka" && !retailWalkUp
+  const result = provider === "russia.khrushchyovka" && !retailWalkUp && !rear
     ? yield* verify(item)
-    : yield* verifyStreetWalkUps(item, provider === "russia.stalinka", retailWalkUp);
+    : yield* verifyStreetWalkUps(item, provider === "russia.stalinka", retailWalkUp, rear);
   cache.set(item.meshes, { key, contact: result ?? null });
   return result;
 }
