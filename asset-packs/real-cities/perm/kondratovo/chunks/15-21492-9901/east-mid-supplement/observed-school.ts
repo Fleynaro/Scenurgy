@@ -76,7 +76,8 @@ export function drawEastCivicSchool(s:Survey,source:CivicSource,center=false){
      }
     }
     const a=L*.332,b=L*.57;
-    face("civicEntranceRecess","shopCharcoal",a,b,.095,2.83,.038);
+    // Recess plane stays behind every window LOD, not coplanar with glass.
+    face("civicEntranceRecess","shopCharcoal",a,b,.095,2.83,.018);
     rows(.36,.521,far?2:4,[.15],2.42);
     // The single covered public entry is aligned with the two photo angles.
     // The envelope/body height remains the source's 12 m.
