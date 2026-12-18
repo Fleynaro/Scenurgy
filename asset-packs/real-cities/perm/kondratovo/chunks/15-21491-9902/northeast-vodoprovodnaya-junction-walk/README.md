@@ -1,0 +1,5 @@
+# Vodoprovodnaya public approach to the Slobodskaya junction
+
+Continues 69 m of the exact archived avenue alignment (7678982) from the previously rendered brick-edge sector. The actual generated asphalt (16017385, not a guessed clearance rectangle) cuts the end of the sidewalk; the existing pedestrian ribbon 1681789 and the street are not moved or drawn over. The visually continuous pavement drops to the open junction, and the witnessed street guard stops before it. This is a public view only: no new driving or pedestrian graph link, no description of access beyond the road, and no copy of temporary traffic, private grounds or vehicles.
+
+The two public 2025 directions locate the visible backless bench and adjacent low block shortly before the junction; dimensions and wood finish are estimates. Includes the existing continuous sidewalk seam, a public aperture, verge grass and a small worn gravel pad on the open public side. Only intended Panorama Detail surfaces; no photographs, textures, new road paint or duplicating the already modeled blue building.
