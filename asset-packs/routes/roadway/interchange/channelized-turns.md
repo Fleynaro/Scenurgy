@@ -29,3 +29,20 @@ normally. A fixed authored paving point inside the candidate lease retains
 its identity and vetoes the optional corner without losing any of the four
 original road exits. The 80°, 85°, 90° Roadway fixtures retain their measured
 contacts at each LOD. No mobile FPS or traffic simulation claims.
+
+## Corner and land refinement
+
+The other corners reuse their ordinary, tighter curb returns while the selected
+corner alone carries a wider turning radius. Dashed visual guidance follows the
+certified curve and ends before the original pedestrian zebra and merging tails.
+An explicit zero mark width suppresses that guide; it does not change collisions.
+The public pavement reserve now follows the real native footprint in narrow,
+conservative 1.65 m spans, rather than covering the hub's entire bounding disc.
+Authored placements still veto the intervention conservatively before trims.
+
+Windows verified on the mixed-use baseline `2332420`: native seed 149 Near/Far,
+seed 121 Far and the authored retained paving point. The two unit cases and
+strict checks of all seven changed code/test modules passed. The matched
+1440×860 Babylon Far/HD frames, seed 149, were visually checked for the guide,
+curved approaches and returned non-pavement space. The visible crop is not a
+complete driving-world view.

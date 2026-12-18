@@ -11,7 +11,7 @@ import { curbReturn } from "./curb-return";
 import { channelSector, type guidewayCutters } from "./motor-bands";
 import { addRoundabout, fitRoundabout, roundaboutLane } from "./roundabout";
 import { roundaboutFillet } from "./roundabout-fillet";
-import { addSlipIsland, fitSlipCorner, type SlipCorner } from "./slip-corner";
+import { addSlipGuide, addSlipIsland, fitSlipCorner, type SlipCorner } from "./slip-corner";
 
 const tau = 2 * Math.PI;
 const up: Point = [0, 1, 0];
@@ -119,7 +119,7 @@ function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMout
     }
     const curved = slip && a.source.edge === node.rightTurn?.[1] && b.source.edge === node.rightTurn[0]
       ? slip.cuts
-      : rounded && turn < Math.PI - 0.01 ? curbReturn(c,
+      : (rounded || slip) && turn < Math.PI - 0.01 ? curbReturn(c,
         { cut: a.right, forward: a.core.forward, lanes: a.core.profile?.lanes ?? 0 },
         { cut: b.left, forward: b.core.forward, lanes: b.core.profile?.lanes ?? 0 },
       ) : undefined;
@@ -287,7 +287,10 @@ export function addHub(
     }
   };
   for (const { tag, a, b, opening } of sectors) fill(tag, a, b, opening);
-  if (slip) addSlipIsland(skin, id, slip, p.curb);
+  if (slip) {
+    addSlipIsland(skin, id, slip, p.curb);
+    if (p.stripe > 0) addSlipGuide(skin, id, slip, Math.max(0.10, p.stripe));
+  }
   if (bend) {
     // A and B face out of the hub. Along A→B the lateral axes are
     // therefore -A.right and +B.right. Their offset lines intersect at

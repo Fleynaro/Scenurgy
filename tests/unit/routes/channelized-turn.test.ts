@@ -60,6 +60,8 @@ it("cuts out the original asphalt below a physical right-turn island without los
       const cap = walk.surfaces!.filter(face=>face.part.endsWith(".slip.island.cap"));
       assert(cap.length > 0);
       assert(result.meshes.some(m=>m.surfaces?.some(face=>face.part.endsWith(".slip.island.kerb"))));
+      assert(result.meshes.some(m=>m.surfaces?.some(face=>face.part.endsWith(".slip.guide"))),
+        "the separate turning lane is legible without painting over its physical separator");
       for(const face of cap) for(let j=face.firstIndex;j<face.firstIndex+face.indexCount;j+=3) {
         const points=[0,1,2].map(k=>3*walk.indices[j+k]!);
         const x=points.reduce((s,k)=>s+walk.positions[k]!,0)/3;
@@ -69,6 +71,9 @@ it("cuts out the original asphalt below a physical right-turn island without los
       }
       assert.equal(roadHeight(road,0,0),0,"the ordinary through crossing remains open");
       if (degrees===90) {
+        assert.equal(roadHeight(road,-14,-14),undefined,
+          "ordinary outer corners keep a tight native fillet, not the special lane's broad fan");
+        assert.equal(roadHeight(road,0,-18),0,"the regular through lanes do not shrink");
         // Independent expected right-turn sweep: a bank tangent to the north
         // four-lane edge (7 m) and the east two-lane edge (3.15 m). The
         // centre of a 15.4 m curb-return arc is that far outward from both.

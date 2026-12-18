@@ -9,6 +9,8 @@ export interface SlipCorner {
   readonly cuts: ReturnArc["cuts"];
   readonly island: readonly Point[];
   readonly cutter: Cut;
+  readonly circle: Point;
+  readonly radius: number;
   /** Conservative clear motor width between both curbs, in metres. */
   readonly laneWidth: number;
 }
@@ -74,9 +76,32 @@ export function fitSlipCorner(centre: Point, outward: ReturnMouth, inward: Retur
     // a few extra millimetres are lost to bevels and Float32 packing.
     if (!(gap >= minimum)) continue;
     const cutter = bayCutter(island);
-    if (cutter) return { cuts, island, cutter, laneWidth: Math.floor(gap * 100) / 100 };
+    if (cutter) return { cuts, island, cutter, circle: arc.circle, radius: arc.radius,
+      laneWidth: Math.floor(gap * 100) / 100 };
   }
   return undefined;
+}
+
+/** Paint a short dotted lane boundary tangent to the surveyed physical lane.
+ * It leaves the unchanged zebra and both merge tails alone. The paint is
+ * optical stock only; the aisle clearance is still certified without it. */
+export function addSlipGuide(skin: RouteSkin, id: string, c: SlipCorner, stripe: number) {
+  const angle = (p: Point) => Math.atan2(p[0]-c.circle[0],p[2]-c.circle[2]);
+  const a = angle(c.cuts[0]!.inner), b = angle(c.cuts.at(-1)!.inner) - a;
+  const turn = Math.atan2(Math.sin(b),Math.cos(b));
+  const r = c.radius + Math.min(3.30,c.laneWidth-.22);
+  const run = Math.abs(turn)*r;
+  const point = (s: number, x: number): Point => {
+    const t = a + s*turn/run;
+    return [c.circle[0]+Math.sin(t)*(r+x),c.circle[1]+.010,c.circle[2]+Math.cos(t)*(r+x)];
+  };
+  for(let s=.85;s+2.35<run;s+=2.05) {
+    const dash = [point(s,-stripe/2),point(s+1.10,-stripe/2),
+      point(s+1.10,stripe/2),point(s,stripe/2)] as const;
+    const [l,m,n,o] = dash;
+    if(area(l,m,n)>0) skin.quad(id+".slip.guide", "paint", l,m,n,o);
+    else skin.quad(id+".slip.guide", "paint", o,n,m,l);
+  }
 }
 
 /** Structural curb wall and solid walking-height cap. The asphalt below is

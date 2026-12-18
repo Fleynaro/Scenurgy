@@ -5,7 +5,7 @@ import { touches } from "../core/spatial";
 import type { Run, SurveyInput } from "./district";
 import { station, turn, type Junction } from "./junction";
 import { corners, crosses, distance, offset, sweep } from "./metric";
-import { allocate, streetChannelizedWidth } from "./projection";
+import { allocate, streetChannelizedWidth, streetJunctionFootprint } from "./projection";
 import { regionalAsphalt } from "./street-finish";
 import type { RoadPiece, Sweep } from "./types";
 
@@ -24,6 +24,50 @@ function eligible(c: Context | undefined): c is Context {
     c.walkLeftDemand === undefined && c.walkRightDemand === undefined;
 }
 
+/** Encode the native paved fan as narrow, world-anchored row sweeps. A row is
+ * convex only within one triangle: clip each triangle first, then merge just
+ * overlapping intervals. Keep the 2 cm safety border without claiming both
+ * empty corners of a single circumscribed rectangle. */
+function projectedFootprint(piece: RoadPiece, c: Context): Sweep[] {
+  const mesh = streetJunctionFootprint(piece.route,c)
+    .map(t=>t.map(([x, , z])=>offset(piece.at,piece.yaw,x,z)));
+  const rows = new Map<number, { a: number; b: number }[]>();
+  const step = 1.65;
+  for (const t of mesh) {
+    const z0 = Math.floor(Math.min(...t.map(p=>p.z))/step);
+    const z1 = Math.ceil(Math.max(...t.map(p=>p.z))/step);
+    for(let i=z0;i<z1;i++) {
+      const lo = i*step, hi=lo+step;
+      const xs=t.filter(p=>p.z>=lo && p.z<=hi).map(p=>p.x);
+      for(const [j,p] of t.entries()){
+        const q=t[(j+1)%t.length]!;
+        if(p.z===q.z) continue;
+        for(const z of [lo,hi]) if(z>=Math.min(p.z,q.z) && z<=Math.max(p.z,q.z))
+          xs.push(p.x+(q.x-p.x)*(z-p.z)/(q.z-p.z));
+      }
+      if(xs.length<2)continue;
+      const row=rows.get(i)??[];
+      row.push({a:Math.min(...xs),b:Math.max(...xs)});
+      rows.set(i,row);
+    }
+  }
+  const cover: Sweep[]=[];
+  for(const [i,row] of [...rows].sort(([a],[b])=>a-b)) {
+    const z=(i+.5)*step, r=step/2+.02;
+    let a: number | undefined, b: number | undefined;
+    for(const span of row.sort((a,b)=>a.a-b.a)) {
+      if (a!==undefined && b!==undefined && span.a>b+.001) {
+        cover.push(sweep({x:a,z},{x:b,z},r));
+        a=b=undefined;
+      }
+      a=a??span.a;
+      b=Math.max(b??span.b,span.b);
+    }
+    if (a!==undefined && b!==undefined) cover.push(sweep({x:a,z},{x:b,z},r));
+  }
+  return cover;
+}
+
 /** Add a minor-to-major slip to selected T-junctions and crossroads. A wide avenue must
  * already exist; do not generate or widen one to force a variant. Signed
  * bounds cover even the fan outside radial sweeps, so an explicit point or
@@ -37,7 +81,8 @@ export function fitChannelizedJunctions(
   const contextAt = input.contextAt;
   if (!contextAt) return;
   const explicit = input.map.features.flatMap(f => f.kind === "point" ? [f.at] : []);
-  type Offer = { node: Junction; radius: number; nativeSetback: number; slip: NonNullable<Junction["rightTurn"]>; };
+  type Offer = { node: Junction; radius: number; nativeSetback: number;
+    slip: NonNullable<Junction["rightTurn"]>; footprint: readonly Sweep[]; };
   const offers: Offer[] = [];
   for (const n of nodes.values()) {
     const c = contextAt(n.p);
@@ -95,15 +140,16 @@ export function fitChannelizedJunctions(
       for (const {inbound,outbound} of pairs) {
         const slip = { edges: [inbound,outbound] as const, width: 0, lease };
         const candidate = { ...n, radius:r, nativeSetback:r-throat, rightTurn:slip };
-        let width: number | undefined;
         try {
-          width = streetChannelizedWidth(hub(candidate).route,c);
+          const piece=hub(candidate);
+          const width = streetChannelizedWidth(piece.route,c);
+          const footprint = width ? projectedFootprint(piece,c) : [];
+          if (width && footprint.length) {
+            offer = {node:n,radius:r,nativeSetback:r-throat,slip:{...slip,width},footprint};
+            break;
+          }
         } catch (error) {
           if (!(error instanceof RangeError)) throw error;
-        }
-        if (width) {
-          offer = {node:n,radius:r,nativeSetback:r-throat,slip:{...slip,width}};
-          break;
         }
       }
       if (!offer) continue;
@@ -111,9 +157,10 @@ export function fitChannelizedJunctions(
       break;
     }
   }
-  for(const {node,radius,nativeSetback,slip} of offers) {
+  for(const {node,radius,nativeSetback,slip,footprint} of offers) {
     node.radius=radius;
     node.nativeSetback=nativeSetback;
     node.rightTurn=slip;
+    node.junctionFootprint=footprint;
   }
 }

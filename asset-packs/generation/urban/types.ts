@@ -84,6 +84,8 @@ export interface RoadPiece {
   readonly yaw: number;
   readonly route: RouteSpec;
   readonly context?: Context;
+  /** Conservative narrow row cover of the native paved fan, not a land ownership radius. */
+  readonly junctionFootprint?: readonly Sweep[];
 }
 
 /** Segment sweep used for grade, broad-phase and planar separation tests. */

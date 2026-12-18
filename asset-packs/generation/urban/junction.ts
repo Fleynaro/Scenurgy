@@ -1,6 +1,6 @@
 import type { XZ } from "../contracts";
 import type { Run } from "./district";
-import type { RouteSpec } from "./types";
+import type { RouteSpec, Sweep } from "./types";
 import { heading, sweep } from "./metric";
 /** Coalesce numerical copies of a computed intersection. A micrometre is
  * three orders of magnitude finer than the Director's admitted precision. */
@@ -33,6 +33,7 @@ export interface Junction {
   annularApron?: number;
   /** Stable indices of a surveyed minor-to-major right-turn channel. */
   rightTurn?: NonNullable<RouteSpec["slipLane"]>;
+  junctionFootprint?: readonly Sweep[];
 }
 
 /** @param runs - Street graph. @returns Required radial cuts. Compute the

@@ -253,6 +253,7 @@ function hub(
     at: { ...p, y: roadY },
     yaw,
     route: { nodes, links, ...(tram.length && { tram }), ...(point.rightTurn && { slipLane: point.rightTurn }) },
+    ...(point.junctionFootprint && { junctionFootprint: point.junctionFootprint }),
   };
 }
 
@@ -260,9 +261,8 @@ function hub(
  * Bends are sampled from a circular arc, not its chord. Adding the chord
  * error to each radius conservatively covers the true outer edge. */
 export function intervals(piece: RoadPiece): Sweep[] {
-  const result: Sweep[] = [];
+  const result: Sweep[] = [...(piece.junctionFootprint ?? [])];
   const circle=piece.route.nodes[0];
-  if (piece.route.slipLane) result.push(sweep(piece.at,piece.at,piece.route.slipLane.lease));
   if (circle?.roundaboutAnnular && circle.roundaboutRadius!==undefined) {
     // Radial arms alone don't cover a circular road between them. Include
     // the central physical lease so yards and foundations cannot overlap it.
