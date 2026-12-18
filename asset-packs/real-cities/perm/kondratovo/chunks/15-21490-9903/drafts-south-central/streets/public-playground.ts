@@ -1,3 +1,4 @@
+import {drawScGravelBay} from "./public-shoulder-parking";
 import {drawScCourtApron} from "./public-court-parking";
 import {drawScCourtPines} from "./public-court-pines";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../../construction/observed-model";
@@ -121,7 +122,8 @@ function pickets(s:Survey,a:XZ,b:XZ,index:number){
 }
 export function drawSouthCentralCourt(s:Survey,onlyCell?:string){
  const on=(x:number,z:number)=>!onlyCell||cell(x,z)===onlyCell;
- if(on(31,-272)){drawScCourtPines(s);drawScCourtApron(s);}
+ if(on(64,-237))drawScGravelBay(s);
+   if(on(31,-272)){drawScCourtPines(s);drawScCourtApron(s);}
  for(const [a,b] of [[-303,-288],[-288,-250.8]] as const){if(on(34,(a+b)/2))ground(s,a,b);}
  const westRuns=[[-302.65,-289.9],[-288,-278.8],[-276.9,-253.4]],eastRuns=[[-302.7,-288],[-288,-282.8],[-281.3,-275.9],[-274.0,-251.2]];
  // Only surveyed fence runs. Visible pedestrian interruptions stay open; no
