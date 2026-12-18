@@ -38,6 +38,14 @@ export interface ReviewedWall {
    * second footprint; owners which only use flat surfaces need not use it. */
   bowedCourse?(tag:string,kind:string,ink:Ink,from:number,to:number,mid:number,height:number,bulge:number):void;
 }
+/** A solid exterior pocket, not a pass-through opening. Coordinates live in
+ * the reviewed source wall frame; the archive roof and foundation never move. */
+export interface WallRecess {
+  readonly id:string;
+  readonly left:number; readonly right:number;
+  readonly bottom:number; readonly top:number; readonly depth:number;
+  readonly back:Ink; readonly returns:Ink;
+}
 export interface HouseReview {
   readonly description:string;
   /** Optional viewer disambiguation; the archive address is still unchanged. */
@@ -58,6 +66,9 @@ export interface HouseReview {
   /** Exact directional detail is optional and belongs to a single frozen house.
    * Returning undefined requests the general compatible unobserved treatment. */
   readonly buildObservedWall?:(wall:ReviewedWall,mode:StudyHeightMode)=>number|undefined;
+  /* Only independently observed recesses; no positive projection or navigation
+   * hole is inferred. Archive and unobserved facades keep their original field. */
+  readonly wallRecesses?:(w:{edgeIndex:number;partId:string;length:number;wallBottom:number;h:number},mode:StudyHeightMode)=>readonly WallRecess[];
   readonly calibratedFlat?:HeightSurvey;
   /** Extra roof volumes inside a lower footprint; their facade starts only at
    * the supporting roof to avoid drawing a second wall over the same brick. */
@@ -164,7 +175,37 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         // overlay, with separated intervals where practical instead of image decals.
         const join=design.continuousWallAt?.(part.id,i);
         if(join!=="rises-from-below")rect("foot",ground===0?"plinth":"roofCapFlashing",baseStyle,0,length,ground,plinth);
-        rect("field","brickWall",palette.wall,0,length,join==="rises-from-below"?ground:plinth,h);
+        const wallBottom=join==="rises-from-below"?ground:plinth;
+        const voids=ri===0?design.wallRecesses?.({edgeIndex:i,partId:part.id,length,wallBottom,h},mode)??[]:[];
+        if(!voids.length)rect("field","brickWall",palette.wall,0,length,wallBottom,h);
+        else {
+          // A true recessed loggia has four reveal surfaces, not dark glazing
+          // pasted onto the outside masonry. Preserve the unmodified outside
+          // plane around it, then close the pocket so the building stays solid.
+          for(const [k,v] of voids.entries()){
+            const {left:l,right:r,bottom:lo,top:hi,depth}=v;
+            if(covers.length||l<=.002||r>=length-.002||lo<=wallBottom+.002||hi>=h-.002||l>=r||lo>=hi||
+              !(depth>.01&&depth<=2)||![l,r,lo,hi].every(Number.isFinite)||
+              voids.slice(0,k).some(q=>q.left<r&&q.right>l&&q.bottom<hi&&q.top>lo)||
+              ![l,r].every(u=>inPolygon([a[0]+ox+u*t[0]-depth*n[0],a[1]+oz+u*t[1]-depth*n[1]],pos[p]![ri]!)))
+              throw Error("Invalid exterior recess "+face+"."+v.id);
+            const tag="recess."+v.id, atBack=(u:number,y:number)=>at(u,y,-depth);
+            rect(tag+".back","recessBack",v.back,l,r,lo,hi,-depth);
+            d.quad(face+"."+tag+".left","recessReveal",v.returns,at(l,lo),atBack(l,lo),atBack(l,hi),at(l,hi),[t[0],0,t[1]]);
+            d.quad(face+"."+tag+".right","recessReveal",v.returns,at(r,lo),atBack(r,lo),atBack(r,hi),at(r,hi),[-t[0],0,-t[1]]);
+            d.quad(face+"."+tag+".sill","recessThreshold",v.returns,at(l,lo),at(r,lo),atBack(r,lo),atBack(l,lo),[0,1,0]);
+            d.quad(face+"."+tag+".ceiling","recessReveal",v.returns,at(l,hi),at(r,hi),atBack(r,hi),atBack(l,hi),[0,-1,0]);
+          }
+          const cuts=[...new Set([0,length,...voids.flatMap(v=>[v.left,v.right])])].sort((a,b)=>a-b);
+          for(let k=1;k<cuts.length;k++){
+            const l=cuts[k-1]!,r=cuts[k]!,u=(l+r)/2;
+            let y=wallBottom;
+            for(const v of voids.filter(v=>v.left<u&&v.right>u).sort((a,b)=>a.bottom-b.bottom)){
+              rect("field","brickWall",palette.wall,l,r,y,v.bottom);y=v.top;
+            }
+            rect("field","brickWall",palette.wall,l,r,y,h);
+          }
+        }
         if(gable)gable.wall(face+".atticWall",a,b,palette.wall,normal);
         if(!gable&&join!=="rises-above"&&d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
           box("eave","metalRainEdge","roof",length/2,h-.07,length,.12,.12);
