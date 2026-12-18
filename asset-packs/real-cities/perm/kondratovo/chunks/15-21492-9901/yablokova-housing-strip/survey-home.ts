@@ -28,7 +28,7 @@ export function surveyHome(source:HomeSource){
  const bounds:Bounds=[Math.min(...xs)-.0002,Math.min(...zs)-.0002,Math.max(...xs)+.0002,Math.max(...zs)+.0002];
  const prefix="kondratovo."+source.id,evidence=shkolnayaCoarsePanorama[source.id];
  const signed:Readonly<Record<string,readonly XZ[]>>={
-  "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105],[895.62079,1111.08416]],
+  "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105],[895.62079,1111.08416],[905.45037,1144.08797]], // Last point: signed courtyard entrance 3092193.
   "4556209091":[[1001.3462,1044.1136],[1025.4792,981.883]], // Signed source 2918320 and 2918318.
   "1562720972":[[975.0007,1073.3013],[995.623,1089.49],[1020.6867,1109.2102]],
  };
