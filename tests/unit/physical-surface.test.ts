@@ -25,6 +25,8 @@ const sample: GalleryMesh = {
 
 it("admits a finite vocabulary, never overriding authored or unlit surfaces", () => {
   expect(effectiveStock(sample)).toBe("stone");
+  expect(isGalleryStock("broadleaf")).toBe(true);
+  expect(effectiveStock({...sample,stock:"broadleaf"})).toBe("broadleaf");
   for (const bad of [null, "constructor", "__proto__", "brick()", "", []]) {
     expect(isGalleryStock(bad)).toBe(false);
     expect(() => measure({ meshes: [{ ...sample, stock: bad as GalleryStock }] })).toThrow();

@@ -8,7 +8,8 @@ const root=fileURLToPath(new URL("../",import.meta.url)),check=process.argv.incl
 const rows=JSON.parse(fs.readFileSync(path.join(root,"source/accepted-addresses.json"),"utf8"));
 const baseline=fs.readFileSync(path.join(root,"stream/owners.generated.ts"),"utf8");
 const unique=new Set(),modules=new Set(),all=new Set([...baseline.matchAll(/^\s*"(\d+)":\(\)=>import/gm)].map(m=>m[1]));
-for(const [gid,rel,symbol] of rows){
+for(const row of rows){const [gid,rel,symbol,confidence]=row;
+ if(!Array.isArray(row)||row.length<3||row.length>4||(confidence!==undefined&&confidence!=="partial"))throw Error("Unknown source-review status for "+gid);
  if(!/^\d+$/.test(gid)||!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(symbol)||
  !/^15-\d+-\d+\/[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(rel))throw Error("Invalid accepted address "+gid);
  if(unique.has(gid)||all.has(gid)||modules.has(rel))throw Error("Duplicate source owner or builder: "+gid);
@@ -18,10 +19,11 @@ for(const [gid,rel,symbol] of rows){
  if(String(source.group)!==gid)throw Error("Source group/house mismatch "+gid+" vs "+source.group);
 }
 rows.sort((a,b)=>a[0].localeCompare(b[0],"en"));
+const confirmed=rows.filter(r=>r[3]!=="partial"),partial=rows.filter(r=>r[3]==="partial");
 const warning="// Generated from accepted-addresses.json. See source/emit-accepted-addresses.mjs; do not edit.\n";
 const list=warning+rows.map(([g,r,e],i)=>'import {'+e+' as h'+i+'} from "./'+r+'";').join('\n')+
- '\nimport type {Survey} from "../../../construction/observed-model";\nexport const acceptedAddressIds='+JSON.stringify(rows.map(r=>r[0]))+' as const;\n'+
- 'const houses=['+rows.map((_,i)=>'h'+i).join(',')+'] as const;\nexport const acceptedAddressCards=houses.map(h=>h.card);\nexport function drawAcceptedAddresses(s:Survey,mode:"panorama"|"archive"){for(const h of houses)h.place(s,mode);return houses.length;}\n';
+ '\nimport type {Survey} from "../../../construction/observed-model";\nexport const acceptedAddressIds='+JSON.stringify(confirmed.map(r=>r[0]))+' as const;\nexport const partialAddressIds='+JSON.stringify(partial.map(r=>r[0]))+' as const;\n'+
+ 'const houses=['+rows.map((_,i)=>'h'+i).join(',')+'] as const;\nexport const acceptedAddressCards=houses.map(h=>h.card);\nexport function drawAcceptedAddresses(s:Survey,mode:"panorama"|"archive"){for(const h of houses)h.place(s,mode);return acceptedAddressIds.length;}\n';
 const lazy=warning+'import type {Place} from "./owners.generated";\nexport const acceptedAddressLoads:Record<string,()=>Promise<Place>>={\n'+
  rows.map(([g,r,e])=>' "'+g+'":()=>import("../chunks/'+r+'").then(m=>m.'+e+'.place),').join('\n')+'\n};\n';
 for(const [rel,body] of [["chunks/accepted-addresses.generated.ts",list],["stream/accepted-addresses.generated.ts",lazy]]){

@@ -51,6 +51,8 @@ export const swatches = {
   tanShingle:[0x8f7e68,"asphalt",.90,0,"roofing"],
   roofCyan:[0x438f9b,"metal",.62,.37,"metal"], shopCharcoal:[0x354246,"metal",.77,.13,"metal"],
   shopWalnut:[0x563b34,"timber",.85,0,"wood"], creamSlat:[0xcbb89b,"timber",.82,0,"wood"],
+  canopyCool:[0x4e5946,"broadleaf",.97,0,"foliage"], canopyOlive:[0x5c6245,"broadleaf",.97,0,"foliage"],
+  canopyLeafTip:[0x70754e,"broadleaf",.95,0,"foliage"], canopyFadedOchre:[0x777151,"broadleaf",.97,0,"foliage"], canopyOchreLight:[0x8a805d,"broadleaf",.96,0,"foliage"],
   bark:[0x71624f,"timber",.92,0,"wood"], leaf:[0x526c3c,"plaster",.95,0,"foliage"],
   leaf2:[0x677c44,"plaster",.95,0,"foliage"], leaf3:[0x768547,"plaster",.93,0,"foliage"],
 } as const satisfies Record<string,Finish>;
@@ -68,13 +70,16 @@ export class Survey {
   private buckets=new Map<Ink,Bucket>();
   constructor(readonly lod:LOD){}
   /** Draw an outward-facing triangle; explicitly orient it if input survey ring winding varies. */
-  tri(id:string,kind:string,ink:Ink,a:XYZ,b:XYZ,c:XYZ,away?:XYZ) {
+  tri(id:string,kind:string,ink:Ink,a:XYZ,b:XYZ,c:XYZ,away?:XYZ,cornerNormals?:readonly [XYZ,XYZ,XYZ]) {
     let n=cross(sub(b,a),sub(c,a)); if(Math.hypot(...n)<1e-10)return;
-    if(away && dot(n,away)<0){[b,c]=[c,b];n=[-n[0],-n[1],-n[2]];}
+    if(away && dot(n,away)<0){[b,c]=[c,b];if(cornerNormals)cornerNormals=[cornerNormals[0],cornerNormals[2],cornerNormals[1]];n=[-n[0],-n[1],-n[2]];}
     n=unit(n);let q=this.buckets.get(ink);
     if(!q){q={positions:[],normals:[],indices:[],surfaces:[]};this.buckets.set(ink,q);}
     const first=q.indices.length,ix=q.positions.length/3, prev=q.surfaces.at(-1);
-    q.positions.push(...a,...b,...c);q.normals.push(...n,...n,...n);q.indices.push(ix,ix+1,ix+2);
+    q.positions.push(...a,...b,...c);
+    // Optional curved exterior field; ordinary masonry and hard-surface callers retain the identical flat normal buffers.
+    if(cornerNormals){for(const raw of cornerNormals)q.normals.push(...unit(raw));}else q.normals.push(...n,...n,...n);
+    q.indices.push(ix,ix+1,ix+2);
     if(prev?.part===id){q.surfaces[q.surfaces.length-1]={...prev,indexCount:prev.indexCount+3};}else{
       q.surfaces.push({firstIndex:first,indexCount:3,part:id,slot:parseLocalId(id,"/real-cities/owner"),partType:sym(kind),substance:sym(swatches[ink][4])});
     }
@@ -105,7 +110,7 @@ export class Survey {
   }
   model(facts:Record<string,string|number>={}):GalleryModel{
     return {meshes:[...this.buckets].map(([ink,q]):GalleryMesh=>{const [rgb,stock,roughness,metallic]=swatches[ink];
-      return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:ink==="roadWingTarmac"||ink==="footwayLinkPaving"?.37:stock==="brick"?.6:.32,roughness,metallic,
+      return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:stock==="broadleaf"?.91:ink==="roadWingTarmac"||ink==="footwayLinkPaving"?.37:stock==="brick"?.6:.32,roughness,metallic,
         color:[((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255],positions:new Float32Array(q.positions),
         normals:new Float32Array(q.normals),indices:q.positions.length/3>65535?new Uint32Array(q.indices):new Uint16Array(q.indices),surfaces:q.surfaces};
     }),facts};

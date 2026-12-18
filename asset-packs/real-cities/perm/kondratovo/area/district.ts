@@ -1,4 +1,5 @@
 import {Survey} from "../../../construction/observed-model";
+import {drawMarketCanopy} from "../chunks/15-21491-9903/market-canopy";
 import {drawKamaIsland} from "../chunks/15-21491-9903/market-green-island";
 import {drawKamaPlanting} from "../chunks/15-21491-9903/kama-public-planting";
 import {drawSouthCrossings} from "../chunks/south-pedestrian-crossings";
@@ -7,7 +8,7 @@ import {detailedCrossingAxes} from "../chunks/reviewed-crossing-owners";
 import {drawMarketPavedMouth} from "../chunks/15-21491-9903/market-forecourt-seam";
 import {drawMarketForecourt} from "../chunks/15-21491-9903/market-forecourt";
 import {drawBrickSideParking} from "../chunks/15-21491-9903/brick-side-parking";
-import {acceptedAddressIds} from "../chunks/accepted-addresses.generated";
+import {acceptedAddressIds,partialAddressIds} from "../chunks/accepted-addresses.generated";
 import {northwestRoofRevisitIds} from "../chunks/area-northwest-roof-revisit";
 import {northwestHouseIds} from "../chunks/area-northwest-houses";
 import {smallFrontageIds} from "../chunks/area-small-frontages";
@@ -36,14 +37,14 @@ import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
 export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
-export const promotedGroups=new Set([...promotedAddressGroups,kioskSource]);
+export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressIds,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
  const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes);
- const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles);
+ const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
  const markedParking=new Survey(plants.lod),reserved=drawMarketForecourt(markedParking,areaTiles),mouth=drawMarketPavedMouth(markedParking,areaTiles),alongStore=drawBrickSideParking(markedParking,areaTiles);
- return {...region,meshes:[...region.meshes,...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part}))],facts:{...region.facts,...island,...reserved,...mouth,...alongStore,...crossingFacts,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
- "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Групп с отдельными фасадами":promotedAddressGroups.size,"Отдельно проработанных уличных объектов из слоя зданий":1,
+ return {...region,meshes:[...region.meshes,...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part}))],facts:{...region.facts,...island,...marketCanopy,...reserved,...mouth,...alongStore,...crossingFacts,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
+ "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Групп с отдельными фасадами":promotedAddressGroups.size,"Частично сверенные группы, отдельно":partialAddressIds.length,"Отдельно проработанных уличных объектов из слоя зданий":1,
  "Площадь контура, км²":+(meta.extentM2/1e6).toFixed(3),
  "Граница выбранной области":"По пользовательской схеме, погрешность границы около "+meta.borderUncertaintyM+" м; положения домов взяты из геометрии.",
  "Непроверенные объёмы":"Серые модели показывают форму карты, но не подтверждают материал и вид фасада."}};

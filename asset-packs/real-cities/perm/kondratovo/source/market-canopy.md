@@ -1,0 +1,7 @@
+# Public foliage behind the two market stalls
+
+The ordinary produce stall and the neighboring shuttered stall (group IDs 4164971589 and 4164971749) register the front edge. Three independent September 2025 archive views from Kamskaya and Kultura show connected foliage behind both, with a lower broken treeline to the north and a taller darker crown to the south. This is not the mapped traffic-island lawn 2515228 across the street; that green is left unchanged.
+
+The canopy is an approximate visual envelope, **not** a measured inventory of trees. Its broad horizontal position was checked against both actual source footprints; approximate heights (about 5–8 m above the preview ground), hidden underside and overall depth have uncertainty, especially in the nearest panorama. No trunk, species, exact planting point, or access to a private plot is inferred. The procedure builds a continuous irregular silhouette with lighter autumn sprays, no photos, people, vehicles or collider. A dedicated ground/roof-clearance test protects the mapped parking surface, the two stalls, the neighbouring shop and the public path. One 96 m game-cell owner and the full-area mode draw the same mesh.
+
+New partial source reviews can use a fourth value `"partial"` in the accepted-address registry. They replace their own archive shell only once, appear in their own Models category/card, and are deliberately excluded from the count of separately reviewed building exteriors. A small observed piece of masonry does not certify a whole house.

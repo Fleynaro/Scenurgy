@@ -53,6 +53,8 @@ const recipes: Record<GalleryStock, Fabrication> = {
   // Unlit pigment is never taken from a panorama. Grazing, unresolved leaves are
   // filtered by the same physical metre-space footprint as other surface processes.
   turf: [16, 1.23, 0.19, 1.34, 0, 0, 0, 0],
+  // Filtered metre-space crown and leaf-scale pigment, without texture assets or baked lighting.
+  broadleaf: [17, 1.48, 0.24, 1.55, 0, 0, 0, 0],
   marking: [12, 0.65, 0.17, 0.72, 0, 0, 0, 0],
 };
 

@@ -79,7 +79,21 @@ const response = `
   vec2 slopeStock=.14*bloomStock.yz+.16*dustStock.yz;
   float profileStock=.21*bloomStock.x-.23*dustStock.x;
   float turfDry=0.;
-  if(fabrication==16.) {
+  float leafMaturity=0.;
+  if(fabrication==17.) {
+    // Projected cellular broad scales represent groups of leaves, not lighting.
+    // Actual silhouettes and gaps live in the pack's 3D geometry. Keep leaf
+    // venation independent of camera angle; derivative filtering fades minified detail.
+    mat2 skewLeaf=mat2(.83,.56,-.56,.83);
+    StockFrame leafFrame=StockFrame(skewLeaf*stockUV,skewLeaf*stockX,skewLeaf*stockY);
+    vec3 bunch=stockLayer(leafFrame,vec2(1.85,2.55));
+    vec3 leaflet=stockLayer(leafFrame,vec2(9.0,15.0));
+    vec3 veins=stockLayer(leafFrame,vec2(28.,42.));
+    leafMaturity=smoothstep(-.32,.34,.69*bunch.x+.61*leaflet.x);
+    mottling=.83*bunch.x+1.23*leaflet.x+.49*veins.x;
+    slopeStock=.29*leaflet.yz+.45*veins.yz;
+    profileStock=.42*leaflet.x+.17*veins.x;
+  } else if(fabrication==16.) {
     // Turf has long living/dry patches, then finer clumps. Neither locks to a
     // tile or triangle: the city pack supplies metre-space ground coordinates.
     vec3 season=stockLayer(stockFrame,vec2(.20,.275));
@@ -224,6 +238,7 @@ const response = `
   float wearTint=fabrication==2. ? 1.+.87*stockWear : 1.;
   float gain=1.+stockProcess.y*wearTint*(mottling+granules);
   vec3 pigment=surfaceAlbedo*clamp(gain,.16,1.95);
+  if(fabrication==17.)pigment*=mix(vec3(.93,1.025,.96),vec3(1.10,1.01,.88),leafMaturity);
   if(fabrication==16.)pigment*=mix(vec3(.91,1.045,.96),vec3(1.29,1.02,.79),turfDry);
   // The mortar is a real contrasting mineral; metal panel gaskets use a
   // dark neutral rubber. Neither value contains light or ambient occlusion.
