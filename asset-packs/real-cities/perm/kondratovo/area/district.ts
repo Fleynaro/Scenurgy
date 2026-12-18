@@ -11,6 +11,7 @@ import {buildNorthwestYardPlay} from "../chunks/15-21490-9902/northwest-playgrou
 import {drawEastRingCrossing,eastRingCrossingId} from "../chunks/15-21491-9903/east-ring-crossing";
 import {drawNortheastPublicEdges,northeastUnpaintedReviewedAxes} from "../chunks/northeast-public-edges";
 import {drawSadovoeSouthBend} from "../chunks/15-21490-9903/streets/sadovoe-south-bend";
+import {drawSadovoeSouthServiceLane} from "../chunks/15-21490-9903/streets/sadovoe-south-service-lane";
 import {drawSadovoeConnector} from "../chunks/15-21490-9903/streets/sadovoe-connector";
 import {buildNorthwestEastApron} from "../chunks/15-21490-9903/streets/northwest-east-apron";
 import {buildNorthwestMixedDrive} from "../chunks/15-21490-9903/streets/northwest-mixed-drive";
@@ -110,6 +111,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
   drawNortheastKamskayaSchoolFront(streetExtras);
   drawOneSouthCourt(streetExtras,areaTiles);
   drawKrasavinskyApproach(streetExtras,areaTiles);
+  drawSadovoeSouthServiceLane(streetExtras,areaTiles);
  }
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
