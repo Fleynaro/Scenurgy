@@ -26,3 +26,10 @@ crossing, traffic simulation, car, or private access is created.
 
 Regenerate from the existing inventory (no network, offline Python/Shapely):
 `python compile-eight-west-frontage.py`. Use `--check` for byte-for-byte reproduction.
+
+
+**Virtual parking only.** An additional 17 historical occupied positions (8/5/4) were
+identified from two or three different street stations each. Eleven conservative
+3.8 × 1.62 m test envelopes lie inside their individual paved pockets; six
+need edge review. Five front/rear directions are ambiguous (long axis only).
+No one is tracked, no vehicle is modeled, and no marker is spawn-enabled.
