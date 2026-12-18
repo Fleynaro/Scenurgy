@@ -63,3 +63,5 @@ export function multiStemDeciduous(d:Survey,id:string,p:MultiStemShape){
    [rx*(.17+.13*noise(r+45)),Math.min(y-low,.49+.55*noise(r+2)),rz*(.18+.13*noise(r+9))],a+noise(r),noise(r+76)>.4?"canopyCool":"canopyOlive",true);
  }
 }
+/** Reuse the same broadleaf envelope/materials for independently mapped low shrub beds. */
+export {canopy as deciduousCrown};
