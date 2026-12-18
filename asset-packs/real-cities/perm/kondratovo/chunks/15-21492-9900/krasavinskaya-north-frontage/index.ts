@@ -45,6 +45,23 @@ const walkStrips:readonly (readonly Strip[])[]=[
   [1248,1342.61,1344],[1251.2,1342.89,1344]],
  [[1240,1344,1344],[1244,1344,1344.04],[1248,1344,1344.14],[1251.2,1344,1344.25],[1254,1344.08,1344.37]],
 ];
+// Exact nearby part of MapToGame road 6514213 (15/21492/9900 row 182).
+// Its existing nominal half-width is 2.10 m; the new turf leaves >=2.65 m
+// perpendicular clearance and cannot replace the gravel drive's surface.
+const archiveRoad6514213:readonly XZ[]=[
+ [1126.36127,1371.14165],[1152.70003,1362.26465],[1173.00853,1358.78021],
+ [1193.63343,1358.46901],[1279.97629,1369.91868],[1284.10134,1369.60270],
+ [1288.544,1368.33491],[1291.71807,1365.16290],[1293.62333,1360.72125],
+];
+export function outsideArchivedDrive(e:number):number{
+ for(let i=1;i<archiveRoad6514213.length;i++){
+  const a=archiveRoad6514213[i-1]!,b=archiveRoad6514213[i]!;
+  if(e<a[0]||e>b[0])continue;
+  const slope=(b[1]-a[1])/(b[0]-a[0]);
+  return a[1]+(e-a[0])*slope-2.67*Math.hypot(slope,1);
+ }
+ return -Infinity;
+}
 export const frontMasts=[
  {p:[1167.3,1355.86] as XZ,yaw:176,height:8.30},
  {p:[1225.84,1355.43] as XZ,yaw:183,height:8.05},
@@ -85,9 +102,9 @@ export const krasavinskayaNorthParking=dividers.slice(1).map((b,i)=>{
 export const krasavinskayaNorthFrontageBounds={
  "x11-z14":[1149.98,1344,1152,1350] as const,
  "x12-z13":[1150,1340.2,1248,1344] as const,
- "x12-z14":[1150,1344,1248,1361.7] as const,
+ "x12-z14":[1150,1344,1248,1365.3] as const,
  "x13-z13":[1248,1342.49,1252,1344] as const,
- "x13-z14":[1248,1344,1292.2,1364.1] as const,
+ "x13-z14":[1248,1344,1292.2,1368.1] as const,
 };
 
 function segmentAt(a:Strip,b:Strip):XZ {return mid([a[0],(a[1]+a[2])/2],[b[0],(b[1]+b[2])/2]);}
@@ -120,10 +137,18 @@ function frontage(d:Survey,key:string,strip:readonly Strip[],west:boolean,id?:st
   if(i===0||i===strip.length-2)continue;
   kerb(d,key+".curb."+i,left,right,west||i<3);
   const aMargin=west?1.64:1.26,bMargin=west?1.78:1.31;
-  // A low verge inside the street strip, not another strip over the
-  // separate archived 6514213 gravel route farther north.
-  d.quad(key+".turf."+i,"roadsideVerge","roadsideTurf",p(left,.058),p(right,.058),
-    p([b[0],b[2]+bMargin],ground+.001),p([a[0],a[2]+aMargin],ground+.001),up);
+  // A narrow bevel from the photographed curb transitions into the
+  // irregular pasture, never into the separate gravel road 6514213.
+  const A:XZ=[a[0],Math.min(a[2]+aMargin,outsideArchivedDrive(a[0]))],
+        B:XZ=[b[0],Math.min(b[2]+bMargin,outsideArchivedDrive(b[0]))];
+  d.quad(key+".turf."+i,"roadsideVerge","roadsideTurf",p(left,.058),p(right,.058),p(B,.022),p(A,.022),up);
+  for(const [j,[lo,hi]] of [[A[0],(A[0]+B[0])/2],[(A[0]+B[0])/2,B[0]]].entries()){
+   const inside=(x:number)=>A[1]+(B[1]-A[1])*(x-A[0])/(B[0]-A[0]);
+   const outside=(x:number)=>outsideArchivedDrive(x)-.35*(.6+.4*Math.sin(x*.37));
+   if(outside(lo!)<=inside(lo!)||outside(hi!)<=inside(hi!))continue;
+   d.quad(key+".field."+i+"."+j,"observedDryVerge","roadsideTurf",p([lo!,inside(lo!)],.022),p([hi!,inside(hi!)],.022),
+     p([hi!,outside(hi!)],.022),p([lo!,outside(lo!)],.022),up);
+  }
  }
 }
 function mast(d:Survey,i:number,at:XZ,yaw:number,h:number){

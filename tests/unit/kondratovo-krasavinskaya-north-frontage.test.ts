@@ -1,7 +1,7 @@
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {bandLimits,krasavinskayaNorthParking,frontMasts,frontPlants,northApron,westApron,
- drawKrasavinskayaNorthFrontage,krasavinskayaNorthFrontageBounds}
+ drawKrasavinskayaNorthFrontage,krasavinskayaNorthFrontageBounds,outsideArchivedDrive}
  from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/krasavinskaya-north-frontage";
 
 describe("north Krasavinskaya observed public frontage",()=>{
@@ -18,6 +18,7 @@ describe("north Krasavinskaya observed public frontage",()=>{
   for(const o of [...frontMasts,...frontPlants]){
    const [e,n]=o.p,g=bandLimits(northApron,e)??bandLimits(westApron,e);
    if(g)expect(n-g[1]).toBeGreaterThan(.38);
+   expect(n).toBeLessThan(outsideArchivedDrive(e));
   }
  });
  it("splits draws into actual game cells, with no global scatter or mutable route",()=>{
