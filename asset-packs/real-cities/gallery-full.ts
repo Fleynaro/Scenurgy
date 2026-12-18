@@ -2,7 +2,11 @@ import {groundStudyCard} from "./perm/kondratovo/terrain/two-shops-study";
 import { stagedGallery,type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { sourceCards, streetCard } from "./perm/kondratovo/surfaces-gallery";
 import { buildDistrictDressing, featureCards } from "./perm/kondratovo/features";
-import {buildRegionalContext} from "./perm/kondratovo/area/district";
+import {buildRegionalContext,promotedGroups} from "./perm/kondratovo/area/district";
+import {areaTiles} from "./perm/kondratovo/area/catalog.generated";
+import {draftOwners} from "./perm/kondratovo/area/draft-owners";
+import {draftJobs,drawDraftJobs} from "./perm/kondratovo/area/draft-jobs";
+import {Survey} from "./construction/observed-model";
 import { nativeModel } from "./perm/kondratovo/native-frame";
 /** A separately inspected world-space building still has the same handedness as the
  * street. Handcrafted centred sign/tree object demos have their own native frame. */
@@ -10,5 +14,18 @@ const cards:GalleryBuilder[]=featureCards.map(card=>({...card,build:async values
  const model=await card.build(values);
  return (model.facts?.["sourceGroup"]!==undefined||card.category.endsWith("/ Дома")||card.category.endsWith("/ Здания"))?nativeModel(model):model;
 }}));
-export default stagedGallery([streetCard(buildDistrictDressing,buildRegionalContext),...cards,...sourceCards,groundStudyCard],
+const baseStreet=streetCard(buildDistrictDressing,buildRegionalContext);
+const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
+  const jobs=values.heightMode!=="archive"&&values.archiveBuildings!=="off"?draftJobs(areaTiles,draftOwners,promotedGroups):[];
+  if(!jobs.length)return baseStreet.build(values);
+  const draft=new Survey(values.lod==="near"||values.lod==="far"?values.lod:"mid");
+  await drawDraftJobs(jobs,draft,"panorama");
+  const excluded=new Set(jobs.map(x=>x.source.id));
+  const withDraft=streetCard(buildDistrictDressing,v=>{
+    const region=buildRegionalContext(v,excluded);
+    return {...region,meshes:[...region.meshes,...draft.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length}};
+  });
+  return withDraft.build(values);
+}};
+export default stagedGallery([districtCard,...cards,...sourceCards,groundStudyCard],
   {profile:"landscape",floor:"none",sky:"day"});

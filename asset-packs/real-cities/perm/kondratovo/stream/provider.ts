@@ -1,4 +1,6 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
+import {draftOwners} from "../area/draft-owners";
+import {draftJobs,drawDraftJobs} from "../area/draft-jobs";
 import {exteriorCoverage} from "./exterior-coverage";
 import {Survey} from "../../../construction/observed-model";
 import {detailedCrossingAxes,southCrossingCells,kamskayaApproachCells,southRoadsideCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
@@ -34,16 +36,24 @@ export const open:GallerySpatialProvider["open"]=async (v)=>{
 export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(id==="overview"){
   const f=Object.values(distant)[0];if(!f)throw Error("Overview not installed.");const o=(await f()).default;
-  const plain=archiveDistrict(o,archiveOnly,false,undefined,v.archiveBuildings!=="off");
+  const draftsOn=v.heightMode!=="archive"&&v.archiveBuildings!=="off";
+  const draftIds=draftsOn?new Set([...draftOwners.keys()].filter(id=>!archiveOnly.has(id))):none;
+  const plain=archiveDistrict(o,new Set([...archiveOnly,...draftIds]),false,undefined,v.archiveBuildings!=="off");
+  const draftOutline=archiveDistrict(o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>draftIds.has(b.id))})),none,false);
   const selected=o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>archiveOnly.has(b.id))})),hi=archiveDistrict(selected,none,false);
   const inks=hi.meshes.map(m=>({...m,part:"overview-reviewed/"+m.part,material:m.material+"/reviewed",color:(m.part.endsWith("/roofs")?[.54,.43,.36]:[.73,.63,.49]) as readonly[number,number,number]}));
-  return nativeModel({meshes:[...plain.meshes,...inks],facts:{overview:"Lightweight Far diagram; no detailed address models or real game cells loaded"}});
+  const draftInks=draftOutline.meshes.map(m=>({...m,part:"overview-draft/"+m.part,material:m.material+"/draft",color:(m.part.endsWith("/roofs")?[.43,.46,.47]:[.63,.65,.59]) as readonly[number,number,number]}));
+  return nativeModel({meshes:[...plain.meshes,...inks,...draftInks],facts:{overview:"Lightweight Far diagram; no detailed address models or real game cells loaded"}});
  }
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load)throw Error("Unknown game cell.");
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
  // Suppress clipped source-axis fragments also in adjacent game cells, but import the detailed feature once per owner.
  const crossings=(southCrossingCells.has(id)||kamskayaApproachCells.has(id)||southRoadsideCells.has(id))?await import("../chunks/south-pedestrian-crossings"):undefined;
- const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod);
+ const src:Data=await response.json(), north=v.northContext==="on";
+ const jobs=v.heightMode!=="archive"&&v.archiveBuildings!=="off"?draftJobs(src.tiles,draftOwners,archiveOnly):[];
+ const excluded=new Set([...archiveOnly,...jobs.map(job=>job.source.id)]);
+ const arc=archiveDistrict(src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
+ await drawDraftJobs(jobs,drafts,"panorama");
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
  if(id==="x4-z-3"){
@@ -69,5 +79,5 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
  if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
   if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}
- return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length,lod}});
+ return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...drafts.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length,draftOwnerDraws:jobs.length,lod}});
 };
