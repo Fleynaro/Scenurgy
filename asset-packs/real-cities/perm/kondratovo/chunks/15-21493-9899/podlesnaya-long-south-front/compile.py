@@ -13,6 +13,50 @@ def pieces(s):
 def tris(poly,scale):
  return [q for p in pieces(poly) for t in constrained_delaunay_triangles(p).geoms
   if t.area>2e-6 and Polygon(q:=[[round(x*scale,4 if scale==1 else 0),round(y*scale,4 if scale==1 else 0)] for x,y in t.exterior.coords[:3]]).area>0]
+def weathering(f):
+ # Isocontours of three deterministic noise scales. Triangular interpolation
+ # gives brittle interconnected edges without a repeated dot/stamp pattern.
+ from math import ceil,sin
+ x0,x1,y0,y1=(f[k] for k in ("startM","endM","lowM","highM"))
+ def lattice(x,y):
+  v=sin(x*42.137+y*41.731+16.9)*14382.577
+  return v-floor(v)
+ def noise(x,y):
+  a,b=floor(x),floor(y);u=x-a;v=y-b
+  u=u*u*(3-2*u);v=v*v*(3-2*v)
+  p=lattice(a,b)*(1-u)+lattice(a+1,b)*u
+  q=lattice(a,b+1)*(1-u)+lattice(a+1,b+1)*u
+  return p*(1-v)+q*v
+ def field(x,y):
+  q=.59*noise(x/.89,y/1.64)+.30*noise(x/.47+4,y/.59+2)+.11*noise(x/.24+18,y/.27)
+  return q+.075*abs((y-12.5)/13)
+ def cut(tri):
+  pts=[]
+  for a,b in zip(tri,tri[1:]+tri[:1]):
+   x,y,t=a;u,v,s=b
+   if t>.565:pts.append((x,y))
+   if (t>.565)!=(s>.565):
+    k=(.565-t)/(s-t);pts.append((x+k*(u-x),y+k*(v-y)))
+  if len(pts)>=3:return Polygon(pts)
+ sx,sy=ceil((x1-x0)/.228),ceil((y1-y0)/.225)
+ def p(a,b):
+  x=x0+(x1-x0)*a/sx;y=y0+(y1-y0)*b/sy
+  return x,y,field(x,y)
+ ps=[]
+ for x in range(sx):
+  for y in range(sy):
+   a,b,c,d=p(x,y),p(x+1,y),p(x+1,y+1),p(x,y+1)
+   for t in ((a,b,c),(a,c,d)):
+    q=cut(t)
+    if q is not None and q.area>1e-8:ps.append(q)
+ mask=unary_union(ps).buffer(.012).buffer(-.012)
+ assert 24<mask.area<92
+ result={}
+ for lod,eps,minArea in (("near",.078,.17),("mid",.145,.27),("far",.255,.85)):
+  polys=[p.simplify(eps,preserve_topology=True) for p in pieces(mask) if p.area>minArea]
+  result[lod]=tris(unary_union(polys).intersection(box(x0,y0,x1,y1)),1)
+ assert len(result["near"])>len(result["mid"])>len(result["far"])
+ return result,round(mask.area,4)
 def bake():
  raw=read(P/"source.json");house=Polygon(raw["ring"]);A,B=[Polygon(x["ring"]) for x in raw["parts"]];seam=Polygon(raw["bridge"])
  assert A.is_valid and B.is_valid and house.is_valid
@@ -40,7 +84,8 @@ def bake():
    x,z,X,Z=bounds.get(tile,(float("inf"),float("inf"),-float("inf"),-float("inf")))
    pts=[(x/1000,z/1000) for zt in chunks.values() for tri in zt for x,z in tri]
    bounds[tile]=[min(x,min(p[0] for p in pts)),min(z,min(p[1] for p in pts)),max(X,max(p[0] for p in pts)),max(Z,max(p[1] for p in pts))]
- return dict(bounds=bounds,owner=owner,ownerBounds=H,roof=roof,ground=ground,metrics=dict(houseM2=round(house.area,3),
+ wear,wearArea=weathering(raw["weathering"])
+ return dict(bounds=bounds,owner=owner,ownerBounds=H,roof=roof,ground=ground,wear=wear,metrics=dict(wearAreaM2=wearArea,houseM2=round(house.area,3),
   walkM=round(a.length,4),walkM2=round(walk.area,4),grassM2=round(grass.area,4),overlapM2=0))
 if __name__=="__main__":
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("--check",action="store_true");args=parser.parse_args()

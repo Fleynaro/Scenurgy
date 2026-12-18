@@ -10,7 +10,7 @@ Two outward-facing public views support each selected southern/eastern
 plane. Cream paint, mottled brown panels, red plinth and pale enclosed
 balconies follow those views; small aperture widths are approximated. The
 procedural chipped patch is confined to the observed blind band by the
-southeast corner; it uses no photograph or baked lighting. The unobserved
+southeast corner. Joined multiscale contours expose approximately 59.529 m² of its panel finish; it uses no photograph or baked lighting. The unobserved
 163 m long return and upper details remain neutral/archive.
 
 The immediately adjacent mapped lawn 2761965 and 37.530 m of walk 2149632

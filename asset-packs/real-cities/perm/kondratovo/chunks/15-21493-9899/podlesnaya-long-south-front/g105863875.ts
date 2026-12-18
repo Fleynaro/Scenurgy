@@ -6,25 +6,11 @@ import baked from "./generated.json";
 const name="kondratovo.podlesnayaLong."+source.owner;
 const up:XYZ=[0,1,0];
 const cp=source.facades as Readonly<Record<string,{profile:string}>>;
-const noise=(t:number)=>{const a=Math.sin(t*12.98+78.233)*43758.5453;return a-Math.floor(a);};
 type Panel=(u:number,y:number,d?:number)=>XYZ;
 function paintWear(s:Survey,key:string,point:Panel,normal:XYZ):void{
- const f=source.weathering,detail=s.baseFacadeLod;
- const count=detail==="near"?32:detail==="mid"?15:6;
- for(let i=0;i<count;i++){
-  // Procedural loss of a visible pale paint coat. Each patch is independent
-  // of the photo pixels and stays in the photographed blind band.
-  const row=i%8,column=(i/8)|0;
-  const x=f.startM+.51+(f.endM-f.startM-1.02)*(column+.55*noise(i*2+1))/4;
-  const y=f.lowM+.44+(f.highM-f.lowM-.88)*(row+.52*noise(i*3+9))/8;
-  const sx=.18+.49*noise(i*4+8),sy=.3+1.02*noise(i*7+6);
-  const c=point(x,y,.012),ink:Ink=i%5===1?"darkBrick":i%3===0?"umber":"deepBrick";
-  const l=Array.from({length:6},(_,j)=>{
-   const a=j*Math.PI/3+noise(i)*.83;
-   return point(Math.max(f.startM,Math.min(f.endM,x+Math.cos(a)*sx*(.65+.6*noise(i*6+j)))),
-    Math.max(f.lowM,Math.min(f.highM,y+Math.sin(a)*sy*(.65+.6*noise(i+j*7)))),.012);
-  });
-  for(let j=0;j<l.length;j++)s.tri(key,"schematicExposedPaintLoss",ink,c,l[j]!,l[(j+1)%l.length]!,normal);
+ for(const [a,b,c] of baked.wear[s.baseFacadeLod]){
+  const p=(a:readonly number[]):XYZ=>point(a[0]!,a[1]!,.012);
+  s.tri(key,"schematicExposedPaintLoss","deepBrick",p(a!),p(b!),p(c!),normal);
  }
 }
 
