@@ -1,3 +1,4 @@
+import {paintNorthStroiteleyFace} from "../../15-21492-9900/north-stroiteley-streetfront/facades";
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {Survey,observedCard,type XZ} from "../../../../../construction/observed-model";
 import generated from "./housing.generated.json";
@@ -28,6 +29,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
  const style=baseFacadeStyle(id,Math.max(3,...envelope.tops.map(t=>t[0]!)),Math.max(envelope.bounds[2]-envelope.bounds[0],envelope.bounds[3]-envelope.bounds[1]));
  if(!planOnly)for(const [i,[lo,hi,x,z,X,Z]] of (envelope.walls as [number,number,number,number,number,number][]).entries()){
+  if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3},style);
  }
  for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
@@ -41,7 +43,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
 /** Factory is fixed to each archive ID's data; it is not a selectable shape preset. */
 export const northwestHousingCards=houses.map(([id,g])=>{
  const [x,z,X,Z]=g.bounds;
- return observedCard("perm-kondratovo-archive-"+id,"ÐšÐ¾Ð½Ð´Ñ€Ð°Ñ‚Ð¾Ð²Ð¾ Â· "+id,"ÐŸÐµÑ€Ð¼ÑŒ / ÐšÐ¾Ð½Ð´Ñ€Ð°Ñ‚Ð¾Ð²Ð¾ / ÐÑ€Ñ…Ð¸Ð²Ð½Ð°Ñ Ð·Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ°","ÐžÑ‚Ð´ÐµÐ»ÑŒÐ½Ð°Ñ Ð¸ÑÑ…Ð¾Ð´Ð½Ð°Ñ Ð³ÐµÐ¾Ð¼ÐµÑ‚Ñ€Ð¸Ñ Ð±ÐµÐ· ÑƒÑ‚Ð¾Ñ‡Ð½ÐµÐ½Ð¸Ñ Ñ„Ð°ÑÐ°Ð´Ð°",lod=>{
+ return observedCard("perm-kondratovo-archive-"+id,"Êîíäðàòîâî · "+id,"Ïåðìü / Êîíäðàòîâî / Àðõèâíàÿ çàñòðîéêà","Îòäåëüíàÿ èñõîäíàÿ ãåîìåòðèÿ áåç óòî÷íåíèÿ ôàñàäà",lod=>{
   const d=new Survey(lod);draw(d,id,g,[(x+X)/2,(z+Z)/2],false);return d.model();
  });
 });

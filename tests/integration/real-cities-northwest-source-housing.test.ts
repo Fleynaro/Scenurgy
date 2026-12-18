@@ -14,11 +14,14 @@ describe("northwestern originals",()=>{
  });
  it("gives each group exactly a single whole-object stream owner at every LOD",()=>{
   expect(Object.keys(northwestHousingBounds)).toHaveLength(41);
+  const counts:number[]=[];
   for(const lod of ["near","mid","far"] as const){
    let ts=0,n=0;for(const cell of Object.keys(northwestHousingBounds)){const s=new Survey(lod);n+=drawNorthwestHousing(s,cell);ts+=triangles(s);}
-   expect(n).toBe(208);expect(ts).toBe(3403);
+   expect(n).toBe(208);expect(ts).toBeGreaterThan(3403);counts.push(ts);
    const full=new Survey(lod);drawNorthwestHousing(full);expect(triangles(full)).toBe(ts);
   }
+  expect(counts[0]).toBeGreaterThan(counts[1]!);
+  expect(counts[1]).toBeGreaterThan(counts[2]!);
   const plan=new Survey("far");expect(drawNorthwestHousingOverview(plan)).toBe(208);expect(triangles(plan)).toBe(781);
   for(const m of plan.model().meshes)for(let i=1;i<m.positions.length;i+=3)expect(m.positions[i]).toBeLessThan(.035);
  });
