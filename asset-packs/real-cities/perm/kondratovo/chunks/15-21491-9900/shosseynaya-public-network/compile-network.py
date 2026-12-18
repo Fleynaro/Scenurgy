@@ -1,8 +1,8 @@
 from pathlib import Path
 import math,json,sys,itertools
 from shapely import constrained_delaunay_triangles,get_parts
-from shapely.geometry import LineString,box
-from shapely.ops import unary_union
+from shapely.geometry import LineString,Point,box
+from shapely.ops import substring,unary_union
 here=Path(__file__).parent
 pages={(x,y):json.loads((Path(sys.argv[1])/f'{x}-{y}.json').read_text(encoding='utf-8-sig')) for x,y in itertools.product((21491,21492),(9900,9901))}
 def ecef(lon,lat):
@@ -55,18 +55,25 @@ def ribbon(p):
  return axes[p['id']].buffer(p['widthM']/2,cap_style='flat',join_style='mitre',mitre_limit=2)
 road=unary_union([ribbon(p) for p in data if p['kind']=='road']);assert road.geom_type=='Polygon'
 walk=unary_union([ribbon(p) for p in data if p['kind']=='walk']).difference(road.union(ribbon(known)))
+# Two station centres bracket the portion of the road whose loose gravel
+# can be read in both directions. No inferred continuation at either edge.
+station_points=[(56.114947,57.989209999999986,1758789410),(56.115374,57.98936399999999,1758789416)]
+axis=axes['3497149'];limits=sorted(axis.project(Point(en((x,y)))) for x,y,_ in station_points)
+gravel=road.intersection(substring(axis,*limits).buffer(3.35,cap_style='flat',join_style='mitre',mitre_limit=2))
+neutral=road.difference(gravel)
+assert gravel.intersection(neutral).area<1e-8 and 25<limits[1]-limits[0]<39
 whole=road.union(walk);bounds={};cells={}
 x,z,X,Z=whole.bounds
 for i in range(math.floor(x/96),math.floor(X/96)+1):
  for j in range(math.floor(z/96),math.floor(Z/96)+1):
   window=box(i*96,j*96,(i+1)*96,(j+1)*96);patches={}
-  for k,g in [('road',road),('walk',walk)]:
+  for k,g in [('road',neutral),('walk',walk),('gravel',gravel)]:
    patch=g.intersection(window)
    if patch.area<=0:continue
    tris=[[rr(p) for p in list(t.exterior.coords)[:3]] for t in get_parts(constrained_delaunay_triangles(patch))]
    patches[k]=[r for r in tris if len(set(map(tuple,r)))==3]
   if not patches:continue
   name=f'x{i}-z{j}';bounds[name]=rr(whole.intersection(window).bounds);cells[name]=patches
-report=dict(paths=data,links=links,bounds=bounds,cells=cells,roadAreaM2=round(road.area,3),walkAreaM2=round(walk.area,3))
+report=dict(paths=data,links=links,bounds=bounds,cells=cells,roadAreaM2=round(road.area,3),walkAreaM2=round(walk.area,3),gravelEvidence=dict(axis="3497149",stations=station_points,alongM=rr(limits),spanM=round(limits[1]-limits[0],3),areaM2=round(gravel.area,3)))
 (here/'network.generated.json').write_text(json.dumps(report,separators=(',',':'))+'\n')
 print([(p['id'],p['lengthM']) for p in data],'cells',len(cells),'tris',sum(len(t) for d in cells.values() for t in d.values()),'links',links)

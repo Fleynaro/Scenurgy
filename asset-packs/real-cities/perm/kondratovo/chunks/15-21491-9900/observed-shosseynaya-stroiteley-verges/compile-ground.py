@@ -33,7 +33,7 @@ road=json.loads((here.parents[1]/'15-21491-9901'/'stroiteley-source-junction'/'j
 secondary=json.loads((here.parent/'northwest-public-branches'/'network.generated.json').read_text())
 hq=json.loads((here.parent/'shosseynaya-public-network'/'network.generated.json').read_text())
 def mask(doc):
- return [Polygon(tri) for cell in doc['cells'].values() for name,triangles in (cell.items() if isinstance(cell,dict) else [('road',cell)]) if name in ['road','walk'] for tri in triangles]
+ return [Polygon(tri) for cell in doc['cells'].values() for name,triangles in (cell.items() if isinstance(cell,dict) else [('road',cell)]) if name in ['road','walk','gravel'] for tri in triangles]
 pavement=unary_union(mask(road)+mask(hq)+mask(secondary)).buffer(.04)
 fences={};lawns=[]
 for k,(kind,g,s) in rows.items():
