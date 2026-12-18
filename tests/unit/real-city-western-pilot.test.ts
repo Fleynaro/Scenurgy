@@ -37,7 +37,7 @@ describe("Kondratovo western additions: source footprint before façade interpre
     }
     const triangleCounts:number[]=[];
     for(const lod of ["near","mid","far"] as const satisfies readonly LOD[]){
-      const d=new Survey(lod),north=drawNorthHousing(d),west=drawWestHousing(d);
+      const d=new Survey(lod),north=drawNorthHousing(d,"archive"),west=drawWestHousing(d,"archive");
       expect(north.northVolumes+west.westVolumes).toBe(15);
       expect(north.northFacadeStations+west.westFacadeStations).toBe(14);
       let triangles=0;const actual=new Map<string,Set<string>>();
