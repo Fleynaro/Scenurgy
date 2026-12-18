@@ -400,6 +400,7 @@ export function projectStreet(
       !!route.tram?.some(t => t.hub && t.bend && t.height > 0),
     route.priorityTable,
     roundedCorners,
+    route.refuge,
   );
   return {
     ...native,

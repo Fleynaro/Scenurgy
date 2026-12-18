@@ -16,17 +16,17 @@ export type DriveCut = { readonly station: number; readonly side: -1 | 1 };
  * @returns True iff this replaces the full sidewalk course on this side.
  * Shoulder, road lanes and visual wear continue to use their own geometry. */
 export function droppedCrossings(road: Pavement, side: DriveCut["side"], start: boolean, end: boolean) {
-  const { cuts, skin, p, path, section } = road;
+  const { cuts, skin, p, path, section, refuge } = road;
   const w = side < 0 ? p.walkLeft : p.walkRight;
   // Vehicle accesses are explicitly surveyed on one bank. A pedestrian
   // crossing has two opposed cuts and is eligible on the same level
   // courses as the traffic planner. Never infer it from visible paint.
   const eligible = !path.rise && !path.bend && !path.bank && w >= 1.25 && p.curb === 0.15;
   const zebra = road.footway && eligible ? p.crossing : 0;
-  if (!cuts?.length && !zebra) return false;
+  if (!cuts?.length && !zebra && !refuge) return false;
   const centres = (cuts ?? []).filter((c) => c.side === side)
     .map((c) => c.station).sort((a, b) => a - b);
-  if (!centres.length && !zebra) return false;
+  if (!centres.length && !zebra && !refuge) return false;
   if (!eligible) throw new RangeError("Drive crossing needs a straight level urban footway");
   const tag = side < 0 ? "left" : "right";
   const name = road.id + "." + tag;
@@ -41,6 +41,12 @@ export function droppedCrossings(road: Pavement, side: DriveCut["side"], start: 
   // height, including the sign fixed on the outer 18 cm landing.
   const cheek = 0.41;
   let last = 0;
+  if(refuge){
+    if(centres.length||zebra)throw new RangeError("Refuge ramp has a conflicting crossing");
+    const [a,b]=refuge.crossing;
+    points.push([a-cheek,p.curb],[a,0],[b,0],[b+cheek,p.curb]);
+    last=b+cheek;
+  }
   if (zebra & 1) {
     last = zebraInset + p.crossDepth + cheek;
     points.push([zebraInset - cheek, p.curb], [zebraInset, 0],
@@ -106,7 +112,7 @@ export function droppedCrossings(road: Pavement, side: DriveCut["side"], start: 
       continue;
     }
     const pedestrian = (zebra & 1 && a < zebraInset + p.crossDepth + cheek) ||
-      (zebra & 2 && b > limit);
+      (zebra & 2 && b > limit) || (refuge && a<refuge.crossing[1]+cheek && b>refuge.crossing[0]-cheek);
     const surface = level ? ".sidewalk" : pedestrian ? ".zebra-ramp" : ".drive-ramp";
     skin.quad(name + surface, "walk", A, B, C, D, true);
     if (skin.lod < 2 && level) {

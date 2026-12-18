@@ -67,6 +67,7 @@ export const routeProviders: readonly Provider[] = [
               ),
             }),
             joins,
+            ...(route.refuge && { crossingKind: "median-refuge", crossingStages: 2, refugeEnd: route.refuge }),
             ...(route.nodes.some(n => n.roundaboutRadius !== undefined) && {
               junctionKind: "roundabout",
               ...(route.nodes.some(n=>n.roundaboutAnnular)&&{roundaboutStyle:"annular"}),

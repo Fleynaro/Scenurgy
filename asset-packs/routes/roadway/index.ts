@@ -107,3 +107,5 @@ export { diamond, market, orbital, roundabout } from "./interchange/examples";
 export { turningRings, turnHeadEnd, turnHeadLateralMax, type TurnEnd, type TurnHead } from "./turn-head";
 
 export { dividedCrossing, type DividedCrossing } from "./interchange/divided-crossing";
+
+export { minimumRefugeRoad, type RefugeEnd } from "./refuge-crossing";

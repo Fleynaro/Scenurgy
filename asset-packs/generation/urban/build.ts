@@ -4,6 +4,7 @@ import type { CourtGate } from "./court-access";
 import { publicWay } from "./sidewalk";
 import { depotAsset } from "./depot";
 import { priorityCrossings } from "./priority-crossings";
+import { refugeSites } from "./refuge-sites";
 import type { RoadPiece, RouteSpec } from "./types";
 import type { Instance, Issue, PageInput, Parts, Surface } from "../contracts";
 import { boundsOf, inBounds, owner } from "../core";
@@ -93,6 +94,30 @@ export async function buildUrban(
       !candidate.asset.meshes.some(m=>m.surfaces?.some(s=>s.part.includes(".priority-table.crossing.stripe.") && s.indexCount>0))) continue;
     tables.set(site.road.id,candidate);
     movedZebras.set(site.hub.id,site.arm);
+  }
+  // A refuge replaces a painted crossing only after both road actors are
+  // admitted and the native approach proves its physical split landing.
+  // Keep genuine garage claims and curb-stop access ahead of this offer.
+  if(!grade) {
+    const taken=new Set([...tables.keys(),...(rescue?.keys()??[]),...district.shedCuts.map(s=>s.piece.id)]);
+    for(const site of refugeSites(input,pieces,surface,drives,taken,plan.heritage)){
+      const road=await resolveRoad(site.road,{...site.road.route,refuge:site.end});
+      if(road.issue)continue;
+      const surfaces=road.asset.meshes.flatMap(m=>m.surfaces??[]);
+      if(![".refuge.landing",".refuge.cap",".refuge.zebra."].every(part=>
+        surfaces.some(s=>s.part.includes(part)&&s.indexCount>0)))continue;
+      const old=directTraffic(site.hub,input.contextAt(site.hub.at));
+      if(!old)continue;
+      const revised={...old.route,links:old.route.links.map((e,i)=>{
+        if(i!==site.arm)return e;
+        const {crossing:_old,...kept}=e;return kept;
+      })};
+      const hub=await resolveRoad(site.hub,revised);
+      if(hub.issue)continue;
+      tables.set(site.road.id,road);
+      tables.set(site.hub.id,hub);
+      movedZebras.set(site.hub.id,site.arm);
+    }
   }
   // These are optional additions to existing private access, not new
   // roads. A recognised public crossing/stop, or an earlier signed drive,

@@ -1,6 +1,7 @@
 import type { Footway } from "../footway";
 import type { DriveCut } from "../dropped-crossings";
 import type { PriorityTableEnd } from "../priority-table";
+import { admitRefuge, type RefugeEnd } from "../refuge-crossing";
 import { addTurnHead, turnHeadEnd, type TurnHead } from "../turn-head";
 import { RouteSkin } from "../../core/skin";
 import { offset } from "../../core/index";
@@ -108,6 +109,7 @@ function assemble(
   surveyedTurn = false,
   priorityTable?: PriorityTableEnd,
   roundedCorners = false,
+  refugeEnd?: RefugeEnd,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
@@ -145,6 +147,10 @@ function assemble(
       curve = guidewayCutters(first.port, last.port, node.at, first.band.reserve, last.band.reserve);
     if (!curve) throw new RangeError("Raised tram curve has no paired external motor sockets");
   }
+  if(refugeEnd && (plan.spans.length!==1 || plan.nodes.some(n=>n.radius) ||
+      !footway || footway.postfit || look || cuts?.length || heads?.length || separated?.size ||
+      priorityTable || plan.spans.some(({edge})=>edge.bridge || edge.oneWay)))
+    throw new RangeError("Refuge needs an isolated level arterial with uninterrupted sidewalks");
   if (cuts?.length && (plan.spans.length !== 1 || graph.edges.length !== 1))
     throw new RangeError("Drive openings require an isolated surveyed street course");
   if (heads?.length && (plan.spans.length !== 1 || graph.edges.length !== 1 ||
@@ -198,6 +204,7 @@ function assemble(
       cuts,
       footway,
       priorityTable,
+      refugeEnd && admitRefuge(path,p,refugeEnd),
     );
     const first = skin.contact.length;
     row.build(!from.radius && !startHead, !to.radius && !endHead,
@@ -337,8 +344,9 @@ export function projectInterchange(
   surveyedTurn = false,
   priorityTable?: PriorityTableEnd,
   roundedCorners = false,
+  refugeEnd?: RefugeEnd,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn, priorityTable, roundedCorners);
+  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn, priorityTable, roundedCorners, refugeEnd);
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

@@ -1,5 +1,6 @@
 import { beam } from "../core/sweep";
 import type { Pavement } from "./paving";
+import { markRefuge } from "./refuge-crossing";
 import { zebraInset } from "./dropped-crossings";
 
 /**
@@ -74,6 +75,7 @@ export function markings(row: Pavement, oneWay = false, reserve = 0, curvedGuide
   const { p, path, section, skin } = row;
   const { running, half } = section;
   const length = path.length;
+  if(row.refuge){markRefuge(row,row.refuge);return;}
   const start = p.crossing & 1 ? p.crossDepth + 1 : 0,
     end = length - (p.crossing & 2 ? p.crossDepth + 1 : 0);
   const line = p.stripe;

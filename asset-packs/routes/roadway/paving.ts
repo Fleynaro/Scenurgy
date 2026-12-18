@@ -1,4 +1,5 @@
 import { pavedTop, type Footway } from "./footway";
+import { buildRefugePavement, type RefugeProfile } from "./refuge-crossing";
 import { priorityTableProfile, type PriorityTableEnd, type PriorityTableProfile } from "./priority-table";
 import { channelSector, type guidewayCutters } from "./interchange/motor-bands";
 import { droppedCrossings, type DriveCut } from "./dropped-crossings";
@@ -63,6 +64,7 @@ export class Pavement {
     readonly cuts?: readonly DriveCut[],
     readonly footway?: Footway,
     tableEnd?: PriorityTableEnd,
+    readonly refuge?: RefugeProfile,
   ) {
     admitRoad(path, p);
     if (
@@ -420,7 +422,9 @@ export class Pavement {
         },
       );
     }
-    if (reserve && curve) {
+    if (this.refuge) {
+      buildRefugePavement(this,this.refuge);
+    } else if (reserve && curve) {
       // The original route boundary is authoritative. Clip its existing
       // wearing width to the same guideway curve as the fan, rather than
       // retrying a different curve at a second artificial internal seam.
