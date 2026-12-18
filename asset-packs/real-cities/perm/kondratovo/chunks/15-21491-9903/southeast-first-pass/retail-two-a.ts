@@ -1,4 +1,5 @@
 import input from "./retail-two-a.source.json";
+import {drawSouthTwoA,southTwoAEvidence} from "./retail-two-a-south";
 import {observedFrontage,sign,windows,type FrontWall,type VerifiedSource} from "../../../construction/observed-frontage";
 
 const tallWing="2626850994", shortWing="5961131397";
@@ -68,12 +69,13 @@ function orangePavilion(w:FrontWall) {
 export const retailTwoA=observedFrontage(input as unknown as VerifiedSource,{
  heading:"Торговый корпус №2А · юго-восток",category:"Магазины",
  description:"Два исходных объёма на улице Суворова: отдельный оранжевый павильон с тёмной витриной и серый ряд с красными стойками, разными витринами и видимой надписью «Маркет». Закрытые фасады не выдумывались.",
- witnesses:["1408456928_649029981_23_1759222369","1408455753_649027152_23_1759222372"],mainInk:"baseGray",base:"seamConcrete",roof:"roof",
+ witnesses:["1408456928_649029981_23_1759222369","1408455753_649027152_23_1759222372",...southTwoAEvidence.mainStations,southTwoAEvidence.reliefComparison],mainInk:"baseGray",base:"seamConcrete",roof:"roof",
  draw(w,mode) {
   if(mode==="archive")return;
   if(w.part===shortWing){orangePavilion(w);return;}
   if(w.part!==tallWing)return;
   if(w.edge===0){tallPublicRow(w);return;}
+  if(drawSouthTwoA(w))return;
   // Gray metal return seen in the gap between the blocks; the rear stays neutral.
   w.solid("returnCoping","flatMetalRoofEdge",w.edge===5?"terra":"fadedZincRoof",w.length/2,w.top-.096,w.length-.017,.161,.082);
   if(w.edge===5&&w.lod!=="far")for(let i=1;i<=4;i++){
