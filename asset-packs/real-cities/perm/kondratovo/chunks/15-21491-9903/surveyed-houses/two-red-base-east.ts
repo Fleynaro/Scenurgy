@@ -3,6 +3,7 @@ import {surveyedHouse,type HouseReview,type ReviewedWall,type StudyHeightMode} f
 import {Survey,type XZ} from "../../../../../construction/observed-model";
 import {sourcePoint} from "../../../coords";
 import {drawTwoSouthStock,twoSouthWall} from "./two-red-south-cascade";
+import {drawTwoCourtRoofRails,sadovoeTwoCourtDoors,sadovoeTwoCourtStations,twoWestCourtWall} from "./two-red-west-court";
 import {bank,field} from "../../../construction/registered-openings";
 const archiveSouthWest=new Set([105]);
 const rows=[2.22,4.99,7.70,10.45,13.16] as const;
@@ -55,7 +56,9 @@ function drawStreet(w:ReviewedWall,o:Elevation):number{
     }
   return count;
 }
-function frontage(w:ReviewedWall):number|undefined {
+function frontage(w:ReviewedWall,mode:StudyHeightMode):number|undefined {
+  const court=mode==="archive"?undefined:twoWestCourtWall(w);
+  if(court!==undefined)return court;
   const surveyed=eastSurvey[w.edgeIndex];
   if(surveyed)return drawStreet(w,surveyed);
   const south=twoSouthWall(w);
@@ -82,26 +85,41 @@ function frontage(w:ReviewedWall):number|undefined {
 }
 const design:HouseReview={
   displayNote:"жилой каскад",
-  description:"Дом №2: восточный ступенчатый фасад с красным первым поясом, тёмным цоколем и белыми застеклёнными лоджиями. Скрытые стены и высота по-прежнему предварительные.",
+  description:"Дом №2: восточный ступенчатый фасад с красным первым поясом, тёмным цоколем и белыми застеклёнными лоджиями. Со двора восстановлены три подъезда под красными козырьками, белые лоджии и лестничные окна. Закрытые стены и высота остаются предварительными.",
   unobserved:{family:"plain",wall:"pale",detail:"chalk",bayM:3.53},
   fronts:{north:{family:"pale-panel",wall:"pale",detail:"baseGray",bayM:3.62}},
   sightings:["1408441872_649030621_23_1691909260","1408447043_649036863_23_1691909665","1408455753_649027152_23_1759222372","1408450348_649021133_23_1759224380",
     "1408443542_649034842_23_1759225450","1408443846_649033888_23_1691909400","1408446596_649035089_23_1759225444",
-    "1408449710_649035381_23_1759225438","1408449113_649036998_23_1691909675"],
-  facadeEvidence:"public east/north return plus west gable and step-painted south loggia frontage checked in more than one direction; screened elevations are provisional",
+    "1408449710_649035381_23_1759225438","1408449113_649036998_23_1691909675",...sadovoeTwoCourtStations],
+  facadeEvidence:"public east/north return south loggia frontage, three publicly observed west court entries and their adjacent floor bays; screened elevations provisional",
   limitedFrontage:true,streetPlinth:"stone",buildObservedWall:frontage,
 };
 const residence=surveyedHouse(source,design);
+const courtIds=new Set<string>(Object.keys(sadovoeTwoCourtDoors));
+const verifiedCourtSource={...source,doors:source.doors.filter(d=>!courtIds.has(String(d.source[2])))};
+const ordinaryCourt=surveyedHouse(verifiedCourtSource,design);
 const plan=source.parts[0]!.rings[0]!.map(p=>sourcePoint(source.anchorTile[1]!,p[0]!/source.units,p[1]!/source.units,source.anchorTile[0]!));
 const mid=(axis:0|1)=>(Math.min(...plan.map(p=>p[axis]))+Math.max(...plan.map(p=>p[axis])))*.5;
 const localOrigin:XZ=[mid(0),mid(1)];
+for(const d of source.doors){
+  const record=sadovoeTwoCourtDoors[String(d.source[2]) as keyof typeof sadovoeTwoCourtDoors];if(!record)continue;
+  const a=plan[d.edge]!,b=plan[(d.edge+1)%plan.length]!,p=sourcePoint(source.anchorTile[1]!,d.point[0]!/source.units,d.point[1]!/source.units,source.anchorTile[0]!);
+  const dx=b[0]-a[0],dz=b[1]-a[1],u=((p[0]-a[0])*dx+(p[1]-a[1])*dz)/Math.hypot(dx,dz);
+  if(d.edge!==record.edge||Math.abs(u-record.u)>.010)throw Error("Verify source court door "+d.source[2]);
+}
 export const houseTwoRedBaseEast={
   card:{...residence.card,build:(v:Parameters<typeof residence.card.build>[0])=>{
-    const model=residence.card.build(v),stock=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");
+    const archive=v.heightMode==="archive",model=(archive?residence:ordinaryCourt).card.build(v),stock=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");
     drawTwoSouthStock(stock,plan,localOrigin);
-    return {...model,meshes:[...model.meshes,...stock.model().meshes]};
+    if(!archive)drawTwoCourtRoofRails(stock,plan,localOrigin);
+    return {...model,meshes:[...model.meshes,...stock.model().meshes],facts:{...model.facts,sourceGroup:source.group,
+      ...(archive?{}:{anchoredDoors:Number(model.facts?.anchoredDoors??0)+courtIds.size,sourceDoorAnchors:source.doors.length,
+        panoramaCourtEntries:courtIds.size})}};
   }},
   place:(s:Survey,mode:StudyHeightMode="panorama")=>{
-    const facts=residence.place(s,mode);drawTwoSouthStock(s,plan,[0,0]);return facts;
+    const archive=mode==="archive",facts=(archive?residence:ordinaryCourt).place(s,mode);
+    drawTwoSouthStock(s,plan,[0,0]);
+    if(!archive)drawTwoCourtRoofRails(s,plan,[0,0]);
+    return archive?facts:{...facts,anchoredDoors:facts.anchoredDoors+courtIds.size,sourceDoorAnchors:source.doors.length};
   },
 };
