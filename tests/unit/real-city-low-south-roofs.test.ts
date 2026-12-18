@@ -48,6 +48,44 @@ describe("observed low southern roofs",()=>{
      expect(points(a,".shortGable")).toHaveLength(0);
    }
  });
+ it("uses supported metal seams and puts the dark panel inside the registered upper gable",()=>{
+   const owner="kondratovo."+seventeen.group+"."+seventeen.group;
+   for(const lod of ["near","mid","far"] as const){
+    const a=build(seventeen.group,lod,"archive"),b=build(seventeen.group,lod);
+    const roof=points(b,owner+".roof"),seam=points(b,owner+".standingSeam"),short=points(b,owner+".shortGable");
+    const panel=points(b,owner+".upperHipPanel.blackField");
+    expect(panel).toHaveLength(6);
+    expect(points(a,owner+".upperHipPanel.blackField")).toHaveLength(0);
+    expect(points(a,owner+".standingSeam")).toHaveLength(0);
+    expect(Math.max(...panel.map(p=>p[1]))).toBeLessThan(Math.max(...short.map(p=>p[1])));
+    expect(Math.min(...panel.map(p=>p[1]))).toBeGreaterThan(Math.min(...short.map(p=>p[1])));
+    expect(seam.length>0).toBe(lod!=="far");
+    const roofAt=(p:typeof roof[number])=>{
+      const heights:number[]=[];
+      for(let j=0;j<roof.length;j+=3){
+       const a=roof[j]!,b=roof[j+1]!,c=roof[j+2]!,
+        ux=b[0]-a[0],uz=b[2]-a[2],vx=c[0]-a[0],vz=c[2]-a[2],x=p[0]-a[0],z=p[2]-a[2],
+        det=ux*vz-uz*vx;
+       if(Math.abs(det)<1e-8)continue;
+       const s=(x*vz-z*vx)/det,t=(ux*z-uz*x)/det;
+       if(s>=-.00027&&t>=-.00027&&s+t<1.00027)heights.push(a[1]+(b[1]-a[1])*s+(c[1]-a[1])*t);
+      }
+      return heights;
+    };
+    // Both caps really meet the raised gable on its step line. At such a
+    // vertex the seam must attach to one cap, not necessarily the first.
+    for(const v of seam)expect(roofAt(v).some(y=>v[1]-y>=-.005&&v[1]-y<=.017)).toBe(true);
+    const parts=b.meshes.flatMap(m=>m.surfaces??[]).map(s=>s.part),
+     pair=parts.filter(p=>p.includes(".observedNorthPair.")),
+     west=parts.filter(p=>p.includes(".observedWestSash."));
+    expect(new Set(pair.map(x=>x.split(".observedNorthPair.")[1]?.split(".")[0])).size).toBe(2);
+    expect(new Set(west.map(x=>x.split(".observedWestSash.")[1]?.split(".")[0])).size).toBe(2);
+    expect(pair.every(x=>x.startsWith(owner+".wall.0.2."))).toBe(true);
+    expect(west.every(x=>x.startsWith(owner+".wall.0.1."))).toBe(true);
+    expect(parts.some(x=>x.startsWith(owner)&&/entry|lowerSilverSash/i.test(x))).toBe(false);
+    expect(b.meshes.reduce((s,m)=>s+m.indices.length/3,0)).toBeLessThan(1400);
+   }
+ });
  it("does not claim a new roof form from single partly screened pictures",()=>{
    for(const [source,material] of [[eleven,"realcity.weatheredGreenRoof"],[fortySix,"realcity.fadedZincRoof"]] as const){
     const m=build(source.group);

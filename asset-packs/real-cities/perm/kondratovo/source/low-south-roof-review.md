@@ -11,7 +11,14 @@ separate from these house records.
   approximate 10.5–13.5 m with camera and ground uncertainty. The source
   6 m remains separately selectable. The lower roof meets an actual closed
   triangular face (not a loose flat decoration), and no part of the house
-  was moved in plan.
+  was moved in plan. Apex rays from the three calibrated frames read
+  approximately 11.7–12.3 m at the raised gable; the existing 11.9 m fit
+  remains. Roof seams now follow the actual descending zinc planes and
+  the narrow dark inset is backed by the raised gable, not floating.
+  Two upper north windows and two west sashes, with different vertical
+  placement, are visible; lower floors and the back remain provisional.
+  The low southern roof tests check separately that the source cap,
+  plan, supported seams and undeclared entrance anchors are unchanged.
 - **1580487994 / №11/1.** Upper red brick and cool green roof finish are clear
   from the one unobstructed street view. The bottom, rear window arrangement
   and full roof profile are uncertain; use the archive ridge/outline until

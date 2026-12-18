@@ -14,6 +14,15 @@ export interface GableRoof {
   /** Existing recipes default to their usual attic detail, but exterior
    * roof studies can explicitly keep the screened gable completely blank. */
   readonly atticLights?:boolean;
+  /** Photographed exterior feature set for the short raised gable only.
+   * Values are local metres; no vent or decorative panel is inferred by default. */
+  readonly dutchFrontage?:{
+    readonly finish:Ink;
+    readonly panel:{readonly widthM:number;readonly heightM:number;readonly centreM:number;
+      readonly acrossOffsetM:number;readonly surround:Ink;readonly inset:Ink};
+    readonly standingSeams?:{readonly pitchM:number;readonly halfWidthM:number;readonly riseM:number;readonly metal:Ink};
+  };
+
   /** Two joined slopes divided by a pair of existing ring vertices.
    * The lower and upper peaks are visual, never a source datum edit. */
   readonly steppedGable?:{readonly divide:readonly [number,number];readonly tallSide:"north"|"south";

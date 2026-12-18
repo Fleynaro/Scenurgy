@@ -41,11 +41,38 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
   const h=(level:number)=>profile.eaveM+Math.max(0,Math.min(1,level))*rise;
   const point=(p:XZ,y:number):XYZ=>[p[0],y,p[1]];
   const cap=(p:XZ,isUpper:boolean):XYZ=>point(p,h(Math.min(...(isUpper?upper:full).map(fn=>fn(p)))));
+  const facade=profile.dutchFrontage;
+  if(facade&&br===undefined)throw Error("A visible upper gable needs a registered break "+id);
+  const corrugation=facade?.standingSeams;
+  if(corrugation&&!(corrugation.pitchM>.24&&corrugation.halfWidthM>.006&&
+       corrugation.halfWidthM<corrugation.pitchM*.11&&corrugation.riseM>.002&&corrugation.riseM<.041))
+    throw Error("Invalid standing seam measurements "+id);
+  function roofStock(face:readonly XZ[],plane:Plane){
+    if(!corrugation||draw.lod==="far"||face.length<3)return;
+    const du=Math.abs(plane(n)-plane([0,0])),dv=Math.abs(plane(t)-plane([0,0]));
+    // Seam lines run downhill on each clipped plane. Their transverse
+    // coordinates belong to this roof, not the current chunk or triangle.
+    const cross=du>dv?v:u, origin=(du>dv?loV:loU)+corrugation.pitchM*.32;
+    const range=face.map(cross),lo=Math.min(...range),hi=Math.max(...range);
+    const stride=corrugation.pitchM*(draw.lod==="near"?1:2),half=corrugation.halfWidthM,rise=corrugation.riseM;
+    for(let i=Math.ceil((lo-origin-half)/stride);i<=Math.floor((hi-origin+half)/stride);i++){
+      const seam=origin+i*stride,inside=clip(clip(face,p=>cross(p)-seam+half),p=>seam+half-cross(p));
+      // Two triangular rises have a true line of contact with the roof.
+      // Lifting a rectangle above the roof plane would leave an open gap.
+      for(const sign of [-1,1]){
+        const sheet=clip(inside,p=>sign*(cross(p)-seam)),verts=sheet.map(p=>point(p,
+          h(plane(p))+rise*Math.max(0,1-Math.abs(cross(p)-seam)/half)));
+        for(let j=2;j<verts.length;j++)draw.tri(id+".standingSeam","standingMetalSeam",corrugation.metal,
+            verts[0]!,verts[j-1]!,verts[j]!,[0,1,0]);
+      }
+    }
+  }
   function section(poly:readonly XZ[],planes:readonly Plane[]){
     for(const [j,plane] of planes.entries()){
       let face=poly;
       for(const [k,other] of planes.entries())if(k!==j)face=clip(face,p=>other(p)-plane(p));
       const v=face.map(p=>point(p,h(plane(p))));
+      roofStock(face,plane);
       for(let i=2;i<v.length;i++)draw.tri(id+".roof",form,profile.material,v[0]!,v[i-1]!,v[i]!,[0,1,0]);
     }
   }
@@ -76,7 +103,7 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
     const points=breakpoints(a,b,full).map(k=>blend(a,b,k));
     for(let i=1;i<points.length;i++){
       const x=points[i-1]!,y=points[i]!;
-      draw.quad(id+".shortGable","upperRoofGable","baseGray",cap(x,false),cap(y,false),cap(y,true),cap(x,true),normal);
+      draw.quad(id+".shortGable","upperRoofGable",facade?.finish??"baseGray",cap(x,false),cap(y,false),cap(y,true),cap(x,true),normal);
     }
   }
   function wall(face:string,a:XZ,b:XZ,ink:Ink,normal:XYZ){
@@ -126,6 +153,25 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
         draw.quad(id+".loft.end","hipLoftEnd",loft.finish,cap(p,false),cap(q,false),point(q,e),point(p,e),normal);
       }
       draw.tri(id+".loft.end","hipLoftEnd",loft.finish,point(x,e),point(y,e),loftPoint(uc,v,r),normal);
+    }
+  }
+  if(facade&&br!==undefined){
+    const row=facade.panel, center=(loU+hiU)*.5+row.acrossOffsetM,radius=row.widthM*.5,
+      y0=row.centreM-row.heightM*.5,y1=row.centreM+row.heightM*.5,
+      side=wallEnd?1:-1,end=wallEnd?hiV-br:loV+br;
+    const at=(s:number,lift=0):XZ=>[n[0]*s+t[0]*(end+lift*side),n[1]*s+t[1]*(end+lift*side)];
+    const checks=[at(center-radius),at(center+radius)].map(p=>[cap(p,false)[1],cap(p,true)[1]]);
+    if(!(row.widthM>.25&&row.heightM>.14)||checks.some(([lo,hi])=>lo===undefined||hi===undefined||lo+.06>y0||hi-.08<y1))
+      throw Error("Observed panel is not supported by its photographed gable "+id);
+    const front:XYZ=[t[0]*side,0,t[1]*side],x=center-radius,z=center+radius;
+    const p=(u:number,y:number,d:number)=>point(at(u,d),y);
+    const flat=(tag:string,ink:Ink,a:number,b:number,lo:number,hi:number,d:number)=>
+      draw.quad(id+".upperHipPanel."+tag,"gablePanel",ink,p(a,lo,d),p(b,lo,d),p(b,hi,d),p(a,hi,d),front);
+    flat("rim",row.surround,x,z,y0,y1,.016);
+    flat("blackField",row.inset,x+.054,z-.054,y0+.051,y1-.049,.022);
+    if(draw.lod!=="far")for(let i=1;i<=3;i++){
+      const y=y0+.08+i*(y1-y0-.164)/4;
+      flat("bar."+i,row.surround,x+.063,z-.063,y-.015,y+.015,.035);
     }
   }
   const stack=profile.roofStack;
