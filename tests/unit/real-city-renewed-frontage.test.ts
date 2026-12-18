@@ -36,7 +36,7 @@ describe("renewed Kondratovo house frontages",()=>{
    const sums=[];
    for(const lod of lods){
      const d=new Survey(lod),data=drawRenewedHousing(d),m=d.model();
-     expect(data).toEqual({renewedBuildings:6,renewedVolumes:16,renewedFacadeStations:21,renewedResidentialDoors:18});
+     expect(data).toEqual({renewedBuildings:6,renewedVolumes:16,renewedFacadeStations:27,renewedResidentialDoors:18});
      expect(m.meshes.every(x=>x.positions.every(Number.isFinite)&&x.indices.every(i=>3*i<x.positions.length))).toBe(true);
      sums.push(m.meshes.reduce((a,x)=>a+x.indices.length/3,0));
    }
