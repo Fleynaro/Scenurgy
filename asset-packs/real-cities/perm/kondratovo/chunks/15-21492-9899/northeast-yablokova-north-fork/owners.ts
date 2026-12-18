@@ -9,13 +9,15 @@ const up:XYZ=[0,1,0];
 /** Exact uncut source groups; a street-facing photograph was not verified. */
 export function forkOwner(id:ForkOwnerId){
  const sourceParts=source.build[id],receipt=baked.houses[id],review=westHouseReview(id);
- function place(s:Survey,cell?:string,overview=false,center=false):boolean{
+ function place(s:Survey,cell?:string,overview=false,center=false,includeArchiveParts=true):boolean{
   if(cell!==undefined&&cell!==receipt.cell)return false;
   const [e,n,E,N]=receipt.bounds,cx=center?(e!+E!)/2:0,cz=center?(n!+N!)/2:0;
   const xyz=(p:readonly number[],h:number):XYZ=>[p[0]!-cx,h,p[1]!-cz];
   for(const [partIndex,part] of sourceParts.entries()){
    const key="kondratovo.yablokovaNorthFork."+id+"."+part.ref.partId,y=overview?.041:part.height;
-   if(review&&!overview&&drawWestObservedHome(s,id,key,
+   const fromPanorama=review&&(!review.partId||review.partId===part.ref.partId);
+   if(!fromPanorama&&!includeArchiveParts)continue;
+   if(fromPanorama&&!overview&&drawWestObservedHome(s,id,key,
     part.rings[0]!.slice(0,-1).map(v=>[v[0]!-cx,v[1]!-cz] as const),y))continue;
    for(const [a,b,c] of receipt.roofs[partIndex]!)
     s.tri(key,"archiveMeasuredRoof","fadedZincRoof",xyz(a!,y),xyz(b!,y),xyz(c!,y),up);
@@ -40,5 +42,7 @@ export function forkOwner(id:ForkOwnerId){
   lod=>{const s=new Survey(lod);place(s,undefined,false,true);
    return s.model({sourceGroup:id,sourcePartCount:sourceParts.length,maxHeightM:Math.max(...sourceParts.map(p=>p.height)),
     sourceFrame:source.frame,evidence:review?"Original outline with panorama-reviewed roof form and street-facing windows; eave from archive":"Original archive shell only",
-    ...(review?{panoramaStations:review.stationIds.join(", "),approximateRidgeHeightM:Math.max(...sourceParts.map(p=>p.height))+review.rise}:{})});})};
+    ...(review?{panoramaStations:review.stationIds.join(", "),approximateRidgeHeightM:
+     Math.max(...sourceParts.filter(p=>!review.partId||p.ref.partId===review.partId).map(p=>p.height))+review.rise,
+     ...(review.partId?{panoramaPart:review.partId}:{})}:{})});})};
 }

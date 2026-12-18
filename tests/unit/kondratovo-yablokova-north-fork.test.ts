@@ -29,10 +29,10 @@ describe("source-owned Yablokova north fork",()=>{
   expect(metrics.houseOverlapM2).toBe(0);
   expect(metrics.previousSurfaceOverlapM2).toBe(0);
  });
- it("keeps all twenty-eight original parts of twenty-seven independently addressable groups and rejects clipped partial groups",()=>{
-  expect(cards).toHaveLength(27);
-  expect(new Set(cards.map(k=>k.id)).size).toBe(27);
-  expect(metrics.parts).toBe(28);
+ it("keeps all thirty-one original parts of twenty-nine independently addressable groups and rejects clipped partial groups",()=>{
+  expect(cards).toHaveLength(29);
+  expect(new Set(cards.map(k=>k.id)).size).toBe(29);
+  expect(metrics.parts).toBe(31);
   expect(Object.keys(evidence.build)).not.toContain("1579941073");
   expect(Object.keys(evidence.build)).not.toContain("1579941013");
   expect(evidence.build["1579903913"].map(p=>p.height).sort()).toEqual([3,6]);
@@ -49,7 +49,7 @@ describe("source-owned Yablokova north fork",()=>{
   const counts=[];
   for(const lod of ["near","mid","far"] as const){
    const s=new Survey(lod);
-   expect(drawHouses(s,undefined,false,false)).toBe(6);
+   expect(drawHouses(s,undefined,false,false)).toBe(8);
    const model=s.model({});
    const maxima=[0,0,0];
    const ids=["1579912453","1579912953","1579913053"];
@@ -78,18 +78,28 @@ describe("source-owned Yablokova north fork",()=>{
   expect(tags.some(([p])=>p.includes("yablokovaNorthFork.apron"))).toBe(true);
   expect(tags.some(([p])=>p.includes("1579912713")&&p.endsWith(".chimney"))).toBe(true);
  });
+ it("caps the photograph-supported Prigorodnaya junction and decorates only the identified multipart wall",()=>{
+  expect(evidence.roads["12270479"].vertices).toEqual([[1200.0659,2127.3055],[1177.8622,2115.8384],[1133.1363,2096.1563],[1094.0804,2078.0623]]);
+  expect(evidence.build["1579891743"].map(p=>p.height).sort()).toEqual([3,6]);
+  const s=new Survey("near");drawSurfaces(s);drawHouses(s,undefined,false,false);
+  const tags=s.model({}).meshes.flatMap(m=>(m.surfaces??[]).map(x=>[x.part,x.partType??""] as const));
+  expect(tags.filter(([p,t])=>p.includes("1579914513")&&t.endsWith(":observedBlueCarvedSurround"))).toHaveLength(4);
+  expect(tags.some(([p])=>p.includes("6457134942"))).toBe(false);
+  expect(tags.some(([p])=>p.includes("1579914563"))).toBe(true);
+  expect(metrics.gapsM["12270479"]).toBe(0);
+ });
  const triangles=(s:Survey)=>s.model({}).meshes.reduce((n,m)=>n+m.indices.length/3,0);
  it("preserves surveyed shells in all LODs and places every object in exactly one cell",()=>{
   for(const lod of ["near","mid","far"] as const){
    const all=new Survey(lod);
-   drawSurfaces(all);expect(drawHouses(all)).toBe(27);
+   drawSurfaces(all);expect(drawHouses(all)).toBe(29);
    let count=0,total=0;
    for(const [,cell] of Object.keys(bounds).entries()){
     const s=new Survey(lod);
     drawSurfaces(s,cell);count+=drawHouses(s,cell);total+=triangles(s);
     expect(northeastExpansionCellBounds[cell]).toBeDefined();
    }
-   expect(count).toBe(27);
+   expect(count).toBe(29);
    expect(total).toBe(triangles(all));
    expect(total).toBeGreaterThan(200);
   }

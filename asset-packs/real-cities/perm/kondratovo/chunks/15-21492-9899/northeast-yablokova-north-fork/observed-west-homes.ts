@@ -4,6 +4,8 @@ type WindowSet=Readonly<Record<number,readonly number[]>>;
 type PhotoHome={
  wall:Ink;gable:Ink;roof:Ink;plinth:Ink;frontGable:number;rise:number;
  windows:WindowSet;attic:readonly number[];stationIds:readonly string[];
+ partId?:string;
+ blueCarvedOn?:readonly number[];
  hipInset?:number;
  chimney?:{ridgeFraction:number;height:number};
  bays?:{side:number;centers:readonly number[];width:number;height:number};
@@ -16,6 +18,12 @@ type PhotoHome={
  * Back faces are kept solid, and no interiors/entries are inferred.
  */
 const profiles:Readonly<Record<string,PhotoHome>>={
+ "1579891743":{partId:"1579914513",wall:"shopWalnut",gable:"shopWalnut",roof:"brownSlateRoof",plinth:"umber",
+  frontGable:2,rise:1.28,hipInset:.22,windows:{0:[.29,.58],1:[.18,.39,.60,.81]},attic:[],blueCarvedOn:[1],
+  stationIds:["1408524090","1408527025"]},
+ "1579914563":{wall:"russet",gable:"russet",roof:"brownSlateRoof",plinth:"panelConcrete",
+  frontGable:1,rise:2.55,windows:{1:[.26,.66],0:[.38,.69]},attic:[1],
+  stationIds:["1408524090","1408525104"]},
  "1579912713":{wall:"shopWalnut",gable:"shopWalnut",roof:"agedBrownRibbedMetal",plinth:"umber",
   frontGable:1,rise:1.75,windows:{1:[.24,.49,.73],2:[.51,.76]},attic:[],
   chimney:{ridgeFraction:.44,height:.46},stationIds:["1408528898","1408529835"]},
@@ -99,8 +107,17 @@ export function drawWestObservedHome(s:Survey,id:string,key:string,corners:reado
   const furnishings=(label:string,u:number,cy:number,width:number,height:number)=>{
    const lo=u-width/2,hi=u+width/2,y0=cy-height/2,y1=cy+height/2;
    if(s.baseFacadeLod==="far"){rect(label,"observedOpening","glass2",lo,hi,y0,y1,.016);return;}
-   rect(label+".frame","observedWindowFrame","frame",lo-.085,hi+.085,y0-.075,y1+.075,.012);
-   rect(label+".glass","observedOpening","glass2",lo,hi,y0,y1,.023);
+   if(p.blueCarvedOn?.includes(side)){
+    rect(label+".surround","observedBlueCarvedSurround","civicBlue",lo-.17,hi+.17,y0-.14,y1+.12,.013);
+    if(s.baseFacadeLod==="near"){
+     s.tri(pkey+"."+label+".head","observedBlueCarvedHead","civicBlue",
+      point(lo-.21,y1+.09,.018),point(hi+.21,y1+.09,.018),point(u,y1+.31,.018),out);
+     rect(label+".blueSill","observedBlueCarvedSill","civicBlue",lo-.22,hi+.22,y0-.14,y0-.075,.052);
+     rect(label+".whiteBorder","observedWhiteTrim","frame",lo-.14,hi+.14,y1+.02,y1+.06,.025);
+    }
+   }
+   rect(label+".frame","observedWindowFrame","frame",lo-.085,hi+.085,y0-.075,y1+.075,.022);
+   rect(label+".glass","observedOpening","glass2",lo,hi,y0,y1,.028);
    if(s.baseFacadeLod==="near"){
     rect(label+".mullion","observedWindowFrame","frame",u-.023,u+.023,y0,y1,.034);
     if(id!=="1579913053")rect(label+".cross","observedWindowFrame","frame",lo,hi,cy-.024,cy+.024,.035);
