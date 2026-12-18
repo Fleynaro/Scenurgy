@@ -49,7 +49,7 @@ export function paintBaseFacade(s:Survey,w:BaseFacadeWall,style:BaseFacadeStyle)
   s.quad(w.id+".base."+type+"."+idx++,type,ink,p(x0,y0),p(x1,y0),p(x1,y1),p(x0,y1),normal);
  };
  const infill=(x0:number,x1:number,y0:number,y1:number)=>rect("baseWall",style.wall,x0,x1,y0,y1);
- const slotsForEntry=s.lod!=="far"&&!w.blank&&bottom<.2&&height>=2.55&&length>=2.4
+ const slotsForEntry=s.baseFacadeLod!=="far"&&!w.blank&&bottom<.2&&height>=2.55&&length>=2.4
   ? (w.entriesAt??(w.entryAt==null?[]:[w.entryAt])).filter(u=>Number.isFinite(u)&&u>=.57&&u<=length-.57).sort((a,b)=>a-b):[];
  const doorway=slotsForEntry.length>0;
  const baseHeight=doorway?Math.min(height*.76,2.25):Math.min(height*.38,height>.9?.34:0);
@@ -68,20 +68,20 @@ export function paintBaseFacade(s:Survey,w:BaseFacadeWall,style:BaseFacadeStyle)
  rect("roofLip",style.roof,0,length,h1,w.top);
  if(w.blank||length<2.1||height<2.55||h1-h0<.8){infill(0,length,h0,h1);return {windowCount,schematicEntrances};}
  const nominal=style.floors??Math.max(1,Math.min(15,Math.round(height/style.storeyM)));
- const rows=s.lod==="far"?Math.min(2,Math.ceil(nominal*.38)):s.lod==="mid"?Math.min(7,Math.ceil(nominal*.64)):Math.min(16,nominal);
- const slots=Math.max(1,Math.min(s.lod==="near"?13:s.lod==="mid"?6:1,Math.round(length/(style.moduleM*(s.lod==="mid"?1.5:1)))));
+ const rows=s.baseFacadeLod==="far"?Math.min(2,Math.ceil(nominal*.38)):s.baseFacadeLod==="mid"?Math.min(7,Math.ceil(nominal*.64)):Math.min(16,nominal);
+ const slots=Math.max(1,Math.min(s.baseFacadeLod==="near"?13:s.baseFacadeLod==="mid"?6:1,Math.round(length/(style.moduleM*(s.baseFacadeLod==="mid"?1.5:1)))));
  for(let j=0;j<rows;j++){
   const y0=h0+(h1-h0)*j/rows,y1=h0+(h1-h0)*(j+1)/rows;
-  const glazing=s.lod==="far"?.23:s.lod==="mid"?.40:.51;
+  const glazing=s.baseFacadeLod==="far"?.23:s.baseFacadeLod==="mid"?.40:.51;
   const ya=y0+(y1-y0)*.20,yb=ya+(y1-y0)*glazing;
   const bay=length/slots;
   infill(0,length,y0,ya);
   for(let i=0;i<slots;i++){
-   const from=bay*i,to=bay*(i+1),pad=s.lod==="near"?Math.max((bay-3.85)/2,bay*.18):Math.min(.85,bay*.12);
+   const from=bay*i,to=bay*(i+1),pad=s.baseFacadeLod==="near"?Math.max((bay-3.85)/2,bay*.18):Math.min(.85,bay*.12);
    const tinted=(i+style.seed%3)%4===1&&(style.accentPattern==="vertical-bays"||(style.accentPattern==="upper-bays"&&j>=Math.floor(rows*.60)));
    const wall=tinted?style.accent:style.wall;
    rect(tinted?"paintedPanel":"baseWall",wall,from,from+pad,ya,yb);
-   if(s.lod==="near"&&to-from-2*pad>2.05){
+   if(s.baseFacadeLod==="near"&&to-from-2*pad>2.05){
     const c=(to+from)*.5;
     rect("schematicWindow",style.glass,from+pad,c-.028,ya,yb);
     rect("windowFrame","sill",c-.028,c+.028,ya,yb);

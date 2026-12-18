@@ -32,8 +32,14 @@ describe("base pass in the original Kondratovo draft registry",()=>{
    await drawDraftJobs(jobs,detail,"panorama");const t2=performance.now();
    const a=measure(baseline.model()),d=measure(detail.model());
    const start=performance.now(),full=await district.build({...district.presets[0]!.values,lod}),m=measure(full),t3=performance.now();
-   console.log("draft-metrics",JSON.stringify({lod,original:a,base:d,full:m,legacyBuildMs:Math.round(t1-t0),baseBuildMs:Math.round(t2-t1),fullBuildMs:Math.round(t3-start),schematicOwners:full.facts?.schematicBaseGroups}));
+   console.log("draft-metrics",JSON.stringify({lod,original:a,base:d,full:m,actualSchematicLod:full.facts?.["Schematic facade detail"],trials:full.facts?.["Full preview budget trials"],legacyBuildMs:Math.round(t1-t0),baseBuildMs:Math.round(t2-t1),fullBuildMs:Math.round(t3-start),schematicOwners:full.facts?.schematicBaseGroups}));
    expect(full.facts?.schematicBaseGroups).toBeGreaterThan(205);
+   expect(full.facts?.["Full preview bytes"]).toBe(m.bytes);
+   expect(m.bytes).toBeLessThanOrEqual(64*1024*1024);
+   const attempts=String(full.facts?.["Full preview budget trials"]).split(", ");
+   expect(attempts[0]?.split(":")[0]).toBe(lod);
+   for(const attempt of attempts.slice(0,-1))expect(Number(attempt.split(":")[1])).toBeGreaterThan(64*1024*1024);
+   expect(attempts.at(-1)?.split(":")[0]).toBe(full.facts?.["Schematic facade detail"]);
    expect(m.triangles).toBeLessThan(previous);previous=m.triangles;
   }
  },60000);

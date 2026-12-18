@@ -1,3 +1,4 @@
+import {GallerySurfaceMapBudget,rigBuffers,type GalleryModel} from "@scenurgy/asset-sdk";
 import {groundStudyCard} from "./perm/kondratovo/terrain/two-shops-study";
 import {scMemorialCard} from "./perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/public-memorial";
 import {northwestSportgroundCard} from "./perm/kondratovo/chunks/15-21490-9902/northwest-sportgrounds";
@@ -45,19 +46,38 @@ const cards:GalleryBuilder[]=featureCards.map(card=>({...card,build:async values
 }}));
 import {drawBulkDistrictOwners} from "./perm/kondratovo/chunks/district-bulk-expansion";
 const baseStreet=streetCard(buildDistrictDressing,buildRegionalContext);
+const fullGeometryLimit=64*1024*1024;
+/** Match Gallery's byte accounting, including shared surface maps and rig
+ * backing allocations. Never change its validation limits. */
+function fullGeometryBytes(model:GalleryModel):number{
+ const maps=new GallerySurfaceMapBudget();
+ let bytes=0;
+ for(const m of model.meshes)bytes+=m.positions.byteLength+m.indices.byteLength+(m.normals?.byteLength??0)
+  +(m.flow?.byteLength??0)+maps.bytes(m.surfaceMap,m.positions.length/3);
+ for(const b of rigBuffers(model.rig,model.meshes,Number.MAX_SAFE_INTEGER))bytes+=b.byteLength;
+ return bytes;
+}
 const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   const showArchiveShells=values.heightMode!=="archive"&&values.archiveBuildings!=="off";
-  const jobs=showArchiveShells?draftJobs(areaTiles,draftOwners,promotedGroups):[];
   if(!showArchiveShells)return baseStreet.build(values);
-  const draft=new Survey(values.lod==="near"||values.lod==="far"?values.lod:"mid");
-  const bulk=new Survey(draft.lod);
-  const [,bulkOwners]=await Promise.all([drawDraftJobs(jobs,draft,"panorama"),drawBulkDistrictOwners(bulk)]);
+  const jobs=draftJobs(areaTiles,draftOwners,promotedGroups);
   const excluded=new Set(jobs.map(x=>x.source.id));
-  const withDraft=streetCard(buildDistrictDressing,v=>{
-    const region=buildRegionalContext(v,excluded);
-    return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,schematicBaseGroups:jobs.filter(job=>job.owner.base).length,bulkExpansionSourceOwners:bulkOwners}};
-  });
-  return withDraft.build(values);
+  const lod=values.lod==="near"||values.lod==="far"?values.lod:"mid";
+  const trials=lod==="near"?["near","mid","far"] as const:lod==="mid"?["mid","far"] as const:["far"] as const;
+  const attempts=[] as {lod:Survey["lod"];bytes:number}[];
+  for(const schematic of trials){
+   const draft=new Survey(lod,schematic),bulk=new Survey(lod,schematic);
+   const [,bulkOwners]=await Promise.all([drawDraftJobs(jobs,draft,"panorama"),drawBulkDistrictOwners(bulk)]);
+   const withDraft=streetCard(buildDistrictDressing,v=>{
+     const region=buildRegionalContext(v,excluded,schematic);
+     return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,schematicBaseGroups:jobs.filter(job=>job.owner.base).length,bulkExpansionSourceOwners:bulkOwners}};
+   });
+   const model=await withDraft.build(values);
+   const bytes=fullGeometryBytes(model);attempts.push({lod:schematic,bytes});
+   if(bytes<=fullGeometryLimit)return {...model,facts:{...model.facts,"Schematic facade detail":schematic,
+    "Full preview bytes":bytes,"Full preview budget trials":attempts.map(v=>v.lod+":"+v.bytes).join(", ")}};
+  }
+  throw Error("Full district still exceeds the Gallery geometry budget at schematic Far; enable game chunks.");
 }};
 export default stagedGallery([districtCard,...cards,artemyevskayaShellCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
   {profile:"landscape",floor:"none",sky:"day"});

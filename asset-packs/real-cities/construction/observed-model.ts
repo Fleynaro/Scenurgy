@@ -85,7 +85,7 @@ const unit=(v:XYZ):XYZ=>{const n=Math.hypot(...v)||1;return [v[0]/n,v[1]/n,v[2]/
  * carries a stable component ID and substance independently from its colour. */
 export class Survey {
   private buckets=new Map<Ink,Bucket>();
-  constructor(readonly lod:LOD){}
+  constructor(readonly lod:LOD, readonly baseFacadeLod:LOD=lod){}
   /** Draw an outward-facing triangle; explicitly orient it if input survey ring winding varies. */
   tri(id:string,kind:string,ink:Ink,a:XYZ,b:XYZ,c:XYZ,away?:XYZ,cornerNormals?:readonly [XYZ,XYZ,XYZ]) {
     let n=cross(sub(b,a),sub(c,a)); if(Math.hypot(...n)<1e-10)return;
