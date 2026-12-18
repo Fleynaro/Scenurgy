@@ -110,3 +110,6 @@ export function drawWestTimberPlanOwners(d:Survey,id:string,plans:readonly numbe
  }
  roofs(d,p,plans,o);return true;
 }
+
+export {across as projectedRoofCoordinate,roofY as evaluatedRoofHeight,roofs as drawPhotoRoofSlices};
+export type {Plate as PhotoRoofPlate};
