@@ -6,7 +6,7 @@ import {observedCard,Survey,type Ink,type XYZ} from "../../../construction/obser
  * existing joined survey polygon once; it is not a second geometry store. */
 type FaceStrip=readonly [kind:string,ink:Ink,u0:number,u1:number,y0:number,y1:number,projection?:number];
 type FrontMass={part:string;edge:number;finish:Ink;bands:readonly FaceStrip[]};
-type RidgeMass={part:string;pitch:number;ends:number;cross?:{edge:number;centre:number;width:number;pitch:number;reach:number}};
+type RidgeMass={part:string;pitch:number;ends:number;ink?:Ink;cross?:{edge:number;centre:number;width:number;pitch:number;reach:number}};
 export interface RoughNeSpec {
  id:string; class:"dwelling"|"outbuilding"|"mixed"|"public"; numbers:readonly string[];
  residentialParts:readonly string[]; boundary:"inside"|"border";
@@ -98,7 +98,7 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
   const hip=h===null||!photos?undefined:mass?hips(rings[0]!,h,mass.pitch,mass.ends,mass.cross):creamUpper?hips(rings[0]!,h,1.0,0):clipped?hips(rings[0]!,h,.87,1.75):spec.photo==="yellow-hip"&&part.id===spec.id?hips(rings[0]!,h):undefined;
   const atTop=(p:Pt,y:number):XYZ=>[p[0],y,p[1]];
   for(let i=0;i<poly.roof.length;i+=3){const t=[0,1,2].map(j=>points[poly.roof[i+j]!]!);
-   if(hip)hip.visit(t,(a,b,c)=>d.tri(id+".roof","partialPhotoRoof","brownSlateRoof",a,b,c,[0,1,0]));
+   if(hip)hip.visit(t,(a,b,c)=>d.tri(id+".roof","partialPhotoRoof",mass?.ink??"brownSlateRoof",a,b,c,[0,1,0]));
    else d.tri(id+".roof",h===null?"sourceFootprint":"sourceHeightDraftRoof",h===null?"stone":"roof",atTop(t[0]!,h??.013),atTop(t[1]!,h??.013),atTop(t[2]!,h??.013),[0,1,0]);}
   if(h===null){unknown++;continue;}
   for(const [ri,r] of rings.entries()){

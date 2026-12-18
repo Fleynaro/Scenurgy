@@ -27,5 +27,16 @@ A fifth partial exterior, 1984739701, has the characteristic ochre wall and
 orange/blue bands clearly seen from three public locations. Only its west
 face is drafted from those photographs and its six metre archive top is
 unchanged. No entries, routes to premises, interiors or private sides were
-inferred. All five partial owners remain separate from fully qualified
+inferred. Partial owners remain separate from fully qualified
 address/model counts.
+
+## Three smaller visible street-facing volumes
+
+The low metal hip of 6799776254 is visible from different exterior vantage
+points and clips to the original long single-storey shell. The upper fascia
+of 4123505952 is recorded separately from the wall in front of it. Near the
+other street, 4137120606 has distinctive pale cladding with blue accent faces
+under a low cap. For the latter two, the original three-metre top remains
+intact. These three additions are partial exteriors only; they neither
+describe nor infer entries, privacy screens, adjacent playground enclosures
+or hidden surfaces. No source geometry packet or panorama is replaced.
