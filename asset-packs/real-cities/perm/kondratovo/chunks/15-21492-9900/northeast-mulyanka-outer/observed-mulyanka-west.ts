@@ -1,3 +1,4 @@
+import {drawMulyankaOliveFront} from "./observed-mulyanka-olive-front";
 import {drawShkolnayaCourtPlay,shkolnayaCourtPlay,shkolnayaCourtPlayBounds} from "./observed-shkolnaya-court-play";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../construction/observed-model";
 
@@ -52,6 +53,8 @@ export function drawMulyankaWestWall(d:Survey,group:string,part:string,face:stri
   const u=(q.p[0]-w.a[0])*e+(q.p[1]-w.a[1])*n,off=(q.p[0]-w.a[0])*w.n[0]+(q.p[1]-w.a[1])*w.n[1];
   return Math.abs(off)<.27&&u>1.3&&u<L-1.3?[{...q,u}]:[];
  });
+ const documented=drawMulyankaOliveFront(d,group,part,face,w,entries.map(a=>a.u));
+ if(!documented){
  const strips=Math.max(2,Math.round(L/(detail?4.6:5.7))),floors=requestedFar?3:Math.round((w.h-.95)/2.92),step=(w.h-1.35)/floors;
  layer("substrate","sourceWall","chalk",0,L,0,w.h);
  layer("charcoal-plinth","sourcePlinth","seamConcrete",0,L,0,.65,.002);
@@ -74,6 +77,7 @@ export function drawMulyankaWestWall(d:Survey,group:string,part:string,face:stri
     layer("mullion."+i+"."+j+"."+k,"windowMullion","frame",x-.024,x+.024,h,top,v+.005);
    }
   }
+ }
  }
  for(const s of entries){
   const key=pre+"entry."+s.id,H=.38,W=1.09,D=1.45;
