@@ -8,7 +8,7 @@ type Entry={ring:readonly [XZ,XZ,XZ,XZ];streetEdge:number;kind:Kind;sourceHeight
 export const slobodyNikolskayaCornerOwners:Readonly<Record<string,Entry>>={
  "1580411544":{ring:[[736.53,-662.11],[743.20,-677.07],[732.73,-681.84],[726.06,-666.60]],streetEdge:0,kind:"steep-gable",sourceHeight:8,eave:8,rise:3.1,wall:"warmBrick",roof:"brownSlateRoof",photos:["1408485979_649063067_23_1759225118","1408487154_649065840_23_1759225123"]},
  "1580411584":{ring:[[796.89,-652.90],[801.33,-663.69],[785.78,-670.08],[781.33,-659.25]],streetEdge:2,kind:"hip-with-chimneys",sourceHeight:8,eave:8,rise:1.9,wall:"honey",roof:"brownSlateRoof",photos:["1408485979_649063067_23_1759225118","1408487154_649065840_23_1759225123"]},
- "6457135072":{ring:[[770.22,-664.65],[767.05,-656.71],[772.76,-654.49],[775.94,-662.42]],streetEdge:0,kind:"pavilion",sourceHeight:6,eave:2.22,rise:1.08,wall:"pale",roof:"wineSheetRoof",photos:["1408485979_649063067_23_1759225118","1408487154_649065840_23_1759225123"]},
+ "6457135072":{ring:[[770.22,-664.65],[767.05,-656.71],[772.76,-654.49],[775.94,-662.42]],streetEdge:0,kind:"pavilion",sourceHeight:6,eave:2.22,rise:1.08,wall:"pale",roof:"brownSlateRoof",photos:["1408485979_649063067_23_1759225118","1408487154_649065840_23_1759225123"]},
  "6799063294":{ring:[[739.70,-654.18],[747.64,-650.68],[750.18,-657.35],[742.56,-660.84]],streetEdge:1,kind:"open-carport",sourceHeight:6,eave:2.67,rise:.19,wall:"warmBrick",roof:"agedBrownRibbedMetal",photos:["1408484690_649060216_23_1759225114","1408485979_649063067_23_1759225118"]},
 };
 const xyz=([x,z]:XZ,y:number):XYZ=>[x,y,z];
@@ -80,7 +80,13 @@ function lowStructure(s:Survey,id:string,p:Entry,c:readonly [XZ,XZ,XZ,XZ]){
  if(!isOpen){
   for(let i=0;i<4;i++){
    const A=c[i]!,B=c[(i+1)%4]!,m=xyz(mix(A,B),p.eave*.5),distance=Math.hypot(B[0]-A[0],B[1]-A[1]),v:XZ=[(B[0]-A[0])/distance,(B[1]-A[1])/distance];
-   s.box(id+".lightweightWall","observedPavilionInfill",i===0?"blankDrum":p.wall,m,v,[-v[1],v[0]],distance,p.eave,.16);
+   if(i===0){
+    // In both oblique street photos, the pale screen ends before the north corner;
+    // the same roof continues over an open covered bay toward the vegetation.
+    const width=distance*.64;
+    s.box(id+".lightweightWall","observedPavilionInfill","blankDrum",xyz(mix(A,B,.32),p.eave*.5),v,[-v[1],v[0]],width,p.eave,.16);
+    s.box(id+".openPavilionPost","observedPavilionPost","shopWalnut",xyz(mix(A,B,.655),p.eave/2),v,[-v[1],v[0]],.12,p.eave,.14);
+   }else s.box(id+".lightweightWall","observedPavilionInfill",p.wall,m,v,[-v[1],v[0]],distance,p.eave,.16);
   }
  }
  for(const row of [0,1])for(const t of [0,.5,1]){

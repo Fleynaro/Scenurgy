@@ -21,6 +21,7 @@ describe("Previously unseen east corner observed from upper Slobodskaya",()=>{
    expect(unchanged.sourceVolumes).toBe(changed.sourceVolumes);expect(unchanged.maxHeightM).toBe(p.sourceHeight);
    const tag=`nikolskayaObserved${id}`;expect(parts(a).some(x=>x.startsWith(tag)&&x.includes(type[Number(id) as keyof typeof type]))).toBe(true);
    expect(parts(f).some(x=>x.startsWith(tag))).toBe(true);expect(parts(raw).some(x=>x.startsWith(tag))).toBe(false);
+   if(p.kind==="pavilion")expect(parts(a).some(x=>x.endsWith(".openPavilionPost"))).toBe(true);
    if(p.kind==="open-carport")expect(parts(a).every(x=>!x.includes("publicMasonry")&&!x.includes("lightweightWall")&&!x.startsWith(`rough${id}.`))).toBe(true);
   }
   const overview=new Survey("far"),now=new Survey("near"),base=new Survey("near"),noHomes=new Survey("near");
