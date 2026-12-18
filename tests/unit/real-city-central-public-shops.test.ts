@@ -70,6 +70,29 @@ describe("central retail owners",()=>{
      expect(geometry(a,".entryCanopyUpright.14.95").length).toBeGreaterThan(0);
    }
  });
+ it("gives 5A separate façades instead of projecting the 5/1 photograph through its occluder",()=>{
+   const owner="kondratovo."+orange.group+"."+orange.group;
+   for(const lod of ["near","mid","far"] as const){
+     const m=build(orange.group,lod),a=build(orange.group,lod,"archive"),s=parts(m);
+     expect(m.facts).toMatchObject({sourceVolumes:1,sourceDoorAnchors:0,anchoredDoors:0});
+     expect(m.meshes.some(b=>b.part==="realcity.weatheredAnthraciteRoof"&&b.stock==="metal")).toBe(true);
+     expect(geometry(m,owner+".base")).toEqual(geometry(a,owner+".base"));
+     expect(s.filter(x=>x.startsWith(owner+".wall.0.3.")&&x.includes(".observedEastWhitePane.")&&x.endsWith(".casing")))
+       .toHaveLength(3);
+     expect(s.filter(x=>x.startsWith(owner+".wall.0.2.")&&x.includes(".observedNorthSmallSash.")&&x.endsWith(".casing")))
+       .toHaveLength(2);
+     expect(geometry(m,".westOpaqueGreenField")).toHaveLength(6);
+     expect(s.some(x=>x.includes(".glazedBank.")||x.includes(".entry."))).toBe(false);
+     expect(s.some(x=>x.includes(".northSilverHood.roof"))).toBe(true);
+     for(const i of [0,1]){
+       const support=geometry(m,".northSilverHood.support."+i+".0");
+       expect(Math.min(...support.map(x=>x[1]))).toBe(0);
+       expect(Math.max(...support.map(x=>x[1]))).toBeGreaterThan(2.71);
+       expect(Math.max(...support.map(x=>x[1]))).toBeLessThan(2.79);
+     }
+     expect(geometry(a,".northSilverHood.roof")).toHaveLength(0);
+   }
+ });
  it("does not introduce a partition wall on the source tile boundary",()=>{
   for(const group of [green,grey]){
     const part=group.parts[0]!;

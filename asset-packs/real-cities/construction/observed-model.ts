@@ -33,6 +33,7 @@ export const swatches = {
   kondratovoFourSand:[0xb4a07e,"concrete",.91,0,"concrete"],
   kondratovoFivePeach:[0xdfb297,"plaster",.88,0,"concrete"],
   weatheredTealRoof:[0x387c79,"metal",.66,.35,"metal"],
+  weatheredAnthraciteRoof:[0x656467,"metal",.76,.26,"metal"],
   panelConcrete:[0x9c9986,"concrete",.91,0,"concrete"], fadedZincRoof:[0x777d7d,"metal",.63,.39,"metal"],
   seamConcrete:[0x7b786e,"concrete",.96,0,"concrete"],
   stone:[0x92908a,"concrete",.88,0,"concrete"], roof:[0x66696b,"asphalt",.91,0,"roofing"],
