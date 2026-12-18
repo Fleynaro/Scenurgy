@@ -8,6 +8,7 @@ export const surveyViews={
  kiosk:cameraFromSurvey(-.8875559,2.2,-28.2898213,207.8546386,0,68,540/340),
  street:cameraFromSurvey(-6.745377,2.2,-119.394621,0,0,90,480/306),
  school:cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306),
+ twoA:cameraFromSurvey(278.4039859203,2.2,-132.8633570865,46.5520144,40.2369506,101,784/480),
  eastBlock:cameraFromSurvey(east,2.2,north,230,5,77,1.62),
  frontages:cameraFromSurvey(-165,145,-225,42,-37,75,1.55),
 } as const;
