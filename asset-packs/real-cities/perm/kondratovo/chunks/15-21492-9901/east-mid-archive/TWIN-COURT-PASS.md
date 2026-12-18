@@ -1,0 +1,5 @@
+# Twin street fronts and the red play court
+
+The exterior of 4622388623 is the public Panorama 1408534249 view of house No.3: narrow mint stair panels, offwhite glazed bands, grey apron and a white-mullioned ground entry. 4622394713 uses the public 1408536468 and 1408531633 views: tall mint-and-mustard mosaic panels above the three surveyed entry positions. The tile pattern is a procedural approximation. Neither photos nor baked lighting are assets.
+
+The court in game cell x12-z11 is limited to visible red play surfacing, one swing bay, two identified benches and a bin near the already authored 17 m fence. The four corners and equipment feet were estimated from pavement-level panorama 1408527723 under a nominal level-ground camera at 2.2 m. The nearby 5923371 and 10074458 archive pedestrian axes do not intersect the reconstructed red patch. Existing road and drainage layouts, sidewalk networks, source building heights and original entrance coordinates are unchanged. No cars, people or inferred decorative copies were added. Far keeps the old inexpensive facade and skips the new court furnishings.

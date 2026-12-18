@@ -1,5 +1,6 @@
 
 import type {Ink, Survey, XYZ, XZ} from "../../../../../construction/observed-model";
+import {drawEastCourt} from "./court";
 import source from "./streetfront.source.json";
 import baked from "./streetfront.generated.json";
 
@@ -20,6 +21,7 @@ const to=(h:number)=>(p:number[]):XYZ=>[p[0]!/1000,h,p[1]!/1000];
 /** The pavement and lawns have archive-owned XY rings. Furniture uses visible
  * panorama footpoints, estimated with a level datum; no lane or building moves. */
 export function drawEastStreetfront(s:Survey,cell?:string):void{
+ drawEastCourt(s,cell);
  for(const [id,cellPatches] of Object.entries(patches)){
   if(cell!==undefined&&cell!==id)continue;
   for(const kind of ["road","walk","green"] as const){

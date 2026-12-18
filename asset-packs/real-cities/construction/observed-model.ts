@@ -55,6 +55,7 @@ export const swatches = {
   vergeAutumnLeaf:[0x877749,"plaster",.96,0,"foliage"],
   // Neutral cartographic water, not an asserted water level or dynamic optical simulation.
   stillWaterLayout:[0x58777d,"glass",.32,0,"water"],
+  eastCourtRubber:[0x793f38,"asphalt",.97,0,"rubber"],
   roadsideTurf:[0x5d6c3d,"turf",.94,0,"soil"], vergeDirtTread:[0x796d56,"stone",.979,0,"soil"],
   roadWingTarmac:[0x6c6a65,"asphalt",.94,0,"asphalt"],
   roadPaintBrightYellow:[0xd7ae5b,"marking",.85,0,"paint"],
