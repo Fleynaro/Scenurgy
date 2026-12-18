@@ -20,7 +20,7 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
   const expandedIds=Object.keys(northeastExpansionCellBounds);
-  expect(expandedIds).toEqual([...new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7"])]);
+  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9"]));
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
@@ -100,4 +100,19 @@ it("loads Yablokova 6 once using bounds covering its real cross-cell footprint",
   expect(bounds[3]).toBeGreaterThan(-672);
   const standalone=catalog.find(c=>c.id==="perm-kondratovo-yablokova-6")!;
   expect((await standalone.build(vals)).facts?.sourceGroup).toBe("6013131836");
+});
+it("registers the five coarse Yablokova sources individually and streams each exactly once", async()=>{
+  const vals={...v,lod:"far",heightMode:"panorama"}, provider=card.spatial!;
+  const routes=[["1562720968","x9-z11"],["1562720972","x10-z11"],["4556209091","x10-z10"],["5650946687","x8-z9"],["6013127916","x9-z6"]] as const;
+  const layer=await provider.cell(vals,"overview","far");
+  for(const [gid,id] of routes){
+    const c=catalog.find(c=>c.id==="perm-kondratovo-yablokova-shell-"+gid)!;
+    expect((await c.build(vals)).facts?.sourceGroup).toBe(gid);
+    const owner=await provider.cell(vals,id,"far");
+    const parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith("kondratovo."+gid+"."))).sort();
+    expect(parts(owner).length).toBeGreaterThan(0);
+    expect(parts(owner)).toEqual(parts(layer));
+    expect(owner.facts?.nativeOwnerDraws).toBe(1);
+  }
+  expect((await provider.cell(vals,"x15-z9","far")).meshes.length).toBeGreaterThan(0);
 });
