@@ -4,6 +4,7 @@ import { sourceCards, streetCard } from "./perm/kondratovo/surfaces-gallery";
 import { buildDistrictDressing, featureCards } from "./perm/kondratovo/features";
 import {buildRegionalContext,promotedGroups} from "./perm/kondratovo/area/district";
 import {areaTiles} from "./perm/kondratovo/area/catalog.generated";
+import {draftCards} from "./perm/kondratovo/area/draft-cards";
 import {draftOwners} from "./perm/kondratovo/area/draft-owners";
 import {draftJobs,drawDraftJobs} from "./perm/kondratovo/area/draft-jobs";
 import {Survey} from "./construction/observed-model";
@@ -27,5 +28,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   });
   return withDraft.build(values);
 }};
-export default stagedGallery([districtCard,...cards,...sourceCards,groundStudyCard],
+export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,groundStudyCard],
   {profile:"landscape",floor:"none",sky:"day"});

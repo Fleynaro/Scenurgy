@@ -1,3 +1,6 @@
+import {drawSadovoeFrontage} from "../chunks/15-21490-9903/streets/sadovoe-frontage";
+import {drawSouthCentralStreets} from "../chunks/15-21490-9903/drafts-south-central/streets/sadovyy-mouth";
+import {drawNortheastTowerTrafficPost} from "../chunks/15-21491-9902/northeast-tower-street";
 import {Survey} from "../../../construction/observed-model";
 import {drawEightVerge} from "../chunks/15-21490-9902/number-eight-verge";
 import {drawFourNorthWalk} from "../chunks/15-21490-9902/residential-four-north/draw";
@@ -45,12 +48,15 @@ export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressI
 export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>=new Set()):GalleryModel {
  const region=archiveDistrict(areaTiles,new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,reviewedRingSeam);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
+ const streetExtras=new Survey(plants.lod);
+ const southwestBay=drawSadovoeFrontage(streetExtras,areaTiles),northeastPosts=drawNortheastTowerTrafficPost(streetExtras);
+ drawSouthCentralStreets(streetExtras);
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
  const busStopSurvey=new Survey(plants.lod),busStop=drawSadovoeBusStop(busStopSurvey,areaTiles);
  const markedParking=new Survey(plants.lod),reserved=drawMarketForecourt(markedParking,areaTiles),mouth=drawMarketPavedMouth(markedParking,areaTiles),alongStore=drawBrickSideParking(markedParking,areaTiles);
- return {...region,meshes:[...region.meshes,...busStopSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-bus-stop/"+m.part})),...westPlanting.model().meshes.map(m=>({...m,part:"owned/karl-marx-8-verge/"+m.part})),...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part})),...northFront.model().meshes.map(m=>({...m,part:"owned/karl-marx-4-north/"+m.part}))],facts:{...region.facts,...island,...marketCanopy,...eightVerge,...fourNorthWalk,...reserved,...mouth,...alongStore,...crossingFacts,...busStop,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
+ return {...region,meshes:[...region.meshes,...streetExtras.model().meshes.map(m=>({...m,part:"owned/six-sector-streets/"+m.part})),...busStopSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-bus-stop/"+m.part})),...westPlanting.model().meshes.map(m=>({...m,part:"owned/karl-marx-8-verge/"+m.part})),...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part})),...northFront.model().meshes.map(m=>({...m,part:"owned/karl-marx-4-north/"+m.part}))],facts:{...region.facts,...southwestBay,northeastPosts,...island,...marketCanopy,...eightVerge,...fourNorthWalk,...reserved,...mouth,...alongStore,...crossingFacts,...busStop,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
  "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Групп с отдельными фасадами":promotedAddressGroups.size,"Частично сверенные группы, отдельно":partialAddressIds.length,"Отдельно проработанных уличных объектов из слоя зданий":1,
  "Площадь контура, км²":+(meta.extentM2/1e6).toFixed(3),
  "Граница выбранной области":"По пользовательской схеме, погрешность границы около "+meta.borderUncertaintyM+" м; положения домов взяты из геометрии.",
