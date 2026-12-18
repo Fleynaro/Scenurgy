@@ -98,5 +98,5 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
   return surveyed;
  }
  return surveyed+drawYablokovaHousingStrip(s,id,!overview)+Number(!!drawArtemyevskayaPublicShell(s,id,!overview))
-  +drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id)+(overview?0:drawNortheastMulyankaOuter(s,id)+drawNorthwestHousing(s,id));
+  +drawNortheastMulyankaFirstBlock(s,id,true,!overview)+drawEastMidDistrict(s,id,!overview)+(overview?0:drawNortheastMulyankaOuter(s,id)+drawNorthwestHousing(s,id));
 }

@@ -33,8 +33,8 @@ for(const [id,entry] of Object.entries({...survey,...supplementalSurvey})){
 }
 export const eastMidDistrictBounds=Object.freeze(boxes);
 export const eastMidDistrictCards=Object.values(owners).map(o=>o.card);
-export function drawEastMidDistrict(s:Survey,cell?:string):number{
+export function drawEastMidDistrict(s:Survey,cell?:string,detail=true):number{
  const ids=(cell===undefined?Object.keys(owners):idsByCell[cell]??[]) as readonly Id[];
- for(const id of ids)owners[id].place(s);
+ for(const id of ids)owners[id].place(s,"panorama",detail);
  return ids.length;
 }

@@ -1,3 +1,4 @@
+import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {Survey,observedCard,type XZ} from "../../../../../construction/observed-model";
 import generated from "./housing.generated.json";
 
@@ -25,12 +26,13 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
  * @param planOnly show top projection on the overview plane rather than full extents. */
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
- if(!planOnly)for(const [lo,hi,x,z,X,Z] of envelope.walls as [number,number,number,number,number,number][]){
-  d.quad(k+".wall","archivedBuildingWall","stone",[x-ox,lo,z-oz],[X-ox,lo,Z-oz],[X-ox,hi,Z-oz],[x-ox,hi,z-oz],[Z-z,0,x-X]);
+ const style=baseFacadeStyle(id,Math.max(3,...envelope.tops.map(t=>t[0]!)),Math.max(envelope.bounds[2]-envelope.bounds[0],envelope.bounds[3]-envelope.bounds[1]));
+ if(!planOnly)for(const [i,[lo,hi,x,z,X,Z]] of (envelope.walls as [number,number,number,number,number,number][]).entries()){
+  paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3},style);
  }
  for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
   const y=planOnly?.034:h;
-  d.tri(k+".roof","archivedBuildingCap","roof",[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
+  d.tri(k+".roof","archivedBuildingCap",planOnly?"roof":style.roof,[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
  }
  for(const [x,z,X,Z,u,v] of envelope.plans as [number,number,number,number,number,number][]){
   d.tri(k+".plan","archivedUnknownHeightFootprint","seamConcrete",[x-ox,.017,z-oz],[X-ox,.017,Z-oz],[u-ox,.017,v-oz],[0,1,0]);

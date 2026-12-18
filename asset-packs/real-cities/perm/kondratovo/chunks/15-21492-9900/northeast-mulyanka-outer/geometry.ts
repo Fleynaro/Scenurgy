@@ -1,3 +1,4 @@
+import {baseFacadeStyle,paintBaseFacade,type BaseFacadeEvidence} from "../../../construction/base-facade";
 import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-model";
 import source from "./source.json";
 export type Owner=keyof typeof source.groups;
@@ -13,11 +14,17 @@ export function ownerCell(id:Owner){
 }
 /** Verbatim MapToGame parts as height-bearing massing. No invented pitched
  * roofs or inferred extra floors. Full-signed polygon interior rings remain open. */
-export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string):boolean{
+export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detail=true):boolean{
  if(cell!==undefined&&cell!==ownerCell(id))return false;
  for(const part of source.groups[id]){
   const key="kondratovo.mulyanka."+id+"."+part.src.partId;
-  for(const roof of part.roof)d.tri(key+".roof","sourceRoof","roof",link(roof[0]!,part.h),link(roof[1]!,part.h),link(roof[2]!,part.h),up);
+  const observed:Readonly<Record<string,BaseFacadeEvidence>>={
+   "5413008086":{wall:"chalk",accent:"yablokovaMuralOlive",accentPattern:"vertical-bays",glass:"glass3",basis:"1408538750,1408532792"},
+   "5413011396":{wall:"chalk",accent:"terra",accentPattern:"vertical-bays",glass:"glass3",basis:"1408530533,1408528974"},
+   "5170197746":{wall:"chalk",accent:"weatheredGreenRoof",accentPattern:"vertical-bays",glass:"glass3",basis:"1408535829,1408537723"},
+  };
+  const style=baseFacadeStyle(id,part.h,undefined,part.h<3.25?"urban-structure":undefined,observed[id]);
+  for(const roof of part.roof)d.tri(key+".roof","sourceRoof",detail?style.roof:"roof",link(roof[0]!,part.h),link(roof[1]!,part.h),link(roof[2]!,part.h),up);
   for(const [ringIndex,ring] of part.rings.entries()){
    const winding=Math.sign(ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length]!;return s+p[0]!*q[1]!-p[1]!*q[0]!;},0));
    // Winding includes any holes; they face into their own courtyard.
@@ -25,7 +32,9 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string):bool
     const p=ring[i]!,q=ring[(i+1)%ring.length]!,dx=q[0]!-p[0]!,dz=q[1]!-p[1]!,n=Math.hypot(dx,dz);
     if(n<.001)continue;
     const sign=ringIndex===0?winding:-winding,out:XYZ=[sign*dz/n,0,-sign*dx/n];
-    d.quad(key+".facade."+i,"sourceWall",body,link(p,0),link(q,0),link(q,part.h),link(p,part.h),out);
+    const a=link(p,0),b=link(q,0),face=key+".facade."+i;
+    if(detail)paintBaseFacade(d,{id:face,a:[a[0],a[2]],b:[b[0],b[2]],outward:[out[0],out[2]],top:part.h,blank:part.h<3.2},style);
+    else d.quad(face,"sourceWall",body,a,b,link(q,part.h),link(p,part.h),out);
    }
   }
  }

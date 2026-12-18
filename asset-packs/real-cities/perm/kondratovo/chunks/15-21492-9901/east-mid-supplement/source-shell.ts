@@ -24,5 +24,5 @@ export function archiveOwner(src:Source){
   return {sourceGroup:src.id,sourcePartCount:src.parts.length,missingHeightParts:src.parts.length,sourceFrame:"perm-kondratovo-enu-v1"};
  }
  const card=observedCard("perm-kondratovo-archive-"+src.id,"Кондратово · "+src.id,"Пермь / Кондратово / Дома","Исходный контур; высота в архиве не указана.",lod=>{const s=new Survey(lod);return s.model(draw(s,true));});
- return {place:(s:Survey)=>draw(s),card};
+ return {place:(s:Survey,_mode?:"panorama"|"archive",_detail?:boolean)=>draw(s),card};
 }
