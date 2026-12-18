@@ -1,20 +1,35 @@
 import source from "./east-five.json";
+import {Survey,type LOD} from "../../../../../construction/observed-model";
 import type {HouseReview} from "../../../construction/surveyed-house";
 import {eastResidence} from "./east-lod";
+import {drawFiveObservedWall} from "./east-five-observed";
+import {drawFiveObservedRelief} from "./east-five-relief";
 
-/** Source group 105875239. The east courtyard photos confirm peach colored panel bays and significant white enclosed projections; leave masked wall finishes plausible, not surveyed.
- * Facade trim is assembled procedurally; reference pixels are never a material. */
+/** Source group 105875239. The 123-edge source perimeter belongs to one
+ * owner; the sweeping ribbons, single projections and portals are separate
+ * interpretable facade details, not copies of a neighboring house. */
 const profile:HouseReview={
-  description:"Дом №5: персиковые панели во дворе, белые выступающие лоджии и тёплый низ. Угловой план следует обеим частям карты, не габаритному прямоугольнику.",
-  unobserved:{family:"plain",bayM:3.62,wall:"warmBrick",detail:"chalk"},
-  fronts:{
-    east:{family:"ochre-columns",bayM:4.95,wall:"warmBrick",detail:"chalk"},
-    north:{family:"ochre-columns",bayM:4.8,wall:"warmBrick",detail:"chalk"},
-  },
-  streetPlinth:"warmBand",
+  description:"Дом №5: пятиэтажный корпус с широкими светлыми галереями, отдельными лоджиями и орнаментом на белом верхнем поясе. Со стороны двора видна тёплая панельная отделка и широкие крытые входы. За деревьями и с обратной стороны отделка условная.",
+  unobserved:{family:"plain",bayM:3.85,wall:"sill",detail:"chalk"},
+  fronts:{},
+  streetPlinth:"salmonPanel",
   floors:()=>5,
-  sightings:["1408434827_649042320_23_1691909582","1408435924_649042376_23_1691909585","1408437785_649040714_23_1691909594"],
+  sightings:["1408441711_649041478_23_1691909422","1408437469_649041961_23_1691909590","1408437326_649034360_23_1759225461"],
+  facadeEvidence:"Street/yard projections, molding and porches reviewed across independent public stations; rear finish provisional",
+  buildObservedWall:drawFiveObservedWall,
 };
-
-/** This fixed address owns one external mesh builder, independent of neighbors. */
-export const houseEastFive=eastResidence(source,profile);
+const building=eastResidence(source,profile);
+export const houseEastFive={
+  card:{...building.card,async build(v:Parameters<typeof building.card.build>[0]){
+    const body=await building.card.build(v);
+    if(v.heightMode==="archive")return body;
+    const lod:LOD=v.lod==="far"?"far":v.lod==="mid"?"mid":"near",d=new Survey(lod);
+    drawFiveObservedRelief(d,true);
+    return {...body,meshes:[...body.meshes,...d.model().meshes]};
+  }},
+  place(d:Survey,mode:Parameters<typeof building.place>[1]="panorama"){
+    const f=building.place(d,mode);
+    if(mode==="panorama")drawFiveObservedRelief(d);
+    return f;
+  },
+};
