@@ -72,6 +72,11 @@ assert 72<patch.area<77 and patch.intersection(old_pavement).area<1e-8
 patch_support=unary_union([old_pavement,patch])
 assert patch_support.buffer(.002).covers(omitted)
 assert patch.distance(a)<.003 and patch.distance(b)<.003
+walk_ids={"10464404","14616827"}
+old_walk=unary_union([ribbon(LineString([(x/100,z/100) for x,z in l]),1.6)
+                     for f in archive["streets"] if f["kind"]=="walk" and f["id"] in walk_ids
+                     for l in f["lines"]])
+assert not old_walk.is_empty
 
 crossings=[]
 layers=[("3495268.weld","weld",patch)]
@@ -94,18 +99,23 @@ for row,id,roadId,support,count,depth,bar,poses,yaw,refs in settings:
         target=q.intersection(source)
         assert target.geom_type=="Point"
         x,z=target.coords[0]
-    span=6.62 if count==13 else 5.85
+    span=6.62 if count==13 else 5.30
     def vertex(u,v):return x+u*nx-v*nz,z+u*nz+v*nx
-    total=0
+    total=0;sidewalk_cut=0
     for j in range(count):
         c=(span-bar)*(j/(count-1)-.5)
         U,V=c-bar/2,c+bar/2
         pg=Polygon([vertex(U,-depth/2),vertex(V,-depth/2),vertex(V,depth/2),vertex(U,depth/2)]).intersection(support.buffer(-.048))
+        if id=="740830":
+            paved_only=pg.difference(old_walk.buffer(.02))
+            sidewalk_cut+=pg.area-paved_only.area
+            pg=unary_union(polys(paved_only))
         assert not pg.is_empty and support.covers(pg)
+        if id=="740830":assert pg.geom_type=="Polygon" and pg.intersection(old_walk).area<1e-8
         total+=pg.area
         layers.append((id+".stripe"+str(j),"yellow" if count==13 and j%2 else "white",pg))
     crossings.append({"row":row,"id":id,"roadId":roadId,"sourceAxis":[mm(a),mm(b)],"paintCenter":mm((x,z)),
-                      "paintBands":count,"estimatedBandWidthM":bar,"estimatedDepthM":depth,"paintAreaM2":round(total,3),"publicImages":refs})
+                      "paintBands":count,"estimatedPaintSpanM":span,"estimatedBandWidthM":bar,"estimatedDepthM":depth,"paintAreaM2":round(total,3),"excludedSidewalkM2":round(sidewalk_cut,3),"publicImages":refs})
     for i,at in enumerate(poses):
         assert support.distance(Point(at))>.11
         signs.append({"crossing":id,"at":at,"yaw":yaw,"estimatedHeightM":2.37,

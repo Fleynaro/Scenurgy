@@ -27,6 +27,8 @@ describe("two southern Kamskaya photo crossings and their existing-network hando
    expect(new Set(shapes.filter(t=>t.kind==="yellow").map(t=>t.id)).size).toBe(p.id==="740563"?6:0);
    expect(shapes.flatMap(f=>f.triangles).reduce((a,t)=>a+Math.abs(cross(t[0]!,t[1]!,t[2]!))/2,0)).toBeCloseTo(p.paintAreaM2,2);
   }
+  expect(v.crossings.map(q=>q.excludedSidewalkM2)).toEqual([0,.203]);
+  expect(v.crossings.map(q=>q.estimatedPaintSpanM)).toEqual([6.62,5.30]);
   expect(v.signs).toHaveLength(4);
  });
  it("closes just the exact missing source excursion at the same physical datum",()=>{
