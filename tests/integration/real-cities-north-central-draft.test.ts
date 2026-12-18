@@ -25,7 +25,7 @@ describe("Kondratovo north-central draft owners",()=>{
    for(const lod of ["near","mid","far"]){const m=await by["105870552"].card.build({lod});const parts=m.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);
     expect(m.facts?.roundedLoggiaStacks).toBe(8);expect(m.facts?.observedStoreys).toBe(5);
     expect(m.facts?.sourceDoorAnchors).toBe(4);
-    for(const [id] of entranceSurvey)expect(parts.some(s=>s==="nc7.door."+id)).toBe(true);
+    for(const [id] of entranceSurvey){expect(parts.some(s=>s==="nc7.door."+id)).toBe(true);expect(parts.some(s=>s==="nc7.porch."+id+".outer.rail.1.0")).toBe(true);} expect(m.facts?.publicEntryPorches).toBe(4);
     for(let i=0;i<8;i++)expect(parts.some(s=>s.startsWith("nc7.bay."+i+"."))).toBe(true);
    }
  });

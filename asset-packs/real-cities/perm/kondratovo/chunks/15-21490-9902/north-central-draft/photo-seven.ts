@@ -1,3 +1,4 @@
+import {addMeasuredPorch} from "./entry-porches";
 import type {Ink,XYZ} from "../../../../../construction/observed-model";
 import {exterior,frontage} from "./exterior";
 import type {RoughFootprint,RoughProfile} from "../../../construction/rough-owner";
@@ -62,10 +63,10 @@ export function photoSeven(source:RoughFootprint,profile:RoughProfile){
    const u=(xc/100-a[0])*f.u[0]+(zc/100-a[1])*f.u[1], dp=(xc/100-a[0])*f.n[0]+(zc/100-a[1])*f.n[1];
    // The archived door centre is not the measured facade plane. Recess/hood stay on the
    // wall station; the anchor metadata keeps centimetre precision through all LODs.
-   block("entryRecess."+id,"umber",u,1.22,.13,1.63,2.44,.36,"entryRecess");
-   pane("door."+id,"door",u-.57,u+.57,0,2.17,Math.max(.34,dp+.03),"residentialDoor");
-   block("hood."+id,"chalk",u,2.53,.61,2.26,.20,1.3,"entranceCanopy");
-   if(!far){block("canopyTrim."+id,"russet",u,2.51,1.25,2.29,.17,.12,"canopyFascia");}
+   addMeasuredPorch(s,f,u,"nc7.porch."+id);block("entryRecess."+id,"umber",u,1.84,.13,1.63,2.18,.36,"entryRecess");
+   pane("door."+id,"door",u-.57,u+.57,.81,2.83,Math.max(.34,dp+.03),"residentialDoor");
+   block("hood."+id,"chalk",u,3.12,.61,2.26,.20,1.3,"entranceCanopy");
+   if(!far){block("canopyTrim."+id,"russet",u,3.10,1.25,2.29,.17,.12,"canopyFascia");}
   }
-  return {facadeEvidence:"public south face: surveyed white rounded loggia stacks; rear provisional",reviewedStreetCameras:stations.length,sourceDoorAnchors:4,geographicDoorPoints:4,roundedLoggiaStacks:8,observedStoreys:5,maxHeightM:16.02};
+  return {facadeEvidence:"public south face: surveyed white rounded loggia stacks; rear provisional",reviewedStreetCameras:stations.length,sourceDoorAnchors:4,geographicDoorPoints:4,roundedLoggiaStacks:8,publicEntryPorches:4,observedStoreys:5,maxHeightM:16.02};
  });}
