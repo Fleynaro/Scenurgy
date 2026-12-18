@@ -11,7 +11,14 @@ import {house as fortyTwo} from "../../asset-packs/real-cities/perm/kondratovo/c
 describe("NE survey district",()=>{
  it("owns exactly 57 previously unregistered joined house groups in one streaming cell each",()=>{
   expect(new Set(Object.keys(northeastLoads)).size).toBe(57);
-  expect(Object.keys(northeastLoads).filter(id=>id in addressLoads)).toEqual([]);
+  // These measured/previously owned groups existed in this region at the
+  // survey cut. The integrated dispatcher is allowed to include the new 57
+  // later; the invariant is that none shadow these original individual builders.
+  const earlier=["1580387494","1580394464","1580618124","2003425807","3319951865","3319952095","3530479445",
+    "3908350720","4137120736","4164971749","5065282076","57228551","6151909149","7091594176"];
+  expect(earlier.filter(id=>!(id in addressLoads))).toEqual([]);
+  expect(earlier.filter(id=>id in northeastLoads)).toEqual([]);
+  expect(new Set([...earlier,...Object.keys(northeastLoads)]).size).toBe(71);
   expect(receipt.reduce((n,r)=>n+Number(r[5]),0)).toBe(70);
   expect(receipt.filter(r=>r[4]==="border")).toHaveLength(26);
   expect(northeastPartialFacadeIds).toHaveLength(4);
