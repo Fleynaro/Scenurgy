@@ -3,6 +3,7 @@ import {baseFacadeStyle,paintBaseFacade,type BaseFacadeWall} from "../../../cons
 import {eastFacadeEvidence,eastProfile} from "./facade-evidence";
 import {paintObservedStreetFront} from "./panorama-fronts";
 import {paintYablokovaTwinFront} from "./twin-fronts";
+import {paintYablokovaFourFront} from "./four-front";
 
 /** Preserve every source part, cap triangle, ring and lower extent. */
 interface Source {id:string;parts:{id:string;h:number;minH:number;polys:{rings:number[][][];roof:number[]}[]}[]}
@@ -54,7 +55,7 @@ export function archiveOwner(src:Source){
      const e=entrances.get([pi,j,ri,i].join("/"));
      const wall:BaseFacadeWall={id:key,a:[a[0],a[2]],b:[b[0],b[2]],outward:[out[0],out[2]],bottom:p.minH,top:p.h,
       blank:p.h-p.minH<3.2&&!e,...(e?{entriesAt:e}:{entryAt:null})};
-     const f=paintYablokovaTwinFront(s,src.id,p.id,j,ri,i,wall,style)??paintObservedStreetFront(s,src.id,p.id,j,ri,i,wall,style)??paintBaseFacade(s,wall,style);
+     const f=paintYablokovaFourFront(s,src.id,p.id,j,ri,i,wall,style)??paintYablokovaTwinFront(s,src.id,p.id,j,ri,i,wall,style)??paintObservedStreetFront(s,src.id,p.id,j,ri,i,wall,style)??paintBaseFacade(s,wall,style);
      modeledWindows+=f.windowCount;modeledEntrances+=e?.length??0;
     }
    }
