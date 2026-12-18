@@ -1,3 +1,4 @@
+import {drawShosseynayaObservedGable,paintShosseynayaCladHip,paintShosseynayaCottageFace} from "../shosseynaya-cottage-frontages/index";
 import {paintNorthStroiteleyFace} from "../../15-21492-9900/north-stroiteley-streetfront/facades";
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {Survey,observedCard,type XZ} from "../../../../../construction/observed-model";
@@ -27,12 +28,16 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
  * @param planOnly show top projection on the overview plane rather than full extents. */
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
+ if(!planOnly&&drawShosseynayaObservedGable(d,id,origin))return;
  const style=baseFacadeStyle(id,Math.max(3,...envelope.tops.map(t=>t[0]!)),Math.max(envelope.bounds[2]-envelope.bounds[0],envelope.bounds[3]-envelope.bounds[1]));
  if(!planOnly)for(const [i,[lo,hi,x,z,X,Z]] of (envelope.walls as [number,number,number,number,number,number][]).entries()){
+  if(paintShosseynayaCottageFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3},style);
  }
+ const observedHip=!planOnly&&paintShosseynayaCladHip(d,id,origin);
  for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
+  if(observedHip&&h===6)continue;
   const y=planOnly?.034:h;
   d.tri(k+".roof","archivedBuildingCap",planOnly?"roof":style.roof,[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
  }
@@ -43,7 +48,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
 /** Factory is fixed to each archive ID's data; it is not a selectable shape preset. */
 export const northwestHousingCards=houses.map(([id,g])=>{
  const [x,z,X,Z]=g.bounds;
- return observedCard("perm-kondratovo-archive-"+id,"Кондратово · "+id,"Пермь / Кондратово / Архивная застройка","Отдельная исходная геометрия без уточнения фасада",lod=>{
+ return observedCard("perm-kondratovo-archive-"+id,"пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ "+id,"пїЅпїЅпїЅпїЅпїЅ / пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ / пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ","пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ",lod=>{
   const d=new Survey(lod);draw(d,id,g,[(x+X)/2,(z+Z)/2],false);return d.model();
  });
 });
