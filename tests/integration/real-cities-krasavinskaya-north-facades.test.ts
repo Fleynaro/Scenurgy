@@ -14,7 +14,7 @@ describe("Krasavinskaya north source planes",()=>{
    expect(s.model().meshes.flatMap(m=>m.surfaces??[]).some(r=>r.part.includes("kondratovo.krasavinskaya.b"+id+"."))).toBe(true);
   }
   const s=new Survey("near"),res=northwestHousing["1562720955"]!;
-  for(const i of [16,18,32])expect(paintKrasavinskayaCourtFace(s,"1562720955",i,res.walls[i] as unknown as Wall)).toBe(false);
+  for(const i of [16,18,33])expect(paintKrasavinskayaCourtFace(s,"1562720955",i,res.walls[i] as unknown as Wall)).toBe(false);
  });
  it.each(lods)("%s draws original unsigned area once without moving the signed plane",(lod)=>{
   for(const key of Object.keys(krasavinskayaNorthFacades)){
