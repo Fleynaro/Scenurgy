@@ -3,6 +3,7 @@ import {drawKamaPlanting} from "../chunks/15-21491-9903/kama-public-planting";
 import {drawSouthCrossings} from "../chunks/south-pedestrian-crossings";
 import {drawPublicMarketCrossing} from "../chunks/15-21491-9903/public-market-signal";
 import {detailedCrossingAxes} from "../chunks/reviewed-crossing-owners";
+import {drawMarketPavedMouth} from "../chunks/15-21491-9903/market-forecourt-seam";
 import {drawMarketForecourt} from "../chunks/15-21491-9903/market-forecourt";
 import {drawBrickSideParking} from "../chunks/15-21491-9903/brick-side-parking";
 import {northwestRoofRevisitIds} from "../chunks/area-northwest-roof-revisit";
@@ -38,8 +39,8 @@ export function buildRegionalContext(v:GalleryValues):GalleryModel {
  const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
- const markedParking=new Survey(plants.lod),reserved=drawMarketForecourt(markedParking,areaTiles),alongStore=drawBrickSideParking(markedParking,areaTiles);
- return {...region,meshes:[...region.meshes,...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part}))],facts:{...region.facts,...reserved,...alongStore,...crossingFacts,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
+ const markedParking=new Survey(plants.lod),reserved=drawMarketForecourt(markedParking,areaTiles),mouth=drawMarketPavedMouth(markedParking,areaTiles),alongStore=drawBrickSideParking(markedParking,areaTiles);
+ return {...region,meshes:[...region.meshes,...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part}))],facts:{...region.facts,...reserved,...mouth,...alongStore,...crossingFacts,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
  "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Групп с отдельными фасадами":promotedAddressGroups.size,"Отдельно проработанных уличных объектов из слоя зданий":1,
  "Площадь контура, км²":+(meta.extentM2/1e6).toFixed(3),
  "Граница выбранной области":"По пользовательской схеме, погрешность границы около "+meta.borderUncertaintyM+" м; положения домов взяты из геометрии.",
