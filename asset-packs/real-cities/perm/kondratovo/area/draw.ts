@@ -1,6 +1,6 @@
 import type {GalleryMesh,GalleryModel,GalleryStock} from "@scenurgy/asset-sdk";
 import {parseLocalId,parseSymbol} from "@scenurgy/contracts";
-import type {AreaTile,Shape,CM} from "./types";
+import type {AreaTile,Shape,CM,ArchiveSeamJoin} from "./types";
 type Vec=readonly [number,number,number];
 type V2=readonly [number,number];
 type Range=NonNullable<GalleryMesh["surfaces"]>[number];
@@ -43,14 +43,27 @@ function walls(b:Buffer,poly:Shape,h:number){for(const [ri,ring] of poly.rings.e
  for(let i=0;i<ring.length;i++){const a=ring[i]!,c=ring[(i+1)%ring.length]!;
    b.quad(flat(a,0),flat(c,0),flat(c,h),flat(a,h),[outside*(c[1]-a[1]),0,outside*(a[0]-c[0])]);}
 }}
+const normalFor=(a:CM,b:CM):V2|undefined=>{
+ const dx=(b[0]-a[0])/100,dz=(b[1]-a[1])/100,m=Math.hypot(dx,dz);
+ return m<.035?undefined:[-dz/m,dx/m];
+};
+const ribbonPoint=(p:CM,n:V2,side:number,width:number,h:number):Vec=>
+ [p[0]/100+n[0]*width*.5*side,h,p[1]/100+n[1]*width*.5*side];
+function outsideBevel(b:Buffer,p:CM,prior:V2,next:V2,width:number,h:number){
+ const turn=prior[0]*next[1]-prior[1]*next[0],side=turn>0?-1:1;
+ if(Math.abs(turn)>.001)b.tri(ribbonPoint(p,prior,side,width,h),flat(p,h),ribbonPoint(p,next,side,width,h),[0,1,0]);
+}
+function seamBevel(b:Buffer,[prev,p,next]:ArchiveSeamJoin,width:number,h:number){
+ const a=normalFor(prev,p),c=normalFor(p,next);if(a&&c)outsideBevel(b,p,a,c,width,h);
+}
 /** Segment profiles describe only ordinary source centrelines (no HD curb survey).
- * Shares exact start/end positions at geography seams; bevel rather than extend crossed ends. */
+ * The same join geometry is used both within lines and where their gameplay owners meet. */
 function ribbon(b:Buffer,line:readonly CM[],width:number,h:number){
  let old:V2|undefined;
- for(let i=1;i<line.length;i++){const a=line[i-1]!,q=line[i]!,dx=(q[0]-a[0])/100,dz=(q[1]-a[1])/100,mag=Math.hypot(dx,dz);if(mag<.035)continue;
-  const norm:V2=[-dz/mag,dx/mag],pt=(p:CM,n:V2,side:number):Vec=>[p[0]/100+n[0]*width*.5*side,h,p[1]/100+n[1]*width*.5*side];
-  b.quad(pt(a,norm,1),pt(q,norm,1),pt(q,norm,-1),pt(a,norm,-1),[0,1,0]);
-  if(old){const turn=old[0]*norm[1]-old[1]*norm[0],o=turn>0?-1:1;if(Math.abs(turn)>.001)b.tri(pt(a,old,o),flat(a,h),pt(a,norm,o),[0,1,0]);}
+ for(let i=1;i<line.length;i++){const a=line[i-1]!,q=line[i]!,norm=normalFor(a,q);if(!norm)continue;
+  const pt=(p:CM,side:number):Vec=>ribbonPoint(p,norm,side,width,h);
+  b.quad(pt(a,1),pt(q,1),pt(q,-1),pt(a,-1),[0,1,0]);
+  if(old)outsideBevel(b,a,old,norm,width,h);
   old=norm;}
 }
 const roadW=(cls:string)=>cls==="1"||cls==="2"?12:cls==="3"||cls==="4"?9.3:cls==="5"||cls==="6"?7.4:cls==="7"?6.5:4.2;
@@ -76,10 +89,12 @@ export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<st
     const type:Surface=f.kind==="road"?"roads":f.kind==="green"?"greens":f.kind==="walk"?"walks":f.kind==="parking"?"parking":"crossings";
     const b=get(type),start=b.ix.length;
     if(f.kind==="green"||f.kind==="parking")for(const p of f.polys??[])top(b,p,f.kind==="parking"?.027:.004);
-    else if(f.kind==="crossing"){
-      // Preserve the location; show the route rather than asserting unobserved zebra paint.
-      for(const line of f.lines??[])ribbon(b,line,.24,.044);
-    } else for(const line of f.lines??[])ribbon(b,line,f.kind==="walk"?1.6:roadW(f.cls),f.kind==="road"?.025:.052);
+    else{
+      // A crossing renders its actual source axis, not unobserved zebra paint.
+      const width=f.kind==="crossing"?.24:f.kind==="walk"?1.6:roadW(f.cls),h=f.kind==="road"?.025:f.kind==="crossing"?.044:.052;
+      for(const line of f.lines??[])ribbon(b,line,width,h);
+      for(const join of f.joins??[])seamBevel(b,join,width,h);
+    }
     b.range("source.t"+tile.key.replaceAll("/",".")+".f"+f.id+"."+f.kind+"."+f.ref,start);featureCount++;
   }
   for(const b of buffers.values())if(b.ix.length)meshes.push(b.mesh());
