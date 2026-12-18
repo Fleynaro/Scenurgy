@@ -66,7 +66,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
  if(kamaWest)kamaWest.drawKamaWestWalkEdge(s,src.tiles,id);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
- if(v.heightMode!=="archive"&&id==="x-2-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-court");p.drawSadovoeCourt(s,src.tiles,id);const tower=await import("../chunks/15-21490-9903/streets/sadovoe-play-tower");tower.drawSadovoePlayTower(s,src.tiles,id);}
+ if(v.heightMode!=="archive"&&id==="x-2-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-court");p.drawSadovoeCourt(s,src.tiles,id);const tower=await import("../chunks/15-21490-9903/streets/sadovoe-play-tower");tower.drawSadovoePlayTower(s,src.tiles,id);const drive=await import("../chunks/15-21490-9903/streets/sadovoe-residential-drive");drive.drawSadovoeResidentialDrive(s,src.tiles,id);}
  if(v.heightMode!=="archive"&&["x-1-z-3","x-1-z-4","x0-z-3","x0-z-4"].includes(id)){const p=await import("../chunks/15-21490-9903/drafts-south-central/streets/karl-marx-west-link");p.drawSouthCentralWestLink(s,id);}
  if(v.heightMode!=="archive"&&(id==="x0-z-1"||id==="x1-z-1")){const p=await import("../chunks/15-21490-9902/north-central-draft/four-court");p.drawNorthCentralFourCourt(s,src.tiles,id);}
  if(v.heightMode!=="archive"&&(id==="x-3-z-2"||id==="x-2-z-2")){const p=await import("../chunks/15-21490-9903/streets/sadovoe-residential-landscape");p.drawSadovoeResidentialLandscape(s,src.tiles,id);}
