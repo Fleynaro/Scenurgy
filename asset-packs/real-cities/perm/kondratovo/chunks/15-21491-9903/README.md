@@ -11,3 +11,5 @@ compiled independently for camera streaming, not additional sources.
 - `surveyed-houses/` has pinned residential exteriors. Where obscured or not reviewed, the archive rendering remains the authoritative fallback.
 
 - [Kamskaya market forecourt](MARKET-FORECOURT.md): independently observed accessible paint and two virtual poses.
+
+- [Kamskaya 1G frontage](observed-frontages/README.md): source-aligned main display and brick parking-side return.

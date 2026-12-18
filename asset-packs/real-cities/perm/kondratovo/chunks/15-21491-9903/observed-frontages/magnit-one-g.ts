@@ -2,11 +2,14 @@ import source from "./magnit-one-g.source.json";
 import {observedFrontage,sign,windows} from "../../../construction/observed-frontage";
 import type {VerifiedSource} from "../../../construction/observed-frontage";
 
-/** Eastern brick grocery: photographed in 2025 after the empty 2023 frontage.
- * Its seven-sided plan and road frontage stay fixed to the source. */
+/**
+ * Eastern brick grocery photographed in September 2025. Edge 5 is the
+ * south-facing brick return along the marked bays, not a second public
+ * display frontage. Keep the archived seven-sided plan and source roof.
+ */
 export const magnitOneG=observedFrontage(source as unknown as VerifiedSource,{
- heading:"Кондратово • магазин 1Г",category:"Магазины",
- description:"Кирпичный двухъярусный магазин. Отдельная скошенная угловая витрина, стройная верхняя лента окон и кирпичный фасад без коллажа с фотографии.",
+ heading:"Кондратово · Камская 1Г",category:"Магазины",
+ description:"Кирпичный двухэтажный магазин. Угловое остекление, витрины на главном фасаде и кирпичная стена вдоль боковой парковки, сверенные с панорамами.",
  witnesses:["1408447485_649020842_23_1759224373","1408444317_649020606_23_1759224366","1408450348_649021133_23_1759224380","1408451410_649018708_23_1759222383","1408449591_649016249_23_1759222386"],
  mainInk:"darkBrick",base:"stone",roof:"roof",
  draw(w){
@@ -17,25 +20,43 @@ export const magnitOneG=observedFrontage(source as unknown as VerifiedSource,{
    windows(w,"cornerPublicEntry",l*.26,l*.74,.14,2.42,3,"glass2","black");
    w.solid("cap","entryCanopy","deepBrick",l*.5,2.52,l*.78,.125,.48);
    sign(w,"words","МАГНИТ",l*.5,5.34,l*.65,.35,"white");
-  } else if(i===4||i===5){
-   const bays=i===5?[.07,.20,.33,.46,.58,.69,.80,.92]:[.11,.25,.39,.56,.72,.89];
+  } else if(i===4){
+   // Both ordinary shopfront views show separate upper slots, terminating
+   // in a glazed corner. Existing lower entry/display glass remains here.
+   const bays=[.11,.25,.39,.56,.72];
    for(const [n,p] of bays.entries()){
-    const u=l*p,bw=l/bays.length*(n%4===0?.65:n%3===0?.42:.52);
+    const u=l*p,bw=l/6*(n%4===0?.65:n%3===0?.42:.52);
     windows(w,"upper"+n,u-bw*.5,u+bw*.5,3.36+(n%3===0?0:.09),5.03,n%4===0?2:1,n%3===1?"glass":"glass2","deepBrick");
    }
-   if(i===4){
-    windows(w,"shopDoor",l*.33,l*.56,.11,2.48,4,"smokeGlass","deepBrick");
-    w.wall("recessBrick","brickRecess","deepBrick",l*.17,l*.33,.17,2.54,.048);
-    windows(w,"displayWide",l*.59,l*.93,.31,2.34,5,"glass","deepBrick");
-    if(w.lod!=="far"){
-     w.wall("entryTransom","entryTransom","umber",l*.33,l*.56,1.99,2.06,.085);
-     w.wall("storeTransom","windowMullion","umber",l*.59,l*.93,1.85,1.92,.085);
-    }
-   }else{
-    for(const [k,t] of [.19,.48,.77].entries())windows(w,"showcase"+k,l*t-1.59,l*t+1.59,.34,2.28,k===1?4:2,k===1?"glass":"glass2","deepBrick");
+   windows(w,"eastWrappedCorner",l-1.94,l-.029,3.37,5.04,2,"glass2","umber");
+   windows(w,"shopDoor",l*.33,l*.56,.11,2.48,4,"smokeGlass","deepBrick");
+   w.wall("recessBrick","brickRecess","deepBrick",l*.17,l*.33,.17,2.54,.048);
+   windows(w,"displayWide",l*.59,l*.93,.31,2.34,5,"glass","deepBrick");
+   if(w.lod!=="far"){
+    w.wall("entryTransom","entryTransom","umber",l*.33,l*.56,1.99,2.06,.085);
+    w.wall("storeTransom","windowMullion","umber",l*.59,l*.93,1.85,1.92,.085);
    }
    sign(w,"mark","МАГНИТ",l*.60,5.34,l*.36,.33,"white");
    w.wall("header","brickCourse","deepBrick",.32,l-.32,2.77,2.98,.068);
+  } else if(i===5){
+   // Source-edge u=0 is the corner nearest the mapped forecourt. The near
+   // street view resolves the thin return glass and a single narrower door
+   // about 9–10 m along the wall. The rear upper pair is legible in opposing
+   // public views, but depth and photo-camera height are not survey data.
+   w.wall("returnBrickSkirt","masonryWall","darkBrick",0,l,.152,.46,.009);
+   windows(w,"returnCorner",.035,1.38,3.37,5.04,1,"glass2","umber");
+   windows(w,"returnUpperPair",l*.703,l*.751,3.69,5.05,2,"glass2","darkBrick");
+   windows(w,"returnDoor",8.65,9.96,.083,2.075,2,"smokeGlass","umber");
+   if(w.lod!=="far"){
+    w.wall("returnCornerTransom","windowMullion","umber",.045,1.38,4.72,4.774,.079);
+    w.wall("returnDoorKick","doorFrame","umber",8.68,9.95,.096,.218,.081);
+    w.solid("returnThreshold","threshold","stone",9.29,.054,1.42,.062,.112);
+    w.wall("returnMovementJoint","controlJoint","shopCharcoal",6.19,6.207,.18,5.84,.013);
+    // Small unlit fittings observed on the public exterior. They do not
+    // implement illumination, electronics, or a route through the building.
+    for(const [k,u] of [.94,3.24,5.82].entries())w.solid("returnBracket"+k,"exteriorFitting","black",u,3.83,.070,.123,.048);
+    w.solid("returnDoorLamp","exteriorFitting","white",9.47,2.9,.447,.061,.082);
+   }
   } else if(i===1||i===2){
    // These unshowy return elevations are distinct from the public display fronts.
    for(const [k,t] of [.20,.73].entries())windows(w,"short"+k,l*t-.39,l*t+.39,3.76,4.83,1,"glass2","black");

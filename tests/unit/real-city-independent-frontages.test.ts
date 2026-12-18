@@ -38,3 +38,27 @@ it("retains sealed photo-matched exteriors at three LODs without people, cars or
  }
  expect(totals.near).toBeGreaterThan(totals.far);expect(totals.far).toBeLessThan(2500);
 });
+
+it("keeps the verified brick return along the marked stalls, without duplicating the main storefront",()=>{
+ const edge="kondratovo."+oneG.id+"."+oneG.id+".outline0.edge0.";
+ for(const lod of ["near","mid","far"] as const){
+  const scene=new Survey(lod),facts=magnitOneG.place(scene);
+  const s=scene.model().meshes.flatMap(m=>(m.surfaces??[]).map(q=>({m,q})));
+  const side=s.filter(({q})=>q.part.startsWith(edge+"5."));
+  expect(facts).toMatchObject({sourceGroup:oneG.id,displayedRoofMaxM:6,exactWallEdges:7});
+  expect(side.some(({q})=>q.part===edge+"5.wall"&&q.partType==="real-cities:masonryWall")).toBe(true);
+  expect(side.some(({q})=>/showcase|displayWide|raisedSign/.test(q.part)||q.part.includes(".mark."))).toBe(false);
+  expect(side.filter(({q})=>q.partType==="real-cities:windowGlazing").map(({q})=>q.part.slice((edge+"5.").length)).sort())
+   .toEqual(["returnCorner.glass","returnDoor.glass","returnUpperPair.glass"]);
+  const midpoint=(item:(typeof s)[number])=>{
+   const {m,q}=item,ys=Array.from(m.indices.slice(q.firstIndex,q.firstIndex+q.indexCount),i=>m.positions[i*3+1]!);
+   return [Math.min(...ys),Math.max(...ys)];
+  };
+  const sideCorner=side.find(({q})=>q.part===edge+"5.returnCorner.glass")!;
+  const mainCorner=s.find(({q})=>q.part===edge+"4.eastWrappedCorner.glass")!;
+  expect(midpoint(sideCorner)).toEqual(midpoint(mainCorner));
+  expect(s.some(({q})=>q.part===edge+"4.displayWide.glass")).toBe(true);
+  const lower=side.find(({q})=>q.part===edge+"5.returnDoor.glass")!;
+  expect(midpoint(lower)[0]).toBeLessThan(.12);expect(midpoint(lower)[1]).toBeLessThan(2.2);
+ }
+});
