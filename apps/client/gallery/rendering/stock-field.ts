@@ -78,7 +78,17 @@ const response = `
   float mottling=(aggregate ? .62 : 1.)*(.28*bloomStock.x+.27*dustStock.x);
   vec2 slopeStock=.14*bloomStock.yz+.16*dustStock.yz;
   float profileStock=.21*bloomStock.x-.23*dustStock.x;
-  if(wood) {
+  float turfDry=0.;
+  if(fabrication==16.) {
+    // Turf has long living/dry patches, then finer clumps. Neither locks to a
+    // tile or triangle: the city pack supplies metre-space ground coordinates.
+    vec3 season=stockLayer(stockFrame,vec2(.20,.275));
+    vec3 tuft=stockLayer(stockFrame,vec2(13.5,20.0));
+    turfDry=smoothstep(-.16,.38,.79*season.x+.31*bloomStock.x);
+    mottling=.52*season.x+.51*bloomStock.x+.48*dustStock.x+.32*tuft.x;
+    slopeStock=.31*dustStock.yz+.42*tuft.yz;
+    profileStock=.38*tuft.x-.24*season.x;
+  } else if(wood) {
     if(fabrication==13. && !stockTop) {
       stockFrame=StockFrame(stockUV.yx,stockX.yx,stockY.yx);
     }
@@ -214,6 +224,7 @@ const response = `
   float wearTint=fabrication==2. ? 1.+.87*stockWear : 1.;
   float gain=1.+stockProcess.y*wearTint*(mottling+granules);
   vec3 pigment=surfaceAlbedo*clamp(gain,.16,1.95);
+  if(fabrication==16.)pigment*=mix(vec3(.91,1.045,.96),vec3(1.29,1.02,.79),turfDry);
   // The mortar is a real contrasting mineral; metal panel gaskets use a
   // dark neutral rubber. Neither value contains light or ambient occlusion.
   vec3 mortar= fabrication==0. ? vec3(.39,.345,.284) :

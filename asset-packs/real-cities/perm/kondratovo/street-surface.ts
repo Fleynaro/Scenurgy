@@ -19,7 +19,7 @@ type V=readonly [number,number,number];
 type RGB=readonly [number,number,number];
 type Category="road"|"walk"|"green"|"paint"|"base";
 const palette:Record<Category,RGB>={
- road:[.429,.416,.395],walk:[.438,.422,.393],green:[.29,.35,.174],paint:[.755,.743,.684],base:[.38,.389,.379],
+ road:[.429,.416,.395],walk:[.438,.422,.393],green:[.338,.404,.203],paint:[.755,.743,.684],base:[.38,.389,.379],
 };
 /** Flat-shaded output, split by source feature. Normals and winding follow actual triangle orientation.
  * Separate faces may intentionally meet at sharp edges, never interpolate a roof/curb normal into a vertical face. */
@@ -41,7 +41,7 @@ class Triangles {
  mesh(part:string,material:string,color:RGB,stock?:GalleryStock):GalleryMesh {
   return {part,material,color,positions:new Float32Array(this.positions),normals:new Float32Array(this.normals),
    indices:this.positions.length/3>65535?new Uint32Array(this.indices):new Uint16Array(this.indices),
-   roughness:stock==="marking"?.84:.93,metallic:0,...(stock?{stock,stockStrength:stock==="asphalt"?.54:.38}:{})};
+   roughness:stock==="marking"?.84:.93,metallic:0,...(stock?{stock,stockStrength:stock==="asphalt"?.54:stock==="turf"?.77:.38}:{})};
  }
 }
 const mix=(p:PlanPoint,q:PlanPoint,t:number):PlanPoint=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
@@ -164,7 +164,7 @@ export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", l
   const original=northPreview&&f.id===anchorPaint.sourceId;
   const marking=northPreview?(original?{extent:anchorPaint.extent,yellow:true}:undefined):crossingFinish[f.id];
   const opts:readonly [Triangles,string,RGB,GalleryStock?] = f.kind==="lawn"
-   ?[polygonMesh(f.paths,.012),"vegetation",palette.green]
+   ?[polygonMesh(f.paths,.012),"vegetation",palette.green,"turf"]
    : f.kind==="crossing"?[crossing(path,marking?.extent,0,original),"crosswalk-paint",original?anchorPaint.white:palette.paint,"marking"]
    : f.kind==="carriageway"?[ribbon(path,profile.width,f.class==="7"?.032:.026,false),"asphalt",palette.road,"asphalt"]
    :[ribbon(path,f.kind==="stairs"?1.5:1.75,.081,true),f.kind==="stairs"?"unresolved-stair-profile":"footway",palette.walk,"paving"];

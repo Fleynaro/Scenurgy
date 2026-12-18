@@ -50,6 +50,9 @@ const recipes: Record<GalleryStock, Fabrication> = {
   foam: [15, 0.83, 0.19, 0.98, 0, 0, 0, 0],
   asphalt: [10, 1.17, 0.18, 1.95, 0, 0, 0, 0],
   gravel: [11, 1.26, 0.23, 2.9, 0, 0, 0, 0],
+  // Unlit pigment is never taken from a panorama. Grazing, unresolved leaves are
+  // filtered by the same physical metre-space footprint as other surface processes.
+  turf: [16, 1.23, 0.19, 1.34, 0, 0, 0, 0],
   marking: [12, 0.65, 0.17, 0.72, 0, 0, 0, 0],
 };
 

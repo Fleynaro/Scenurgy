@@ -202,6 +202,7 @@ const galleryStocks = [
   "paving",
   "gravel",
   "marking",
+  "turf",
 ] as const;
 export type GalleryStock = (typeof galleryStocks)[number];
 

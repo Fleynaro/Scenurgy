@@ -9,7 +9,7 @@ type Surface="walls"|"roofs"|"footprints"|"roads"|"walks"|"greens"|"crossings"|"
 const stock:Record<Surface,readonly [Color,GalleryStock|undefined,string]>={
  walls:[[.53,.54,.54],"concrete","archiveShellWall"],roofs:[[.48,.50,.51],"concrete","archiveShellRoof"],
  footprints:[[.54,.55,.53],undefined,"unmeasuredFootprint"],roads:[[.423,.416,.398],"asphalt","road"],
- walks:[[.476,.469,.435],"paving","walk"],greens:[[.315,.375,.226],undefined,"green"],
+ walks:[[.476,.469,.435],"paving","walk"],greens:[[.366,.425,.239],"turf","green"],
  parking:[[.41,.407,.393],"asphalt","mappedParkingArea"],crossings:[[.659,.646,.604],"marking","crossingAxis"]
 };
 const qual=(s:string)=>parseSymbol("real-cities:"+s,"/area");
@@ -28,7 +28,7 @@ class Buffer {
   const i=this.p.length/3;this.p.push(...a,...b,...c);for(let n=0;n<3;n++)this.n.push(nx/len,ny/len,nz/len);this.ix.push(i,i+1,i+2);}
  quad(a:Vec,b:Vec,c:Vec,d:Vec,n:Vec){this.tri(a,b,c,n);this.tri(a,c,d,n);}
  mesh():GalleryMesh{const [color,finish,tag]=stock[this.type];return {part:"region/"+this.key+"/"+this.type,material:"real-cities-region:"+tag,
-   color,roughness:.94,metallic:0,...(finish?{stock:finish,stockStrength:.37}:{}),positions:new Float32Array(this.p),normals:new Float32Array(this.n),
+   color,roughness:.94,metallic:0,...(finish?{stock:finish,stockStrength:this.type==="greens"?.77:.37}:{}),positions:new Float32Array(this.p),normals:new Float32Array(this.n),
    indices:this.p.length/3>65535?new Uint32Array(this.ix):new Uint16Array(this.ix),surfaces:this.ranges};}
 }
 const flat=(a:CM,h:number):Vec=>[a[0]/100,h,a[1]/100];

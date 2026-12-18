@@ -1,4 +1,5 @@
-import { Survey, observedCard, type Ink, type XZ, type XYZ } from "../../../../construction/observed-model";
+import {crown,bush} from "../../../../construction/street-plants";
+import { Survey, observedCard, type XZ, type XYZ } from "../../../../construction/observed-model";
 import { plazaArtCard, placePlaza } from "./public-plaza";
 import { roadSign } from "../../../../signs/public-street-signs";
 import { fixedPoints as points, groundEstimate, parkingSlots, publicGuardrail, shrubs, triangulate } from "./street-observations";
@@ -23,17 +24,6 @@ export function rail(d:Survey,a:XZ,b:XZ,idPrefix="publicGuardrail"){
 }
 /** Leaf clumps around branches, not uniformly scaled billboards. The irregular ridge changes per whorl.
  * Every visual sample uses the same deterministic seed; reducing LOD removes twig clumps, not trees. */
-function crown(d:Survey,id:string,ink:Ink,base:XYZ,rx:number,ry:number,rz:number,salt:number){
- const sides=d.lod==="near"?11:d.lod==="mid"?8:6,lats=d.lod==="far"?4:6;
- const p=(i:number,j:number):XYZ=>{const theta=2*Math.PI*i/sides,phi=Math.PI*j/lats,rad=Math.sin(phi);
-   const wobble=1+rad*(.09*Math.sin(3*theta+.6*salt+phi*2)+.066*Math.cos(5*theta+salt*.23-2*phi));
-   return [base[0]+rad*rx*wobble*Math.cos(theta),base[1]+ry*Math.cos(phi)+.035*ry*rad*Math.sin(4*theta+salt),base[2]+rad*rz*wobble*Math.sin(theta)];};
- for(let j=0;j<lats;j++)for(let i=0;i<sides;i++){
-   const a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),e=p(i,j+1);
-   const n:XYZ=[(a[0]+c[0])/2-base[0],(a[1]+c[1])/2-base[1],(a[2]+c[2])/2-base[2]];
-   d.quad(id,"leafCluster",ink,a,b,c,e,n);
- }
-}
 function tree(d:Survey,id:string,x:number,z:number,height:number,width:number,seed:number){
  const v=(dx:number,y:number,dz:number):XYZ=>[x+dx,y,z+dz],h=height;
  d.rod(id+".trunk","treeTrunk","bark",v(0,0,0),v(.12,h*.43,-.11),h*.022,h*.014);
@@ -48,12 +38,6 @@ function tree(d:Survey,id:string,x:number,z:number,height:number,width:number,se
      crown(d,id+".twigLeaves."+i,inks[(i+1+seed)%3]!,end,width*.25,h*.09,width*.29,i*3+seed);}
  }
  crown(d,id+".top","leaf2",v(0,h*.82,-.04),width*.64,h*.18,width*.61,seed+28);
-}
-function bush(d:Survey,id:string,x:number,z:number,size:number){
- const n=d.lod==="near"?9:d.lod==="mid"?6:4;
- for(let i=0;i<n;i++){const a=i*2.4+size*.7,q=.34*size*(.6+.4*Math.sin(i+1)),cx=x+q*Math.cos(a),cz=z+q*Math.sin(a),cy=size*(.46+.15*Math.sin(i*1.72));
-   if(d.lod!=="far")d.rod(id+".stem."+i,"shrubStem","bark",[x,.04,z],[cx,cy,cz],.019,.008);
-   crown(d,id+".crown."+i,i%3===0?"leaf2":"leaf",[cx,cy,cz],size*.34,size*.40,size*.34,i+9);}
 }
 export const furnitureCards=[plazaArtCard,
  observedCard("karl-marx-streetlight","Светильник с наклонным оголовком","Пермь / Кондратово / Улица","Один тип светильника, опора привязана по панорамам.",lod=>{const d=new Survey(lod);lamp(d,"lamp",0,0);return d.model();}),

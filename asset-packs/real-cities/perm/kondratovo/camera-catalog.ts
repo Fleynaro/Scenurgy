@@ -12,6 +12,8 @@ export const surveyViews={
  school:cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306),
  parking:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
  parkingSite:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
+ centralRetail:cameraFromSurvey(138.048279,2.2,-136.880246,142,2,62,16/9),
+ centralKiosks:cameraFromSurvey(262.250857,2.2,-145.227322,216,3,74,16/9),
  kamaShops:cameraFromSurvey(323.968,2.2,-149.567,115,-1,91,784/480),
  kamaMarket:cameraFromSurvey(335.445,2.2,-120.942,101,-2,81,784/480),
  roof17:cameraFromSurvey(-23.019061,2.2,-337.138794,151.233696,8,39,784/480),
