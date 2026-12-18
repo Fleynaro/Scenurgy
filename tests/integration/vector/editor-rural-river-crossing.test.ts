@@ -254,3 +254,102 @@ it("reopens the editor's working bridge, a separate continued river and a separa
     sameTyres:next.wheels,sameOverWater:next.overWater,continuedRiver:after.id,tailMetres:distance(last,after.points.at(-1)!)});
 },60_000);
 
+
+
+/** A narrow auto-certified country bridge must not trade away a through
+ * lane for a sidewalk that has no receiving path on either bank. Check
+ * physical native asphalt, not counts or colour from a preview. */
+async function fullDeckSection(width: number, shift: number, lod: 0 | 2) {
+  const f = scenario(120, width, shift);
+  const map = { ...f.map, features: [...f.map.features, f.river] };
+  const { list, p } = authored(map, f.west);
+  assert.equal(list.length, 1);
+  const road = list[0]!;
+  assert.equal(road.width, 7);
+  const crop = { min: offset(f.mid, 0, -112, -112), max: offset(f.mid, 0, 112, 112) };
+  const land = surfaceFor(p.featuresFor(crop));
+  const job = openVectorGeneration(map), pages = new Map<string, PageJob["page"]>();
+  for (const s of [-85, -45, 0, 45, 85]) for (const side of [-9, 0, 9]) {
+    const q = owner(offset(f.mid, f.dir, side, s)); pages.set(pad(q), q);
+  }
+  const instances = [];
+  for (const page of pages.values()) {
+    const pack = await job.page({ page, lod, crop });
+    assert.deepEqual(pack.issues, []);
+    instances.push(...pack.instances.filter(i => i.source === road.id &&
+      (i.classId === "road" || i.classId === "bridge" || i.classId === "junction")));
+  }
+  const decks = instances.filter(i => i.classId === "bridge");
+  assert.equal(decks.length, 1);
+  const deck = decks[0]!;
+  assert.equal(new Set(instances.map(i => i.id)).size, instances.length);
+  const asphalt = deck.meshes.find(m => m.material === "routes:road");
+  assert(asphalt);
+  const lanes = new Set(asphalt.surfaces?.map(f => /\.lane\.([0-9]+)$/.exec(f.part)?.[1]));
+  assert.deepEqual(lanes, new Set(["0", "1"]));
+  assert(!deck.meshes.some(i => i.material === "routes:walk"));
+  const metal = deck.meshes.find(m => m.material === "routes:parapet");
+  const slab = deck.meshes.find(m => m.material === "routes:slab");
+  const piers = deck.meshes.find(m => m.material === "routes:shaft");
+  assert(metal && slab && piers, "keep the real parapets, deck and two sets of bearings");
+  const foundations = piers.surfaces?.filter(f => f.part.endsWith(".column") && f.indexCount > 0) ?? [];
+  assert.equal(foundations.length, 2);
+  let left = Infinity, right = -Infinity, first = Infinity, last = -Infinity;
+  for (let i = 0; i < asphalt.positions.length; i += 3) {
+    const x = asphalt.positions[i]!, z = asphalt.positions[i + 2]!;
+    left = Math.min(left, x); right = Math.max(right, x);
+    first = Math.min(first, z); last = Math.max(last, z);
+  }
+  assert(Math.abs(left + 3.25) < .0005 && Math.abs(right - 3.25) < .0005);
+  const center = offset(deck.at, deck.yaw, 0, (first + last) * .5);
+  assert(land.waterAt(center) !== undefined, "this must exercise the actual wet deck");
+  const native = new SurfaceGrid(crop);
+  for (const i of instances)
+    for (const m of i.meshes) if (m.material === "routes:road")
+      for (const _ of native.add(i, m)) void _;
+  let wheelContacts = 0, overWater = 0;
+  // Two opposing cars, each at its native lane centre ±1.625 m with
+  // a 1.85 m tyre track. See both abutments and the unbroken dry approaches.
+  for (const side of [-2.55, -.7, .7, 2.55]) for (let z = first - 11; z <= last + 11; z += .155) {
+    const p = offset(deck.at, deck.yaw, side, z), hit = native.sample(p.x, p.z);
+    assert(hit?.kind === "road" && Math.abs(hit.y - 5.08) < .008, JSON.stringify({ width, shift, lod, side, z, hit }));
+    if (land.waterAt(p) !== undefined) overWater++;
+    wheelContacts++;
+  }
+  assert(overWater > 490);
+  return { width, shift, lod, span: last - first, lanes: [3.25, 3.25], wheelContacts, overWater };
+}
+
+it("continues two full opposed rural lanes over both native abutments without widening or losing barriers", async () => {
+  for (const [width, shift] of [[28, 0], [26, -14]] as const) for (const lod of [0, 2] as const)
+    console.info("editor-bridge-lane-section", JSON.stringify(await fullDeckSection(width, shift, lod)));
+}, 60_000);
+
+it("retains both original sidewalks and parapets on an independently signed bridge", async () => {
+  const f = scenario(120, 28);
+  const manual: Line = { id: "manual-footway-bridge", kind: "line", role: "road", width: 9,
+    points: [offset(f.mid, f.dir, 76, -105), offset(f.mid, f.dir, 76, 105)] };
+  const map = { ...f.map, features: [...f.map.features, f.river, manual] };
+  const selected = authored(map, f.west);
+  assert.deepEqual(selected.list, []);
+  const center = offset(f.mid, f.dir, 76, 0);
+  const pages = [center, ...[-76, 76].flatMap(x => [-76, 76].map(z => offset(center, 0, x, z)))].map(owner);
+  const native = openVectorGeneration(map);
+  const seen = new Set<string>();
+  for (const page of pages) {
+    const id = pad(page);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const frame = await native.page({ page, lod: 2 });
+    assert.deepEqual(frame.issues, []);
+    for (const item of frame.instances.filter(i => i.classId === "bridge" && i.source === manual.id)) {
+      const walks = item.meshes.find(m => m.material === "routes:walk")?.surfaces ?? [];
+      assert(walks.some(s => s.part.includes(".left.sidewalk") && s.indexCount > 0));
+      assert(walks.some(s => s.part.includes(".right.sidewalk") && s.indexCount > 0));
+      assert(item.meshes.some(m => m.material === "routes:parapet" && m.indices.length > 0));
+      seen.add(item.id);
+    }
+  }
+  assert([...seen].filter(id => id.startsWith("[")).length >= 2);
+}, 45_000);
+

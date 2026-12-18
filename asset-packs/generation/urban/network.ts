@@ -108,7 +108,13 @@ function section(
   run: Run, bridge: number, reversed: boolean,
   rails?: { readonly roadBands?: true; readonly garage?: true },
 ) {
-  const walks = !bridge && !rails ? run.walks : undefined;
+  // A certified freshwater crossing of a rural link keeps exactly the
+  // motor section that arrives from both banks. Adding default urban
+  // sidewalks to a 7 m deck silently drops one of its opposing lanes.
+  // The native outer parapets and whole structural width are unchanged.
+  const ruralDeck = bridge > 0 && run.source.startsWith("~auto:rural-road:town-pair:") &&
+    run.walks?.[0] === 0 && run.walks[1] === 0;
+  const walks = !rails && (!bridge || ruralDeck) ? run.walks : undefined;
   return {
     width: run.width,
     ...(walks && { walks: reversed ? [walks[1], walks[0]] as const : walks }),
