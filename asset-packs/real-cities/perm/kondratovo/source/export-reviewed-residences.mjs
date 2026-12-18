@@ -71,13 +71,15 @@ const owners=[
  ['3303596845','two-one'],['105891198','four-east'],['105869731','nine-south'],['105867342','five-south'],['105902963','two-south'],
  ['105869863','seven-edge'],['105880519','twelve-south'],
  ['1580484734','low-two-south',true],
+ ['57227979','eleven-karl-marx',true,true],
 ];
-const selected=owners.map(([id,file,exteriorOnly=false])=>{
+const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
  if(!b||b.boundary!=='confidently-inside'||!b.addresses.length)throw Error('Owner is not a confirmed address in area: '+id);
  const parts=[];
  for(const p of b.parts){
-  if(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1||!p.observedTypes.includes('urban-residential'))
+  if(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1||
+    !(p.observedTypes.includes('urban-residential')||allowShopping&&p.observedTypes.includes('urban-shopping')))
     throw Error('Conflicting source height or building role for '+b.id+'/'+p.partId);
   const refs=p.fragments.map(x=>x.source), rings=closedRings(refs,b.id,p.partId), domains=[];
   for(const ring of rings){const d=domains.find(candidate=>inside(ring[0],candidate[0]));if(d)d.push(ring);else domains.push([ring]);}

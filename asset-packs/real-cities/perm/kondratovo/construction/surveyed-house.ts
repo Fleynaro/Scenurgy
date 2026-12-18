@@ -2,6 +2,7 @@ import type {GalleryBuilder,GalleryValues} from "@scenurgy/asset-sdk";
 import {gableProfile, type GableRoof} from "./gable-roof";
 import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../construction/observed-model";
 import {sourcePoint} from "../coords";
+import {displayHeightM,readRoof,type HeightSurvey} from "../chunks/15-21490-9903/houses/vertical-survey";
 
 type EdgeSide="east"|"west"|"north"|"south";
 type Family="russet-loggia"|"red-rhythm"|"cocoa-gallery"|"ochre-columns"|"warm-patchwork"|"brick-pier"|"pale-panel"|"two-tone"|"open-balcony"|"plain";
@@ -19,6 +20,12 @@ export interface SurveyFacade {
   wall:Ink;
   detail:Ink;
 }
+export interface ReviewedWall {
+  partId:string; length:number; h:number; archiveHeight:number; plinth:number; lod:LOD; outward:XZ; tangent:XZ;
+  northFrom:number;
+  rect(tag:string,kind:string,ink:Ink,from:number,to:number,bottom:number,top:number,offset?:number):void;
+  box(tag:string,kind:string,ink:Ink,centreU:number,centreY:number,width:number,height:number,depth:number):void;
+}
 export interface HouseReview {
   readonly description:string;
   readonly unobserved:SurveyFacade;
@@ -30,6 +37,10 @@ export interface HouseReview {
   /** Owner-specific photographic ridge, only where independently observed. */
   readonly photographedRoof?:Readonly<Record<string,GableRoof>>;
   readonly limitedFrontage?:boolean;
+  /** Exact directional detail is optional and belongs to a single frozen house.
+   * Returning undefined requests the general compatible unobserved treatment. */
+  readonly buildObservedWall?:(wall:ReviewedWall)=>number|undefined;
+  readonly calibratedFlat?:HeightSurvey;
 }
 const roundedGlass=["smokeGlass","skyGlass","glass2","curtain","glass","glass3"] as const;
 const outlineArea=(points:readonly XZ[])=>points.reduce((sum,a,i)=>{const n=points[(i+1)%points.length]!;return sum+a[0]*n[1]-a[1]*n[0];},0)/2;
@@ -45,19 +56,22 @@ function inPolygon(p:XZ,r:readonly XZ[]){
  * In an unobserved elevation use an explicit, compatible approximation. */
 export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,centered=false,mode:StudyHeightMode="panorama") {
   const pos=s.parts.map(part=>part.rings.map(r=>r.map(v=>asPoint(s,v))));
+  const flatTop=s.parts.map(part=>displayHeightM(readRoof(part,design.calibratedFlat),mode));
+  const top=s.parts.map((part,i)=>
+    mode==="panorama"?(design.photographedRoof?.[part.id]?.ridgeM??flatTop[i]!):part.height);
   const flat=pos.flat(2), along=flat.map(p=>p[0]), north=flat.map(p=>p[1]);
   const ox=centered?(Math.min(...along)+Math.max(...along))/2:0,oz=centered?(Math.min(...north)+Math.max(...north))/2:0;
   let windowGroups=0,anchoredDoors=0,renderedRoofMaxM=0;
   for(const [p,part] of s.parts.entries()){
     const roof=mode==="panorama"?design.photographedRoof?.[part.id]:undefined;
     if(roof&&roof.sourceHeightM!==part.height)throw Error("Recheck a changed roof source: "+part.id);
-    const h=roof?.eaveM??part.height,id="kondratovo."+s.group+"."+part.id;
+    const h=roof?.eaveM??flatTop[p]!,id="kondratovo."+s.group+"."+part.id;
     renderedRoofMaxM=Math.max(renderedRoofMaxM,roof?.ridgeM??h);
     const rings=pos[p]!.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
     const gable=roof?gableProfile(roof,verts,id,d):undefined;
     const floors=design.floors?.(part)??Math.max(1,Math.round(h/3));
     const plinth=Math.min(h*.27,1.06), step=(h-.70)/floors,roofMargin=Math.min(.5,step*.15);
-    const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&s.parts[j]!.height>v[1]+.04&&
+    const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&top[j]!>v[1]+.04&&
       inPolygon([v[0]+ox,v[2]+oz],other[0]!)&&!other.slice(1).some(r=>inPolygon([v[0]+ox,v[2]+oz],r)));
     for(let idx=0;idx<part.roof.length;idx+=3){
       const a=verts[part.roof[idx]!]!,b=verts[part.roof[idx+1]!]!,c=verts[part.roof[idx+2]!]!;
@@ -89,6 +103,9 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         if(gable)gable.wall(face+".atticWall",a,b,palette.wall,normal);
         if(!gable&&d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
           box("eave","metalRainEdge","roof",length/2,h-.07,length,.12,.12);
+        const exactFront=ri===0?design.buildObservedWall?.({partId:part.id,length,h,archiveHeight:part.height,
+          plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,rect,box}):undefined;
+        if(exactFront!==undefined){windowGroups+=exactFront;continue;}
         const crossEnd=side==="north"||side==="south";
         if(type==="pale-panel")for(let j=1;j<floors;j++){
           const y=.36+j*step;rect("panelSeam."+j,"precastPanelSeam","seamConcrete",0,length,y,y+.032,.027);}
@@ -207,10 +224,11 @@ export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
     const d=new Survey(lod);const facts=drawSurveyedHouse(d,source,design,true,mode);
     return d.model({...facts,sourceGroup:source.group,sourceOwner:source.ownerTile,address:source.number,
       facadeEvidence:design.limitedFrontage?"one clear public face; other elevations provisional":"visible finishes and rhythm from street panoramas; hidden elevations inferred",
-      elevationEvidence:design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":"archive nominal; no survey-to-roof correction"});
+      elevationEvidence:mode==="panorama"&&design.calibratedFlat?"independently corroborated photo elevation; archive stored separately":
+        design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":"archive nominal; no survey-to-roof correction"});
   };
   const card=observedCard(source.id,"Кондратово, дом "+source.number,"Пермь / Кондратово / Дома",design.description,build);
-  const withEdition = design.photographedRoof ? {
+  const withEdition = design.photographedRoof||design.calibratedFlat ? {
     fields:[...card.fields,{key:"heightMode",label:"Крыша",group:"Обмер",kind:"select" as const,
       options:[{value:"panorama",label:"По панорамам"},{value:"archive",label:"Исходные отметки"}]}],
     presets:[
