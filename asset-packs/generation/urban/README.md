@@ -171,6 +171,18 @@ active window. Native decks continue through both dry approaches. The
 signed distance of the hydraulic centreline, not the expanded shoulder box,
 distinguishes crossings from roads near a bank.
 
+An [interrupted local street](local-reconnect.ts) may recover a short native
+T onto an existing four-lane Director avenue if the existing route is
+materially longer. This never treats missing survey data as an isolated
+district or extends an intentional dead end. The original avenue must
+retain four allocated lanes and a full-width clear approach on both sides;
+the native trim, wet setbacks and protected land still have the final say.
+Rail, motorway/deck lips and non-four-lane stock are not included in this
+extension. Both authored directions and their existing footway stock remain
+the same width. [Native regression cases](../../../tests/integration/vector/russian-street-reconnect.test.ts)
+measure all four traffic lanes, local sidewalks, both turning directions and
+signed owner consistency across two different districts and all three LODs.
+
 [Local river bridges](river.ts) tie two **existing** dry street networks in
 one city together. A station on the full authored river surveys both banks
 once, without requesting another generated page. It ranks short, nearly

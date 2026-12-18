@@ -92,10 +92,10 @@ const receivers = ["Main-boulevard", "Central-street"] as const;
 
 /** @returns Two recovered connections between separately authored source
  * streets, using genuine original local approaches several blocks apart. */
-function accepted(map = river) {
+function accepted(map = river, area = { min: { x: -3,z: -2 }, max: { x: 2,z: 2 } }) {
   const read = observer(map);
   const records = new Map<string, RoadPiece>();
-  for (let z = -2; z <= 2; ++z) for (let x = -3; x <= 2; ++x) {
+  for (let z = area.min.z; z <= area.max.z; ++z) for (let x = area.min.x; x <= area.max.x; ++x) {
     for (const piece of read({ x,z }).pieces) {
       const address = owner(piece.at);
       if (address.x === x && address.z === z) records.set(piece.id, piece);
@@ -105,7 +105,11 @@ function accepted(map = river) {
 }
 
 function connection(pieces: readonly RoadPiece[], n: number) {
-  const p = sourceSockets[n]!;
+  return routeAt(pieces, sourceSockets[n]!);
+}
+
+/** Resolve the actual two native mouths and the local span between them. */
+function routeAt(pieces: readonly RoadPiece[], p: XZ) {
   const stem = newLinks(pieces).find(piece => {
     const next = pieces.find(k => k.classId === "junction" &&
       distance(k.at, p) < .002 && k.route.links.some(l => sockets(k)[l.to] &&
@@ -217,4 +221,159 @@ describe("in-city local road clearance and reachability", () => {
       }
     }
   }, 120_000);
+});
+
+
+/** @returns A modern generated housing district and a separately drawn
+ * oblique through avenue. The exact outline comes from a normal Director
+ * drawing, not a replacement road graph for the test. */
+function obliqueAvenue(): VectorMap {
+  const focus = { x: 12,z: -33 }, w = 470, h = 398;
+  const mm = (n: number) => Math.round(n * 1000) / 1000 || 0;
+  function at(x: number, z: number) {
+    const p = offset(focus,.16,x,z);
+    return { x: mm(p.x), z: mm(p.z) };
+  }
+  return {
+    version: 1, mode: "exterior", seed: 204,
+    context: { region: "russia", era: "modern", density: .72, urbanDetail: .82 },
+    features: [
+      { kind: "area", role: "city", id:"signed-city", points: [at(-w,-h),at(w,-h),at(w,h),at(-w,h)] },
+      { kind: "area", role: "district", id:"housing-slope",
+        context: { landUse:"residential", density:.78 },
+        points: [at(-.88*w,-.81*h),at(.87*w,-.81*h),at(.87*w,-.22*h),at(-.88*w,-.22*h)] },
+      { kind: "line", role:"road", id:"district-avenue", width:18,
+        points: [at(-w*1.11,-h*.46),at(w*.21,h*.12),at(w*1.15,h*.31)] },
+    ],
+  };
+}
+const avenueWitnesses = [
+  {
+    map: { ...river, seed: 23042, features: river.features.map(f =>
+      f.kind === "line" && f.role === "road" && ["Main-boulevard","Central-street"].includes(f.id)
+        ? { ...f, width:18 } : f) },
+    id: "Main-boulevard", start: { x:-190.710869,z:-19.573974 },
+    area: { min:{ x:-4,z:-3 },max:{ x:1,z:2 } },
+  },
+  {
+    map: obliqueAvenue(), id:"district-avenue", start:{ x:-314.842391,z:-159.187298 },
+    area: { min:{ x:-5,z:-3 },max:{ x:0,z:1 } },
+  },
+] as const;
+
+/** @param at - Centre of the native seated T. @param from - Inbound yaw.
+ * @param to - Outbound yaw. @param fromLane - Inbound lane offset in metres.
+ * @param toLane - Outbound offset. @param contact - Real tyre contact query.
+ * @returns Whether an ordinary passenger car can roll through on a tangent
+ * circular trajectory, rather than hitting the inside corner at a fixed
+ * lateral offset or teleporting between two visible triangles. */
+function curvedContact(
+  at: XZ, from: number, to: number, fromLane: number, toLane: number,
+  contact: (p: XZ) => boolean,
+) {
+  const angle = Math.atan2(Math.sin(to - from),Math.cos(to - from));
+  if (Math.abs(angle) < .1 || Math.abs(angle) > 2.45) return false;
+  const u = offset(at,from,fromLane,0), v = offset(at,to,toLane,0);
+  const vx = Math.sin(to), vz = Math.cos(to);
+  const straight = ((v.x-u.x)*vz - (v.z-u.z)*vx)/(Math.sin(from)*vz - Math.cos(from)*vx);
+  const cross = offset(u,from,0,straight), sign = Math.sign(angle);
+  return [6.4,5.9,5.4,4.9].some(radius => {
+    const first = offset(cross,from,0,-radius*Math.tan(Math.abs(angle)/2));
+    const pivot = offset(first,from,sign*radius,0);
+    for (let i = 0; i <= 100; ++i) {
+      const yaw = from + angle*i/100;
+      for (const tyre of [-.71,.71])
+        if (!contact(offset(pivot,yaw,-sign*radius+tyre,0))) return false;
+    }
+    return true;
+  });
+}
+
+for (const w of avenueWitnesses) it("restores a local approach without consuming any through lane, seed " + w.map.seed, async () => {
+  const all = accepted(w.map,w.area);
+  const {stem,near,tee} = routeAt(all,w.start);
+  const line = w.map.features.find(f=>f.id===w.id);
+  assert(line?.kind==="line" && line.width===18);
+  assert(line.points.some((q,i)=>i>0 && segmentDistance(tee.at,line.points[i-1]!,q)<.000001));
+  assert.equal(tee.route.links.filter(r=>r.width===18).length,2);
+  assert.equal(near.route.links.length,2);
+  const before=graph(all,near.at,tee.at,true), after=graph(all,near.at,tee.at);
+  assert(before>330 && before<500 && after>39 && after<76 && before-after>270,
+    JSON.stringify({ seed:w.map.seed,before,after }));
+  console.info("FOUR_LANE_LOCAL", JSON.stringify({ seed:w.map.seed,before,after,
+    at:tee.at,from:near.at,owners:[near,stem,tee].map(p=>owner(p.at)) }));
+
+  const reversed=observer({...w.map,features:[...w.map.features].reverse()});
+  for(const p of [stem,tee,near])
+    assert.deepEqual(reversed(owner(p.at)).pieces.find(i=>i.id===p.id),p);
+
+  const tips=tee.route.links.filter(l=>l.width===18).map(l=>sockets(tee)[l.to]!);
+  const through=heading(tips[0]!,tips[1]!), approach=heading(near.at,tee.at);
+  const positions: XZ[] = [near.at,tee.at];
+  for(const t of [-38,38])for(const x of [-9,9])positions.push(offset(tee.at,through,x,t));
+  const crop=windowFor(
+    {x:Math.min(...positions.map(p=>p.x)),z:Math.min(...positions.map(p=>p.z))},
+    {x:Math.max(...positions.map(p=>p.x)),z:Math.max(...positions.map(p=>p.z))},
+  );
+  const pages=new Map<string,Page>();
+  for (const p of [near.at,stem.at,tee.at,...positions]) {
+    const page=owner(p);pages.set(station(page),page);
+  }
+
+  const world=openVectorGeneration(w.map), roadIds=new Set([near.id,stem.id,tee.id]);
+  for (const lod of [0,1,2] as const) {
+    const grid=new SurfaceGrid(crop), received=new Set<string>();
+    for (const page of [...pages.values()].reverse()) {
+      const result=await world.page({page,lod,crop});
+      assert.deepEqual(result.issues,[]);
+      const stamp={page,lod,epoch:1,revision:1} as const;
+      assert(packetBytes(readPacket({result,stamp,elapsedMs:0},stamp))<=LIMITS.pageBytes);
+      for (const item of result.instances.filter(i=>i.providerId==="routes:network")) {
+        if (roadIds.has(item.id)) received.add(item.id);
+        for (const m of item.meshes) if (m.material==="routes:road" || m.material==="routes:walk")
+          Array.from(grid.add(item,m));
+      }
+    }
+    assert.equal(received.size,roadIds.size);
+    const isRoad=(p:XZ)=>{
+      const sample=grid.sample(p.x,p.z);
+      return sample?.kind==="road" && Math.abs(sample.y-5.08)<.005;
+    };
+    // The stock 18 m profile is 4 × 3.375 m plus two 2 m walks
+    // and two 0.25 m shoulders. Probe both tyres in all four lanes
+    // upstream, through the new junction and downstream.
+    for(let t=-32;t<=32;t+=.62)for(const lane of [-5.0625,-1.6875,1.6875,5.0625])
+      for(const tyre of [-.71,.71]) {
+        const at=offset(tee.at,through,lane+tyre,t);
+        assert(isRoad(at),JSON.stringify({seed:w.map.seed,lod,at,t,lane, got:grid.sample(at.x,at.z)}));
+      }
+    const alongStem=sockets(stem), l=stem.route.links[0]!;
+    for(let t=.08;t<=.92;t+=.04)for(const side of [-1,1] as const) {
+      const walk=l.walks?.[side===-1?0:1]??1.4;
+      if (walk < .55) continue;
+      const at=offset(interpolate(alongStem[0]!,alongStem[1]!,t),stem.yaw,side*(l.width/2-.28),0);
+      const v=grid.sample(at.x,at.z);
+      assert(v?.kind==="walk"&&Math.abs(v.y-5.23)<.008,JSON.stringify({seed:w.map.seed,lod,t,side,v,at}));
+    }
+    // At least one drivable turn from the local approach onto the avenue
+    // and one in the opposite direction. This is road contact, not traffic simulation.
+    assert(tips.some(p=>curvedContact(tee.at,approach,heading(tee.at,p),1.22,1.6875,isRoad)),
+      "No compact-car trajectory onto the arterial");
+    assert(tips.some(p=>curvedContact(tee.at,heading(p,tee.at),approach+Math.PI,1.6875,1.22,isRoad)),
+      "No compact-car trajectory off the arterial");
+  }
+},120_000);
+
+it("refuses a signed field, disabled detail or non-four-lane stock on the same approach", () => {
+  const w=avenueWitnesses[1], noDetail: VectorMap = { ...w.map,
+    context:{...w.map.context,urbanDetail:0} };
+  const field:VectorMap={...w.map,features:[...w.map.features,{kind:"area",role:"field",
+    id:"reserved-part-of-the-neighbourhood",
+    points:[{x:-352,z:-147},{x:-290,z:-147},{x:-290,z:-109},{x:-352,z:-109}]}]};
+  const invalidWidth:VectorMap={...w.map,features:w.map.features.map(f=>
+    f.id===w.id&&f.kind==="line"?{...f,width:21}:f)};
+  for(const map of [noDetail,field,invalidWidth]) {
+    const plan=observer(map)(owner(w.start));
+    assert(!plan.pieces.some(p=>p.classId==="junction"&&distance(p.at,w.start)<.002));
+  }
 });

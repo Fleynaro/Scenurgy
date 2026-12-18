@@ -4,7 +4,8 @@ import { inBounds, segmentDistance } from "../core/geometry";
 import { expand, featureWidth } from "../core/spatial";
 import type { Run, SurveyInput } from "./district";
 import { mouthSetback, station, trim, turn } from "./junction";
-import { address, crosses, cut, distance, heading, hits, interpolate, occupies, sweep, within } from "./metric";
+import { address, crosses, cut, distance, heading, hits, interpolate, occupies, offset, sweep, within } from "./metric";
+import { allocate } from "./projection";
 import { regionalAsphalt } from "./street-finish";
 import { clearsStreet } from "./strokes";
 import type { Sweep } from "./types";
@@ -85,11 +86,48 @@ function permitted(
   return high - low <= .21;
 }
 
-/** @param original - Full local chords that passed the initial land survey.
+/**
+ * @param input - Local authority and Director overrides.
+ * @param surface - Native wet/grade survey.
+ * @param receiver - Existing unmodified, at-grade public carriageway.
+ * @param joint - Proposed original-line station, in metres.
+ * @param clearance - Distance along the avenue from the native junction lip.
+ * @returns True only for continuous, flat, four-lane city stock. An
+ * interchange, reduced lane count, pedestrian district or planted banks
+ * must not be converted into an avenue entrance just because it is wide.
+ */
+function keepsAvenue(input: SurveyInput, surface: Surface, receiver: Run, joint: XZ, clearance: number) {
+  const along = heading(receiver.a, receiver.b);
+  const section = { from: 0, to: 1, width: receiver.width,
+    ...(receiver.walks && { walks: receiver.walks }) };
+  for (const u of [-clearance, 0, clearance]) {
+    const at = offset(joint, along, 0, u);
+    const c = input.contextAt?.(at) ?? input.map.context ?? {};
+    const lanes = allocate(section, c);
+    if (lanes.lanes !== 4 || lanes.laneWidth < 3 || surface.wetDistance(at) <= receiver.radius + 20 ||
+        (surface.seaDistance?.(at) ?? Infinity) <= receiver.radius + 42) return false;
+    // Qualify both sidewalks, not only the arterial's centre. The
+    // authored cross-section stays unchanged even where the context ends.
+    for (const lateral of [-receiver.radius, 0, receiver.radius]) {
+      const bank = offset(at, along, lateral, 0);
+      const context = input.contextAt?.(bank) ?? c;
+      if (!regionalAsphalt(context) || context.urbanDetail === 0 ||
+          (context.urbanRelief ?? 0) !== 0 || Math.abs(surface.urbanLiftAt?.(bank) ?? 0) > .02)
+        return false;
+    }
+  }
+  return true;
+}
+
+/** @param input - Page-local source authority and protected parcels.
+ * @param surface - Signed wet and grade fields, in world metres.
+ * @param original - Full local chords that passed the initial land survey.
  * @param retained - Subset surviving the authoritative sources and shortcuts.
  * @param edges - Motor/rail projection before native cuts and turnarounds.
- * @returns The unmodified array unless a real residual local cul-de-sac can
- * reach an existing public collector. The new side street uses a full native
+ * @param tram - Already allocated shared or exclusive rail corridors.
+ * @param structural - Separate interchange footprint sweeps.
+ * @returns The unmodified array unless a real interrupted local street can
+ * reach an existing public collector or four-lane avenue. The new side street uses a full native
  * T, not intersecting painted meshes, and never moves a Director station. */
 export function closeInterruptedStreets(
   input: SurveyInput, surface: Surface, original: readonly Run[], retained: readonly Run[],
@@ -99,7 +137,7 @@ export function closeInterruptedStreets(
     f.kind === "line" && f.role === "road" && !f.id.startsWith("~auto:") ? [f.id] : []));
   if (!drawn.size || !retained.length) return edges;
   const receivers = edges.filter(r => r.hard && r.baseline && drawn.has(r.source) && r.width >= 10.6 &&
-    r.width < 17 && !r.use && !r.overRiver && !r.transitOnly && !tram.has(r));
+    r.width <= 22 && !r.use && !r.overRiver && !r.transitOnly && !tram.has(r));
   if (!receivers.length) return edges;
   const kept = new Set(retained);
   const lost = original.filter(r => !kept.has(r) && !r.socket);
@@ -149,9 +187,15 @@ export function closeInterruptedStreets(
         const inboundTrim = mouthSetback(source.radius, Math.min(inAngle, Math.PI / 2));
         const receiverTrim = mouthSetback(Math.max(receiver.radius, source.radius), along);
         const remain = reach - inboundTrim - receiverTrim;
-        if (remain < 5.5 || sourceRoom - inboundTrim < 5.5 ||
-          s - receiverTrim - (graph.get(station(receiver.a))?.radius ?? 0) < 5.5 ||
-          length - s - receiverTrim - (graph.get(station(receiver.b))?.radius ?? 0) < 5.5) continue;
+        const avenue = receiver.width >= 17;
+        // A broad artery needs a real block of full-width carriageway
+        // behind both deflected corners, not two immediately adjacent
+        // cutbacks fighting for the same sidewalk and through lanes.
+        const receivingRoom = avenue ? receiver.width : 5.5;
+        if (remain < (avenue ? source.width + 2 : 5.5) || sourceRoom - inboundTrim < 5.5 ||
+          s - receiverTrim - (graph.get(station(receiver.a))?.radius ?? 0) < receivingRoom ||
+          length - s - receiverTrim - (graph.get(station(receiver.b))?.radius ?? 0) < receivingRoom) continue;
+        if (avenue && !keepsAvenue(input, surface, receiver, joint, receiverTrim + receivingRoom / 2)) continue;
         const band = sweep(p, joint, source.radius + 1.25);
         if (edges.some(r => r !== source && r !== receiver && (
           crosses(band, r) || segmentDistance(p, r.a, r.b) < inboundTrim + r.radius ||
