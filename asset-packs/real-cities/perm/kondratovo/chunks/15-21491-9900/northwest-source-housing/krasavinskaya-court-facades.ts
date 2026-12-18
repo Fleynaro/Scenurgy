@@ -1,5 +1,6 @@
 import {paintKrasavinskayaGreenCourt} from "../../15-21492-9901/observed-krasavinskaya-green-court";
 import {paintKrasavinskayaSilverRow} from "../../15-21492-9901/observed-krasavinskaya-silver-row";
+import {paintKrasavinskayaMintEnds} from "../../15-21492-9901/observed-krasavinskaya-mint-ends";
 import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 
 type Wall=readonly [number,number,number,number,number,number];
@@ -50,6 +51,7 @@ export const krasavinskayaNorthFacades:Readonly<Record<string,{style:Style;refs:
  * partition of the input plane; there is no superimposed sheet over the
  * original wall and no change to position, physical footprint or roof. */
 export function paintKrasavinskayaCourtFace(s:Survey,id:string,index:number,w:Wall,origin:XZ=[0,0]):boolean {
+ if(paintKrasavinskayaMintEnds(s,id,index,w,origin))return true;
  if(paintKrasavinskayaSilverRow(s,id,index,w,origin))return true;
  if(paintKrasavinskayaGreenCourt(s,id,index,w,origin))return true;
  const face=id+"."+index,evidence=krasavinskayaCourtFacades[face]??krasavinskayaNorthFacades[face];if(!evidence)return false;
