@@ -14,6 +14,7 @@ export const swatches = {
   courtyardPaver:[0xaa9f8a,"paving",.89,0,"concrete"], blankDrum:[0xdedede,"enamel",.77,.05,"metal"],
   shutterBuff:[0xb5ac91,"enamel",.74,.12,"metal"], shutterJoint:[0xa49e8b,"enamel",.75,.18,"metal"],
   russet:[0x925c4e,"brick",.85,0,"masonry"],
+  agedBrownRibbedMetal:[0x5d433f,"metal",.74,.16,"metal"],
   balconyBrick:[0x956854,"brick",.86,0,"masonry"], pavement:[0x807d72,"asphalt",.91,0,"concrete"],
   smokeGlass:[0x65706e,"glass",.32,.19,"glass"], skyGlass:[0x8d9996,"glass",.29,.19,"glass"],
   curtain:[0xaab0a6,"glass",.35,.16,"glass"],

@@ -14,6 +14,8 @@ export interface GableRoof {
   /** Existing recipes default to their usual attic detail, but exterior
    * roof studies can explicitly keep the screened gable completely blank. */
   readonly atticLights?:boolean;
+  /** One monotonic, pitched roof driven by the same measured across axis. */
+  readonly oneSlope?:{readonly facing:Ink;readonly vergeM:number;readonly fascia:Ink};
   /** Photographed exterior feature set for the short raised gable only.
    * Values are local metres; no vent or decorative panel is inferred by default. */
   readonly dutchFrontage?:{
@@ -60,6 +62,7 @@ export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,dra
       profile.ridgeM-d/limit*(profile.ridgeM-step.heightM);
     return [p[0],h,p[1]];
   };
+  const rise=(p:XZ):XYZ=>profile.oneSlope?[p[0],profile.eaveM+(axis(p)-lo)/(hi-lo)*(profile.ridgeM-profile.eaveM),p[1]]:raise(p);
   function split(poly:readonly XZ[],side:number,cut=0){
     const out:XZ[]=[];
     for(let i=0;i<poly.length;i++){
@@ -72,6 +75,11 @@ export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,dra
    * Split its triangles on the ridge before setting Y; straight interpolation
    * across the peak would otherwise remove whole areas of the gable roof. */
   function slope(points:readonly XZ[]){
+    if(profile.oneSlope){
+      const p=points.map(rise);
+      for(let j=2;j<p.length;j++)draw.tri(id+".roof","monoShedRoof",profile.material,p[0]!,p[j-1]!,p[j]!,[0,1,0]);
+      return;
+    }
     for(const side of [-1,1]){
       const halves=split(points,side);
       const strips=step?[split(halves,side,limit),split(halves,-side,-limit)]:[halves];
@@ -83,6 +91,24 @@ export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,dra
     }
   }
   function wall(name:string,a:XZ,b:XZ,ink:Ink,normal:XYZ){
+    if(profile.oneSlope){
+      const shape=profile.oneSlope,r=shape.vergeM;
+      if(r<0||r>.55)throw Error("Invalid measured mono roof edge "+id);
+      draw.quad(name,"monoRoofClosure",shape.facing,[a[0],profile.eaveM,a[1]],[b[0],profile.eaveM,b[1]],rise(b),rise(a),normal);
+      if(r>.025){
+        const lift=(p:XZ,offset:number,dy:number)=>{
+          const moved: XZ=[p[0]+normal[0]*offset,p[1]+normal[2]*offset],y=rise(moved)[1]+dy;
+          return [moved[0],y,moved[1]] as const;
+        };
+        // Open sighted roof stock only, not a plan extrusion. Slight inner
+        // overlap embeds the eave rather than leaving a visible detached strip.
+        draw.quad(name+".shedVerge","shedMetalVerge",profile.material,lift(a,-.009,.013),lift(b,-.009,.013),
+          lift(b,r,.013),lift(a,r,.013),[0,1,0]);
+        draw.quad(name+".shedFascia","shedMetalFascia",shape.fascia,lift(a,r,-.08),lift(b,r,-.08),lift(b,r,.013),lift(a,r,.013),normal);
+      }
+      return;
+    }
+
     const u=offset(a),v=offset(b),splitAt=u*v<0?u/(u-v):undefined;
     const cuts=step?[-limit,0,limit].flatMap(c=>(u-c)*(v-c)<0?[(u-c)/(u-v)]:[]):
       splitAt===undefined?[]:[splitAt];

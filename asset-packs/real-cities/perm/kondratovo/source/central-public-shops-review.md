@@ -11,7 +11,7 @@ model. An archived shop group without a number remains unnumbered.
 | 1580620164 | 2/4, compact white pavilion and blue upper fascia | Clear south face from two public locations; side finishes neutral |
 | 105881347 | 5/1, long buff-brick row and green hip roof | Three views; approximate four-slope roof height separately switchable |
 | 105883540 | 5А, darker hip roof, orange trim, green plinth and irregular glass bands | Three views; approximate roof, no interior |
-| 1580620244 | 3Б, two dark timber-faced source bodies of unlike widths | Pavilion corner, facade panel strips and front glazing; rear simplified |
+| 1580620244 | 3Б, two brown-faced source bodies. Large pavilion: corrugated opaque south and east stock, pale corner strip, and an observed low rising zinc roof. | 3/3 m in the archive; visual main cap 3.37–3.92 m estimated from two nearby street views. The small public display is partial; hidden walls, service access and lettering omitted. |
 | 105879489 | 3А, dark grey stepped retail mass, green frontage and isolated glazed bays | Multi-angle frontage and side panels; joined 9903 archive columns |
 | 6546942802 | Unnumbered low grey sheet-metal kiosk, separate from 3А | Two checked wall/roof edges; vegetation conceals further detail |
 | 5065282076 | Unnumbered dark brown glazed unit | The archive footprint spans the small unit, not the neighbouring large signs |
