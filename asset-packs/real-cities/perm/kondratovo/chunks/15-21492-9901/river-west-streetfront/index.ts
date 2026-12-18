@@ -28,9 +28,9 @@ const to=(h:number)=>(p:number[]):XYZ=>[p[0]!/1000,h,p[1]!/1000];
 
 /** The pavement and lawns have archive-owned XY rings. Furniture uses visible
  * panorama footpoints, estimated with a level datum; no lane or building moves. */
-export function drawEastStreetfront(s:Survey,cell?:string):void{
+export function drawEastStreetfront(s:Survey,cell?:string,overview=false):void{
  drawTransitEdge(s,cell);
- drawEastThroughCrossing(s,cell);
+ drawEastThroughCrossing(s,cell,overview);
  drawEastCourt(s,cell);
  drawFourApproach(s,cell);
  for(const [id,cellPatches] of Object.entries(patches)){

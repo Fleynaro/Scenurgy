@@ -120,7 +120,7 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
   drawLowerSlobodskayaRoad(s,id,overview);
   if(!overview){drawLowerSlobodskayaVerge(s,id);drawKamskayaWestInnerCourt(s,id,showArchiveShells);}
   drawShosseynayaStroiteleyVerges(s,id,overview);
-  drawEastStreetfront(s,id);
+  drawEastStreetfront(s,id,overview);
   drawKrasavinskayaStreet(s,id);
   drawSouthwestFrontageSite(s,id);
   drawSouthwestApartmentDiagonal(s,id);
