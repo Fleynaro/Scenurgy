@@ -1,4 +1,5 @@
 import source from "./twelve-south.json";
+import {buildTwelveCourtObservedWall,no12CourtEvidence} from "./twelve-south-observed-court";
 import {surveyedHouse,type HouseReview} from "../../../construction/surveyed-house";
 /** The observed courtyard has pale isolated bays; the contrasting long rows
  * belong to the outer gray end, not to each wall around the entire yard. */
@@ -10,7 +11,8 @@ const facade:HouseReview={
    north:{family:"plain",bayM:5.6,wall:"panelConcrete",detail:"baseGray"},
    east:{family:"plain",bayM:3.62,wall:"pale",detail:"sill"},
  },
- sightings:["1408415452_649019921_23_1691909055","1408411807_649025636_23_1691909082","1408412057_649022638_23_1691909076"],
+ sightings:[...no12CourtEvidence.stations,"1408415452_649019921_23_1691909055","1408412057_649022638_23_1691909076"],
+ buildObservedWall:buildTwelveCourtObservedWall,facadeEvidence:no12CourtEvidence.coverage,
  floors:()=>5,
 };
 export const houseTwelveSouth=surveyedHouse(source,facade);
