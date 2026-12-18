@@ -1,0 +1,7 @@
+# 2-я Дальняя: first pass west from Kondratovo
+
+Same public street feature 12000272 on both MapToGame pages, with matching named label 7172. Continuation from the existing 1:1 road endpoint for 314.70 m. Both original page caps survive; the 3.97 cm map encoding gap is covered without interpreting it as an actual turn. The road uses the existing class-7 profile (6.5 m, an estimate, not a measured width).
+
+48 separately replaceable source owners: 22 residential groups and 26 secondary structures. There are 51 original parts: 34 have a positive map height, 17 have only the map footprint. Kept the latter flat; the generic MapToGame viewer fallback of 8 m is NOT a measured height. These source pages supply polygon rings and part heights, not a textured or individually shaped roof mesh. Caps follow their concavities and holes, as in the original viewer. No photos, guessed windows, entrances, elevations, gardens or cars. The old district may not yet provide terrain behind the expanded street.
+
+The adjacent pages remain distinct in source provenance. Separate builders live under their original page owners and assemble through index.ts. House game-cell ownership uses complete centred outer bounds, not map z15 chunk IDs; published cell bounds can extend past a 96 m cell edge where its owned house does. Road triangles are clipped at every game cell. Run the compiler from the repository root with a local directory containing exp-21490-9902.json and exp-21489-9902.json, sanitized GET /v1/chunks/15/{x}/9902 responses. It only outputs derived geometry to this pack.
