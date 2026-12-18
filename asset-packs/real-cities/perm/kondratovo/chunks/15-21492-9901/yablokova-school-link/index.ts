@@ -1,6 +1,7 @@
 import type {Survey,XYZ} from "../../../../../construction/observed-model";
 import source from "./school-link.source.json";
 import baked from "./school-link.generated.json";
+import {drawObservedShkolnayaCrossing} from "../observed-shkolnaya-crossing";
 
 type Patches=Readonly<Record<string,Readonly<Record<string,number[][][]>>>>;
 const patches:Patches=baked.cells;
@@ -24,5 +25,5 @@ export function drawYablokovaSchoolLink(s:Survey,cell?:string){
    }
   }
  }
- return triangles;
+ return triangles+drawObservedShkolnayaCrossing(s,cell);
 }

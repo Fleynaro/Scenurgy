@@ -1,0 +1,71 @@
+{
+  "tile": "15/21492/9901",
+  "cell": "x10-z9",
+  "archiveSha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7",
+  "road": "352128",
+  "observation": {
+    "station": "1408514743_648904572_23_1758788964",
+    "date": "2025-09-15",
+    "evidence": "six worn white crossing stripes on the archived road; side branches retain source joints without inventing routes"
+  },
+  "crossing": {
+    "id": "699830",
+    "row": 379,
+    "points": [
+      [
+        1033.78635,
+        917.14832
+      ],
+      [
+        1039.49739,
+        921.27522
+      ]
+    ]
+  },
+  "walks": [
+    {
+      "id": "14310698",
+      "row": 378,
+      "points": [
+        [
+          1033.15183,
+          916.51348
+        ],
+        [
+          1033.78635,
+          917.14832
+        ]
+      ],
+      "widthM": 1.75
+    },
+    {
+      "id": "10008861",
+      "row": 440,
+      "points": [
+        [
+          1039.49739,
+          921.27522
+        ],
+        [
+          1040.449,
+          922.86216
+        ],
+        [
+          1040.44866,
+          924.13152
+        ],
+        [
+          1038.86131,
+          926.66982
+        ]
+      ],
+      "widthM": 1.75
+    }
+  ],
+  "context": [
+    {
+      "id": "1705034",
+      "status": "separate recorded approach not linked to crossing"
+    }
+  ]
+}
