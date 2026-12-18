@@ -1,13 +1,17 @@
+import {Survey,type XZ} from "../../../../../construction/observed-model";
+import type {StudyHeightMode} from "../../../construction/surveyed-house";
+import {drawThreeEasternCourtRelief,drawThreeEasternCourtWall,threeEasternCourtEvidence} from "./residential-three-eastern-court";
 import input from "./residential-three.source.json";
 import {observedFrontage,windows,type VerifiedSource} from "../../../construction/observed-frontage";
 
 /** Individually owned public exterior; source geometry is in the common centimetre ENU frame. */
-export const residentialThree=observedFrontage(input as unknown as VerifiedSource,{
+const original=observedFrontage(input as unknown as VerifiedSource,{
  heading:"Дом №3 · юго-восток",category:"Дома",
- description:"Терракотовые панели, разные светлые лоджии и широкие белые входные порталы со ступенями сверены с двух наружных ракурсов. Невидимые фасады пока схематичны.",
- witnesses:["1408449913_649042488_23_1691909451", "1408452078_649042073_23_1691909459"], mainInk:"salmonPanel",base:"seamConcrete",roof:"roof",
+ description:"Терракотовые панели, разные светлые лоджии и широкие белые входные порталы со ступенями сверены с двух наружных ракурсов. Отдельно восстановлен восточный дворовый ряд: два белых выступа, лестничные фрамуги и оттенок панелей по привязке MapToGame. Невидимые фасады схематичны.",
+ witnesses:["1408449913_649042488_23_1691909451", "1408452078_649042073_23_1691909459", ...threeEasternCourtEvidence.stableLookupStations, ...threeEasternCourtEvidence.addedViewStations], mainInk:"salmonPanel",base:"seamConcrete",roof:"roof",
  draw(w,mode){
   if(mode==="archive")return;
+  if(drawThreeEasternCourtWall(w))return;
 
   // The repeated red panel and pale loggia bands are visible from two street stations. Keep all 98 jogs of the house; never flatten it to the envelope.
   const floorCount=5,step=w.top/floorCount;
@@ -74,3 +78,19 @@ export const residentialThree=observedFrontage(input as unknown as VerifiedSourc
   }
  }
 });
+const plan=input.parts[0]!.polys[0]!.rings[0]!.map(p=>[p[0]!/100,p[1]!/100] as XZ);
+const middle=(axis:0|1)=>(Math.min(...plan.map(p=>p[axis]))+Math.max(...plan.map(p=>p[axis])))*.5;
+const modelAnchor:XZ=[middle(0),middle(1)];
+export const residentialThree={
+ id:original.id,
+ place(s:Survey,mode:StudyHeightMode="panorama"){
+  const proof=original.place(s,mode);
+  if(mode==="panorama")drawThreeEasternCourtRelief(s,plan,[0,0]);
+  return proof;
+ },
+ card:{...original.card,async build(v:Parameters<typeof original.card.build>[0]){
+  const body=await original.card.build(v), relief=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");
+  drawThreeEasternCourtRelief(relief,plan,modelAnchor);
+  return {...body,meshes:[...body.meshes,...relief.model().meshes]};
+ }},
+};
