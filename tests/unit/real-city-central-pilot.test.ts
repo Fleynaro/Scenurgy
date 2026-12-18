@@ -23,10 +23,13 @@ describe("five non-repeated residential shapes in the central extension",()=>{
   expect(tags.some(t=>t.includes(".returns"))).toBe(false);
   expect(houseFiveSouth.card.build({lod:"near"}).meshes.flatMap(m=>m.surfaces??[]).some(s=>s.part.includes(".panelSeam."))).toBe(true);
  });
- it("leaves the low gabled projection within the archived peak",()=>{
+ it("keeps the archived peak at 15 m and draws the documented higher roof only in Panorama",()=>{
   const a=houseTwoOne.card.build({lod:"near",heightMode:"archive"}),v=houseTwoOne.card.build({lod:"near",heightMode:"panorama"});
-  expect(a.facts?.renderedRoofMaxM).toBe(15);expect(v.facts?.renderedRoofMaxM).toBe(15);
-  expect(a.meshes.some(m=>m.part.includes("fadedZincRoof"))).toBe(false);
-  expect(v.meshes.some(m=>m.part.includes("fadedZincRoof"))).toBe(true);
+  expect(a.facts?.renderedRoofMaxM).toBe(15);
+  expect(v.facts?.archiveRoofMaxM).toBe(15);
+  expect(v.facts?.renderedRoofMaxM).toBeCloseTo(18.22,2);
+  const hasRedWingRoof=(model:ReturnType<typeof houseTwoOne.card.build>)=>model.meshes.flatMap(m=>m.surfaces??[]).some(s=>s.part.includes(".eastRoof."));
+  expect(hasRedWingRoof(a)).toBe(false);
+  expect(hasRedWingRoof(v)).toBe(true);
  });
 });
