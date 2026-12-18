@@ -38,7 +38,8 @@ for(const tile of chunks){
 }
 const nw=all.filter(o=>o.z>=(57.976415-57.977484)*111376.7&&o.x<(56.102473333-56.103061)*59168).sort((a,b)=>a.g.id.localeCompare(b.g.id));
 const draft=nw.filter(o=>!reviewed.has(o.g.id));
-const screened=new Set(['3786344570','6798526304','6798531424','1580456674','1580473684']);
+// Even after partial street evidence is added, do not bring back speculative window grids on these buildings.
+const screened=new Set(['3786344570','6798526304','1580473564','6798531424','1580456644','1580456674','1580473684']);
 const ownerLines=[],rows=[];
 for(const o of draft){
  const {tile,g,x,z,t,label,floorplate,h}=o,num=label??'';
@@ -60,7 +61,7 @@ for(const o of draft){
    'export const owner='+method+'('+JSON.stringify({id:g.id,parts:g.parts})+' as const,'+JSON.stringify(profile)+','+JSON.stringify(tile.replaceAll('-','/'))+');';
  write(path.join(root,'chunks',tile,'rough-nw','g'+g.id+'.ts'),src);
  ownerLines.push('  "'+g.id+'":()=>import("'+rel+'").then(m=>m.owner),');
- rows.push({id:g.id,tile,type:t,number:num||null,x:+x.toFixed(2),z:+z.toFixed(2),parts:g.parts.length,sourceHeights:g.parts.map(p=>p.h),...(provisional?{provisionalHeightM:provisional,comparisonOwners:ref.map(z=>z.g.id)}:{}), ...(screened.has(g.id)?{unresolved:'documented foreground/roof ambiguity; do not copy the neighbouring facade'}:{})});
+ rows.push({id:g.id,tile,type:t,number:num||null,x:+x.toFixed(2),z:+z.toFixed(2),parts:g.parts.length,sourceHeights:g.parts.map(p=>p.h),...(provisional?{provisionalHeightM:provisional,comparisonOwners:ref.map(z=>z.g.id)}:{}), ...(screened.has(g.id)&&!photo?{unresolved:'documented foreground/roof ambiguity; do not copy the neighbouring facade'}:{})});
 }
 write(path.join(root,'stream','rough-nw.ts'),'/** Loading one group never imports another building or a complete archive tile. */\nexport const northwestRoughOwners={\n'+ownerLines.join('\n')+'\n} as const;');
 write(path.join(root,'source','northwest-rough-inventory.json'),JSON.stringify({sector:'NW',redSelection:nw.length,alreadyAuthored:nw.filter(o=>reviewed.has(o.g.id)).map(o=>o.g.id),drafts:rows},null,2));
