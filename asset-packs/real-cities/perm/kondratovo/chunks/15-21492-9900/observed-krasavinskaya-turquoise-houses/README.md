@@ -1,0 +1,5 @@
+# Krasavinskaya: the teal hip and the low neighboring gable
+
+The two existing archive owners remain single-owner game cell x9-z15. The cream house 1580102954 matches the signed shell stitched from 15/21491/9900#320 and 15/21492/9900#697, with a turquoise hipped roof and paired tall upper windows. The smaller pale-grey gable 6790829304 matches 15/21491/9900#327; its long visible gable has two darker high openings. Roof and wall orientation are cross-checked from the 2025-09-15 and available 2026-09-15 public street angles listed in index.ts.
+
+Existing 1:1 ground plan, two archive 3m wall plates, origin and ownership are unchanged. Approximate 6.42m / 5.25m visual ridge elevations replace only their flat tops. The other facade sides use the same material envelope, with no new inferred windows, doors or route. No changes were made to the occupied forecourt or previously excluded fence arm. All materials are procedural, and no people, vehicles, geotagged photos or photos used as textures are included.

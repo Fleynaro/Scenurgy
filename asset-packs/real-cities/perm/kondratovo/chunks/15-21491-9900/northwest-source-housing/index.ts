@@ -34,6 +34,7 @@ import generated from "./housing.generated.json";
 import {paintShkolnayaCorner} from "./shkolnaya-corner-frontages";
 import {paintKrasavinskayaCourtFace} from "./krasavinskaya-court-facades";
 import {paintKrasavinskayaMintFront} from "./krasavinskaya-mint-front";
+import {drawKrasavinskayaTurquoiseRoof,paintKrasavinskayaTurquoiseWall} from "../../15-21492-9900/observed-krasavinskaya-turquoise-houses/index";
 import {paintKrasavinskayaConstructionFront} from "../../15-21492-9900/observed-krasavinskaya-construction-front/facades";
 
 type Box=readonly [number,number,number,number];
@@ -77,19 +78,21 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(paintUpperStroiteleyFrontage(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintStroiteleyBranchFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintKrasavinskayaTurquoiseWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaConstructionFront(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaMintFront(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaCourtFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShkolnayaCorner(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3||archiveOnlyExpansion.has(id)},style);
  }
+ const observedTurquoise=!planOnly&&drawKrasavinskayaTurquoiseRoof(d,id,envelope.walls as [number,number,number,number,number,number][],origin);
  const observedCream=!planOnly&&paintShosseynayaCreamGable(d,id,origin);
  const observedWestStore=!planOnly&&drawWestStoreRoof(d,id,origin);
  const observedTeal=!planOnly&&drawTealShosseynayaMainRoof(d,id,origin);
  const observedWestTimber=!planOnly&&drawWestTimberRoofs(d,id,envelope.tops,origin);
  const observedHip=!planOnly&&paintShosseynayaCladHip(d,id,origin);
  for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
-  if((observedHip&&h===6)||(observedCream&&h===3)||(observedWestStore&&h===5)||(observedWestTimber&&h===6)||(observedTeal&&h===3))continue;
+  if((observedTurquoise&&h===3)||(observedHip&&h===6)||(observedCream&&h===3)||(observedWestStore&&h===5)||(observedWestTimber&&h===6)||(observedTeal&&h===3))continue;
   const y=planOnly?.034:h;
   d.tri(k+".roof","archivedBuildingCap",planOnly?"roof":style.roof,[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
  }
