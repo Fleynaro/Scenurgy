@@ -3,6 +3,7 @@ import source from "./source.json";
 import data from "./generated.json";
 import {drawShkolnayaWestStreetRun,shkolnayaWestStreetRunBounds} from "../observed-shkolnaya-west-street-run";
 import {drawShkolnayaNorthForecourt,shkolnayaNorthForecourtBounds} from "../observed-shkolnaya-north-forecourt";
+import {drawShkolnayaKrasavinskayaWalk,shkolnayaKrasavinskayaWalkBounds} from "../observed-shkolnaya-krasavinskaya-walk";
 import {drawShkolnayaEntranceFrontages} from "./entrance-frontages";
 import {drawYablokovaCourtyard,yablokovaCourtyardBounds} from "../yablokova-observed-courtyard";
 import {drawShkolnayaInnerPassage,shkolnayaInnerPassageBounds} from "../shkolnaya-inner-passage";
@@ -35,7 +36,7 @@ for(const [cell,b] of [...Object.entries(yablokovaCourtyardBounds),...Object.ent
  const p=sharedBounds[cell];
  sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
 }
-for(const [cell,b] of [...Object.entries(shkolnayaWestStreetRunBounds),...Object.entries(shkolnayaNorthForecourtBounds)]){
+for(const [cell,b] of [...Object.entries(shkolnayaWestStreetRunBounds),...Object.entries(shkolnayaNorthForecourtBounds),...Object.entries(shkolnayaKrasavinskayaWalkBounds)]){
  const p=sharedBounds[cell];
  sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
 }
@@ -82,6 +83,7 @@ function light(s:Survey,key:string,x:number,z:number,h:number){
 export function drawShkolnayaObservedGround(s:Survey,cell?:string){
  drawShkolnayaWestStreetRun(s,cell);
  drawShkolnayaNorthForecourt(s,cell);
+ drawShkolnayaKrasavinskayaWalk(s,cell);
  let triangles=0,items=0;
  for(const [id,parts] of Object.entries(cells)){
   if(cell!==undefined&&cell!==id)continue;
