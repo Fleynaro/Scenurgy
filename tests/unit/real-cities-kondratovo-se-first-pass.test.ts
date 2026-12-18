@@ -40,4 +40,25 @@ describe("Kondratovo southeast first pass: atlas ownership, true envelopes and v
   for(const e of [73,79])expect(ids.filter(x=>x.includes(".edge0."+e+".observedLoggiaApron"))).toHaveLength(4);
   expect(ids.filter(x=>x.endsWith(".observedPorchCap"))).toHaveLength(2);
  });
+ it.each(["near","mid","far"] as const)("keeps the Suvorova storefront parts separate and doesn't copy the north-west cladding onto the main row on %s",lod=>{
+  const owner=southeastDraftOwners.find(o=>o.id==="3095703761")!,s=new Survey(lod);owner.place(s);
+  const ids=s.model().meshes.flatMap(m=>(m.surfaces??[]).map(r=>String(r.part)));
+  const orange=ids.filter(id=>id.includes(".orangeCompositeSkin"));
+  expect(orange).toHaveLength(4);expect(orange.every(id=>id.includes(".5961131397."))).toBe(true);
+  expect(ids.filter(id=>id.includes(".edge0.2.pavilionRecess"))).toHaveLength(1);
+  expect(ids.some(id=>id.includes(".2626850994.")&&id.includes(".edge0.0.closedPanel"))).toBe(true);
+  expect(ids.filter(id=>id.includes(".display")).every(id=>id.includes(".2626850994.")&&id.includes(".edge0.0."))).toBe(true);
+  expect(ids.some(id=>id.includes(".5961131397.")&&id.includes(".visibleMarketWord"))).toBe(false);
+  const archive=new Survey(lod);owner.place(archive,"archive");
+  expect(archive.model().meshes.flatMap(m=>m.surfaces??[]).every(r=>!String(r.part).includes(".orangeCompositeSkin"))).toBe(true);
+ });
+ it("shows distinct blue panel partitions only on the two witnessed brick faces and retains six original public entrance markers on the residential neighbor",()=>{
+  const ann=southeastDraftOwners.find(o=>o.id==="1580506084")!,home=southeastDraftOwners.find(o=>o.id==="105861557")!;
+  const s=new Survey("near");ann.place(s);home.place(s);const ids=s.model().meshes.flatMap(m=>(m.surfaces??[]).map(r=>String(r.part)));
+  expect(ids.filter(x=>x.includes(".1580506084.")&&x.includes("LouverShadow"))).toHaveLength(2);
+  expect(ids.filter(x=>x.includes(".1580506084.")&&x.includes("Blue")).every(x=>x.includes(".edge0.1.")||x.includes(".edge0.2."))).toBe(true);
+  expect(ids.filter(x=>x.endsWith(".mappedEntrance"))).toHaveLength(6);
+  expect(ids.filter(x=>x.endsWith(".observedTread"))).toHaveLength(2);
+  expect(ids.filter(x=>x.endsWith(".observedLoggiaInfill"))).toHaveLength(1);
+ });
 });

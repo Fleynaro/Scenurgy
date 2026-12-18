@@ -4,7 +4,7 @@ import {observedFrontage,windows,type VerifiedSource} from "../../../constructio
 /** Individually owned public exterior; source geometry is in the common centimetre ENU frame. */
 export const residentialThree=observedFrontage(input as unknown as VerifiedSource,{
  heading:"Дом №3 · юго-восток",category:"Дома",
- description:"Терракотовые панели и светлые лоджии видны со двора. Невидимые фасады и число окон пока схематичны.",
+ description:"Терракотовые панели, разные светлые лоджии и широкие белые входные порталы со ступенями сверены с двух наружных ракурсов. Невидимые фасады пока схематичны.",
  witnesses:["1408449913_649042488_23_1691909451", "1408452078_649042073_23_1691909459"], mainInk:"salmonPanel",base:"seamConcrete",roof:"roof",
  draw(w,mode){
   if(mode==="archive")return;
@@ -31,7 +31,15 @@ export const residentialThree=observedFrontage(input as unknown as VerifiedSourc
      w.wall("loggiaShade"+f,"balconySoffit","seamConcrete",.045,w.length-.045,y-.015,y+.07,.11);
     }
     const a=mid-width*.445,b=mid+width*.445;
-    windows(w,"observedLoggiaGlazing"+f,a,b,y+.97,y+2.55,f===2?3:4,f%2===0?"glass2":"skyGlass",f===2?"umber":"frame");
+    // The lower enclosure in the second witness is plaster infill around
+    // a small pair of windows, unlike the long glazing of the floors above.
+    if(w.edge===79&&f===1){
+     w.wall("observedLoggiaInfill","opaqueCreamLoggia","chalk",a,b,y+.97,y+2.61,.069);
+     windows(w,"observedLoggiaGlazing"+f,mid-width*.265,mid+width*.19,y+1.36,y+2.25,2,"skyGlass","frame");
+    }else{
+     windows(w,"observedLoggiaGlazing"+f,a,b,y+.97,y+2.55,f===2?3:4,f%2===0?"glass2":"skyGlass",f===2?"umber":"frame");
+     if(w.lod!=="far"&&f===2)w.wall("observedOpaqueLeaf","weatheredLoggiaInfill","creamSlat",b-width*.18,b,y+1.01,y+2.50,.094);
+    }
     continue;
    }
    for(let b=0;b<bays;b++){
@@ -47,10 +55,22 @@ export const residentialThree=observedFrontage(input as unknown as VerifiedSourc
    }
   }
   if(stairFront&&entrance!==undefined){
-   // A public cream portal is visible at the ground floor in each witness; its centre is the independently mapped source door.
-   const width=3.68,roof=2.56,d=w.lod==="far"?.22:.60;
-   w.solid("observedPorchCap","entryCanopy","chalk",entrance,roof+.12,width,.24,d);
-   for(const [i,sign] of [-1,1].entries())w.solid("observedPorchPier"+i,"entryCanopyPier","chalk",entrance+sign*(width/2-.115),1.29,.23,2.52,d*.95);
+   // Two actual court portals: broad box canopy, quarter-plane returns and
+   // exterior treads. No duplicated new location: both use the same mapped
+   // door anchors as before, and the original source roof/floorplan is untouched.
+   const width=w.edge===71?7.04:6.62,front=entrance-(w.edge===71?.40:.0),depth=1.20,height=2.93;
+   const lane=width*.305,plinth=w.lod==="far"?.14:.18;
+   w.wall("observedPorchBacking","publicCanopyRearWall","chalk",front-width*.455,front+width*.455,plinth,2.70,.037);
+   w.solid("observedPorchCap","entryCanopy","chalk",front,height,width,.47,depth);
+   // Narrow vertical gaps between outer and inner uprights are visible in
+   // both images; they are actual air, not black rectangles on a box.
+   for(const [i,sign] of [-1,1].entries()){
+    const ux=front+sign*lane, outer=front+sign*(width*.5-.165);
+    w.solid("observedPorchPier"+i,"entryCanopyPier","chalk",ux,1.53,.38,2.70,depth*.96);
+    w.solid("observedPierOutside"+i,"slottedCanopyWing","chalk",outer,1.53,.322,2.70,depth*.99);
+   }
+   w.solid("observedLanding","concreteEntryLanding","stone",front,plinth*.5,width-.16,plinth,depth+.20);
+   if(w.lod!=="far")w.solid("observedTread","concreteEntryStep","seamConcrete",front,.04,width+.05,.08,depth+.42);
   }
  }
 });
