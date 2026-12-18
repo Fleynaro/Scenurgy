@@ -2,8 +2,14 @@ import type {Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import data from "./generated.json";
 import {drawShkolnayaEntranceFrontages} from "./entrance-frontages";
+import {drawYablokovaCourtyard,yablokovaCourtyardBounds} from "../yablokova-observed-courtyard";
 
-export const shkolnayaObservedGroundBounds=data.bounds;
+const sharedBounds:Record<string,readonly number[]>={...data.bounds};
+for(const [cell,b] of Object.entries(yablokovaCourtyardBounds)){
+ const p=sharedBounds[cell];
+ sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
+}
+export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds>;
 export const shkolnayaObservedGroundMetrics=data.metrics;
 export const shkolnayaObservedGroundEvidence=source.observations;
 type Props={tag:string;kind:string;at:readonly number[];cell:string;height?:number;radius?:number;ends?:readonly (readonly number[])[]};
@@ -61,5 +67,6 @@ export function drawShkolnayaObservedGround(s:Survey,cell?:string){
   items++;
  }
  const frontage=drawShkolnayaEntranceFrontages(s,cell);
- return {triangles,items,frontage};
+ const courtyard=drawYablokovaCourtyard(s,cell);
+ return {triangles,items,frontage,courtyard};
 }

@@ -1,0 +1,236 @@
+{
+  "frame": "perm-kondratovo-enu-v1",
+  "observation": [
+    "2026-09-15:1408517120_648897480_23_1788405272",
+    "2026-09-15:1408517341_648892581_23_1788405439"
+  ],
+  "paths": [
+    {
+      "id": "2253588",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 384,
+        "layer": "road",
+        "id": "2253588",
+        "partId": "2253588"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7",
+      "widthM": 1.68,
+      "points": [
+        [
+          1032.45896,
+          988.23144
+        ],
+        [
+          1076.59865,
+          1023.18934
+        ]
+      ]
+    },
+    {
+      "id": "14776526",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 385,
+        "layer": "road",
+        "id": "14776526",
+        "partId": "14776526"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7",
+      "widthM": 2.0,
+      "points": [
+        [
+          1020.39833,
+          995.84435
+        ],
+        [
+          1079.76664,
+          1042.86469
+        ]
+      ]
+    },
+    {
+      "id": "14227592",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 392,
+        "layer": "road",
+        "id": "14227592",
+        "partId": "14227592"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7",
+      "widthM": 2.08,
+      "points": [
+        [
+          1035.67296,
+          984.42426
+        ],
+        [
+          1032.45896,
+          988.23144
+        ],
+        [
+          1030.23803,
+          986.6442
+        ],
+        [
+          1029.28611,
+          986.32662
+        ],
+        [
+          1028.01661,
+          986.96096
+        ],
+        [
+          1001.98781,
+          1016.50598
+        ],
+        [
+          1001.67016,
+          1017.77523
+        ],
+        [
+          1002.30458,
+          1018.72738
+        ],
+        [
+          1023.24416,
+          1035.55123
+        ],
+        [
+          1023.87874,
+          1035.86872
+        ],
+        [
+          1024.83081,
+          1035.55164
+        ],
+        [
+          1042.32944,
+          1013.34298
+        ],
+        [
+          1051.21741,
+          1003.151
+        ],
+        [
+          1065.81955,
+          985.06685
+        ]
+      ]
+    }
+  ],
+  "lawns": [
+    {
+      "id": "1133305",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 40,
+        "layer": "vegetation",
+        "id": "1133305",
+        "partId": "1133305"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "1701891",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 49,
+        "layer": "vegetation",
+        "id": "1701891",
+        "partId": "1701891"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "2296089",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 55,
+        "layer": "vegetation",
+        "id": "2296089",
+        "partId": "2296089"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "1701901",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 56,
+        "layer": "vegetation",
+        "id": "1701901",
+        "partId": "1701901"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "1884189",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 62,
+        "layer": "vegetation",
+        "id": "1884189",
+        "partId": "1884189"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "1884183",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 63,
+        "layer": "vegetation",
+        "id": "1884183",
+        "partId": "1884183"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "2296092",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 64,
+        "layer": "vegetation",
+        "id": "2296092",
+        "partId": "2296092"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "1133306",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 67,
+        "layer": "vegetation",
+        "id": "1133306",
+        "partId": "1133306"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "id": "1133298",
+      "source": {
+        "tile": "15/21492/9901",
+        "index": 69,
+        "layer": "vegetation",
+        "id": "1133298",
+        "partId": "1133298"
+      },
+      "sha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    }
+  ],
+  "approximate": [
+    "two seating frames shown alongside the path; nominal footpoint offsets",
+    "a single low evergreen, not a row",
+    "small observed dirt-court edge, no speculative perimeter"
+  ],
+  "metrics": {
+    "walkM2": 537.56,
+    "lawnM2": 1015.229,
+    "courtM2": 66.835,
+    "uniqueOwners": 2,
+    "maxProtectedOverlapM2": 0.0
+  }
+}
