@@ -17,8 +17,8 @@ function ownerCell(src:typeof s0){
  const half=(p:number[])=>Math.floor((Math.min(...p)+Math.max(...p))/19200);
  return "x"+half(xx)+"-z"+half(zz);
 }
-const exactCaps=[roughOwner(s0 as unknown as RoughFootprint,{},s0.sourceTile)];
-const rows=[{owner:g0,src:s0,cell:ownerCell(s0),cap:0,visible:true},{owner:g1,src:s1,cell:ownerCell(s1),cap:-1,visible:false},{owner:g2,src:s2,cell:ownerCell(s2),cap:-1,visible:true},{owner:g3,src:s3,cell:ownerCell(s3),cap:-1,visible:false},{owner:g4,src:s4,cell:ownerCell(s4),cap:-1,visible:false},{owner:g5,src:s5,cell:ownerCell(s5),cap:-1,visible:false}];
+const exactCaps=[s0,s2,s4,s5].map(src=>roughOwner(src as unknown as RoughFootprint,{},src.sourceTile));
+const rows=[{owner:g0,src:s0,cell:ownerCell(s0),cap:0,visible:true},{owner:g1,src:s1,cell:ownerCell(s1),cap:-1,visible:false},{owner:g2,src:s2,cell:ownerCell(s2),cap:1,visible:true},{owner:g3,src:s3,cell:ownerCell(s3),cap:-1,visible:false},{owner:g4,src:s4,cell:ownerCell(s4),cap:2,visible:true},{owner:g5,src:s5,cell:ownerCell(s5),cap:3,visible:true}];
 function keep(id:string,x:number,z:number){
  const b=boxes[id];boxes[id]=b?[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)]:[x,z,x,z];
 }
