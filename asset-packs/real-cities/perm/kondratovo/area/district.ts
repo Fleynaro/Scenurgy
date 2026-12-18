@@ -3,6 +3,9 @@ import {drawKamaPlanting} from "../chunks/15-21491-9903/kama-public-planting";
 import {drawSouthCrossings} from "../chunks/south-pedestrian-crossings";
 import {drawPublicMarketCrossing} from "../chunks/15-21491-9903/public-market-signal";
 import {detailedCrossingAxes} from "../chunks/reviewed-crossing-owners";
+import {drawMarketForecourt} from "../chunks/15-21491-9903/market-forecourt";
+import {drawBrickSideParking} from "../chunks/15-21491-9903/brick-side-parking";
+import {northwestRoofRevisitIds} from "../chunks/area-northwest-roof-revisit";
 import {northwestHouseIds} from "../chunks/area-northwest-houses";
 import {smallFrontageIds} from "../chunks/area-small-frontages";
 import {outerRoofSurveyIds} from "../chunks/area-outer-roof-survey";
@@ -29,13 +32,14 @@ import {areaTiles} from "./catalog.generated";
 import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
-export const promotedAddressGroups=new Set([...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
+export const promotedAddressGroups=new Set([...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
  const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
- return {...region,meshes:[...region.meshes,...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part}))],facts:{...region.facts,...crossingFacts,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
+ const markedParking=new Survey(plants.lod),reserved=drawMarketForecourt(markedParking,areaTiles),alongStore=drawBrickSideParking(markedParking,areaTiles);
+ return {...region,meshes:[...region.meshes,...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part}))],facts:{...region.facts,...reserved,...alongStore,...crossingFacts,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
  "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Групп с отдельными фасадами":promotedAddressGroups.size,"Отдельно проработанных уличных объектов из слоя зданий":1,
  "Площадь контура, км²":+(meta.extentM2/1e6).toFixed(3),
  "Граница выбранной области":"По пользовательской схеме, погрешность границы около "+meta.borderUncertaintyM+" м; положения домов взяты из геометрии.",

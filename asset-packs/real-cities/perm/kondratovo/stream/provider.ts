@@ -44,6 +44,8 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes),s=new Survey(lod);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
+ if(id==="x4-z-3"){const {drawMarketForecourt}=await import("../chunks/15-21491-9903/market-forecourt");drawMarketForecourt(s,src.tiles,id);}
+ if(id==="x3-z-3"){const {drawBrickSideParking}=await import("../chunks/15-21491-9903/brick-side-parking");drawBrickSideParking(s,src.tiles,id);}
  const mode=v.heightMode==="archive"?"archive":"panorama",owners=src.homes.filter(g=>addressLoads[g]);
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];
@@ -52,7 +54,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const [{survey},{buildSurfaces},{drawFixtures}]=await Promise.all([import("../chunks/15-21490-9903/streets/survey"),import("../street-surface"),import("../chunks/15-21490-9903/street-furniture")]);
   detail.push(...buildSurfaces(survey,undefined,lod).meshes);drawFixtures(s);
  }
- if(v.view==="parking"&&(id==="x-1-z-1"||id==="x-1-z-2")){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
+ if((v.view==="parking"||v.view==="marketForecourtDebug")&&["x-1-z-1","x-1-z-2","x4-z-3","x3-z-3"].includes(id)){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
  if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
   if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}

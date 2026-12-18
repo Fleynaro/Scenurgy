@@ -17,8 +17,8 @@ export function parkingPoseGuides(cell?:string):GalleryMesh[]{
  const halfL=1.9,halfW=.81;
  for(const a of [-1,1])for(const b of [-1,1]){rect(a*halfL,b*halfW,-a*.58,-b*.10);rect(a*halfL,b*halfW,-a*.10,-b*.48);}
  rect(-.72,-.10,1.26,.2);tri([.46,-.37],[1.15,0],[.46,.37]);
- const review=s.access!=="ordinary";
- return {part:"diagnostic/virtual-parking/"+s.id,material:review?"review-measurement":"review-pose",color:review?[1,.53,.05]:[.06,.77,.80],
+ const reserved=s.access==="reserved-accessible",review=s.access!=="ordinary";
+ return {part:"diagnostic/virtual-parking/"+s.id,material:reserved?"review-reserved-accessible":review?"review-measurement":"review-pose",color:reserved?[.18,.48,1]:review?[1,.53,.05]:[.06,.77,.80],
    positions:new Float32Array(p),normals:new Float32Array(n),indices:new Uint16Array(idx)};
  });
 }

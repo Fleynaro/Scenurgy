@@ -1,6 +1,9 @@
 import type {Survey} from "../../../construction/observed-model";
 export type Place=(s:Survey,mode:"panorama"|"archive")=>unknown;
 export const addressLoads:Record<string,()=>Promise<Place>>={
+ "2048267370":()=>import("../chunks/15-21490-9902/surveyed-houses/nw-sixty-four-blue-gable").then(m=>m.northwestSixtyFourBlueGable.place),
+ "1580473654":()=>import("../chunks/15-21490-9902/surveyed-houses/nw-eighteen-green-ridge").then(m=>m.northwestEighteenGreenRidge.place),
+ "1580473324":()=>import("../chunks/15-21490-9902/surveyed-houses/nw-thirteen-a-red-hip").then(m=>m.northwestThirteenARedHip.place),
  "105861121":()=>import("../chunks/15-21491-9903/surveyed-houses/three-continuous-east").then(m=>m.houseThreeContinuousEast.place),
  "105861801":()=>import("../chunks/15-21490-9903/houses/residential-105861801").then(m=>(s)=>m.drawRedResidence(s)),
  "105867266":()=>import("../chunks/15-21490-9903/surveyed-houses/north-blind-ochre-block").then(m=>m.northBlindOchreBlock.place),

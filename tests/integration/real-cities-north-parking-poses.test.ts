@@ -37,8 +37,10 @@ describe("public unmarked northern apron and real virtual positions",()=>{
  it("review-only geometry partitions by real game owner and does not create physical cars or painted bays",()=>{
   const all=parkingPoseGuides(),n=parkingPoseGuides("x-1-z-1"),s=parkingPoseGuides("x-1-z-2");
   // One earlier southern observation is at N=-95.27 and correctly belongs north of the -96m game seam.
-  expect([all.length,n.length,s.length]).toEqual([9,6,3]);expect(parkingPoseGuides("x20-z1")).toEqual([]);
-  expect(all.filter(m=>m.material==="review-measurement")).toHaveLength(2);
+  expect([all.length,n.length,s.length]).toEqual([13,6,3]);
+  expect(parkingPoseGuides("x4-z-3").map(m=>m.material)).toEqual(["review-reserved-accessible","review-reserved-accessible"]);
+  expect(parkingPoseGuides("x3-z-3").map(m=>m.material)).toEqual(["review-measurement","review-measurement"]);expect(parkingPoseGuides("x20-z1")).toEqual([]);
+  expect(all.filter(m=>m.material==="review-measurement")).toHaveLength(4);
   expect(ownedNorthernApron()!.part).not.toMatch(/diagnostic|vehicle/);
   for(const p of northParkingSlots){const m=n.find(m=>m.part.endsWith(p.id))!;
     const [E,_,N]=p.position;const xs=Array.from(m.positions).filter((_,i)=>i%3===0),zs=Array.from(m.positions).filter((_,i)=>i%3===2);
