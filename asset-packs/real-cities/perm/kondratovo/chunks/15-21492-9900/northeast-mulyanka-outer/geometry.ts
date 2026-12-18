@@ -2,6 +2,7 @@ import {baseFacadeStyle,paintBaseFacade,type BaseFacadeEvidence} from "../../../
 import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-model";
 import {drawShkolnayaEdgeFace,drawShkolnayaEdgeApproaches,shkolnayaEdgeWalkBounds} from "./observed-shkolnaya-edge";
 import {drawMulyankaWestWall,drawMulyankaWestObservedGround,mulyankaWestObservedBounds} from "./observed-mulyanka-west";
+import {drawMulyankaNorthPublicEdge,mulyankaNorthVergeBounds,roofInkAtNorthVerge} from "./observed-mulyanka-north-verge";
 import source from "./source.json";
 export type Owner=keyof typeof source.groups;
 const up:XYZ=[0,1,0];
@@ -26,7 +27,7 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
    "5170197746":{wall:"chalk",accent:"weatheredGreenRoof",accentPattern:"vertical-bays",glass:"glass3",basis:"1408535829,1408537723"},
   };
   const style=baseFacadeStyle(id,part.h,undefined,part.h<3.25?"urban-structure":undefined,observed[id]);
-  for(const roof of part.roof)d.tri(key+".roof","sourceRoof",detail?style.roof:"roof",link(roof[0]!,part.h),link(roof[1]!,part.h),link(roof[2]!,part.h),up);
+  for(const roof of part.roof)d.tri(key+".roof","sourceRoof",detail?(roofInkAtNorthVerge(id)??style.roof):"roof",link(roof[0]!,part.h),link(roof[1]!,part.h),link(roof[2]!,part.h),up);
   for(const [ringIndex,ring] of part.rings.entries()){
    const winding=Math.sign(ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length]!;return s+p[0]!*q[1]!-p[1]!*q[0]!;},0));
    // Winding includes any holes; they face into their own courtyard.
@@ -49,7 +50,7 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
 export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
- if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);}
+ if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);drawMulyankaNorthPublicEdge(d,cell);}
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];
@@ -67,6 +68,7 @@ for(const [c,b] of Object.entries(source.cells))for(const ts of Object.values(b)
 for(const id of Object.keys(source.groups) as Owner[]){const c=ownerCell(id);for(const q of source.groups[id])for(const ring of q.rings)for(const p of ring)extend(c,p);}
 for(const [id,b] of Object.entries(shkolnayaEdgeWalkBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(mulyankaWestObservedBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(mulyankaNorthVergeBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Top-down city diagram only: retain exact footprint topology and road graph,
