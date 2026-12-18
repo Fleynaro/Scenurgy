@@ -6,6 +6,21 @@
 
 **Как посмотреть район.** В обзоре виден весь отобранный участок. В режиме **Чанки** (включён по умолчанию) подъём показывает облегчённый план, а при приближении в радиусе камеры загружается детальная геометрия: Near, Mid и Far. Отключение **Чанки** строит сцену целиком. Выбери **Исходная панорама**, чтобы сразу перейти к дому №4. По улице Садовое Кольцо можно последовательно открыть [южный тротуар](http://127.0.0.1:4198/models.html?model=real-cities%2Fperm-kondratovo-karl-marx&preset=%D0%A1%D0%B0%D0%B4%D0%BE%D0%B2%D0%BE%D0%B5%20%D0%9A%D0%BE%D0%BB%D1%8C%D1%86%D0%BE%20%C2%B7%20%D1%8E%D0%B6%D0%BD%D1%8B%D0%B9%20%D1%82%D1%80%D0%BE%D1%82%D1%83%D0%B0%D1%80), [съезд у островка](http://127.0.0.1:4198/models.html?model=real-cities%2Fperm-kondratovo-karl-marx&preset=%D0%A1%D0%B0%D0%B4%D0%BE%D0%B2%D0%BE%D0%B5%20%D0%9A%D0%BE%D0%BB%D1%8C%D1%86%D0%BE%20%C2%B7%20%D1%81%D1%8A%D0%B5%D0%B7%D0%B4%20%D1%83%20%D0%BE%D1%81%D1%82%D1%80%D0%BE%D0%B2%D0%BA%D0%B0) и [восточную обочину](http://127.0.0.1:4198/models.html?model=real-cities%2Fperm-kondratovo-karl-marx&preset=%D0%A1%D0%B0%D0%B4%D0%BE%D0%B2%D0%BE%D0%B5%20%D0%9A%D0%BE%D0%BB%D1%8C%D1%86%D0%BE%20%C2%B7%20%D0%B2%D0%BE%D1%81%D1%82%D0%BE%D1%87%D0%BD%D0%B0%D1%8F%20%D0%BE%D0%B1%D0%BE%D1%87%D0%B8%D0%BD%D0%B0). Цветной отдельный фасад означает проверенный фрагмент, не гарантию, что все стороны видны на фото. Архивные 3D-оболочки и **Частично сверено** различаются в обозревателе; режим сравнения не двигает дома.
 
+**Из HTTP-поиска в обозреватель.** В отдельном локальном терминале запусти `npm run scene:api` из рабочей копии MapToGame с настроенными `MAP_READ_DATA` и `MAP_READ_TOKEN` (см. `SCENE-READ.md` MapToGame). В PowerShell со *своим* токеном тот же адрес запрашивается так:
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:MAP_READ_TOKEN" }
+$q = [uri]::EscapeDataString('Карла Маркса')
+$near = 'lat=57.977484&lon=56.103061'
+$r = Invoke-RestMethod -Headers $headers -Uri "http://127.0.0.1:4186/v1/search?${near}&q=${q}&house=4"
+$r.addressCandidates | Select-Object -First 3
+# Проверенный ID №4 из addressCandidates[].buildingIds, не номер или ID подписи:
+$house = Invoke-RestMethod -Headers $headers -Uri "http://127.0.0.1:4186/v1/buildings/105887111?${near}"
+$house.parts | Select-Object id, heightM
+```
+
+Чтобы посмотреть эту же часть улицы, открой [дом №4 и тротуар вдоль фасада](http://127.0.0.1:4198/models.html?model=real-cities%2Fperm-kondratovo-karl-marx&preset=%D0%94%D0%BE%D0%BC%20%E2%84%964%20%C2%B7%20%D1%82%D1%80%D0%BE%D1%82%D1%83%D0%B0%D1%80%20%D0%B2%D0%B4%D0%BE%D0%BB%D1%8C%20%D1%84%D0%B0%D1%81%D0%B0%D0%B4%D0%B0). В Models параметр `preset` — точное название сохранённой камеры текущей карточки, не номер исходного объекта и не координаты. В открытой карточке такой же переход доступен через список пресетов. Произвольный `lat/lon` в URL Models пока не перемещает камеру. Не добавляй bearer-токен в ссылки и не открывай порт локальной карты во внешнюю сеть.
+
 **Первый подробно проработанный отрезок (история пилота).** Первый авторитетный [географический чанк 15/21490/9903](chunks/15-21490-9903/README.md); это не игровой стриминговый чанк. Внутри него сделан отрезок у №4, №6А и №6 около 100 м длиной. Дороги, проходы, ступени, зебры, газоны, здания, уличные предметы и разметка имеют отдельные идентификаторы. Архивные контуры некоторых домов пересекают северный шов: не режем сами дома и не регистрируем второй экземпляр. У №6 размещены две башни и публичный фасад общего здания, в котором находится школа искусств; это не схема внутренней территории. Поставленные знаки и зелень не означают полную перепись всей улицы. Охраняемые/закрытые подходы и служебные детали не моделируются.
 
 **Как продолжать улицу.**
@@ -16,5 +31,7 @@
 5. Собираем участок в native Models; проверяем стык тайлов, абсолютный масштаб, ориентацию, исходные ячейки, опору под полной геометрией и запрет дублей, затем сверяем настоящее изображение Babylon со снимком с той же станции. Перед переходом к следующему отрезку сохраняем локальные изменения и проверочные кадры. Локальные снимки/привязанные архивные данные не публикуются.
 
 Re-capture the curated tile: `node asset-packs/real-cities/perm/kondratovo/capture-layout.mjs --http http://127.0.0.1:4186` (MAP_READ_TOKEN supplied via environment); for offline comparison use `--response <v1 JSON>`. Only the named geometry receipt is written. Metric reconstruction is deterministic across chunk/order. Near/Mid/Far change facade microdetail and visibility of grass blades, not the footprint of a house or alignment of a road.
+
+Реальный нативный шов проверяется командой `node tests/browser/real-city-source-seam-proof.cjs` при работающем Models на порту 4198: семь вертикальных лучей должны встретить асфальт. Центральная геометрия дополнительно проверяется по фактическим буферам Babylon, поскольку на четырёхсантиметровом стыке обычный выбор лучом может вернуть соседнюю грань.
 
 [Two Sadovoe Koltso crossings](chunks/south-pedestrian-crossings/README.md) hold independently dated road paint, public signs and short curb fragments with separate 96 m game-cell ownership.
