@@ -1,0 +1,7 @@
+# Kondratovo: Vstrechnaya forest edge
+
+This independent 1:1 layer continues the separate southeastern pavilion group on the east side of vector tiles `15/21492/9902` and `15/21493/9902`; survey window E1510–1772/N220–565, shared metre ENU. It does not extend an unconnected line to Medovy or beyond the survey window.
+
+- Eight source owners, eight original measured parts; original heights, courtyard openings, and whole footprints preserved as recorded. Photo evidence supports only the dark cover and the light low structure; the remaining buildings are archive-first. No additional doors, signs, people, cars, or photo textures.
+- The previous `2266952` ends exactly at `555816`, which ends exactly inside the surveyed branch `954018`. Eastward continuation meets Vstrechnaya through original branches; the 17.76cm between original centre lines is covered by the overlapping surveyed-width surfaces, not a guessed new way. An eastern access axis touches only the separate pedestrian path and is not extended to the main street. The class-4 named route and class-10 walking route are separate layers. Widths remain conservative preview values where not recorded by the archive.
+- Vegetation polygons are clipped around all building and transport surfaces. Trees are instances within those polygons, not surveyed individual positions. Centreline shape and IDs survive clipping at the native 96m streaming boundaries.
