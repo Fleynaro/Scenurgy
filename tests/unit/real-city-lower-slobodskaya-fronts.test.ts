@@ -21,6 +21,14 @@ describe("The photographed lower Slobodskaya front",()=>{
    const original=h.place(raw,"archive"),changed=placeLowerSlobodskayaFront(revised,id,h);placeLowerSlobodskayaFront(far,id,h);
    expect(original.sourceVolumes).toEqual(changed.sourceVolumes);expect(original.maxHeightM).toEqual(changed.maxHeightM);
    expect(parts(revised).some(k=>k.startsWith(`lowerReviewed${id}`)&&k.includes(target))).toBe(true);
+   if(id==="1580412004"){
+    const averageX=(tag:string)=>{
+     const x=revised.model().meshes.flatMap(m=>(m.surfaces??[]).filter(r=>r.part.includes(tag)).flatMap(r=>
+      [...m.indices.slice(r.firstIndex,r.firstIndex+r.indexCount)].map(j=>m.positions[j*3]!)));
+     return x.reduce((n,v)=>n+v,0)/x.length;
+    };
+    expect(averageX(".entryLanding")).toBeGreaterThan(averageX(".bayGlass")+.7);
+   }
    expect(parts(raw).some(k=>k.startsWith("lowerReviewed"))).toBe(false);expect(parts(far).some(k=>k.startsWith(`lowerReviewed${id}.roof`))).toBe(true);
    expect(faces(far)).toBeLessThan(faces(revised));
   }

@@ -89,7 +89,9 @@ function wall(s:Survey,id:string,b:SourceBuilding,corners:readonly [XZ,XZ,...XZ[
  }else if(b.style==="bow-with-stair"){
   bow(l*.48,Math.min(l*.18,2.35),2.79,4.99,.84,"sill");
   panes(l*.63,l*.12,5.82,7.23,2,"sill");panes(l*.21,l*.13,4.73,6.00,2,"sill");
-  raisedEntry(l*.746,1.68,"russet");
+  // This source edge runs from the south-east toward north-west: the lower
+  // along-edge coordinate is on the right of the bay in both street views.
+  raisedEntry(l*.26,1.68,"russet");
  }else if(b.style==="round-bow"){
   bow(l*.56,1.87,2.61,4.94,1.11,"shopWalnut");panes(l*.27,l*.18,2.74,4.64,3,"shopWalnut");
   panes(l*.68,l*.10,5.64,6.98,2);rect("observedGroundOpening","black",l*.44,l*.67,.33,1.83,.028);
