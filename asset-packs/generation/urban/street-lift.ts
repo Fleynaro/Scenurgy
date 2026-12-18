@@ -117,6 +117,35 @@ export function streetGrade(map: VectorMap, surface: Surface) {
       : fitted;
     return { meshes: output, at: { ...center, y: center.y + dy }, grade: Math.sqrt(peak) };
   }
-  return { at, fit, localBed };
+  /** A previously level-only detail may keep its original native meshes
+   * only when their entire projected footprint has unchanged height and
+   * derivatives. Inspect every knot of all overlapping bilinear cells,
+   * not just the mesh vertices or road centre. The last row of knots also
+   * covers gradients evaluated exactly on a cell boundary. */
+  function unchangedLevel(
+    members: readonly Readonly<{ piece: Pick<RoadPiece, "at" | "yaw">; meshes: readonly GalleryMesh[] }>[],
+  ) {
+    if (!members.length) return false;
+    for (const { piece, meshes } of members) {
+      const c = Math.cos(piece.yaw), s = Math.sin(piece.yaw);
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (const { positions } of meshes) for (let i = 0; i < positions.length; i += 3) {
+        const x = positions[i]!, z = positions[i + 2]!;
+        const worldX = piece.at.x + c * x + s * z;
+        const worldZ = piece.at.z - s * x + c * z;
+        minX = Math.min(minX,worldX); maxX = Math.max(maxX,worldX);
+        minZ = Math.min(minZ,worldZ); maxZ = Math.max(maxZ,worldZ);
+      }
+      if (![minX,minZ,maxX,maxZ].every(Number.isFinite)) return false;
+      const left = Math.floor(minX/pitch), right = Math.floor(maxX/pitch)+1;
+      const start = Math.floor(minZ/pitch), stop = Math.floor(maxZ/pitch)+1;
+      if ((right-left+1)*(stop-start+1) > 8192) return false;
+      for (let x = left; x <= right; x++)
+        for (let z = start; z <= stop; z++)
+          if (height(x,z) !== 0) return false;
+    }
+    return true;
+  }
+  return { at, fit, localBed, unchangedLevel };
 }
 export type StreetGrade = ReturnType<typeof streetGrade>;

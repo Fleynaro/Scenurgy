@@ -67,16 +67,16 @@ export async function buildUrban(
     return plan.heritage.has(piece.id) ? { ...ambient, era:"medieval" } : ambient;
   };
   /** Build the exact original owner recipe, or its checked local replacement. */
-  const resolveRoad = (piece: RoadPiece, route: RouteSpec) => {
+  const resolveRoad = (piece: RoadPiece, route: RouteSpec, planarWitness = false) => {
     const { id,classId,at,yaw }=piece;
-    const context=contextFor(piece);
-    const verifyLevelBed=grade && context.wetness && context.roadWear &&
-      regionalAsphalt(context) && grade.localBed(piece);
+    const context=contextFor(piece), postfit=planarWitness ? undefined : grade;
+    const verifyLevelBed=postfit && context.wetness && context.roadWear &&
+      regionalAsphalt(context) && postfit.localBed(piece);
     return input.resolve({
       id,classId,seed:input.map.seed,route,
-      ...(context.roadWear || context.wetness || (grade && regionalAsphalt(context))
+      ...(context.roadWear || context.wetness || (postfit && regionalAsphalt(context))
         ? { routeTransform:{ x:at.x,z:at.z,yaw,
-          ...(grade && { verticalPostfit:true as const }),
+          ...(postfit && { verticalPostfit:true as const }),
           ...(verifyLevelBed && { verifyLevelBed:true as const }),
         } } : {}),
       context,lod:input.lod,...(input.signal && {signal:input.signal}),
@@ -98,10 +98,14 @@ export async function buildUrban(
   // A refuge replaces a painted crossing only after both road actors are
   // admitted and the native approach proves its physical split landing.
   // Keep genuine garage claims and curb-stop access ahead of this offer.
-  if(!grade) {
+  // Layouts with relief elsewhere still have eligible level crossings.
+  // The stock island refuses vertical fitting, so request its ordinary
+  // planar recipe speculatively and publish neither actor without proof.
+  {
     const taken=new Set([...tables.keys(),...(rescue?.keys()??[]),...district.shedCuts.map(s=>s.piece.id)]);
     for(const site of refugeSites(input,pieces,surface,drives,taken,plan.heritage)){
-      const road=await resolveRoad(site.road,{...site.road.route,refuge:site.end});
+      if(grade && (grade.at(site.road.at)!==0 || grade.at(site.hub.at)!==0))continue;
+      const road=await resolveRoad(site.road,{...site.road.route,refuge:site.end},true);
       if(road.issue)continue;
       const surfaces=road.asset.meshes.flatMap(m=>m.surfaces??[]);
       if(![".refuge.landing",".refuge.cap",".refuge.zebra."].every(part=>
@@ -112,8 +116,11 @@ export async function buildUrban(
         if(i!==site.arm)return e;
         const {crossing:_old,...kept}=e;return kept;
       })};
-      const hub=await resolveRoad(site.hub,revised);
-      if(hub.issue)continue;
+      const hub=await resolveRoad(site.hub,revised,true);
+      if(hub.issue || grade && !grade.unchangedLevel([
+        { piece:site.road, meshes:road.asset.meshes },
+        { piece:site.hub, meshes:hub.asset.meshes },
+      ]))continue;
       tables.set(site.road.id,road);
       tables.set(site.hub.id,hub);
       movedZebras.set(site.hub.id,site.arm);
