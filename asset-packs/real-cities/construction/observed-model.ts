@@ -44,6 +44,8 @@ export const swatches = {
   kondratovoThreeCourtTerracotta:[0xa6523a,"plaster",.90,0,"concrete"], kondratovoThreeCourtDarkPlinth:[0x693e31,"plaster",.94,0,"concrete"],
   kondratovoFourSand:[0xb4a07e,"concrete",.91,0,"concrete"],
   kondratovoFivePeach:[0xdfb297,"plaster",.88,0,"concrete"],
+  // Photo-matched zinc-gray north gable of Sadovoe No. 7; separate from its existing roof stock.
+  sevenNorthGableSheet:[0x84959e,"metal",.79,.22,"metal"],
   weatheredTealRoof:[0x387c79,"metal",.66,.35,"metal"],
   weatheredAnthraciteRoof:[0x656467,"metal",.76,.26,"metal"],
   marketWarmFascia:[0xa73d35,"enamel",.68,.09,"metal"],marketRoseFascia:[0x9e3952,"enamel",.71,.07,"metal"],

@@ -36,8 +36,45 @@ const longEast:Readonly<Partial<Record<number,readonly number[]>>>={
  11:[1.49,8.48,10.64,12.77],
  19:[1.31,4.35,7.25,12.09],
 };
-function easternWall(w:ReviewedWall,mode:StudyHeightMode):number|undefined{
+
+
+const northStations=[
+ "1408433663_649035292_23_1691909555",
+ "1408431242_649033798_23_1759225472",
+] as const;
+
+/** The public approaches show one narrow three-storey sash column in the
+ * long north gable. The foliage obfuscates the two short side returns;
+ * do not mirror the photographed east balconies around this corner. */
+function northWall(w:ReviewedWall):number{
+ const u=w.length*.385,narrow=w.lod==="far";
+ let windows=0;
+ for(const [j,y] of level.entries()){
+  windows+=bank(w,{id:"northSash."+j,centre:u,width:1.04,centreY:y+.05,height:1.27,
+   panes:narrow?1:2,surround:j===0?"sill":"frame",glass:j===0?["smokeGlass","glass2"]:["glass3","skyGlass"]});
+  if(!narrow)w.box("northSill."+j,"windowSill","sill",u,y-.611,1.15,.049,.097);
+ }
+ w.rect("northPlinth","paintedPlinthEdge","baseGray",.01,w.length-.01,.018,1.09,.012);
+ if(!narrow){
+  // Dark, inexact mortar repairs trace the observed tall panel strips.
+  for(const [j,f] of [.269,.502,.748].entries()){
+   const x=w.length*f;
+   w.rect("northPanelJoint."+j,"precastPanelSeam","seamConcrete",x-.028,x+.014,1.14,w.h-.07,.023);
+  }
+  w.rect("northPlinthCap","paintedPlinthEdge","sill",.01,w.length-.01,1.09,1.155,.028);
+  w.rect("northLowVent","foundationVent","shopCharcoal",u-.34,u+.21,.33,.79,.023);
+  if(w.lod==="near"){
+   // Only the closed fixture case visible above the skirt. No door or new access.
+   w.box("northClosedCase","closedFacadeCase","baseGray",w.length*.195,.72,.44,.49,.18);
+   w.rect("northClosedCasePlate","closedFacadeCaseFace","panelConcrete",w.length*.195-.154,w.length*.195+.155,.59,.79,.185);
+  }
+ }
+ return windows;
+}
+
+function observedWall(w:ReviewedWall,mode:StudyHeightMode):number|undefined{
  if(mode==="archive")return undefined;
+ if(w.edgeIndex===6)return northWall(w);
  const i=w.edgeIndex,glass=eastGalleries[i];
  const lean=w.lod==="far";
  if(glass){
@@ -84,12 +121,12 @@ const facade:HouseReview={
  description:"Южный дом №7: светлые стены, три этажа с разными закрытыми лоджиями, три исходных входа с лестницами и двускатными навесами. Невысокие люкарны на восточном скате; обратные стороны, закрытые деревьями, не обмерены.",
  unobserved:{family:"plain",bayM:3.35,wall:"chalk",detail:"seamConcrete"},
  fronts:{east:{family:"cocoa-gallery",bayM:4.2,wall:"chalk",detail:"baseGray"},south:{family:"open-balcony",bayM:3.80,wall:"chalk",detail:"sill"}},
- facadeEvidence:"five public views of the east and south exterior; approximate roof fixtures and unobserved west elevation",
+ facadeEvidence:"seven public views of the east, south and north exterior; approximate roof fixtures and unobserved west elevation",
  sightings:[
-  ...roofModel.stationIds,"1408434111_649042275_23_1691909581","1408433520_649036796_23_1691909560",
+  ...roofModel.stationIds,"1408434111_649042275_23_1691909581","1408433520_649036796_23_1691909560",...northStations,
  ],
  floors:()=>3,streetPlinth:"sill",
- photographedRoof:{"105869863":roofModel},buildObservedWall:easternWall,
+ photographedRoof:{"105869863":roofModel},buildObservedWall:observedWall,
 };
 const identity="kondratovo."+source.group+"."+building.id;
 const winding=Math.sign(plan.reduce((q,a,i)=>{const b=plan[(i+1)%plan.length]!;return q+a[0]*b[1]-a[1]*b[0];},0));
@@ -167,6 +204,45 @@ function drawRoofDetails(d:Survey,origin:XZ){
   d.quad(identity+".southDrip."+j,"gableFascia","shopCharcoal",P(ridgeAxis,south,lip(ridgeAxis)-.155),
    P(end,south,lip(end)-.155),P(end,south,lip(end)),P(ridgeAxis,south,lip(ridgeAxis)),rim);
  }
+
+
+ // North-end panels attach to the same gable plane, using the surveyed
+ // span at edge 6 rather than the wider balcony footprint. Both halves
+ // terminate on the real roof ridge, with a folded dark verge and soffit.
+ const northKey=identity+".northGable",northFace:XYZ=[ALONG[0],0,ALONG[1]];
+ const westSpan=axes(plan[6]!,SIDE),eastSpan=axes(plan[7]!,SIDE),north=sn+.26,eave=roofModel.eaveM;
+ for(const [j,end] of [westSpan,eastSpan].entries()){
+  const verge=end+(j===0?-.12:.12),cap=hostY(verge),peak=roofModel.ridgeM;
+  d.quad(northKey+".steelVerge."+j,"projectingGableEave","fadedZincRoof",
+   P(ridgeAxis,sn-.008,peak),P(verge,sn-.008,cap),P(verge,north,cap),P(ridgeAxis,north,peak),[0,1,0]);
+  d.quad(northKey+".soffit."+j,"gableVergeSoffit","shopCharcoal",
+   P(ridgeAxis,sn-.006,peak-.085),P(verge,sn-.006,cap-.085),P(verge,north,cap-.085),P(ridgeAxis,north,peak-.085),[0,-1,0]);
+  d.quad(northKey+".fascia."+j,"gableFascia","shopCharcoal",
+   P(ridgeAxis,north,peak-.117),P(verge,north,cap-.117),P(verge,north,cap),P(ridgeAxis,north,peak),northFace);
+  d.quad(northKey+".sheet."+j,"gableSheetCladding","sevenNorthGableSheet",
+   P(ridgeAxis,sn+.013,eave-.013),P(end,sn+.013,eave-.013),P(end,sn+.013,hostY(end)),P(ridgeAxis,sn+.013,peak),northFace);
+ }
+ if(d.lod!=="far"){
+  for(let i=1;i<=((d.lod==="near")?27:13);i++){
+   const u=westSpan+(eastSpan-westSpan)*i/((d.lod==="near")?28:14),t=hostY(u)-.035;
+   if(t<eave+.08)continue;
+   d.quad(northKey+".fold."+i,"gableSheetFold","fadedZincRoof",
+    P(u,sn+.025,eave),P(u+.013,sn+.025,eave),P(u+.013,sn+.025,t),P(u,sn+.025,t),northFace);
+  }
+ }
+ const grille=(key:string,kind:string,ink:Ink,x0:number,x1:number,y0:number,y1:number,z:number)=>
+  d.quad(northKey+"."+key,kind,ink,P(x0,sn+z,y0),P(x1,sn+z,y0),P(x1,sn+z,y1),P(x0,sn+z,y1),northFace);
+ const c=ridgeAxis-.21,loV=10.72,hiV=11.26;
+ grille("atticVentCasing","atticVentFrame","baseGray",c-.27,c+.27,loV-.033,hiV+.038,.046);
+ grille("atticVent","atticVent","shopCharcoal",c-.21,c+.21,loV,hiV,.055);
+ if(d.lod==="near"){
+  for(const [i,t] of [.22,.43,.65,.84].entries()){
+   const y=loV+(hiV-loV)*t;
+   grille("atticSlat."+i,"atticVentSlat","fadedZincRoof",c-.19,c+.19,y,y+.018,.062);
+  }
+  grille("atticDivider","atticVentFrame","fadedZincRoof",c-.016,c+.016,loV,hiV,.064);
+ }
+
  for(const [i,t] of [.285,.611,.904].entries()){
   const run=s0+(s1-s0)*t,half=[.74,.65,.58][i]!,rise=[.95,.89,.83][i]!,eave=lo+rise*.53;
   const eaveBack=front-(eave-lo)/pitch,peakBack=front-rise/pitch,cap=lo+rise;

@@ -65,6 +65,32 @@ describe("SE No. 7, three photographed covered entrances",()=>{
    expect(refs.some(r=>r.r.part===id+".shelter")).toBe(false);
   }
  });
+
+
+ it("builds only one narrow northern window stack and closes the matching zinc gable at the original wall",()=>{
+  const north=root+".wall.0.6.",gable=root+".northGable.",a=ring[6]!,b=ring[7]!,t=(b[0]-a[0])/Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const native=draw("near","panorama"),mid=draw("mid","panorama"),far=draw("far","panorama"),archive=draw("near","archive");
+  for(const model of [native,mid,far]){
+   expect(model.facts.facadeObservations).toBe(7);
+   expect(model.refs.filter(o=>o.r.part.startsWith(north)&&o.r.part.endsWith(".casing"))).toHaveLength(3);
+   expect(model.refs.filter(o=>o.r.part.startsWith(north)&&o.r.part.includes(".entry."))).toHaveLength(0);
+   expect(model.points(gable+"atticVent")).toHaveLength(6);
+   for(const i of [0,1]){
+    const p=model.points(gable+"sheet."+i),rim=model.points(gable+"fascia."+i),soffit=model.points(gable+"soffit."+i);
+    expect(bbox(p,1)[1]).toBe(12);
+    expect(bbox(rim,1)[1]).toBe(12);
+    expect(bbox(soffit,1)[1]).toBeCloseTo(11.915,5);
+    for(const [x,,z] of p){
+     const n=(x-a[0])*(-(b[1]-a[1])/(b[0]-a[0])*t)+(z-a[1])*t;
+     expect(n).toBeCloseTo(.013,4);
+    }
+   }
+  }
+  expect(native.refs.filter(o=>o.r.part.startsWith(gable+"fold.")).length).toBeGreaterThan(20);
+  expect(far.refs.some(o=>o.r.part.startsWith(gable+"fold."))).toBe(false);
+  expect(archive.refs.some(o=>o.r.part.startsWith(gable)||o.r.part.startsWith(north+"northSash"))).toBe(false);
+ });
+
  it("adds only three grounded dormers in the footprint and retains them at inexpensive Far",()=>{
   const types=["near","mid","far"] as const, tris=[];
   for(const lod of types){
