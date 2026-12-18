@@ -1,3 +1,4 @@
+import {drawWestDetstvaLoop,westDetstvaLoopBounds} from "../west-detstva-loop/index";
 import {drawStroiteleySharedCourt,stroiteleySharedCourtBounds} from "../stroiteley-shared-court/index";
 import {drawOuterStroiteleyGround,outerStroiteleyGroundBounds} from "../stroiteley-outer-frontage/ground";
 import {drawStroiteleyBranchWalk,stroiteleyBranchWalkBounds} from "../stroiteley-branch-facades/walk";
@@ -12,7 +13,7 @@ const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<
 export const northwestPublicBranchesEvidence=generated;
 /** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
 const bounds:Record<string,Box>={...generated.bounds as unknown as Record<string,Box>};
-for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds),...Object.entries(outerStroiteleyGroundBounds),...Object.entries(stroiteleySharedCourtBounds)]){
+for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds),...Object.entries(outerStroiteleyGroundBounds),...Object.entries(stroiteleySharedCourtBounds),...Object.entries(westDetstvaLoopBounds)]){
  const a=bounds[id];
  bounds[id]=a?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:b;
 }
@@ -20,7 +21,7 @@ export const northwestPublicBranchesBounds:Readonly<Record<string,Box>>=Object.f
 /** Draw the union of validated public ribbons, or one independently streamed cell.
  * @param d destination metric Survey. @param cell omitted for the complete network.
  * @returns Number of modeled pavement triangles. */
-export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false):number{
+export function drawNorthwestPublicBase(d:Survey,cell?:string):number{
  let n=0;
  for(const [id,t] of Object.entries(tiles)){
   if(cell!==undefined&&cell!==id)continue;
@@ -32,5 +33,8 @@ export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false
     n++;
    }
   }
- }return n+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell));
+ }return n;
+}
+export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false):number{
+ return drawNorthwestPublicBase(d,cell)+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell)+drawWestDetstvaLoop(d,cell));
 }

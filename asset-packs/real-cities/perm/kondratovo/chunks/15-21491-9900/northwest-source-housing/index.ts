@@ -1,3 +1,4 @@
+import {westDetstvaLoopEvidence} from "../west-detstva-loop/index";
 import {drawWestShosseynayaTwoRoofPlans} from "../shosseynaya-roof-pair/index";
 import {paintOuterStroiteleyMosaic} from "../stroiteley-outer-frontage/index";
 import {paintUpperStroiteleyFrontage} from "../stroiteley-upper-frontages/index";
@@ -21,9 +22,10 @@ interface Envelope {
  source:readonly (readonly [string,number,string,number])[];
 }
 /** One immutable descriptor per source building. Existing detailed buildings are excluded. */
-export const northwestHousing=generated.groups as unknown as Readonly<Record<string,Envelope>>;
+export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
 export const northwestHousingStitches=generated.stitchM2;
 const houses=Object.entries(northwestHousing);
+const archiveOnlyExpansion=new Set(Object.keys(westDetstvaLoopEvidence.groups));
 const byCell=new Map<string,(typeof houses)[number][]>();
 const boxes:Record<string,Box>={};
 for(const entry of houses){
@@ -54,7 +56,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(paintStroiteleyBranchFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShkolnayaCorner(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
-  paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3},style);
+  paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3||archiveOnlyExpansion.has(id)},style);
  }
  const observedCream=!planOnly&&paintShosseynayaCreamGable(d,id,origin);
  const observedWestStore=!planOnly&&drawWestStoreRoof(d,id,origin);

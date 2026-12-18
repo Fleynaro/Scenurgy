@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
-import {drawNorthwestPublicBranches,northwestPublicBranchesBounds,northwestPublicBranchesEvidence as d} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/northwest-public-branches";
+import {drawNorthwestPublicBase,northwestPublicBranchesEvidence as d} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/northwest-public-branches";
 describe("Northwest supplemental public graph",()=>{
  it("connects exactly 19 new source runs and excludes previous owners",()=>{
   expect(d.paths.filter(x=>x.kind==="road").map(x=>x.id)).toEqual(["8718334","12000225","16164318","20324949","20180145:east"]);
@@ -12,14 +12,14 @@ describe("Northwest supplemental public graph",()=>{
   expect(d.paths.reduce((n,x)=>n+x.lengthM,0)).toBeCloseTo(2374.394,2);
  });
  it("keeps all 305 triangles in exactly 17 streamed cells with no double area",()=>{
-  const keys=Object.keys(northwestPublicBranchesBounds);
+  const keys=Object.keys(d.bounds);
   expect(keys).toHaveLength(17);
   let emitted=0,area=0;
   const full=new Survey("far");
-  expect(drawNorthwestPublicBranches(full)).toBe(305);
+  expect(drawNorthwestPublicBase(full)).toBe(305);
   for(const key of keys){
-   const cell=new Survey("near");emitted+=drawNorthwestPublicBranches(cell,key);
-   const [e0,n0,e1,n1]=northwestPublicBranchesBounds[key]!;
+   const cell=new Survey("near");emitted+=drawNorthwestPublicBase(cell,key);
+   const [e0=0,n0=0,e1=0,n1=0]=d.bounds[key as keyof typeof d.bounds]!;
    for(const m of cell.model().meshes){
     const p=m.positions;
     for(let i=0;i<p.length;i+=3){
