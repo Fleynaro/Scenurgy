@@ -1,0 +1,127 @@
+import type {GalleryValues} from "@scenurgy/asset-sdk";
+import {Survey,type Ink,type LOD,type XYZ} from "../../../construction/observed-model";
+import {roughOwner,type RoughFootprint,type RoughProfile} from "./rough-owner";
+import type {CM} from "../area/types";
+type Mode="archive"|"panorama";
+const source:Record<string,{ids:readonly string[];note:string}>={
+ "1580475834":{ids:["1408385721_649007503_23_1759223609","1408385637_649010602_23_1759223615","1408386932_649012196_23_1691911527"],note:"Красный кирпич, высокий зелёно-серый вальмовый верх, три арочных окна верхнего этажа. Противоположная стена не обследована."},
+ "3904384920":{ids:["1408385721_649007503_23_1759223609","1408385906_649004134_23_1759223601"],note:"Отдельный невысокий краснокирпичный корпус: видна зелёная вальмовая крыша. Не часть соседнего дома №35."},
+ "1580607134":{ids:["1408388829_648986236_23_1759223512","1408387421_648988785_23_1759223517","1408392605_648995208_23_1691910149"],note:"Дворец спорта «Красава»: красный многогранный центральный объём, сине-белые панели и ленты остекления."},
+ "57228563":{ids:["1408401499_648996319_23_1759223912","1408404476_648996533_23_1759223903"],note:"Светлые панели и три яруса группового остекления со стороны улицы. Другие стороны остаются схематичными."},
+};
+const point=(p:CM,y:number):XYZ=>[p[0]/100,y,p[1]/100];
+function publicWall(s:Survey,key:string,ring:readonly CM[],idx:number){
+ const a=ring[idx]!,b=ring[(idx+1)%ring.length]!,dx=(b[0]-a[0])*.01,dz=(b[1]-a[1])*.01,L=Math.hypot(dx,dz),tx=dx/L,tz=dz/L;
+ const sign=Math.sign(ring.reduce((v,p,i)=>{const q=ring[(i+1)%ring.length]!;return v+p[0]*q[1]-p[1]*q[0]},0)),nx=sign*tz,nz=-sign*tx;
+ const normal:XYZ=[nx,0,nz],v=(u:number,y:number,d=.025):XYZ=>[a[0]*.01+tx*u+nx*d,y,a[1]*.01+tz*u+nz*d];
+ const rect=(id:string,ink:Ink,u0:number,u1:number,y0:number,y1:number,d=.025)=>s.quad(key+"."+id,id.includes("Glass")?"window":"wall",ink,v(u0,y0,d),v(u1,y0,d),v(u1,y1,d),v(u0,y1,d),normal);
+ return {L,nx,nz,rect,v,normal};
+}
+type Wall=ReturnType<typeof publicWall>;
+function bandWindows(w:Wall,s:Survey,startY:number,topY:number,span:number,ink:Ink){
+ const blocks=Math.max(1,Math.floor(w.L/span));
+ for(let k=0;k<blocks;k++){
+   const seg=w.L/blocks,lo=seg*(k+.10),hi=seg*(k+.90);w.rect("casement","sill",lo,hi,startY,topY,.043);
+   w.rect("publicGlass",ink,lo+.09,hi-.09,startY+.095,topY-.095,.055);
+   if(s.lod==="far")continue;
+   const cnt=Math.max(1,Math.round((hi-lo)/1.15));
+   for(let j=1;j<cnt;j++){const u=lo+(hi-lo)*j/cnt;w.rect("frame","frame",u-.038,u+.038,startY+.09,topY-.09,.066);}
+   if(s.lod==="near")w.rect("transom","frame",lo,hi,topY-.48,topY-.42,.067);
+ }
+}
+/** Each of the two houses is a separate four-sided archival outline. Select the long
+ * source edges, then derive the hip ridge endpoints from the short elevations. No AABB
+ * roof, rotation snap, duplicated garage, or guessed openings on the rear elevation. */
+const houseCourses=(rise:number)=>Math.max(3,Math.min(20,Math.round(rise/.35)));
+function hip(s:Survey,key:string,raw:readonly CM[],eave:number,ridge:number){
+ const len=(a:CM,b:CM)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const off=len(raw[0]!,raw[1]!)>=len(raw[1]!,raw[2]!)?0:1;
+ const r=[0,1,2,3].map(i=>raw[(i+off)%4]!);
+ const sum=(a:CM,b:CM):CM=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const p=sum(r[0]!,r[3]!),q=sum(r[1]!,r[2]!),long=len(p,q),short=(len(r[0]!,r[3]!)+len(r[1]!,r[2]!))/2;
+ const trim=Math.min(.48,short/(2*long)),mix=(t:number):XYZ=>[(p[0]+(q[0]-p[0])*t)*.01,ridge,(p[1]+(q[1]-p[1])*t)*.01];
+ const A=mix(trim),B=mix(1-trim),a=point(r[0]!,eave),b=point(r[1]!,eave),c=point(r[2]!,eave),d=point(r[3]!,eave);
+ s.quad(key+".longSlope","roof","weatheredGreenRoof",a,b,B,A,[0,1,0]);s.quad(key+".longSlope","roof","weatheredGreenRoof",c,d,A,B,[0,1,0]);
+ s.tri(key+".hip","roof","weatheredGreenRoof",a,A,d,[0,1,0]);s.tri(key+".hip","roof","weatheredGreenRoof",b,c,B,[0,1,0]);
+
+ if(s.lod==="near"){
+   // Low ridges follow each actual sloping roof face; no baked image or height displacement.
+   const lerp=(p:XYZ,q:XYZ,t:number):XYZ=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t+.008,p[2]+(q[2]-p[2])*t];
+   const count=houseCourses(ridge-eave);
+   for(let j=1;j<count;j++){const t=j/count;for(const [p,q,y,z] of [[a,b,A,B],[b,c,B,B],[c,d,B,A],[d,a,A,A]] as const){
+     const u=lerp(p,y,t),v=lerp(q,z,t);if(Math.hypot(u[0]-v[0],u[2]-v[2])>.25)s.rod(key+".tileCourse","roof","weatheredGreenRoof",u,v,.023,.023,4);
+   }}
+ }
+ if(s.lod!=="far")s.rod(key+".ridge","roof","fadedZincRoof",A,B,.065,.065,5);
+}
+const letters:Record<string,string[]>={К:["10001","10010","10100","11000","10100","10010","10001"],Р:["11110","10001","10001","11110","10000","10000","10000"],А:["01110","10001","10001","11111","10001","10001","10001"],С:["01111","10000","10000","10000","10000","10000","01111"],В:["11110","10001","10001","11110","10001","10001","11110"]};
+function word(s:Survey,w:Wall){
+ if(s.lod!=="near")return;const text="КРАСАВА",unit=Math.min(.14,w.L/61),total=(text.length*6-1)*unit;
+ for(let k=0;k<text.length;k++)letters[text[k]!]!.forEach((row,i)=>{for(let j=0;j<row.length;j++)if(row[j]==="1"){
+   // Viewed from outside, ring orientation here runs north, i.e. right-to-left on this facade.
+   const u=(w.L+total)*.5-(k*6+j+1)*unit;w.rect("wordmark","sill",u,u+unit,6.1+(6-i)*unit,6.1+(7-i)*unit,.087);
+ }});
+}
+function finish(s:Survey,g:RoughFootprint){
+ const house=g.id==="1580475834",garage=g.id==="3904384920",gym=g.id==="1580607134",school=g.id==="57228563";
+ for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
+  if((house||garage)&&r.length===4){
+    hip(s,key,r,house?7.3:3,house?13:5.35);
+    for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);
+     if(garage&&w.nx>.84){
+       const mid=w.L*.50,half=Math.min(2.6,w.L*.37);w.rect("streetFaceLintel","darkBrick",mid-half-.12,mid+half+.12,.08,2.52);
+       w.rect("opaqueStreetPanel","door",mid-half,mid+half,.13,2.40,.040);
+       if(s.lod==="near")for(let j=1;j<10;j++)w.rect("pressedMetalLine","shutterJoint",mid-half+.04,mid+half-.04,.14+j*.22,.15+j*.22,.048);
+     }
+if(w.nx<.84||!house)continue;
+     // Window heads form shallow brick segmental arches. Only this public upper wall can be counted.
+     for(const frac of [.24,.49,.74]){const u=w.L*frac;
+      w.rect("upperReveal","darkBrick",u-.72,u+.72,4.35,6.56);w.rect("upperFrame","sill",u-.60,u+.60,4.43,6.45,.038);
+      w.rect("upperGlass","glass2",u-.51,u+.51,4.51,6.37,.050);
+      if(s.lod!=="far"){w.rect("transom","sill",u-.53,u+.53,5.75,5.81,.062);w.rect("mullion","sill",u-.032,u+.032,4.51,6.37,.062);}
+      if(s.lod==="near"){for(let j=0;j<8;j++){const a=j*Math.PI/8,b=(j+1)*Math.PI/8;
+       s.quad(key+".arch","wall","russet",w.v(u+.70*Math.cos(a),6.43+.32*Math.sin(a),.046),w.v(u+.83*Math.cos(a),6.43+.44*Math.sin(a),.046),w.v(u+.83*Math.cos(b),6.43+.44*Math.sin(b),.046),w.v(u+.70*Math.cos(b),6.43+.32*Math.sin(b),.046),w.normal);}}
+     }
+    }continue;
+  }
+  for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);
+   if(school&&part.id==="105863076"&&w.nz<-.96){
+     w.rect("plinth","stone",0,w.L,.05,.41);
+     for(const y of [.79,3.54,6.31])bandWindows(w,s,y,y+1.85,5.25,"smokeGlass");
+     w.rect("cornice","sill",0,w.L,8.64,8.91,.067);
+     if(s.lod==="near")for(let j=1;j<16;j++){const u=j*w.L/16;w.rect("panelSeam","seamConcrete",u-.018,u+.018,.45,8.49,.029);}
+   }
+   if(!gym)continue;
+   if(part.id==="105874399"){
+     if(i>=1&&i<=3){
+       w.rect("drumCladding","russet",0,w.L,.18,8.8);w.rect("basalBand","sill",0,w.L,2.1,3.0,.046);
+       w.rect("drumRed","red",0,w.L,3.0,8.56,.053);w.rect("parapet","zinc",0,w.L,8.56,9,.056);
+       if(i===2)word(s,w);continue;
+     }
+     if(w.nx<-.76&&w.L>25){
+       w.rect("blueFascia","darkBlue",0,w.L,7.2,8.61);w.rect("capBand","chalk",0,w.L,8.61,8.93);
+       bandWindows(w,s,3.25,7.22,5.6,"glass2");
+       for(let j=1;j<7;j++){const u=j*w.L/7;w.rect("redPier","red",u-.22,u+.22,3.04,7.28,.071);}
+     }else if(w.nz<-.75&&w.L>5){
+       w.rect("sideBlue","roofCyan",0,w.L,3.15,8.26);w.rect("sideWhite","chalk",0,w.L,8.26,9);
+       w.rect("lowerRed","red",0,w.L,.33,.52);if(w.L<17)bandWindows(w,s,4.42,6.8,5.8,"glass2");
+     }
+   }else if(w.nx<-.75&&w.L>25){
+     bandWindows(w,s,.5,2.60,5.6,"smokeGlass");w.rect("galleryFrieze","sill",0,w.L,2.61,3,.071);
+   }
+  }
+ }
+}
+/** Only the listed public facade/roof observations override rough priors. Source comparison
+ * still draws the original fixture unchanged, including a footprint at the unknown house height. */
+export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:string){
+ const src=source[g.id];if(!src)throw new Error("Missing exterior selection "+g.id);
+ const house=g.id==="1580475834",garage=g.id==="3904384920";
+ const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:{}),
+   wall:house||garage?"russet":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.note},tile);
+ const pts=g.parts.flatMap(p=>p.polys.flatMap(s=>s.rings.flat())),cx=(Math.max(...pts.map(p=>p[0]))+Math.min(...pts.map(p=>p[0])))*.005,cz=(Math.max(...pts.map(p=>p[1]))+Math.min(...pts.map(p=>p[1])))*.005;
+ const place=(s:Survey,mode:Mode="panorama")=>{const facts=rough.place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
+   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
+ const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
+ return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
+}

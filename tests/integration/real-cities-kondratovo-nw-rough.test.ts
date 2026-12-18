@@ -33,4 +33,15 @@ describe("NW: frozen, georeferenced rough owners",()=>{
    const design=o.place(new Survey("near"),"panorama"),archive=o.place(new Survey("near"),"archive");
    expect(design.maxHeightM).toBe(4);expect(design.sourceHeights).toBe(0);expect(design.windowCount).toBe(0);expect(archive.maxHeightM).toBe(.013);
  });
+
+ it("has independently identified partial public frontage on four owners; comparison contains none of those finishes",async()=>{
+   for(const [id,feature] of [["1580475834",".longSlope"],["3904384920",".hip"],["57228563",".publicGlass"],["1580607134",".wordmark"]]){
+     const {place}=await northwestRoughOwners[id as keyof typeof northwestRoughOwners]();const s=new Survey("near"),a=new Survey("near");
+     const facts=place(s,"panorama");place(a,"archive");
+     expect("photoWitnessCount" in facts&&Number(facts.photoWitnessCount)>=2).toBe(true);
+     const parts=(t:Survey)=>t.model().meshes.flatMap(m=>m.surfaces?.map(s=>s.part)??[]);
+     expect(parts(s).some(p=>p?.includes(feature!))).toBe(true);
+     expect(parts(a).some(p=>p?.startsWith("public"))).toBe(false);
+   }
+ });
 });

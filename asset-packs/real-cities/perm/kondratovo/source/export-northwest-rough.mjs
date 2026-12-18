@@ -52,10 +52,12 @@ for(const o of draft){
  const provisional=nullCount&&heights.length?Math.min(h>0?Math.min(3,h):9,heights[Math.floor(heights.length/2)]):undefined;
  const profile={type:t,...(num?{number:num}:{}),...(provisional?{provisionalHeightM:provisional}:{}),
    ...(num&&floorplate>=45&&!screened.has(g.id)&&['urban-residential','urban-edu','urban-sport'].includes(t)?{inferBays:true}:{})};
+ const photo=new Set(['1580475834','3904384920','1580607134','57228563']).has(g.id);
+ const method=photo?'northwestPublicOwner':'roughOwner',helper=photo?'northwest-public-exteriors':'rough-owner';
  const rel='../chunks/'+tile+'/rough-nw/g'+g.id;
- const src='import {roughOwner} from "../../../construction/rough-owner";\n'+
+ const src='import {'+method+'} from "../../../construction/'+helper+'";\n'+
    '// Owner and part IDs/roof triangles are unchanged. Materials without witnesses are schematic.\n'+
-   'export const owner=roughOwner('+JSON.stringify({id:g.id,parts:g.parts})+' as const,'+JSON.stringify(profile)+','+JSON.stringify(tile.replaceAll('-','/'))+');';
+   'export const owner='+method+'('+JSON.stringify({id:g.id,parts:g.parts})+' as const,'+JSON.stringify(profile)+','+JSON.stringify(tile.replaceAll('-','/'))+');';
  write(path.join(root,'chunks',tile,'rough-nw','g'+g.id+'.ts'),src);
  ownerLines.push('  "'+g.id+'":()=>import("'+rel+'").then(m=>m.owner),');
  rows.push({id:g.id,tile,type:t,number:num||null,x:+x.toFixed(2),z:+z.toFixed(2),parts:g.parts.length,sourceHeights:g.parts.map(p=>p.h),...(provisional?{provisionalHeightM:provisional,comparisonOwners:ref.map(z=>z.g.id)}:{}), ...(screened.has(g.id)?{unresolved:'documented foreground/roof ambiguity; do not copy the neighbouring facade'}:{})});
