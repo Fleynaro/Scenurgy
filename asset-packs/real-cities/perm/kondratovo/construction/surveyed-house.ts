@@ -1,6 +1,7 @@
 import type {GalleryBuilder,GalleryValues} from "@scenurgy/asset-sdk";
 import {gableProfile, type GableRoof} from "./gable-roof";
 import {dutchHipProfile} from "./dutch-hip-roof";
+import {crossroadsRoof} from "./cross-gable-roof";
 import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../construction/observed-model";
 import {sourcePoint} from "../coords";
 import {displayHeightM,readRoof,type HeightSurvey} from "../chunks/15-21490-9903/houses/vertical-survey";
@@ -8,7 +9,9 @@ import {displayHeightM,readRoof,type HeightSurvey} from "../chunks/15-21490-9903
 type EdgeSide="east"|"west"|"north"|"south";
 type Family="russet-loggia"|"red-rhythm"|"cocoa-gallery"|"ochre-columns"|"warm-patchwork"|"brick-pier"|"pale-panel"|"two-tone"|"open-balcony"|"plain";
 export type StudyHeightMode="archive"|"panorama";
-type Part={id:string;height:number;rings:number[][][];roof:number[];source:(number|string)[][]};
+/** When archiveHeightUnavailable is set, zero is only the plan buffer height,
+  * never an observed or nominal building height. */
+type Part={id:string;height:number;archiveHeightUnavailable?:boolean;rings:number[][][];roof:number[];source:(number|string)[][]};
 export interface SurveyedHouse {
   id:string;group:string;label:string;number:string;ownerTile:string;anchorTile:number[];units:number;parts:Part[];
   doors:{source:(number|string)[];point:number[];part:string;edge:number}[];
@@ -88,7 +91,15 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
     const h=roof?.eaveM??flatTop[p]!,ground=base[p]!,id="kondratovo."+s.group+"."+part.id;
     renderedRoofMaxM=Math.max(renderedRoofMaxM,roof?.ridgeM??h);
     const rings=pos[p]!.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
-    const gable=roof?(roof.dutchHip?dutchHipProfile(roof,verts,id,d):gableProfile(roof,verts,id,d)):undefined;
+    if(part.archiveHeightUnavailable&&!roof){
+      for(let i=0;i<part.roof.length;i+=3){
+        const xyz=(j:number):XYZ=>[verts[part.roof[i+j]!]![0],.013,verts[part.roof[i+j]!]![1]];
+        d.tri(id+".footprint","sourceFootprint","stone",xyz(0),xyz(1),xyz(2),[0,1,0]);
+      }
+      continue; // An unavailable source h is not an invented extrusion or entrance.
+    }
+    const gable=roof?(roof.crossWing?crossroadsRoof(roof,verts,id,d):
+      roof.dutchHip?dutchHipProfile(roof,verts,id,d):gableProfile(roof,verts,id,d)):undefined;
     const floors=design.floors?.(part)??Math.max(1,Math.round(h/3));
     const plinth=ground+Math.min((h-ground)*.27,ground===0?1.06:.19), step=(h-ground-.70)/floors,roofMargin=Math.min(.5,step*.15);
     const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&top[j]!>v[1]+.04&&base[j]!<=v[1]&&
@@ -248,9 +259,11 @@ export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
   const build=(lod:LOD,mode:StudyHeightMode="panorama")=>{
     const d=new Survey(lod);const facts=drawSurveyedHouse(d,source,design,true,mode);
     return d.model({...facts,sourceGroup:source.group,sourceOwner:source.ownerTile,address:source.number,
+      ...(source.parts.some(p=>p.archiveHeightUnavailable)?{archiveHeightNote:"height unavailable in source; archive mode shows the affected plan only"}:{}),
       facadeEvidence:design.facadeEvidence??(design.limitedFrontage?"one clear public face; other elevations provisional":"visible finishes and rhythm from street panoramas; hidden elevations inferred"),
       elevationEvidence:mode==="panorama"&&design.calibratedFlat?"independently corroborated photo elevation; archive stored separately":
-        design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":"archive nominal; no survey-to-roof correction"});
+        design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":
+        source.parts.some(p=>p.archiveHeightUnavailable)?"archive height unavailable; plan only for affected parts":"archive nominal; no survey-to-roof correction"});
   };
   const card=observedCard(source.id,"Кондратово, дом "+source.number,"Пермь / Кондратово / Дома",design.description,build);
   const name=design.displayNote?card.name+" · "+design.displayNote:card.name;

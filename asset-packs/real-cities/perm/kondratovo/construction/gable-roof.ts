@@ -16,6 +16,8 @@ export interface GableRoof {
   readonly atticLights?:boolean;
   /** A narrow observed roof lantern, not a whole extra building storey.
    * It rests on a lower hip and lies entirely within the source footprint. */
+  readonly crossWing?:{readonly center:number;readonly halfWidthM:number;readonly mainHipRunM:number;
+    readonly peakM:number;readonly roundedLight?:boolean};
   readonly loft?:{readonly lowerRidgeM:number;readonly eaveM:number;readonly depthM:number;
     readonly from:number;readonly to:number;readonly finish:Ink;readonly northGlass?:boolean};
   readonly stationIds:readonly string[];

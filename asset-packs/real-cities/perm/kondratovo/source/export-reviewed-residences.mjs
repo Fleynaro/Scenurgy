@@ -95,9 +95,12 @@ const owners=[
  ['6151909149','two-six-east-hip',true],
  ['3319952095','north-blue-hip-kiosk',true,true], ['6799052784','north-white-hip-outbuilding',true,false,false,true],
  ['1592679997','shop-five-b-split',true,false,false,true],
+ ['1580473604','nw-seventeen-siding',true,false,false,false,true],
+ ['2048267090','nw-seven-a-crossed',true],
+ ['1580457014','nw-seven-brick',true,false,false,false,true],
 ];
 const verifiedPublicAncillaryTypes=new Set(['urban-structure','urban-public','urban-business-center']);
-const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false,publicAncillary=false])=>{
+const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false,publicAncillary=false,missingHeight=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
  // Permit only a verified public shop to retain its exact stable ID when the
  // source itself supplies no street number. Do not derive fake address labels.
@@ -110,7 +113,10 @@ const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,inclu
    throw Error('Owner is not a confirmed address or public shop in area: '+id);
  const parts=[];
  for(const p of b.parts){
-  if(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1||
+  // Permit missing heights only on deliberately selected exterior-only
+  // photo studies. Zero encodes plan rendering, not an inferred map elevation.
+  const absent=missingHeight&&exteriorOnly&&p.sourceHeightM===null&&p.sourceHeightCandidatesM.every(h=>h===null);
+  if(!absent&&(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1)||
     !(p.observedTypes.includes('urban-residential')||allowShopping&&p.observedTypes.includes('urban-shopping')||exteriorOnly&&includeMappedOutbuildings&&p.observedTypes.includes('urban-structure')||authorizedAncillary&&p.observedTypes.every(k=>verifiedPublicAncillaryTypes.has(k))))
     throw Error('Conflicting source height or building role for '+b.id+'/'+p.partId);
   const refs=p.fragments.map(x=>x.source), rings=closedRings(refs,b.id,p.partId), domains=[];
@@ -121,7 +127,8 @@ const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,inclu
     const triangulated=roof.reduce((sum,a,i)=>i%3?sum:sum+Math.abs(area([points[a],points[roof[i+1]],points[roof[i+2]]])),0);
     if(!roof.length||Math.abs(triangulated-(Math.abs(area(rings[0]))-rings.slice(1).reduce((a,r)=>a+Math.abs(area(r)),0)))>.5)
       throw Error('Invalid roof for '+b.id+'/'+p.partId);
-    parts.push({id:p.partId+(i?'-'+i:''),height:p.sourceHeightM,rings,roof,
+    parts.push({id:p.partId+(i?'-'+i:''),height:absent?0:p.sourceHeightM,
+      ...(absent?{archiveHeightUnavailable:true}:{}),rings,roof,
       source:refs.map(r=>[r.tile,r.index,r.partId])});
   }
  }
