@@ -36,5 +36,14 @@ describe("Three previously unreviewed cottage street faces",()=>{
   }
   const segments=Object.values(street.blocks).flat().filter(p=>p.key.startsWith("upperSlobWest"));expect(segments).toHaveLength(2);
   expect(segments.every(p=>p.basis.endsWith(":666"))).toBe(true);
+  for(const side of [-1,1]){
+   const u=side*(a.width*.5+.20),x=a.gate[0]!-a.outward[1]!*u,z=a.gate[1]!+a.outward[0]!*u;
+   const distance=segments.flatMap(v=>v.rings.flatMap(ring=>ring.map((A,i)=>{
+    const B=ring[(i+1)%ring.length]!,ax=A[0]!/100,az=A[1]!/100,dx=B[0]!/100-ax,dz=B[1]!/100-az;
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/Math.max(1e-8,dx*dx+dz*dz)));
+    return Math.hypot(x-ax-dx*t,z-az-dz*t);
+   })));
+   expect(Math.min(...distance)).toBeLessThan(.18);
+  }
  });
 });

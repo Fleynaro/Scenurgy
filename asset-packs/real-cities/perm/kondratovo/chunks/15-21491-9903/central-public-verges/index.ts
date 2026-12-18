@@ -96,8 +96,8 @@ function observedUpperApproach(s:Survey){
   const u=((j+.5)/sticks-.5)*span;
   s.rod(tag+".picket","observedGatePicket","black",p(u,.34),p(u,h(u)),.014,.014,4);
  }
- for(let j=0;j<10;j++){
-  const a=(j/10-.5)*span,b=((j+1)/10-.5)*span;
+ for(let j=0;j<8;j++){
+  const a=(j/8-.5)*span,b=((j+1)/8-.5)*span;
   s.rod(tag+".upperRail","observedMetalGateRail","black",p(a,h(a)),p(b,h(b)),.024,.024,4);
  }
 }

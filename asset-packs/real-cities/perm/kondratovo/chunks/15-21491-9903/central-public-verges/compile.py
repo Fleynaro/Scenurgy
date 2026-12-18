@@ -53,8 +53,8 @@ fences=[(642,'westEntry','agedBrownRibbedMetal','warmBrick',1.9,[579,-151,590,-1
  (666,'middleSlobWestBrick','warmBrick','goldBrick',1.58,[659,-486,678,-462]),
  # The gate in the 1408472390 street frame interrupts this source frontage. Set back the
  # two wall segments rather than placing an opaque archive fence across the approach.
- (666,'upperSlobWestNorthPanel','agedBrownRibbedMetal','warmBrick',1.54,[607,-348.4,619,-336]),
- (666,'upperSlobWestSouthPanel','agedBrownRibbedMetal','warmBrick',1.54,[614,-368,626,-354.6])]
+ (666,'upperSlobWestNorthPanel','agedBrownRibbedMetal','warmBrick',1.54,[607,-349.26,619,-336]),
+ (666,'upperSlobWestSouthPanel','agedBrownRibbedMetal','warmBrick',1.54,[614,-368,626,-353.65])]
 for i,key,material,post,height,bounds in fences:
  f=source['features'][i]
  assert f['sourceLayer']=='fence_a'
