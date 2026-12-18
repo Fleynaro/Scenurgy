@@ -2,12 +2,14 @@ import type {Survey} from "../../../construction/observed-model";
 import {drawNortheastExpansion,northeastExpansionCellBounds} from "./northeast-expansion";
 import {drawSecondDalnyayaWest,secondDalnyayaCellBounds} from "./15-21490-9902/second-dalnyaya-west";
 
+import {drawKirovaTaezhnaya,kirovaTaezhnayaCellBounds} from "./15-21489-9902/kirova-taezhnaya";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...northeastExpansionCellBounds};
-for(const [id,b] of Object.entries(secondDalnyayaCellBounds)){
+for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
-  throw Error("Invalid 2nd Dalnyaya cell bounds: "+id);
+  throw Error("Invalid western route cell bounds: "+id);
  const a=bounds[id];
  bounds[id]=a?[Math.min(a[0],e0),Math.min(a[1],n0),Math.max(a[2],e1),Math.max(a[3],n1)]:[e0,n0,e1,n1];
 }
@@ -15,5 +17,5 @@ export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.fre
 
 /** One 1:1 ENU frame, one owner per archived group, independent east/west routes. */
 export function drawDistrictExpansion(s:Survey,id?:string,overview=false){
- return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id).groups;
+ return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id).groups+drawKirovaTaezhnaya(s,id).groups;
 }

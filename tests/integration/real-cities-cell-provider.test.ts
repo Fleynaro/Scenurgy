@@ -13,6 +13,9 @@ import { mulyankaOuterCellBounds } from "../../asset-packs/real-cities/perm/kond
 import { yablokovaSchoolLinkCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/yablokova-school-link";
 import { southMulyankaTrackCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/river-west-southern-track";
 import { eastMidDistrictBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/east-mid-archive/district-layer";
+import { kirovaTaezhnayaCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21489-9902/kirova-taezhnaya";
+import { stroiteleyJunctionBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/stroiteley-source-junction";
+import { shkolnayaWestSeamBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/yablokova-school-west-seam";
 import { secondDalnyayaCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/second-dalnyaya-west";
 import { districtExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/district-expansion";
 import { validSpatialPlan } from "../../apps/client/gallery/spatial-plan";
@@ -27,7 +30,7 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
   const expandedIds=Object.keys(districtExpansionCellBounds);
-  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds)]));
+  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds),...kirovaTaezhnayaCells,...Object.keys(stroiteleyJunctionBounds),...Object.keys(shkolnayaWestSeamBounds)]));
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
