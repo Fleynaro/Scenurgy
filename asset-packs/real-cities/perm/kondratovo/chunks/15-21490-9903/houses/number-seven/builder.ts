@@ -83,9 +83,10 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
         // Low metal seams climb the actual plane, with their capped ends inside
         // the slope and no artificial panels floating above the eave.
         for(let x=.55;x<w-.35;x+=.80){
-          const t=x/w;
-          const r:XYZ=[sideA[0]*(1-t)+sideB[0]*t,high+.014,sideA[2]*(1-t)+sideB[2]*t];
-          model.rod(tag+".roofSeam."+Math.round(x*100),"metalSeam","sill",at(x,eave+.012),r,.012,.012,4);
+          const rim=(value:number):XYZ=>[sideA[0]+(sideB[0]-sideA[0])*value/w,high+.024,
+            sideA[2]+(sideB[2]-sideA[2])*value/w];
+          const left=x-.016,right=x+.016;
+          model.quad(tag+".roofSeam."+Math.round(x*100),"metalSeam","baseGray",at(left,eave+.024),at(right,eave+.024),rim(right),rim(left),[0,1,0]);
         }
       }
     }
@@ -105,11 +106,15 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
     const cols=sideFlat?[[.23,1.42],[.54,1.52],[.79,1.24]] as const:
       face==="north"?[[.26,1.14],[.73,1.08]] as const:[[.54,1.24]] as const;
     const floorStep=(eave-2.52)/4.85;
+    const stackU=face==="west"&&w>12?(u[1]>0?w*.16:w*.84):undefined;
     for(let fl=0;fl<5;fl++){
       const y=1.63+fl*floorStep;
       for(const [c,[fraction,baseWidth]] of cols.entries()){
         const x=fraction*w,width=Math.min(baseWidth,1.9*Math.min(x,w-x));
-        if(width<.6||entry&&fl===0&&Math.abs(x-doorU)<1.15)continue;
+        // A west balcony fronts a single doorway, not an independently placed
+        // ordinary pane. Suppress that pane only where its reveal would overlap.
+        if(width<.6||entry&&fl===0&&Math.abs(x-doorU)<1.15||
+          stackU!==undefined&&fl>0&&Math.abs(x-stackU)<.96+width*.5)continue;
         const name="light."+fl+"."+c, h=1.24;
         if(model.lod==="far")rect(name,"windowPane",glass[(i+fl+c)%4]!,x,y,width,h);
         else{
@@ -122,8 +127,9 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
       }
       // The southwest oblique shows a narrow enclosed side stack against
       // the otherwise red south end. The east return is occluded: leave it flat.
-      if(face==="west"&&w>12&&fl>0){
-        const x=u[1]>0?w*.16:w*.84, s=y-.58,B=1.82,D=.82;
+      if(stackU!==undefined&&fl>0){
+        const x=stackU, s=y-.58,B=1.82,D=.82;
+        rect("balc."+fl+".access","balconyDoor","smokeGlass",x,y+.17,.88,1.85,.023);
         box("balc."+fl+".slab","balconySlab","sill",x,s,B+.06,.11,D*.5,D);
         box("balc."+fl+".lower","balconyCladding","baseGray",x,s+.39,B,.72,D*.5,D);
         box("balc."+fl+".outer","balconyFrame","frame",x,s+1.28,B,1.02,D*.5,D);

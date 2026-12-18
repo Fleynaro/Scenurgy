@@ -95,7 +95,7 @@ export function placeEight(draw:Survey,mode:HeightMode="panorama",center=false) 
     // presentation simplifies joints without swapping either base material.
     const plinth=facing==="yard-brick"?1.10:.63;
     rec("plinth","plinth",facing==="yard-brick"?"russet":"baseGray",len/2,plinth/2,len,plinth,0);
-    rec("wall",tiled?"tileFacade":"brickWall",tiled?"chalk":facing==="yard-brick"?"warmBrick":"pale",len/2,(H+plinth)/2,len,H-plinth,0);
+    rec("wall",tiled?"tileFacade":"brickWall",tiled?"chalk":facing==="yard-brick"&&len<2.85?"warmBrick":"pale",len/2,(H+plinth)/2,len,H-plinth,0);
     rec("cornice","parapet","sill",len/2,H-.096,len,.192,.036);
     // Tile joints are a low-contrast physical panel grid, drawn at fixed
     // metric intervals. Mesh cost changes with LOD, never facade coordinates.
@@ -118,7 +118,9 @@ export function placeEight(draw:Survey,mode:HeightMode="panorama",center=false) 
     if(len<2.85)continue; // White narrow returns are part of the continuous wall, not tiny fabricated window bays.
     const long=facing==="yard-brick"||facing==="street-tile";
     const windowSlots:readonly (readonly [number,number])[]=long?
-      [[.23,.98],[.69,1.70]]:facing==="south-inferred"?[[.26,1.10],[.73,1.35]]:i===23?[[.18,.90],[.82,1.19]]:[[.53,1.29]];
+      [[.23,.98],[.69,1.70]]:facing==="south-inferred"?[[.26,1.10],[.73,1.35]]:[];
+    // The true north tile bay has a stack of balcony doors but no repeated
+    // small openings on either side; leave the continuous tile plane visible.
     const windowBase=1.72, step=(H-2.30-windowBase)/4;
     for(let level=0;level<5;level++){
       // Five rows survive both heights. Only vertical separation and upper
