@@ -163,7 +163,7 @@ function drawEastJoin(d:Survey,tiles:readonly AreaTile[],cell?:string){
  }
  serviceCover(d,ringEast2025.cover,prefix+"east.observedCover");fact.ringEastCovers=1;
  for(const z of ringEast2025.bushes)if(grounded(z.green,z.center)){
-  bush(d,prefix+"east.islandBush."+z.id,...z.center,z.size,true);fact.ringEastBushes++;
+  const [e,n]=z.center;bush(d,prefix+"east.islandBush."+z.id,e,n,z.size,true);fact.ringEastBushes++;
  }
  return fact;
 }
