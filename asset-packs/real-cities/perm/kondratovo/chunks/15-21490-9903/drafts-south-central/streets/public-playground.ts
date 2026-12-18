@@ -1,3 +1,4 @@
+import {drawScCourtPines} from "./public-court-pines";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../../construction/observed-model";
 
 /** Located between original road 7084717 and 2293599. The mapped public-playground
@@ -97,9 +98,15 @@ function ground(s:Survey,z0:number,z1:number){
  // Grass survives away from frequent runs and feet, in irregular islands. We do
  // not reproduce exact blades or invent continuous asphalt over this sandy play space.
  const patches:readonly [number,number,number,number][]=[[30.1,-298.6,2.0,1.7],[36.3,-299.8,2.2,1.8],[29.5,-292.2,1.35,1.1],[39,-292.8,1.8,1.3],[37.6,-281.4,2.0,1.3],[31.7,-279,2.1,1.8],[37.8,-274.1,1.4,.95],[35.8,-260.1,1.6,1.5],[39.9,-255.6,2,.9],[31.6,-254.4,1.3,1.1],[41.4,-279.5,1.0,1.6]];
- for(const [x,z,rx,rz] of patches){if(z<z0||z>=z1)continue;const n=s.lod==="far"?6:11;
-  const rim=Array.from({length:n},(_,i):XYZ=>{const a=i*2*Math.PI/n,k=.84+.15*Math.sin(i*4.62+z*.2);return [x+rx*k*Math.cos(a),.014,z+rz*k*Math.sin(a)];});
-  for(let i=0;i<n;i++)s.tri(s0+".groundTuft","patchyCourtyardTurf","roadsideTurf",[x,.014,z],rim[i]!,rim[(i+1)%n]!,[0,1,0]);}
+ for(const [x,z,rx,rz] of patches){if(z<z0||z>=z1)continue;const stamps=s.lod==="far"?3:s.lod==="mid"?12:25;
+  // Dry turf dissolves into small clumps rather than a lawn-shaped painted disc.
+  for(let t=0;t<stamps;t++){
+   const k=t*.61803398875,a=k*2*Math.PI+z*.23,rho=.91*Math.sqrt(t/stamps),
+    cx=x+Math.sin(a)*rho*rx,cz=z+Math.cos(a)*rho*rz,sz=(s.lod==="far"?.36:.36+.19*Math.sin(t*7.6))*(1-.48*rho);
+   const C:XYZ=[cx,.014,cz],tint:Ink=t%4===0?"roadsideTurf":"vergeAutumnLeaf",n=5;
+   const ring=Array.from({length:n},(_,i):XYZ=>{const ang=i*2*Math.PI/n+.35*t;return [cx+rx*sz*Math.cos(ang),.014,cz+rz*sz*Math.sin(ang)];});
+   for(let i=0;i<n;i++)s.tri(s0+".groundTuft","patchyCourtyardTurf",tint,C,ring[i]!,ring[(i+1)%n]!,[0,1,0]);
+  }}
 }
 const boards:readonly Ink[]=["red","roadPaintBrightYellow","blue","creamSlat","storefrontGreen","creamSlat"];
 function pickets(s:Survey,a:XZ,b:XZ,index:number){
@@ -113,6 +120,7 @@ function pickets(s:Survey,a:XZ,b:XZ,index:number){
 }
 export function drawSouthCentralCourt(s:Survey,onlyCell?:string){
  const on=(x:number,z:number)=>!onlyCell||cell(x,z)===onlyCell;
+ if(on(31,-272))drawScCourtPines(s);
  for(const [a,b] of [[-303,-288],[-288,-250.8]] as const){if(on(34,(a+b)/2))ground(s,a,b);}
  const westRuns=[[-302.65,-289.9],[-288,-278.8],[-276.9,-253.4]],eastRuns=[[-302.7,-288],[-288,-282.8],[-281.3,-275.9],[-274.0,-251.2]];
  // Only surveyed fence runs. Visible pedestrian interruptions stay open; no
