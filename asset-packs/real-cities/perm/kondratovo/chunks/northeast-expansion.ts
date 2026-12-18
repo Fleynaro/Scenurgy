@@ -107,14 +107,14 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
  drawWestMulyankaNeighborhood(s,id);
  drawNortheastMulyankaCrossing(s,id);
  drawNortheastKrasavinskayaNetworkGaps(s,id);
- drawNorthwestPublicBranches(s,id);
+ drawNorthwestPublicBranches(s,id,overview);
  drawShkolnayaFootways(s,id);
  drawSouthwestMidStreets(s,id);
  if(!overview){
   drawSouthwestMidStreetDetails(s,id);
   drawShkolnayaObservedGround(s,id);
   drawShkolnayaCourtConnector(s,id);
-  drawLowerSlobodskayaRoad(s,id);
+  drawLowerSlobodskayaRoad(s,id,overview);
   drawShosseynayaStroiteleyVerges(s,id);
   drawEastStreetfront(s,id);
   drawKrasavinskayaStreet(s,id);

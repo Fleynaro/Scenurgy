@@ -20,7 +20,7 @@ export const northwestPublicBranchesBounds:Readonly<Record<string,Box>>=Object.f
 /** Draw the union of validated public ribbons, or one independently streamed cell.
  * @param d destination metric Survey. @param cell omitted for the complete network.
  * @returns Number of modeled pavement triangles. */
-export function drawNorthwestPublicBranches(d:Survey,cell?:string):number{
+export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false):number{
  let n=0;
  for(const [id,t] of Object.entries(tiles)){
   if(cell!==undefined&&cell!==id)continue;
@@ -32,5 +32,5 @@ export function drawNorthwestPublicBranches(d:Survey,cell?:string):number{
     n++;
    }
   }
- }return n+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+drawStroiteleySharedCourt(d,cell);
+ }return n+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+drawStroiteleySharedCourt(d,cell,overview);
 }

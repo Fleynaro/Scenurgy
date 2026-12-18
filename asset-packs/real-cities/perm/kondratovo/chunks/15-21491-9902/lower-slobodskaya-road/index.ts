@@ -39,7 +39,7 @@ function gate(s:Survey){
   }
  }
 }
-export function drawLowerSlobodskayaRoad(s:Survey,cell?:string){
+export function drawLowerSlobodskayaRoad(s:Survey,cell?:string,overview=false){
  let triangles=0;
  for(const id of cell===undefined?Object.keys(cells):[cell]){
   const data=cells[id];if(!data)continue;
@@ -53,7 +53,7 @@ export function drawLowerSlobodskayaRoad(s:Survey,cell?:string){
     triangles++;
    }
   }
-  if(id===gateCell)gate(s);
+  if(!overview&&id===gateCell)gate(s);
  }
- return {surfaceTriangles:triangles,observedClosedGate:cell===undefined||cell===gateCell};
+ return {surfaceTriangles:triangles,observedClosedGate:!overview&&(cell===undefined||cell===gateCell)};
 }

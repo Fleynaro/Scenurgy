@@ -10,7 +10,7 @@ export const stroiteleySharedCourtBounds=generated.bounds as unknown as Readonly
 export const stroiteleySharedCourtEvidence=generated;
 /** This west-side footway joins the earlier #9 footway on the exact signed
  * source node, with shared overlap removed before tessellation. */
-export function drawStroiteleySharedCourt(d:Survey,cell?:string):number{
+export function drawStroiteleySharedCourt(d:Survey,cell?:string,overview=false):number{
  let n=0;
  const v=(p:Pt,y:number):XYZ=>[p[0],y,p[1]];
  const k="kondratovo.stroiteley.shared";
@@ -32,6 +32,6 @@ export function drawStroiteleySharedCourt(d:Survey,cell?:string):number{
    d.tri(k+".observedPlayBed","observedCompactedPlayBase","vergeDirtTread",v(a,.015),v(b,.015),v(c,.015),[0,1,0]);n++;
   }
  }
- drawStroiteleyObservedWoodSet(d,cell);
+ if(!overview)drawStroiteleyObservedWoodSet(d,cell);
  return n;
 }
