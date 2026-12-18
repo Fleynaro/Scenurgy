@@ -30,7 +30,7 @@ describe("Perm survey -> native right-handed Babylon, including the actual B/E c
   expect(new Set(streetParking.slots.map(s=>s.id)).size).toBe(streetParking.slots.length);
   const east=streetParking.slots.filter(s=>s.id.startsWith("sadovoe-east-observed-"));
   expect(east).toHaveLength(8);
-  expect(east.every(s=>s.access==="clearance-review"&&s.autoPlace===false)).toBe(true);
+  expect(east.every(s=>s.access==="clearance-review"&&"autoPlace" in s&&s.autoPlace===false)).toBe(true);
   const court=streetParking.slots.filter(s=>s.id.startsWith("kondratovo-court-645729-"));
   expect(court).toHaveLength(3);
   expect(court.every(s=>s.access==="clearance-review"&&"autoPlace" in s&&s.autoPlace===false)).toBe(true);
@@ -39,10 +39,10 @@ describe("Perm survey -> native right-handed Babylon, including the actual B/E c
   expect(northwest.every(s=>s.access==="not-surveyed"&&"autoPlace" in s&&s.autoPlace===false)).toBe(true);
   const apron=streetParking.slots.filter(s=>s.id.startsWith("kondratovo-seven-apron-"));
   expect(apron).toHaveLength(12);
-  expect(apron.every(s=>s.access==="clearance-review"&&s.autoPlace===false)).toBe(true);
+  expect(apron.every(s=>s.access==="clearance-review"&&"autoPlace" in s&&s.autoPlace===false)).toBe(true);
   const drafts=streetParking.slots.filter(s=>s.id.startsWith("sadovoe-frontage-"));
   expect(drafts).toHaveLength(6);
-  expect(drafts.every(s=>s.access==="clearance-review"&&s.autoPlace===false)).toBe(true);expect(streetParking.areas.length).toBeGreaterThan(0);
+  expect(drafts.every(s=>s.access==="clearance-review"&&"autoPlace" in s&&s.autoPlace===false)).toBe(true);expect(streetParking.areas.length).toBeGreaterThan(0);
   for(const s of streetParking.slots){expect(s.rendererPosition).toEqual(nativePoint(s.position));expect(s.rendererForward).toEqual(nativeHeading(s.yawDegrees));}
   expect(Math.hypot(...nativeHeading(0))).toBeCloseTo(1);expect(nativeHeading(0)[2]).toBe(-1);
  });

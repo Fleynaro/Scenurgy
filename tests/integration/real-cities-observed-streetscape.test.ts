@@ -27,7 +27,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(catalog.filter(c => c.id === "perm-kondratovo-sc-square-3319938995")).toHaveLength(1);
   const parking = streetParking.slots.filter(p => p.id.startsWith("sadovoe-east-observed-"));
   expect(parking).toHaveLength(8);
-  expect(parking.every(p => p.autoPlace === false)).toBe(true);
+  expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
     if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...eastCrossingCells,...neEdgeCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
@@ -76,7 +76,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const eightParts = eightDiagnostics.flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-eight-apron-")).map(m=>m.part);
     expect(eightParts).toHaveLength(19);
     expect(new Set(eightParts).size).toBe(19);
-    expect(streetParking.slots.filter(p=>p.id.startsWith("kondratovo-eight-apron-")).every(p=>p.autoPlace===false)).toBe(true);
+    expect(streetParking.slots.filter(p=>p.id.startsWith("kondratovo-eight-apron-")).every(p=>"autoPlace" in p&&p.autoPlace===false)).toBe(true);
     for (const [i, [, prefix]] of cases.entries()) {
       const expected = parts(full, prefix);
       expect(expected.length, prefix).toBeGreaterThan(0);
