@@ -1,3 +1,4 @@
+import {kioskForecourt} from "../chunks/15-21490-9902/kiosk-forecourt-outline";
 import type {PlanPoint} from "../coords";
 import type {StreetFeature} from "../street-surface";
 /** An ordinary vector crosswalk is the route of a PEDESTRIAN from pavement to
@@ -27,12 +28,16 @@ export function anchorLaneWidth(objects:readonly StreetFeature[]):number|undefin
 /** Unmarked roadside apron occupies the gap between the two known longitudinal
  * alignments SOUTH of the rounded lawn peninsula. The outer boundary is an
  * estimate from the observed pavement and sidewalk, not individual parking stalls.
- * No cars nor spawning instructions are supplied by this secondary-map preview. */
+ * No cars nor spawning instructions are supplied by the pavement builder. */
 export function anchorApron(objects:readonly StreetFeature[]):readonly PlanPoint[]|undefined{
  const nose=objects.find(f=>f.id==="1850470")?.paths[0], road=objects.find(f=>f.id==="11852634")?.paths[0],
        rear=objects.find(f=>f.id==="14280480")?.paths[0];
  if(!nose||!road||!rear)return;
- const a=nose[0]!,b=nose.at(-1)!,s=rear.at(-1)![1],innerS=eastAt(road,s),innerN=eastAt(road,b[1]),rearN=eastAt(rear,a[1]),rearS=eastAt(rear,s);
- if(innerS===undefined||innerN===undefined||rearN===undefined||rearS===undefined)return;
- return [[innerN,b[1]],b,a,[rearN,a[1]],[rearS,s],[innerS,s]];
+ const a=nose[0]!,b=nose.at(-1)!,kioskEast=kioskForecourt[0]!,kioskWest=kioskForecourt.at(-1)!;
+ const rearN=eastAt(rear,a[1]),rearS=eastAt(rear,kioskWest[1]);
+ if(rearN===undefined||rearS===undefined||eastAt(road,kioskEast[1])===undefined)return;
+ // b..a is a real lawn edge. End at the observed northern paver island, not 21m beyond it
+ // at the arbitrary display crop. The longitudinal walk's street-side edge is 0.875m
+ // from its centreline. No parking surface extends through the street travel lane.
+ return [b,a,[rearN+.875,a[1]],[rearS+.875,kioskWest[1]],kioskWest,kioskEast];
 }

@@ -8,6 +8,8 @@ Four archived z15 geographical tiles intersect the approximate 0.518 km² select
 
 Only dedicated address builders and photo-verified street fixtures are rendered in colour. The small source group 4165200289 is a real public advertising/service drum on a raised paver pocket, verified from three street perspectives; count it as a fixture, not a finished residential address. Each promoted group ID replaces one, and only one, unmoving archival object. Each fully authored house has its own source builder and separate Models entry. Copied photos, downloadable archive panoramas, people and cars are absent. Polygon parking surfaces come from mapped parking facilities: the number of facility polygons is **not** a spot count. The four initial individually identified virtual parking transforms in the starter street remain separate and invisible. Standard street widths without a source curb footprint are inferred profiles around exact map centrelines.
 
+For the separate area-wide label/lot registry, actual individual parking poses and optional Models QA view see [parking and regulators](PARKING-AND-REGULATORS.md).
+
 ## Rebuild and extend
 
 The Maps HTTP service exports WGS84 GeoJSON (lon,lat). With its sanitized area and four tile responses already saved locally, regenerate with Python 3, NumPy and Shapely 2.1+:

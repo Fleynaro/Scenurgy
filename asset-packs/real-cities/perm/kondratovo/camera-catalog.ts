@@ -3,11 +3,16 @@ import {geoPoint} from "./coords";import {cameraFromSurvey,type StageCamera} fro
  * Eastern street: photo-bearing pair toward #3/#4 from one common station; the wider group crop
  * deliberately spans both bearings. It is not a calibrated copy of a pre-existing photograph. */
 const [east,north]=geoPoint(56.108878,57.975363);
+const [groceryE,groceryN]=geoPoint(56.109889,57.975316);
+const groceryCamera=[groceryE,2.2,groceryN,-56.2805,1.3389,49.8133,784/480] as const;
 export const surveyViews={
  original:originalCamera,
  kiosk:cameraFromSurvey(-.8875559,2.2,-28.2898213,207.8546386,0,68,540/340),
  street:cameraFromSurvey(-6.745377,2.2,-119.394621,0,0,90,480/306),
  school:cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306),
+ parking:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
+ parkingSite:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
+ grocery:cameraFromSurvey(...groceryCamera),
  twoA:cameraFromSurvey(278.4039859203,2.2,-132.8633570865,46.5520144,40.2369506,101,784/480),
  eastBlock:cameraFromSurvey(east,2.2,north,230,5,77,1.62),
  frontages:cameraFromSurvey(-165,145,-225,42,-37,75,1.55),

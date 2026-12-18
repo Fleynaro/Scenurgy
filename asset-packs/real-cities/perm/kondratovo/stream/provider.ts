@@ -46,6 +46,8 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const [{survey},{buildSurfaces},{drawFixtures}]=await Promise.all([import("../chunks/15-21490-9903/streets/survey"),import("../street-surface"),import("../chunks/15-21490-9903/street-furniture")]);
   detail.push(...buildSurfaces(survey,undefined,lod).meshes);drawFixtures(s);
  }
- if(north&&id===northSlot){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod).meshes);}
+ if(v.view==="parking"&&(id==="x-1-z-1"||id==="x-1-z-2")){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
+ if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
+ if(north&&id===northSlot){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false).meshes);}
  return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length,lod}});
 };

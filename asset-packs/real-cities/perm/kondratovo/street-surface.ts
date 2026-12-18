@@ -144,14 +144,18 @@ function roadWidth(feature:StreetFeature,marks:readonly StreetFeature[]):{width:
 }
 /** @param survey Private, local object-level archive receipt. @param category Optional inspector isolation.
  * @returns Named street, footway and green meshes without styling a road-name label or drawing vehicles. */
+export const northernApronPart="perm/kondratovo/photo-supported-roadside-apron";
+export function buildNorthernApron(objects:readonly StreetFeature[]):GalleryMesh|undefined{
+ const apron=anchorApron(objects);return apron?polygonMesh([apron],.019).mesh(northernApronPart,"unmarked-bay-asphalt",[.425,.410,.389],"asphalt"):undefined;
+}
 export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", lod:StreetLod="near"):GalleryModel{
  const meshes:GalleryMesh[]=[];const crossings=survey.objects.filter(f=>f.kind==="crossing");let constrained=0;
  // A single neutral display support is added outside this source builder; there is no stacked
  // rectangle at the crop boundary competing with it for sub-centimetre depth precision.
  const bay=survey.tile.y===9903&&category!=="green"?parkingBayOutline(survey.objects):undefined;
  const northPreview=survey.usage==="read-only-reference";
- const apron=northPreview&&category!=="green"?anchorApron(survey.objects):undefined;
- if(apron)meshes.push(polygonMesh([apron],.019).mesh("perm/kondratovo/photo-supported-roadside-apron","unmarked-bay-asphalt",[.425,.410,.389],"asphalt"));
+ const apron=northPreview&&category!=="green"?buildNorthernApron(survey.objects):undefined;
+ if(apron)meshes.push(apron);
  if(bay)meshes.push(polygonMesh([bay],.019).mesh("perm/kondratovo/parking/observed-bay-north","unmarked-bay-asphalt",[.445,.439,.418],"asphalt"));
  for(const f of survey.objects){
   if(category==="green"&&f.kind!=="lawn"||category==="streets"&&f.kind==="lawn")continue;

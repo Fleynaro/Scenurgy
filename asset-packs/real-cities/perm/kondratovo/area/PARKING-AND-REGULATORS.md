@@ -1,0 +1,11 @@
+## Public parking, signal locations and parking-pose QA
+
+The local index `districtStreetEvidence` refers to 110 distinct map labels for public parking, 16 distinct mapped parking lots (17 surface records clipped to 18 polygons), and 3 map points indicating traffic-light regulation. No map label implies a numbered stall, legal capacity, pole, stop line, crossing arm or signal-head bearing. Fourteen labels lie within recorded parking polygons; the rest are kept independent. Rebuild or check the compact index after importing a new source map:
+
+```powershell
+python -B asset-packs/real-cities/perm/kondratovo/area/capture-street-registry.py --manifest <local-area-public-v1.json> --check
+```
+
+There are **9 separately estimated invisible poses** at two public, unmarked street bays, not 110 or 110+16. The 4 at the previous southern crossing are unchanged. Five northern poses match stationary vehicles in two or three 2025 public perspectives. They are positioned by horizontal ray intersection (61–79° crossing angle), not an evenly spaced synthetic row. Four northern orientations use same-height wheel axes; one occluded orientation uses the local sidewalk normal with the observed facing. Treat centre accuracy as approximate (±0.75m); heading as ±16–20°. Seven of the nine are ordinary candidates. One southern position has legal status unverified; the northernmost position additionally fails the 3.8×1.62m conservative fit beside the mapped lawn tip and is deliberately NOT enabled for automatic use. No point has been relocated to force a pass. No empty space is inferred between parked cars without sufficient clearance evidence.
+
+In the **same district Models card** select **Парковка · проверка меток** to see arrows and the test footprint (cyan ordinary, amber needs review), without any vehicle mesh. In normal presets both the arrows and the trial boxes disappear; the public asphalt apron itself now remains part of its proper geo-game owner in both whole and chunk modes. Its north boundary follows the actual lawn, the sides follow the street/footway, and it ends at the independently sighted paver island rather than at a crop boundary. No lines were painted on the unmarked bay. The area is not a complete parking census.

@@ -8,7 +8,8 @@ const base=.126;
 /** Contact edges visible in the two opposing public street views. Ground rays are estimates with
  * an assumed 2.2m camera, NOT surveyed HD curbs. The west end under parked vehicles is not extended.
  * This low independent paver item lies beside the street, under the identified historic object. */
-export const kioskForecourt:XZ[]=[[-5.30,-40.96],[-5.10,-41.19],[-5.96,-49.44],[-6.25,-52.36],[-6.53,-52.62],[-11.74,-52.14],[-12.27,-51.65],[-12.40,-41.66],[-12.08,-41.30]];
+export {kioskForecourt} from "./kiosk-forecourt-outline";
+import {kioskForecourt} from "./kiosk-forecourt-outline";
 export function drawKiosk(d:Survey,mode:"archive"|"panorama"="panorama",center=false){
  const tag="kondratovo.fixture"+kioskSource,H=mode==="archive"?part.h!:4.22,ox=center?cx:0,oz=center?cz:0;
  const point=(p:XZ,y:number):XYZ=>[p[0]-ox,y,p[1]-oz];
