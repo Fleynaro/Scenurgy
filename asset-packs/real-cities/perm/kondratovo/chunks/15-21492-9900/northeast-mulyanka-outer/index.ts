@@ -1,3 +1,4 @@
+import {drawEastResidentialHouses} from "../../15-21493-9900/northeast-mulyanka-east-residential";
 import {drawNorthBoundaryArchiveHouses,drawNorthCorridorHouses} from "../northeast-mulyanka-boundary-extension";
 import type {Survey} from "../../../../../construction/observed-model";
 import {drawSourceBeds,mulyankaOuterCellBounds} from "./geometry";
@@ -159,6 +160,7 @@ const owners=[
 ] as const;
 export function drawNortheastMulyankaOuter(s:Survey,cell?:string,showArchiveShells=true):number{
  drawSourceBeds(s,cell);
- if(!showArchiveShells)return 0;
- return owners.reduce((n,b)=>n+Number(b(s,cell)),drawNorthBoundaryArchiveHouses(s,cell)+drawNorthCorridorHouses(s,cell));
+ const eastCount=drawEastResidentialHouses(s,cell,showArchiveShells);
+ if(!showArchiveShells)return eastCount;
+ return owners.reduce((n,b)=>n+Number(b(s,cell)),drawNorthBoundaryArchiveHouses(s,cell)+drawNorthCorridorHouses(s,cell)+eastCount);
 }

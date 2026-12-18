@@ -1,0 +1,12 @@
+import type {Survey} from "../../../../../construction/observed-model";
+import {owner as g105902519} from "./g105902519";
+import {owner as g105882374} from "./g105882374";
+import {owner as g3187303217} from "./g3187303217";
+import {owner as g6604238532} from "./g6604238532";
+import {owner as g4713982753} from "./g4713982753";
+export {drawEastResidentialGround,eastResidentialOwners,eastResidentialBounds,eastResidentialMetrics,eastResidentialSource} from "./geometry";
+const owners=[g105902519,g105882374,g3187303217,g6604238532,g4713982753];
+export const eastResidentialCards=owners.map(q=>q.card);
+export function drawEastResidentialHouses(s:Survey,cell?:string,showArchiveShells=true):number{
+ return owners.reduce((n,owner)=>n+Number((showArchiveShells||owner.observed)&&owner.place(s,cell)),0);
+}

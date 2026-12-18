@@ -1,0 +1,99 @@
+import {Survey,observedCard,type Ink,type XYZ} from "../../../../../construction/observed-model";
+import source from "./source.json";
+import baked from "./generated.json";
+
+const up:XYZ=[0,1,0];
+export type EastResidentialId=keyof typeof source.building;
+export const eastResidentialSource=source;
+export const eastResidentialMetrics=baked.metrics;
+export const eastResidentialBounds=baked.bounds;
+export const eastResidentialOwners=baked.owners;
+type FacadeEvidence={face:readonly number[];wall:Ink;paint:Ink;rows:number;view:readonly string[]};
+const evidence=source.facade as Readonly<Record<string,FacadeEvidence>>;
+
+export function makeEastResidentialOwner(id:EastResidentialId){
+ const raw=source.building[id],g=baked.owners[id],ev=evidence[id];
+ const key="kondratovo.mulyanka.eastResidential."+id;
+ const draw=(s:Survey,cell?:string,center=false):boolean=>{
+  if(cell!==undefined&&cell!==g.cell)return false;
+  const [e,n,E,N]=g.bounds,cx=center?(e!+E!)*.5:0,cz=center?(n!+N!)*.5:0;
+  const xyz=(p:readonly number[],h:number):XYZ=>[p[0]!-cx,h,p[1]!-cz];
+  for(const [a,b,c] of g.roof)
+   s.tri(key+".roof","archiveMeasuredRoof",ev?"roof":"fadedZincRoof",xyz(a!,raw.height),xyz(b!,raw.height),xyz(c!,raw.height),up);
+  for(const [r,ring] of raw.rings.entries()){
+   const p=ring.slice(0,-1);
+   const sign=Math.sign(p.reduce((a,b,k)=>{const c=p[(k+1)%p.length]!;return a+b[0]!*c[1]!-b[1]!*c[0]!;},0))*(r===0?1:-1);
+   for(const [i,a] of p.entries()){
+    const b=p[(i+1)%p.length]!,e=b[0]!-a[0]!,n=b[1]!-a[1]!,len=Math.hypot(e,n);
+    if(len<.001)continue;
+    const seam=source.sharedFacade;
+    // Do not duplicate the wall between these touching original building owners.
+    if(r===0&&id===seam.a&&i===seam.aEdge)continue;
+    const bottom=r===0&&id===seam.b&&i===seam.bEdge?source.building[seam.a as EastResidentialId].height:0;
+    const normal:XYZ=[sign*n/len,0,-sign*e/len],wall=key+".wall."+r+"."+i;
+    if(r!==0||!ev?.face.includes(i)){
+     s.quad(wall,"archiveMeasuredWall","baseGray",xyz(a,bottom),xyz(b,bottom),xyz(b,raw.height),xyz(a,raw.height),normal);
+     continue;
+    }
+    const P=(u:number,y:number):XYZ=>[a[0]!-cx+e*u/len,y,a[1]!-cz+n*u/len];
+    let q=0;
+    const fill=(tag:string,ink:Ink,x:number,X:number,y:number,Y:number)=>{
+     if(X-x<.001||Y-y<.001)return;
+     s.quad(wall+".observed."+tag+"."+q++,tag,ink,P(x,y),P(X,y),P(X,Y),P(x,Y),normal);
+    };
+    const mode=s.baseFacadeLod,size=mode==="far"?Math.max(3,Math.round(ev.rows*.31)):mode==="mid"?Math.min(8,Math.round(ev.rows*.58)):ev.rows;
+    const bays=Math.max(1,Math.min(mode==="far"?5:mode==="mid"?9:18,Math.round(len/(mode==="far"?7.6:mode==="mid"?5.2:3.1))));
+    fill("observedPlinth","darkBrick",0,len,0,.68);
+    // White/cream enclosed loggia stacks and russet wall fields are observed.
+    // Individual aperture spacing is schematic, not positioned from a photograph.
+    for(let row=0;row<size;row++){
+     const y=.68+(raw.height-1)*row/size,Y=.68+(raw.height-1)*(row+1)/size,G=Y-y;
+     for(let j=0;j<bays;j++){
+      const l=len*j/bays,r=len*(j+1)/bays,W=r-l,loggia=i===0||i===11||(j+1+(i%3))%4===0;
+      const pig=loggia?ev.paint:ev.wall,w=loggia?.11:.26;
+      const rhythm=(j*31+row*7+i)%9;
+      const b0=y+G*(loggia?.30:.23),b1=y+G*(loggia?.84:.68);
+      fill("observedPaint",pig,l,r,y,b0);fill("observedPaint",pig,l,r,b1,Y);
+      fill("observedPaint",pig,l,l+w*W,b0,b1);fill("observedPaint",pig,r-w*W,r,b0,b1);
+      const begin=l+w*W,end=r-w*W;
+      if(loggia&&mode==="near"&&end-begin>1.3){
+       const mid=(begin+end)*.5;
+       const rail=.042;
+       fill("observedLoggiaFrame","frame",begin,end,b0,b0+rail);
+       fill("schematicLoggia",rhythm<2?"glass2":"glass3",begin,mid-.023,b0+rail,b1);
+       fill("observedMullion","frame",mid-.023,mid+.023,b0+rail,b1);
+       fill("schematicLoggia",rhythm<4?"skyGlass":"glass2",mid+.023,end,b0+rail,b1);
+      }else fill(loggia?"schematicLoggia":"schematicWindow",loggia?"glass3":mode==="near"&&rhythm<2?"glass3":"glass",begin,end,b0,b1);
+     }
+    }
+    fill("observedRoofLip",ev.paint,0,len,raw.height-.32,raw.height);
+   }
+  }
+  return true;
+ };
+ return {observed:!!ev,place:draw,card:observedCard("perm-kondratovo-archive-"+id,
+  (ev?"Жилой корпус ":"Архивная группа ")+id,"Пермь / Кондратово / Северо-восток",
+  ev?"Исходный контур, высота и сверенные по панорамам стороны. Окна схематичны.":"Исходный объём. Фасады не сверены.",
+  lod=>{const s=new Survey(lod);draw(s,undefined,true);
+   return s.model({sourceGroup:id,sourcePartCount:1,maxHeightM:raw.height,sourceFrame:source.frame,
+    evidence:ev?"Selected facade colors observed; apertures schematic":"Original archive shell only"});})};
+}
+
+export function drawEastResidentialGround(s:Survey,cell?:string):void{
+ const colors={site:["seamConcrete",-.04],green:["roadsideTurf",.018],walk:["footwayLinkPaving",.032],road:["roadWingTarmac",.029]} as const;
+ for(const [id,block] of Object.entries(baked.cells)){
+  if(cell!==undefined&&cell!==id)continue;
+  for(const [kind,ts] of Object.entries(block)){
+   const [ink,h]=colors[kind as keyof typeof colors],p=(a:readonly number[]):XYZ=>[a[0]!/1000,h,a[1]!/1000];
+   for(const [a,b,c] of ts)s.tri("kondratovo.mulyanka.eastResidential."+id+"."+kind,
+    kind==="site"?"neutralPreviewGround":"archivePublic"+kind,ink,p(a!),p(b!),p(c!),up);
+  }
+ }
+ for(const [i,t] of baked.trees.entries()){
+  if(cell!==undefined&&cell!==t.cell)continue;
+  const {e,n}=t,v=.88+(i*3%5)*.11,k="kondratovo.mulyanka.eastResidential.schematicTree."+i,ring=s.lod==="near"?8:5;
+  s.rod(k+".trunk","schematicTreeTrunk","bark",[e,.02,n],[e,2.4*v,n],.12,.06,ring);
+  s.rod(k+".lower","schematicTreeCanopy","canopyOlive",[e,1.9*v,n],[e,3.54*v,n],.34,1.69*v,ring);
+  s.rod(k+".upper","schematicTreeCanopy","canopyLeafTip",[e,3.52*v,n],[e,5.2*v,n],1.69*v,.13,ring);
+ }
+}
