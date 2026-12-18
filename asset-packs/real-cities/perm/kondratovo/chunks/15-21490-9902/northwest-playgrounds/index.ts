@@ -1,3 +1,5 @@
+import {courtyardCrownCoverage} from "./leaf-coverage";
+import {drawNorthwestPlayPlanting} from "./planting";
 import {type GalleryModel,type GalleryMesh} from "@scenurgy/asset-sdk";
 import {parseSymbol} from "@scenurgy/contracts";
 import {Survey,observedCard,type LOD,type XZ} from "../../../../../construction/observed-model";
@@ -24,7 +26,7 @@ function palette(m:GalleryMesh):GalleryMesh{if(m.material==="real-cities:soil")r
  * belongs to a different cell; every fixture stays with its original yard. */
 export function buildNorthwestYardPlay(lod:LOD,cell:string):GalleryModel{
  const s=new Survey(lod),ids=playgroundIds.filter(id=>northwestPlaygrounds[id].placementCell===cell);
- for(const id of ids)drawNorthwestPlayground(s,id);return {meshes:s.model().meshes.map(palette),facts:{publicPlaygrounds:ids.length}};
+ for(const id of ids){drawNorthwestPlayground(s,id);drawNorthwestPlayPlanting(s,id);}return {meshes:s.model().meshes.map(m=>courtyardCrownCoverage(palette(m),lod)),facts:{publicPlaygrounds:ids.length}};
 }
 export function northwestPlaygroundCard(id:PlaygroundId){
  const label=id==="209585"?"Двор с детским домиком":"Двор с каруселью";
