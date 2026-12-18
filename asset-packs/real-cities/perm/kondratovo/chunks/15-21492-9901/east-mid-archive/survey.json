@@ -1,0 +1,402 @@
+{
+  "4292480328": {
+    "bboxCm": [
+      105532,
+      103208,
+      111118,
+      110034
+    ],
+    "ownerCell": "x11-z11",
+    "partCount": 5,
+    "heightM": 51,
+    "kinds": [
+      "urban-public",
+      "urban-residential"
+    ],
+    "fragments": [
+      {
+        "index": 1293,
+        "part": "4555974171",
+        "layer": "building",
+        "kind": "urban-public",
+        "h": 6,
+        "minH": 0,
+        "geometrySha256": "0fac75fa4df3336bd81ca1bf687c45732256d3704f025af545ffcb064a6356c9"
+      },
+      {
+        "index": 1327,
+        "part": "6794231904",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 39,
+        "minH": 0,
+        "geometrySha256": "f1445925911a2526c54ea591bd3741128e98c8d639bf038dafcd82c3c12d593e"
+      },
+      {
+        "index": 1329,
+        "part": "6794231674",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 51,
+        "minH": 0,
+        "geometrySha256": "a6c6393e63efaeb58cb1b93a5618d17380b0861d73f73f621ff97addf6b87c0a"
+      },
+      {
+        "index": 1334,
+        "part": "4555973461",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 48,
+        "minH": 0,
+        "geometrySha256": "0a9220deff0ee8558a311f903404680650b4a6443cceb37a6eac06fa890c3991"
+      },
+      {
+        "index": 1335,
+        "part": "4295745738",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 36,
+        "minH": 0,
+        "geometrySha256": "120b640dcec738a48908e3cc8a56dcaf723bdec9a9937f37893d5aafabe88781"
+      }
+    ]
+  },
+  "4556209861": {
+    "bboxCm": [
+      105948,
+      96476,
+      113376,
+      102701
+    ],
+    "ownerCell": "x11-z10",
+    "partCount": 3,
+    "heightM": 42,
+    "kinds": [
+      "urban-residential"
+    ],
+    "fragments": [
+      {
+        "index": 1330,
+        "part": "4555972141",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 42,
+        "minH": 0,
+        "geometrySha256": "d297281105f01109a9e827161e6814d72d0bd776c35f79a48402d4fc53101bae"
+      },
+      {
+        "index": 1331,
+        "part": "4295745888",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 27,
+        "minH": 0,
+        "geometrySha256": "19bce66dd7ac96f35cb6004d3abd2444101b73203ad5ad2585cc1c6bb7724ddd"
+      },
+      {
+        "index": 1333,
+        "part": "4555972341",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 21,
+        "minH": 0,
+        "geometrySha256": "805ca44d1545535fbb4a5df69d9d1f8c006595e54c83195fac9b010d7e9460b2"
+      }
+    ]
+  },
+  "4595906213": {
+    "bboxCm": [
+      109403,
+      105970,
+      114993,
+      113748
+    ],
+    "ownerCell": "x11-z11",
+    "partCount": 15,
+    "heightM": 52,
+    "kinds": [
+      "urban-residential",
+      "urban-shopping"
+    ],
+    "fragments": [
+      {
+        "index": 1292,
+        "part": "6981247390",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 4,
+        "minH": 0,
+        "geometrySha256": "2c07b29eb940f5fc9ad02fcaf7b5c2f9cb6c8fdd064b47120e991710185f2b31"
+      },
+      {
+        "index": 1304,
+        "part": "4595906013",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 48,
+        "minH": 0,
+        "geometrySha256": "79c174a47eec4480310df452dd1796ce4e73497da66aef953979ccfbf6aac3c2"
+      },
+      {
+        "index": 1305,
+        "part": "6981328530",
+        "layer": "building",
+        "kind": "urban-shopping",
+        "h": 2,
+        "minH": 0,
+        "geometrySha256": "89dcfe701341fb6248b78d47e0b72344effdc59c1aff9a05735495de5ee35a89"
+      },
+      {
+        "index": 1306,
+        "part": "6981328240",
+        "layer": "building",
+        "kind": "urban-shopping",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "bdd54b442ae48491341217e282e84f58d48aa120ec02cfab7ef8d2a89863e37a"
+      },
+      {
+        "index": 1307,
+        "part": "6981338320",
+        "layer": "building",
+        "kind": "urban-shopping",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "4bcbb04376596264a590e0cf9d6d33b8654b18ff06adf3b4b279eddae4122bfb"
+      },
+      {
+        "index": 1311,
+        "part": "6981247090",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 4,
+        "minH": 0,
+        "geometrySha256": "718fa28413f6b8d2ff000055fcdd82e9bee818648f64fd27702bd962d521d7d1"
+      },
+      {
+        "index": 1315,
+        "part": "6981253180",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "037d3a5ab388d3754423281e9912f57e13c22fa8039361832fa4d8c968846eda"
+      },
+      {
+        "index": 1316,
+        "part": "6981252140",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "56809b366e0132ddea5bb8709c8f5583e932d93f17a369d0b33ceda1fbf839e3"
+      },
+      {
+        "index": 1317,
+        "part": "6233791820",
+        "layer": "building",
+        "kind": "urban-shopping",
+        "h": 6,
+        "minH": 0,
+        "geometrySha256": "322378df69ce9797f8ec932f85f1b9e8a7f61edf0f12b34b9f0d4a4bb7942295"
+      },
+      {
+        "index": 1318,
+        "part": "6981327110",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 52,
+        "minH": 0,
+        "geometrySha256": "4ae91615668bc9c14a6db430550bc6f200d472c152242661f817018e8060e2cb"
+      },
+      {
+        "index": 1319,
+        "part": "6981253730",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 4,
+        "minH": 0,
+        "geometrySha256": "ad2b81a7f48998d0297b5dba55a26fe8cfef553d3eefac1eca75419310b78545"
+      },
+      {
+        "index": 1320,
+        "part": "6981326210",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 51,
+        "minH": 0,
+        "geometrySha256": "7f9b87020caf40cc71b2195f98eb24887db2071c9a28697d4c984c76e7dc85fc"
+      },
+      {
+        "index": 1321,
+        "part": "6981246180",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 4,
+        "minH": 0,
+        "geometrySha256": "40bab8ba0ae47f19bb2545fd7777a132013dc9f3a3874e57488978d00f1b85bf"
+      },
+      {
+        "index": 1328,
+        "part": "6981326800",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 52,
+        "minH": 0,
+        "geometrySha256": "7fa9136bb5950707624ba7ebadd0b6d9560f1346743c701474bc550b774ddb8a"
+      },
+      {
+        "index": 1332,
+        "part": "6981254100",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 4,
+        "minH": 0,
+        "geometrySha256": "af85149b53b7388ad7a105deb05e4d3cc5eb15fc66c74b8ab5213840d1628912"
+      }
+    ]
+  },
+  "4622388623": {
+    "bboxCm": [
+      114930,
+      103400,
+      122073,
+      109431
+    ],
+    "ownerCell": "x12-z11",
+    "partCount": 3,
+    "heightM": 48,
+    "kinds": [
+      "urban-residential"
+    ],
+    "fragments": [
+      {
+        "index": 1324,
+        "part": "4622388573",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 48,
+        "minH": 0,
+        "geometrySha256": "9bbfbc54a73233a1c5f725493f838846b3cd3bbf6b8bcd05cd416e07504c8684"
+      },
+      {
+        "index": 1325,
+        "part": "4622393773",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 27,
+        "minH": 0,
+        "geometrySha256": "07dfe653c96aaabf5a248b87bc02df89a08dacd98f4116b5b6cf3f837782acc5"
+      },
+      {
+        "index": 1326,
+        "part": "4622393774",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 27,
+        "minH": 0,
+        "geometrySha256": "e2ef516a3d1935654f28934c410d79eaff4dd1e8459b7531f7a3fecd210bd5ce"
+      }
+    ]
+  },
+  "4622394713": {
+    "bboxCm": [
+      118576,
+      109590,
+      124896,
+      117145
+    ],
+    "ownerCell": "x12-z11",
+    "partCount": 1,
+    "heightM": 48,
+    "kinds": [
+      "urban-residential"
+    ],
+    "fragments": [
+      {
+        "index": 1310,
+        "part": "4622394713",
+        "layer": "building",
+        "kind": "urban-residential",
+        "h": 48,
+        "minH": 0,
+        "geometrySha256": "afdffa61c2e0e9473cf08079187e2b2828485c80d0434af6ec57774209efca89"
+      }
+    ]
+  },
+  "6166030229": {
+    "bboxCm": [
+      106553,
+      86159,
+      113157,
+      92447
+    ],
+    "ownerCell": "x11-z9",
+    "partCount": 1,
+    "heightM": 6,
+    "kinds": [
+      "urban-shopping"
+    ],
+    "fragments": [
+      {
+        "index": 1254,
+        "part": "6166030229",
+        "layer": "building",
+        "kind": "urban-shopping",
+        "h": 6,
+        "minH": 0,
+        "geometrySha256": "97c94f6931b68b24253048031619520180d31227ad20e30fca3905774ba1ebe1"
+      }
+    ]
+  },
+  "6981279280": {
+    "bboxCm": [
+      116167,
+      107462,
+      116960,
+      108256
+    ],
+    "ownerCell": "x12-z11",
+    "partCount": 1,
+    "heightM": 3,
+    "kinds": [
+      "urban-structure"
+    ],
+    "fragments": [
+      {
+        "index": 1323,
+        "part": "6981279280",
+        "layer": "building",
+        "kind": "urban-structure",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "2e62a73b67f256311b93f7e31ab99c79b5c2d2162f25dc04265ce6e28beddcba"
+      }
+    ]
+  },
+  "6984818400": {
+    "bboxCm": [
+      116360,
+      96510,
+      116868,
+      96955
+    ],
+    "ownerCell": "x12-z10",
+    "partCount": 1,
+    "heightM": 2,
+    "kinds": [
+      "urban-structure"
+    ],
+    "fragments": [
+      {
+        "index": 1322,
+        "part": "6984818400",
+        "layer": "building",
+        "kind": "urban-structure",
+        "h": 2,
+        "minH": 0,
+        "geometrySha256": "65383e52566f3847bc82aaa8a61f5cb3bea76e5592b579f034fa26662930db6b"
+      }
+    ]
+  }
+}
