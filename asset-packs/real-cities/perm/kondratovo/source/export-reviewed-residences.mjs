@@ -93,6 +93,8 @@ const owners=[
  ['105867266','north-blind-ochre-block',true,false,false,true],
  ['1580479574','forty-eight-zinc',true,false,true],['1580479504','fifty-pale-gable',true,false,true],
  ['6151909149','two-six-east-hip',true],
+ ['3319952095','north-blue-hip-kiosk',true,true], ['6799052784','north-white-hip-outbuilding',true,false,false,true],
+ ['1592679997','shop-five-b-split',true,false,false,true],
 ];
 const verifiedPublicAncillaryTypes=new Set(['urban-structure','urban-public','urban-business-center']);
 const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false,publicAncillary=false])=>{
