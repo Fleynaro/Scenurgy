@@ -28,6 +28,4 @@ walls were used as evidence of an unobstructed facade.
 Don't confuse either number with the other №7/№17 across the village.
 Ground rings, independent identity and source ownership are frozen. No people,
 vehicles, copied photographic pixels, unverified rear openings or approaches.
-The source IDs 6798526304, 2048267370, 1580473324 and 3786344570 remain
-context only: apparent fronts in current views belong to neighbouring
-volumes or are occluded.
+The source IDs 6798526304, 2048267370 and 1580473324 remain context only for this comparison: nearby fronts are screened or belong to a different footprint. A later three-view pass did attribute a roof to 3786344570 without inventing a lower facade; see [NW rough review](northwest-rough-review.md).
