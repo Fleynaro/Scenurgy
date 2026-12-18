@@ -193,3 +193,132 @@ describe("signed Russian neighbourhood-to-park shoulders",()=>{
     }
   },120_000);
 });
+
+
+const eastTown:Area={
+  id:"East-town",kind:"area",role:"city",context:{density:.20,urbanRelief:0,plantCover:.25},
+  points:[point(746,-180),point(1136,-180),point(1136,219),point(746,219)],
+};
+const lake:Area={
+  id:"East-park-pond",kind:"area",role:"lake",
+  points:[point(856,-87),point(914,-74),point(919,-18),point(860,-9)],
+};
+const river:Feature={
+  id:"East-river",kind:"line",role:"river",width:18,
+  points:[point(1030,-215),point(988,-88),point(1004,32),point(975,185)],
+};
+const quota:Area={
+  id:"East-open-bench-quota",kind:"area",role:"district",context:{density:.18},
+  points:[point(805,66),point(854,66),point(854,110),point(805,110)],
+  required:[{id:"Public-seat",classId:"bench",count:1}],
+};
+const farMarker:Feature={
+  id:"East-park-seating",kind:"point",role:"object",at:point(914,47),yaw:.58,
+  need:{classId:"bench"},
+};
+const nearbyMarker:Feature={
+  id:"West-park-seating",kind:"point",role:"object",at:point(0,8),yaw:.67,
+  need:{classId:"bench"},
+};
+const markerInPond:Feature={
+  id:"East-unresolved-water-seat",kind:"point",role:"object",at:point(894,-45),need:{classId:"bench"},
+};
+
+function samplesOf(instances:readonly Instance[]){
+  const out=new Map<string,Sample>();
+  for(const i of instances)for(const m of i.meshes){
+    if(m.part!=="terrain")continue;
+    for(let j=0;j+2<m.positions.length;j+=3){
+      const x=i.at.x+Number(m.positions[j]),z=i.at.z+Number(m.positions[j+2]),y=i.at.y+Number(m.positions[j+1]);
+      // Use only real ground in the dry test band, not the combined
+      // horizon mesh's skyline or an unrelated lake on the distant ring.
+      if(x < -105 || x>53 || z < -43 || z>116)continue;
+      out.set(key(x,z),{x,z,y});
+    }
+  }
+  return out;
+}
+async function outerLand(generation:ReturnType<typeof openVectorGeneration>,apron:boolean){
+  const job=apron?{page:point(4,0),lod:2 as const,apron:3 as const}
+    :{page:point(0,0),lod:2 as const,horizon:true as const};
+  const result=await generation.page(job);
+  assert.deepEqual(result.issues,[]);
+  const out=samplesOf(result.instances);
+  assert(out.size>0,"A real survey projects this neighbourhood");
+  return out;
+}
+
+describe("park relief with independent editor placements",()=>{
+  it("keeps an unrelated town pin and an unresolved water pin from erasing the dry western rise",async()=>{
+    const {map}=drawing(282,true);
+    const western=await survey(map,1);
+    const joined:VectorMap={...map,features:[...map.features,eastTown,lake,river,quota,farMarker,markerInPond]};
+    const result=await survey(joined,1,false,true);
+    assert.deepEqual(result.at,western.at,"a separate planned use changed the western ground");
+    rigid(western,result);
+    const scene=openVectorGeneration(joined);
+    const room=await scene.page({page:point(7,0),lod:1});
+    assert.deepEqual(room.issues,[]);
+    const bench=room.instances.find(i=>i.source==="East-park-seating");
+    assert(bench&&bench.classId==="bench");
+    const quotaOwner=await scene.page({page:point(6,0),lod:1});
+    assert.deepEqual(quotaOwner.issues,[]);
+    assert.equal(quotaOwner.instances.filter(i=>i.source===quota.id&&i.classId==="bench").length,1);
+    const pond=await scene.page({page:point(6,-1),lod:1});
+    assert(pond.instances.some(i=>i.classId==="water"));
+    assert(pond.issues.some(i=>i.source==="East-unresolved-water-seat"));
+    assert(!pond.instances.some(i=>i.source==="East-unresolved-water-seat"));
+    const channel=await scene.page({page:point(7,-1),lod:1});
+    assert(channel.instances.some(i=>i.classId==="water"));
+    console.log("PARK_WITH_REMOTE_REQUIRED",JSON.stringify({exactY:bench.at.y,rigid:result.hard.size,
+      samples:result.at.size,waterBodies:[pond,channel].map(p=>p.instances.filter(i=>i.classId==="water").length)}));
+  },120_000);
+  it("leaves the local required stock and its exact physical bearing on the original grade",async()=>{
+    const {map}=drawing(282,true);
+    const local:VectorMap={...map,features:[...map.features,nearbyMarker,eastTown,lake,river,farMarker]};
+    const a=await survey(local,1,true),b=await survey(local,1,false,true);
+    rigid(a,b);
+    const p=b.hard.get("pin:West-park-seating");
+    assert(p&&p.classId==="bench");
+    assert.equal(digest(p),digest(a.hard.get(p.id)));
+    const xz=nearbyMarker.kind==="point"?nearbyMarker.at:point(0,8);
+    const d=difference(a,b);
+    assert([...d.values()].some(p=>p.y>.23),"only the local reserved corridor remains flat");
+    assert.equal(yAt(a.at,xz),yAt(b.at,xz));
+    for(const knot of d.values())assert(Math.hypot(knot.x-xz.x,knot.z-xz.z)>11,
+      "a lifted native triangle intrudes into the bearing setback");
+    console.log("PARK_WITH_LOCAL_REQUIRED",JSON.stringify({id:p.id,grade:yAt(b.at,xz),changed:d.size,
+      peak:Math.max(...[...d.values()].map(p=>p.y))}));
+  },120_000);
+  it("uses the same sealed plan when the distant apron requests the western slope first",async()=>{
+    // An apron intentionally uses a coarse lattice. Use the broad planted
+    // band so an actual slope is present even in its smallest native cell.
+    const {map}=drawing(465,false);
+    const local:VectorMap={...map,features:[...map.features,eastTown,lake,river,quota,farMarker]};
+    const scene=openVectorGeneration(local);
+    const distant=await outerLand(scene,true);
+    const afterHorizon=await outerLand(scene,false);
+    const native=await scene.page({page:point(0,0),lod:2});
+    assert.deepEqual(native.issues,[]);
+    const none=openVectorGeneration(local,{inlandShoulder:false});
+    const apronBase=await outerLand(none,true);
+    const horizonBase=await outerLand(none,false);
+    const foreground=samplesOf(native.instances);
+    let apronLift=0,previewLift=0,agreement=0;
+    for(const [id,p] of distant) {
+      const before=apronBase.get(id),preview=afterHorizon.get(id);
+      if(before&&p.y>before.y+.015)apronLift++;
+      if(preview){
+        assert.equal(p.y,preview.y,"an earlier far request chose a different signed ground");
+        const closest=foreground.get(id);
+        if(closest){
+          assert.equal(p.y,closest.y,"foreground and distant tiers did not share physical support");
+          if(before&&p.y>before.y+.015)agreement++;
+        }
+      }
+    }
+    for(const [k,v] of afterHorizon)if(v.y>(horizonBase.get(k)?.y??v.y)+.016)previewLift++;
+    assert(apronLift>0&&previewLift>0&&agreement>0);
+    console.log("PARK_SEALED_PLAN_LOD",JSON.stringify({apronLift,previewLift,agreement}));
+  },120_000);
+});

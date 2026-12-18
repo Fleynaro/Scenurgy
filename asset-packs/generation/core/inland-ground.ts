@@ -11,6 +11,7 @@ import { distance, fade, noise, PITCH } from "../terrain/fields";
 import { inlandShoulders } from "../terrain/inland-shoulder";
 import { boundsOf, LIMITS, owner, PAGE_SIZE, pageBounds } from "./geometry";
 import { encloses, type Prepared } from "./prepare";
+import type { RequiredPlan } from "./placements";
 import { expand, featureBounds, featureWidth, spatialIndex, touches } from "./spatial";
 
 type OwnerInput = Readonly<{
@@ -128,6 +129,68 @@ function rollingFringe(p:XZ,inset:number,surface:ReturnType<typeof surfaceFor>):
   return Math.max(0,natural-graded)*.53*edge*strength;
 }
 
+/**
+ * Geometry-only broad phase. We do not resolve native objects to inspect
+ * an empty apron. Keep the legacy massif/settlement path independent of
+ * authored park work and don't broaden either one to historic or cut land.
+ */
+export function parkReliefScope(prepared:Prepared) {
+  const {map}=prepared;
+  if(map.mode!=="exterior"||prepared.protectedLand||(map.context?.era??"modern")!=="modern"||
+      (map.context?.region!=="russia"&&!map.features.some(f=>f.context?.region==="russia"))||
+      map.features.some(f=>f.kind==="area"&&(!!f.enclosure||
+        f.role==="mountain"&&!f.id.startsWith("~auto:"))))return;
+  const areas=map.features.filter((f):f is Area=>f.kind==="area");
+  if(!areas.some(a=>a.role==="district"&&(a.context?.urbanRelief??0)>0)||
+     !areas.some(a=>a.role==="field"&&unbuiltGreen(a)))return;
+  const towns=areas.filter(a=>(a.role==="city"||a.role==="settlement")&&!a.id.startsWith("~auto:"));
+  const sites=parkEdges(areas,towns);
+  if(!sites.length)return;
+  const nearby=spatialIndex(sites.map(value=>({bounds:value.bounds,value})));
+  return {
+    sites,
+    reachesApron(bounds:Bounds,hole:Bounds){
+      // A coarse 64 m apron station refines its neighbour when a true
+      // interior rise approaches the shared boundary. Include this reach
+      // before deciding whether the one-time placement plan is needed.
+      const near=expand(bounds,64);
+      return nearby(near).some(site=>{
+        const b=clip(site.bounds,near);
+        return b&&(b.min.x<hole.min.x+64||b.min.z<hole.min.z+64||
+          b.max.x>hole.max.x-64||b.max.z>hole.max.z-64);
+      });
+    },
+  };
+}
+
+type FirmGround=Readonly<{
+  placed:readonly Reservation[];
+  unknown:readonly Bounds[];
+}>;
+
+/** Keep the erected footprint and the separate fitted approach on their
+ * original grade. These are immutable, rotated native envelopes measured
+ * for the complete stock, not a radius guessed from an editor marker. */
+export function requiredGround(plan:RequiredPlan):FirmGround|undefined {
+  const unknown:Bounds[]=[];
+  for(const {obligation,issue} of plan.failures){
+    if(issue.code==="cancelled")return;
+    if(obligation.area){
+      // An unresolved quota can't give permission to raise the unproven
+      // plot or the immediate owner-scale support around its entrances.
+      unknown.push(expand(boundsOf(obligation.area.points),PAGE_SIZE));
+    }else {
+      if(!obligation.points.length)return;
+      // A failed point provides no measured envelope. Exclude its
+      // complete owner plus its neighbours, not the rest of the drawing.
+      for(const p of obligation.points)unknown.push(expand(pageBounds(owner(p)),PAGE_SIZE));
+    }
+    if(issue.bounds)unknown.push(expand(issue.bounds,PAGE_SIZE));
+  }
+  const placed=plan.placements.flatMap(p=>p.service?[p.reservation,p.service.reserve]:[p.reservation]);
+  return {placed,unknown};
+}
+
 /** First-size signed inland authoring pass. Areas with routed water,
  * reservations from mandatory actors, theatres or other unsupported work
  * keep their original physical stage near each certified host. A separate
@@ -140,13 +203,15 @@ function rollingFringe(p:XZ,inset:number,surface:ReturnType<typeof surfaceFor>):
  * It reads the original owner planners once per revision, never projected
  * pages, stock or viewpoints. A missing/failed owner excludes its full
  * uncertainty reach rather than borrowing a neighbour’s lease capacity. */
-export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInput) {
+export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInput,
+  park?: Readonly<{scope: NonNullable<ReturnType<typeof parkReliefScope>>; firm:FirmGround}>,
+) {
   const {map}=prepared;
-  if (map.mode!=="exterior" || prepared.obligations.length || prepared.protectedLand ||
+  if (map.mode!=="exterior" || (prepared.obligations.length&&!park) || prepared.protectedLand ||
       ((map.context?.urbanRelief??0)<=0 &&
         !map.features.some(f=>(f.context?.urbanRelief??0)>0))) return;
   if ((map.context?.era??"modern")!=="modern")return;
-  const legacy=!map.features.some(f=>(f.context?.era??"modern")!=="modern" ||
+  const legacy=!prepared.obligations.length&&!map.features.some(f=>(f.context?.era??"modern")!=="modern" ||
     (f.context?.cultivation??0)>0 || (f.context?.parkPaths??0)>0 ||
     (f.kind==="area" ? !!f.enclosure || (!freshWater(f) && !allowedAreas.has(f.role)) :
       !freshWater(f) && (f.kind!=="line" || f.role!=="road" || featureWidth(f)>=17)));
@@ -160,8 +225,7 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   // literal local district plus a genuinely signed park can start a new
   // inland census when the old path correctly excludes complex settings.
   const lowland=legacy&&mountains.length===0&&regional;
-  const green=(!mountains.length && regional && !areas.some(f=>!!f.enclosure))
-    ? parkEdges(areas,cities) : [];
+  const green=park?.scope.sites??[];
   if(!green.length&&(!legacy||(!mountains.length&&!lowland)))return;
   if(legacy&&mountains.length*cities.length>pairBudget)return;
   const waters=map.features.filter(freshWater);
@@ -221,6 +285,8 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
       (a.context?.region!==undefined&&a.context.region!=="russia") ||
       (a.context?.era!==undefined&&a.context.era!=="modern"))
     .map(value=>({bounds:boundsOf(value.points),value}))):undefined;
+  const occupied=park&&spatialIndex(park.firm.placed.map(value=>({bounds:value.bounds,value})));
+  const disputed=park&&spatialIndex(park.firm.unknown.map(bounds=>({bounds,value:bounds})));
   const surveyed=new Map<string,ReturnType<typeof surfaceFor>>();
   const leases=new Map<string,readonly Reservation[]|null>();
 
@@ -273,8 +339,8 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
     active:core=>active(core).length>0,
     census(window){
       const covered=new Set<string>();
-      const unsafe:Bounds[]=[];
-      const reserved:Reservation[]=[];
+      const unsafe=[...(disputed?.(window)??[])];
+      const reserved=[...(occupied?.(window)??[])];
       for(const pair of active(window)){
         const need=clip(pair.bounds,window);
         if(!need)continue;

@@ -42,9 +42,9 @@ import { parkCover } from "../urban/amusement/ground-pockets";
 import { industrialDriveway, russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
-import { inlandGround } from "./inland-ground";
+import { inlandGround, parkReliefScope, requiredGround } from "./inland-ground";
 import { LIMITS, owner, pageBounds, sectorBounds, landscapeBounds, apronBounds, boundsOf } from "./geometry";
-import { placeRequired, projectRequired } from "./placements";
+import { placeRequired, projectRequired, type RequiredPlan } from "./placements";
 import { authoredSource, ContextConflict, prepareMap } from "./prepare";
 import { compareId, touches } from "./spatial";
 
@@ -256,23 +256,44 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       reservations: [...caveReservations(map, surface), ...reservations, ...claims(bounds)],
     };
   }
-  // Only compact, genuinely authored inland shoulders create a shared
-  // terrain authority. Its pure survey reads the old signed native layout,
-  // never runs an asset provider or recursively requests a page.
-  const inland=prepared&&defaults&&!options.providers?.length&&options.inlandShoulder!==false
-    ? inlandGround(prepared,(page)=>{
+  // Only genuinely authored inland shoulders create a shared authority.
+  // Their pure owner census is independent of projected pages and reads
+  // the same immutable site-first rights used by the ordinary street pass.
+  const inlandSource=prepared&&defaults&&!options.providers?.length&&options.inlandShoulder!==false?prepared:undefined;
+  const parkScope=inlandSource?parkReliefScope(inlandSource):undefined;
+  const terrainPlans=parkScope&&new WeakMap<RequiredPlan,ReturnType<typeof inlandGround>>();
+  function siteLeases(plan:RequiredPlan) {
+    return plan.placements.flatMap(p=>p.obligation.streetPriority==="before-local-layout"&&p.service
+      ? [p.reservation,p.service.reserve] : [p.reservation]);
+  }
+  function startInland(required?:RequiredPlan) {
+    if(!inlandSource)return;
+    const firm=parkScope&&required&&requiredGround(required);
+    if(parkScope&&(!firm||!required))return;
+    const fixed=firm&&required?siteLeases(required):undefined;
+    return inlandGround(inlandSource,(page)=>{
       const bounds=pageBounds(page);
       const at={x:(bounds.min.x+bounds.max.x)/2,z:(bounds.min.z+bounds.max.z)/2};
       const {surface,...source}=surveyAt(at);
       const layout:PageInput & {surveyAt:typeof surveyAt;transitAt:typeof transitAt}={
-        ...source,page,lod:1,contextAt:prepared.contextAt,surveyAt,transitAt,
+        ...source,page,lod:1,contextAt:inlandSource.contextAt,surveyAt,
+        ...(fixed && {reservations:[...source.reservations,...fixed]}),
+        transitAt:fixed?window=>transitAt(window,fixed):transitAt,
         resolve:async()=>{throw new Error("Inland census cannot resolve stock");},
       };
       return {surface,layout};
-    }):undefined;
-  const presentedGround=(surface:ReturnType<typeof surfaceFor>,signal?:AbortSignal)=>
-    inland?soilWithInland(surface,(x,z)=>inland.knot(x,z,signal),
+    },parkScope&&firm?{scope:parkScope,firm}:undefined);
+  }
+  const legacyInland=!parkScope?startInland():undefined;
+  function presentedGround(surface:ReturnType<typeof surfaceFor>,signal?:AbortSignal,required?:RequiredPlan) {
+    let inland=legacyInland;
+    if(terrainPlans&&required&&!signal?.aborted){
+      if(!terrainPlans.has(required))terrainPlans.set(required,startInland(required));
+      inland=terrainPlans.get(required);
+    }
+    return inland?soilWithInland(surface,(x,z)=>inland.knot(x,z,signal),
       p=>inland.apronDetail(p,signal)):surface;
+  }
 
 
   /** @param reservations - Exact civic and other placements tested in this survey.
@@ -504,12 +525,13 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           const canPaint=plantedAreas.some(b => touches(b,bounds) &&
             (b.min.x < opening.min.x || b.min.z < opening.min.z ||
               b.max.x > opening.max.x || b.max.z > opening.max.z));
-          const apronPark=canPaint
-            ? parkCover((await plan(signal)).placements.flatMap(p=>p.parkGround??[]),bounds) : undefined;
+          const apronPlan=canPaint||parkScope?.reachesApron(bounds,opening)?await plan(signal):undefined;
+          const apronPark=canPaint&&apronPlan
+            ? parkCover(apronPlan.placements.flatMap(p=>p.parkGround??[]),bounds) : undefined;
           if (signal?.aborted) return stop();
           const fields = surfaceMeshes(
             bounds,
-            presentedGround(surface,signal),
+            presentedGround(surface,signal,apronPlan),
             () => false,
             signal,
             prepared.contextAt,
@@ -555,11 +577,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         // Site-first leases protect the short pedestrian connection from newly
         // generated lanes as well as the building itself. Authored routes
         // retain their original corridor; only optional local infill adapts.
-        sites = committedPlan.placements.flatMap((p) =>
-          p.obligation.streetPriority === "before-local-layout" && p.service
-            ? [p.reservation, p.service.reserve]
-            : [p.reservation],
-        );
+        sites = siteLeases(committedPlan);
         const reservations = [...caveReservations(map, surface), ...sites, ...claims(bounds)];
         if (job.horizon) {
           if (signal?.aborted) return stop();
@@ -570,7 +588,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
             crowns,
             circuits,
             options.horizonEntries === true,
-            presentedGround(surface,signal),
+            presentedGround(surface,signal,committedPlan),
             approvedParkCover,
             meadow,
           );
@@ -625,7 +643,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
                   obligation.approach?.industrialStreet ? [obligation.approach] : []))
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
-        const actualGround = presentedGround(surface, signal);
+        const actualGround = presentedGround(surface,signal,committedPlan);
         const terrain = await buildTerrain(
           { ...input, reservations: [...input.reservations, ...urban.reservations,
             ...required.reservations.filter(r=>r.id.endsWith(":service"))] },
