@@ -1,15 +1,16 @@
 import type { GalleryBuilder,GalleryField,GalleryModel,GalleryValues } from "@scenurgy/asset-sdk";
 import {districtOverview} from "./area/overview";
-import {originalCamera} from "./reference/original-camera";
+import {fixedStreetCamera} from "./camera-catalog";
+export {surveyViews} from "./camera-catalog";
 import {originalContext} from "./reference/north-context";
 import { neutralPreviewGround } from "./preview-ground";
 import { survey } from "./chunks/15-21490-9903/streets/survey";
 import { buildSurfaces, type StreetLod } from "./street-surface";
-import { cameraFromSurvey,nativeModel,obliqueCamera } from "./native-frame";
+import { nativeModel,obliqueCamera } from "./native-frame";
 const field:GalleryField={key:"lod",kind:"select",label:"Detail",group:"Representation",options:[
  {value:"near",label:"Near"},{value:"mid",label:"Mid"},{value:"far",label:"Far"}]};
 const fields:readonly GalleryField[]=[field,{key:"archiveBuildings",kind:"select",label:"Непроработанные дома по карте",group:"Район",options:[{value:"on",label:"Показать серые объёмы"},{value:"off",label:"Только проработанные дома"}]},{key:"heightMode",kind:"select",label:"Высоты зданий",group:"Съёмка",options:[{value:"panorama",label:"Уточнено по панорамам"},{value:"archive",label:"Высоты карты (сравнение)"}]},{key:"view",kind:"select",label:"Camera",group:"View",options:[
- {value:"kiosk",label:"Карла Маркса · уличная тумба"},{value:"frontages",label:"Линия проработанных домов"},{value:"overview",label:"Весь отмеченный район"},{value:"street",label:"Public panorama: along Karl Marx"},
+ {value:"eastBlock",label:"Восточная улица · дома №3 и №4"},{value:"kiosk",label:"Карла Маркса · уличная тумба"},{value:"frontages",label:"Линия проработанных домов"},{value:"overview",label:"Весь отмеченный район"},{value:"street",label:"Public panorama: along Karl Marx"},
  {value:"school",label:"Public panorama: arts school and residential wings"},{value:"original",label:"Исходный снимок пользователя"}]},
  {key:"northContext",kind:"select",label:"Уличная реконструкция исходной панорамы",group:"View",options:[{value:"off",label:"Обычные покрытия карты"},{value:"on",label:"Добавить уличную съёмку"}]}];
 export const sourceCards:readonly GalleryBuilder[] = [
@@ -23,11 +24,7 @@ export const sourceCards:readonly GalleryBuilder[] = [
 /** Public panorama camera heights are estimates, unlike the stored horizontal capture positions.
  * Horizontal and vertical FOV agree exactly at the reference's 480:306 aspect ratio; Models
  * correctly reveals more or less at the sides when the user's viewport is a different shape. */
-export const surveyViews={
- kiosk:cameraFromSurvey(-.8875559,2.2,-28.2898213,207.8546386,0,68,540/340),
- street:cameraFromSurvey(-6.745377,2.2,-119.394621,0,0,90,480/306),
- school:cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306),
-};
+
 /** @param furniture Pack-local dressing, preserving the stable origin even when a mesh spans a tile.
  * @returns Scene entry for this exact street; camera presets never change the placement algorithm. */
 export function streetCard(furniture?:(lod:StreetLod,mode?:"panorama"|"archive")=>GalleryModel,regional?:(v:GalleryValues)=>GalleryModel):GalleryBuilder{
@@ -42,12 +39,13 @@ export function streetCard(furniture?:(lod:StreetLod,mode?:"panorama"|"archive")
    "Map -> native frame":"east/up/north -> east/up/south; clockwise geographic heading; no mirrored street",
    "Panorama views":"Original at A in 9902; two alternative public stations in 9903; estimated camera heights, constant ground datum"},
    stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,cameraNear:v.view==="overview"||v.view==="frontages"?2:.55,atmosphere:{phase:.03,visibility:v.view==="overview"?13000:3200,cloudCover:v.view==="overview"?.28:.97},
-   camera:v.view==="kiosk"?surveyViews.kiosk:v.view==="original"?originalCamera:v.view==="street"?surveyViews.street:v.view==="school"?surveyViews.school:v.view==="frontages"&&extras?obliqueCamera(neutralPreviewGround(extras.meshes)):regional?districtOverview(support):obliqueCamera(support)}};
+   camera:fixedStreetCamera(v.view)??(regional?districtOverview(support):obliqueCamera(support))}};
  }
  return {id:"perm-kondratovo-karl-marx",name:"Кондратово · район и ул. Карла Маркса",description:"Отмеченная область Кондратово в одной сцене: четыре исходных чанка, общая метрическая привязка. Светло-серый объём означает только оболочку карты; отдельные цветные дома сверены с панорамами.",
  category:"Пермь / Кондратово",tags:["Perm","Пермь","Карла Маркса","Кондратово","real street"],featured:true,fields,previousSettings:[{fields:fields.filter(f=>f.key!=="archiveBuildings"),additions:{archiveBuildings:"on"}}],
  presets:[{name:"Весь Кондратовский участок",description:"Красный контур целиком в одной сцене: серые объёмы по карте и отдельно проработанные здания.",values:{lod:"near",view:"overview",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Застройка Карла Маркса",description:"Обзор непрерывной застройки у подробного участка, на фоне всего района, без подмены исходных координат.",values:{lod:"near",view:"frontages",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
+ {name:"Восточная улица · дома №3 и №4",description:"Два отдельных адресных фасада с одной публичной станции. Общий ракурс охватывает обе стороны улицы.",values:{lod:"near",view:"eastBlock",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Участок улицы",description:"Прежняя ссылка на обзор; открывает тот же объединённый район.",values:{lod:"near",view:"overview",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"С тротуара",description:"Обзор вдоль улицы: реальная публичная станция панорамы B.",values:{lod:"near",view:"street",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Школа искусств · с улицы",description:"Общий фасад с публичной станции E; это не схема учреждения.",values:{lod:"near",view:"school",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},

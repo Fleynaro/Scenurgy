@@ -1,3 +1,4 @@
+import {renewedHousingSourceIds} from "../chunks/area-renewed-housing";
 import type {GalleryValues,GalleryModel} from "@scenurgy/asset-sdk";
 import {southeastHousingSourceIds} from "../chunks/15-21490-9903/houses-block-southeast";
 import {eastHousingSourceIds} from "../chunks/15-21491-9903/houses-block-east";
@@ -11,7 +12,7 @@ import {areaTiles} from "./catalog.generated";
 import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
-export const promotedAddressGroups=new Set(["57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
+export const promotedAddressGroups=new Set([...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
  const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off");

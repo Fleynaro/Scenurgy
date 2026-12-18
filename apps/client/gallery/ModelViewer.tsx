@@ -411,7 +411,7 @@ export default function ModelViewer({
     });
   }, [session, request, target, sourceQuality, geometryQuality,streaming]);
   useEffect(()=>{const v=engine.current,p=displayed?.spatialPlan;if(!v||!p||!streaming||busy)return;
-    let deadline=0 as ReturnType<typeof window.setTimeout>,lastUpdate=0;let latest=emptyStats;
+    let deadline=0,lastUpdate=0;let latest=emptyStats;
     const publish=()=>{deadline=0;lastUpdate=performance.now();setStreamStats(latest);};
     const active=new SpatialSession(p,(cellId,lod,done)=>session.request({kind:"cell",...target,cellId,lod},r=>done(r.kind==="cell"?r.model:undefined,r.kind==="cell"?r.buildMs:0)),
       changes=>v.appendCells(changes),next=>{latest=next;if(!next.queued||performance.now()-lastUpdate>230){if(deadline)clearTimeout(deadline);publish();}else if(!deadline)deadline=window.setTimeout(publish,230);});

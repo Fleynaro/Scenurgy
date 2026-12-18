@@ -1,8 +1,8 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
 import {Survey} from "../../../construction/observed-model";
 import {archiveDistrict} from "../area/draw";import type {AreaTile} from "../area/types";
-import {neutralPreviewGround} from "../preview-ground";import {nativeModel,cameraFromSurvey} from "../native-frame";
-import {districtOverview} from "../area/overview";import {originalCamera} from "../reference/original-camera";
+import {neutralPreviewGround} from "../preview-ground";import {nativeModel} from "../native-frame";
+import {districtOverview} from "../area/overview";import {fixedStreetCamera} from "../camera-catalog";
 import area from "../area/manifest.json";import receipt from "../stream-data/receipt.json";import {addressLoads} from "./owners.generated";
 interface Row {id:string;box:readonly[number,number,number,number];owners?:readonly string[]}
 interface Data {tiles:AreaTile[];homes:string[]}
@@ -22,10 +22,7 @@ export const open:GallerySpatialProvider["open"]=async (v)=>{
   return {id,box:[b[0],-b[3],b[2],-b[1]] as const};
  });
  const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=board();
- const camera=v.view==="original"?originalCamera:v.view==="street"?cameraFromSurvey(-6.745377,2.2,-119.394621,0,0,90,480/306)
- :v.view==="kiosk"?cameraFromSurvey(-.8875559,2.2,-28.2898213,207.8546386,0,68,540/340)
- :v.view==="school"?cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306)
- :v.view==="frontages"?cameraFromSurvey(-165,145,-225,42,-37,75,1.55):districtOverview(support);
+ const camera=fixedStreetCamera(v.view)??districtOverview(support);
  return {plan,model:{...nativeModel({meshes:[support]}),facts:{"Игровые ячейки":cells.length,"Размер ячейки, м":plan.gridMetres,"Исходных чанков":area.tiles.length,
  "Зданий / групп по карте":area.tiles.reduce((n,t)=>n+t.groups,0),"Групп с отдельными фасадами":archiveOnly.size-1,"Учтено в площади":"В пределах первого согласованного участка. Обзор — облегчённая схема; рядом с камерой настоящая сборка."},
  stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,cameraNear:v.view==="overview"||v.view==="frontages"?2:.55,

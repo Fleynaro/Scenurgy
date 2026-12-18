@@ -139,7 +139,7 @@ describe("game cells follow current native camera, independently of map tile bou
     expect(validSpatialPlan(p)).toBe(true);
     expect(validSpatialPlan({ ...p, far: 0 })).toBe(false);
     expect(validSpatialPlan({ ...p, near: Number.NaN })).toBe(false);
-    expect(validSpatialPlan({ ...p, cells: [p.cells[0], p.cells[0]] })).toBe(false);
+    expect(validSpatialPlan({ ...p, cells: [p.cells[0]!, p.cells[0]!] })).toBe(false);
     expect(validSpatialPlan({ ...p, cells: [{ id: "bad/name", box: [0, 0, 96, 96] }] })).toBe(
       false,
     );

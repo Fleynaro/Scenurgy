@@ -1,0 +1,16 @@
+import {geoPoint} from "./coords";import {cameraFromSurvey,type StageCamera} from "./native-frame";import {originalCamera} from "./reference/original-camera";
+/** Public native viewpoints. A crop/preset only changes projection, never a physical object's pose.
+ * Eastern street: photo-bearing pair toward #3/#4 from one common station; the wider group crop
+ * deliberately spans both bearings. It is not a calibrated copy of a pre-existing photograph. */
+const [east,north]=geoPoint(56.108878,57.975363);
+export const surveyViews={
+ original:originalCamera,
+ kiosk:cameraFromSurvey(-.8875559,2.2,-28.2898213,207.8546386,0,68,540/340),
+ street:cameraFromSurvey(-6.745377,2.2,-119.394621,0,0,90,480/306),
+ school:cameraFromSurvey(17.59,2.2,-129.089,267,6,77,480/306),
+ eastBlock:cameraFromSurvey(east,2.2,north,230,5,77,1.62),
+ frontages:cameraFromSurvey(-165,145,-225,42,-37,75,1.55),
+} as const;
+export function fixedStreetCamera(view:unknown):StageCamera|undefined{
+ return typeof view==="string"&&Object.prototype.hasOwnProperty.call(surveyViews,view)?surveyViews[view as keyof typeof surveyViews]:undefined;
+}

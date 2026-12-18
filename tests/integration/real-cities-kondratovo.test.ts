@@ -43,8 +43,13 @@ describe("Kondratovo survey in the native Models pack",()=>{
   let area=0;for(let i=0;i<g.indices.length;i+=3){const [a,b,c]=[0,1,2].map(n=>g.indices[i+n]!*3) as [number,number,number];const p=g.positions;
    area+=Math.abs((p[b]!-p[a]!)*(p[c+2]!-p[a+2]!)-(p[c]!-p[a]!)*(p[b+2]!-p[a+2]!))/2;}expect(area).toBeCloseTo(12,5);
  });
- it("can build both saved camera presets through checked Models provider values",async()=>{
-  const card=cards.find(c=>c.id==="perm-kondratovo-karl-marx")!;
-  for(const p of card.presets){const model=await card.build(checkedGalleryValues(card,p.values));expect(model.meshes.length).toBeGreaterThan(10);expect(model.stage?.camera).toHaveLength(7);}
+ const assembled=cards.find(c=>c.id==="perm-kondratovo-karl-marx")!;
+ // Keep an individual timeout per native preset. The monitored district grew from two saved
+ // cameras to eight; each camera still explicitly exercises the full-build fallback.
+ it.each(assembled.presets)("builds complete Models fallback for $name",async p=>{
+   const model=await assembled.build(checkedGalleryValues(assembled,p.values));
+   expect(model.meshes.length).toBeGreaterThan(10);expect(model.stage?.camera).toHaveLength(7);
+   const seed=await assembled.spatial!.open(checkedGalleryValues(assembled,p.values));
+   expect(seed.model.stage?.camera).toHaveLength(7);if(p.values.view!=="overview")expect(seed.model.stage?.camera).toEqual(model.stage?.camera);
  });
 });

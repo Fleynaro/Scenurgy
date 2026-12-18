@@ -25,7 +25,7 @@ describe("Original photograph A and one owned map tile",()=>{
   expect(contextSource.usage).toBe("read-only-reference");
   expect(base.meshes.some(m=>m.part.startsWith("preview/reference/"))).toBe(false);
   expect(comparison.meshes.some(m=>m.part.includes("preview/reference/")&&m.part.includes("road-711474-"))).toBe(true);
-  for(const p of card.presets.filter(x=>x.values.view!=="original")) expect(p.values.northContext).toBe("off");
+  for(const p of card.presets) expect(p.values.northContext).toBe(p.values.view==="original"||p.values.view==="kiosk"?"on":"off");
  });
  it("routes height choices independently from street/camera and keeps the archived comparison accessible",async()=>{
   const modes:string[]=[];const card=streetCard((_lod,mode)=>{modes.push(String(mode));return {meshes:[]};});

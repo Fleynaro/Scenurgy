@@ -3,7 +3,7 @@ import type {ReviewedWall} from "./surveyed-house";
 
 type LightBank = {
   id:string; centre:number; centreY:number; width:number; height:number;
-  panes:number; depth?:number; apron?:Ink; lowerPanelH?:number; surround?:Ink;
+  panes:number; depth?:number|undefined; apron?:Ink|undefined; lowerPanelH?:number; surround?:Ink;
   glass?:readonly Ink[];
 };
 const neutralLights=["glass","curtain","glass2","glass3","smokeGlass"] as const;

@@ -1,14 +1,17 @@
 import type {Survey} from "../../../construction/observed-model";
 export type Place=(s:Survey,mode:"panorama"|"archive")=>unknown;
 export const addressLoads:Record<string,()=>Promise<Place>>={
+ "105861121":()=>import("../chunks/15-21491-9903/surveyed-houses/three-continuous-east").then(m=>m.houseThreeContinuousEast.place),
  "105861801":()=>import("../chunks/15-21490-9903/houses/residential-105861801").then(m=>(s)=>m.drawRedResidence(s)),
  "105867342":()=>import("../chunks/15-21490-9903/surveyed-houses/five-south").then(m=>m.houseFiveSouth.place),
  "105867642":()=>import("../chunks/15-21491-9903/surveyed-houses/east-one").then(m=>m.houseEastOne.place),
+ "105869640":()=>import("../chunks/15-21491-9903/surveyed-houses/four-loggias-east").then(m=>m.houseFourLoggiasEast.place),
  "105869731":()=>import("../chunks/15-21490-9903/surveyed-houses/nine-south").then(m=>m.houseNineSouth.place),
  "105869863":()=>import("../chunks/15-21490-9903/surveyed-houses/seven-edge").then(m=>m.houseSevenEdge.place),
  "105875239":()=>import("../chunks/15-21491-9903/surveyed-houses/east-five").then(m=>m.houseEastFive.place),
  "105880519":()=>import("../chunks/15-21490-9903/surveyed-houses/twelve-south").then(m=>m.houseTwelveSouth.place),
  "105880591":()=>import("../chunks/15-21490-9902/surveyed-houses/eight-a").then(m=>m.houseEightA.place),
+ "105885168":()=>import("../chunks/15-21491-9903/surveyed-houses/two-red-base-east").then(m=>m.houseTwoRedBaseEast.place),
  "105887111":()=>import("../chunks/15-21490-9903/houses/number-four").then(m=>m.placeFour),
  "105887807":()=>import("../chunks/15-21490-9903/houses/number-seven/builder").then(m=>m.placeSeven),
  "105891198":()=>import("../chunks/15-21490-9902/surveyed-houses/four-east").then(m=>m.houseFourEast.place),
@@ -24,9 +27,12 @@ export const addressLoads:Record<string,()=>Promise<Place>>={
  "4165200289":()=>import("../chunks/15-21490-9902/kiosk-4165200289").then(m=>m.drawKiosk),
  "57227895":()=>import("../chunks/15-21490-9903/surveyed-houses/sixteen-west").then(m=>m.houseSixteen.place),
  "57227979":()=>import("../chunks/15-21490-9903/surveyed-houses/eleven-karl-marx").then(m=>m.houseEleven.place),
+ "57228040":()=>import("../chunks/15-21491-9903/surveyed-houses/one-painted-east").then(m=>m.houseOnePaintedEast.place),
  "57228042":()=>import("../chunks/15-21490-9903/surveyed-houses/eighteen-west").then(m=>m.houseEighteen.place),
  "57228191":()=>import("../chunks/15-21490-9903/houses/number-six").then(m=>m.placeSix),
+ "57228192":()=>import("../chunks/15-21490-9903/surveyed-houses/two-crossroads").then(m=>m.houseTwoCrossroads.place),
  "57228219":()=>import("../chunks/15-21490-9903/surveyed-houses/eight-west").then(m=>m.houseEightWest.place),
  "57228228":()=>import("../chunks/15-21490-9903/surveyed-houses/twenty-west").then(m=>m.houseTwentyWest.place),
- "57228419":()=>import("../chunks/15-21490-9903/houses/number-six-a").then(m=>m.placeSixA)
+ "57228419":()=>import("../chunks/15-21490-9903/houses/number-six-a").then(m=>m.placeSixA),
+ "57228551":()=>import("../chunks/15-21490-9902/surveyed-houses/one-b-terraces").then(m=>m.houseOneBTerraces.place)
 };
