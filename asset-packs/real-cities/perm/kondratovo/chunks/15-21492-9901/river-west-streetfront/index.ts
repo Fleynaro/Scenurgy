@@ -4,6 +4,7 @@ import {drawEastCourt} from "./court";
 import {drawFourApproach} from "./four-approach";
 import {drawTransitEdge,transitEdgeBounds} from "./transit";
 import {drawEastThroughCrossing,eastThroughCrossingBounds} from "./east-through-crossing";
+import {drawNorthRetailWalk,northRetailWalkBounds} from "./north-retail-walk";
 import source from "./streetfront.source.json";
 import baked from "./streetfront.generated.json";
 
@@ -16,7 +17,7 @@ type Fixture={readonly id:string;readonly cell:string;readonly height:number}&(
 const patches:Readonly<Record<string,CellPatch>>=baked.cells;
 const fixtures=source.fixtures as readonly Fixture[];
 const streetfrontBounds:Record<string,number[]>=structuredClone(baked.bounds);
-for(const [id,b] of [...Object.entries(transitEdgeBounds),...Object.entries(eastThroughCrossingBounds)]){
+for(const [id,b] of [...Object.entries(transitEdgeBounds),...Object.entries(eastThroughCrossingBounds),...Object.entries(northRetailWalkBounds)]){
  const old=streetfrontBounds[id];
  streetfrontBounds[id]=old?[Math.min(old[0]!,b[0]!),Math.min(old[1]!,b[1]!),Math.max(old[2]!,b[2]!),Math.max(old[3]!,b[3]!)]:b;
 }
@@ -31,6 +32,7 @@ const to=(h:number)=>(p:number[]):XYZ=>[p[0]!/1000,h,p[1]!/1000];
 export function drawEastStreetfront(s:Survey,cell?:string):void{
  drawTransitEdge(s,cell);
  drawEastThroughCrossing(s,cell);
+ drawNorthRetailWalk(s,cell);
  drawEastCourt(s,cell);
  drawFourApproach(s,cell);
  for(const [id,cellPatches] of Object.entries(patches)){

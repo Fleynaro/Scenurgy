@@ -7,6 +7,8 @@ interface SignedOutbuilding {
 }
 export const eastSmallPublicEvidence={
  tile:"15/21492/9901",
+ retailUtility:{id:"6986103190",station:"1408513329_648886635_23_1758789994",
+  visible:"Grey low utility shell at the retail curb; other views do not establish doors or windows"},
  shelter:{id:"6984818400",stations:["1408526201_648897732_23_1788418511","1408524562_648896811_23_1758788945"],
   visible:"Two street views of an open waiting shelter with a dark frame, canopy, light glass and a bench"},
  service:{id:"6981279280",station:"1408528079_648887724_23_1788415127",
@@ -18,7 +20,7 @@ const mid=(a:XZ,b:XZ):XZ=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 
 /** Use the exact source corner and cap triangle positions even for the open shelter.
  * The old sealed-shell representation remains a distinct archive mode. */
-export function drawEastSmallPublic(d:Survey,source:SignedOutbuilding,flavor:"service"|"shelter",center=false){
+export function drawEastSmallPublic(d:Survey,source:SignedOutbuilding,flavor:"service"|"shelter"|"retailUtility",center=false){
  const part=source.parts[0]!,poly=part.polys[0]!,ring=poly.rings[0]!;
  const top=part.h,y=part.minH,dims=ring.map(p=>[p[0]!/100,p[1]!/100] as XZ);
  const bounds=[Math.min(...dims.map(p=>p[0])),Math.min(...dims.map(p=>p[1])),Math.max(...dims.map(p=>p[0])),Math.max(...dims.map(p=>p[1]))] as const;
@@ -29,10 +31,11 @@ export function drawEastSmallPublic(d:Survey,source:SignedOutbuilding,flavor:"se
  const id=key+".observed";
  const fine=d.lod==="near"&&d.baseFacadeLod==="near";
  const far=d.lod==="far";
- for(let i=0;i<poly.roof.length;i+=3)d.tri(key+".roof","archiveRoof","weatheredAnthraciteRoof",
+ const retail=flavor==="retailUtility";
+ for(let i=0;i<poly.roof.length;i+=3)d.tri(key+".roof","archiveRoof",retail?"fadedZincRoof":"weatheredAnthraciteRoof",
   P(poly.roof[i]!,top),P(poly.roof[i+1]!,top),P(poly.roof[i+2]!,top),up);
 
- if(flavor==="service"){
+ if(flavor!=="shelter"){
   const winding=Math.sign(base.reduce((acc,p,i)=>{const q=base[(i+1)%base.length]!;return acc+p[0]*q[1]-p[1]*q[0];},0));
   for(let i=0;i<base.length;i++){
    const j=(i+1)%base.length,a=base[i]!,b=base[j]!,e=b[0]-a[0],n=b[1]-a[1],L=Math.hypot(e,n);
@@ -42,13 +45,13 @@ export function drawEastSmallPublic(d:Survey,source:SignedOutbuilding,flavor:"se
    const band=(s:string,kind:string,stock:Ink,x0:number,x1:number,y0:number,y1:number,z?:number)=>
     d.quad(id+"."+s+"."+i,kind,stock,point(x0,y0,z),point(x1,y0,z),point(x1,y1,z),point(x0,y1,z),normal);
    band("toe","servicePlinth","seamConcrete",0,L,y+.011,y+.16);
-   band("eave","serviceCapping","weatheredAnthraciteRoof",0,L,top-.098,top);
+   band("eave","serviceCapping",retail?"fadedZincRoof":"weatheredAnthraciteRoof",0,L,top-.098,top);
    // Photo is the north-east side (outward 55 degrees). A blue seam is not
    // assumed to be a door. All other sides retain neutral closed sheets.
-   if(i===0)band("blue-join","servicePaintedJoint","darkBlue",L*.506-.065,L*.506+.065,y+.15,top-.060,.009);
-   if(fine){
+   if(!retail&&i===0)band("blue-join","servicePaintedJoint","darkBlue",L*.506-.065,L*.506+.065,y+.15,top-.060,.009);
+   if(fine&&(!retail||i===3)){
     for(let k=1,n=Math.max(2,Math.round(L/1.26));k<n;k++){
-     const x=L*k/n;if(i===0&&Math.abs(x-L*.506)<.13)continue;
+     const x=L*k/n;if(!retail&&i===0&&Math.abs(x-L*.506)<.13)continue;
      band("light-seam-"+k,"serviceMetalJoint","sill",x-.013,x+.013,y+.16,top-.11);
     }
    }
@@ -94,5 +97,5 @@ export function drawEastSmallPublic(d:Survey,source:SignedOutbuilding,flavor:"se
  }
  return {sourceGroup:source.id,sourcePartCount:source.parts.length,maxHeightM:part.h,sourceFrame:"perm-kondratovo-enu-v1",
   sourceEntranceCount:0,modeledEntrances:0,modeledWindows:0,
-  evidence:flavor==="shelter"?"archived footprint and two public shelter views":"archived envelope and visible blue-grey service face"};
+  evidence:flavor==="shelter"?"archived footprint and two public shelter views":retail?"archived envelope and observed grey service face":"archived envelope and visible blue-grey service face"};
 }
