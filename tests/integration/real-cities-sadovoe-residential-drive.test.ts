@@ -19,7 +19,7 @@ describe("Kondratovo observed east Sadovoe drive",()=>{
  it.each(["near","mid","far"] as const)("replays the same frontage with the real cell-clipped input at %s",lod=>{
   const result=build(lod),streamed=build(lod,cut,sadovoeResidentialDriveCell);
   expect(streamed).toStrictEqual(result);
-  expect(result.counts).toEqual({sadovoeDriveCurbM:22.426,sadovoeDriveAsphaltM2:73.505,sadovoeDriveAggregateM2:22.759,sadovoeDriveWalkM2:1.201,sadovoeDriveLamps:1});
+  expect(result.counts).toEqual({sadovoeDriveCurbM:22.284,sadovoeDriveAsphaltM2:73.505,sadovoeDriveAggregateM2:22.757,sadovoeDriveWalkM2:1.201,sadovoeDriveLamps:1});
   expect(build(lod,cut,"x-2-z-3").meshes).toHaveLength(0);
   expect(build(lod,whole.map(t=>({...t,streets:[]}))).meshes).toHaveLength(0);
  });
@@ -36,6 +36,9 @@ describe("Kondratovo observed east Sadovoe drive",()=>{
    for(const line of crossing.lines??[])for(let i=1;i<line.length;i++)expect(check(p,line[i-1]!,line[i]!)).toBeGreaterThan(.86);
   }
   expect(data.profile[0]![0]).toBeGreaterThan(-160.15); // remains north of the older apron
+  // At this irregular corner, the curb must meet the real grass boundary;
+  // the raw imagery estimates stood ~0.5 m inside the original lawn.
+  expect(data.curb.flat().find(p=>p[1]===-137750)).toStrictEqual([-156112,-137750]);
  });
  it("leaves one grounded pole outside the travelling ribbon and keeps the lower LODs lighter",()=>{
   const mid=build("mid"),far=build("far"),pole=lampCoordinates(mid);

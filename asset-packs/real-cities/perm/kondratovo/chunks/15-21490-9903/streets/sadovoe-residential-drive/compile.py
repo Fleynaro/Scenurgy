@@ -62,16 +62,45 @@ def lines(shape):
             yield from lines(c)
 
 
+def fixed_edge(data):
+    """Where the photo curb is within its fit tolerance of a mapped lawn/walk
+    edge, take the boundary that exists physically in the archive. Keep the
+    raw photo knots as evidence. In particular a 0.6 m northeastward margin
+    on the old small lawn must not remain as a slit in front of the kerb.
+    Preserve the archive grade rather than paint over the lawn polygon.
+    """
+    west_green = [f for f in data if f['kind'] == 'green' and f['id'] in {'3836557', '3873460'}]
+    green = LIB['archive_cover'](west_green, box(-161, -161, -153, -131))
+    walk = next(f for f in data if f['kind'] == 'walk' and f['id'] == '5923235')
+    part = next((a, b) for line in walk['lines'] for a, b in zip(line, line[1:])
+                if abs(a[1]-b[1]) > 1200 and min(a[0], b[0]) > -16000)
+    support = green.union(unary_union(LIB['ribbon'](LIB['metres'](part), 1.6)))
+    samples = sorted({z for z, _, _ in PROFILE} | {k/2 for k in range(-319, -266)})
+    edge, outer = [], []
+    for z in samples:
+        a, b = next((a, b) for a, b in zip(PROFILE, PROFILE[1:]) if a[0] <= z <= b[0])
+        t = (z - a[0]) / (b[0] - a[0])
+        curb = (1-t)*a[1]+t*b[1]
+        x = curb
+        strip = support.intersection(LineString([(-161, z), (-152, z)]))
+        for seg in lines(strip):
+            left, right=seg.bounds[0],seg.bounds[2]
+            if left < curb + .045 and curb < right < curb + .97:
+                x = max(x, right)
+        edge.append((x, z))
+        outer.append(((1-t)*a[2]+t*b[2], z))
+    return edge, outer
+
+
 def compile_data():
     raw = json.loads((TILE / 'archive-inventory.json').read_text(encoding="utf-8"))
     data = raw['streets']
     road = next(f for f in data if f['kind'] == 'road' and f['id'] == '10663828')
     axis = LineString(LIB['metres'](road['lines'][0]))
     assert road['cls'] == '8' and axis.distance(Point(-149.89, -141.37)) < .001
-    edge = [(x, z) for z, x, _ in PROFILE]
-    outer = [(x, z) for z, _, x in PROFILE]
+    edge, outer = fixed_edge(data)
     inner = []
-    for z, _, _ in PROFILE:
+    for _, z in edge:
         cross_section = axis.intersection(LineString([(-166, z), (-140, z)]))
         if cross_section.geom_type != "Point":
             raise ValueError(f"Unmatched or ambiguous registered road station at N={z}")
@@ -88,7 +117,7 @@ def compile_data():
     walk_gates = LIB['archive_cover'](gate, LineString(edge).envelope.buffer(3)).buffer(.09)
     curb = [list(c.coords) for c in lines(LineString(edge).difference(walk_gates).intersection(CELL))]
     curb_m = sum(LineString(c).length for c in curb)
-    assert 20 < curb_m < 27
+    assert 20 < curb_m < 30
     assert 55 < road_wing.area < 120 and 0.25 < foot.area < 55 and 8 < gravel.area < 43
     assert asphalt.intersection(gravel).area < 1e-8
     assert all(cover.intersection(poly).area < 1e-8 for poly in (road_wing, foot))

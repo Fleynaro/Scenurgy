@@ -17,8 +17,11 @@ uncertainty. Its head height/arm and exact surface marks are not measured.
 The other side of the road has partly obscured and inconsistent inferred
 edges; it is deliberately not altered.
 
-The generated receipt subtracts existing source asphalt, walk, green and
-parking polygons, dividing only the leftover wing into ordinary and coarse
+Where the photographic offset falls within 0.97 m of the actual mapped lawn
+and longitudinal path edges, the kerb face is fitted to their archive
+boundary, not to an arbitrary gap in front of it. The original source
+surface is still present. The generated receipt subtracts existing source
+asphalt, walk, green and parking polygons, dividing only the leftover wing into ordinary and coarse
 surface. Pedestrian passages 1705046, 10074321 and 14227597 cut the curb; the
 main path remains independent. It is not a new collision or navigation layer.
 Run `python compile.py --check` from this folder to verify the receipt.
