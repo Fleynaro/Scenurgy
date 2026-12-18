@@ -49,6 +49,7 @@ import {vodOpenVergeCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprov
 import {vodNabFootwayCards} from "./perm/kondratovo/chunks/15-21491-9902/naberezhnaya-vodoprovodnaya-footway";
 import {podlesnayaEastCourtCards} from "./perm/kondratovo/chunks/15-21493-9900/podlesnaya-east-court";
 import {podlesnayaNorthServicesCards} from "./perm/kondratovo/chunks/15-21493-9900/podlesnaya-north-services";
+import {podlesnayaResidentialSpurCards} from "./perm/kondratovo/chunks/15-21493-9900/podlesnaya-residential-spur";
 import {vodVisibleNeighborsCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-visible-neighbors";
 import {vodLowerVisibleCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-lower-visible-front";
 import {upperMulyanskaTowerCourtCards} from "./perm/kondratovo/chunks/15-21493-9900/upper-mulyanska-tower-court";
@@ -57,7 +58,7 @@ import {vstrechnayaNorthForestCards} from "./perm/kondratovo/chunks/15-21493-990
 import {vstrechnayaForestEdgeCards} from "./perm/kondratovo/chunks/15-21493-9902/vstrechnaya-forest-edge";
 import {southeastLeisurePavilionsCards} from "./perm/kondratovo/chunks/15-21492-9902/southeast-leisure-pavilions";
 import {eastFootpathCourtsCards} from "./perm/kondratovo/chunks/15-21492-9901/east-footpath-courts";
-const naberezhnayaCards:GalleryBuilder[]=[...Object.values(naberezhnayaHouses),...Object.values(northNaberezhnayaHouses),...Object.values(naberezhnayaWestLinkHouses),...Object.values(naberezhnayaEastBlockHouses),...[...eastFootpathCourtsCards,...eastShkolnayaCourtApproachCards,...northBoundaryArchiveCards,...northCorridorCards,...eastResidentialCards,...southeastLeisurePavilionsCards,...vstrechnayaForestEdgeCards,...vstrechnayaNorthForestCards,...vstrechnayaMulyanskaBlockCards,...upperMulyanskaTowerCourtCards,...podlesnayaEastCourtCards,...podlesnayaNorthServicesCards,...vodVisibleNeighborsCards,...vodLowerVisibleCards,...vodNabFootwayCards,...vodOpenVergeCards].map(card=>({card}))].map(({card})=>({...card,build:v=>nativeModel(card.build(v))}));
+const naberezhnayaCards:GalleryBuilder[]=[...Object.values(naberezhnayaHouses),...Object.values(northNaberezhnayaHouses),...Object.values(naberezhnayaWestLinkHouses),...Object.values(naberezhnayaEastBlockHouses),...[...eastFootpathCourtsCards,...eastShkolnayaCourtApproachCards,...northBoundaryArchiveCards,...northCorridorCards,...eastResidentialCards,...southeastLeisurePavilionsCards,...vstrechnayaForestEdgeCards,...vstrechnayaNorthForestCards,...vstrechnayaMulyanskaBlockCards,...upperMulyanskaTowerCourtCards,...podlesnayaEastCourtCards,...podlesnayaNorthServicesCards,...podlesnayaResidentialSpurCards,...vodVisibleNeighborsCards,...vodLowerVisibleCards,...vodNabFootwayCards,...vodOpenVergeCards].map(card=>({card}))].map(({card})=>({...card,build:v=>nativeModel(card.build(v))}));
 const northwesternShellCards:GalleryBuilder[]=northwestRowHomes.map(({card})=>({...card,build:async v=>nativeModel(await card.build(v))}));
 const yablokovaShellCards:GalleryBuilder[]=yablokovaHousingStrip.map(({card})=>({...card,build:v=>nativeModel(card.build(v))}));
 const yablokovaSixCard:GalleryBuilder={...yablokovaSix.card,build:v=>{
