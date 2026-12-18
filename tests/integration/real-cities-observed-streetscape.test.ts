@@ -14,6 +14,7 @@ const cases = [
   ["x0-z-3", "sc.bay645728.gravel"],
   ["x-3-z-2", "sadovoe.west."],
   ["x-2-z1", "nw.sports."],
+  ["x-2-z-3", "sadovoe.southBend3689585."],
 ] as const;
 const streetSeam = ["x0-z0", "x0-z1"] as const;
 const paintSeam = ["x-3-z0", "x-3-z1"] as const;
