@@ -31,7 +31,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   const card = catalog.find(c => c.id === "perm-kondratovo-karl-marx")!;
   const values = { ...card.presets[0]!.values, heightMode: "panorama", lod: "mid" };
   expect(catalog.filter(c => c.id === "perm-kondratovo-sc-square-3319938995")).toHaveLength(1);
-  expect(catalog.filter(c => c.id.startsWith("perm-kondratovo-sportground-"))).toHaveLength(3);
+  expect(catalog.filter(c => c.id.startsWith("perm-kondratovo-sportground-"))).toHaveLength(4);
   const parking = streetParking.slots.filter(p => p.id.startsWith("sadovoe-east-observed-"));
   expect(parking).toHaveLength(8);
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
@@ -44,6 +44,11 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const full = await card.build(values);
     const cells = await Promise.all(cases.map(([key]) => card.spatial!.cell(values, key, "mid")));
     const archive = await card.build({ ...values, heightMode: "archive" });
+    const court=parts(full,"sadovoe.court1478183.");
+    const courtIndex=cases.findIndex(([key])=>key==="x-2-z-2");
+    expect(court.length).toBeGreaterThan(0);
+    expect(parts(cells[courtIndex]!,"sadovoe.court1478183.")).toEqual(court);
+    expect(parts(archive,"sadovoe.court1478183.")).toEqual([]);
     const split = await Promise.all(streetSeam.map(key => card.spatial!.cell(values, key, "mid")));
     const splitParts = split.map(m=>parts(m,"nc8street."));
     expect(splitParts.every(p=>p.length>0)).toBe(true);

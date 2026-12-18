@@ -8,6 +8,7 @@ import {buildNorthwestSportgrounds} from "../chunks/15-21490-9902/northwest-spor
 import {drawEastRingCrossing,eastRingCrossingId} from "../chunks/15-21491-9903/east-ring-crossing";
 import {drawNortheastPublicEdges,northeastUnpaintedReviewedAxes} from "../chunks/northeast-public-edges";
 import {drawSadovoeWestApproach} from "../chunks/15-21490-9903/streets/sadovoe-west";
+import {drawSadovoeCourt} from "../chunks/15-21490-9903/streets/sadovoe-court";
 import {drawSadovoeResidentialLandscape} from "../chunks/15-21490-9903/streets/sadovoe-residential-landscape";
 import {drawSadovoeBankSeam} from "../chunks/15-21491-9903/sadovoe-bank-seam";
 import {drawKamaWestWalkEdge,kamaWestWalkEvidence} from "../chunks/15-21491-9903/kama-west-walk-edge";
@@ -79,7 +80,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  drawSouthCentralStreets(streetExtras);drawSouthCentralCourt(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
  drawNorthwestPairedSign(streetExtras);
  drawNorthCentralPublicStreet(streetExtras,areaTiles);drawSoutheastGreenEdges(streetExtras,areaTiles);
- if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);drawNortheastKamskayaHump(streetExtras);drawSouthCentralMemorial(streetExtras);drawEightLanePlants(streetExtras,areaTiles);drawSadovoeEastParking(streetExtras,areaTiles);drawNorthCentralEightAStreet(streetExtras,areaTiles);drawNorthwestCheckerApproach(streetExtras);drawNorthwestCheckerVerges(streetExtras);drawEastRingCrossing(streetExtras,areaTiles);drawSadovoeWestApproach(streetExtras,areaTiles);drawNortheastPublicEdges(streetExtras);drawSouthCentralLane(streetExtras);drawSadovoeResidentialLandscape(streetExtras,areaTiles);drawSadovoeBankSeam(streetExtras,areaTiles);drawNorthCentralFourCourt(streetExtras,areaTiles);drawSouthCentralWestLink(streetExtras);}
+ if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);drawNortheastKamskayaHump(streetExtras);drawSouthCentralMemorial(streetExtras);drawEightLanePlants(streetExtras,areaTiles);drawSadovoeEastParking(streetExtras,areaTiles);drawNorthCentralEightAStreet(streetExtras,areaTiles);drawNorthwestCheckerApproach(streetExtras);drawNorthwestCheckerVerges(streetExtras);drawEastRingCrossing(streetExtras,areaTiles);drawSadovoeWestApproach(streetExtras,areaTiles);drawNortheastPublicEdges(streetExtras);drawSouthCentralLane(streetExtras);drawSadovoeResidentialLandscape(streetExtras,areaTiles);drawSadovoeBankSeam(streetExtras,areaTiles);drawNorthCentralFourCourt(streetExtras,areaTiles);drawSouthCentralWestLink(streetExtras);drawSadovoeCourt(streetExtras,areaTiles);}
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);

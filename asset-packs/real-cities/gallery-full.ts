@@ -12,8 +12,13 @@ import {kamaVergeSpanCard} from "./perm/kondratovo/chunks/15-21491-9903/kama-ver
 import {draftCards} from "./perm/kondratovo/area/draft-cards";
 import {draftOwners} from "./perm/kondratovo/area/draft-owners";
 import {draftJobs,drawDraftJobs} from "./perm/kondratovo/area/draft-jobs";
-import {Survey} from "./construction/observed-model";
+import {observedCard,Survey} from "./construction/observed-model";
 import { nativeModel } from "./perm/kondratovo/native-frame";
+import {drawSadovoeCourt} from "./perm/kondratovo/chunks/15-21490-9903/streets/sadovoe-court";
+const westernCourtCard=observedCard("perm-kondratovo-sportground-1478183","Кондратово: площадка Садового кольца","Пермь / Кондратово / Спортивные площадки","Исходный контур, низкое ограждение, наблюдавшийся щит и сохранившаяся разметка.",lod=>{
+ const s=new Survey(lod),facts=drawSadovoeCourt(s,areaTiles),model=s.model(facts);
+ return nativeModel({...model,meshes:model.meshes.map(g=>({...g,positions:g.positions.map((p,i)=>i%3===0?p+185:i%3===2?p+128:p)}))});
+});
 /** A separately inspected world-space building still has the same handedness as the
  * street. Handcrafted centred sign/tree object demos have their own native frame. */
 const cards:GalleryBuilder[]=featureCards.map(card=>({...card,build:async values=>{
@@ -33,5 +38,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   });
   return withDraft.build(values);
 }};
-export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340")],
+export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard],
   {profile:"landscape",floor:"none",sky:"day"});
