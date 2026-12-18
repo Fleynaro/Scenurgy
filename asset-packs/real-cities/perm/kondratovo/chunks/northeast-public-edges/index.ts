@@ -63,13 +63,20 @@ function curbClearance(p:XZ,s:EdgeSpec):XZ {
  }
  throw Error("Observed kerb exceeds its alignment tolerance: "+s.id);
 }
+/** Rounded kerb geometry is shared by the corner pavement and its street-facing
+ * trim so the rail shoes cannot move independently of their supporting walk. */
+export function publicTurnKerbPaths():readonly (readonly XZ[])[] {
+ const spec=northeastPublicEdges.find(q=>q.id==="kamskayaPublicTurn")!;
+ return spec.parts.map(p=>resolvedKerb(p.trace,spec));
+}
+const resolvedKerb=(trace:readonly XZ[],spec:EdgeSpec)=>soften(trace).map(q=>curbClearance(q,spec));
 function build(spec:EdgeSpec):Face[]{
  const out:Face[]=[];
  function face(kind:string,tag:string,ink:Ink,points:readonly XYZ[],normal:XYZ=up){
   out.push({id:"kondratovo.ne.publicEdges."+spec.id+"."+kind,type:tag,ink,points,normal});
  }
  for(const [object,p] of spec.parts.entries()){
-  const curve=p.kerb?soften(p.trace).map(q=>curbClearance(q,spec)):p.trace,k="edge"+object;
+  const curve=p.kerb?resolvedKerb(p.trace,spec):p.trace,k="edge"+object;
   if(spec.material==="asphalt"){
     // The shallow apron joins the existing road beyond the ends of the
     // newly modelled lip. These documented transitions make the join
