@@ -28,7 +28,7 @@ describe("Public Shkolnaya apartment and retail elevations",()=>{
   const b=new Survey("near");homes[1].placeBase(b);expect(keys(b).filter(k=>k.includes("sourceEntranceLeaf"))).toHaveLength(6);
  });
  it("partitions the observed planes exactly without overlapping apertures, ledges or glass",()=>{
-  for(const [key,h,w] of [["1562720968.p0.f1.1.3",27,64],["1562720972.p0.f0.6.1",21,131],["4555975471.p0.f0.6.1",6,20]] as const){
+  for(const [key,h,w] of [["1562720968.p0.f1.1.1",27,64],["1562720972.p0.f0.6.1",21,131],["4555975471.p0.f0.6.1",6,20]] as const){
    const s=new Survey("near");drawObservedShkolnayaFacade(s,{id:"test.wall",key,a:[0,0],b:[w,0],outward:[0,-1],floor:0,height:h,entries:[7,35,65]});
    const rects=s.model().meshes.flatMap(m=>(m.surfaces??[]).map(p=>{
     const ids=Array.from(m.indices.subarray(p.firstIndex,p.firstIndex+p.indexCount)),x=ids.map(i=>m.positions[i*3]!),y=ids.map(i=>m.positions[i*3+1]!);

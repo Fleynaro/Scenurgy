@@ -7,7 +7,7 @@ const market=["2025-09-15:1408510859_648888589_23_1758790000","2025-09-15:140851
 /** Four positively oriented public wall spans. References are rough perspective,
  * not orthometric material maps. Other walls remain the existing first pass. */
 export const shkolnayaObservedFacadeProfiles:Readonly<Record<string,FaceProfile>>={
- "1562720968.p0.f1.1.3":{rows:9,sections:5,accent:"mustardPanel",style:"loggia",refs:p27},
+ "1562720968.p0.f1.1.1":{rows:9,sections:5,accent:"mustardPanel",style:"loggia",refs:p27},
  "1562720972.p0.f0.6.1":{rows:7,sections:6,accent:"honey",style:"flat",refs:p21},
  "4555975471.p0.f0.6.1":{rows:1,sections:1,accent:"storefrontGreen",style:"market",refs:market},
 };
@@ -23,7 +23,8 @@ export function drawObservedShkolnayaFacade(d:Survey,w:ObservedFacadeWall){
  // Distant models keep the cheaper first-pass surfaces already in production.
  if(!cfg||d.lod==="far")return undefined;
  const dx=w.b[0]-w.a[0],dz=w.b[1]-w.a[1],l=Math.hypot(dx,dz),tx=dx/l,tz=dz/l;
- const n:XYZ=[w.outward[0],0,w.outward[1]],pt=(u:number,y:number):XYZ=>[w.a[0]+u*tx,y,w.a[1]+u*tz];
+ const sign=cfg.style==="loggia"?-1:1;
+ const n:XYZ=[w.outward[0]*sign,0,w.outward[1]*sign],pt=(u:number,y:number):XYZ=>[w.a[0]+u*tx,y,w.a[1]+u*tz];
  const h=w.height,lo=w.floor;
  let pieces=0,windows=0,entrances=0;
  const draw=(kind:string,ink:Ink,a:number,b:number,y0:number,y1:number)=>{

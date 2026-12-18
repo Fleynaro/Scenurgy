@@ -27,7 +27,7 @@ export function surveyHome(source:HomeSource){
  const bounds:Bounds=[Math.min(...xs)-.0002,Math.min(...zs)-.0002,Math.max(...xs)+.0002,Math.max(...zs)+.0002];
  const prefix="kondratovo."+source.id,evidence=shkolnayaCoarsePanorama[source.id];
  const signed:Readonly<Record<string,readonly XZ[]>>={
-  "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105],[921.96179,1097.72284],[904.82119,1119.97130]],
+  "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105],[895.62079,1111.08416]],
   "1562720972":[[975.0007,1073.3013],[995.623,1089.49],[1020.6867,1109.2102]],
  };
  const entries=signed[source.id]??[];
