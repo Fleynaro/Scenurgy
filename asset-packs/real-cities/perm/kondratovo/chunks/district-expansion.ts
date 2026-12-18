@@ -12,9 +12,11 @@ import {drawRaduzhnayaNorthwest,raduzhnayaNorthwestCellBounds} from "./15-21489-
 
 import {drawPoputnayaLesnaya,poputnayaLesnayaCellBounds} from './15-21488-9901/poputnaya-lesnaya';
 
+import {drawLesnayaNorthBlock,lesnayaNorthBlockCellBounds} from "./15-21488-9901/lesnaya-north-block";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...northeastExpansionCellBounds};
-for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds),...Object.entries(raduzhnayaNorthwestCellBounds),...Object.entries(poputnayaLesnayaCellBounds)]){
+for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds),...Object.entries(raduzhnayaNorthwestCellBounds),...Object.entries(poputnayaLesnayaCellBounds),...Object.entries(lesnayaNorthBlockCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid district expansion cell bounds: "+id);
@@ -25,5 +27,5 @@ export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.fre
 
 /** One 1:1 ENU frame, one owner per archived group, independent east/west routes. */
 export function drawDistrictExpansion(s:Survey,id?:string,overview=false){
- return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id,overview).groups+drawKirovaTaezhnaya(s,id,overview).groups+drawTaezhnayaRaduzhnaya(s,id,overview).groups+drawRaduzhnayaNorthwest(s,id,overview).groups+drawPoputnayaLesnaya(s,id,overview).groups;
+ return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id,overview).groups+drawKirovaTaezhnaya(s,id,overview).groups+drawTaezhnayaRaduzhnaya(s,id,overview).groups+drawRaduzhnayaNorthwest(s,id,overview).groups+drawPoputnayaLesnaya(s,id,overview).groups+drawLesnayaNorthBlock(s,id,overview).groups;
 }
