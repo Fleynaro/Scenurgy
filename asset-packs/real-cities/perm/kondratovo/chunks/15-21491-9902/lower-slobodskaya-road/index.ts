@@ -44,6 +44,7 @@ export function drawLowerSlobodskayaRoad(s:Survey,cell?:string,overview=false){
  for(const id of cell===undefined?Object.keys(cells):[cell]){
   const data=cells[id];if(!data)continue;
   for(const kind of ["road","paint"] as const){
+   if(overview&&kind==="paint")continue;
    const y=kind==="road"?.025:.031;
    const emit=(p:readonly number[]):XYZ=>[p[0]!,y,p[1]!];
    for(const [a,b,c] of data[kind]??[]){

@@ -12,7 +12,7 @@ const faceHeight:Readonly<Record<string,number>>={"217":1.58,"218":1.68,"220":1.
 /** Compare broad powdered metal panels and utility posts from actual street images.
  * @param d destination metric Survey; @param cell omitted for the complete two sites.
  * @returns Number of independently rendered fence sides, shrub/lawn tops and pole fixtures. */
-export function drawShosseynayaStroiteleyVerges(d:Survey,cell?:string){
+export function drawShosseynayaStroiteleyVerges(d:Survey,cell?:string,overview=false){
  let sides=0,tops=0,poles=0,lamps=0;
  const v=(p:Pt,y:number):XYZ=>[p[0],y,p[1]];
  const key="kondratovo.shosseynaya.stroiteley.observed";
@@ -32,7 +32,7 @@ export function drawShosseynayaStroiteleyVerges(d:Survey,cell?:string){
    }
   }
  }
- for(const p of data.poles){
+ if(!overview)for(const p of data.poles){
   if(cell!==undefined&&cell!==p.cell)continue;
   const [x,z]=p.at as [number,number],[lx,lz]=p.lean as [number,number],head:XYZ=[x+lx,p.height,z+lz],k=key+"."+p.id;
   d.rod(k,"observedVergePole","seamConcrete",[x,.006,z],head,.098,.067,d.lod==="near"?8:5);poles++;

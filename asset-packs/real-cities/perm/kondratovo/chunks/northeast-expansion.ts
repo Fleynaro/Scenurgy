@@ -115,7 +115,7 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
   drawShkolnayaObservedGround(s,id);
   drawShkolnayaCourtConnector(s,id);
   drawLowerSlobodskayaRoad(s,id,overview);
-  drawShosseynayaStroiteleyVerges(s,id);
+  drawShosseynayaStroiteleyVerges(s,id,overview);
   drawEastStreetfront(s,id);
   drawKrasavinskayaStreet(s,id);
   drawSouthwestFrontageSite(s,id);
