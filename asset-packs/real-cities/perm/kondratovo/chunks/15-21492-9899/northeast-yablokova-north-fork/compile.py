@@ -2,6 +2,7 @@
 import json, sys
 from pathlib import Path
 from math import floor
+from shapely.ops import substring
 from shapely import unary_union, constrained_delaunay_triangles
 from shapely.geometry import LineString, Point, Polygon, box
 
@@ -50,7 +51,34 @@ def main():
  axes={k:LineString(r['vertices']) for k,r in raw['roads'].items()}
  roadAxes={k:a for k,a in axes.items() if not raw['roads'][k]['sourceClass'].startswith('10_')}
  bed=lambda a,w:a.buffer(w/2,quad_segs=3,cap_style='flat',join_style='round')
- patches=[bed(a,raw['roads'][k]['widthM']) for k,a in roadAxes.items()]
+ # Only the surveyed centreline is displayed where even the nominal corridor
+ # would conflict with an exact building footprint or minimum clearance.
+ patches=[]
+ axis_only=[]
+ review=raw["widthReview"]
+ for k,a in roadAxes.items():
+  width=raw["roads"][k]["widthM"]
+  if k!=review["road"]:
+   patches.append(bed(a,width))
+   continue
+  start=a.project(Point(review["start"]))
+  risky=substring(a,start,a.length).intersection(house_mask.buffer(width/2+review["requiredClearanceM"]))
+  intervals=[]
+  stack=[risky]
+  while stack:
+   r=stack.pop()
+   if hasattr(r,"geoms"):stack.extend(r.geoms)
+   elif r.geom_type=="LineString" and not r.is_empty:
+    ends=sorted(a.project(Point(v)) for v in (r.coords[0],r.coords[-1]))
+    intervals.append((max(start,ends[0]-.75),min(a.length,ends[1]+.75)))
+  cursor=0
+  for lo,hi in sorted(intervals):
+   if hi<=cursor:continue
+   if lo>cursor:patches.append(bed(substring(a,cursor,lo),width))
+   axis_only.append(substring(a,max(lo,cursor),hi))
+   cursor=hi
+  if cursor<a.length:patches.append(bed(substring(a,cursor,a.length),width))
+ assert axis_only
  seams={}
  for q in raw['sourceTileSeams']:
   a=raw['roads'][q['a']];b=raw['roads'][q['b']]
@@ -73,10 +101,12 @@ def main():
  walk=walk.difference(unary_union([old,road,house_mask]))
  green=unary_union([Polygon(v['rings'][0],v['rings'][1:]) for v in raw['vegetation']])
  green=green.difference(unary_union([road,walk,old,house_mask]))
- paved=unary_union([old,road,walk])
+ axis=unary_union([bed(a,review["axisMarkWidthM"]) for a in axis_only]).difference(unary_union([old,road,walk,house_mask]))
+ paved=unary_union([old,road,walk,axis])
+ assert axis.distance(house_mask)>.1, "Diagnostic line must not enter a measured footprint"
  gaps={k:round(a.difference(paved.buffer(.003)).length,5) for k,a in axes.items()}
  assert max(gaps.values())<.015,gaps
- union=unary_union([road,walk,green])
+ union=unary_union([road,walk,green,axis])
  overlap_old=union.intersection(old).area
  overlap_house=union.intersection(house_mask).area
  assert overlap_old<1e-8 and overlap_house<1e-8
@@ -88,7 +118,7 @@ def main():
  for e in range(floor(window.bounds[0]/96),floor(window.bounds[2]/96)+1):
   for n in range(floor(window.bounds[1]/96),floor(window.bounds[3]/96)+1):
    k=f'x{e}-z{n}';chunk=box(e*96,n*96,(e+1)*96,(n+1)*96)
-   for label,geom in [('road',road),('walk',walk),('green',green)]:
+   for label,geom in [('road',road),('walk',walk),('green',green),('axis',axis)]:
     ts=list(triangles(geom.intersection(chunk),1000))
     if not ts:continue
     cells.setdefault(k,{})[label]=ts
@@ -98,7 +128,7 @@ def main():
   e,n,E,N=d['bounds'];grow(d['cell'],e,n);grow(d['cell'],E,N)
  out=dict(cells=cells,bounds=bounds,houses=measured,metrics=dict(sourceRoadM=round(sum(x.length for x in roadAxes.values()),4),
   sourceWalkM=round(sum(a.length for k,a in axes.items() if k not in roadAxes),4),roadM2=round(road.area,4),
-  walkM2=round(walk.area,4),greenM2=round(green.area,4),garageOrHouseGroups=len(measured),parts=len(mask),
+  walkM2=round(walk.area,4),greenM2=round(green.area,4),axisOnlyM=round(sum(x.length for x in axis_only),4),axisClearanceM=round(axis.distance(house_mask),4),garageOrHouseGroups=len(measured),parts=len(mask),
   seamMeters=seams,southernContactM=round(contact,4),gapsM=gaps,previousSurfaceOverlapM2=round(overlap_old,9),houseOverlapM2=round(overlap_house,9)))
  data=(json.dumps(out,sort_keys=True,separators=(',',':'),ensure_ascii=False)+'\n').encode()
  if '--check' in sys.argv:
