@@ -2,8 +2,8 @@ import { Survey, observedCard, type Ink, type XYZ, type XZ } from "../constructi
 export type SignKind="crossing"|"no-stopping"|"priority"|"parking"|"hump";
 /** Complete native sign unit. Local bearing is clockwise from geographic north towards
  * the visible face; the pole base is never inferred from this bearing or from traffic flow. */
-export function roadSign(d:Survey,id:string,kind:SignKind,x:number,z:number,yaw:number,withPost=true,atHeight?:number){
-  const k=yaw*Math.PI/180,n:XZ=[Math.sin(k),Math.cos(k)],t:XZ=[Math.cos(k),-Math.sin(k)];
+export function roadSign(d:Survey,id:string,kind:SignKind,x:number,z:number,yaw:number,withPost=true,atHeight?:number,space:"survey"|"standalone"="survey"){
+  const k=yaw*Math.PI/180,n:XZ=[Math.sin(k),Math.cos(k)],t:XZ=space==="survey"?[-Math.cos(k),Math.sin(k)]:[Math.cos(k),-Math.sin(k)];
   const p=(u:number,y:number,offset=0):XYZ=>[x+t[0]*u+n[0]*offset,y,z+t[1]*u+n[1]*offset];
   const h=atHeight??(kind==="no-stopping"?3.35:2.86),norm:XYZ=[n[0],0,n[1]];
   if(withPost){
@@ -55,5 +55,5 @@ export function roadSign(d:Survey,id:string,kind:SignKind,x:number,z:number,yaw:
 }
 export const signCards=(["crossing","no-stopping","parking","priority","hump"] as const).map(kind=>
   observedCard("ru-sign-"+kind,({crossing:"Пешеходный переход", "no-stopping":"Остановка запрещена",parking:"Парковка",priority:"Главная дорога",hump:"Неровность"})[kind],"Общие / Дорожные знаки",
-    "Общая модель знака нового пака: геометрия, щит и рисунок без фотографий.",lod=>{const d=new Survey(lod);roadSign(d,"sign",kind,0,0,0);return d.model();}));
+    "Общая модель знака нового пака: геометрия, щит и рисунок без фотографий.",lod=>{const d=new Survey(lod);roadSign(d,"sign",kind,0,0,0,true,undefined,"standalone");return d.model();}));
 

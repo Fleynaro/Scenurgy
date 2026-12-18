@@ -55,6 +55,7 @@ function getRings(group) {
 }
 const atlas=[
   {id:'karl-marx-4',group:'105887111',label:'57228420',number:'4'},
+  {id:'karl-marx-6',group:'57228191',label:'57228191',number:'6',exteriorOnly:true},
   {id:'karl-marx-6a',group:'57228419',label:'57228419',number:'6А'},
 ];
 for(const config of atlas){
@@ -86,7 +87,7 @@ for(const config of atlas){
   // An entrance record has no building FK. Require a residential record very
   // near a true exterior edge AND below the source uncertainty; never use an
   // adjacent feature (or a road/rail entrance). Preserve the source position.
-  for(const [row,ch] of rows)for(const [index,f] of ch.features.entries()){
+  if(!config.exteriorOnly)for(const [row,ch] of rows)for(const [index,f] of ch.features.entries()){
     if(f.sourceLayer!=='entrance'||f.properties.bld_ft_type_name!=='urban-residential'||f.geometry.type!=='Point')continue;
     const p=home(row,f.geometry.coordinates);
     const matches=parts.flatMap(part=>part.rings[0].map((a,i,r)=>[distance(p,a,r[(i+1)%r.length]),part.id,i])).sort((a,b)=>a[0]-b[0]);
@@ -98,3 +99,4 @@ for(const config of atlas){
   fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,JSON.stringify(out)+'\n');
   console.log(config.id,parts.map(p=>[p.id,p.height,p.rings[0].length]),doors.length,'residential entrances');
 }
+

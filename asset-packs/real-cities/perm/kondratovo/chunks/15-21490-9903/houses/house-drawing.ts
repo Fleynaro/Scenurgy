@@ -7,7 +7,7 @@ export interface HouseSource {
   parts:{id:string;height:number;rings:number[][][];roof:number[];source:(string|number)[][]}[];
   doors:{source:(string|number)[];no:string;point:number[];part:string;edge:number}[];
 }
-interface Arch { key:string; style:"silicate"|"ochre"; levels:(part:HouseSource["parts"][number])=>number; }
+interface Arch { key:string; style:"silicate"|"ochre"|"mixed6"; levels:(part:HouseSource["parts"][number])=>number; }
 const position=(s:HouseSource,p:number[]):XZ=>sourcePoint(s.anchorTile[1]!,p[0]!/s.units,p[1]!/s.units,s.anchorTile[0]!);
 const mag=(a:XZ,b:XZ)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const area=(p:readonly XZ[])=>p.reduce((v,a,i)=>{const b=p[(i+1)%p.length]!;return v+a[0]*b[1]-a[1]*b[0]},0)/2;
@@ -22,7 +22,8 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
   for(const [pi,part] of s.parts.entries()){
     const raw=absolute[pi]!,rings=raw.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
     const root=arch.key+"."+part.id, H=part.height, floors=arch.levels(part), step=(H-.5)/floors;
-    const painted:Ink=arch.style==="ochre"?(H>=24?"umber":"honey"):"pale";
+    const community=arch.style==="mixed6";
+    const painted:Ink=community?(H>=29?"umber":"warmBrick"):arch.style==="ochre"?(H>=24?"umber":"honey"):"pale";
     // Adjacent wings have recorded heights. Do not populate interior shared
     // walls with windows; test each window centre at its own storey height.
     const hidden=(p:XZ,y:number)=>s.parts.some((other,i)=>i!==pi&&other.height>y+.05&&
@@ -55,6 +56,29 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           const height=Math.min(3.35,H);
           rect(face+".basecourse","basecourse","rust",len/2,(height+plinth)/2,len,height-plinth,.01);
         }
+        // Matched public E267/D272 views: the tall residential faces of №6 are
+        // yellow clay brick above a broad cocoa lower field. Narrow light courses
+        // return around corners. The low shared wing stays pale; no interior is modelled.
+        if(community){
+          if(H>6.2){
+            const top=Math.min(H-.25,10.05);
+            rect(face+".brownBase","brickCourse","deepBrick",len/2,(top+plinth)/2,len,top-plinth,.013);
+            for(const y of [5.1,7.88,10.0,12.78])if(y<H-.3)
+              rect(face+".stripe"+Math.round(y*100),"brickCourse",y<10?"goldBrick":"warmBand",len/2,y,len,.32,.022);
+            // The dark vertical return borders the tall central gap near the inner
+            // corners. Slice against the original wall chain; no widening or moving.
+            if(H>=24){
+              const tracks=[0,len,...[-149.1,-110.1].map(z=>(z-oz-a[1])/t[1]).filter(x=>x>0&&x<len)].sort((l,r)=>l-r);
+              for(let j=1;j<tracks.length;j++){const lo=tracks[j-1]!,hi=tracks[j]!,u=(lo+hi)/2,z=at(u,0)[2]+oz;
+                if(z>-149.1&&z< -110.1 && (n[0]>.24||Math.abs(n[1])>.72))
+                  rect(face+".towerReturn"+j,"recessBrick","darkBrick",u,H/2,hi-lo,H,.026);}
+            }
+          }else{
+            for(let band=0;band<3;band++){const hh=[.26,.105,.14][band]!,y=H-[.31,.69,1.08][band]!;
+              if(y>1.0)rect(face+".lowBands."+band,"brickCourse",band===0?"warmBand":"goldBrick",len/2,y,len,hh,.027);}
+            if(H>=5.6)rect(face+".bandBelowWindows","brickCourse","warmBand",len/2,2.50,len,.21,.03);
+          }
+        }
         // September archive images A and C document retail conversions on the western wall of
         // №4. They meet the actual angled wall rather than allocating a freestanding shop or
         // crossing the south return. The survey stores housing entrance anchors separately.
@@ -73,8 +97,10 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           const p=position(s,d.point),u=(p[0]-ox-a[0])*t[0]+(p[1]-oz-a[1])*t[1];
           const dn=(p[0]-ox-a[0])*n[0]+(p[1]-oz-a[1])*n[1];
           return {d,u,dn};});
-        const isBlankEnd=arch.style==="silicate"&&n[0]<-.87&&len>8&&len<15;
-        const pitch=arch.style==="silicate"?3.46:3.26;
+        // The southern gable of №4 is unfenestrated above the shop band in B0.
+        // The west-facing 13 m frontage next to it is NOT a gable: it has loggias.
+        const isBlankEnd=arch.style==="silicate"&&n[1]<-.88 && (a[1]+next[1])/2+oz < -102 && len>=6.15;
+        const pitch=arch.style==="silicate"?3.46:community?(H>6.2?3.19:3.25):3.26;
         const bays=isBlankEnd?1:Math.max(1,Math.floor((len-.4)/pitch+.38));
         const spacing=len/bays;
         for(let bay=0;bay<bays;bay++){
@@ -82,14 +108,18 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           // The street front of №4 has repeated enclosed *projecting* balconies,
           // not paint polygons. Stay off short stair returns. The opposite house
           // instead uses longer, continuous enclosed glazing on the ochre slabs.
-          const projects=arch.style==="silicate"&&len>=9&&!isBlankEnd&&((bay===1||bay===bays-2)&&bays>=4 || bays===3&&bay===1)&&
+          const projects=arch.style==="silicate"&&len>=9&&!isBlankEnd&&((bay===1||bay===bays-2)&&bays>=5 || bays===4&&bay===2 || bays===3&&bay===1)&&
             (n[0]<-.7||n[1]<-.65||n[1]>.6);
-          const ribbon=arch.style==="ochre"&&painted==="honey"&&len>10&&(Math.abs(n[0])>.72||Math.abs(n[1])>.72);
+          const easting=n[0]>.65,physicalZ=at(u,0)[2]+oz;
+          // Sun rooms on the public east faces of №6 are long horizontal sets, with
+          // individual light frames. The outer yellow bay normally has narrow windows.
+          const ribbon=arch.style==="ochre"&&painted==="honey"&&len>10&&(Math.abs(n[0])>.72||Math.abs(n[1])>.72)
+          || community && easting && (H>6.2?(physicalZ > -156.7 && physicalZ < -100.2):H>=5.5);
           for(let fl=0;fl<floors;fl++){
             const lower=.48+fl*step,wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+step*.52;
             const sp=at(u,cy,.16);if(hidden([sp[0],sp[2]],cy))continue;
             if(fl===0&&nearestDoors.some(e=>Math.abs(u-e.u)<1.9))continue;
-            if(isBlankEnd && fl>0 && fl%2===0)continue;
+            if(isBlankEnd && fl>0)continue;
             const id=face+".bay."+bay+"."+fl, dark:Ink=(i*17+bay*5+fl*3)%11<3?"glass2":(i+bay*3+fl*11)%7===0?"glass3":"glass";
             if(fl===0&&shopfront){
               const z=at(u,0)[2]+oz,shopWidth=Math.min(spacing*.79,2.7),g=1.48;
@@ -114,7 +144,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
                     for(let col=0;col<=5;col++){const lit=col<5&&(bits&(1<<(4-col)))!==0;
                       if(lit&&run<0)run=col;
                       if(!lit&&run>=0){const count=col-run;
-                        rect(shop+".letter."+ci,"signLetter","white",u+((ci*6+run+count/2)-17.5)*cell,2.76+(2-row)*cell,
+                        rect(shop+".letter."+ci,"signLetter","white",u+((ci*6+run+count/2)-17.5)*cell*(t[0]*-n[1]+t[1]*n[0])*(centered?-1:1),2.76+(2-row)*cell,
                           count*cell,cell*.96,.152);run=-1;}}}
                 }
               }
