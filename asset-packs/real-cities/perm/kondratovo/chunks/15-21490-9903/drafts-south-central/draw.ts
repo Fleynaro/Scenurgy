@@ -3,7 +3,7 @@ import {nativeModel} from "../../../native-frame";
 import type {ArchiveBuilding, CM, Shape} from "../../../area/types";
 export type ScFinish = "structure"|"residential"|"education"|"civic";
 export type ScRoof = "flat"|"mono"|"gable";
-export interface ScPartSpec { readonly id:string; readonly use:ScFinish; readonly wall:Ink; readonly roof:Ink; readonly profile:ScRoof; readonly photoBaseRidgeM?:number; readonly photographedEaveRunM?:number; }
+export interface ScPartSpec { readonly id:string; readonly use:ScFinish; readonly wall:Ink; readonly roof:Ink; readonly profile:ScRoof; readonly photoBaseRidgeM?:number; readonly photographedEaveRunM?:number; readonly authoredEdges?:readonly number[]; }
 export interface ScDoor {readonly source:string;readonly number:string;readonly cm:CM;readonly part:string;readonly poly:number;readonly edge:number;}
 export interface ScOwner {
  readonly group:ArchiveBuilding;readonly number:string;readonly parts:readonly ScPartSpec[];readonly doors:readonly ScDoor[];
@@ -61,7 +61,8 @@ function shell(s:Survey,prefix:string,shape:Shape,h:number,spec:ScPartSpec,doors
    const ua=field.value(a),ub=field.value(b);
    const splits=field.breaks.map(cut=>(cut-ua)/(ub-ua)).filter(t=>t>0&&t<1).sort((a,b)=>a-b);
    const sequence:CM[]=[a,...splits.map((t):CM=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]),b];
-   for(let m=1;m<sequence.length;m++){const p=sequence[m-1]!,q=sequence[m]!;s.quad(id,"draftExteriorWall",spec.wall,point(p,0),point(q,0),point(q,field.height(q)),point(p,field.height(p)),normal);}
+   const authoredEast=!archive&&ri===0&&spec.authoredEdges?.includes(i)===true;
+   if(!authoredEast||s.lod==="far")for(let m=1;m<sequence.length;m++){const p=sequence[m-1]!,q=sequence[m]!;s.quad(id,"draftExteriorWall",spec.wall,point(p,0),point(q,0),point(q,field.height(q)),point(p,field.height(p)),normal);}
    if(archive||ri!==0||s.lod==="far")continue;
    // Small unmapped utility footprints are ambiguous: don't turn every shed
    // into a dwelling or invent a garage entrance behind a neighbour's fence.
@@ -69,7 +70,7 @@ function shell(s:Survey,prefix:string,shape:Shape,h:number,spec:ScPartSpec,doors
    if(spec.photographedEaveRunM!==undefined&&nz>.7&&l>6)layer(.02,l-.02,wallTop-.12,wallTop-.018,.045,".northEave","partiallyObservedEave","umber");
    const entrances=doors.filter(x=>x.edge===i);
    if(l>1.15&&wallTop>1.5){layer(.018,l-.018,.035,Math.min(wallTop*.12,.42),.012,".base","draftPlinth","seamConcrete");}
-   if(spec.use!=="structure"&&wallTop>=3&&l>=4.5){
+   if(!authoredEast&&spec.use!=="structure"&&wallTop>=3&&l>=4.5){
     const count=Math.floor(l/(spec.use==="education"?3.9:3.55)),levels=Math.max(1,Math.floor(wallTop/2.95)),step=l/count;
     for(let row=0;row<levels;row++){const bot=row*(wallTop/levels)+.84,top=Math.min(wallTop-.29,bot+1.25);if(top<=bot)continue;
      for(let k=0;k<count;k++){const u=(k+.5)*step,resk=doors.some(dr=>row===0&&dr.edge===i&&Math.abs((dr.cm[0]-a[0])/100*ux+(dr.cm[1]-a[1])/100*uz-u)<1.6);if(resk)continue;
@@ -87,13 +88,13 @@ function shell(s:Survey,prefix:string,shape:Shape,h:number,spec:ScPartSpec,doors
 }
 /** Individual modules each freeze only their own geometry and review record.
  * The shape is in global ENU centimetres, identical in gameplay streaming and in the parent district. */
-export function southCentralDraft(config:ScOwner,extra?: (s:Survey)=>void){
+export function southCentralDraft(config:ScOwner,extra?: (s:Survey,config:ScOwner)=>void){
  const place=(s:Survey,mode:"panorama"|"archive")=>{
   for(const part of config.group.parts){const spec=config.parts.find(x=>x.id===part.id)!;for(const [j,poly] of part.polys.entries()){
    if(part.h===null)continue; // none in this batch; never fabricate the height of an unmapped building.
    shell(s,"sc.g"+config.group.id+".p"+part.id+".s"+j,poly,mode==="panorama"?(spec.photoBaseRidgeM??part.h):part.h,spec,config.doors.filter(d=>d.part===part.id&&d.poly===j),mode==="archive");
   }}
-  if(mode==="panorama")extra?.(s);
+  if(mode==="panorama")extra?.(s,config);
  };
  const card=observedCard("perm-kondratovo-sc-"+config.group.id,"Кондратово · "+(config.number?"№"+config.number:"объект "+config.group.id),"Пермь / Кондратово / 15-21490-9903 / Черновые здания",config.evidence,lod=>{
   const s=new Survey(lod);place(s,"panorama");const model=s.model({"Source group":config.group.id,"Facade evidence":config.evidence,"Mapped residential entrances":config.doors.length});
