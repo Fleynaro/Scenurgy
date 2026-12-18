@@ -65,6 +65,7 @@ import type {
   Instance,
   Issue,
   LandUse,
+  Lod,
   PageInput,
   Parts,
   Reservation,
@@ -105,6 +106,7 @@ import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
 import { privateSector, privateSectorFenceMeshes } from "./private-sector";
 import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
 import { furnishPrivateLot } from "./private-lot-program";
+import { furnishMotorRear, type NativeMeasure, type YardMeasure } from "./private-motor-program";
 import { pavementRise } from "./forecourt";
 import { corners, offset, relative } from "./metric";
 import type { streets } from "./network";
@@ -1324,11 +1326,12 @@ export async function infill(
     // piers are out of it. Resolve those dependencies but publish only
     // their normal native demands, never enlarge the visible house.
     const perimeter = privateBoundaryPlan(lot, slots, homeLots, plan.paved, input, surface);
-    const enclosure = !perimeter && homeEnclosurePlan(lot, slots, plan, surface, input);
+    const enclosure = perimeter ? undefined : homeEnclosurePlan(lot, slots, plan, surface, input);
     const entryUse = entryIntent(lot, slots, plan, input);
     const yardStart = instances.length;
     let yardHome: Instance | undefined, yardApron: Instance | undefined;
     let yardShed: { item:Instance; asset:Asset } | undefined;
+    const yardMeasure = new Map<string,NativeMeasure>();
     let privateHome: Instance | undefined, privateGate: Instance | undefined;
     const privateFront: Instance[] = [];
     const threshold = garageThreshold(lot, slots, input, surface, plan);
@@ -1352,8 +1355,10 @@ export async function infill(
       // to certify its threshold but do not publish its invisible meshes.
       const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
       const rearSupport = gradeContacts && (id === lot.id || id === lot.id + ":dining" || id === lot.id + ":orchard");
+      const yardObstacle = Boolean(enclosure?.drive && id!==lot.id &&
+        options.some(o=>o.classId!=="public-paving"&&o.classId!=="fence"&&o.classId!=="garage-row"));
       const homeSupport = enclosure && (id === lot.id || id === lot.id + ":paving" ||
-        (enclosure.shed && id===lot.id+":garage"));
+        (enclosure.shed && id===lot.id+":garage") || yardObstacle);
       const garageSupport = threshold && (id === threshold.home || id === threshold.shed || id === threshold.slab);
       if (input.crop && outsideCrop && !boundarySupport && !homeSupport && !garageSupport &&
         !(rearSupport && touches(input.crop, lot.bounds)) &&
@@ -1507,6 +1512,16 @@ export async function infill(
         if (enclosure && id === lot.id + ":paving" && layout === "garden-home") yardApron = instance;
         if (enclosure && id === lot.id + ":garage" && kind==="garage-row")
           yardShed={item:instance,asset:result.asset};
+        if (enclosure?.drive && homeSupport) yardMeasure.set(id,async lod=>{
+          if(lod===input.lod)return {item:instance,asset:result.asset};
+          const answer=await input.resolve({...request,lod});
+          if(answer.issue||answer.asset.providerId!==providerId)return;
+          const stock=answer.asset,a=stock.anchor??{x:0,y:0,z:0};
+          const fixedYaw=lot.yaw+(slot.turn??0)-(stock.frontYaw??0);
+          const ref=offset(base,fixedYaw,-a.x,-a.z);
+          return {asset:stock,item:{...instance,at:{...ref,y:y+local.y-a.y},yaw:fixedYaw,
+            params:stock.params,meshes:stock.meshes}};
+        });
         if (id === lot.id) {
           dwelling = result.asset;
           if (!outsideCrop && providerId === "russia.church") parishes.push({church:instance,lot});
@@ -1588,7 +1603,42 @@ export async function infill(
       instances.push(...[...closure, ...activities].map(i => ({ ...i, meshes: pool(i.meshes) })));
     }
     if (enclosure && yardHome && yardApron && dwelling) {
-      const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input, yardShed);
+      let fullEnclosure = false;
+      const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input, yardShed,
+        () => { fullEnclosure = true; });
+      if (fullEnclosure && enclosure.drive) {
+        const survey=async(lod:Lod):Promise<YardMeasure|undefined>=>{
+          const members=await Promise.all([...yardMeasure].map(async ([id,read])=>[id,await read(lod)] as const));
+          if(members.some(([,v])=>v===undefined))return;
+          const stock=new Map(members),home=stock.get(lot.id),apron=stock.get(lot.id+":paving"),
+            shed=stock.get(lot.id+":garage");
+          if(!home||!apron)return;
+          return {home,apron:apron.item,...(shed&&{shed}),obstacles:members.flatMap(([id,v])=>
+            v&&id!==lot.id&&id!==lot.id+":paving"&&id!==lot.id+":garage"&&
+            v.item.classId!=="fence"&&v.item.classId!=="public-paving"?[v]:[])};
+        };
+        const profiles=await Promise.all(([0,1,2] as const).map(survey));
+        const rear = profiles.every((p):p is YardMeasure=>p!==undefined)
+          ? await furnishMotorRear(lot,enclosure,profiles,surface,input,async lod=>{
+            const p=profiles[lod]!;
+            let verified=false;
+            await buildHomeEnclosure(enclosure,lot,p.home.item,p.home.asset,p.apron,
+              {...input,lod},p.shed,()=>{verified=true;});
+            return verified;
+          }) : undefined;
+        if (rear) {
+          // Alter only grass over the actual walking surface, keep the
+          // same signed paving, porch, driveway and orchard. Uncropped
+          // placements choose the same route even in a rear-only tile.
+          const oldTurf=instances.findIndex((i,n)=>n>=yardStart&&i.id===lot.id+":sward");
+          if(oldTurf>=0) {
+            const turf=gardenGrass(lot,yardApron,input.map.seed,input.lod,undefined,rear.mask);
+            if(turf)instances[oldTurf]={...turf,meshes:pool(turf.meshes)};
+            else instances.splice(oldTurf,1);
+          }
+          instances.push(...rear.items.map(i=>({...i,meshes:pool(i.meshes)})));
+        }
+      }
       if (closed.length) {
         // Withdraw the previous ornamental front strips only after the
         // full perimeter resolves. A failed course leaves the old yard.

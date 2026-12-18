@@ -209,7 +209,8 @@ function containedMotorFence(meshes:Asset["meshes"],plan:HomeEnclosure,lot:Parce
  * their real vertices extend across the already declared frontage seam.
  */
 export async function buildHomeEnclosure(fitted:HomeEnclosure,lot:Parcel,home:Instance,
-  silhouette:Asset,apron:Instance,input:PageInput,outbuilding?:NativeBuilding):Promise<Instance[]>{
+  silhouette:Asset,apron:Instance,input:PageInput,outbuilding?:NativeBuilding,
+  onVerified?:()=>void):Promise<Instance[]>{
   if(home.id!==fitted.id||home.classId!=="house"||apron.id!==home.id+":paving"||
      apron.providerId!=="base.public-paving"||apron.params?.layout!=="garden-home"||
      apron.params.drive!==fitted.drive||apron.params.rise!==.23||
@@ -258,5 +259,6 @@ export async function buildHomeEnclosure(fitted:HomeEnclosure,lot:Parcel,home:In
     result.push({id,source:lot.source,classId:"fence",providerId:stock,at:{...lot.at,y:fitted.ground+.23},
       yaw:lot.yaw,meshes,params:body.params,context:lot.context});
   }
+  onVerified?.();
   return result;
 }

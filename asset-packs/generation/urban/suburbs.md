@@ -179,3 +179,23 @@ the same door, driveway and supporting terrace. Station footprints are
 water, relief and pin vetoes still take priority. [The corner test](../../../tests/integration/vector/suburb-wayside.test.ts)
 checks the actual trimmed road edge, a neighbouring observer, the packet
 budget and the same house in Near and Far.
+
+## Working and family rear gardens
+
+A single driveway does not make a full household plot. [The rear programme](private-motor-program.ts)
+can join the original footpath to a rear room on the other side of the house
+from the garage. It physically reserves the continuous 1.36 m walk before
+selecting native stock. A wide growing yard takes a greenhouse with beds;
+a shallower productive yard can take a trellis with parallel beds. A cold
+or non-cultivated parcel can instead have a sitting room with planters.
+There is no random scatter into spare frontage or street land.
+
+Every measured room uses the pooled Near/Mid/Far envelope of the actual
+house, shed, table and plants. The whole stock offer must also fit in
+all three tiers; crossing a camera threshold cannot relocate it. The
+original garage lane, porch, fence and lawn remain; only grass blades
+over the new stone walking surface are omitted. Owner and authored
+context constraints, water, wet ground and non-flat surfaces are hard
+vetoes. [Native checks](../../../tests/integration/vector/russian-private-motor-program.test.ts)
+probe the existing gameplay walking index, weather choice and protected
+authoring independently of the street generator.

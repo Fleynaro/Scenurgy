@@ -198,7 +198,7 @@ export function gardenGrass(
       const z = bank
         ? z0 + (z1 - z0) * (0.5 + 0.3 * (zeta - 0.5) + 0.18 * Math.sin(x * 2.3 + key))
         : v0;
-      if (rearGrade?.blocked(x,z)) continue;
+      if (rearGrade?.blocked(x,z)||exclusion?.(x,z,bank ? .25 : .146)) continue;
       const h = bank
         ? (0.19 + 0.16 * length + 0.15 * band) * (1 - 0.53 * snow)
         : (wild ? 0.12 + 0.21 * length : back ? 0.08 + 0.15 * length : 0.052 + 0.094 * length) *
@@ -273,7 +273,7 @@ export function gardenGrass(
           height = 0.35 + random() * 0.31;
         const angle = random() * 3.14;
         const tint: Tint = [0.84, 0.92, 0.8];
-        if (rearGrade?.blocked(x,z)) continue;
+        if (rearGrade?.blocked(x,z)||exclusion?.(x,z,span)) continue;
         for (let card = 0; card < (lod === 0 ? 2 : 1); card++) {
           const theta = angle + Math.PI * 0.5 * card;
           const start = xyz.length / 3;
