@@ -24,12 +24,14 @@ import {drawShkolnayaNorthwestLane,shkolnayaNorthwestLaneBounds} from "../observ
 
 import {drawShkolnayaCourtSpine,shkolnayaCourtSpineBounds} from "../observed-shkolnaya-court-spine";
 
+import {drawYablokovaEastCourt,yablokovaEastCourtBounds} from "../observed-yablokova-east-court";
+
 const sharedBounds:Record<string,readonly number[]>={...data.bounds};
-for(const [cell,b] of [...Object.entries(yablokovaCourtyardBounds),...Object.entries(shkolnayaInnerPassageBounds),...Object.entries(shkolnayaEastExitBounds),...Object.entries(tealCourtBounds),...Object.entries(shkolnayaCrossingVergeBounds),...Object.entries(public4071072825Bounds),...Object.entries(clinicVergeBounds),...Object.entries(outdoorArtemyevskayaWalkBounds),...Object.entries(shkolnayaCourtConnectorBounds),...Object.entries(shkolnayaNorthRowBounds),...Object.entries(shkolnayaNorthwestLaneBounds),...Object.entries(shkolnayaCourtSpineBounds)]){
+for(const [cell,b] of [...Object.entries(yablokovaCourtyardBounds),...Object.entries(shkolnayaInnerPassageBounds),...Object.entries(shkolnayaEastExitBounds),...Object.entries(tealCourtBounds),...Object.entries(shkolnayaCrossingVergeBounds),...Object.entries(public4071072825Bounds),...Object.entries(clinicVergeBounds),...Object.entries(outdoorArtemyevskayaWalkBounds),...Object.entries(shkolnayaCourtConnectorBounds),...Object.entries(shkolnayaNorthRowBounds),...Object.entries(shkolnayaNorthwestLaneBounds),...Object.entries(shkolnayaCourtSpineBounds),...Object.entries(yablokovaEastCourtBounds)]){
  const p=sharedBounds[cell];
  sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
 }
-export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds & typeof shkolnayaInnerPassageBounds & typeof shkolnayaEastExitBounds & typeof tealCourtBounds & typeof shkolnayaCrossingVergeBounds & typeof public4071072825Bounds & typeof clinicVergeBounds & typeof outdoorArtemyevskayaWalkBounds & typeof shkolnayaCourtConnectorBounds & typeof shkolnayaNorthRowBounds & typeof shkolnayaNorthwestLaneBounds & typeof shkolnayaCourtSpineBounds>;
+export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds & typeof shkolnayaInnerPassageBounds & typeof shkolnayaEastExitBounds & typeof tealCourtBounds & typeof shkolnayaCrossingVergeBounds & typeof public4071072825Bounds & typeof clinicVergeBounds & typeof outdoorArtemyevskayaWalkBounds & typeof shkolnayaCourtConnectorBounds & typeof shkolnayaNorthRowBounds & typeof shkolnayaNorthwestLaneBounds & typeof shkolnayaCourtSpineBounds & typeof yablokovaEastCourtBounds>;
 export const shkolnayaObservedGroundMetrics=data.metrics;
 export const shkolnayaObservedGroundEvidence=source.observations;
 type Props={tag:string;kind:string;at:readonly number[];cell:string;height?:number;radius?:number;ends?:readonly (readonly number[])[]};
@@ -90,5 +92,5 @@ export function drawShkolnayaObservedGround(s:Survey,cell?:string){
  const courtyard=drawYablokovaCourtyard(s,cell);
  const passage=drawShkolnayaInnerPassage(s,cell);
  const eastExit=drawShkolnayaEastExit(s,cell);
- return {triangles,items,frontage,courtyard,passage,eastExit,tealCourt:drawTealCourt(s,cell),verges:drawShkolnayaCrossingVerges(s,cell),publicExterior:public4071072825.place(s,cell),clinicVerge:drawClinicVerge(s,cell),outdoorStreetWalk:drawOutdoorArtemyevskayaWalk(s,cell),courtConnector:drawShkolnayaCourtConnector(s,cell),northRow:drawShkolnayaNorthRow(s,cell),northwestLane:drawShkolnayaNorthwestLane(s,cell),courtSpine:drawShkolnayaCourtSpine(s,cell)};
+ return {triangles,items,frontage,courtyard,passage,eastExit,tealCourt:drawTealCourt(s,cell),verges:drawShkolnayaCrossingVerges(s,cell),publicExterior:public4071072825.place(s,cell),clinicVerge:drawClinicVerge(s,cell),outdoorStreetWalk:drawOutdoorArtemyevskayaWalk(s,cell),courtConnector:drawShkolnayaCourtConnector(s,cell),northRow:drawShkolnayaNorthRow(s,cell),northwestLane:drawShkolnayaNorthwestLane(s,cell),courtSpine:drawShkolnayaCourtSpine(s,cell),yablokovaEast:drawYablokovaEastCourt(s,cell)};
 }
