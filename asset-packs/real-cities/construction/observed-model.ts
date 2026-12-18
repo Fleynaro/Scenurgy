@@ -35,6 +35,7 @@ export const swatches = {
   zinc:[0x9ca5a5,"metal",.46,.65,"metal"], black:[0x383c3a,"enamel",.6,.30,"metal"],
   white:[0xf2eee3,"enamel",.52,.04,"metal"], blue:[0x245d99,"enamel",.46,.08,"metal"],
   yellow:[0xe2eb45,"enamel",.51,.04,"metal"], red:[0xd65344,"enamel",.56,.04,"metal"],
+  tanShingle:[0x8f7e68,"asphalt",.90,0,"roofing"],
   roofCyan:[0x438f9b,"metal",.62,.37,"metal"], shopCharcoal:[0x354246,"metal",.77,.13,"metal"],
   shopWalnut:[0x563b34,"timber",.85,0,"wood"], creamSlat:[0xcbb89b,"timber",.82,0,"wood"],
   bark:[0x71624f,"timber",.92,0,"wood"], leaf:[0x526c3c,"plaster",.95,0,"foliage"],

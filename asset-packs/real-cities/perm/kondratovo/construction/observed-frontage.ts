@@ -4,7 +4,8 @@ import type {StudyHeightMode} from "./surveyed-house";
 
 export type VerifiedSource=ArchiveBuilding&{
  readonly ownerTile:string;readonly label:string;
- readonly pitched?:{readonly part:string;readonly eaveM?:number;readonly triangles:readonly (readonly XYZ[])[];readonly borders:readonly (readonly XYZ[])[]}
+ readonly pitched?:{readonly part:string;readonly eaveM?:number;readonly triangles:readonly (readonly XYZ[])[];readonly borders:readonly (readonly XYZ[])[];
+   readonly risers?:readonly {readonly points:readonly [XYZ,XYZ,XYZ,XYZ];readonly outward:XYZ}[]}
 };
 export interface FrontWall {
  readonly key:string;readonly length:number;readonly top:number;readonly lod:LOD;
@@ -33,14 +34,27 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
   const offset:XZ=center?[(Math.max(...tx)+Math.min(...tx))/2,(Math.max(...tz)+Math.min(...tz))/2]:[0,0];
   const orient=(x:number,z:number,y:number):XYZ=>[x-offset[0],y,z-offset[1]];
   const geo=(q:Shape)=>q.rings.map(r=>r.map(([x,z])=>[x/100,z/100] as XZ));
-  let top=0,edges=0;
+  let top=0,edges=0,archiveMissingHeight=0;
   for(const p of source.parts){
-   if(p.h===null)throw Error("Recorded construction has no height: "+p.id);
-   const tall=design.renderHeight?.(p.id,p.h,mode)??p.h;
    const roof=mode==="panorama"&&source.pitched?.part===p.id?source.pitched:undefined;
+   if(p.h===null)archiveMissingHeight++;
+   if(p.h===null&&!roof){
+    // Match the archive's established footprint-only fallback. The source
+    // has no evidence for a height, so do not accidentally render the
+    // photograph refinement when the caller asks to compare archive mode.
+    for(const [pi,q] of p.polys.entries()){
+     const v=[...geo(q).flat(),...(q.extra??[]).map(([x,z])=>[x/100,z/100] as XZ)];
+     for(let j=0;j<q.roof.length;j+=3)scene.tri("kondratovo."+source.id+"."+p.id+".outline"+pi+".footprint","sourceFootprint","stone",
+      orient(...v[q.roof[j]!]!,.013),orient(...v[q.roof[j+1]!]!,.013),orient(...v[q.roof[j+2]!]!,.013),[0,1,0]);
+    }
+    continue;
+   }
+   const roofTop=Math.max(0,...(roof?.triangles??[]).flatMap(t=>t.map(v=>v[1])));
+   const sourceOrRefined=p.h??roofTop;
+   const tall=design.renderHeight?.(p.id,sourceOrRefined,mode)??sourceOrRefined;
    const slab=roof?(roof.eaveM??3.35):tall;
    const openPlan=mode==="panorama";
-   top=Math.max(top,tall,...(roof?.triangles??[]).flatMap(t=>t.map(v=>v[1])));
+   top=Math.max(top,tall,roofTop);
    for(const [pi,q] of p.polys.entries()){
     const id="kondratovo."+source.id+"."+p.id+".outline"+pi, rings=geo(q);
     const v=[...rings.flat(),...(q.extra??[]).map(([x,z])=>[x/100,z/100] as XZ)];
@@ -51,6 +65,10 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
     }
     if(roof&&pi===0)for(const t of roof.triangles){
      const [a,b,c]=t as readonly[XYZ,XYZ,XYZ];scene.tri(id+".foldedRoof","metalRoof",design.roof,orient(a[0],a[2],a[1]),orient(b[0],b[2],b[1]),orient(c[0],c[2],c[1]),[0,1,0]);
+    }
+    if(roof&&pi===0)for(const [i,r] of (roof.risers??[]).entries()){
+     const q=r.points.map(([x,y,z])=>orient(x,z,y)) as unknown as readonly[XYZ,XYZ,XYZ,XYZ];
+     scene.quad(id+".roofRiser"+i,"upperWall",design.gableInk??design.mainInk,...q,r.outward);
     }
     for(const [ri,r] of rings.entries()){const sign=Math.sign(area(r))*(ri?-1:1);
      for(const [i,a] of r.entries()){
@@ -95,7 +113,7 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
     }
    }
   }
-  return {sourceGroup:source.id,archiveOwner:source.ownerTile,archivedParts:source.parts.length,exactWallEdges:edges,archiveRoofMaxM:Math.max(...source.parts.map(p=>p.h??0)),displayedRoofMaxM:top,verifiedPublicStations:design.witnesses.length,selectedHeight:mode};
+  return {sourceGroup:source.id,archiveOwner:source.ownerTile,archivedParts:source.parts.length,exactWallEdges:edges,archiveRoofMaxM:Math.max(...source.parts.map(p=>p.h??0)),archiveMissingHeight,displayedRoofMaxM:top,verifiedPublicStations:design.witnesses.length,selectedHeight:mode};
  }
  const card=observedCard("perm-kondratovo-"+source.id,design.heading,"Пермь / Кондратово / "+design.category,design.description,
   lod=>{const d=new Survey(lod);return d.model(place(d,"panorama",true));});

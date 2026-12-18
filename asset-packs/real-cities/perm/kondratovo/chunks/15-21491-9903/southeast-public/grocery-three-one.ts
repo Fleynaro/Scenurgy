@@ -7,7 +7,7 @@ import {observedFrontage,sign,windows,type VerifiedSource} from "../../../constr
 export const southGroceryThreeOne=observedFrontage(source as unknown as VerifiedSource,{
  heading:"Кондратово • магазин 3/1 у Садового Кольца",category:"Магазины",
  description:"Небольшой магазин на юго-востоке: вертикальная серая и горизонтальная светлая обшивка, широкая северная витрина и красные буквы над входом. Снимки августа 2023.",
- witnesses:["1408441895_649039199_23_1691909416","1408441967_649038615_23_1691909415","1408442074_649037503_23_1691909413"],
+ witnesses:["1408441895_649039199_23_1691909416","1408441967_649038615_23_1691909415","1408442074_649037503_23_1691909412"],
  mainInk:"zinc",base:"stone",roof:"roof",
  draw(w,mode){
   if(mode==="archive")return;
