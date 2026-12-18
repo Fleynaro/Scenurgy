@@ -4,9 +4,10 @@ import roofMeshes from "./reviewed-roofs.json";
 import {furtherCentralFronts} from "./slobodskaya-front-evidence";
 import {middleSlobodskayaFronts} from "./middle-slobodskaya-evidence";
 import {upperSlobodskayaFronts} from "./upper-slobodskaya-evidence";
+import {firstCentralTownhouses} from "./first-central-townhouse-evidence";
 
 
-export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable"|"middleGabledEntry"|"warmGarageHip"|"middleShallowBay"|"middleBayWing"|"middleTallHip"|"upperOrchardGable"|"upperWindowStack"|"upperPortico"|"upperGarageAndSideWindow";porchAt?:number};
+export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable"|"middleGabledEntry"|"warmGarageHip"|"middleShallowBay"|"middleBayWing"|"middleTallHip"|"upperOrchardGable"|"upperWindowStack"|"upperPortico"|"upperGarageAndSideWindow"|"centralRowFacing"|"centralRowEndGable"|"centralRowPorchWing";porchAt?:number};
 type Roof={faces:number[][][];closures:number[][][];riseM:number};
 const roofs:Readonly<Record<string,Readonly<Record<string,Roof>>>>=roofMeshes;
 /** Key = archive part/polygon/source edge; these are original rail endpoints in ENU metres,
@@ -15,6 +16,7 @@ const fronts:Readonly<Record<string,readonly StreetFrontWall[]>>={
  ...furtherCentralFronts,
  ...middleSlobodskayaFronts,
  ...upperSlobodskayaFronts,
+ ...firstCentralTownhouses,
  "5518419477":[
   {key:"p0.d0.r0.w7",a:[607.84,-163.86],b:[616.41,-164.82],h:6,wall:"warmBrick",style:"darkRibbon"},
   {key:"p0.d0.r0.w1",a:[616.1,-165.77],b:[626.57,-167.04],h:6,wall:"warmBrick",style:"darkRibbon"},
@@ -122,7 +124,26 @@ function drawFront(s:Survey,id:string,w:StreetFrontWall){
   s.quad(prefix+".metalPorchCanopy","observedSmallPorchRoof","brownSlateRoof",p(u-1.42,3.21,.015),p(u+1.42,3.21,.015),p(u+1.42,2.91,1.31),p(u-1.42,2.91,1.31),[0,1,0]);
   for(const u1 of [a,b])s.rod(prefix+".porchHandrail","observedEntryRail","shopWalnut",p(u1,1.45,1.04),p(u1,.79,2.20),.034,.030,5);
  }
- if(w.style==="upperOrchardGable"){
+ if(w.style==="centralRowEndGable"){
+  rect("observedDarkEndPlinth","deepBrick",0,l,.27,1.29,.013);
+  for(const [u,start] of [[.23,1.56],[.46,1.60],[.26,3.55],[.52,3.70],[.23,5.87],[.48,6.12],[.73,5.72]] as const){
+   const scale=Math.min(1,w.h/8),y0=start*scale,y1=(start+(start<2?.51:1.02))*scale;
+   panes(l*u,start<2?.92:start<5?.88:.81,y0,y1,start<2?1:2,"shopWalnut");
+  }
+ }else if(w.style==="centralRowFacing"){
+  for(const [i,t] of [ .21,.48,.77 ].entries()){
+   const W=Math.min(l*.205,1.55+i*.12),y=w.h>6?4.47:3.54;
+   panes(l*t,W,y,y+1.50,s.lod==="far"?2:3,"shopWalnut");
+  }
+  const t=w.porchAt??.3;
+  porch(l*t);const g=t>.50?.19:.78;
+  broadGarage(g*l,Math.min(l*.23,2.50));
+  if(w.h>6)panes(l*.63,Math.min(l*.15,1.32),6.34,7.26,2,"shopWalnut");
+  if(s.lod!=="far")s.box(prefix+".continuousCanopyFascia","observedCanopyFascia","agedBrownRibbedMetal",p(l*.52,3.22,.31),du,dn,l*.55,.16,.62);
+ }else if(w.style==="centralRowPorchWing"){
+  panes(l*.61,l*.25,1.03,2.40,2,"shopWalnut");
+  const u=l*.27;rect("visibleEntry","door",u-.46,u+.46,.43,2.25,.028);entries++;
+ }else if(w.style==="upperOrchardGable"){
   polyAttic(l*.51,6.53,1.01,true);
   panes(l*.35,l*.15,3.54,4.89,2,"shopWalnut");panes(l*.72,l*.12,3.25,4.63,2,"shopWalnut");
  }else if(w.style==="upperWindowStack"){
@@ -218,7 +239,7 @@ export function placeReviewedCentralPublicFront(s:Survey,id:string,owner:ReturnT
  const ids=new Set(houseFronts.map(w=>`rough${id}.${w.key}`));
  for(const key of Object.keys(houseRoofs))ids.add(`rough${id}.${key}.cap`);
  const core=owner.placeBase(new ReviewedPublicPlanePass(s,ids));
- const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"||middleSlobodskayaFronts[id]!==undefined||upperSlobodskayaFronts[id]!==undefined?"brownSlateRoof":"weatheredAnthraciteRoof";
+ const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"||middleSlobodskayaFronts[id]!==undefined||upperSlobodskayaFronts[id]!==undefined||firstCentralTownhouses[id]!==undefined?"brownSlateRoof":"weatheredAnthraciteRoof";
  let roofRise=0,windows=0,entries=0;
  for(const [key,r] of Object.entries(houseRoofs)){
   roofRise=Math.max(roofRise,r.riseM);
