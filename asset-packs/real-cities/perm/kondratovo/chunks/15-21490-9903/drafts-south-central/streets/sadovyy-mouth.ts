@@ -1,3 +1,4 @@
+import {drawSadovyyVerge} from "./sadovyy-verge";
 import type {Survey,XYZ} from "../../../../../../construction/observed-model";
 import data from "./sadovyy-mouth.json";
 export const southCentralStreetCell=data.cell;
@@ -11,6 +12,7 @@ const vertex=(v:P,y:number):XYZ=>[v[0]!,y,v[1]!];
  * No guess about private driveways, public parking stalls or their orientation.
  */
 export function drawSouthCentralStreets(s:Survey) {
+ drawSadovyyVerge(s);
  const stem="sc.road20324980.sadovyyMouth";
  // This is the polygon difference of the observed splay minus *all three*
  // existing source ribbons. No coplanar second road, and cars are not drawn.

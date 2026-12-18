@@ -1,3 +1,4 @@
+import {sadovyyPlants,sadovyyVerge} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/sadovyy-verge";
 import {describe,it,expect} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {drawSouthCentralStreets,southCentralStreetCell,southCentralStreetSources} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/sadovyy-mouth";
@@ -22,4 +23,11 @@ describe("Sadovyy Lane | independent surveyed street draft",()=>{
   expect(meshes.flatMap(m=>m.surfaces??[]).some(a=>a.part.includes("parking")||a.part.includes("paint"))).toBe(false);
   expect(Math.hypot(d.east.at(-1)![0]!-d.west.at(-1)![0]!,d.east.at(-1)![1]!-d.west.at(-1)![1]!)).toBeGreaterThan(7.5);
  });
-});
+
+ it("maps both independently sighted public plant bases inside the recorded verge and outside the through road",()=>{
+  const ring=tile.streets.find(f=>f.id===sadovyyVerge.lawnSource)!.polys![0]!.rings[0]!;
+  const inside=(x:number,z:number)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i]!,b=ring[j]!;if((a[1]!>z)!==(b[1]!>z)&&x<(b[0]!-a[0]!)*(z-a[1]!)/(b[1]!-a[1]!)+a[0]!)hit=!hit;}return hit;};
+  for(const p of sadovyyPlants)expect(inside(p.at[0]*100,p.at[1]*100)).toBe(true);
+  expect(sadovyyPlants[0]!.height).toBeGreaterThan(2*sadovyyPlants[1]!.height);
+  expect(sadovyyVerge.crossChecks).toHaveLength(2);expect(sadovyyVerge.lens.pixels).toHaveLength(2);
+ });});
