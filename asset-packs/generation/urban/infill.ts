@@ -597,6 +597,32 @@ function planningHome(input:PageInput,lot:Parcel,slot:Slot):EstateParkingHome|un
   return {id:slot.id,providerId:offer.providerId,entrances:doors.length,floors,entranceSource:"metadata"};
 }
 
+/** Re-group only the automatic residential programmes with identical
+ * stock family and floor count. Keep every entrance and estimated dwelling
+ * while allowing a small wing to become part of a longer native building. */
+function compactEstateBars(homes:readonly EstateParkingHome[]):readonly (readonly [EstateParkingHome,EstateParkingHome])[]{
+  const groups=new Map<string,EstateParkingHome>();
+  for(const home of homes){
+    const key=JSON.stringify([home.providerId,home.floors]);
+    const prior=groups.get(key);
+    groups.set(key,{...home,entrances:home.entrances+(prior?.entrances??0)});
+  }
+  const [first,second]=groups.values();
+  if(!first||groups.size>2)return [];
+  const fits=(home:EstateParkingHome)=>home.entrances>=(home.providerId==="russia.brezhnevka"?1:2)&&home.entrances<=3;
+  const offer=(a:EstateParkingHome,b:EstateParkingHome)=>[{...a,id:"first-bar"},{...b,id:"second-bar"}] as const;
+  if(second)return fits(first)&&fits(second)?[offer(first,second),offer(second,first)]:[];
+  const middle=Math.floor(first.entrances/2);
+  return [middle,middle+1,middle-1].flatMap(n=>{
+    const a={...first,entrances:n},b={...first,entrances:first.entrances-n};
+    return fits(a)&&fits(b)?[offer(a,b)]:[];
+  });
+}
+const nonEstateStock=new Set([
+  "tower-crane","industrial","tram-depot","garage-row","sports-court","school","place-of-worship",
+  "market-stall","play-slide","climbing-frame","sandpit","play-sandpit","commercial",
+]);
+
 /** @returns One group per signed block bank, BEFORE default site stock is
  * projected. The same pure decision is available to the skyline. Only
  * two ordinary private dwellings may donate space: a previous programme
@@ -621,6 +647,38 @@ export function sharedEstatePlans(lots:readonly Parcel[],input:PageInput,survey:
       }
       const actual=programmes.get(h.id);
       if(actual)homes.push(actual);
+    }
+    // The wide-but-shallow form preserves the original paired lot limits.
+    // Preflight all real walks, play, green and native stock rather than
+    // growing the tract into the rear tree belt to get six parallel bays.
+    if(route.width>=56&&route.depth>=35){
+      const facing=plot.homes.flatMap(h=>divide(h,input,survey).map(slot=>({h,slot})));
+      const held=facing.some(({slot})=>slot.gate||slot.sharedCourt||slot.options.some(option=>nonEstateStock.has(option.classId)));
+      const plain=facing.filter(({slot})=>slot.options[0]?.classId==="apartment");
+      if(!held&&plain.length>=3){
+        const housed=plain.flatMap(({h,slot})=>{
+          const model=planningHome(input,h,slot);return model?[model]:[];
+        });
+        const estimate=estateParkingDemand(housed,{kind:"compact",capacity:0,placed:0,hasVehicleAccess:true,
+          centrality:route.context.centrality??route.centerScore,...(route.context.cost!==undefined&&{cost:route.context.cost})});
+        if(housed.length===plain.length&&estimate.targetSpaces>=12){
+          const request=(slot:Slot,offer:Kind)=>stockRequest(input,route,slot,offer,input.contextAt(slot.at));
+          for(const option of compactEstateBars(housed)){
+            const slots=longMotorCourt(route,input,survey.surface,request,6,option,true);
+            if(!slots)continue;
+            const served=slots.flatMap(slot=>{
+              const house=planningHome(input,route,slot);return house?[house]:[];
+            });
+            const checked=estateParkingDemand(served,{kind:"compact",hasVehicleAccess:true,capacity:12,placed:12});
+            if(served.length!==2||checked.estimatedDwellings!==estimate.estimatedDwellings)continue;
+            out.push({plot,slots,baselineUnits:estimate.estimatedDwellings});
+            banks.add(bank);
+            for(const home of plot.homes)used.add(home.id);
+            break;
+          }
+          if(banks.has(bank))continue;
+        }
+      }
     }
     const [one,two]=homes;
     if(!one||!two)continue;

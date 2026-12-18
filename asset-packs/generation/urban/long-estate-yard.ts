@@ -49,7 +49,9 @@ export function longEstateYard(
   const banks=([-1,1] as const).flatMap(hand=>{
     const walk=lookup("path"+String(hand)), house=lookup("bar"+String(hand));
     const entries=original.filter(s=>s.id.startsWith(key+"stair"+String(hand)+".")&&s.entrySpur);
-    if(!walk||!house||entries.length<2||walk.options[0]?.params?.rise!==rise)return [];
+    // A one-entry tower still has a genuine protected approach and may
+    // leave more garden room than a long row of stairs.
+    if(!walk||!house||entries.length<(blockGarden?1:2)||walk.options[0]?.params?.rise!==rise)return [];
     const foot=local(walk), shell=local(house);
     const from=hand<0?-foot.x0:foot.x1, road=hand<0?-asphalt.x0:asphalt.x1;
     const doorSpurs=entries.map(local);
@@ -157,12 +159,52 @@ export function longEstateYard(
       wall:(ownerContext.cost??.40)>.39?"wood":"stone",ribs:0,bands:1,density:.56,
       clumps:winter?4:8,spread:.08,growth:winter ? .18 : .30,flowering:winter?0:.18,drop:winter ? .72 : .17,
     }});
+    const companion:Slot[]=[];
+    if(motor.options[0]?.params?.crossBays===true){
+      // A wide family compound can serve more than the rear slide area.
+      // Find a complete second destination by the existing protected walk,
+      // beyond the tall block's entrances and entirely inside the same lot.
+      // The live rear belt and the primary garden are not spare paving.
+      const foot=local(walk), house=lookup("bar"+String(hand));
+      const uncut=[pad,entry,rest,lawn,plant];
+      const fits=(r:Box)=>inLand(r,walk)&&!uncut.some(q=>overlaps(q,r,.075));
+      if(house){
+        const shell=local(house);
+        const visitor=from+1.54, outside=visitor+4.62;
+        const first=Math.max(shell.z1+.72,z+deeper+1.25,foot.z0+.58);
+        const last=foot.z1-.79;
+        // Try complete placements as a group. The soft shoulder to the
+        // facade survives when the sheltered width is too narrow.
+        if(outside+.25<edge)for(const start of [first,first+.65,last-4.78]){
+          const tail=start+4.78;
+          if(start<first-.01||tail>last+.001)continue;
+          const visitorPad=box(hand,from,visitor,start+.13,start+2.07);
+          const activePad=box(hand,visitor,outside,start,tail);
+          const seatEdge=box(hand,outside,outside+1.26,start+.34,tail-.21);
+          if(outside+1.26>edge||![visitorPad,activePad,seatEdge].every(fits))continue;
+          // A single swing leaves room for an apron on both sides of its
+          // movement. Put seats to the side, never in that landing lane.
+          const chain=box(hand,visitor+.23,outside-.23,start+.28,tail-.31);
+          const twins=[start+.53,tail-1.83].map(f=>box(hand,outside+.15,outside+1.06,f,f+1.39));
+          if(!twins.every(fits)||twins.some(b=>overlaps(chain,b,.28)))continue;
+          companion.push(paving("swing-access",visitorPad),paving("swing-play",activePad),paving("swing-rest",seatEdge),
+            slots("swing",chain,{classId:"swing",providerId:"public-space.swing",params:{
+              seats:1,width:.52,depth:.32,height:2.08,clearance:.47,spread:.80,back:.18,
+              frame:"metal",seatStock:"pad",round:true,brace:true,planks:4,girth:.067,wire:.012,swing:0,wear:.42,
+            }},rise,0),
+            ...twins.map((box,index)=>slots("swing-seat-"+String(index+1),box,{classId:"bench",params:{
+              shell:"wood",places:2,armEnds:true,gap:0,
+            }},rise,hand*Math.PI/2)));
+          break;
+        }
+      }
+    }
     return [paving("access",entry),paving("play",pad),paving("rest",rest),
       slots("lawn",lawn,{classId:"public-paving",providerId:"base.public-paving",params:{
         width:lawn.x1-lawn.x0,depth:lawn.z1-lawn.z0,rise:.055,layout:"verge",
       }}),...fittings,slots("seat",bench,{classId:"bench",params:{
         shell:"wood",places:3,armEnds:true,gap:0,
-      }},rise,hand*Math.PI/2),dividing];
+      }},rise,hand*Math.PI/2),dividing,...companion];
   }
   return undefined;
 }
@@ -179,7 +221,7 @@ export function longEstateYardStock(
   if(!innerYardStockFits(slot,asset))return;
   if(slot.id.endsWith(tag+"yard-lawn"))return estateSoftVerge(slot,asset,input,ground,yaw);
   if(slot.id.endsWith(tag+"yard-planted-edge"))return estateLowPlanting(slot,asset,input,ground,yaw);
-  if(!slot.id.endsWith(tag+"yard-play"))return asset;
+  if(!slot.id.endsWith(tag+"yard-play")&&!slot.id.endsWith(tag+"yard-swing-play"))return asset;
   return {...asset,meshes:asset.meshes.map(m=>({...m,material:"estate-play-rubber",stock:"rubber",
     color:[.39,.31,.26],roughness:.91}))};
 }

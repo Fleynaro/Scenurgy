@@ -2,7 +2,7 @@ import type { Asset, Context, PageInput, Surface } from "../contracts";
 import { dice, owner } from "../core";
 import { panelDoors, regionalOffer, regionalSkyline } from "../resolver/regional";
 import { residentialGate } from "./court-access";
-import { estateCourtDepth, estateParkingRise, longCourtLayout, longCourtLead, longRunForBank } from "./estate-parking-paving";
+import { estateCourtDepth, crossEstateCourtWidth, crossCourtRun, estateParkingRise, longCourtLayout, longCourtLead, longRunForBank } from "./estate-parking-paving";
 import type { Parcel } from "./frontage";
 import { enlargeRoomyLawn, roomyBarStation, roomyEstateOptions, type RoomyEstate } from "./roomy-estate-layout";
 import { corners, offset, relative } from "./metric";
@@ -49,21 +49,22 @@ type Range = Readonly<{x0:number;x1:number;z0:number;z1:number}>;
  * This is a different planting and housing arrangement, not a rescaled
  * older U-court, and it consumes no neighboring reservation. */
 export function longMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:QuarterRequest,
-  space?:EstateBankSize, homes?: CourtHomes){
-  const ordinary=fitMotorCourt(lot,input,ground,request,undefined,space,homes);
+  space?:EstateBankSize, homes?: CourtHomes, cross=false){
+  const ordinary=fitMotorCourt(lot,input,ground,request,undefined,space,homes,cross);
   // Never let an optional spread erase a complete already feasible group.
   // In particular, keep plot, bank and stock roles of the compact plan.
   if(!ordinary)return;
-  for(const roomy of roomyEstateOptions(lot,input,ground,estateCourtDepth/2+.24+sidePath)){
-    const spread=fitMotorCourt(lot,input,ground,request,roomy,space,homes);
+  for(const roomy of roomyEstateOptions(lot,input,ground,(cross?crossEstateCourtWidth:estateCourtDepth)/2+.24+sidePath)){
+    const spread=fitMotorCourt(lot,input,ground,request,roomy,space,homes,cross);
     if(spread)return spread;
   }
   return ordinary;
 }
 
 /** The same checked yard stock at ordinary or room-first building stations. */
-function fitMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:QuarterRequest,roomy?:RoomyEstate, space:EstateBankSize=5, homes?: CourtHomes){
-  const minimum=longRunForBank(space);
+function fitMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:QuarterRequest,roomy?:RoomyEstate, space:EstateBankSize=5, homes?:CourtHomes, cross=false){
+  const minimum=cross?crossCourtRun:longRunForBank(space),courtDepth=cross?crossEstateCourtWidth:estateCourtDepth;
+  if(cross&&(space!==6||!homes||lot.width<56))return;
   if(!lot.driveFront||!lot.panelPairFront||lot.court||lot.courtLink||lot.ribbon||lot.village||lot.green||
     lot.recreation||lot.exposed||lot.returns.length||lot.bench||lot.terraceCourt||lot.isolatedWalk||
     lot.roadWidth<8.8||lot.roadWidth>11.4||lot.width<37||lot.depth<minimum+longCourtLead+2.18||
@@ -72,7 +73,7 @@ function fitMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:Quarter
   const bounds={low:-depth/2,land:depth/2},apron=lot.verge+lot.kerbReach;
   if(apron<3.2||apron>6.8||pavingWidth<width)return;
   const street=bounds.land+apron;
-  const trail=estateCourtDepth/2+.24;
+  const trail=courtDepth/2+.24;
   const pathEnd=trail+sidePath;
   const crossLow=bounds.low+.22,crossHigh=crossLow+clearWalk;
   const run=bounds.land-longCourtLead-crossHigh-.07;
@@ -117,8 +118,8 @@ function fitMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:Quarter
   const preference=lot.context.parkingMarkings;
   const marked=preference!==undefined?preference>=.5:(lot.context.cost??.44)>=.33;
   const markings=marked?preference===undefined?undefined:1:0;
-  const parking=hold("parking",{x0:-estateCourtDepth/2,x1:estateCourtDepth/2,z0:stop,z1:street},
-    {classId:"public-paving",params:{layout:longCourtLayout,run,apron,...(space!==5&&{perBank:space}),edgeVariant:Math.floor(draw("parking-edge")*32),...(markings!==undefined&&{markings})}});
+  const parking=hold("parking",{x0:-courtDepth/2,x1:courtDepth/2,z0:stop,z1:street},
+    {classId:"public-paving",params:{layout:longCourtLayout,run,apron,...(cross&&{crossBays:true}),...(space!==5&&{perBank:space}),edgeVariant:Math.floor(draw("parking-edge")*32),...(markings!==undefined&&{markings})}});
   if(!parking)return;
   // Reuse a single existing street cut only if a real walk occupies its
   // receiving bank. Both side paths join untouched native side wings.
@@ -139,9 +140,12 @@ function fitMotorCourt(lot:Parcel,input:PageInput,ground:Surface,request:Quarter
     const body=lift?10:9, pitch=lift?3.2:3.25, core=lift?3.05:2.85;
     const levels=home?.floors??(lift?7+Number(draw("height"+hand)>.45)*2:4+Number(draw("height"+hand)<.72));
     const sections=home?.entrances??2;
-    if(sections<2||sections>3)return;
-    const x=hand*(width/2-body/2-coreMargin-.35);
-    const shellDepth=(2*pitch+core)*sections+1.24, shellWidth=body+2.92;
+    if(sections<(lift&&cross?1:2)||sections>3)return;
+    const singleTower=lift&&sections===1;
+    // A short one-entry lift block can still carry full-depth balconies.
+    // Keep its complete native shell inside the side boundary.
+    const shellDepth=(2*pitch+core)*sections+1.24, shellWidth=body+2.92+(singleTower?.42:0);
+    const x=hand*(width/2-(singleTower?shellWidth/2+.12:body/2+coreMargin+.35));
     const nominal=hand*first*Math.min(3.2,Math.max(1.05,(run-32)*.65+draw("setback"+hand)*1.7));
     const low=crossHigh+shellDepth/2+.06, high=bounds.land-shellDepth/2-.04;
     const z=roomy?roomyBarStation(roomy,hand,shellDepth,lot):
@@ -185,7 +189,7 @@ export function longMotorStockFits(lot:Parcel,slot:Slot,native:Asset){
   if(slot.options[0]?.params?.layout===longCourtLayout){
     const markings=slot.options[0].params.markings;
     return native.providerId==="base.public-paving"&&native.params.layout===longCourtLayout&&native.params.bays===2*Number(slot.options[0].params.perBank??5)&&
-      native.params.perBank===slot.options[0].params.perBank&&
+      native.params.perBank===slot.options[0].params.perBank&&native.params.crossBays===slot.options[0].params.crossBays&&
       native.params.markings===markings&&native.params.edgeVariant===slot.options[0].params.edgeVariant&&
       Math.abs(native.max.x-native.min.x-slot.width)<.0001&&Math.abs(native.max.z-native.min.z-slot.depth)<.0001&&
       native.meshes.some(m=>m.part==="estate-stall-lines"&&m.indices.length>0)===(markings!==0)&&

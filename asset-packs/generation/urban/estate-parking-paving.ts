@@ -21,6 +21,38 @@ export const estateBayPitch = 5.56;
 export const estateCourtDepth = estateAisle + 2 * estateBayWidth;
 export const estateCourtWidths = [21.42,20.94,20.47] as const;
 export const bayStart=.15;
+// Six full-size perpendicular stalls use length across the bank, not down
+// it. Reserve the turn at the rear before either front is subdivided.
+export const crossBayStart=2.44, crossEstateCourtWidth=estateAisle+2*estateBayLength;
+export const crossCourtRun=crossBayStart+6*estateBayWidth+11.92;
+function crossEstatePockets(run:number,far:boolean){
+  const half=estateAisle/2,outer=crossEstateCourtWidth/2,start=crossBayStart;
+  const end=start+6*estateBayWidth,stop=run-.72;
+  const parking:ReturnType<typeof tile>[]=[], paint:ReturnType<typeof tile>[]=[],turn:ReturnType<typeof tile>[]=[], ground:ReturnType<typeof tile>[]=[],curbs:ReturnType<typeof tile>[]=[],walls:ReturnType<typeof tile>[]=[];
+  for(const sign of [-1,1]){
+    const low=Math.min(sign*half,sign*outer),high=Math.max(sign*half,sign*outer);
+    parking.push(tile(start,end,low,high));
+    turn.push(tile(end,run,low,high));
+    walls.push(wall(start,sign*outer,stop,sign*outer),wall(stop,sign*outer,stop,sign*half));
+    const toe=sign*(half+.18), edge=sign*(outer-.18), q0=Math.min(toe,edge),q1=Math.max(toe,edge);
+    ground.push(tile(.28,start-.16,q0,q1,.035));
+    for(const z of [q0,q1-.13]){
+      const lo=.22,hi=start-.08,y=.283,bottom=.035,t=.13;
+      curbs.push(tile(lo,hi,z,z+t,y),
+        [[lo,bottom,z],[hi,bottom,z],[hi,y,z],[lo,y,z]],
+        [[hi,bottom,z+t],[lo,bottom,z+t],[lo,y,z+t],[hi,y,z+t]],
+        [[lo,bottom,z+t],[lo,bottom,z],[lo,y,z],[lo,y,z+t]],
+        [[hi,bottom,z],[hi,bottom,z+t],[hi,y,z+t],[hi,y,z]]);
+    }
+    const y=estateParkingRise+.0016;
+    for(let i=0;i<=6;i++){
+      const s=start+i*estateBayWidth;
+      if(far)paint.push(tile(s-.032,s+.032,low+.10,high-.10,y));
+      else for(const [a,b] of [[.10,2.38],[2.54,estateBayLength-.10]])paint.push(tile(s-.032,s+.032,low+a!,low+b!,y));
+    }
+  }
+  return {parking,paint,turn,ground,curbs,walls,stop,shoulders:[],batter:[]};
+}
 
 type P = readonly [x:number, y:number, z:number];
 type Colour = readonly [number,number,number];
@@ -106,26 +138,30 @@ function estateFaces(run:number,rows:readonly[number,number],far:boolean){
  * unmarked terminal, a tapered private throat and an independent table at
  * the existing sidewalk grade. Near/Far preserve every physical joint. */
 export function longParkingPaving(r:ResolveRequest){
-  const {layout,run,apron,markings,edgeVariant,perBank}=r.params??{};
+  const {layout,run,apron,markings,edgeVariant,perBank,crossBays}=r.params??{};
+  const cross=crossBays===true;
   const spaces:EstateBankSize=perBank===3||perBank===4||perBank===6?perBank:5;
   const shorter=estateBankShortening(spaces);
   if(layout!==longCourtLayout||r.strictEra==="medieval"||r.context?.region!=="russia"||
     (r.context.era!==undefined&&r.context.era!=="modern")||
     (r.context.landUse!==undefined&&r.context.landUse!=="residential"&&r.context.landUse!=="mixed")||
-    typeof run!=="number"||typeof apron!=="number"||!Number.isFinite(run+apron)||run<longRunForBank(spaces)||run>43||
+    typeof run!=="number"||typeof apron!=="number"||!Number.isFinite(run+apron)||run<(cross?crossCourtRun:longRunForBank(spaces))||run>43||
+    (crossBays!==undefined&&(!cross||perBank!==6))||
     (perBank!==undefined&&perBank!==3&&perBank!==4&&perBank!==6)||
     apron<3.2||apron>6.8||(markings!==undefined&&markings!==0&&markings!==1)||
     typeof edgeVariant!=="number"||!Number.isInteger(edgeVariant)||edgeVariant<0||edgeVariant>31||
-    Object.keys(r.params??{}).some(k=>!["layout","run","apron","markings","edgeVariant","perBank"].includes(k)))
+    Object.keys(r.params??{}).some(k=>!["layout","run","apron","markings","edgeVariant","perBank","crossBays"].includes(k)))
     return rejection(r,"conflict","Large estate parking needs a full signed residential lot.");
   const pivot=(run-longCourtLead-apron)/2,f=estateFaces(run,[spaces,spaces],r.lod===2);
   const top=estateParkingRise,half=estateAisle/2,entrance=-longCourtLead,street=entrance-apron;
-  const edge=longEstatePockets(run,(r.seed+edgeVariant*811)>>>0,spaces);
+  const wide=cross?crossEstatePockets(run,r.lod===2):undefined;
+  const edge=wide??longEstatePockets(run,(r.seed+edgeVariant*811)>>>0,spaces);
   const walkEdge=entrance-clearWalk;
   const wet=r.context?.wetness??0,snow=r.context?.snow??0,g=.459-.11*wet+.08*snow;
   const meshes:GalleryMesh[]=[];
   function emit(name:string,material:string,colour:Colour,faces:readonly (readonly[P,P,P,P])[],up:boolean,
     stock:GalleryMesh["stock"]=material==="service-table"?"paving":material==="garden-soil"?undefined:"asphalt",grain=false){
+    if(!faces.length)return;
     const part=parseLocalId(name,"/paving"),pos:number[]=[],idx:number[]=[],uv:number[]=[];
     for(const face of faces){
       const a=pos.length/3;
@@ -155,10 +191,10 @@ export function longParkingPaving(r:ResolveRequest){
   // Keep the outside structural slab walls, markings and drivable chart.
   emit("estate-throat-batter","estate-compacted-gravel",[g-.034,g-.063,g-.104],edge.batter,false,"gravel",true);
   emit("estate-edge","estate-asphalt-edge",[.30,.287,.26],
-    [wall(0,-5.70,28.10-shorter,-5.70),wall(28.10-shorter,5.70,0,5.70)],false);
-  if(markings!==0)emit("estate-stall-lines","estate-stall-lines",[.84,.82,.754],f.paint,true);
+    wide?.walls??[wall(0,-5.70,28.10-shorter,-5.70),wall(28.10-shorter,5.70,0,5.70)],false);
+  if(markings!==0)emit("estate-stall-lines","estate-stall-lines",[.84,.82,.754],wide?.paint??f.paint,true);
   return assetResult(r,"base.public-paving",{layout,run,apron,bays:2*spaces,...(perBank!==undefined&&{perBank}),rise:top,aisle:estateAisle,
-    stallWidth:estateBayWidth,stallLength:estateBayLength,edgeVariant,...(markings!==undefined&&{markings})},meshes,0,{x:0,y:0,z:0});
+    stallWidth:estateBayWidth,stallLength:estateBayLength,edgeVariant,...(cross&&{crossBays:true}),...(markings!==undefined&&{markings})},meshes,0,{x:0,y:0,z:0});
 }
 
 /** @param slot - Sold reservation. @param a - Native stock at the current
