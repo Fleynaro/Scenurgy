@@ -2,11 +2,12 @@ import type { Area, Bounds, Feature, Page, PageInput, Reservation, XZ } from "..
 import { publicWay } from "../urban/sidewalk";
 import { streets } from "../urban/network";
 import { frontages } from "../urban/frontage";
+import { sharedEstatePlans } from "../urban/infill";
 import { offset } from "../urban/metric";
 import { streetJunctionFootprint } from "../urban/projection";
 import type { SurveyInput } from "../urban/district";
 import { type surfaceFor } from "../terrain";
-import { distance, fade } from "../terrain/fields";
+import { distance, fade, noise, PITCH } from "../terrain/fields";
 import { inlandShoulders } from "../terrain/inland-shoulder";
 import { boundsOf, LIMITS, owner, PAGE_SIZE, pageBounds } from "./geometry";
 import { encloses, type Prepared } from "./prepare";
@@ -42,7 +43,70 @@ function* owners(b: Bounds) {
   const min=owner(b.min),max=owner(b.max);
   for(let x=min.x;x<=max.x;x++)for(let z=min.z;z<=max.z;z++)yield {x,z};
 }
-type Site = Readonly<{city: Area; mountain?: Area; bounds: Bounds}>;
+type GreenEdge = Readonly<{ district:Area; parks:readonly Area[]; fields:(window:Bounds)=>Area[] }>;
+type Site = Readonly<{city: Area; mountain?: Area; greenEdge?:GreenEdge; bounds: Bounds}>;
+const triangleReach=Math.SQRT2*PITCH;
+const parkReach=76;
+const unbuiltGreen=(a:Area)=>(a.context?.cultivation??0)<.16&&
+  (a.context?.parkPaths??0)>0 && (a.context?.urbanDetail??1)>0 &&
+  (a.context?.era??"modern")==="modern"&&(a.context?.region??"russia")==="russia"&&
+  (a.context?.industry??0)<.45&&(a.floor??0)===0&&!a.id.startsWith("~auto:");
+const meadow=(a:Area)=>a.context?.density===0&&(a.context.plantCover??0)>0&&
+  a.context.cultivation===0&&!(a.context.parkPaths??0)&&!a.id.startsWith("~auto:");
+
+/** A logical contact between a signed low-rise district and a real park.
+ * The inset is inside the district, not a slope under the park pavement.
+ * A nearest-park rectangle only starts a query; the sampled distance is
+ * to the actual authored ring, including angled or concave boundaries. */
+function parkEdges(areas:readonly Area[],cities:readonly Area[]) {
+  const fields=spatialIndex(areas.filter(a=>a.role==="field")
+    .map(value=>({bounds:boundsOf(value.points),value})));
+  const parks=(b:Bounds)=>fields(b).filter(unbuiltGreen);
+  return areas.flatMap(district=>{
+    if(district.role!=="district"||district.id.startsWith("~auto:")||(district.floor??0)!==0||
+        (district.context?.urbanRelief??0)<=0||district.context?.landUse==="industrial"||
+        district.context?.landUse==="service"||(district.context?.era??"modern")!=="modern")return [];
+    const bounds=boundsOf(district.points);
+    if(Math.min(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z)<40)return [];
+    const adjacent=parks(expand(bounds,parkReach));
+    if(!adjacent.length||adjacent.length>12)return [];
+    // A detached contour must not start work in the undisputed countryside.
+    const city=cities.find(host=>encloses(district,host));
+    if(!city)return [];
+    // A large district does not make us survey its remote streets.
+    // Each park guards the nearby slice; the exact ring is tested later.
+    return adjacent.flatMap(park=>{
+      const reach=clip(bounds,expand(boundsOf(park.points),parkReach));
+      return reach?[{city,bounds:reach,greenEdge:{district,parks:adjacent,fields}}]:[];
+    });
+  });
+}
+
+function openGreenRoll(p:XZ,edge:GreenEdge,surface:ReturnType<typeof surfaceFor>) {
+  const inwards=-distance(p,edge.district);
+  if(inwards<=triangleReach)return 0;
+  const bank=Math.min(...edge.parks.map(park=>distance(p,park)));
+  if(bank<=triangleReach+6||bank>=parkReach)return 0;
+  const land=surface.landscape,s=land.survey(p);
+  if(s.road<=11||s.wet<=56||s.sea<=68)return 0;
+  if(s.field<=triangleReach+4){
+    // Ordinary fields retain their grade, even before a literal crop is
+    // resolved. A deliberately planted, building-free meadow is the sole
+    // field exception; no affected triangle can cross into a second field.
+    const near=edge.fields(expand(point(p),triangleReach+4))
+      .map(a=>({a,d:distance(p,a)})).filter(q=>q.d<=triangleReach+4);
+    if(!near.length||near.some(q=>!meadow(q.a)||q.d>=-triangleReach))return 0;
+  }
+  const natural=land.elevation(p,{...s,city:Infinity,road:Infinity,relief:0});
+  const graded=land.elevation(p,s);
+  // Do not invent a second hill over a naturally low point. The oblique
+  // coarse grain blends a grassy crest into thinner patches of shoulders;
+  // it is world-addressed and independent of block/road/owner orientation.
+  const grain=.70+.24*noise(land.seed^0x2d74b,p.x+.27*p.z,p.z,55);
+  const mask=(1-fade(inwards-triangleReach,22)) *
+    (1-fade(bank-triangleReach-6,14))*fade(bank-38,parkReach-38);
+  return Math.max(0,natural-graded)*grain*mask;
+}
 
 /** @param p - Physical 4 m terrain station already inside a literal host.
  * @param inset - Metres inside the nearest eligible host boundary.
@@ -81,18 +145,25 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   if (map.mode!=="exterior" || prepared.obligations.length || prepared.protectedLand ||
       ((map.context?.urbanRelief??0)<=0 &&
         !map.features.some(f=>(f.context?.urbanRelief??0)>0))) return;
-  if ((map.context?.era??"modern")!=="modern" ||
-      map.features.some(f=>(f.context?.era??"modern")!=="modern" ||
-        (f.context?.cultivation??0)>0 || (f.context?.parkPaths??0)>0 ||
-        (f.kind==="area" ? !!f.enclosure || (!freshWater(f) && !allowedAreas.has(f.role)) :
-          !freshWater(f) && (f.kind!=="line" || f.role!=="road" || featureWidth(f)>=17)))) return;
+  if ((map.context?.era??"modern")!=="modern")return;
+  const legacy=!map.features.some(f=>(f.context?.era??"modern")!=="modern" ||
+    (f.context?.cultivation??0)>0 || (f.context?.parkPaths??0)>0 ||
+    (f.kind==="area" ? !!f.enclosure || (!freshWater(f) && !allowedAreas.has(f.role)) :
+      !freshWater(f) && (f.kind!=="line" || f.role!=="road" || featureWidth(f)>=17)));
+  const areas=map.features.filter((f):f is Area=>f.kind==="area");
+  const regional=map.context?.region==="russia"||map.features.some(f=>f.context?.region==="russia");
   const mountains=map.features.filter((f):f is Area=>f.kind==="area"&&f.role==="mountain"&&!f.id.startsWith("~auto:"));
   const cities=map.features.filter((f):f is Area=>f.kind==="area"&&
     (f.role==="city"||f.role==="settlement")&&!f.id.startsWith("~auto:"));
-  if (!cities.length || mountains.length*cities.length>pairBudget) return;
-  const lowland=mountains.length===0 &&
-    (map.context?.region==="russia" || map.features.some(f=>f.context?.region==="russia"));
-  if(!mountains.length&&!lowland)return;
+  if (!cities.length) return;
+  // Old mountain and settlement fringe eligibility is unchanged. Only a
+  // literal local district plus a genuinely signed park can start a new
+  // inland census when the old path correctly excludes complex settings.
+  const lowland=legacy&&mountains.length===0&&regional;
+  const green=(!mountains.length && regional && !areas.some(f=>!!f.enclosure))
+    ? parkEdges(areas,cities) : [];
+  if(!green.length&&(!legacy||(!mountains.length&&!lowland)))return;
+  if(legacy&&mountains.length*cities.length>pairBudget)return;
   const waters=map.features.filter(freshWater);
   // Existing explicit massif rules stay exactly as they were. Only a
   // compact lowland shoulder earns independent hydrological admission.
@@ -108,17 +179,24 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   const patches:Site[]=[];
   const budget=new Set<string>();
   function add(site:Site):boolean {
-    const {bounds}=site;
+    if(patches.length>=pairBudget)return false;
+    const extra=new Set<string>();
     // Reject giant spreads in O(budget), not kilometres of raster land.
-    for(const p of owners(expand(bounds,occupancyReach))){
+    for(const p of owners(expand(site.bounds,occupancyReach))){
       if(Math.abs(p.x)>LIMITS.pageIndex||Math.abs(p.z)>LIMITS.pageIndex)return false;
-      budget.add(key(p));
-      if(budget.size>ownerBudget)return false;
+      const id=key(p);
+      if(!budget.has(id))extra.add(id);
+      if(extra.size+budget.size>ownerBudget)return false;
     }
+    for(const id of extra)budget.add(id);
     patches.push(site);
-    return patches.length<=pairBudget;
+    return true;
   }
-  for(const city of cities) {
+  // One inadmissibly large optional park must not silence a smaller
+  // neighbourhood on a separate owner. Leave the legacy all-or-nothing
+  // budget below unchanged.
+  for(const site of green)add(site);
+  if(legacy)for(const city of cities) {
     const bounds=boundsOf(city.points);
     if(lowland) {
       if(freshwater?.(expand(bounds,freshSetback)).length)continue;
@@ -134,6 +212,15 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   }
   if(!patches.length)return;
   const active=spatialIndex(patches.map(value=>({bounds:value.bounds,value})));
+  // Preserve thin negative editor strokes at triangle scale, not just
+  // those containing a sampled knot. A conflicting positive request
+  // cannot push soil onto an explicitly rejected or working footprint.
+  const veto=green.length?spatialIndex(areas.filter(a=>a.role==="context"||a.role==="district")
+    .filter(a=>a.context?.urbanRelief===0 ||
+      a.context?.landUse==="industrial"||a.context?.landUse==="service"||
+      (a.context?.region!==undefined&&a.context.region!=="russia") ||
+      (a.context?.era!==undefined&&a.context.era!=="modern"))
+    .map(value=>({bounds:boundsOf(value.points),value}))):undefined;
   const surveyed=new Map<string,ReturnType<typeof surfaceFor>>();
   const leases=new Map<string,readonly Reservation[]|null>();
 
@@ -148,7 +235,7 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
       const plan=streets(layout,surface);
       if(plan.issues.length||plan.depots.length)return null;
       const way=publicWay(plan,layout,surface);
-      const lots=frontages(plan,way.layout,surface);
+      const lots=frontages(plan,way.layout,surface,green.length>0);
       const junctions:Reservation[]=[];
       for(const piece of plan.pieces){
         if(piece.classId!=="junction")continue;
@@ -158,11 +245,18 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
           junctions.push({id:piece.id+":soil-junction:"+i,bounds});
         }
       }
+      // Reserve even the unbuilt offers a later verified estate may use.
+      // There is no model resolve, and an uncertain local owner fails closed.
+      const estates=green.length?sharedEstatePlans(lots,way.layout,
+        {plan,surface,lots:lots.filter(lot=>!lot.fitness)}):[];
       owned=[
         ...way.layout.reservations,...way.pavement,...junctions,
+        ...estates.map(({plot:{lot}})=>({id:lot.id,bounds:lot.bounds})),
         ...lots.flatMap(lot=>lot.parkWalk
-          ? lot.parkWalk.footprint.map((bounds,i)=>({id:lot.id+":"+i,bounds}))
-          : [{id:lot.id,bounds:lot.bounds}]),
+          ? [...lot.parkWalk.footprint,...(green.length?lot.parkWalk.room?.footprint??[]:[])]
+            .map((bounds,i)=>({id:lot.id+":"+i,bounds}))
+          : [{id:lot.id,bounds:lot.bounds},...(green.length&&lot.spaciousEstate?
+            [{id:lot.id+":expanded",bounds:lot.spaciousEstate.bounds}]:[])]),
       ];
       surveyed.set(id,surface);
       return owned;
@@ -199,10 +293,24 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
       const surface=base(p);
       if(!surface)return 0;
       const candidates=active(point(p));
-      if(!lowland)return candidates.some(a=>a.mountain&&distance(p,a.city)<-12&&distance(p,a.mountain)<-12)
-        ? surface.landscape.inlandHint(p) : 0;
+      if(candidates.some(a=>a.mountain&&distance(p,a.city)<-12&&distance(p,a.mountain)<-12))
+        return surface.landscape.inlandHint(p);
       let potential=0;
-      for(const {city} of candidates) {
+      for(const {city,greenEdge} of candidates) {
+        if(greenEdge){
+          const open=openGreenRoll(p,greenEdge,surface);
+          if(!open || veto?.(expand(point(p),triangleReach)).some(a=>distance(p,a)<=triangleReach))continue;
+          try {
+            const c=prepared.contextAt(p);
+            const strength=Math.min(c.urbanRelief??0,greenEdge.district.context?.urbanRelief??0);
+            if(c.region==="russia"&&(c.era??"modern")==="modern"&&strength>0&&
+                (c.density??.5)<=.49&&c.landUse!=="industrial"&&c.landUse!=="service"&&
+                (c.industry??0)<.45&&(c.cultivation??0)<.16)
+              potential=Math.max(potential,open*strength);
+          } catch { /* A disputed editor contour does not grant landscape. */ }
+          continue;
+        }
+        if(!lowland)continue;
         const inset=-distance(p,city);
         if(inset<=12||inset>=124)continue;
         // Apply inherited values, including an explicit nested zero or a

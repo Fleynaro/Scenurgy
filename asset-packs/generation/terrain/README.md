@@ -781,3 +781,5 @@ exercise two different drawings, shared LOD roots, actual stem support and
 clearance from walking surfaces and seating, packet cost, protected strip,
 authored park, leaf-off, snow, dry and non-Russian controls. Babylon preview
 remains a separate gate.
+
+See [low-rise neighbourhood-to-park relief](./park-edge-relief.md) for signed park edges, meadow admission and terrain-contact guarantees.
