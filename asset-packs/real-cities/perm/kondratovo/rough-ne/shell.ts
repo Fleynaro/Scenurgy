@@ -6,7 +6,7 @@ import {observedCard,Survey,type Ink,type XYZ} from "../../../construction/obser
 export interface RoughNeSpec {
  id:string; class:"dwelling"|"outbuilding"|"mixed"|"public"; numbers:readonly string[];
  residentialParts:readonly string[]; boundary:"inside"|"border";
- photo?:"white-brick-tower"|"yellow-hip"; wallGroups?:{brick:readonly number[];white:readonly number[];glass:readonly number[]}; stations?:readonly string[];
+ photo?:"white-brick-tower"|"yellow-hip"|"cream-gable"|"ochre-clipped-gable"; wallGroups?:{brick:readonly number[];white:readonly number[];glass:readonly number[]}; stations?:readonly string[];
  /** Ordinary residential entrances that coincide with the source exterior;
   * [source point id, part id, polygon, ring edge, easting cm, northing cm]. */
  doors?:readonly (readonly [string,string,number,number,number,number])[];
@@ -23,15 +23,16 @@ function clip(r:Pt[],n:Pt,c:number,dir:number){
 }
 /** Intersect each surveyed roof triangle with the four hips. No cap vertex
  * outside a concave outline, no bridge across a notch or courtyard. */
-function hips(r:Pt[],height:number){
+function hips(r:Pt[],height:number,pitch=.40,endWeight=1){
  let axis:Pt=[1,0],best=0;
  for(let i=0;i<r.length;i++){const a=r[i]!,b=r[(i+1)%r.length]!,dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l>best){best=l;axis=[dx/l,dz/l];}}
  const cross:Pt=[-axis[1],axis[0]],v=r.map(p=>dot(p,axis)),u=r.map(p=>dot(p,cross));
  const minU=Math.min(...u),maxU=Math.max(...u),minV=Math.min(...v),maxV=Math.max(...v);
- const planes:[Pt,number][]=[[cross,-minU],[[-cross[0],-cross[1]],maxU],[axis,-minV],[[-axis[0],-axis[1]],maxV]];
- const pitch=.40, cap=(p:Pt,k:number)=>height+Math.max(0,dot(p,planes[k]![0])+planes[k]![1])*pitch;
+ const planes:[Pt,number][]=[[cross,-minU],[[-cross[0],-cross[1]],maxU]];
+ if(endWeight>0)planes.push([[axis[0]*endWeight,axis[1]*endWeight],-minV*endWeight],[[-axis[0]*endWeight,-axis[1]*endWeight],maxV*endWeight]);
+ const cap=(p:Pt,k:number)=>height+Math.max(0,dot(p,planes[k]![0])+planes[k]![1])*pitch;
  function visit(t:Pt[],emit:(a:XYZ,b:XYZ,c:XYZ)=>void){
- for(let k=0;k<4;k++){const a=planes[k]!,rr=planes.reduce((p,b,i)=>i===k?p:clip(p,[a[0][0]-b[0][0],a[0][1]-b[0][1]],b[1]-a[1],-1),t);
+ for(let k=0;k<planes.length;k++){const a=planes[k]!,rr=planes.reduce((p,b,i)=>i===k?p:clip(p,[a[0][0]-b[0][0],a[0][1]-b[0][1]],b[1]-a[1],-1),t);
  for(let i=2;i<rr.length;i++){const v=(p:Pt):XYZ=>[p[0],cap(p,k),p[1]];emit(v(rr[0]!),v(rr[i-1]!),v(rr[i]!));}}}
  return {visit,top:(p:Pt)=>Math.min(...planes.map((_,k)=>cap(p,k)))};
 }
@@ -52,7 +53,8 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
   const points=[...rings.flat(),...(poly.extra??[]).map(p=>{const [x,z]=metric(p);return [x-(center?cx:0),z-(center?cz:0)] as Pt;})];
   const h=part.h, photos=mode==="panorama",isTower=photos&&spec.photo==="white-brick-tower"&&part.id==="4499840500";
   const isHouse=spec.residentialParts.includes(part.id);
-  const hip=photos&&spec.photo==="yellow-hip"&&part.id===spec.id&&h!==null?hips(rings[0]!,h):undefined;
+  const creamUpper=photos&&spec.photo==="cream-gable"&&part.id==="6985987590", clipped=photos&&spec.photo==="ochre-clipped-gable"&&part.id===spec.id;
+  const hip=h===null||!photos?undefined:creamUpper?hips(rings[0]!,h,1.0,0):clipped?hips(rings[0]!,h,.87,1.75):spec.photo==="yellow-hip"&&part.id===spec.id?hips(rings[0]!,h):undefined;
   const atTop=(p:Pt,y:number):XYZ=>[p[0],y,p[1]];
   for(let i=0;i<poly.roof.length;i+=3){const t=[0,1,2].map(j=>points[poly.roof[i+j]!]!);
    if(hip)hip.visit(t,(a,b,c)=>d.tri(id+".roof","partialPhotoRoof","brownSlateRoof",a,b,c,[0,1,0]));
@@ -69,14 +71,21 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
      if(v-u>.015&&hi-lo>.015)d.quad(wall+"."+tag,tag,ink,at(u,lo,offset),at(v,lo,offset),at(v,hi,offset),at(u,hi,offset),away);};
     const towerFinish=isTower&&ri===0?(spec.wallGroups?.brick.includes(i)?"russet":spec.wallGroups?.white.includes(i)?"chalk":spec.wallGroups?.glass.includes(i)?"glass2":undefined):undefined;
     const verifiedWest=Boolean(towerFinish);
-    const verifiedEast=spec.photo==="yellow-hip"&&photos&&ri===0&&n[0]>.35;
-    const mural:Ink=towerFinish?towerFinish:verifiedEast?"warmBrick":isHouse?wallInk:smallInk;
+    const verifiedEast=photos&&ri===0&&((spec.photo==="yellow-hip"&&n[0]>.35)||
+      (spec.photo==="cream-gable"&&isHouse&&(n[0]>.36||n[1]<-.60))||(clipped&&(n[0]<-.35||n[1]>.75)));
+    const mural:Ink=towerFinish?towerFinish:verifiedEast?(creamUpper?"pale":"warmBrick"):isHouse?wallInk:smallInk;
     rect("masonry",mural,0,len,0,h);
     if(hip){const cuts=[0,1]; // Clip the same four roof planes along the exterior boundary, even at reentrant corners.
      const polyline=[a,b,[(a[0]+b[0])/2+.0001*n[0],(a[1]+b[1])/2+.0001*n[1]] as Pt];
      hip.visit(polyline,(v1,v2,v3)=>{for(const v of [v1,v2,v3]){const u=((v[0]-a[0])*t[0]+(v[2]-a[1])*t[1])/len;if(u>0&&u<1)cuts.push(u);}});
      cuts.sort((x,y)=>x-y);for(let j=1;j<cuts.length;j++){const u=cuts[j-1]!*len,v=cuts[j]!*len;
       if(v-u<.002)continue;const high=(s:number)=>hip.top([a[0]+t[0]*s,a[1]+t[1]*s]);d.quad(wall+".attic","partialPhotoGableWall",mural,at(u,h),at(v,h),at(v,high(v)),at(u,high(u)),away);}}
+    if(creamUpper&&verifiedEast&&hip&&d.lod!=="far"&&len>5){
+     // The short gable is seen obliquely in two saved views. Put high glazing
+     // only below a real cut in the sloping roof, never on a hidden end.
+     for(const f of [.30,.50,.70]){const u=len*f,p:Pt=[a[0]+t[0]*u,a[1]+t[1]*u],clear=hip.top(p)-h;
+      if(clear>1.8)rect("partialHighGableOpening","glass2",u-.25,u+.25,h+.40,h+1.53,.042);}
+    }
     if(d.lod==="far"){if(towerFinish&&len>4){
      const nBay=Math.min(8,Math.max(1,Math.round(len/6)));for(let k=0;k<nBay;k++){const a=(k+.20)*len/nBay,b=(k+.53)*len/nBay;
       rect("partialPhotoDistantBay",towerFinish==="glass2"?"chalk":"glass2",a,b,2.4,h-.6,.029);}}
@@ -107,7 +116,7 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
  return {windows,doors,unknown};
  }
  const place=(d:Survey,mode:"panorama"|"archive"="panorama")=>draw(d,false,mode);
- const card=observedCard("real-cities/kondratovo-draft-"+spec.id,"Кондратово · "+label,"Пермь / Кондратово / Черновые здания",description,lod=>{
+ const card=observedCard("kondratovo-draft-"+spec.id,"Кондратово · "+label,"Пермь / Кондратово / Черновые здания",description,lod=>{
   const d=new Survey(lod),f=draw(d,true,"panorama");return d.model({"Source group":spec.id,"Evidence":spec.photo?"partial exterior; unobserved elsewhere":"map-backed rough massing; inferred facade","Boundary":spec.boundary,"Mapped residential entrances":f.doors,"Missing heights":f.unknown});});
  return {place,card,spec,source:house};
 }

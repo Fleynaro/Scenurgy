@@ -1,19 +1,25 @@
 import {describe,expect,it} from "vitest";
-import {northeastLoads,northeastPartialFacadeIds} from "../../asset-packs/real-cities/perm/kondratovo/rough-ne";
+import {northeastLoads,northeastPartialFacadeIds,northeastCardFor} from "../../asset-packs/real-cities/perm/kondratovo/rough-ne";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {addressLoads} from "../../asset-packs/real-cities/perm/kondratovo/stream/owners.generated";
 import manifest from "../../asset-packs/real-cities/perm/kondratovo/stream-data/manifest.json";
 import receipt from "../../asset-packs/real-cities/perm/kondratovo/rough-ne/owners.json";
 import {house as tower} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/rough-ne/4499845020";
 import {house as hip} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/rough-ne/1580394984";
+import {house as pair} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/rough-ne/1580384364";
+import {house as fortyTwo} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/rough-ne/1580394794";
 describe("NE survey district",()=>{
  it("owns exactly 57 previously unregistered joined house groups in one streaming cell each",()=>{
   expect(new Set(Object.keys(northeastLoads)).size).toBe(57);
   expect(Object.keys(northeastLoads).filter(id=>id in addressLoads)).toEqual([]);
   expect(receipt.reduce((n,r)=>n+Number(r[5]),0)).toBe(70);
   expect(receipt.filter(r=>r[4]==="border")).toHaveLength(26);
-  expect(northeastPartialFacadeIds).toHaveLength(2);
+  expect(northeastPartialFacadeIds).toHaveLength(4);
   for(const [id,,cell] of receipt){expect(manifest.filter(c=>c.owners.includes(String(id))).map(c=>c.id)).toEqual([cell]);}
+ });
+ it("exposes one independent, pack-local asset-browser builder per owner",async()=>{
+  for(const id of Object.keys(northeastLoads)){const card=await northeastCardFor(id);expect(card?.id).toBe("kondratovo-draft-"+id);}
+  expect(await northeastCardFor("unmapped")).toBeUndefined();
  });
  it("constructs an indexed physical exterior in all three LODs, without invented entrances",async()=>{
   for(const [id,load] of Object.entries(northeastLoads)){
@@ -33,6 +39,14 @@ describe("NE survey district",()=>{
   const a=bounds(shell),b=bounds(photo);expect(a[3]).toBe(6);expect(b[3]).toBeGreaterThan(6.7);expect(b[3]).toBeLessThan(12);
   for(const i of [0,1,4,5])expect(Math.abs(a[i]!-b[i]!)).toBeLessThan(.10);
   expect(hip.spec.stations).toHaveLength(2);
+ });
+ it("preserves source/visual height modes for the two newly identified roof profiles",()=>{
+   for (const [owner,sourceTop,lo,hi] of [[pair,8,11,16],[fortyTwo,6,11.1,15.7]] as const) {
+     function top(mode:"archive"|"panorama"){const d=new Survey("mid");owner.place(d,mode);let y=0;
+       for(const m of d.model().meshes)for(let k=1;k<m.positions.length;k+=3)y=Math.max(y,m.positions[k]!);return y;}
+     expect(top("archive")).toBe(sourceTop);expect(top("panorama")).toBeGreaterThan(lo);expect(top("panorama")).toBeLessThan(hi);
+     expect(owner.spec.stations).toHaveLength(3);
+   }
  });
  it("uses actual visible tower wall indices at distance as well as Near without inventing access or changing its original roofs",()=>{
   expect(tower.source.parts.map(p=>p.h)).toEqual([48,3]);expect(tower.spec.stations).toHaveLength(3);
