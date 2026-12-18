@@ -1,3 +1,4 @@
+import {drawUpperVodoprovodnayaCottage} from "../vodoprovodnaya-upper-cottages/index";
 import {drawBlueShosseynayaPlan,drawTealShosseynayaMainRoof,paintTealObservedMainWall} from "../shosseynaya-blue-and-teal/index";
 import {drawWestTimberRoofs,drawWestTimberPlanOwners,paintWestTimberMeasured} from "../shosseynaya-west-timber-lane/index";
 import {drawEastStoreWall} from "../stroiteley-observed-storefronts/east-1662998421";
@@ -34,6 +35,7 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
  * @param planOnly show top projection on the overview plane rather than full extents. */
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
+ if(!planOnly&&drawUpperVodoprovodnayaCottage(d,id,envelope,origin))return;
  if(!planOnly&&drawShosseynayaObservedGable(d,id,origin))return;
  if(!planOnly&&drawShosseynayaGambrel(d,id,origin))return;
  const style=baseFacadeStyle(id,Math.max(3,...envelope.tops.map(t=>t[0]!)),Math.max(envelope.bounds[2]-envelope.bounds[0],envelope.bounds[3]-envelope.bounds[1]));
