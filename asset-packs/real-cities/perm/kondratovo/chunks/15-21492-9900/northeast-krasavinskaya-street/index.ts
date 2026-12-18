@@ -3,7 +3,8 @@ import {roadSign} from "../../../../../signs/public-street-signs";
 
 const cell = "x11-z13";
 const prefix = "kondratovo.krasavinskaya.crossing-street.";
-const turfY = 0.018;
+const sourceTurfY = 0.018;
+const turfY = 0.060;
 
 type Verge = {readonly source: string; readonly ring: readonly XZ[]; readonly curb: readonly number[]};
 export const krasavinskayaStreetEvidence = {
@@ -56,9 +57,9 @@ function curb(d: Survey, verge: Verge, index: number){
   // not a blocked loop across the walking approaches.
   const key=prefix+"curb."+verge.source+"."+index;
   const height=l<.42?.066:.106,width=.127;
-  d.box(key+".body","publicCurb","stone",[mid[0]+n[0]*width*.5,turfY+height*.5,mid[1]+n[1]*width*.5],t,left,l,height,width);
+  d.box(key+".body","publicCurb","stone",[mid[0]+n[0]*width*.5,sourceTurfY+height*.5,mid[1]+n[1]*width*.5],t,left,l,height,width);
   if(d.lod==="near"&&l>.58){
-    const P=(u:number,v:number):XYZ=>[mid[0]+t[0]*u+n[0]*v,turfY+height+.0008,mid[1]+t[1]*u+n[1]*v];
+    const P=(u:number,v:number):XYZ=>[mid[0]+t[0]*u+n[0]*v,sourceTurfY+height+.0008,mid[1]+t[1]*u+n[1]*v];
     const panels=Math.ceil(l/1.03);
     for(let i=1;i<panels;i++){
       const u=(i/panels-.5)*l;
@@ -83,6 +84,19 @@ function bin(d:Survey, i:number,[x,z]:XZ,ink:Ink){
   d.box(key+".case","publicServiceBin",ink,P(0,.39,0),t,n,.53,.69,.51);
   d.box(key+".lid","publicServiceBin",ink,P(0,.755,0),t,n,.575,.065,.56);
   if(d.lod==="near") for(const u of [-.22,.22]) d.rod(key+".wheel."+u,"binWheel","black",P(u-.023,.058,-.226),P(u+.023,.058,-.226),.054,undefined,6);
+}
+function visibleTurf(d:Survey,verge:Verge){
+  const ring=verge.ring, key=prefix+"island."+verge.source;
+  // The straight display corridor can overhang the original grass by about
+  // a metre at the corner. Restore the photographed turf inside the exact
+  // source shape, just below the curb top. Do not shift any road axis.
+  const center:XYZ=[ring.reduce((sum,p)=>sum+p[0],0)/ring.length,turfY,ring.reduce((sum,p)=>sum+p[1],0)/ring.length];
+  const at=(p:XZ,h:number):XYZ=>[p[0],h,p[1]];
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i]!,b=ring[(i+1)%ring.length]!;
+    d.tri(key,"retainedTurf","roadsideTurf",center,at(a,turfY),at(b,turfY),[0,1,0]);
+    if(!verge.curb.includes(i))d.quad(key+".edge","retainedTurfEdge","soil",at(a,turfY),at(a,sourceTurfY),at(b,sourceTurfY),at(b,turfY),[b[1]-a[1],0,a[0]-b[0]]);
+  }
 }
 function blades(d:Survey,v: Verge){
   // Constrained, repeatable little groups of real grass blades on already
@@ -111,6 +125,7 @@ export function drawKrasavinskayaStreet(d:Survey,id?:string):number{
   if(id!==undefined&&id!==cell)return 0;
   let geometryOwners=0;
   for(const verge of green){
+    visibleTurf(d,verge);
     verge.curb.forEach(index=>curb(d,verge,index));
     if(d.lod!=="far")blades(d,verge);
     geometryOwners++;
