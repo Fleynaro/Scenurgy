@@ -1,5 +1,8 @@
 import type { GalleryMesh, GalleryModel, GalleryStock } from "@scenurgy/asset-sdk";
 import type { PlanPoint } from "./coords";
+import { parkingBayOutline } from "./chunks/15-21490-9903/streets/parking-bay";
+import { crossingFinish } from "./chunks/15-21490-9903/streets/finishes";
+import { vergeBlades } from "./verge-detail";
 /** Geometry is in local metres. Paths are [one open line] or polygon outer+hole rings. */
 export interface StreetFeature {
  readonly key:string; readonly id:string; readonly layer:string; readonly sourceIndex:number;
@@ -14,7 +17,7 @@ type V=readonly [number,number,number];
 type RGB=readonly [number,number,number];
 type Category="road"|"walk"|"green"|"paint"|"base";
 const palette:Record<Category,RGB>={
- road:[.253,.262,.265],walk:[.45,.445,.414],green:[.35,.405,.235],paint:[.866,.856,.797],base:[.455,.421,.343],
+ road:[.435,.436,.418],walk:[.45,.445,.414],green:[.34,.413,.225],paint:[.755,.743,.684],base:[.38,.389,.379],
 };
 /** Flat-shaded output, split by source feature. Normals and winding follow actual triangle orientation.
  * Separate faces may intentionally meet at sharp edges, never interpolate a roof/curb normal into a vertical face. */
@@ -87,30 +90,56 @@ function ribbon(line:readonly PlanPoint[],width:number,h:number,sides:boolean):T
 }
 /** @param line The crossing's walking direction explicitly supplied by the source, not a road label.
  * Generate stripes transverse to the walking direction; an unknown paint colour stays neutral. */
-function crossing(line:readonly PlanPoint[]):Triangles{
+function crossing(line:readonly PlanPoint[],extent=2.54,pigment:0|1=0):Triangles{
  const out=new Triangles(),a=line[0],b=line.at(-1);if(!a||!b)return out;
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.7)return out;
- const normal=side(a,b),count=Math.max(2,Math.round(length/.9)),halfWidth=1.27;
- for(let i=0;i<count;i++){const u=mix(a,b,(i+.16)/count),v=mix(a,b,(i+.70)/count);
+ const normal=side(a,b),count=Math.max(2,Math.round(length/.9)),halfWidth=extent/2;
+ for(let i=0;i<count;i++){const u=mix(a,b,(i+(pigment?.57:.07))/count),v=mix(a,b,(i+(pigment?.95:.48))/count);
   out.top(shift(u,normal,halfWidth),shift(v,normal,halfWidth),shift(v,normal,-halfWidth),shift(u,normal,-halfWidth),.047);
  }return out;
 }
+/** @param feature One physical carriageway. @param marks Only archived pedestrian crossings.
+ * A transverse painted span is better evidence for the carriageway width than its functional class,
+ * but it is still not an archival curb outline. Reject partial, offset and oblique lines. */
+function roadWidth(feature:StreetFeature,marks:readonly StreetFeature[]):{width:number;count:number}{
+ const road=feature.paths[0]??[],estimates:number[]=[];
+ for(const mark of marks){const line=mark.paths[0],a=line?.[0],b=line?.at(-1);if(!a||!b)continue;
+  const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2;
+  if(L<3||L>16)continue;
+  let best=Infinity,span=0;
+  for(let i=1;i<road.length;i++){const p=road[i-1]!,q=road[i]!,ux=q[0]-p[0],uz=q[1]-p[1],rr=ux*ux+uz*uz;
+   if(rr<.01)continue;const t=Math.max(0,Math.min(1,((cx-p[0])*ux+(cz-p[1])*uz)/rr));
+   const distance=Math.hypot(p[0]+ux*t-cx,p[1]+uz*t-cz);
+   if(distance<best){best=distance;span=Math.abs(ux*dz-uz*dx)/Math.sqrt(rr);}
+  }
+  if(best<=1.65&&span/L>.90)estimates.push(span);
+ }
+ estimates.sort((a,b)=>a-b);
+ const used=estimates.length,mid=Math.floor(used/2);const width=used?(used%2?estimates[mid]!:(estimates[mid-1]!+estimates[mid]!)/2):(feature.class==="7"?6.7:4.15);
+ return {width,count:used};
+}
 /** @param survey Private, local object-level archive receipt. @param category Optional inspector isolation.
  * @returns Named street, footway and green meshes without styling a road-name label or drawing vehicles. */
-export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green"):GalleryModel{
- const meshes:GalleryMesh[]=[];const [x0,z0,x1,z1]=survey.bounds;
- if(!category){const base=new Triangles();base.top([x0,z0],[x1,z0],[x1,z1],[x0,z1],-.055);
-  meshes.push(base.mesh("source-extent/underlay","unclassified-ground",palette.base,"gravel"));}
+export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", lod:StreetLod="near"):GalleryModel{
+ const meshes:GalleryMesh[]=[];const crossings=survey.objects.filter(f=>f.kind==="crossing");let constrained=0;
+ // A single neutral display support is added outside this source builder; there is no stacked
+ // rectangle at the crop boundary competing with it for sub-centimetre depth precision.
+ const bay=category!=="green"?parkingBayOutline(survey.objects):undefined;
+ if(bay)meshes.push(polygonMesh([bay],.019).mesh("perm/kondratovo/parking/observed-bay-north","unmarked-bay-asphalt",[.445,.439,.418],"asphalt"));
  for(const f of survey.objects){
   if(category==="green"&&f.kind!=="lawn"||category==="streets"&&f.kind==="lawn")continue;
   const path=f.paths[0];if(!path||path.length<2)continue;
+  const profile=f.kind==="carriageway"?roadWidth(f,crossings):{width:0,count:0};if(profile.count)constrained++;
   const opts:readonly [Triangles,string,RGB,GalleryStock?] = f.kind==="lawn"
    ?[polygonMesh(f.paths,.012),"vegetation",palette.green]
-   : f.kind==="crossing"?[crossing(path),"crosswalk-paint",palette.paint,"marking"]
-   : f.kind==="carriageway"?[ribbon(path,f.class==="7"?6.7:4.15,f.class==="7"?.032:.026,false),"asphalt",palette.road,"asphalt"]
+   : f.kind==="crossing"?[crossing(path,crossingFinish[f.id]?.extent),"crosswalk-paint",palette.paint,"marking"]
+   : f.kind==="carriageway"?[ribbon(path,profile.width,f.class==="7"?.032:.026,false),"asphalt",palette.road,"asphalt"]
    :[ribbon(path,f.kind==="stairs"?1.5:1.75,.081,true),f.kind==="stairs"?"unresolved-stair-profile":"footway",palette.walk,"paving"];
   const [geometry,material,color,stock]=opts;if(geometry.indices.length)
    meshes.push(geometry.mesh("perm/kondratovo/"+f.key,material,color,stock));
+  if(f.kind==="crossing"&&crossingFinish[f.id]?.yellow){const yellow=crossing(path,crossingFinish[f.id]!.extent,1);
+   meshes.push(yellow.mesh("perm/kondratovo/"+f.key+"/yellow","weathered-yellow-marking",[.666,.563,.293],"marking"));}
+  if(f.kind==="lawn"){const micro=vergeBlades(f,lod);if(micro)meshes.push(micro)}
  }
- return {meshes,facts:{"Map source tile":survey.tile.z+"/"+survey.tile.x+"/"+survey.tile.y,"Named source features":survey.objects.length,"Road width":"class estimates, not measured curb polygons","Ground height":"local datum, no claimed terrain survey","Parking":"semantic evidence, no vehicle meshes"}};
+ return {meshes,facts:{"Map source tile":survey.tile.z+"/"+survey.tile.x+"/"+survey.tile.y,"Named source features":survey.objects.length,"Roads with crossing-span evidence":constrained,"Road width":"mapped transverse crossing spans where available, class estimates otherwise; no measured curb polygons","Ground height":"local datum, no claimed terrain survey","Parking":"semantic evidence, no vehicle meshes"}};
 }

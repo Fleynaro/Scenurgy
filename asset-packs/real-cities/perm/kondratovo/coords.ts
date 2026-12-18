@@ -18,6 +18,14 @@ export function sourcePoint(row: number, u: number, v: number, col = 21490, z = 
  if(![u,v].every(Number.isFinite)||![row,col,z].every(Number.isInteger)||z<0||z>30)throw Error("Invalid archive tile coordinate");
  const n=2**z,lon=((col+u)/n*360-180)*rad,my=(.5-(row+v)/n)*2*Math.PI;
  let lat=Math.atan(Math.sinh(my));for(let i=0;i<7;i++)lat=Math.atan(Math.sinh(my+e*Math.atanh(e*Math.sin(lat))));
+ return angularPoint(lon,lat);
+}
+/** @param lon Degrees east (GeoJSON order). @param lat Degrees north. @returns The same metre frame as source tiles. */
+export function geoPoint(lon:number,lat:number):PlanPoint{
+ if(!Number.isFinite(lon)||!Number.isFinite(lat)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error('Invalid longitude or latitude');
+ return angularPoint(lon*rad,lat*rad);
+}
+function angularPoint(lon:number,lat:number):PlanPoint{
  const p=ecef(lon,lat),dx=p[0]-home[0],dy=p[1]-home[1],dz=p[2]-home[2];
  return [-Math.sin(lon0)*dx+Math.cos(lon0)*dy, -Math.sin(lat0)*Math.cos(lon0)*dx-Math.sin(lat0)*Math.sin(lon0)*dy+Math.cos(lat0)*dz];
 }

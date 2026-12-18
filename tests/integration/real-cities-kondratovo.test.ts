@@ -11,13 +11,29 @@ describe("Kondratovo survey in the native Models pack",()=>{
   // Independent projected differential near the anchor. Across a whole tile at a different latitude the ellipsoid varies slightly.
   const width=sourcePoint(9903,1,.5)[0]-sourcePoint(9903,0,.5)[0];expect(width).toBeGreaterThan(650);expect(width).toBeLessThan(650.3);
  });
+ it("maps independent east/north scale witnesses through the archive transform",()=>{
+  const east=sourcePoint(9902,.7163079111123807,.9051454193759128);
+  const north=sourcePoint(9902,.6252856888895622,.733809419300087);
+  expect(east[0]).toBeCloseTo(59.16998,3);expect(Math.abs(east[1])).toBeLessThan(.001);
+  expect(north[1]).toBeCloseTo(111.37726,3);expect(Math.abs(north[0])).toBeLessThan(.001);
+ });
+ it("provides contextual ground under every complete roof, without pretending that it is measured",async()=>{
+  const card=cards.find(c=>c.id==="perm-kondratovo-karl-marx")!;
+  const model=await card.build(card.presets[0]!.values),board=model.meshes.find(m=>m.part==="preview/unsurveyed-support")!;
+  const x=Array.from(board.positions).filter((_,i)=>i%3===0),z=Array.from(board.positions).filter((_,i)=>i%3===2);
+  expect(x.length).toBeGreaterThan(0);
+  for(const mesh of model.meshes.filter(m=>m!==board))for(let i=0;i<mesh.positions.length;i+=3){
+    if(mesh.positions[i]!<=Math.min(...x)||mesh.positions[i]!>=Math.max(...x)||mesh.positions[i+2]!<=Math.min(...z)||mesh.positions[i+2]!>=Math.max(...z))throw Error("Uncovered "+mesh.part);
+  }
+  expect(model.facts?.["Outside surveyed strip"]).toContain("Neutral");
+ });
  it("keeps every separately named source surface finite, lit and inside the single owning tile except profile overhang",()=>{
   const model=buildSurfaces(survey);
   expect(new Set(survey.objects.map(f=>f.key)).size).toBe(survey.objects.length);
   expect(model.meshes.some(m=>m.part.includes("road-11852634-"))).toBe(true);
   expect(model.meshes.some(m=>m.part.includes("road-13263930-"))).toBe(true);
   expect(model.meshes.some(m=>m.part.includes("road_label"))).toBe(false);
-  for(const m of model.meshes){expect(m.positions.every(Number.isFinite)).toBe(true);
+  for(const m of model.meshes){expect(m.positions.every(Number.isFinite)).toBe(true);for(let i=0;i<m.positions.length;i+=3){const x=m.positions[i]!,z=m.positions[i+2]!,[a,b,c,d]=survey.bounds;if(x<a-8||x>c+8||z<b-8||z>d+8)throw Error("Outside preview profile overhang: "+m.part);}
    expect(m.indices.length%3).toBe(0);expect(Math.max(...m.indices)).toBeLessThan(m.positions.length/3);
    expect(Math.min(...Array.from(m.normals??[]).filter((_,i)=>i%3===1))).toBeGreaterThanOrEqual(-1e-7);}
  });
