@@ -1,4 +1,4 @@
-"""Compile the Centralnaya/Slobodskaya archive-only extension from a local HTTP receipt."""
+"""Compile the archive-only southeast extensions from a local HTTP receipt."""
 import argparse
 import json
 import math
@@ -15,7 +15,11 @@ city=here.parents[2]
 lib=runpy.run_path(str(city/'area/capture-area.py'))
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('source_page',type=Path)
-page=json.loads(p.parse_args().source_page.read_text(encoding='utf-8-sig'))
+p.add_argument('--corridor',choices=('central-slobodskaya','slobodskaya-svetlaya'),default='central-slobodskaya')
+args=p.parse_args()
+out=here.parent/args.corridor
+out.mkdir(exist_ok=True)
+page=json.loads(args.source_page.read_text(encoding='utf-8-sig'))
 assert page['tile']=='15/21491/9903' and page['frame']['id']=='perm-kondratovo-enu-v1'
 old=json.loads((here.parent/'archive-inventory.json').read_text(encoding='utf-8'))
 legacy=set(json.loads((city/'area/owners.json').read_text(encoding='utf-8')))
@@ -23,8 +27,13 @@ bulk=city/'chunks/15-21491-9901/southwest-mid-archive/survey.json'
 if bulk.exists():
     legacy.update(json.loads(bulk.read_text(encoding='utf-8'))['owners'])
 
+previous=None
+if args.corridor=='slobodskaya-svetlaya':
+    previous=json.loads((here/'source.json').read_text(encoding='utf-8'))
+    legacy.update(o['id'] for o in previous['owners'])
+
 def write(name,value):
-    (here/name).write_text(value,encoding='utf-8',newline='\n')
+    (out/name).write_text(value,encoding='utf-8',newline='\n')
 
 def compact(value):
     return json.dumps(value,ensure_ascii=False,allow_nan=False,separators=(',',':'))
@@ -60,32 +69,60 @@ def cap(p,peer,half):
     scale=half/math.hypot(dx,dz)
     return [(p[0]+sign*dz*scale,p[1]-sign*dx*scale) for sign in (-1,1)]
 
-central=road('3495707','7155')
-slobod=road('16017385','7148')
-svetlaya=road('12000279','7152')
-turn=joint(central,slobod)
-south=joint(slobod,svetlaya)
-old_central=next(f for f in old['streets'] if f['kind']=='road' and f['id']=='3495707')
-assert old_central['cls']=='7' and len(old_central['lines'])==1
-width=6.5  # Source class-7 display width, not a surveyed curb-to-curb width.
-old_line=[(x/100,z/100) for x,z in old_central['lines'][0]]
-entry=Point(old_line[-1])
-residual=entry.distance(central)
-assert residual<.01
-central_tail=substring(central,central.project(entry),central.length)
-new_central=LineString([entry.coords[0],*list(central_tail.coords)[1:]])
-new_slobod=substring(slobod,slobod.project(turn),slobod.project(south))
-assert turn.coords[0] in new_central.coords
-assert Point(new_slobod.coords[0]).distance(turn)<1e-8
-axes=[new_central,new_slobod]
-axis=unary_union(axes)
+if previous is None:
+    central=road('3495707','7155')
+    slobod=road('16017385','7148')
+    svetlaya=road('12000279','7152')
+    turn=joint(central,slobod)
+    south=joint(slobod,svetlaya)
+    old_central=next(f for f in old['streets'] if f['kind']=='road' and f['id']=='3495707')
+    assert old_central['cls']=='7' and len(old_central['lines'])==1
+    width=6.5  # Source class-7 display width, not a surveyed curb-to-curb width.
+    old_line=[(x/100,z/100) for x,z in old_central['lines'][0]]
+    entry=Point(old_line[-1])
+    residual=entry.distance(central)
+    assert residual<.01
+    central_tail=substring(central,central.project(entry),central.length)
+    new_central=LineString([entry.coords[0],*list(central_tail.coords)[1:]])
+    new_slobod=substring(slobod,slobod.project(turn),slobod.project(south))
+    assert turn.coords[0] in new_central.coords
+    assert Point(new_slobod.coords[0]).distance(turn)<1e-8
+    axes=[new_central,new_slobod]
+    specs=[('3495707',new_central),('16017385',new_slobod)]
+    features=['3495707','16017385','12000279']
+    connection=dict(connectionCm=old_central['lines'][0][-1])
+    export_prefix='centralSlobodskaya'
+    incoming=new_central
+    old_asphalt=LineString(old_line).buffer(width/2,cap_style='flat',join_style='bevel')
+else:
+    slobod=road('16017385','7148')
+    svetlaya=road('12000279','7152')
+    sport=road('16164372','7151')
+    turn=joint(slobod,svetlaya)
+    stop=joint(slobod,sport)
+    prev=previous['segments'][-1]
+    assert prev['id']=='16017385'
+    old_line=prev['points']
+    entry=Point(old_line[-1])
+    residual=entry.distance(turn)
+    assert residual<.001
+    extension=substring(slobod,slobod.project(turn),slobod.project(stop))
+    incoming=LineString([entry.coords[0],*list(extension.coords)[1:]])
+    width=previous['roadWidthM']
+    axes=[incoming,svetlaya]
+    specs=[('16017385',incoming),('12000279',svetlaya)]
+    features=['16017385','12000279','16164372']
+    connection=dict(connectionM=old_line[-1])
+    export_prefix='slobodskayaSvetlaya'
+    old_asphalt=unary_union([Polygon([(x/1000,z/1000) for x,z in tri])
+        for tris in previous['triangles'].values() for tri in tris])
 
+axis=unary_union(axes)
 # Merge only the displayed ribbons, neither source polyline is rerouted.
 # Preserve the old quantized cap exactly and do not render coplanar asphalt in that old cap.
-a,b=cap(old_line[-1],old_line[-2],width/2),cap(new_central.coords[0],new_central.coords[1],width/2)
+a,b=cap(old_line[-1],old_line[-2],width/2),cap(incoming.coords[0],incoming.coords[1],width/2)
 asphalt=unary_union([*(g.buffer(width/2,cap_style='flat',join_style='round') for g in axes),
     MultiPoint(a+b).convex_hull,turn.buffer(width/2)])
-old_asphalt=LineString(old_line).buffer(width/2,cap_style='flat',join_style='bevel')
 asphalt=asphalt.difference(old_asphalt)
 clearance=.06
 nearby=defaultdict(list)
@@ -173,14 +210,14 @@ for x in range(math.floor(asphalt.bounds[0]/96),math.floor(asphalt.bounds[2]/96)
             patches[cid]=tris
             bound(cid,clipped.bounds)
 segments=[dict(id=id,lengthM=round(g.length,3),points=[point(*pt) for pt in g.coords])
-          for id,g in [('3495707',new_central),('16017385',new_slobod)]]
+          for id,g in specs]
 write('source.json',compact(dict(frame=page['frame']['id'],page=page['tile'],digest=page['source']['vectorSha256'],
-    features={id:get(id)['source']['index'] for id in ['3495707','16017385','12000279']},
+    features={id:get(id)['source']['index'] for id in features},
     roadWidthM=width,roadLengthM=round(sum(g.length for g in axes),3),segments=segments,
-    connectionCm=old_central['lines'][0][-1],sourceResidualM=round(residual,5),clearanceM=clearance,
+    **connection,sourceResidualM=round(residual,5),clearanceM=clearance,
     clearanceChecks=checks,owners=owners,bounds=bounds,triangles=patches))+'\n')
 imports=''.join('import {g'+v['id']+'} from "./g'+v['id']+'";\n' for v in owners)
-write('houses.ts',imports+'export const centralSlobodskayaHouses={'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
+write('houses.ts',imports+f'export const {export_prefix}Houses={{'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
 print([(seg['id'],seg['lengthM'],seg['points'][0],seg['points'][-1]) for seg in segments])
 print(sum(g.length for g in axes),len(owners),sum(r['kind']=='urban-residential' for r in owners),
       sum(h is not None for r in owners for h in r['heights']),sum(h is None for r in owners for h in r['heights']),
