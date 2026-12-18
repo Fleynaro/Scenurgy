@@ -1,0 +1,61 @@
+{
+  "frame": "perm-kondratovo-enu-v1",
+  "road": {
+    "tile": "15/21491/9901",
+    "index": 108,
+    "layer": "road",
+    "id": "352128",
+    "partId": "352128",
+    "vectorSha256": "85596d4e58254913342159fe3fd785baef5ad4f1691f2000baddfef1b56215af",
+    "original": [
+      [
+        782.15246,
+        1238.34503
+      ],
+      [
+        893.36275,
+        1098.15267
+      ]
+    ],
+    "ourPoints": [
+      [
+        893.36275,
+        1098.15267
+      ],
+      [
+        857.39628,
+        1143.49222
+      ]
+    ]
+  },
+  "span": {
+    "storedEndpointEast": [
+      [
+        893.36275,
+        1098.15267
+      ],
+      [
+        893.40241,
+        1098.15268
+      ]
+    ],
+    "eastId": "15/21492/9901#319",
+    "westSplitLatitude": 57.98775,
+    "westOwnedBy": "northwestern Shkolnaya/Stroiteley package",
+    "widthM": 6.7,
+    "eastWidthM": 6.5,
+    "joinTag": "real-cut-seam-same-source-352128",
+    "westCapMm": [
+      [
+        854771,
+        1141410
+      ],
+      [
+        860021,
+        1145574
+      ]
+    ],
+    "westSurfaceY": 0.027,
+    "eastSurfaceY": 0.025
+  }
+}
