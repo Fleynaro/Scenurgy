@@ -10,8 +10,10 @@ const cases = [
   ["x2-z-4", "kondratovo.numberEight.streetBifurcatedTree."],
   ["x2-z-3", "kondratovo.numberEight.gardenDome."],
   ["x-2-z-2", "sadovoe.eastParking."],
+  ["x0-z-3", "sc.bay645728.gravel"],
 ] as const;
 const streetSeam = ["x0-z0", "x0-z1"] as const;
+const paintSeam = ["x-3-z0", "x-3-z1"] as const;
 const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
   .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
 
@@ -24,7 +26,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...paintSeam].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -36,12 +38,22 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(splitParts.every(p=>p.length>0)).toBe(true);
     expect([...new Set(splitParts.flat())].sort()).toEqual(parts(full,"nc8street."));
     expect(parts(archive,"nc8street.")).toEqual([]);
+    const paint = await Promise.all(paintSeam.map(key => card.spatial!.cell(values, key, "mid")));
+    const paintParts = paint.map(m=>parts(m,"nw.speedTable3495268."));
+    expect(paintParts.every(p=>p.length>0)).toBe(true);
+    expect([...new Set(paintParts.flat())].sort()).toEqual(parts(full,"nw.speedTable3495268."));
+    expect(parts(archive,"nw.speedTable3495268.")).toEqual([]);
+    const diagnostics = await Promise.all(["x0-z-3","x-2-z-2"].map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
+    expect(diagnostics[0]!.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-unmarked-645728-"))).toHaveLength(2);
+    expect(diagnostics[1]!.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/sadovoe-east-observed-"))).toHaveLength(8);
     for (const [i, [, prefix]] of cases.entries()) {
       const expected = parts(full, prefix);
       expect(expected.length, prefix).toBeGreaterThan(0);
       expect(parts(cells[i]!, prefix), prefix).toEqual(expected);
       expect(cells.filter(c => parts(c, prefix).length)).toHaveLength(1);
-      expect(parts(archive, prefix)).toEqual([]);
+      // The public court surface is shared; Archive mode is not a switch for all street data.
+      expect(parts(archive, prefix)).toEqual(prefix==="sc.bay645728.gravel"?expected:[]);
+      expect(cells[i]!.meshes.some(m=>m.part.startsWith("diagnostic/virtual-parking/"))).toBe(false);
     }
   } finally { vi.unstubAllGlobals(); }
 });

@@ -6,6 +6,7 @@ import {brickSideParkingSlots} from "./chunks/15-21491-9903/brick-side-parking";
 import {sadovoeFrontageParkingSlots} from "./chunks/15-21490-9903/streets/sadovoe-frontage";
 import {sadovoeEastParkingSlots} from "./chunks/15-21490-9903/streets/sadovoe-east-parking";
 import {scCourtParkingSlots} from "./chunks/15-21490-9903/drafts-south-central/streets/public-court-parking";
+import {scShoulderParkingSlots} from "./chunks/15-21490-9903/drafts-south-central/streets/public-shoulder-parking";
 import {northCentralParkingSlots} from "./chunks/15-21490-9902/north-central-draft/parking-seven";
 import {northwestPublicParkingSlots} from "./chunks/15-21490-9902/parking-public-verge-nw";
 import {nativeHeading,nativePoint} from "./native-frame";
@@ -13,6 +14,6 @@ import {nativeHeading,nativePoint} from "./native-frame";
  * Renderer/game consumers use the separately named, right-handed pose. Neither
  * emits a vehicle mesh. Area-only labels cannot be promoted to individual stalls. */
 export const streetParking = {
- slots:[...parkingSlots,...northParkingSlots,...marketForecourtSlots,...brickSideParkingSlots,...sadovoeFrontageParkingSlots,...sadovoeEastParkingSlots,...northCentralParkingSlots,...scCourtParkingSlots,...northwestPublicParkingSlots.map(p=>({...p,autoPlace:false as const}))].map(s=>({...s,rendererPosition:nativePoint(s.position),rendererForward:nativeHeading(s.yawDegrees)})),
+ slots:[...parkingSlots,...northParkingSlots,...marketForecourtSlots,...brickSideParkingSlots,...sadovoeFrontageParkingSlots,...sadovoeEastParkingSlots,...northCentralParkingSlots,...scCourtParkingSlots,...scShoulderParkingSlots,...northwestPublicParkingSlots.map(p=>({...p,autoPlace:false as const}))].map(s=>({...s,rendererPosition:nativePoint(s.position),rendererForward:nativeHeading(s.yawDegrees)})),
  areas:parkingAreas.map(a=>({...a,rendererPosition:nativePoint(a.position)})),
 };

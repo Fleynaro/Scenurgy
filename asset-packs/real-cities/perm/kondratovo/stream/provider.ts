@@ -67,6 +67,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(v.heightMode!=="archive"&&id==="x-2-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-east-parking");p.drawSadovoeEastParking(s,src.tiles,id);}
  // Source geometry remains in the archive layer; each observed addition owns just one physical cell.
  if(id==="x-3-z1"){const roadside=await import("../chunks/15-21490-9902/northwest-public-roadside");roadside.drawNorthwestPairedSign(s,id);}
+ if(v.heightMode!=="archive"&&(id==="x-3-z0"||id==="x-3-z1")){const p=await import("../chunks/15-21490-9902/northwest-checker-approach");p.drawNorthwestCheckerApproach(s,id);}
  if(id==="x-2-z-3"||id==="x-3-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
  if(id==="x4-z-5"||id==="x3-z-4"){const gardens=await import("../chunks/15-21491-9903/southeast-approach-planting");gardens.drawSoutheastGreenEdges(s,src.tiles,id);}
  if(id==="x0-z-3"||id==="x0-z-4"){const court=await import("../chunks/15-21490-9903/drafts-south-central/streets/public-playground");court.drawSouthCentralCourt(s,id);}
@@ -94,7 +95,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const [{survey},{buildSurfaces},{drawFixtures}]=await Promise.all([import("../chunks/15-21490-9903/streets/survey"),import("../street-surface"),import("../chunks/15-21490-9903/street-furniture")]);
   detail.push(...buildSurfaces(survey,undefined,lod).meshes);drawFixtures(s);
  }
- if((v.view==="parking"||v.view==="marketForecourtDebug")&&["x-1-z-1","x-1-z-2","x4-z-3","x3-z-3","x-2-z-3","x1-z2","x2-z2"].includes(id)){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
+ if(v.view==="parking"||v.view==="marketForecourtDebug"){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
  if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
   if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}
