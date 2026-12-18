@@ -1,4 +1,5 @@
 import { sixAEastFront } from "./six-a-east";
+import { facadeKey, facadePointCovered, sharedFacadeCovers, visibleWallRects } from "./shared-facade-ownership";
 import { displayHeightM, readRoof, selectedHeightMode, type HeightMode, type HeightSurvey } from "./vertical-survey";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Survey, observedCard, type Ink, type LOD, type XZ, type XYZ } from "../../../../../construction/observed-model";
@@ -15,6 +16,7 @@ interface Arch {
   style:"silicate"|"ochre"|"mixed6";
   levels:(part:HouseSource["parts"][number])=>number;
   roofSurvey?:HeightSurvey;
+  overlappingExteriorParts?:boolean;
 }
 /** №4 only, independently observed from the west: retail/plaster at grade,
  * an ordinary window row above it, then four red enclosed balconies. The
@@ -37,6 +39,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
   const roofReadings=s.parts.map(part=>readRoof(part,arch.roofSurvey));
   const displayHeights=roofReadings.map(roof=>displayHeightM(roof,mode));
   const absolute=s.parts.map(p=>p.rings.map(r=>r.map(v=>position(s,v))));
+  const shared=arch.overlappingExteriorParts?sharedFacadeCovers(s.parts.map((part,i)=>({id:part.id,rings:absolute[i]!,height:displayHeights[i]!}))):undefined;
   const all=absolute.flat(2);const xs=all.map(p=>p[0]),zs=all.map(p=>p[1]);
   const ox=centered?(Math.min(...xs)+Math.max(...xs))/2:0,oz=centered?(Math.min(...zs)+Math.max(...zs))/2:0;
   let windows=0,loggias=0,doors=0,verifiedPublicArches=0;
@@ -76,6 +79,8 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         const t:XZ=[(next[0]-a[0])/len,(next[1]-a[1])/len],n:XZ=[t[1]*winding,-t[0]*winding], normal:XYZ=[n[0],0,n[1]];
         const at=(u:number,y:number,d=0):XYZ=>[a[0]+t[0]*u+n[0]*d,y,a[1]+t[1]*u+n[1]*d];
         const face=root+".facade."+ri+"."+i;
+        const covers=shared?.get(facadeKey(part.id,ri,i))??[];
+        const faceHidden=(p:XZ,y:number)=>hidden(p,y)||facadePointCovered(covers,(p[0]-a[0])*t[0]+(p[1]-a[1])*t[1],y);
         const midWorldX=(a[0]+next[0])/2+ox;
         const observedWest=arch.style==="silicate"&&n[0]<-.87&&midWorldX<17&&midWorldX>2&&len>2.0;
         // The archive public road 6504970 traverses №4; the first segment fixes its
@@ -89,14 +94,25 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
           arcadeSides.push({south:l[2]<r[2]?l:r,north:l[2]<r[2]?r:l,exteriorX:midWorldX});}
         const rect=(id:string,kind:string,ink:Ink,u:number,y:number,w:number,h:number,d:number)=>{
           const left=u-w/2,right=u+w/2,bottom=y-h/2,top=y+h/2;
-          const part=(x1:number,x2:number,y1:number,y2:number)=>{if(x2-x1>.001&&y2-y1>.001)
-            draw.quad(id,kind,ink,at(x1,y1,d),at(x2,y1,d),at(x2,y2,d),at(x1,y2,d),normal);};
+          const part=(x1:number,x2:number,y1:number,y2:number)=>{
+            if(x2-x1<=.001||y2-y1<=.001)return;
+            const drawRect=(lo:number,hi:number,bottom:number,top:number)=>
+              draw.quad(id,kind,ink,at(lo,bottom,d),at(hi,bottom,d),at(hi,top,d),at(lo,top,d),normal);
+            if(!covers.length||id.startsWith(root+".entrance.")){drawRect(x1,x2,y1,y2);return;}
+            for(const span of visibleWallRects([x1,x2,y1,y2],covers))drawRect(...span);
+          };
           if(!arc||top<=0||bottom>=arc.top||right<=arc.lo||left>=arc.hi){part(left,right,bottom,top);return;}
           part(left,Math.min(right,arc.lo),bottom,top);part(Math.max(left,arc.hi),right,bottom,top);
           part(Math.max(left,arc.lo),Math.min(right,arc.hi),Math.max(bottom,arc.top),top);
         };
-        const box=(id:string,kind:string,ink:Ink,u:number,y:number,d:number,w:number,h:number,gauge:number)=>
-          draw.box(id,kind,ink,at(u,y,d),t,n,w,h,gauge);
+        const box=(id:string,kind:string,ink:Ink,u:number,y:number,d:number,w:number,h:number,gauge:number)=>{
+          if(!covers.length||id.startsWith(root+".entrance.")){draw.box(id,kind,ink,at(u,y,d),t,n,w,h,gauge);return;}
+          // Clip visible projected trim as well as the material field. An overlap
+          // should not leave a second set of glazing/caps on the winning facade.
+          for(const [lo,hi,bottom,top] of visibleWallRects([u-w/2,u+w/2,y-h/2,y+h/2],covers)){
+            draw.box(id,kind,ink,at((lo+hi)/2,(bottom+top)/2,d),t,n,hi-lo,top-bottom,gauge);
+          }
+        };
         const plinth=photoFour?3.39:arch.style==="silicate"?.86:Math.min(1.0,H*.2);
         // A continuous surface at actual height. Its base and field are physically different
         // stocks; we never sample panoramic shadows or people for either material.
@@ -155,7 +171,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         const archiveGlass=["smokeGlass","skyGlass","glass2","skyGlass","curtain","glass","smokeGlass"] as const;
         const street6a=arch.style==="ochre"&&n[0]>.67&&midWorldX>-51&&Math.abs(t[1])>.65;
         const observed6aGlass=street6a&&H>12;
-        if(street6a)windows+=sixAEastFront({face,originZ:a[1]+oz,tangentZ:t[1],height:H,plinth,step,floors,length:len,lod:draw.lod,rect,box,point:at,hidden,liftUpperFloor});
+        if(street6a)windows+=sixAEastFront({face,originZ:a[1]+oz,tangentZ:t[1],height:H,plinth,step,floors,length:len,lod:draw.lod,rect,box,point:at,hidden:faceHidden,liftUpperFloor});
         if(towerEast){
           const south=part.id==="105897675",z0=south?-162.60:-116.90,span=south?25.00:26.70;
           // centre / width of group / number of white-framed lights; on the
@@ -267,7 +283,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
             if(arc&&u>arc.lo-1&&u<arc.hi+1&&cy<arc.top+.11)continue;
             if(observedWest&&fl>=(photoFour?2:1)&&westBalconyExtents.some(([a,b])=>physicalZ>=a-.53&&physicalZ<=b+.53))continue;
             if(photoFour&&observedWest&&fourPlainGlazing.some(([z1,z2,first])=>fl>=first&&physicalZ>=z1-.27&&physicalZ<=z2+.27))continue;
-            const sp=at(u,cy,.16);if(hidden([sp[0],sp[2]],cy))continue;
+            const sp=at(u,cy,.16);if(faceHidden([sp[0],sp[2]],cy))continue;
             if(fl===0&&nearestDoors.some(e=>Math.abs(u-e.u)<1.9))continue;
             if(isBlankEnd && fl>0)continue;
             const id=face+".bay."+bay+"."+fl, dark:Ink=archiveGlass[(i*17+bay*5+fl*3)%archiveGlass.length]!;

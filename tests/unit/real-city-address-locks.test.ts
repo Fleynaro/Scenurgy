@@ -14,8 +14,10 @@ describe("separate archived-address builders are immutable across additions",()=
     panorama:["24d89895a61e335ed1cf","456dd6e34a8a1a4f32e7","a095d6817c41997ac3c1"]},
   {card:houseSix, archive:["c528f0be4b362a9795f2","41a49ad62544e60c4990","daa5f8bd37b9a4463840"],
     panorama:["5feeec0d8e3bfc5460bd","bcb5f70a4e66197ac35c","618733ceb7ac78c80de9"]},
-  {card:houseSixA, archive:["5e2557af9e01ee94f577","d82d16f543c59fd5f579","9e37bf95d5876abe691e"],
-    panorama:["c5804ca3b69814d76946","fc2bc9d6300c5dd5e955","c987d9a24133bbbd4804"]},
+  // Intentional 6A receipt change: the shared-shell test proves only the
+  // duplicated surface and its redundant trim are clipped.
+  {card:houseSixA, archive:["8795af2856adad218e7e","1b8660a59333ac8afefe","ae6cc5f36f3f052c3f89"],
+    panorama:["27d9cf5ac2a15718b165","17988d793b097802da22","98b85017029fd4dfd58b"]},
  ] as const;
  for(const owner of owners)for(const heightMode of ["archive","panorama"] as const)
   for(const [idx,lod] of (["near","mid","far"] as const).entries())
