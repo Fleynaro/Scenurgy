@@ -1,3 +1,4 @@
+import {drawKufoninaNorthCrossPageStreet,kufoninaNorthCrossPageBounds} from "../../15-21493-9899/kufonina-north-crosspage-homes";
 import {drawNorthPhotoFieldGround,northPhotoFieldBounds} from "../northeast-photo-field-edge";
 import {drawYablokovaNorthForkSurfaces,yablokovaNorthForkBounds} from "../../15-21492-9899/northeast-yablokova-north-fork";
 import {drawKufoninaWoodland,kufoninaWoodlandBounds} from "../../15-21493-9900/northeast-kufonina-woodland-walk";
@@ -67,7 +68,7 @@ export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly)drawNorthPhotoFieldGround(d,cell);
  if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);drawMulyankaNorthPublicEdge(d,cell);}
  if(!roadsOnly){drawNorthCorridorRoads(d,cell);drawEastOriginalFootway(d,cell);}
- if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);}
+ if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);drawKufoninaNorthCrossPageStreet(d,cell);}
  if(!roadsOnly)drawKrasavinskayaNorthParcelPaths(d,cell);
  if(!roadsOnly)drawKrasavinskayaInnerCourt(d,cell);
  if(!roadsOnly)drawKrasavinskayaWestWalks(d,cell);
@@ -103,6 +104,7 @@ for(const [id,b] of Object.entries(krasavinskayaWestWalkBounds)){extend(id,b.sli
 for(const [id,b] of Object.entries(krasavinskayaWalkLawnBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(krasavinskayaConstructionFenceBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(northPhotoFieldBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(kufoninaNorthCrossPageBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Top-down city diagram only: retain exact footprint topology and road graph,
