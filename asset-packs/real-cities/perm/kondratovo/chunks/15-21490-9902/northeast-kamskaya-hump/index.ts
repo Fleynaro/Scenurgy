@@ -13,20 +13,26 @@ export const kamskayaSpeedTable={
  reverseWitness:"1408433437_648973379_23_1759222480",
  validation:"Exterior asphalt model only; source roadway and its collision/navigation data stay unchanged",
 } as const;
-const t=kamskayaSpeedTable;
+export type PublicAsphaltSpeedTable={
+ readonly id:string;
+ readonly center:readonly [number,number];
+ readonly direction:readonly [number,number];
+ readonly widthM:number;readonly depthM:number;readonly flatHalfDepthM:number;
+ readonly halfEdgeTaperM:number;readonly heightApproxM:number;readonly datum:number;
+};
 const up=[0,1,0] as const;
-const du=[t.direction[1],-t.direction[0]] as const, dv=t.direction;
-const u0=t.widthM/2,v0=t.depthM/2;
-function top(u:number,v:number,pad=0):XYZ{
- const L=Math.max(0,Math.min(1,(v0-Math.abs(v))/(v0-t.flatHalfDepthM)));
- const W=Math.max(0,Math.min(1,(u0-Math.abs(u))/t.halfEdgeTaperM));
- return [t.center[0]+u*du[0]+v*dv[0],t.datum+t.heightApproxM*Math.min(W,L)+pad,t.center[1]+u*du[1]+v*dv[1]];
-}
 const hash=(n:number)=>((Math.imul(n+13,0x9e3779b9)>>>9)%4096)/4096;
-/** Two separate visually documented shoulder edges and two worn checker
- * pairs. No seed-dependent count or speculative roads in the display. */
-export function drawNortheastKamskayaHump(d:Survey,cell?:string):number{
- if(cell!==undefined&&cell!==t.cell)return 0;
+/** Shared procedure for the same raised asphalt/checker form at distinct
+ * observed locations. Body layout and checker wear stay independent. */
+export function drawObservedAsphaltSpeedTable(d:Survey,t:PublicAsphaltSpeedTable,whiteRatio=.24):number{
+ const du=[t.direction[1],-t.direction[0]] as const, dv=t.direction;
+ const u0=t.widthM/2,v0=t.depthM/2;
+ const scaleU=t.widthM/kamskayaSpeedTable.widthM,scaleV=t.depthM/kamskayaSpeedTable.depthM;
+ function top(u:number,v:number,pad=0):XYZ{
+  const L=Math.max(0,Math.min(1,(v0-Math.abs(v))/(v0-t.flatHalfDepthM)));
+  const W=Math.max(0,Math.min(1,(u0-Math.abs(u))/t.halfEdgeTaperM));
+  return [t.center[0]+u*du[0]+v*dv[0],t.datum+t.heightApproxM*Math.min(W,L)+pad,t.center[1]+u*du[1]+v*dv[1]];
+ }
  const name=t.id;
  // Each taper is partitioned into corner facets along the bevel diagonal.
  // The profile is min(transverse ramp, lateral ramp), so neither the
@@ -49,13 +55,20 @@ export function drawNortheastKamskayaHump(d:Survey,cell?:string):number{
    if(k===2||k===17||k===30||k===38)continue;
    const a=-3.185+.658*n+.292*row,b=a+.239+.052*hash(k);
    const p=side*(1.60+row*.239),q=p+side*(.161+.045*hash(k+51));
-   const shade=hash(k+102)<.24?"roadPaintFadedWhite":"roadPaintErodedYellow";
+   const shade=hash(k+102)<whiteRatio?"roadPaintFadedWhite":"roadPaintErodedYellow";
    // Chip a corner in the silhouette rather than storing wear in a
    // photograph. Bright fragments are sparse in the close witness.
    const chip=.029+.053*hash(k+243);
-   const patch=[top(a,p,.004),top(b-chip,p,.004),top(b,p+side*chip,.004),top(b,q,.004),top(a+.022,q,.004)];
+   const dot=(u:number,v:number)=>top(u*scaleU,v*scaleV,.004);
+   const patch=[dot(a,p),dot(b-chip,p),dot(b,p+side*chip),dot(b,q),dot(a+.022,q)];
    for(let i=2;i<patch.length;i++)d.tri(panel,"weatheredSpeedTablePaint",shade,patch[0]!,patch[i-1]!,patch[i]!,up);
   }
  }
  return 1;
+}
+
+/** North table. This wrapper keeps its original coordinates and result. */
+export function drawNortheastKamskayaHump(d:Survey,cell?:string):number{
+ const t=kamskayaSpeedTable;
+ return cell!==undefined&&cell!==t.cell?0:drawObservedAsphaltSpeedTable(d,t);
 }
