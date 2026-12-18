@@ -9,6 +9,8 @@ type Finish = readonly [rgb:number, stock:GalleryStock, roughness:number, metall
 /** Physical pigment only, no lighting/photo in textures. The runtime samples the metre-space
  * stock procedurally at the selected material-quality tier independently of geometrical LOD. */
 export const swatches = {
+  // Warm metal and oxidized copper for photographed roof finials; no baked shine.
+  gildedCopper:[0xc69b4c,"metal",.31,.84,"metal"], patinatedCopperRoof:[0x53756b,"metal",.70,.47,"metal"],
   courtyardPaver:[0xaa9f8a,"paving",.89,0,"concrete"], blankDrum:[0xdedede,"enamel",.77,.05,"metal"],
   shutterBuff:[0xb5ac91,"enamel",.74,.12,"metal"], shutterJoint:[0xa49e8b,"enamel",.75,.18,"metal"],
   russet:[0x925c4e,"brick",.85,0,"masonry"],
