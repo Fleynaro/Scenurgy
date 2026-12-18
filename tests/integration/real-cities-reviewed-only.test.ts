@@ -35,6 +35,8 @@ it("turns off the eastern archive owner in a detailed cell but retains the origi
 it("skips archive parts in the overview and full build, without hiding surveyed Yablokova or the river",async()=>{
  const [yes,no,full]=await Promise.all([cell!(on,"overview","far"),cell!(off,"overview","far"),district.build({...off,lod:"mid"})]);
  for(const m of [no,full]){
+  expect(has(m,"rough1580379904.")).toBe(false);
+  expect(has(m,"centralSlobodskaya.")).toBe(true);
   expect(has(m,"105861917")).toBe(false);
   expect(has(m,"5413008086")).toBe(false);
   expect(has(m,"4555975471")).toBe(false);
@@ -43,6 +45,8 @@ it("skips archive parts in the overview and full build, without hiding surveyed 
   expect(has(m,"mulyankaNorth.")).toBe(true);
   expect(has(m,"lesnayaWestBlock.")).toBe(true);
  }
+ expect(has(yes,"rough1580379904.")).toBe(true);
+ unchanged(yes,no,"centralSlobodskaya.");
  expect(has(yes,"105861917")).toBe(true);
  expect(has(yes,"5413008086")).toBe(true);
  unchanged(yes,no,"mulyankaNorth.");
