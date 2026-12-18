@@ -70,7 +70,7 @@ export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly)drawNorthPhotoFieldGround(d,cell);
  if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);drawMulyankaNorthPublicEdge(d,cell);}
  if(!roadsOnly){drawNorthCorridorRoads(d,cell);drawEastOriginalFootway(d,cell);}
- if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);drawKufoninaNorthCrossPageStreet(d,cell);drawPodlesnayaLongSouthGround(d,cell);
+ if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);drawKufoninaNorthCrossPageStreet(d,cell);drawPodlesnayaLongSouthGround(d,cell);}
  if(!roadsOnly)drawKrasavinskayaNorthParcelPaths(d,cell);
  if(!roadsOnly)drawKrasavinskayaInnerCourt(d,cell);
  if(!roadsOnly)drawKrasavinskayaWestWalks(d,cell);
