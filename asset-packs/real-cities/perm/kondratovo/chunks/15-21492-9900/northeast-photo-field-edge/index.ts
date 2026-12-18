@@ -1,5 +1,5 @@
 import type {Survey,XYZ,XZ,Ink} from "../../../../../construction/observed-model";
-import {crown} from "../../../../../construction/street-plants";
+
 import field from "./source.json";
 import baked from "./generated.json";
 
@@ -58,12 +58,25 @@ export function drawNorthPhotoFieldGround(s:Survey,cell?:string):void{
  for(const [id,bushes] of Object.entries(baked.growth)){
   if(cell!==undefined&&cell!==id)continue;
   for(const [x,z,r,i] of bushes){
-   // Approximate masses from the actual overgrown shoulder, not claimed
-   // individual trees. Keep the drawn crown inside the baked safety envelope.
-   const count=s.baseFacadeLod==="near"?3:s.baseFacadeLod==="mid"?2:1;
+   // Layered, thin stems instead of solid detached crowns. The photographed
+   // shoulder is weedy. These are grouped masses, not claims about individual
+   // plant positions or species. Each base meets even the preview plinth.
+   const count=s.baseFacadeLod==="near"?42:s.baseFacadeLod==="mid"?22:8;
    for(let j=0;j<count;j++){
-    const a=2.15*j+i!*1.7,t=r!*(count===1?0:.32),cx=x!+t*Math.cos(a),cz=z!+t*Math.sin(a),ry=r!*(.70+.14*Math.sin(i!+j));
-    crown(s,name+".shrubs."+i+"."+j,j%2?"canopyCool":"canopyOlive",[cx,ry-.015,cz],r!*.70,ry,r!*.68,i!*9+j,true);
+    const a=2.399963*j+i!*1.83,t=r!*(.82*Math.sqrt((j+.5)/count));
+    const dx=Math.cos(a),dz=Math.sin(a),cx=x!+t*dx,cz=z!+t*dz;
+    const h=r!*(.39+.65*(.5+.5*Math.sin(i!*1.8+j*4.8))),
+     w=.024+.037*(.5+.5*Math.sin(j*3.23+i!)),bend=r!*(.10+.20*(.5+.5*Math.sin(j*.52+i!)));
+    const leaf=(span:number,y:number,n:number):XYZ=>[cx+span*dx-n*dz,y,cz+span*dz+n*dx];
+    const a0=leaf(0,-.059,-w*.22),b0=leaf(0,-.059,w*.22),
+     a1=leaf(bend*.31,h*.56,-w*.63),b1=leaf(bend*.31,h*.56,w*.63),tip=leaf(bend,h,0);
+    const normal:XYZ=[dx,.32,dz],rev:XYZ=[-dx,.18,-dz];
+    const ink:Ink=(j+i!)%9===1?"vergeAutumnLeaf":(j+i!)%3===0?"leaf2":"leaf";
+    const tag=name+".shrubs."+i+"."+j;
+    s.quad(tag,"observedShoulderWeeds",ink,a0,b0,b1,a1,normal);
+    s.tri(tag,"observedShoulderWeeds",ink,a1,b1,tip,normal);
+    s.quad(tag,"observedShoulderWeeds",ink,a0,a1,b1,b0,rev);
+    s.tri(tag,"observedShoulderWeeds",ink,a1,tip,b1,rev);
    }
   }
  }
