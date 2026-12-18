@@ -1,3 +1,4 @@
+import {groundStudyCard} from "./perm/kondratovo/terrain/two-shops-study";
 import { stagedGallery,type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { sourceCards, streetCard } from "./perm/kondratovo/surfaces-gallery";
 import { buildDistrictDressing, featureCards } from "./perm/kondratovo/features";
@@ -9,5 +10,5 @@ const cards:GalleryBuilder[]=featureCards.map(card=>({...card,build:async values
  const model=await card.build(values);
  return (model.facts?.["sourceGroup"]!==undefined||card.category.endsWith("/ Дома")||card.category.endsWith("/ Здания"))?nativeModel(model):model;
 }}));
-export default stagedGallery([streetCard(buildDistrictDressing,buildRegionalContext),...cards,...sourceCards],
+export default stagedGallery([streetCard(buildDistrictDressing,buildRegionalContext),...cards,...sourceCards,groundStudyCard],
   {profile:"landscape",floor:"none",sky:"day"});
