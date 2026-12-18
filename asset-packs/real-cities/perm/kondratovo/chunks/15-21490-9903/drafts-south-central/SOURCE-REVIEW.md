@@ -97,3 +97,20 @@ in height joins exactly at two source plan vertices. The step has one
 backed closure even when its cut coincides with a source triangle edge.
 The original caps 9/3/3 m, foundation, three source owners and the
 absence of mapped entries are not replaced. No photographs are packaged.
+
+## Krasavinsky public forecourt and crossing
+
+Two opposite public street views and two approaches from the north show
+continuous asphalt between 20308041 and the public doors of 57228051.
+About 851 m² of surfaced forecourt and 16 m² at the north curb are
+additions only where the original road, footway and lawn meshes leave a
+gap. The approximately 20 m² pedestrian landing joins the source link
+2151711 to the visible public entry without moving the door or street.
+Aerial dimensions and clipped widths are local visual fits.
+
+Archival crossing axis 4946912 remains in the source; the visual overlay
+has nine paint bars, two observed posts, and the four confidently
+readable yellow concrete bollards. No vehicles, parking assumptions,
+interiors or new gates. Use the same axis ID to suppress the old schematic
+line when registering the visual drawing of the two game cells. Neither
+the reference images nor edited panorama crops ship with the asset.
