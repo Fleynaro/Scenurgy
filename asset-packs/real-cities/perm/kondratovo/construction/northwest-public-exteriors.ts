@@ -1,3 +1,4 @@
+import {drawNorthwestSixRoof} from "../chunks/15-21490-9902/northwest-house-six-roof";
 import type {GalleryValues} from "@scenurgy/asset-sdk";
 import {Survey,type Ink,type LOD,type XYZ,type XZ} from "../../../construction/observed-model";
 import {roughOwner,type RoughFootprint,type RoughProfile} from "./rough-owner";
@@ -207,6 +208,7 @@ function finish(s:Survey,g:RoughFootprint){
  for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
 
 
+  if(g.id==="3786344570"){drawNorthwestSixRoof(s,key,r);continue;}
   if(gym&&part.id==="105874399"&&r.length===16)sportsNorth(s,key,r);
   if(g.id==="1580473564"&&r.length===6){ochreStreetHalf(s,key,r);continue;}
   if(g.id==="1580456644"&&r.length===4){redPublicGable(s,key,r);continue;}
@@ -335,7 +337,7 @@ export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:
  const working=g.id==="3115924457"?roughOwner({...g,parts:g.parts.map(p=>p.id==="1580611384"?{...p,h:8.6}:p)},
    {...profile,inferBays:false,wall:"goldBrick",cap:"roof",description:src.notes},tile):rough;
  const place=(s:Survey,mode:Mode="panorama")=>{const facts=(mode==="panorama"?working:rough).place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
-   maxHeightM:mode==="panorama"&&g.id==="1580607134"?15.10:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:mode==="panorama"&&g.id==="1580473564"?7.8:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.notes:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.stationIds.length:0};};
+   maxHeightM:mode==="panorama"&&g.id==="3786344570"?9.0:mode==="panorama"&&g.id==="1580607134"?15.10:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:mode==="panorama"&&g.id==="1580473564"?7.8:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.notes:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.stationIds.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
  return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
 }

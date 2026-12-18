@@ -24,6 +24,7 @@
     "1580607134",
     "3115918087",
     "3115924457",
+    "3786344570",
     "3904384920",
     "57228563",
     "772955985"
@@ -212,7 +213,6 @@
   "operatorNote": "Originals are held by mapToGame; no photo is embedded. A higher-resolution repeat may resolve some visible edges; it cannot reveal a hidden facade or establish ownership by proximity.",
   "remainingDraftGroupsNotInPairQueue": [
     "1580457044",
-    "3786344570",
     "3905202270",
     "4178858983",
     "4346350376",
@@ -232,5 +232,6 @@
     "6992608940",
     "6992608980",
     "6992609010"
-  ]
+  ],
+  "followUp": "House 3786344570 was promoted after a weaker third perspective matched the two good public views even though it failed the original nine-ray screening threshold."
 }
