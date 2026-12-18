@@ -1,0 +1,8 @@
+# First-pass public frontage, Sadovoe Koltso drive
+
+Road source `10663828` off `3495268`, geographic source tile `15/21490/9903`, game cell `x-2-z-3`.
+The historical street imagery is corroboration, not distributed art: only original measured geometry and pose markers are stored. No car or person meshes.
+
+The west side is open, paved, and perpendicular to the residential drive. At the middle of three street stations the 275-degree view shows the rear curb, pedestrian verge and two unambiguous white separators around an empty gap. The 5-degree view shows the next three line ends and the transverse northern curb. Looking north from the southern station and south from the northern one confirms that this is a single parking apron distinct from the original centreline; the archive has no matched parking polygon. Six virtual positions follow from five separators plus the visible physical ends, not a density or apartment-count heuristic. Legal use and present status are not known.
+
+Middle station: `1408393452_649018764_23_1759223647`. Corroboration stations are stored in the local street owner. Rectilinear view 784 x 480, horizontal FOV 84 degrees, pitch -7 degrees. The marks are fitted from pixel-to-ground rays with nominal 2.2 m observer height, which is not independently surveyed. Example pictured ends: (365,346) and (370,470) in the west view; (102,329) and (195,329) in the north view. Only the visible strokes were drawn; other surfaces behind parked vehicles are not invented. Pose uncertainty is about 1.4 m and 12 degrees; the direction convention is nose toward the public drive. Slots are review-only. Nothing changes the source road graph or provides access to non-public premises.
