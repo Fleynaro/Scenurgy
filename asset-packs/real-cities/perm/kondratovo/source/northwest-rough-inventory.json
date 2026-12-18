@@ -79,7 +79,8 @@
         "1580484914",
         "1580479574",
         "1580481104"
-      ]
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
     },
     {
       "id": "1580456674",
@@ -99,7 +100,8 @@
         "4346372696",
         "3530479445",
         "1580480124"
-      ]
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
     },
     {
       "id": "1580457044",
@@ -151,7 +153,8 @@
         "1580486064",
         "105869731",
         "105887807"
-      ]
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
     },
     {
       "id": "1580473684",
@@ -171,7 +174,8 @@
         "1580486774",
         "1580484914",
         "1580479574"
-      ]
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
     },
     {
       "id": "1580474764",
@@ -517,7 +521,8 @@
       "parts": 1,
       "sourceHeights": [
         6
-      ]
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
     },
     {
       "id": "6798531464",

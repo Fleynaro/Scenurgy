@@ -4,6 +4,8 @@ import {roughOwner,type RoughFootprint,type RoughProfile} from "./rough-owner";
 import type {CM} from "../area/types";
 type Mode="archive"|"panorama";
 const source:Record<string,{ids:readonly string[];note:string}>={
+ "1580474964":{ids:["1408385906_649004134_23_1759223601","1408386067_649000912_23_1759223539"],note:"№37/3: высокая тёмная двускатная кровля с низким скатом и древесиной фронтона; светлая нижняя часть. Дворовая сторона не обследована."},
+ "1580474764":{ids:["1408386753_648991963_23_1759223522"],note:"С улицы видна лишь часть светлой горизонтальной обшивки с секционным окном. Сильное перекрытие деревьями; форма кровли не подтверждена."},
  "1580475834":{ids:["1408385721_649007503_23_1759223609","1408385637_649010602_23_1759223615","1408386932_649012196_23_1691911527"],note:"Красный кирпич, высокий зелёно-серый вальмовый верх, три арочных окна верхнего этажа. Противоположная стена не обследована."},
  "3904384920":{ids:["1408385721_649007503_23_1759223609","1408385906_649004134_23_1759223601"],note:"Отдельный невысокий краснокирпичный корпус: видна зелёная вальмовая крыша. Не часть соседнего дома №35."},
  "1580607134":{ids:["1408388829_648986236_23_1759223512","1408387421_648988785_23_1759223517","1408392605_648995208_23_1691910149"],note:"Дворец спорта «Красава»: красный многогранный центральный объём, сине-белые панели и ленты остекления."},
@@ -62,9 +64,46 @@ function word(s:Survey,w:Wall){
    const u=(w.L+total)*.5-(k*6+j+1)*unit;w.rect("wordmark","sill",u,u+unit,6.1+(6-i)*unit,6.1+(7-i)*unit,.087);
  }});
 }
+function partialGable(s:Survey,key:string,r:readonly CM[]){
+ const a=r[0]!,b=r[1]!,c=r[2]!,d=r[3]!;
+ const v=(u:number,z:number,y:number):XYZ=>[
+  ((1-u)*((1-z)*a[0]+z*d[0])+u*((1-z)*b[0]+z*c[0]))*.01,y,
+  ((1-u)*((1-z)*a[1]+z*d[1])+u*((1-z)*b[1]+z*c[1]))*.01];
+ // The source is four points. A lower sloping northern return and two primary planes
+ // are fitted within that same rectangle; the rear roofline is a continuation, not a second house.
+ const breaks=[[0,3.15],[.19,4.35],[.58,9.20],[1,3.15]] as const;
+ for(let j=0;j<breaks.length-1;j++){
+  const [z0,y0]=breaks[j]!,[z1,y1]=breaks[j+1]!;
+  s.quad(key+".slatePitch","roof","brownSlateRoof",v(0,z0,y0),v(1,z0,y0),v(1,z1,y1),v(0,z1,y1),[0,1,0]);
+  for(const u of [0,1]){
+   const n:XYZ=[u===1?1:-1,0,0];s.quad(key+".timberGable","wall",u===1?"shopWalnut":"roof",v(u,z0,3.15),v(u,z1,3.15),v(u,z1,y1),v(u,z0,y0),n);
+  }
+  if(s.lod==="near"){
+   const courses=Math.max(2,Math.round((z1-z0)*17));for(let k=1;k<courses;k++){
+    const q=k/courses,z=z0+(z1-z0)*q,y=y0+(y1-y0)*q+.01;
+    s.rod(key+".slateLap","roof","brownSlateRoof",v(0,z,y),v(1,z,y),.018,.018,4);
+   }
+  }
+ }
+ if(s.lod!=="far")s.rod(key+".gableRidge","roof","fadedZincRoof",v(0,.58,9.21),v(1,.58,9.21),.06,.06,5);
+}
+
 function finish(s:Survey,g:RoughFootprint){
  const house=g.id==="1580475834",garage=g.id==="3904384920",gym=g.id==="1580607134",school=g.id==="57228563";
  for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
+
+  if(g.id==="1580474964"&&r.length===4){partialGable(s,key,r);continue;}
+  if(g.id==="1580474764"){
+    for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);if(w.nx<.86)continue;
+      // Only a pale, boarded portion is visible through the street trees.
+      w.rect("visibleSiding","sill",w.L*.08,w.L*.69,.42,2.95);
+      if(s.lod==="near")for(let j=0;j<15;j++){const y=.5+j*.16;w.rect("sidingLap","seamConcrete",w.L*.08,w.L*.69,y,y+.013,.033);}
+      const centre=w.L*.30,width=Math.min(1.86,w.L*.33);w.rect("visibleFrame","frame",centre-width*.5,centre+width*.5,1.10,2.32,.042);
+      w.rect("publicGlass","glass2",centre-width*.5+.08,centre+width*.5-.08,1.19,2.23,.055);
+      if(s.lod!=="far"){w.rect("transom","frame",centre-width*.5,centre+width*.5,1.91,1.97,.062);for(const q of [-1,1])w.rect("mullion","frame",centre+q*width/6-.035,centre+q*width/6+.035,1.19,2.23,.064);}
+    }continue;
+  }
+
   if((house||garage)&&r.length===4){
     hip(s,key,r,house?7.3:3,house?13:5.35);
     for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);
@@ -117,11 +156,11 @@ if(w.nx<.84||!house)continue;
 export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:string){
  const src=source[g.id];if(!src)throw new Error("Missing exterior selection "+g.id);
  const house=g.id==="1580475834",garage=g.id==="3904384920";
- const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:{}),
+ const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:g.id==="1580474964"?{provisionalHeightM:3.15}:{}),
    wall:house||garage?"russet":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.note},tile);
  const pts=g.parts.flatMap(p=>p.polys.flatMap(s=>s.rings.flat())),cx=(Math.max(...pts.map(p=>p[0]))+Math.min(...pts.map(p=>p[0])))*.005,cz=(Math.max(...pts.map(p=>p[1]))+Math.min(...pts.map(p=>p[1])))*.005;
  const place=(s:Survey,mode:Mode="panorama")=>{const facts=rough.place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
-   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
+   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
  return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
 }
