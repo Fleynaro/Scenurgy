@@ -1,0 +1,41 @@
+import { expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import type { GalleryModel } from "@scenurgy/asset-sdk";
+import catalog from "../../asset-packs/real-cities/gallery";
+import { streetParking } from "../../asset-packs/real-cities/perm/kondratovo/parking";
+
+const cases = [
+  ["x2-z2", "kondratovo.ne.street.speedTable."],
+  ["x0-z-2", "sc.square3319938995."],
+  ["x2-z-4", "kondratovo.numberEight.streetBifurcatedTree."],
+  ["x2-z-3", "kondratovo.numberEight.gardenDome."],
+  ["x-2-z-2", "sadovoe.eastParking."],
+] as const;
+const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
+  .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
+
+it("registers the observed streetscape in Models and exactly one game cell per feature", async () => {
+  const card = catalog.find(c => c.id === "perm-kondratovo-karl-marx")!;
+  const values = { ...card.presets[0]!.values, heightMode: "panorama", lod: "mid" };
+  expect(catalog.filter(c => c.id === "perm-kondratovo-sc-square-3319938995")).toHaveLength(1);
+  const parking = streetParking.slots.filter(p => p.id.startsWith("sadovoe-east-observed-"));
+  expect(parking).toHaveLength(8);
+  expect(parking.every(p => p.autoPlace === false)).toBe(true);
+  vi.stubGlobal("fetch", async (raw: string) => {
+    const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
+    if (!cases.some(([key]) => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
+  });
+  try {
+    const full = await card.build(values);
+    const cells = await Promise.all(cases.map(([key]) => card.spatial!.cell(values, key, "mid")));
+    const archive = await card.build({ ...values, heightMode: "archive" });
+    for (const [i, [, prefix]] of cases.entries()) {
+      const expected = parts(full, prefix);
+      expect(expected.length, prefix).toBeGreaterThan(0);
+      expect(parts(cells[i]!, prefix), prefix).toEqual(expected);
+      expect(cells.filter(c => parts(c, prefix).length)).toHaveLength(1);
+      expect(parts(archive, prefix)).toEqual([]);
+    }
+  } finally { vi.unstubAllGlobals(); }
+});

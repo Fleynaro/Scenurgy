@@ -61,6 +61,9 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
  if(kamaWest)kamaWest.drawKamaWestWalkEdge(s,src.tiles,id);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
+ if(v.heightMode!=="archive"&&id==="x0-z-2"){const m=await import("../chunks/15-21490-9903/drafts-south-central/streets/public-memorial");m.drawSouthCentralMemorial(s,id);}
+ if(v.heightMode!=="archive"&&(id==="x2-z-4"||id==="x2-z-3")){const p=await import("../chunks/15-21490-9903/number-eight-public-verge");p.drawEightLanePlants(s,src.tiles,id);}
+ if(v.heightMode!=="archive"&&id==="x-2-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-east-parking");p.drawSadovoeEastParking(s,src.tiles,id);}
  // Source geometry remains in the archive layer; each observed addition owns just one physical cell.
  if(id==="x-3-z1"){const roadside=await import("../chunks/15-21490-9902/northwest-public-roadside");roadside.drawNorthwestPairedSign(s,id);}
  if(id==="x-2-z-3"||id==="x-3-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
