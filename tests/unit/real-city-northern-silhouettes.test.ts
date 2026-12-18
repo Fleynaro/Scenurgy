@@ -59,15 +59,51 @@ describe("northern silhouette extensions",()=>{
    expect(parts(build(blue.group,"mid")).some(s=>s.includes(".deepBlueVertical"))).toBe(true);
    expect(parts(build(steps.group,"mid")).some(s=>s.includes(".segmentedPatch."))).toBe(true);
  });
- it("preserves the 9 metre roof peak while shaping the observed slopes",()=>{
-   const key="kondratovo."+gable.group+".1580487894.roof",
-     archive=build(gable.group,"near","archive"), photo=build(gable.group,"near","panorama");
-   const a=xyz(archive,key),p=xyz(photo,key);
-   expect(a.every(x=>x[1]===9)).toBe(true);
-   expect(p.some(x=>x[1]<7.1)).toBe(true);
-   expect(Math.max(...p.map(x=>x[1]))).toBe(9);
-   expect(archive.facts?.sourceDoorAnchors).toBe(0);
-   expect(parts(photo).some(s=>s.includes(".woodenVeranda"))).toBe(true);
+ it("keeps all three archive caps and models the visible zinc step on the original plan",()=>{
+   const base="kondratovo."+gable.group+".1580487894",key=base+".roof";
+   for(const lod of ["near","mid","far"] as const){
+     const archive=build(gable.group,lod,"archive"),photo=build(gable.group,lod,"panorama");
+     const area=(t:ReturnType<typeof xyz>)=>t.reduce((s,p,i)=>{
+      if(i%3)return s;
+      const q=t[i+1]!,r=t[i+2]!;
+      return s+Math.abs((q[0]-p[0])*(r[2]-p[2])-(q[2]-p[2])*(r[0]-p[0]))*.5;
+     },0);
+     const a=xyz(archive,key),b=xyz(photo,key);
+     expect(a.every(x=>x[1]===9)).toBe(true);
+     expect(Math.min(...b.map(x=>x[1]))).toBeCloseTo(6.7,4);
+     expect(Math.max(...b.map(x=>x[1]))).toBeCloseTo(11.55,4);
+     expect(b.some(x=>Math.abs(x[1]-9.35)<.00001)).toBe(true);
+     expect(area(b)).toBeCloseTo(area(a),3);
+     for(const p of gable.parts.slice(1)){
+       const id="kondratovo."+gable.group+"."+p.id+".roof";
+       expect(xyz(photo,id)).toEqual(xyz(archive,id));
+       expect(xyz(photo,id).every(x=>x[1]===3)).toBe(true);
+     }
+     expect(xyz(photo,base+".base")).toEqual(xyz(archive,base+".base"));
+     expect(archive.facts?.sourceDoorAnchors).toBe(0);
+     expect(photo.facts?.anchoredDoors).toBe(0);
+     const join=xyz(photo,base+".gableRiser"),unique=new Set();
+     expect(join.length).toBe(6); // One complete supported quad, not two copies.
+     for(let i=0;i<join.length;i+=3){
+      // Source triangles meet exactly on the raised step line here.
+      // Neither side may emit a duplicate, perfectly coplanar closure.
+      const k=join.slice(i,i+3).map(p=>p.join(",")).sort().join(";");
+      expect(unique.has(k)).toBe(false);unique.add(k);
+     }
+   }
+ });
+ it("places the veranda only on the west wall and keeps the separate north windows above the screened base",()=>{
+   const base="kondratovo."+gable.group+".1580487894.wall.0.";
+   for(const lod of ["near","mid","far"] as const){
+    const m=build(gable.group,lod),p=parts(m),s=p.filter(k=>k.includes(".observedWestVeranda."));
+    expect(m.meshes.some(b=>b.part==="realcity.creamSlat"&&b.stock==="timber")).toBe(true);
+    expect(new Set(s.map(k=>k.split(".observedWestVeranda.")[1]?.split(".")[0])).size).toBe(3);
+    expect(s.every(k=>k.startsWith(base+"1."))).toBe(true);
+    const n=p.filter(k=>k.includes(".observedNorthSeparateLight."));
+    expect(new Set(n.map(k=>k.split(".observedNorthSeparateLight.")[1]?.split(".")[0])).size).toBe(3);
+    expect(n.every(k=>k.startsWith(base+"2."))).toBe(true);
+    expect(p.some(k=>k.startsWith(base)&&(/entry|plainLowerLight|woodenVeranda/).test(k))).toBe(false);
+   }
  });
  it("applies observed brick only to the two fresh 2A pieces and leaves the one vector door",()=>{
    const m=build(yellow.group,"near"),look=parts(m).filter(s=>s.includes(".buffSilicateWall"));

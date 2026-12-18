@@ -2,6 +2,7 @@ import type {GalleryBuilder,GalleryValues} from "@scenurgy/asset-sdk";
 import {gableProfile, type GableRoof} from "./gable-roof";
 import {dutchHipProfile} from "./dutch-hip-roof";
 import {crossroadsRoof} from "./cross-gable-roof";
+import {steppedGableRoof} from "./stepped-gable-roof";
 import {facadeKey,facadePointCovered,sharedFacadeCovers,visibleWallRects} from "./shared-facade-ownership";
 import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../construction/observed-model";
 import {sourcePoint} from "../coords";
@@ -112,7 +113,8 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
       }
       continue; // An unavailable source h is not an invented extrusion or entrance.
     }
-    const gable=roof?(roof.crossWing?crossroadsRoof(roof,verts,id,d):
+    const gable=roof?(roof.steppedGable?steppedGableRoof(roof,rings[0]!,part.roof,id,d):
+      roof.crossWing?crossroadsRoof(roof,verts,id,d):
       roof.dutchHip?dutchHipProfile(roof,verts,id,d):gableProfile(roof,verts,id,d)):undefined;
     const floors=design.floors?.(part)??Math.max(1,Math.round(h/3));
     const plinth=ground+Math.min((h-ground)*.27,ground===0?1.06:.19), step=(h-ground-.70)/floors,roofMargin=Math.min(.5,step*.15);

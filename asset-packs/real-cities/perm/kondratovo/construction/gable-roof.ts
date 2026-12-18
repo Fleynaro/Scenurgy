@@ -14,6 +14,10 @@ export interface GableRoof {
   /** Existing recipes default to their usual attic detail, but exterior
    * roof studies can explicitly keep the screened gable completely blank. */
   readonly atticLights?:boolean;
+  /** Two joined slopes divided by a pair of existing ring vertices.
+   * The lower and upper peaks are visual, never a source datum edit. */
+  readonly steppedGable?:{readonly divide:readonly [number,number];readonly tallSide:"north"|"south";
+   readonly lowerRidgeM:number;readonly upperEaveM:number;readonly riserFinish:Ink};
   /** Photo-visible shallow lower pitch, inside the original outline. */
   readonly shoulder?:{readonly fraction:number;readonly heightM:number};
   /** A narrow observed roof lantern, not a whole extra building storey.

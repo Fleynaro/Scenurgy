@@ -74,6 +74,10 @@ export function piecewiseObservedRoof(part:ArchivePart,eaveM:number,planes:reado
  });
  if(step&&cuts){
   for(const tri of source){
+   // A registered step may coincide with an old triangulation edge. In
+   // that case the positive half owns its closure, not both incident
+   // faces; emitting from the boundary-only lower face doubles the riser.
+   if(!tri.some(q=>field(cuts,q)>PLAN_TOL))continue;
    const left=clipping(tri,cuts).filter(q=>Math.abs(field(cuts,q))<PLAN_TOL);
    if(left.length<2)continue;
    const [a,b]=left;

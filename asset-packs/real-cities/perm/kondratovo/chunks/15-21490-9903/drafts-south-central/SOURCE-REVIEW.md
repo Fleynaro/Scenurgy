@@ -80,3 +80,20 @@ The reconstructed roof is a single closed envelope over the archive plan.
 The windows behind north-side vegetation and the unobserved far elevations
 receive no new guessed bays. No new interior, private access, photo or road
 geometry. Regression: `real-cities-sc-no1-gables.test.ts`.
+
+## No. 11 on Sadovyy: zinc step and glazed west gallery
+
+The lower silver slope and higher west end belong to the same house
+1580485474, separately from No. 11/1. North and northwest station rays,
+including a third partially screened view, distinguish the mostly opaque
+boarded north facade (three separated upper windows) from the west veranda
+(three groups of slender sash panes). Ground-floor openings behind the
+hedge and the far elevations stay neutral. Multiple source auxiliary parts
+are retained separately with their old 3 m caps.
+
+The visible shape uses a 6.70 m lower eave, 9.35 m lower ridge and an
+estimated 11.55 m raised ridge (working range 10.5–12.9 m). The fitted change
+in height joins exactly at two source plan vertices. The step has one
+backed closure even when its cut coincides with a source triangle edge.
+The original caps 9/3/3 m, foundation, three source owners and the
+absence of mapped entries are not replaced. No photographs are packaged.
