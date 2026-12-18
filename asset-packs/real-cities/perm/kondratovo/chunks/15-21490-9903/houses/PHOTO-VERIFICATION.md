@@ -30,3 +30,20 @@
 * Открытый арочный проезд №4 пересекает контур по существующей оси дороги. Проверяется полным треугольным пересечением по свету проезда на высотах 1,43 и 4,63 м; на высоте 6,11 м луч упирается в верхнюю кладку. Это проверка модели, не игровой коллизии или доступности для конкретного транспорта.
 * На восточной стороне №6А подтверждены отражением с нескольких станций цветовые вертикали и отдельные группы окон. На №6 две башни имеют **разные** группы; нет непрерывных стеклянных лент через всю фасадную плоскость.
 * Положение открытого арт-объекта определено в существующем вырезе исходного газона. Невязка до трёх уличных визирных линий около 0,2 м; ошибка центра видимого объекта или панорамной привязки в эту цифру не входит.
+
+## Separate north elevation of No. 4
+
+The retail ground treatment and red projecting balconies remain on the original
+verified streetside. Four saved positions from September 2025, including two
+opposing oblique views, corroborate a distinct pale silicate north side. The
+grey plinth is approximately 0.9 m and does not fill the whole first storey.
+Three existing exterior faces 19, 23 and 27 carry five visibly repeated,
+shallow white-glazed bands. Sash width, reveal depth and remaining occluded
+window detail are visual estimates, not a construction or access survey.
+The map outline, roofs, historical height mode, confirmed porches, original
+coordinates and the western street elevation stay unchanged.
+
+Private station receipts: `1408412898_648996847_23_1759223982`,
+`1408415857_648996869_23_1759223991`,
+`1408419037_648997487_23_1759224001` and
+`1408422049_648997756_23_1759224008`. No source pictures are included.

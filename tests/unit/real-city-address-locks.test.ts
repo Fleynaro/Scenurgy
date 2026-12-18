@@ -11,15 +11,19 @@ import {houseSixA} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15
 const northFourPorches=new Set(["2123226","2123224","2123225","1274894","1274893","2063168"]);
 const fourOutsidePorches={
  archive:["66779ccfdc80ed050774","129767bc3ab536a734bf","5fce41176f3fb75eeb1d"],
- panorama:["d4e565fa806a9d85b6d9","ee914f7a4cb3e2fbaa04","a3e25241805f6b14b495"],
+ panorama:["52bbdfe8035ce06e6925","518e5ce91845a4c3a3a3","3617a7ec37fe7e1ed5f2"],
 } as const;
+// Captured from 5a8668a3 before editing the northern architectural ranges.
+// Preserve the preceding porch work, roofs and every ordinary non-north wall.
+const fourOutsideNorth=["011a3c9946ca7eb0577d","b9011f249e1a5a29f61f","22f1b95a4ccd53f2aab4"] as const;
 describe("separate archived-address builders are immutable across additions",()=>{
  const owners=[
   // Only the six photographed porches and raised exterior thresholds
-  // changed between e47adb44 and b64b6d9e. The source .json, roof heights,
-  // original X/Z door footprints and every other mesh range matched.
+  // changed between e47adb44 and b64b6d9e; the later panorama-only edit
+  // replaces the west style copied onto the north masonry. The archive
+  // digest and the independent baseline outside those north faces persist.
   {card:houseFour, archive:["a84b22d50db0a2306e78","5c08b9f4f0dfd35f3b90","2eeb4d8ed43804b8a693"],
-    panorama:["7e8f0d06d14c51b77a84","02389d3afd54465741e5","bee3658d4eaf997d47db"]},
+    panorama:["aa0fadb3df67c6d0cc22","9861e8ef32ec06ce3661","e1b15e863ef0a4a18914"]},
   {card:houseSix, archive:["c528f0be4b362a9795f2","41a49ad62544e60c4990","daa5f8bd37b9a4463840"],
     panorama:["5feeec0d8e3bfc5460bd","bcb5f70a4e66197ac35c","618733ceb7ac78c80de9"]},
   // Intentional 6A receipt change: the shared-shell test proves only the
@@ -39,15 +43,19 @@ describe("separate archived-address builders are immutable across additions",()=
     if(owner.card===houseFour){
      // Compare against the exact pre-porch geometry. Material buffers may
      // be repacked, so preserve ordered real triangles, not buffer offsets.
-     const rows:string[]=[];
+     const rows:string[]=[],outsideNorth:string[]=[];
      for(const m of model.meshes)for(const r of m.surfaces??[]){
       const k=/\.entrance\.(\d+)\./.exec(r.part);
-      if(k&&northFourPorches.has(k[1]!))continue;
+      const wall=/^karlmarx4\.105887111\.facade\.0\.(\d+)\./.exec(r.part);
       const v=Array.from(m.indices.slice(r.firstIndex,r.firstIndex+r.indexCount),i=>
        [...m.positions.slice(i*3,i*3+3),...m.normals!.slice(i*3,i*3+3)]);
-      rows.push(JSON.stringify([r.part,r.partType,m.material,m.color,m.stock,m.roughness,m.metallic,v]));
+      const row=JSON.stringify([r.part,r.partType,m.material,m.color,m.stock,m.roughness,m.metallic,v]);
+      if(!k||!northFourPorches.has(k[1]!))rows.push(row);
+      if(!wall||Number(wall[1])<13||Number(wall[1])>33)outsideNorth.push(row);
      }
-     expect(createHash("sha256").update(rows.sort().join("\n")).digest("hex").slice(0,20)).toBe(fourOutsidePorches[heightMode][idx]);
+     const digest=(rows:string[])=>createHash("sha256").update(rows.sort().join("\n")).digest("hex").slice(0,20);
+     expect(digest(rows)).toBe(fourOutsidePorches[heightMode][idx]);
+     if(heightMode==="panorama")expect(digest(outsideNorth)).toBe(fourOutsideNorth[idx]);
     }
    });
 });

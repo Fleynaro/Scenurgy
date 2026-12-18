@@ -1,4 +1,5 @@
 import { sixAEastFront } from "./six-a-east";
+import {fourNorthGlazing,fourNorthPlinthM,isFourNorthWall} from "./four-north-brick";
 import { facadeKey, facadePointCovered, sharedFacadeCovers, visibleWallRects } from "../../../construction/shared-facade-ownership";
 import { displayHeightM, readRoof, selectedHeightMode, type HeightMode, type HeightSurvey } from "./vertical-survey";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
@@ -80,6 +81,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         const t:XZ=[(next[0]-a[0])/len,(next[1]-a[1])/len],n:XZ=[t[1]*winding,-t[0]*winding], normal:XYZ=[n[0],0,n[1]];
         const at=(u:number,y:number,d=0):XYZ=>[a[0]+t[0]*u+n[0]*d,y,a[1]+t[1]*u+n[1]*d];
         const face=root+".facade."+ri+"."+i;
+        const reviewedNorth=mode==="panorama"&&arch.key==="karlmarx4"&&isFourNorthWall(part.id,ri,i);
         const covers=shared?.get(facadeKey(part.id,ri,i))??[];
         const faceHidden=(p:XZ,y:number)=>hidden(p,y)||facadePointCovered(covers,(p[0]-a[0])*t[0]+(p[1]-a[1])*t[1],y);
         const midWorldX=(a[0]+next[0])/2+ox;
@@ -114,11 +116,11 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
             draw.box(id,kind,ink,at((lo+hi)/2,(bottom+top)/2,d),t,n,hi-lo,top-bottom,gauge);
           }
         };
-        const plinth=photoFour?3.39:arch.style==="silicate"?.86:Math.min(1.0,H*.2);
+        const plinth=reviewedNorth?fourNorthPlinthM:photoFour?3.39:arch.style==="silicate"?.86:Math.min(1.0,H*.2);
         // A continuous surface at actual height. Its base and field are physically different
         // stocks; we never sample panoramic shadows or people for either material.
         rect(face+".plinth","plinth",photoFour?"baseGray":"stone",len/2,plinth/2,len,plinth,0);
-        if(photoFour)rect(face+".baseSill","cornice","zinc",len/2,plinth+.024,len,.075,.018);
+        if(photoFour)rect(face+".baseSill","cornice",reviewedNorth?"sill":"zinc",len/2,plinth+.024,len,.075,.018);
         const middle:Ink=H<=3.2&&arch.style==="ochre"?"rust":painted;
         rect(face+".wall","brickWall",middle,len/2,(H+plinth)/2,len,H-plinth,0);
         if(arch.style==="ochre"&&H>3.2){
@@ -255,6 +257,8 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
            }
           }
         }
+        const northLight=reviewedNorth?fourNorthGlazing({id:face,edge:i,length:len,lod:draw.lod,floors,floorDatum:lowerFloor,rect,box}):undefined;
+        if(northLight)windows+=northLight.rows;
         if(len<2.1)continue;
         const nearestDoors=s.doors.filter(d=>d.part===part.id&&ri===0&&d.edge===i).map(d=>{
           const p=position(s,d.point),u=(p[0]-ox-a[0])*t[0]+(p[1]-oz-a[1])*t[1];
@@ -271,7 +275,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
           // The street front of №4 has repeated enclosed *projecting* balconies,
           // not paint polygons. Stay off short stair returns. The opposite house
           // instead uses longer, continuous enclosed glazing on the ochre slabs.
-          const projects=arch.style==="silicate"&&!observedWest&&len>=9&&!isBlankEnd&&((bay===1||bay===bays-2)&&bays>=5 || bays===4&&bay===2 || bays===3&&bay===1)&&
+          const projects=arch.style==="silicate"&&!observedWest&&!reviewedNorth&&len>=9&&!isBlankEnd&&((bay===1||bay===bays-2)&&bays>=5 || bays===4&&bay===2 || bays===3&&bay===1)&&
             (n[0]<-.7||n[1]<-.65||n[1]>.6);
           const easting=n[0]>.65,physicalZ=at(u,0)[2]+oz;
           // Sun rooms on the public east faces of №6 are long horizontal sets, with
@@ -282,6 +286,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
             if(towerEast||lowPublicEast||observed6aGlass)continue;
             const lower=lowerFloor(fl),wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+(photoFour&&fl>0?1.49:step*.52);
             if(arc&&u>arc.lo-1&&u<arc.hi+1&&cy<arc.top+.11)continue;
+            if(northLight&&fl<northLight.rows&&u+wid*.53>northLight.left&&u-wid*.53<northLight.right)continue;
             if(observedWest&&fl>=(photoFour?2:1)&&westBalconyExtents.some(([a,b])=>physicalZ>=a-.53&&physicalZ<=b+.53))continue;
             if(photoFour&&observedWest&&fourPlainGlazing.some(([z1,z2,first])=>fl>=first&&physicalZ>=z1-.27&&physicalZ<=z2+.27))continue;
             const sp=at(u,cy,.16);if(faceHidden([sp[0],sp[2]],cy))continue;
@@ -407,4 +412,3 @@ export function residenceCard(source:HouseSource,design:Arch,description:string)
   ],previousSettings:[{fields:card.fields,additions:{heightMode:"archive" as const}}],
     build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",selectedHeightMode(v.heightMode))};
 }
-
