@@ -55,6 +55,17 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           const height=Math.min(3.35,H);
           rect(face+".basecourse","basecourse","rust",len/2,(height+plinth)/2,len,height-plinth,.01);
         }
+        // September archive images A and C document retail conversions on the western wall of
+        // №4. They meet the actual angled wall rather than allocating a freestanding shop or
+        // crossing the south return. The survey stores housing entrance anchors separately.
+        const shopfront=arch.style==="silicate" && n[0]<-.87 && len>3.0 && Math.max(a[1],next[1])+oz>-101 && Math.min(a[1],next[1])+oz<-25;
+        if(shopfront){
+          // Split the facade exactly at colour transitions registered on the public street
+          // photos; leave a known pale strip either side of the shorter mint retail unit.
+          const cuts=[0,len,...[-83,-64].map(z=>(z-oz-a[1])/t[1]).filter(x=>x>0&&x<len)].sort((a,b)=>a-b);
+          for(let j=1;j<cuts.length;j++){const lo=cuts[j-1]!,hi=cuts[j]!,u=(lo+hi)/2,z=at(u,0)[2]+oz;
+            rect(face+".storePaint."+j,"paintedShopfront",z>=-83&&z<=-64?"mint":"chalk",u,1.53,hi-lo,2.77,.018);}
+        }
         if(draw.lod!=="far" && !hidden([at(len/2,H,.09)[0],at(len/2,H,.09)[2]],H-.02))
           box(face+".cap","parapet","sill",len/2,H-.075,.025,len,.15,.11);
         if(len<2.1)continue;
@@ -80,6 +91,35 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
             if(fl===0&&nearestDoors.some(e=>Math.abs(u-e.u)<1.9))continue;
             if(isBlankEnd && fl>0 && fl%2===0)continue;
             const id=face+".bay."+bay+"."+fl, dark:Ink=(i*17+bay*5+fl*3)%11<3?"glass2":(i+bay*3+fl*11)%7===0?"glass3":"glass";
+            if(fl===0&&shopfront){
+              const z=at(u,0)[2]+oz,shopWidth=Math.min(spacing*.79,2.7),g=1.48;
+              const shop=id+".retail";
+              const open=(z>-63&&z<-50||z>-83&&z<-65)&&bay%3===1;
+              const height=open?2.16:g,base=open?.22:.78,cy=base+height/2;
+              rect(shop+".surround","shopFrame","frame",u,cy,shopWidth,height,.037);
+              const lights=draw.lod==="far"?1:3;
+              for(let c=0;c<lights;c++)rect(shop+".glazing."+c,"shopWindow",dark,u-shopWidth/2+(c+.5)*shopWidth/lights,cy,shopWidth/lights-.09,height-.12,.048);
+              if(draw.lod==="near"){
+                if(open)box(shop+".awning","shopAwning",z<-64?"darkBlue":"frame",u,2.7,.45,shopWidth+.24,.115,.96);
+                if(open)rect(shop+".pull","doorHandle","zinc",u+.21,1.11,.037,.31,.053);
+                if((z>-63&&z<-54||z>-77&&z<-67)&&bay%3===0){
+                  const w=Math.min(3.35,spacing*.95);
+                  box(shop+".fascia","shopSign",z>-64?"violet":"faceGreen",u,2.76,.083,w,.42,.13);
+                  // Native physical lettering, no printed photograph or baked sign glow.
+                  const glyphs=[[14,17,31,17,17],[31,17,17,17,17],[31,4,4,4,4],
+                    [31,16,30,16,31],[17,18,28,18,17],[14,17,31,17,17]];
+                  const cell=Math.min(.058,w/38);
+                  for(let ci=0;ci<glyphs.length;ci++)for(let row=0;row<5;row++){
+                    const bits=glyphs[ci]![row]!;let run=-1;
+                    for(let col=0;col<=5;col++){const lit=col<5&&(bits&(1<<(4-col)))!==0;
+                      if(lit&&run<0)run=col;
+                      if(!lit&&run>=0){const count=col-run;
+                        rect(shop+".letter."+ci,"signLetter","white",u+((ci*6+run+count/2)-17.5)*cell,2.76+(2-row)*cell,
+                          count*cell,cell*.96,.152);run=-1;}}}
+                }
+              }
+              windows++;continue;
+            }
             if(projects&&fl>0){
               const w=Math.min(spacing*.88,3.55),d=.84,h=Math.min(1.47,step*.54),l=lower+.85;
               const k=arch.style==="silicate"?"rust":middle;loggias++;
@@ -106,6 +146,14 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
               }
               windows++;
             }
+          }
+        }
+        if(draw.lod==="near"&&len>13&&arch.style==="silicate"){
+          // Galvanised downpipes and small attic openings in the photographed upper band.
+          const u=len-.33,pt=at(u,H-.25,.092);
+          if(!hidden([pt[0],pt[2]],H-.3)){
+            draw.rod(face+".downpipe","rainLeader","zinc",at(u,.56,.11),pt,.045,.045,7);
+            for(let av=0;av<Math.floor(len/8);av++)rect(face+".vent."+av,"atticVent","door",(av+.5)*len/Math.floor(len/8),H-.40,.30,.15,.020);
           }
         }
         for(const {d,u,dn} of nearestDoors){
