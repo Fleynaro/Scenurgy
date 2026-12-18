@@ -46,7 +46,9 @@ function* owners(b: Bounds) {
 }
 type GreenEdge = Readonly<{ district:Area; parks:readonly Area[]; fields:(window:Bounds)=>Area[] }>;
 type Site = Readonly<{city: Area; mountain?: Area; greenEdge?:GreenEdge; bounds: Bounds}>;
-const triangleReach=Math.SQRT2*PITCH;
+/** @returns The diagonal reach of a native triangle in metres. Resolve after
+ * terrain modules initialize rather than reading a cyclic import at startup. */
+const nativeTriangleReach = () => Math.SQRT2 * PITCH;
 const parkReach=76;
 const unbuiltGreen=(a:Area)=>(a.context?.cultivation??0)<.16&&
   (a.context?.parkPaths??0)>0 && (a.context?.urbanDetail??1)>0 &&
@@ -84,6 +86,7 @@ function parkEdges(areas:readonly Area[],cities:readonly Area[]) {
 }
 
 function openGreenRoll(p:XZ,edge:GreenEdge,surface:ReturnType<typeof surfaceFor>) {
+  const triangleReach = nativeTriangleReach();
   const inwards=-distance(p,edge.district);
   if(inwards<=triangleReach)return 0;
   const bank=Math.min(...edge.parks.map(park=>distance(p,park)));
@@ -361,6 +364,7 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
       const candidates=active(point(p));
       if(candidates.some(a=>a.mountain&&distance(p,a.city)<-12&&distance(p,a.mountain)<-12))
         return surface.landscape.inlandHint(p);
+      const triangleReach = nativeTriangleReach();
       let potential=0;
       for(const {city,greenEdge} of candidates) {
         if(greenEdge){

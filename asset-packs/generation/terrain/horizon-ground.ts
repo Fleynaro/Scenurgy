@@ -5,7 +5,9 @@ import { PITCH, type Knot, type LandSurface } from "./fields";
 // Four native intervals retain the macro grass and clay variation without
 // the 2,048 faces of an active city page. An entire owner adds at most 48
 // vertices and 96 triangles to its 128-face flat sector representation.
-const districtInfill = 4 * PITCH;
+/** @returns Interior infill spacing in metres. Delay reading the native lattice
+ * until the terrain module graph has finished initializing. */
+const districtInfill = () => 4 * PITCH;
 type Colour = Readonly<{r: number; g: number; b: number}>;
 
 /** @param context - Fully resolved local director axes.
@@ -31,7 +33,7 @@ export function refineFlatHorizon(
 ) {
   const {min, max} = bounds;
   if (!lookup || max.x - min.x !== PAGE_SIZE || max.z - min.z !== PAGE_SIZE) return false;
-  const infill = districtInfill;
+  const infill = districtInfill();
   const half = PAGE_SIZE / 2;
   const centreKnot = surface.knot(min.x + half, min.z + half);
   if (Math.min(centreKnot.urban, centreKnot.settlement) >= -10 ||
@@ -83,7 +85,7 @@ export function flatHorizonGround(
   bounds: Bounds,
   surface: LandSurface,
   emit: (a: Knot, b: Knot, c: Knot) => void,
-  infill = districtInfill,
+  infill = districtInfill(),
 ) {
   const at = (x: number, z: number) => surface.knot(bounds.min.x + x, bounds.min.z + z);
   // Each clockwise side emits its own strip. The inner vertices are

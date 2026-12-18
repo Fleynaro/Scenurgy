@@ -2,7 +2,7 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { cross, dot, joinTolerance, sub, validPort } from "../../core";
 import type { Point, RouteFrame, RoutePort } from "../../core";
 import { checkRoadJoin } from "../../roadway";
-import { clip } from "../fabrication";
+import { clip } from "../../core/clip";
 import { verifyRailEdges } from "../witness";
 
 /** The same numeric test applies to individual renders and transferred
