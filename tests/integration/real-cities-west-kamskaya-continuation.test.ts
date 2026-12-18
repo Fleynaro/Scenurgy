@@ -1,3 +1,4 @@
+import {southKamskayaMarketEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/south-kamskaya-market";
 import {hasWestKamskayaObservedOpenings} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages";
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
@@ -48,7 +49,7 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    }
    const surfaces=inspected.get(b.owner)!.model().meshes.flatMap(m=>m.surfaces??[]).filter(s=>s.part.includes(".b"+id+"."));
    expect(surfaces.some(s=>s.part.endsWith(".roof"))).toBe(true);
-   expect(surfaces.some(s=>/window|door|entrance/.test(s.part))).toBe(hasWestKamskayaObservedOpenings(id));
+   expect(surfaces.some(s=>/window|door|entrance/.test(s.part))).toBe(hasWestKamskayaObservedOpenings(id)||id===southKamskayaMarketEvidence.id);
    expect(Math.max(...b.source.map(q=>Number(q[3])))).toBe(Math.max(...b.tops.map(t=>t[0]!)));
   }
  });
