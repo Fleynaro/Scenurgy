@@ -20,3 +20,20 @@ tree placements are schematic within preserved vector polygons. The plain base
 below them is a neutral preview support, not surveyed terrain. `python compile.py
 --check` verifies deterministic split cells, five native junctions, complete
 roof rings and non-overlapping road, pedestrian and green surfaces.
+
+## Kufonina 24, neighbouring northern frontage
+
+The next source strip continues 6507644 from its former cap and adds the actual
+west/east approaches around the complete 30 m body 105878937. Companion
+low shells 4713981683 and 4987247636 remain unstyled archive geometry. The
+clipped neighbour 105902967 is not imported until the northern page is available.
+
+The panorama at the door reads Kufonina 24, entrance 2. Its center is placed
+on the east wall from both the camera position and the original heading of
+walkway 18465584. The opening, concrete canopy and two supports are visible,
+but their widths/depths are estimates. Eleven read wall fragments have
+back-face/dot-product checks against the original camera locations. The court
+face has muted mustard and red fields and white/red loggia fronts; the south
+gable has a blind diagonal pigment division. Unread west faces stay archival.
+Road masks use the surveyed axes; no north continuation beyond vector support
+or missing physical link is supplied.

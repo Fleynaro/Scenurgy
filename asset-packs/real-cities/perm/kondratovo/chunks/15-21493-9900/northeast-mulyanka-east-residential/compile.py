@@ -29,8 +29,25 @@ def bake(raw):
  road=group("road").difference(building)
  walk=group("walk").difference(unary_union([building,road]))
  green=unary_union([polygon(k) for q in raw["green"].values() for k in q["polygon"]]).intersection(window).difference(unary_union([building,road,walk]))
+ ev=raw["facade"]["105878937"]
+ ar=raw["building"]["105878937"]["rings"][0]
+ # Verify positive-facing normals against the actual stations for the newly
+ # read sides, not against the direction of their chosen thumbnail.
+ for k,rec in ev["typedNormals"].items():
+  fa,fb=ar[int(k):int(k)+2];vx,vz=fb[0]-fa[0],fb[1]-fa[1]
+  L=(vx*vx+vz*vz)**.5;out=(-vz/L,vx/L)
+  assert sum(u*v for u,v in zip(out,rec["normal"]))>.99999
+  q=rec["camera"];f=sum((c-(fa[i]+fb[i])*.5)*out[i] for i,c in enumerate(q))
+  assert f>1.1 and abs(f-rec["cameraFrontM"])<.0002
+ q=ev["entry"]
+ target=Point(q["center"]);stage=LineString(raw["route"][q["approach"]]["axis"])
+ assert LineString(ar[q["edge"]:q["edge"]+2]).distance(target)<.0001 and stage.distance(target)<3
  for q in raw["junctions"]:
-  assert all(q["at"] in raw["route"][q[k]]["axis"] for k in ("a","b"))
+  # An interior surveyed shared point need not be duplicated as a vertex
+  # of the other line. A short gap below mapped road width is recorded.
+  for k in ("a","b"):
+   axis=raw["route"][q[k]]["axis"]
+   assert LineString(axis).distance(Point(q["at"]))<q.get("tolM",.002), (q,k,LineString(axis).distance(Point(q["at"])))
   assert unary_union([road,walk]).buffer(.004).covers(Point(q["at"]))
  assert all(a.intersection(b).area<1e-7 for a,b in [(road,walk),(road,green),(road,building),(walk,green),(walk,building),(green,building)])
  # Let the viewer retain a modest untextured base for this disconnected preview
@@ -55,7 +72,7 @@ def bake(raw):
  # Place sparse procedural samples only well inside retained verified green;
  # the archive does not locate the individual tree trunks.
  tree=[]
- for i in ("3497135","4320361","4320359","3497133","3155407","1524102","4320364"):
+ for i in ("3497135","4320361","4320359","3497133","3155407","1524102","4320364","1884142","3497134"):
   q=unary_union([polygon(r) for r in raw["green"][i]["polygon"]]).intersection(green).buffer(-2.2)
   if q.is_empty:continue
   t=q.representative_point();x,z=round(t.x,3),round(t.y,3)
