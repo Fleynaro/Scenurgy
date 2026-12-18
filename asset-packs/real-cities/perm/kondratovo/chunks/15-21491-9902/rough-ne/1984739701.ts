@@ -1,13 +1,16 @@
+import {observedNorthBlockFront,northBlockWitnesses} from "./1984739701-north";
 import sourceCell from "../../../stream-data/cells/x3-z1.json";
 import {roughNortheast} from "../../../rough-ne/shell";
-/** Two-storey public exterior in three saved streetside views. Only
- * broad wall colours and repeated upper glazing facing Kamskaya are
- * implied, with no signage, interior, private paths or access points. */
+/** Two-storey public exterior in three saved streetside views. The
+ * west wall and the independently viewed north frontage have coarse
+ * colours, panel relief and a plausible broad glazing rhythm, with no signage, interior, private paths or access points. */
 const upper=[.067,.151,.239,.323,.406,.498,.586,.670,.766,.857,.925];
 export const house=roughNortheast(sourceCell,{
  id:"1984739701",class:"public",boundary:"inside",numbers:[],residentialParts:[],
  stations:["1408435435_648986157_23_1759222430","1408435835_648989021_23_1759222424","1408434976_648982710_23_1759222466"],
+ secondaryStations:northBlockWitnesses,
  fronts:[
+  observedNorthBlockFront,
   {part:"1984739701",edge:3,finish:"warmBrick",bands:[
    ["westContinuousYellowBand","mustardPanel",.013,.987,2.53,2.87,.043],
    ["westAccentOrange","storeOrange",.095,.133,.18,5.92,.099],

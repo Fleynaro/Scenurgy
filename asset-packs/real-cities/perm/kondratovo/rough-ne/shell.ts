@@ -4,13 +4,15 @@ import {observedCard,Survey,type Ink,type XYZ} from "../../../construction/obser
 
 /** Per-owner frozen specification. The 96 m cell is only a way to load the
  * existing joined survey polygon once; it is not a second geometry store. */
-type FaceStrip=readonly [kind:string,ink:Ink,u0:number,u1:number,y0:number,y1:number,projection?:number];
-type FrontMass={part:string;edge:number;finish:Ink;bands:readonly FaceStrip[]};
+export type FaceStrip=readonly [kind:string,ink:Ink,u0:number,u1:number,y0:number,y1:number,projection?:number];
+export type FrontMass={part:string;edge:number;finish:Ink;bands:readonly FaceStrip[];farBands?:readonly FaceStrip[];thinPanes?:boolean};
 type RidgeMass={part:string;pitch:number;ends:number;ink?:Ink;cross?:{edge:number;centre:number;width:number;pitch:number;reach:number}};
 export interface RoughNeSpec {
  id:string; class:"dwelling"|"outbuilding"|"mixed"|"public"; numbers:readonly string[];
  residentialParts:readonly string[]; boundary:"inside"|"border";
  photo?:"white-brick-tower"|"yellow-hip"|"cream-gable"|"ochre-clipped-gable"; wallGroups?:{brick:readonly number[];white:readonly number[];glass:readonly number[]}; stations?:readonly string[];
+ /** A separate public direction; never conflate with the original first-pass public wall receipts. */
+ secondaryStations?:readonly string[];
  /** Large shapes observed on particular, recorded public-facing walls.
   * Width fractions are measured along that unchanged wall; elevations
   * and optional relief remain local metres. Other edges use the draft. */
@@ -131,13 +133,18 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
     if(frontage){
      // An observed broad face has no generated window grid over its bays.
      // Its measured wall line is unchanged; shallow trims intersect it.
-     for(const [kind,ink,from,to,bot,top,projection] of frontage.bands){
+     for(const [kind,ink,from,to,bot,top,projection] of (d.lod==="far"?frontage.farBands??frontage.bands:frontage.bands)){
       const u=from*len,v=to*len,lo=Math.max(0,bot),hi=Math.min(h-.015,top);
       if(v-u<.04||hi-lo<.04)continue;
-      if(projection!==undefined){
+      // Near-visible planes are enough for glass on a solid recessed
+      // facade. Model the supporting piers/trim in volume, not hidden
+      // rear and return faces for dozens of flush display panes.
+      const pane=kind.includes("Glazing");
+      const remoteFace=d.lod==="far"&&frontage.farBands!==undefined;
+      if(projection!==undefined&&!(frontage.thinPanes&&pane)&&!remoteFace){
        const depth=projection+.018,anchor=at((u+v)*.5,(hi+lo)*.5,depth*.5-.018);
        d.box(wall+"."+kind,kind,ink,anchor,t,n,v-u,hi-lo,depth);
-      }else rect(kind,ink,u,v,lo,hi,.022);
+      }else rect(kind,ink,u,v,lo,hi,projection??.022);
       if(kind.includes("Glazing")){
        windows++;
        // A broad recessed opening reads as a single dark block at a
