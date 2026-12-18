@@ -1,0 +1,7 @@
+# Northeast Mulyanka outer archive parcels
+
+A second source-model pass, not an architectural pass. 76 new individually owned buildings (98 source parts) are selected by each full group footprint centre inside the northeast work window. Every original component and height is preserved. Buildings intersecting the edge with their centres outside are held for the adjoining block to avoid double ownership. Nearby façades, entrances, kerbs, and materials are still unverified in this pass.
+
+Road/walk routing uses the 88 archived route fragments, with documented approximate rendering widths rather than guessed new links. The main 7678982 spine is excluded; it belongs to a different work package. The centreline of vehicular route 18979914 meets the first archive block at ENU [1150, 1344.55151], and 2299957 does so at [1266.47377, 1230]. Seven exact matching walkway endpoints are also recorded. The 38 remaining perimeter exits in source.json are clipped at the selected work boundary; these are not real road dead ends. None were unreliably connected outside the selected window.
+
+MapToGame read-only HTTP, 15/21492-21493 x 9900-9901; source digest and public derived shapes only. Rendering uses the original metre frame. The first block remains responsible for its previously recorded surfaces; the outer ground geometry is geometrically cropped around that block, then split at the project's 96-m cell edges. No panoramas, vehicles, people, or raw-source database are included.
