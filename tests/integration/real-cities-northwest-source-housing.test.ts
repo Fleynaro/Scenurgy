@@ -3,26 +3,26 @@ import {Survey} from "../../asset-packs/real-cities/construction/observed-model"
 import {drawNorthwestHousing,drawNorthwestHousingOverview,northwestHousing,northwestHousingBounds,northwestHousingCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/northwest-source-housing";
 const triangles=(s:Survey)=>s.model().meshes.reduce((n,m)=>n+m.indices.length/3,0);
 describe("northwestern originals",()=>{
- it("keeps all 398 original groups and 461 feature fragments, including missing heights",()=>{
+ it("keeps all 454 original groups and 525 feature fragments, including missing heights",()=>{
   const owners=Object.entries(northwestHousing);
-  expect(owners).toHaveLength(398);
-  expect(owners.reduce((n,[,g])=>n+g.source.length,0)).toBe(461);
-  expect(northwestHousingCards.map(c=>c.id)).toHaveLength(398);
-  expect(new Set(northwestHousingCards.map(c=>c.id)).size).toBe(398);
-  expect(owners.filter(([,g])=>!g.walls.length&&g.plans.length)).toHaveLength(13);
-  expect(owners.every(([id])=>!id.startsWith("2139822"))).toBe(true);
+  expect(owners).toHaveLength(454);
+  expect(owners.reduce((n,[,g])=>n+g.source.length,0)).toBe(525);
+  expect(northwestHousingCards.map(c=>c.id)).toHaveLength(454);
+  expect(new Set(northwestHousingCards.map(c=>c.id)).size).toBe(454);
+  expect(owners.filter(([,g])=>!g.walls.length&&g.plans.length)).toHaveLength(14);
+  expect(owners.every(([id])=>!id.startsWith("2145422"))).toBe(true);
  });
  it("gives each group exactly a single whole-object stream owner at every LOD",()=>{
-  expect(Object.keys(northwestHousingBounds)).toHaveLength(55);
+  expect(Object.keys(northwestHousingBounds)).toHaveLength(60);
   const counts:number[]=[];
   for(const lod of ["near","mid","far"] as const){
    let ts=0,n=0;for(const cell of Object.keys(northwestHousingBounds)){const s=new Survey(lod);n+=drawNorthwestHousing(s,cell);ts+=triangles(s);}
-   expect(n).toBe(398);expect(ts).toBeGreaterThan(3403);counts.push(ts);
+   expect(n).toBe(454);expect(ts).toBeGreaterThan(3403);counts.push(ts);
    const full=new Survey(lod);drawNorthwestHousing(full);expect(triangles(full)).toBe(ts);
   }
   expect(counts[0]).toBeGreaterThan(counts[1]!);
   expect(counts[1]).toBeGreaterThan(counts[2]!);
-  const plan=new Survey("far");expect(drawNorthwestHousingOverview(plan)).toBe(398);expect(triangles(plan)).toBe(1235);
+  const plan=new Survey("far");expect(drawNorthwestHousingOverview(plan)).toBe(454);expect(triangles(plan)).toBe(1389);
   for(const m of plan.model().meshes)for(let i=1;i<m.positions.length;i+=3)expect(m.positions[i]).toBeLessThan(.035);
  });
 });
