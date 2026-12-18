@@ -1,3 +1,4 @@
+import {drawSlobodskayaPineVerge} from "./pine-verge";
 import {type Survey,type XYZ,type XZ,type Ink} from "../../../../../construction/observed-model";
 import source from "./source.json";
 export const slobodskayaBrickRowSource=source;
@@ -145,5 +146,6 @@ export function drawSlobodskayaBrickRow(s:Survey,cell?:string,overview=false,pan
    if(f.kind==="observedRidgeRoof")stats.roof++;
   }
  }
+ if(!overview&&panorama)drawSlobodskayaPineVerge(s,cell);
  return stats;
 }
