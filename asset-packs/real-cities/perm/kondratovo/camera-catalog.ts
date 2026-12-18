@@ -70,6 +70,7 @@ export const surveyViews={
  eastBlock:cameraFromSurvey(east,2.2,north,230,5,77,1.62),
  krasavinskyApproach:cameraFromSurvey(107.2,3.75,-132.75,168,-6.5,92,16/9),
  kamskayaSchoolFront:[263.3,3.6,-45.4,260,1,-70.2,.91] as const,
+ raduzhnayaNorthwest:[-935,230,-540,-1054,0,-733,.98] as const,
  taezhnayaRaduzhnaya:[-918,175,-524,-792,0,-410,.91] as const,
  kirovaTaezhnaya:[-744,145,-145,-596,0,-235,.94] as const,
  secondDalnyayaWest:[-547,130,-240,-385,0,-83,.94] as const,
