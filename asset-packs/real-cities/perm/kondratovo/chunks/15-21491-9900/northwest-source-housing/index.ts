@@ -1,3 +1,4 @@
+import {paintOuterStroiteleyMosaic} from "../stroiteley-outer-frontage/index";
 import {paintUpperStroiteleyFrontage} from "../stroiteley-upper-frontages/index";
 import {paintStroiteleyBranchFace} from "../stroiteley-branch-facades/index";
 import {drawUpperVodoprovodnayaCottage} from "../vodoprovodnaya-upper-cottages/index";
@@ -47,6 +48,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(drawWestStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin)||drawEastStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaFoldedFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaCottageFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintOuterStroiteleyMosaic(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintUpperStroiteleyFrontage(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintStroiteleyBranchFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
