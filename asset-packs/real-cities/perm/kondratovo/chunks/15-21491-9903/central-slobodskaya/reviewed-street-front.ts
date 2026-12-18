@@ -3,9 +3,10 @@ import type {roughOwner} from "../../../construction/rough-owner";
 import roofMeshes from "./reviewed-roofs.json";
 import {furtherCentralFronts} from "./slobodskaya-front-evidence";
 import {middleSlobodskayaFronts} from "./middle-slobodskaya-evidence";
+import {upperSlobodskayaFronts} from "./upper-slobodskaya-evidence";
 
 
-export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable"|"middleGabledEntry"|"warmGarageHip"|"middleShallowBay"|"middleBayWing"|"middleTallHip";porchAt?:number};
+export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable"|"middleGabledEntry"|"warmGarageHip"|"middleShallowBay"|"middleBayWing"|"middleTallHip"|"upperOrchardGable"|"upperWindowStack"|"upperPortico"|"upperGarageAndSideWindow";porchAt?:number};
 type Roof={faces:number[][][];closures:number[][][];riseM:number};
 const roofs:Readonly<Record<string,Readonly<Record<string,Roof>>>>=roofMeshes;
 /** Key = archive part/polygon/source edge; these are original rail endpoints in ENU metres,
@@ -13,6 +14,7 @@ const roofs:Readonly<Record<string,Readonly<Record<string,Roof>>>>=roofMeshes;
 const fronts:Readonly<Record<string,readonly StreetFrontWall[]>>={
  ...furtherCentralFronts,
  ...middleSlobodskayaFronts,
+ ...upperSlobodskayaFronts,
  "5518419477":[
   {key:"p0.d0.r0.w7",a:[607.84,-163.86],b:[616.41,-164.82],h:6,wall:"warmBrick",style:"darkRibbon"},
   {key:"p0.d0.r0.w1",a:[616.1,-165.77],b:[626.57,-167.04],h:6,wall:"warmBrick",style:"darkRibbon"},
@@ -120,7 +122,21 @@ function drawFront(s:Survey,id:string,w:StreetFrontWall){
   s.quad(prefix+".metalPorchCanopy","observedSmallPorchRoof","brownSlateRoof",p(u-1.42,3.21,.015),p(u+1.42,3.21,.015),p(u+1.42,2.91,1.31),p(u-1.42,2.91,1.31),[0,1,0]);
   for(const u1 of [a,b])s.rod(prefix+".porchHandrail","observedEntryRail","shopWalnut",p(u1,1.45,1.04),p(u1,.79,2.20),.034,.030,5);
  }
- if(w.style==="middleGabledEntry"){
+ if(w.style==="upperOrchardGable"){
+  polyAttic(l*.51,6.53,1.01,true);
+  panes(l*.35,l*.15,3.54,4.89,2,"shopWalnut");panes(l*.72,l*.12,3.25,4.63,2,"shopWalnut");
+ }else if(w.style==="upperWindowStack"){
+  panes(l*.31,Math.min(l*.23,1.37),w.h>7?5.36:3.26,w.h>7?6.84:4.71,2,"shopWalnut");
+  if(l>8)panes(l*.67,1.25,2.4,4.02,2,"shopWalnut");
+ }else if(w.style==="upperPortico"){
+  rect("visibleEntry","door",l*.30,l*.72,.52,2.61,.026);entries++;
+  if(s.lod!=="far"){
+   s.box(prefix+".entrancePodium","photographedEntryLanding","warmBand",p(l*.5,.45,.32),du,dn,1.65,.16,.66);
+   for(let j=0;j<3;j++)s.box(prefix+".entrancePodiumStep","photographedEntryStair","russet",p(l*.5,(3-j)*.079,.61+j*.23),du,dn,1.45,(3-j)*.158,.26);
+  }
+ }else if(w.style==="upperGarageAndSideWindow"){
+  broadGarage(l*.49,Math.min(l*.58,3.19));panes(l*.44,Math.min(l*.15,1.13),3.91,5.08,2,"shopWalnut");
+ }else if(w.style==="middleGabledEntry"){
   const u=l*(w.porchAt??.30);porchLanding(u,"warmBand");
   panes(l*.61,l*.13,3.64,4.96,2,"shopWalnut");panes(l*.81,l*.14,1.16,2.41,2,"shopWalnut");
   polyAttic(l*.51,6.32,1.07,true);
@@ -202,7 +218,7 @@ export function placeReviewedCentralPublicFront(s:Survey,id:string,owner:ReturnT
  const ids=new Set(houseFronts.map(w=>`rough${id}.${w.key}`));
  for(const key of Object.keys(houseRoofs))ids.add(`rough${id}.${key}.cap`);
  const core=owner.placeBase(new ReviewedPublicPlanePass(s,ids));
- const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"||middleSlobodskayaFronts[id]!==undefined?"brownSlateRoof":"weatheredAnthraciteRoof";
+ const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"||middleSlobodskayaFronts[id]!==undefined||upperSlobodskayaFronts[id]!==undefined?"brownSlateRoof":"weatheredAnthraciteRoof";
  let roofRise=0,windows=0,entries=0;
  for(const [key,r] of Object.entries(houseRoofs)){
   roofRise=Math.max(roofRise,r.riseM);

@@ -6,10 +6,10 @@ import runpy
 from collections import defaultdict
 from pathlib import Path
 
-from shapely import make_valid
-from shapely.geometry import LineString, Polygon, box, shape
+from shapely import constrained_delaunay_triangles, make_valid
+from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.geometry.polygon import orient
-from shapely.ops import transform, unary_union
+from shapely.ops import nearest_points, transform, unary_union
 
 here=Path(__file__).resolve().parent
 lib=runpy.run_path(str(here.parents[2]/'area/capture-area.py'))
@@ -50,7 +50,11 @@ fences=[(642,'westEntry','agedBrownRibbedMetal','warmBrick',1.9,[579,-151,590,-1
  (650,'eastObservedMaroonPanels','agedBrownRibbedMetal','warmBrick',1.85,[735,-164,747,-157]),
  # Two photographed, materially legible Slobodskaya fence runs. Unknown driveway panels remain open.
  (664,'middleSlobEastPanels','agedBrownRibbedMetal','warmBrick',1.60,[668,-477,699,-445]),
- (666,'middleSlobWestBrick','warmBrick','goldBrick',1.58,[659,-486,678,-462])]
+ (666,'middleSlobWestBrick','warmBrick','goldBrick',1.58,[659,-486,678,-462]),
+ # The gate in the 1408472390 street frame interrupts this source frontage. Set back the
+ # two wall segments rather than placing an opaque archive fence across the approach.
+ (666,'upperSlobWestNorthPanel','agedBrownRibbedMetal','warmBrick',1.54,[607,-348.4,619,-336]),
+ (666,'upperSlobWestSouthPanel','agedBrownRibbedMetal','warmBrick',1.54,[614,-368,626,-354.6])]
 for i,key,material,post,height,bounds in fences:
  f=source['features'][i]
  assert f['sourceLayer']=='fence_a'
@@ -68,5 +72,15 @@ props=[('westLitPole','light',676.58,-153.95,7.8,0.15,[0,1]),('eastLitPole','lig
 anchors=[]
 for key,kind,x,z,h,r,views in props:
  anchors.append(dict(key=key,type=kind,x=x,z=z,height=h,radius=r,cell=f'x{math.floor(x/96)}-z{math.floor(z/96)}',basis='two-panorama-bearings-approx',pano=[source_pins[i] for i in views]))
-result=dict(tile='15/21491/9903',frame='perm-kondratovo-enu-v1',roadId='3495707',basis='existing layout retained; only public-facing street context',held='east south face of fence_a:650 conflicts with existing class-7 road display width',blocks=blocks,anchors=anchors)
+# The gate is visible from station 1408472390 and bounded by the source fence. Its
+# placement intersects that rail, not a fictional road network connection. Width is approximate.
+upper_fence=transform(to_geodetic,shape(source['features'][666]['geometry'])).intersection(box(613,-354.5,622,-348.5))
+gate=nearest_points(Point(616.65,-351.55),upper_fence)[1];road_at=suburban.interpolate(suburban.project(gate))
+dx,dz=road_at.x-gate.x,road_at.y-gate.y;dist=math.hypot(dx,dz);dx/=dist;dz/=dist
+P=lambda distance,offset:[round(gate.x+distance*dx-dz*offset,3),round(gate.y+distance*dz+dx*offset,3)]
+apron=Polygon([P(-.37,-2.16),P(-.37,2.16),P(dist-2.85,2.42),P(dist-2.85,-2.42)]).difference(road_layout.buffer(.055))
+upperApproach=dict(cell='x6-z-4',gate=P(0,0),outward=[round(dx,7),round(dz,7)],width=4.32,
+ photo=['1408472390_649031676_23_1759225068','1408473654_649034506_23_1759225073'],basis='gate and visible driveway apron: photo estimate constrained to fence_a:666; not an archival parking survey',
+ apron=[[[round(x,3),round(z,3)] for x,z in list(tri.exterior.coords)[:3]] for tri in constrained_delaunay_triangles(apron).geoms])
+result=dict(tile='15/21491/9903',frame='perm-kondratovo-enu-v1',roadId='3495707',basis='existing layout retained; only public-facing street context',upperApproach=upperApproach,held='east south face of fence_a:650 conflicts with existing class-7 road display width',blocks=blocks,anchors=anchors)
 (here/'layout.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n',encoding='utf-8',newline='\n')

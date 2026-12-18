@@ -4,6 +4,7 @@ import layout from "./layout.json";
 type Patch={key:string;material:Ink;post:Ink|null;height:number;basis:string;rings:number[][][];roof:number[];extra?:number[][]};
 const patches=layout.blocks as Readonly<Record<string,readonly Patch[]>>;
 const anchor=layout.anchors;
+const upper=layout.upperApproach;
 export const centralPublicVergesSource=layout;
 export const centralPublicVergeCells=[...new Set([...Object.keys(patches),...anchor.map(a=>a.cell)])];
 const EPS=.008,ROOT="centralPublicVerges";
@@ -15,6 +16,7 @@ const xz=(x:number,z:number):XZ=>[x,z];
 export const centralPublicVergeCellBounds:Readonly<Record<string,readonly number[]>>=Object.fromEntries(
  centralPublicVergeCells.map(cell=>{
   const points=[...(patches[cell]??[]).flatMap(p=>p.rings.flat().map(p=>asPt(p,0))),
+   ...(cell===upper.cell?upper.apron.flat().map(p=>[p[0]!,0,p[1]!]):[]),
    ...anchor.filter(a=>a.cell===cell).flatMap(a=>[[a.x-a.radius,0,a.z-a.radius],[a.x+a.radius,0,a.z+a.radius]])];
   const x=points.map(p=>p[0]!),z=points.map(p=>p[2]!);
   return [cell,[Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z)]];
@@ -78,9 +80,32 @@ function tree(s:Survey,a:(typeof anchor)[number]){
  }
 }
 
+function observedUpperApproach(s:Survey){
+ const d=upper.outward,du:XZ=[-d[1]!,d[0]!],dn:XZ=[d[0]!,d[1]!],w=upper.width,tag=`${ROOT}.upperObservedDriveway`;
+ const p=(u:number,y:number,n=0):XYZ=>[upper.gate[0]!+du[0]*u+dn[0]*n,y,upper.gate[1]!+du[1]*u+dn[1]*n];
+ const xy=(v:number[]):XYZ=>[v[0]!,.023,v[1]!];
+ for(const a of upper.apron)s.tri(tag+".apron","observedDrivewayApron","footwayLinkPaving",xy(a[0]!),xy(a[1]!),xy(a[2]!),[0,1,0]);
+ for(const side of [-1,1]){
+  const u=side*(w*.5+.20);
+  s.box(tag+".pier","observedMasonryGatePier","honey",p(u,.95),du,dn,.40,1.90,.41);
+  s.box(tag+".cap","observedGatePierCoping","agedBrownRibbedMetal",p(u,1.93),du,dn,.48,.073,.48);
+ }
+ const span=w-.08,h=(u:number)=>1.50+.17*Math.sin(Math.PI*((u/span+.5)%0.5)*2),sticks=s.lod==="near"?17:s.lod==="mid"?12:8;
+ s.box(tag+".rail","observedMetalGateRail","black",p(0,.35),du,dn,span,.06,.062);
+ for(let j=0;j<sticks;j++){
+  const u=((j+.5)/sticks-.5)*span;
+  s.rod(tag+".picket","observedGatePicket","black",p(u,.34),p(u,h(u)),.014,.014,4);
+ }
+ for(let j=0;j<10;j++){
+  const a=(j/10-.5)*span,b=((j+1)/10-.5)*span;
+  s.rod(tag+".upperRail","observedMetalGateRail","black",p(a,h(a)),p(b,h(b)),.024,.024,4);
+ }
+}
+
 export function drawCentralPublicVerges(s:Survey,activeGameCell?:string,overview=false){
  const tally={fences:0,trees:0,lamps:0,verges:0};
  if(overview)return tally;
+ if(!activeGameCell||activeGameCell===upper.cell)observedUpperApproach(s);
  for(const [cell,list] of Object.entries(patches)){
   if(activeGameCell&&cell!==activeGameCell)continue;
   for(const p of list){drawPatch(s,p,cell);if(p.height>0)tally.fences++;else tally.verges++;}
