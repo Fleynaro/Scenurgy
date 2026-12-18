@@ -2,6 +2,8 @@ import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {northCentralDraftIds as ids,northCentralDraftByGroup as by,northCentralDraftCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/area-north-central-draft";
 import {northCentralDraftLoads} from "../../asset-packs/real-cities/perm/kondratovo/chunks/north-central-draft-loaders";
+import {oneAStreetEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/north-central-draft/photo-one-a";
+import {solveParkingCentre} from "../../asset-packs/real-cities/perm/kondratovo/construction/parking-observation";
 import {entranceSurvey} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/north-central-draft/photo-seven";
 import tile from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/archive-inventory.json";
 describe("Kondratovo north-central draft owners",()=>{
@@ -18,8 +20,27 @@ describe("Kondratovo north-central draft owners",()=>{
    const y=xyz.filter((_,i)=>i%3===1);expect(Math.max(...y)).toBeCloseTo(Math.max(...src.parts.map(p=>p.h??.013)),4);
   }
  });
- it("does not promote obscured roof or invent an archive height",async()=>{
-  for(const mode of ["panorama","archive"]){const m=await by["1580456504"].card.build({heightMode:mode,lod:"near"});expect(m.facts?.footprintsOnly).toBe(1);expect(m.facts?.maxHeightM).toBe(.013);}
+ it("does not invent an archive height for 1A; independent roof bearings identify its exact source footprint",async()=>{
+  const id="1580456504",b=by[id],raw=await b.card.build({heightMode:"archive",lod:"near"});expect(raw.facts?.footprintsOnly).toBe(1);expect(raw.facts?.maxHeightM).toBe(.013);
+  const working=await b.card.build({heightMode:"panorama",lod:"near"});expect(working.facts?.estimatedRidgeM).toBe(9.12);expect(working.facts?.photoEstimated).toBe(1);expect(working.facts?.sourceHeights).toBe(0);expect(working.facts?.inferredHeights).toBe(1);
+  const source=tile.buildings.find(o=>o.id===id)!.parts[0]!;expect(source.h).toBeNull();const ring=source.polys[0]!.rings[0]!;
+  // No roof triangle may bridge the cutout in the six-edge archival outline. Its projected
+  // area must equal the entire base footprint even in the middle/far silhouette.
+  const footprintM2=Math.abs(ring.reduce((a,p,i)=>{const n=ring[(i+1)%ring.length]!;return a+p[0]!*n[1]!-p[1]!*n[0]!;},0))/20000;
+  for(const lod of ["near","mid","far"] as const){const s=new Survey(lod);b.place(s,"panorama");const model=s.model();let roofM2=0;
+   for(const mesh of model.meshes)for(const r of mesh.surfaces??[])if(r.part.startsWith("nc1a.roof."))for(let j=r.firstIndex;j<r.firstIndex+r.indexCount;j+=3){
+    const [a,k,l]=[0,1,2].map(n=>mesh.indices[j+n]!*3) as [number,number,number],P=mesh.positions;
+    roofM2+=Math.abs((P[k]!-P[a]!)*(P[l+2]!-P[a+2]!)-(P[k+2]!-P[a+2]!)*(P[l]!-P[a]!))/2;}
+   expect(roofM2).toBeCloseTo(footprintM2,2);}
+  for(const key of ["gable","hip","stack"] as const){
+   const views=oneAStreetEvidence.map(v=>({view:v,px:v[key][0],py:v[key][1]}));const hit=solveParkingCentre(views);
+   const ex=hit.position[0]*100,nz=hit.position[2]*100;let inside=false,edge=Infinity;
+   for(let i=0;i<ring.length;i++){const a=ring[i]!,b=ring[(i+1)%ring.length]!,x=a[0]!,z=a[1]!,dx=b[0]!-x,dz=b[1]!-z;
+    if((z>nz)!==(z+dz>nz)&&ex<x+dx*(nz-z)/dz)inside=!inside;
+    const t=Math.max(0,Math.min(1,((ex-x)*dx+(nz-z)*dz)/(dx*dx+dz*dz)));edge=Math.min(edge,Math.hypot(ex-x-t*dx,nz-z-t*dz)/100);}
+   expect(inside||edge<.35).toBe(true);expect(hit.angularSeparationDeg).toBeGreaterThan(40);
+  }
+  for(const lod of ["near","mid","far"] as const){const s=new Survey(lod);b.place(s,"panorama");const m=s.model();expect(m.meshes.some(b=>b.surfaces?.some(r=>r.part==="nc1a.chimney.cap"))).toBe(true);}
  });
  it("retains four mapped residential doorway stations and eight visible loggias across LODs",async()=>{
    for(const lod of ["near","mid","far"]){const m=await by["105870552"].card.build({lod});const parts=m.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);
