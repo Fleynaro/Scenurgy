@@ -1,0 +1,5 @@
+# Dry connection for differently authored towns
+
+Nearby compact towns can share a country road when one has a single enclosed authored collector and the other has no drawn road. This is the last optional pairing pass. The existing town-to-seeded connections and the old roadless or collector-to-collector pairs keep their former allocation, geometry and precedence, including existing certified freshwater bridges. A closer third town does not take a street from either member of a working older pair. A new mixed connection also yields to any older overlapping corridor.
+
+The dry link must reach both genuine existing town mouths and the existing collector's motor component. The public road is recorded only in generated geometry; an authored street that leaves the town, is too short or narrow, or merely approaches a different local street does not become an approved collector. Incomplete matches, ambiguous points, protected land and water are not resolved by inventing a new connection. This pass does not add mixed-pair bridges.

@@ -170,7 +170,7 @@ it("keeps existing outside streets, an unmatched town, and a false local outlet 
  const narrow:Line={...first,width:7.1};
  const blocked=editor({...cases[0],angle:.45}).map;
  for(const drawing of [
-  {...map,features:map.features.filter(f=>f.id!=="second-collector")},
+  {...map,features:map.features.filter(f=>f.id!=="second-collector"&&f.id!=="east-town")},
   {...map,features:map.features.map(f=>f.id===first.id?out:f)},
   {...map,features:map.features.map(f=>f.id===first.id?narrow:f)},
   blocked,

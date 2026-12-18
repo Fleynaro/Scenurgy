@@ -124,7 +124,7 @@ for (const w of cases) it("joins both built town networks over the editor's rura
         if (mesh.material === "routes:road") Array.from(grid.add(item, mesh));
       for (const { town, terminal, exits } of receivers) {
         if (item.classId === "junction" && distance(item.at, terminal) < .003) {
-          assert.equal(item.params.exits, exits, "An established local street arm must survive the new mouth");
+          assert.equal(item.params?.exits, exits, "An established local street arm must survive the new mouth");
           reached.add(town.id);
         }
       }
@@ -148,7 +148,7 @@ it("refuses a pair if a drawn route serves a town or the grade fan would consume
   const lot: Area = { ...land, role: "district", context: { landUse: "industrial" },
     points: plot(mid, [119, 870, yaw]) };
   const drawn: Line = { kind: "line", role: "road", id: "drawn-collector", width: 11.4,
-    points: [{ x: w.a.x, z: w.a.z - 75 }, { x: w.a.x - 15, z: w.a.z + 75 }] };
+    points: [{ x: w.a.x, z: w.a.z - 174 }, { x: w.a.x - 15, z: w.a.z + 75 }] };
   for (const features of [[west,east,drawn], [west,east,lake], [west,east,lot], [west,noDensity]]) {
     const given = { ...map, features }, p = prepare(given);
     assert.deepEqual(p.map.features.filter((feature) => !feature.id.startsWith("~auto:")),

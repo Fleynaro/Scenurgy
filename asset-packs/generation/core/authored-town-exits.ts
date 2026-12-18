@@ -187,17 +187,20 @@ export function authoredTownExits(
     if (collector) return { collector };
     return;
   });
-  const nearest = remember((source): Area | undefined => {
-    if (!compact(source)) return;
+  const neighbours = remember((source) => {
+    if (!compact(source)) return [];
     const bounds = featureBounds(source),
       center = middle(bounds);
-    const nearby = byArea(expand(bounds, reach))
+    return byArea(expand(bounds, reach))
       .filter((target) => target !== source && compact(target) &&
         !touches(expand(bounds, 24), featureBounds(target)))
       .map((target) => ({ target, distance: dist(center, middle(featureBounds(target))) }))
       .filter(({ distance }) => distance > 380 && distance < reach)
       .sort((a, b) => a.distance - b.distance || compareId(a.target, b.target))
       .slice(0, 4);
+  });
+  const nearest = remember((source): Area | undefined => {
+    const nearby = neighbours(source);
     // Keep the original roadless pairing precedence. A town with an
     // enclosed collector competes only with another of the same kind.
     const kind = nearby.length ? pairContext(source) : undefined;
@@ -214,6 +217,36 @@ export function authoredTownExits(
   const pair = remember((source): Line | undefined => {
     const target = nearest(source);
     if (!target || compareId(source, target) >= 0 || nearest(target) !== source) return;
+    return connectPair(source, target, true);
+  });
+
+  /** The final, dry-only pass cannot spend a town already allocated by an
+   * older same-kind pair. Test the old projection at its canonical address,
+   * irrespective of the viewer or which partner found the other first. */
+  function hasOlderPair(source: Area) {
+    const target = nearest(source);
+    return !!target && nearest(target) === source &&
+      !!pair(compareId(source, target) < 0 ? source : target);
+  }
+
+  const mixedNeighbour = remember((source): Area | undefined => {
+    const nearby = neighbours(source), local = nearby.length ? pairContext(source) : undefined;
+    if (!local) return;
+    const opposite = nearby.filter(({ target }) => {
+      const peer = pairContext(target);
+      return peer && !!peer.collector !== !!local.collector;
+    });
+    // Ordinary same-kind regions never need a second native fit here.
+    if (!opposite.length || hasOlderPair(source)) return;
+    return opposite.find(({ target }) => !hasOlderPair(target))?.target;
+  });
+  const mixedPair = remember((source): Line | undefined => {
+    const target = mixedNeighbour(source);
+    if (!target || compareId(source, target) >= 0 || mixedNeighbour(target) !== source) return;
+    return connectPair(source, target, false);
+  });
+
+  function connectPair(source: Area, target: Area, canBridge: boolean): Line | undefined {
     const a = middle(featureBounds(source)), b = middle(featureBounds(target));
     const starts = compatible(exactPorts(source), source, b).slice(0, 3),
       ends = compatible(exactPorts(target), target, a).slice(0, 3);
@@ -222,8 +255,8 @@ export function authoredTownExits(
     const inherited = established(search);
     const known = [...new Map([...authority(search), ...seeded(search), ...inherited]
       .map((f) => [f.id, f])).values()].sort(compareId);
-    // Recheck with the whole corridor in view. The two enclosed signed
-    // collectors remain protected roads in the fitter, never endpoints
+    // Recheck with the whole corridor in view. Any enclosed signed
+    // collector remains protected in the fitter, never an endpoint
     // which an automatic process is allowed to extend or reposition.
     const left = pairContext(source)?.collector, right = pairContext(target)?.collector;
     if (known.some(f => road(f) &&
@@ -252,7 +285,7 @@ export function authoredTownExits(
         if (joins(fitted)) return fitted;
       }
     }
-    if (dryOpportunity || !known.some(f => f.role === "river" && !f.id.startsWith("~auto:"))) return;
+    if (!canBridge || dryOpportunity || !known.some(f => f.role === "river" && !f.id.startsWith("~auto:"))) return;
     let audits = 0;
     for (const {start, end, joins} of candidates) {
       const fitted = fitRuralRiverCorridor(map, start, end, id, known, [source, target],
@@ -261,7 +294,7 @@ export function authoredTownExits(
       if (audits >= 8) return;
     }
     return undefined;
-  });
+  }
 
   return (bounds: Bounds) => {
     const demand = expand(bounds,view);
@@ -292,6 +325,23 @@ export function authoredTownExits(
         if (primary && ruralCorridorsOverlap(candidate, primary)) return true;
         const previous = compareId(other, source) < 0 && pair(other);
         return !!previous && ruralCorridorsOverlap(candidate, previous);
+      })) continue;
+      out.push(candidate);
+    }
+    for (const source of local) {
+      const candidate = mixedPair(source);
+      if (!candidate || !touches(demand, featureBounds(candidate))) continue;
+      const nearby = byArea(expand(featureBounds(candidate), envelope));
+      // A mixed pair loses to every older corridor, not just a smaller
+      // source ID. This pass neither steals a town nor puts asphalt into
+      // another pair's crossing, including owners outside this window.
+      if (nearby.some(other => {
+        const primary = plan(other)?.road;
+        if (primary && ruralCorridorsOverlap(candidate, primary)) return true;
+        const previous = pair(other);
+        if (previous && ruralCorridorsOverlap(candidate, previous)) return true;
+        const earlierMixed = compareId(other, source) < 0 && mixedPair(other);
+        return !!earlierMixed && ruralCorridorsOverlap(candidate, earlierMixed);
       })) continue;
       out.push(candidate);
     }
