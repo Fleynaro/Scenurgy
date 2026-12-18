@@ -46,3 +46,9 @@ The canopy bands have visible gaps at entries, and the seen larger trees use the
 Eight street stations across the 2023 and 2025 archive show a path between the two mapped lawns, a bending walk at the southern end, and a dense deciduous stand in front of the L-shaped block. The new 90.4 m footway fills the gap from the western end of source lane 2293416 to the existing public approach on 2293599 along 11852634. Both source road surfaces, lawns and the building were preserved. Short fitted foot links add 16.5 m^2 next to the 157.0 m^2 primary path, with no triangulated cap over existing roads or grass.
 
 Ten tree/group anchors correspond to the visible canopy line, not a census of every individual tree. The largest exposed fan fork was matched in two stations. Heights and secondary branches are approximate; leafy understory has rooted stems. The old facade behind the trees was deliberately left untouched rather than upgraded on the basis of missing views.
+
+## No. 5: south loggias and panel face
+
+The full side of parent source 105867342 follows the original offsets on lane 2293416. Seven independent public archive stations (including one wider 2023 view) establish the visible stepped balcony stacks and alternating service bays. Geometry is authored per original wall edge, not copied from image pixels. Nine visible stacks carry 52 positively readable or consistently corroborated loggia units; the lower tier in five stacks and the two lowest tiers of the westernmost stack remain provisional where trees hide them. The 2025 street imagery supports pale PVC, dark timber, metallic frames and a few tinted claddings.
+
+All eight mapped entrances, the source 1:1 horizontal layout and other elevations are unchanged. The archive comparison does not have the new relief. This was not a new height survey: the nominal 15 m source roof is retained until varying vertical estimates from these cameras can be reconciled.
