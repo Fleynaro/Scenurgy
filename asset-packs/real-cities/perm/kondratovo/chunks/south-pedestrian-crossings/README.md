@@ -1,25 +1,41 @@
-# Two independent public crossings on Sadovoe Koltso
+# Reviewed public crossings: Sadovoe Koltso, Kamskaya and Centralnaya
 
-This local visual update does not modify city source geometry, road routing,
-height surfaces, traffic, or any private institutional information. The two
-published road axes remain unchanged. In the normal Models scene their stock
-line-only preview is suppressed **only** where the reviewed paint is active.
-No source route export, photo pixels, identifiable people or moved vehicle
-objects are included.
+These local geometry/appearance builders do not move city source features,
+route traffic, revise elevation data, or model private institutional access.
+The fallible photographic measurements and the immutable geographic records
+are separate. No copied imagery, people or vehicles are included.
 
-| Crossing source | Its game cell | Dated public evidence |
+| Source crossing and road | Single gameplay cell | Dated public evidence |
 | --- | --- | --- |
-| 13216027, road 11852634 | x2-z-4 | September 2025 near/opposite views: seven white bars plus an independent two-row checker marking. The northern post is clear in two views and the southern estimate includes its partly concealed base; 2023 corroborates the crossing paint was not the same brightness/condition. |
-| 17391250, road 11852634 | x3-z-4 | August 2023 opposite approach photos: pale alternating yellow/white zebra and a pair of marked poles. The visible partial repeats are estimated; exact 2023 stripe count and current condition are not claimed. |
+| 13216027, road 11852634 | x2-z-4 | September 2025: seven white bars plus independent two-row checker paint. The checker is not a surveyed bump or a collision change. |
+| 17391250, road 11852634 | x3-z-4 | August 2023 opposing views: pale alternating treatment and two poles. Distal repeats are estimated and current condition is unknown. |
+| 4939183, road 13565979 | x4-z-2 | September 2025 near and reverse photos: brighter alternating paint crossing the broader Kamskaya road. The count at a partially obstructed end is estimated. |
+| 13248060, road 3495707 | x3-z-2 | September 2025 views approaching from opposite streets: long, heavily eroded paint spanning the fan-shaped Centralnaya approach. Only a geometrically matched pole is reproduced. |
 
-Both retain their immutable archive-axis coordinates. A small directional
-offset/adjusted extent in the separate paint layer represents the matching
-photographic stripes, not a shifted road. Curb fragments follow mapped green
-edges where corroborated by an ordinary public viewpoint, ending before ramps.
-No third crossing at 9072552 is modeled: its views did not establish the
-paint and identical-looking signs in other angles were not assigned to it.
+The dates refer to the source witnesses, not present-day regulation or paint.
+The original crosswalk axes do not establish stripe width or whether a pole
+bears two plates. Measured stripe orientation spans the archived end points;
+the physical paint can have a distinct centre or length. Matched poles use
+the single shared real-cities crossing sign builder. Short curb fragments
+follow corroborated mapped green edges without blocking the pedestrian route.
+There is no additional geometry at 9072552: the views do not establish it.
 
-Proof: `npx.cmd vitest run tests/unit/real-city-south-crossings.test.ts`.
-The short curb segments are solids with finer joints at Near, sign icons use
-the single shared pack builder, and geometric paint offsets are never copied
-lighting. The white checker is not a collider or a claim of surveyed hump height.
+The central two markings exceed the original compact class-render profiles.
+[compile-aprons.py](compile-aprons.py) fits two tapered road-edge profiles on
+the exact source centrelines, subtracting the archive renderer's own bevelled
+ribbons, mapped sidewalks, green areas, parking and the sibling complement.
+The retained triangles are passive supported pavement at the same elevation
+and stock appearance, not a blanket asphalt overlay or regenerated road.
+Earthworks, functional traffic signals and surveyed slopes are outside the
+scope of these visual wings. The measured profile offsets are approximate.
+
+[owners.ts](owners.ts) is the tiny static catalogue consumed even by cells
+that contain only a clipped axis fragment. Only the listed owner actually
+draws the reviewed paint, apron, curb or sign. The distant schematic layer
+retains its independent axes. See the [area guide](../../area/README.md).
+
+To check deterministic derived geometry (Python with Shapely 2.1) and test
+source identity, exclusive ownership, supported paint, semantic ranges and LOD:
+
+    python -B asset-packs/real-cities/perm/kondratovo/chunks/south-pedestrian-crossings/compile-aprons.py --check
+    npx.cmd vitest run tests/unit/real-city-south-crossings.test.ts

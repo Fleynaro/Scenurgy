@@ -35,6 +35,9 @@ export const swatches = {
   zinc:[0x9ca5a5,"metal",.46,.65,"metal"], black:[0x383c3a,"enamel",.6,.30,"metal"],
   white:[0xf2eee3,"enamel",.52,.04,"metal"], blue:[0x245d99,"enamel",.46,.08,"metal"],
   yellow:[0xe2eb45,"enamel",.51,.04,"metal"], red:[0xd65344,"enamel",.56,.04,"metal"],
+  roadWingTarmac:[0x6c6a65,"asphalt",.94,0,"asphalt"],
+  roadPaintBrightYellow:[0xd7ae5b,"marking",.85,0,"paint"],
+  roadPaintErodedYellow:[0xa89a78,"marking",.92,0,"paint"],
   roadPaintHistoricWhite:[0xd5d0bc,"marking",.84,0,"paint"],
   roadPaintFadedWhite:[0xc3ba9e,"marking",.87,0,"paint"],
   roadPaintFadedYellow:[0xc4a05b,"marking",.88,0,"paint"],
@@ -96,7 +99,7 @@ export class Survey {
   }
   model(facts:Record<string,string|number>={}):GalleryModel{
     return {meshes:[...this.buckets].map(([ink,q]):GalleryMesh=>{const [rgb,stock,roughness,metallic]=swatches[ink];
-      return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:stock==="brick"?.6:.32,roughness,metallic,
+      return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:ink==="roadWingTarmac"?.37:stock==="brick"?.6:.32,roughness,metallic,
         color:[((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255],positions:new Float32Array(q.positions),
         normals:new Float32Array(q.normals),indices:q.positions.length/3>65535?new Uint32Array(q.indices):new Uint16Array(q.indices),surfaces:q.surfaces};
     }),facts};
