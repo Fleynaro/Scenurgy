@@ -11,6 +11,7 @@ describe("the public Sadovoe path on the south exterior of school fence 944",()=
   expect(g.eastSeamGapM).toBe(0);
   expect(g.overlapPriorPavedM2).toBe(0);
   expect(g.insideSchoolAreaM2).toBe(0);
+  expect(g.trunkFootPavingClearanceM).toBeGreaterThan(.08);
   expect(g.routingChanged).toBe(false);
   expect(g.peopleOrVehicles).toBe(0);
  });

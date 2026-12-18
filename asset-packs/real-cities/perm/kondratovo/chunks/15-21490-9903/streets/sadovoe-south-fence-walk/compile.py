@@ -73,7 +73,16 @@ def members(g,kind,spacing):
     return fmt(sum(done))
 curbLength=members(curb,"curb",1.24)
 fenceLength=members(fence_vis,"fence",2.32)
-out={"areaM2":areas,"cells":cells,"curbLengthM":curbLength,"originalFenceLengthM":fenceLength,
+# Photo-ray anchors are fitted to the visible grass band, never put a
+# trunk foot on the road/sidewalk just because one ground ray is shallow.
+paving=road_poly.union(old_walk).union(walk)
+trunk_clearance=[]
+for m in J["plants"]:
+    r=.31 if m["kind"]=="forkedMature" else .11
+    p=Point(m["at"])
+    assert paving.distance(p)>r+.02, (m,paving.distance(p))
+    trunk_clearance.append(paving.distance(p)-r)
+out={"trunkFootPavingClearanceM":fmt(min(trunk_clearance)),"areaM2":areas,"cells":cells,"curbLengthM":curbLength,"originalFenceLengthM":fenceLength,
  "overlapPriorPavedM2":fmt(walk.intersection(road_poly.union(old_walk)).area),
  "eastSeamGapM":fmt(walk.distance(old_walk)),
  "westmostPublicFootwayX":fmt(walk.bounds[0]),"routingChanged":False,"peopleOrVehicles":0,
