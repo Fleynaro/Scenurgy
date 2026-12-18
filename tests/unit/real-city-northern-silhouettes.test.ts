@@ -26,7 +26,7 @@ describe("northern silhouette extensions",()=>{
    for(const lod of ["near","mid","far"] as const){
      const d=new Survey(lod);
      expect(drawNorthernSilhouettes(d)).toEqual({silhouetteBuildings:5,silhouetteVolumes:14,
-       silhouetteFacadeStations:24,silhouetteResidentialDoors:1}); // Per-owner counts: 2/2 (7), 2/4 (5), №3 (2), №11 (3), 2A (7).
+       silhouetteFacadeStations:31,silhouetteResidentialDoors:1}); // Per-owner counts: 2/2 (7), 2/4 (5), №3 (9), №11 (3), 2A (7).
      const m=d.model();
      expect(m.meshes.every(mesh=>mesh.positions.every(Number.isFinite))).toBe(true);
      sizes.push(m.meshes.reduce((s,x)=>s+x.indices.length/3,0));
@@ -111,6 +111,6 @@ describe("northern silhouette extensions",()=>{
    expect(look.some(s=>s.includes(".3303110995."))).toBe(true);
    expect(look.every(s=>s.includes(".772955885.")||s.includes(".3303110995."))).toBe(true);
    expect(m.facts?.anchoredDoors).toBe(1);
-   expect(build(north.group).facts?.renderedRoofMaxM).toBe(27);
+   expect(build(north.group,"near","archive").facts?.renderedRoofMaxM).toBe(27);
  });
 });
