@@ -1,3 +1,4 @@
+import {drawOchreSlobodskayaHome,ochreSlobodskayaHome} from "./g1580384754-observed";
 import {Survey,type XYZ} from "../../../../../construction/observed-model";
 import {naberezhnayaWestLinkHouses} from "./houses";
 import source from "./source.json";
@@ -12,9 +13,11 @@ const pt=(p:number[]):XYZ=>[p[0]!/1000,.025,p[1]!/1000];
  * Repaired visual continuity is not an assertion of traffic/access permission. */
 export function drawNaberezhnayaWestLink(s:Survey,activeGameCell?:string,overview=false,showArchiveBuildings=true){
  let groups=0,sourceHeights=0,footprints=0,roadTriangles=0;
- if(showArchiveBuildings)for(const item of source.owners){
+ for(const item of source.owners){
   if(activeGameCell&&item.cell!==activeGameCell)continue;
-  const h=local(item.id),r=overview?h.placeOverview(s):h.placeBase(s);
+  const reviewed=!overview&&item.id===ochreSlobodskayaHome.sourceGroup;
+  if(!showArchiveBuildings&&!reviewed)continue;
+  const h=local(item.id),r=reviewed?drawOchreSlobodskayaHome(s):overview?h.placeOverview(s):h.placeBase(s);
   groups++;sourceHeights+=r.sourceHeights;footprints+=r.footprintsOnly;
  }
  for(const [cell,tris] of Object.entries(roads)){

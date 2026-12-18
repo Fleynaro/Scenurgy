@@ -32,7 +32,8 @@ describe("Recorded lower Slobodskaya–Naberezhnaya connector",()=>{
   const n=new Survey("near"),far=new Survey("far"),raw=new Survey("mid"),summary=drawNaberezhnayaWestLink(n);
   expect(naberezhnayaWestLinkCells.sort()).toEqual(["x5-z1","x5-z2","x6-z1"]);
   expect(drawNaberezhnayaWestLink(far,undefined,true)).toEqual(summary);
-  expect(drawNaberezhnayaWestLink(raw,undefined,false,false).groups).toBe(0);
-  expect(triangles(raw)).toBe(summary.roadTriangles);expect(triangles(far)).toBeLessThan(triangles(n));
+  const reviewedOnly=drawNaberezhnayaWestLink(raw,undefined,false,false);
+  expect(reviewedOnly.groups).toBe(1);expect(reviewedOnly.roadTriangles).toBe(summary.roadTriangles);
+  expect(triangles(raw)).toBeGreaterThan(summary.roadTriangles);expect(triangles(far)).toBeLessThan(triangles(n));
  });
 });
