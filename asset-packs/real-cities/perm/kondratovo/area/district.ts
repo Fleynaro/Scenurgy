@@ -1,3 +1,4 @@
+import {drawNorthCentralPublicStreet} from "../chunks/15-21490-9902/north-central-draft/public-street";
 import {drawKamaVergeSpan} from "../chunks/15-21491-9903/kama-verge-utility-span";
 import {drawSadovoeFrontage} from "../chunks/15-21490-9903/streets/sadovoe-frontage";
 import {drawSouthCentralStreets} from "../chunks/15-21490-9903/drafts-south-central/streets/sadovyy-mouth";
@@ -52,6 +53,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  const streetExtras=new Survey(plants.lod);
  const southwestBay=drawSadovoeFrontage(streetExtras,areaTiles),northeastPosts=drawNortheastTowerTrafficPost(streetExtras);
  drawSouthCentralStreets(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
+ drawNorthCentralPublicStreet(streetExtras,areaTiles);
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);

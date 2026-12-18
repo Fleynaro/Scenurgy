@@ -58,6 +58,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  // Source geometry remains in the archive layer; each observed addition owns just one physical cell.
  if(id==="x-2-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
  if(id==="x0-z-4"){const extra=await import("../chunks/15-21490-9903/drafts-south-central/streets/sadovyy-mouth");extra.drawSouthCentralStreets(s);}
+ if(id==="x1-z2"||id==="x2-z2"){const street=await import("../chunks/15-21490-9902/north-central-draft/public-street");street.drawNorthCentralPublicStreet(s,src.tiles,id);}
  if(id==="x2-z2"){const signs=await import("../chunks/15-21491-9902/northeast-tower-street");signs.drawNortheastTowerTrafficPost(s,id);}
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
  if(id==="x4-z-3"){
@@ -80,7 +81,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const [{survey},{buildSurfaces},{drawFixtures}]=await Promise.all([import("../chunks/15-21490-9903/streets/survey"),import("../street-surface"),import("../chunks/15-21490-9903/street-furniture")]);
   detail.push(...buildSurfaces(survey,undefined,lod).meshes);drawFixtures(s);
  }
- if((v.view==="parking"||v.view==="marketForecourtDebug")&&["x-1-z-1","x-1-z-2","x4-z-3","x3-z-3","x-2-z-3"].includes(id)){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
+ if((v.view==="parking"||v.view==="marketForecourtDebug")&&["x-1-z-1","x-1-z-2","x4-z-3","x3-z-3","x-2-z-3","x1-z2","x2-z2"].includes(id)){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
  if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
   if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}
