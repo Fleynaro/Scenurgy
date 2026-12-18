@@ -5,6 +5,7 @@ import {drawSlobodskayaBrickRow,slobodskayaBrickRowBounds} from "./15-21491-9902
 import {drawSlobodskayaEastCottages,slobodskayaEastBounds} from "./15-21491-9902/slobodskaya-east-cottages";
 import {drawSadovoeEastOuterMouth} from "./15-21491-9903/sadovoe-east-outer-mouth";
 import {drawSadovoeRetailApproach} from "./15-21491-9903/sadovoe-retail-approach";
+import {drawSadovoeRetailForecourt} from "./15-21491-9903/sadovoe-retail-forecourt";
 import {drawSecondDalnyayaWest,secondDalnyayaCellBounds} from "./15-21490-9902/second-dalnyaya-west";
 
 import {drawKirovaTaezhnaya,kirovaTaezhnayaCellBounds} from "./15-21489-9902/kirova-taezhnaya";
@@ -62,7 +63,7 @@ export function drawDistrictExpansion(s:Survey,id?:string,overview=false,showArc
  drawLowerSlobodskayaStreet(s,id,overview);
  drawSlobodyNikolskayaPerimeter(s,id,overview);
  drawSuvorovaFrontage(s,id,overview);
- if(!overview){drawSadovoeEastOuterMouth(s,id);drawSadovoeRetailApproach(s,id);}
+ if(!overview){drawSadovoeEastOuterMouth(s,id);drawSadovoeRetailApproach(s,id);drawSadovoeRetailForecourt(s,id);}
  drawSuvorovaFieldJunction(s,id,overview);
  drawCentralTownhouseApproach(s,id,overview);
  drawCentralGardenWalk(s,id,overview);
