@@ -36,4 +36,15 @@ describe("Kondratovo north-central draft owners",()=>{
     expect(raw.meshes.some(m=>m.surfaces?.some(r=>r.part.includes("nc7a.")||r.part.includes("nc2.")))).toBe(false);
    }
  });
+ it("keeps the six-metre church baseline while the visible upper masses are explicitly estimates",async()=>{
+  for(const lod of ["near","mid","far"]){const owner=by["105867818"],raw=await owner.card.build({lod,heightMode:"archive"}),working=await owner.card.build({lod,heightMode:"panorama"});
+   const maxY=(m:typeof raw)=>Math.max(...m.meshes.flatMap(q=>Array.from(q.positions).filter((_,i)=>i%3===1)));
+   expect(maxY(raw)).toBeCloseTo(6,5);expect(working.facts?.estimatedRoofTipM).toBeCloseTo(22.72,2);
+   expect(working.facts?.reviewedStreetCameras).toBe(6);expect(maxY(working)).toBeCloseTo(22.72,2);
+   expect(working.facts?.northBelfryOpenArches).toBe(3);expect(working.facts?.observedUpperLanterns).toBe(2);
+   const p=working.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);for(let n=0;n<3;n++)expect(p.includes("nc7a.arc.north."+n+".soffit")).toBe(true);
+   const metal=working.meshes.find(m=>m.material==="real-cities:gildedCopper");expect(metal?.stock).toBe("metal");expect(metal?.metallic).toBeGreaterThan(.7);
+   expect(raw.meshes.some(m=>m.material==="real-cities:gildedCopper")).toBe(false);
+  }
+ });
 });

@@ -14,12 +14,12 @@ export function addMeasuredPorch(s:Survey,f:Front,u:number,key:string){
   s.quad(key+".inner."+j,"porchRetainingWall","salmonPanel",f.at(x0,bottom,along),f.at(x0,h0,along),f.at(x1,h1,along),f.at(x1,bottom,along),[-f.n[0],0,-f.n[1]]);
  }
  f.block(key+".threshold","courtyardPaver",u,top-.10,.29,2.24,.20,.63,"porchLanding");
- const post=(x:number,height:number,v:number,idx:string)=>s.rod(key+"."+idx,"paintedPorchRail","russet",f.at(x,height,v),f.at(x,height+.78,v),far?.042:.032,far?.042:.032,far?4:6);
+ const post=(x:number,height:number,v:number,idx:string)=>s.rod(key+"."+idx,"paintedPorchRail","red",f.at(x,height,v),f.at(x,height+.78,v),far?.042:.032,far?.042:.032,far?4:6);
  const rails=(tag:string,range:readonly [number,number],distance:number)=>{
   for(let j=range[0];j<=range[1];j++){const [lo,h0]=pts[j]!,[hi,h1]=pts[j+1]!;
    for(const [k,h] of (far?[.78]:[.40,.78]).entries()){
     const x0=f.at(lo,h0+h,distance),x1=f.at(hi,h1+h,distance);
-    s.rod(key+"."+tag+".rail."+j+"."+k,"paintedPorchRail","russet",x0,x1,far?.048:.042,far?.048:.042,far?4:6);
+    s.rod(key+"."+tag+".rail."+j+"."+k,"paintedPorchRail","red",x0,x1,far?.048:.042,far?.048:.042,far?4:6);
    }
    if(!far)for(const frac of (near?[1/3,2/3]:[.5]))post(lo+(hi-lo)*frac,h0+(h1-h0)*frac,distance,tag+".post."+j+"."+Math.round(frac*10));
    if(j===range[0])post(lo,h0,distance,tag+".start");post(hi,h1,distance,tag+".end."+j);
