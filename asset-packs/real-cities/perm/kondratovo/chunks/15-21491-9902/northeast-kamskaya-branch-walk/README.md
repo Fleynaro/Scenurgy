@@ -1,0 +1,7 @@
+# Public south sidewalk: continuation of Kamskaya branch 7678982
+
+The existing north-east turn already supplies the shared sidewalk/rail at its mouth. This package carries the observed public side farther along the original alignment and stops short of guessing conditions around the next block. Match the old physical curb end and last rail support exactly once. Widths and wear are approximated from the multiple near-ground public witnesses in `evidence.ts`; the parallel opposite footway is unchanged.
+
+- The original 6.5 m road stamp and the crossing axis of 2293576 are untouched. At the intersection the raised pavement terminates in shallow ramp wings, leaves the documented aperture open and resumes on the other side. The rail gap is wider than that road corridor. A flush apron fills only the gaps outside the union of the original road ribbons. No gate, property-side fence, access state, sign, person, vehicle or traffic route is inferred.
+- ENU ground strips are clipped at 96 m cell planes. Independent drawable cells are x2-z1, x3-z1 and x3-z2. Rail panels use one midpoint owner; their shoes use the coordinate of the upright. Near/Mid keep the traditional crossed bracing. Far retains the top bar and vertical silhouette at the same stations.
+- The archive source tile 15/21491/9902, its building footprints, roads and entrances are unchanged. This is a separate observed-streetscape draw-only owner.
