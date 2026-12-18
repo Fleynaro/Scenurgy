@@ -3,7 +3,7 @@ import {nativeModel} from "../../../native-frame";
 import type {ArchiveBuilding, CM, Shape} from "../../../area/types";
 export type ScFinish = "structure"|"residential"|"education"|"civic";
 export type ScRoof = "flat"|"mono"|"gable";
-export interface ScPartSpec { readonly id:string; readonly use:ScFinish; readonly wall:Ink; readonly roof:Ink; readonly profile:ScRoof; }
+export interface ScPartSpec { readonly id:string; readonly use:ScFinish; readonly wall:Ink; readonly roof:Ink; readonly profile:ScRoof; readonly photoBaseRidgeM?:number; }
 export interface ScDoor {readonly source:string;readonly number:string;readonly cm:CM;readonly part:string;readonly poly:number;readonly edge:number;}
 export interface ScOwner {
  readonly group:ArchiveBuilding;readonly number:string;readonly parts:readonly ScPartSpec[];readonly doors:readonly ScDoor[];
@@ -73,12 +73,13 @@ function shell(s:Survey,prefix:string,shape:Shape,h:number,spec:ScPartSpec,doors
 }
 /** Individual modules each freeze only their own geometry and review record.
  * The shape is in global ENU centimetres, identical in gameplay streaming and in the parent district. */
-export function southCentralDraft(config:ScOwner){
+export function southCentralDraft(config:ScOwner,extra?: (s:Survey)=>void){
  const place=(s:Survey,mode:"panorama"|"archive")=>{
   for(const part of config.group.parts){const spec=config.parts.find(x=>x.id===part.id)!;for(const [j,poly] of part.polys.entries()){
    if(part.h===null)continue; // none in this batch; never fabricate the height of an unmapped building.
-   shell(s,"sc.g"+config.group.id+".p"+part.id+".s"+j,poly,part.h,spec,config.doors.filter(d=>d.part===part.id&&d.poly===j),mode==="archive");
+   shell(s,"sc.g"+config.group.id+".p"+part.id+".s"+j,poly,mode==="panorama"?(spec.photoBaseRidgeM??part.h):part.h,spec,config.doors.filter(d=>d.part===part.id&&d.poly===j),mode==="archive");
   }}
+  if(mode==="panorama")extra?.(s);
  };
  const card=observedCard("perm-kondratovo-sc-"+config.group.id,"Кондратово · "+(config.number?"№"+config.number:"объект "+config.group.id),"Пермь / Кондратово / 15-21490-9903 / Черновые здания",config.evidence,lod=>{
   const s=new Survey(lod);place(s,"panorama");const model=s.model({"Source group":config.group.id,"Facade evidence":config.evidence,"Mapped residential entrances":config.doors.length});

@@ -38,4 +38,14 @@ describe("Kondratovo | geographic source tile 15/21490/9903 | SC draft owners",(
    const counts=results.map(mm=>mm.reduce((a,m)=>a+m.indices.length,0));expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
    expect(results[0]!.some(m=>m.surfaces?.some(r=>r.part.endsWith(".entry"+inc.source)))).toBe(true);
  });
-});
+
+ it("keeps the photo-fitted stepped roof and dormer out of the archived six-metre shell; upper crown stays within its source wing",()=>{
+   const range=(mode:"panorama"|"archive")=>{const s=new Survey("near");no2.place(s,mode);return s.model().meshes;};
+   const a=range("archive"),b=range("panorama");const max=(mm:typeof a)=>Math.max(...mm.flatMap(m=>Array.from(m.positions).filter((_,i)=>i%3===1)));
+   expect(max(a)).toBe(6);expect(max(b)).toBeCloseTo(11.225,2);
+   expect(a.some(m=>m.surfaces?.some(r=>r.part.includes(".crown")))).toBe(false);
+   expect(b.some(m=>m.surfaces?.some(r=>r.part.includes(".dormerLight")))).toBe(true);
+   const main=no2.config.group.parts.find(p=>p.id==="1580487634")!.polys[0]!.rings[0]!;
+   const inside=(x:number,z:number)=>{let hit=false;for(let i=0,j=main.length-1;i<main.length;j=i++){const a=main[i]!,b=main[j]!;if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
+   for(const m of b)for(const r of m.surfaces??[])if(r.part.includes(".crown"))for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i++){const v=m.indices[i]!*3;expect(inside(m.positions[v]!*100,m.positions[v+2]!*100)).toBe(true);}
+ });});
