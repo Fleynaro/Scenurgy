@@ -3,6 +3,7 @@ import {drawNortheastKamskayaSchoolFront} from "../chunks/15-21491-9902/northeas
 import {drawNortheastKamskayaHump} from "../chunks/15-21490-9902/northeast-kamskaya-hump";
 import {drawNortheastKamskayaVerges} from "../chunks/15-21491-9902/northeast-kamskaya-verges";
 import {drawNortheastKamskayaFrontage} from "../chunks/15-21491-9902/northeast-kamskaya-frontage";
+import {drawWesternDivider} from "../chunks/15-21490-9902/northwest-western-divider";
 import {drawNorthwestPairedSign} from "../chunks/15-21490-9902/northwest-public-roadside";
 import {drawNorthwestCheckerApproach} from "../chunks/15-21490-9902/northwest-checker-approach";
 import {drawNorthwestCheckerVerges} from "../chunks/15-21490-9902/northwest-checker-verges";
@@ -110,6 +111,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
   drawNorthCentralHallStreet(streetExtras,areaTiles);
   drawNortheastKamskayaSchoolFront(streetExtras);
   drawOneSouthCourt(streetExtras,areaTiles);
+  drawWesternDivider(streetExtras,areaTiles);
   drawKrasavinskyApproach(streetExtras,areaTiles);
   drawSadovoeSouthServiceLane(streetExtras,areaTiles);
  }

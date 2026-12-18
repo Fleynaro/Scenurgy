@@ -77,6 +77,10 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const expansionOwnerDraws=extension?drawNortheastExpansion(s,id):0;
  await drawDraftJobs(jobs,drafts,"panorama");
  if(krasavinsky)krasavinsky.drawKrasavinskyApproach(s,src.tiles,id);
+ if(v.heightMode!=="archive"&&id==="x-3-z-1"){
+  const {drawWesternDivider}=await import("../chunks/15-21490-9902/northwest-western-divider");
+  drawWesternDivider(s,src.tiles,id);
+ }
  if(v.heightMode!=="archive"&&id==="x-1-z-4"){
   const {drawSadovoeSouthServiceLane}=await import("../chunks/15-21490-9903/streets/sadovoe-south-service-lane");
   drawSadovoeSouthServiceLane(s,src.tiles,id);
