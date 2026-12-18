@@ -1,5 +1,5 @@
 import type {GalleryMesh,GalleryValues} from "@scenurgy/asset-sdk";
-import {northeastExpansionCellBounds} from "../chunks/northeast-expansion";
+import {districtExpansionCellBounds} from "../chunks/district-expansion";
 import {neutralPreviewGround} from "../preview-ground";
 import receipt from "../stream-data/receipt.json";
 import {districtOverview} from "./overview";
@@ -9,7 +9,7 @@ export const unionDistrictBounds=(a:DistrictBounds,b:DistrictBounds):DistrictBou
  Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3]),
 ];
 const original:DistrictBounds=[receipt.sceneBox[0]!,receipt.sceneBox[1]!,receipt.sceneBox[2]!,receipt.sceneBox[3]!];
-const expanded=Object.values(northeastExpansionCellBounds).reduce(unionDistrictBounds,original);
+const expanded=Object.values(districtExpansionCellBounds).reduce(unionDistrictBounds,original);
 
 export function districtFramingBoard(includeExpansion:boolean):GalleryMesh {
  const [e0,n0,e1,n1]=includeExpansion?expanded:original;

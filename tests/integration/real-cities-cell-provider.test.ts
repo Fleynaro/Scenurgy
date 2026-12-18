@@ -9,7 +9,9 @@ import { nativeModel } from "../../asset-packs/real-cities/perm/kondratovo/nativ
 import { yablokovaApproachCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/yablokova-approach";
 import { northwestRowBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/northwest-residential-row";
 import { mulyankaFirstBlockCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-first-block";
-import { northeastExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/northeast-expansion";
+import { eastMidDistrictBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/east-mid-archive/district-layer";
+import { secondDalnyayaCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/second-dalnyaya-west";
+import { districtExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/district-expansion";
 import { validSpatialPlan } from "../../apps/client/gallery/spatial-plan";
 const card = catalog.find((c) => c.id === "perm-kondratovo-karl-marx")!,
   v = card.presets[0]!.values!;
@@ -21,8 +23,8 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   const archive = await card.spatial!.open({ ...v, heightMode: "archive" });
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
-  const expandedIds=Object.keys(northeastExpansionCellBounds);
-  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds)]));
+  const expandedIds=Object.keys(districtExpansionCellBounds);
+  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells]));
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
@@ -56,7 +58,7 @@ it("streams the Yablokova approach from the same geometry as the full map withou
   expect(local.some(r=>String(r[0]).startsWith(parts[0]!))).toBe(true);
   expect(local.some(r=>String(r[0]).startsWith(parts[1]!))).toBe(true);
   const {plan}=await card.spatial!.open(v);
-  const b=northeastExpansionCellBounds[cellId]!;
+  const b=districtExpansionCellBounds[cellId]!;
   expect(plan.cells.find(c=>c.id===cellId)?.box).toEqual([b[0],-b[3],b[2],-b[1]]);
   expect(local).toEqual(global);
   expect(local).toEqual(section(nativeModel(buildRegionalContext({...v,lod:"far"}))));

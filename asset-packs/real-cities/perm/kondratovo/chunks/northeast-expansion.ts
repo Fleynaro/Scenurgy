@@ -14,9 +14,11 @@ import {drawWestMulyankaTrack,westMulyankaTrackCellBounds} from "./15-21492-9901
 import {drawNorthwestResidentialRow,northwestRowBounds} from "./15-21491-9901/northwest-residential-row";
 import {drawNortheastMulyankaFirstBlock,mulyankaFirstBlockCellBounds} from "./15-21492-9900/northeast-mulyanka-first-block";
 
+import {drawEastMidDistrict,eastMidDistrictBounds} from "./15-21492-9901/east-mid-archive/district-layer";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -32,5 +34,5 @@ export function drawNortheastExpansion(s:Survey,id?:string){
  drawKondratovoYablokovaPublicAdvance(s,id);
  drawWestMulyankaTrack(s,id);
  return Number(!!drawKondratovoYablokovaFour(s,id))+Number(!!drawKondratovoYablokovaSix(s,id))+drawYablokovaHousingStrip(s,id)
-  +drawNorthwestResidentialRow(s,id)+drawNortheastMulyankaFirstBlock(s,id);
+  +drawNorthwestResidentialRow(s,id)+drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id);
 }

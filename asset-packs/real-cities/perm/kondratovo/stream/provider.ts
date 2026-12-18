@@ -1,5 +1,5 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
-import {drawNortheastExpansion,northeastExpansionCellBounds} from "../chunks/northeast-expansion";
+import {drawDistrictExpansion,districtExpansionCellBounds} from "../chunks/district-expansion";
 import {draftOwners} from "../area/draft-owners";
 import {draftJobs,drawDraftJobs} from "../area/draft-jobs";
 import {exteriorCoverage} from "./exterior-coverage";
@@ -26,10 +26,10 @@ const southSlot="x0-z-2",northSlot="x0-z-1";
 
 export const open:GallerySpatialProvider["open"]=async (v)=>{
  const expand=v.heightMode!=="archive",legacy=await getIndex(),legacyIds=new Set(legacy.map(r=>r.id));
- const rows=expand?[...legacy,...Object.entries(northeastExpansionCellBounds).filter(([id])=>!legacyIds.has(id)).map(([id,box])=>({id,box}))]:legacy,checked=new Set<string>();const cells=rows.map(({id,box})=>{
+ const rows=expand?[...legacy,...Object.entries(districtExpansionCellBounds).filter(([id])=>!legacyIds.has(id)).map(([id,box])=>({id,box}))]:legacy,checked=new Set<string>();const cells=rows.map(({id,box})=>{
   if(checked.has(id)||!/^x-?\d+-z-?\d+$/u.test(id)||box.length!==4||!box.every(Number.isFinite))throw Error("Invalid cell ownership");checked.add(id);
   const b=id===northSlot?unionDistrictBounds(box,[-32,-62,32,12]):id===southSlot?unionDistrictBounds(box,[-42,-178,70,-61]):box;
-  const extra=expand?northeastExpansionCellBounds[id]:undefined,world=extra?unionDistrictBounds(b,extra):b;
+  const extra=expand?districtExpansionCellBounds[id]:undefined,world=extra?unionDistrictBounds(b,extra):b;
   return {id,box:[world[0],-world[3],world[2],-world[1]] as const};
  });
  const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=districtFramingBoard(expand);
@@ -50,13 +50,13 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const selected=o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>archiveOnly.has(b.id))})),hi=archiveDistrict(selected,none,false);
   const inks=hi.meshes.map(m=>({...m,part:"overview-reviewed/"+m.part,material:m.material+"/reviewed",color:(m.part.endsWith("/roofs")?[.54,.43,.36]:[.73,.63,.49]) as readonly[number,number,number]}));
   const draftInks=draftOutline.meshes.map(m=>({...m,part:"overview-draft/"+m.part,material:m.material+"/draft",color:(m.part.endsWith("/roofs")?[.43,.46,.47]:[.63,.65,.59]) as readonly[number,number,number]}));
-  const extension=new Survey("far");if(expand)drawNortheastExpansion(extension);
+  const extension=new Survey("far");if(expand)drawDistrictExpansion(extension);
   return nativeModel({meshes:[...plain.meshes,...inks,...draftInks,...extension.model().meshes],facts:{overview:"Lightweight Far diagram; no detailed address models or real game cells loaded"}});
  }
- const extension=expand&&Object.hasOwn(northeastExpansionCellBounds,id);
+ const extension=expand&&Object.hasOwn(districtExpansionCellBounds,id);
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load){
   if(!extension)throw Error("Unknown game cell.");
-  const s=new Survey(lod),nativeOwnerDraws=drawNortheastExpansion(s,id);
+  const s=new Survey(lod),nativeOwnerDraws=drawDistrictExpansion(s,id);
   return nativeModel({meshes:s.model().meshes,facts:{gameCell:id,nativeOwnerDraws,draftOwnerDraws:0,lod}});
  }
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
@@ -74,7 +74,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest||krasavinsky?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[]),...(krasavinsky?[krasavinsky.krasavinskyCrossingAxis]:[])]):detailedCrossingAxes;
  const westMouth=v.heightMode!=="archive"&&id==="x2-z2"?await import("../chunks/15-21490-9902/northeast-kamskaya-west-mouth"):undefined;
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
- const expansionOwnerDraws=extension?drawNortheastExpansion(s,id):0;
+ const expansionOwnerDraws=extension?drawDistrictExpansion(s,id):0;
  await drawDraftJobs(jobs,drafts,"panorama");
  if(krasavinsky)krasavinsky.drawKrasavinskyApproach(s,src.tiles,id);
  if(v.heightMode!=="archive"&&id==="x-3-z-1"){
