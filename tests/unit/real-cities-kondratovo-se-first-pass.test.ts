@@ -1,3 +1,4 @@
+import {darkPavilionEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/southeast-first-pass/dark-pitched-pavilion";
 import {describe, expect, it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {southeastDraftOwners} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/southeast-first-pass";
@@ -16,7 +17,9 @@ describe("Kondratovo southeast first pass: atlas ownership, true envelopes and v
    const src=tile.buildings.find(o=>o.id===owner.id)!;
    const corners=src.parts.flatMap(p=>p.polys.flatMap(q=>q.rings.flat())).map(p=>[p[0]!/100,p[1]!/100]);
    for(const mode of ["panorama","archive"] as const){const s=new Survey(lod),f=owner.place(s,mode); const mesh=s.model().meshes;
-    expect(f.archivedParts).toBe(src.parts.length);expect(f.displayedRoofMaxM).toBe(Math.max(...src.parts.map(p=>p.h??0)));
+    expect(f.archivedParts).toBe(src.parts.length);
+    const archiveRoof=Math.max(...src.parts.map(p=>p.h??0));expect(f.archiveRoofMaxM).toBe(archiveRoof);
+    expect(f.displayedRoofMaxM).toBe(owner.id==="3904628370"&&mode==="panorama"?darkPavilionEvidence.ridgeM:archiveRoof);
     let highest=-Infinity;const bounds=[Infinity,-Infinity,Infinity,-Infinity];for(const m of mesh){
      expect(m.indices.length%3).toBe(0);expect(m.positions.every(Number.isFinite)).toBe(true);expect(m.normals?.every(Number.isFinite)).toBe(true);
      for(let i=0;i<m.positions.length;i+=3){const x=m.positions[i]!,z=m.positions[i+2]!;highest=Math.max(highest,m.positions[i+1]!);bounds[0]=Math.min(bounds[0]!,x);bounds[1]=Math.max(bounds[1]!,x);bounds[2]=Math.min(bounds[2]!,z);bounds[3]=Math.max(bounds[3]!,z);}
