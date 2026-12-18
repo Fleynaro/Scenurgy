@@ -37,9 +37,15 @@ import {drawWestMulyankaNeighborhood,westMulyankaNeighborhoodCellBounds} from ".
 
 import {drawYablokovaMiddleLink,yablokovaMiddleLinkBounds} from "./15-21492-9901/yablokova-middle-link";
 
+import {drawNortheastKrasavinskayaNetworkGaps,northeastKrasavinskayaNetworkCellBounds} from "./15-21492-9900/northeast-krasavinskaya-network-gaps";
+import {drawNorthwestPublicBranches,northwestPublicBranchesBounds} from "./15-21491-9900/northwest-public-branches";
+import {drawShkolnayaFootways,shkolnayaFootwaysBounds} from "./15-21492-9901/shkolnaya-public-footway-infill";
+import {drawSouthwestMidStreets,southwestMidStreetBounds} from "./15-21491-9901/southwest-mid-streets";
+import {drawNorthMulyankaSurface,northMulyankaSurfaceBounds} from "./15-21492-9900/river-north-surface";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds),...Object.entries(northeastKrasavinskayaNetworkCellBounds),...Object.entries(northwestPublicBranchesBounds),...Object.entries(shkolnayaFootwaysBounds),...Object.entries(southwestMidStreetBounds),...Object.entries(northMulyankaSurfaceBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -65,6 +71,11 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false){
  drawShosseynayaNetwork(s,id);
  drawWestMulyankaNeighborhood(s,id);
  drawNortheastMulyankaCrossing(s,id);
+ drawNortheastKrasavinskayaNetworkGaps(s,id);
+ drawNorthwestPublicBranches(s,id);
+ drawShkolnayaFootways(s,id);
+ drawSouthwestMidStreets(s,id);
+ drawNorthMulyankaSurface(s,id);
  if(overview){drawMulyankaOuterOverview(s);drawNorthwestHousingOverview(s);}
  return Number(!!drawKondratovoYablokovaFour(s,id))+Number(!!drawKondratovoYablokovaSix(s,id))+drawYablokovaHousingStrip(s,id)
   +drawNorthwestResidentialRow(s,id)+drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id)+(overview?0:drawNortheastMulyankaOuter(s,id)+drawNorthwestHousing(s,id));
