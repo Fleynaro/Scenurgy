@@ -97,6 +97,21 @@ describe("source-owned Yablokova north fork",()=>{
   expect(tags.some(([p,t])=>p.includes("1579913083")&&t.endsWith(":observedHipRoof"))).toBe(true);
   expect(tags.some(([p])=>p.includes("6798361564"))).toBe(false);
  });
+ it("places the photograph-matched public kit outside road beds and does not invent crossing paint",()=>{
+  expect(evidence.publicFrontage.fixtures).toHaveLength(3);
+  expect(Object.values(metrics.fixtureClearanceM).every(n=>n>.15)).toBe(true);
+  expect(metrics.photoGravelM2).toBeGreaterThan(30);
+  expect(metrics.photoGrassM2).toBeGreaterThan(65);
+  const a=new Survey("near");drawSurfaces(a);
+  const tags=a.model({}).meshes.flatMap(m=>(m.surfaces??[]).map(x=>[x.part,x.partType??""] as const));
+  expect(tags.filter(([p,t])=>p.includes("crossing-sign-pole")&&t.endsWith(":observedPedestrianCrossingSign"))).toHaveLength(1);
+  expect(tags.some(([p,t])=>p.includes("junction-braced-pole")&&t.endsWith(":photographedConcreteBrace"))).toBe(true);
+  expect(tags.some(([p,t])=>p.includes("east-kiosk-pole")&&t.endsWith(":observedRoadsideUtilityCabinet"))).toBe(true);
+  expect(tags.some(([p])=>p.includes("public.hedge"))).toBe(true);
+  expect(tags.some(([p])=>/zebra|roadPaint/i.test(p))).toBe(false);
+  const overview=new Survey("far");drawSurfaces(overview,undefined,true);
+  expect(overview.model({}).meshes.flatMap(m=>m.surfaces??[]).some(x=>x.part.includes(".public."))).toBe(false);
+ });
  const triangles=(s:Survey)=>s.model({}).meshes.reduce((n,m)=>n+m.indices.length/3,0);
  it("preserves surveyed shells in all LODs and places every object in exactly one cell",()=>{
   for(const lod of ["near","mid","far"] as const){

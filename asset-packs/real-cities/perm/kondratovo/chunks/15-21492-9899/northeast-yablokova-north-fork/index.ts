@@ -1,5 +1,6 @@
 import type {Survey,XYZ,Ink} from "../../../../../construction/observed-model";
 import source from "./source.json";
+import {drawObservedPrigorodnayaStreet} from "./observed-prigorodnaya-street";
 import baked from "./generated.json";
 import {owner as g1579903913} from "./g1579903913";
 import {owner as g1579941483} from "./g1579941483";
@@ -41,7 +42,7 @@ export function drawYablokovaNorthForkHouses(s:Survey,cell?:string,overview=fals
  return owners.reduce((n,owner)=>n+Number((showArchiveShells||!!owner.review)&&owner.place(s,cell,overview,false,showArchiveShells)),0);
 }
 
-type Surface="road"|"walk"|"green"|"axis"|"verge"|"apron";
+type Surface="road"|"walk"|"green"|"axis"|"verge"|"apron"|"photoGrass"|"photoGravel";
 const materials:Record<Surface,readonly[Ink,number,string]>={
  road:["roadWingTarmac",.029,"archiveConnectedStreet"],
  walk:["footwayLinkPaving",.032,"archivePublicFootway"],
@@ -49,9 +50,12 @@ const materials:Record<Surface,readonly[Ink,number,string]>={
  axis:["roadWearDark",.034,"archiveCenterlineOnlyUnverifiedWidth"],
  verge:["roadsideTurf",.018,"photographedVergeSchematicWidth"],
  apron:["roadWearDry",.027,"photographedGarageApronApproximateEdges"],
+ photoGrass:["roadsideTurf",.018,"photographedLocalGrassShoulder"],
+ photoGravel:["vergeDirtTread",.022,"photographedLocalGravelShoulder"],
 };
 const up:XYZ=[0,1,0];
 export function drawYablokovaNorthForkSurfaces(s:Survey,cell?:string,roadsOnly=false):void{
+ if(!roadsOnly)drawObservedPrigorodnayaStreet(s,cell);
  for(const [id,parts] of Object.entries(baked.cells)){
   if(cell!==undefined&&cell!==id)continue;
   for(const [label,ts] of Object.entries(parts) as [Surface,number[][][]][]){
