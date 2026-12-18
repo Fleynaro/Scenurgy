@@ -24,7 +24,7 @@ interiors, vehicles, or approach details. Ordinary residential entrances on the
 other three are attached to the measured exterior wall using their existing
 vector positions; storefronts are rendered as opaque banks, not as routes.
 
-Group **1580618124** (№2А) still has neutral archive geometry in the adjacent
+At this snapshot, group **1580618124** (№2А) had only neutral archive geometry in the adjacent
 context, not a photographed façade. The candidates for its higher volumes were
 far/oblique or crossed other building views, so no registry card was inferred.
-Repeated numbers remain different address groups in the asset browser.
+After additional photos were saved, two parts of №2А were reviewed separately in [northern silhouettes](northern-silhouettes-review.md). Repeated numbers remain different address groups in the asset browser.

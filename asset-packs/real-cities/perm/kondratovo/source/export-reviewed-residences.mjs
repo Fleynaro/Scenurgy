@@ -75,14 +75,17 @@ const owners=[
  ['57228192','two-crossroads',true,true],['57228040','one-painted-east',true,true],
  ['105861121','three-continuous-east'],['105869640','four-loggias-east'],['105885168','two-red-base-east'],
  ['57228551','one-b-terraces',true,true],
+ ['2003425807','two-two-blue-tower',true,true],['3908350720','two-four-stepped'],
+ ['772956065','three-north-tower'],['1580485474','eleven-low-gable',true,false,true],
+ ['1580618124','two-a-brick-loggias'],
 ];
-const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false])=>{
+const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
  if(!b||b.boundary!=='confidently-inside'||!b.addresses.length)throw Error('Owner is not a confirmed address in area: '+id);
  const parts=[];
  for(const p of b.parts){
   if(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1||
-    !(p.observedTypes.includes('urban-residential')||allowShopping&&p.observedTypes.includes('urban-shopping')))
+    !(p.observedTypes.includes('urban-residential')||allowShopping&&p.observedTypes.includes('urban-shopping')||exteriorOnly&&includeMappedOutbuildings&&p.observedTypes.includes('urban-structure')))
     throw Error('Conflicting source height or building role for '+b.id+'/'+p.partId);
   const refs=p.fragments.map(x=>x.source), rings=closedRings(refs,b.id,p.partId), domains=[];
   for(const ring of rings){const d=domains.find(candidate=>inside(ring[0],candidate[0]));if(d)d.push(ring);else domains.push([ring]);}
