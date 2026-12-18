@@ -1,3 +1,4 @@
+import {drawWestShosseynayaTwoRoofPlans} from "../shosseynaya-roof-pair/index";
 import {paintOuterStroiteleyMosaic} from "../stroiteley-outer-frontage/index";
 import {paintUpperStroiteleyFrontage} from "../stroiteley-upper-frontages/index";
 import {paintStroiteleyBranchFace} from "../stroiteley-branch-facades/index";
@@ -65,6 +66,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   const y=planOnly?.034:h;
   d.tri(k+".roof","archivedBuildingCap",planOnly?"roof":style.roof,[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
  }
+ if(!planOnly&&drawWestShosseynayaTwoRoofPlans(d,id,envelope.plans,origin))return;
  if(!planOnly&&drawBlueShosseynayaPlan(d,id,envelope.plans,origin))return;
  if(!planOnly&&drawWestTimberPlanOwners(d,id,envelope.plans,origin))return;
  for(const [x,z,X,Z,u,v] of envelope.plans as [number,number,number,number,number,number][]){
