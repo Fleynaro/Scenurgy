@@ -1,0 +1,80 @@
+{
+  "frame": "perm-kondratovo-enu-v1",
+  "tile": "15/21492/9901",
+  "arterial": "7678982",
+  "id": "4923255",
+  "sourceLines": {
+    "18853536": [
+      [
+        1169.9382,
+        1007.9836
+      ],
+      [
+        1172.7951,
+        1004.7715
+      ]
+    ],
+    "4923255": [
+      [
+        1165.8113,
+        1013.3771
+      ],
+      [
+        1169.9382,
+        1007.9836
+      ]
+    ],
+    "10060412": [
+      [
+        1157.556,
+        1029.2413
+      ],
+      [
+        1162.3178,
+        1023.2133
+      ],
+      [
+        1163.2703,
+        1021.3096
+      ],
+      [
+        1164.8588,
+        1014.9635
+      ],
+      [
+        1165.8113,
+        1013.3771
+      ]
+    ]
+  },
+  "walkWidthM": 1.62,
+  "markWidthM": 3.0,
+  "signs": [
+    {
+      "label": "northwest",
+      "anchoredAt": [
+        1166.599,
+        1016.784
+      ],
+      "facing": 234,
+      "hump": false
+    },
+    {
+      "label": "southeast",
+      "anchoredAt": [
+        1168.11,
+        1005.82
+      ],
+      "facing": 234,
+      "hump": true
+    }
+  ],
+  "evidence": {
+    "paint": "1408526721_648895126_23_1758788941",
+    "approaches": [
+      "1408526333_648893041_23_1788415513",
+      "1408524805_648895191_23_1788406074"
+    ],
+    "limitation": "Historical yellow-white paint and two plates confirmed from the nearest direct view; both curb widths and sign poles approximate, no raised road geometry asserted."
+  }
+}
