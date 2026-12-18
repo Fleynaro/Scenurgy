@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from shapely import constrained_delaunay_triangles, make_valid
-from shapely.geometry import LineString, Point, Polygon, box, shape
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box, shape
 from shapely.ops import substring, transform, unary_union
 
 here = Path(__file__).resolve().parent
@@ -15,14 +15,22 @@ city = here.parents[2]
 lib = runpy.run_path(str(city / 'area/capture-area.py'))
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('source_page', type=Path)
-page = json.loads(p.parse_args().source_page.read_text(encoding='utf-8-sig'))
+p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya'), default='kirova-taezhnaya')
+args = p.parse_args()
+destination = here.parent / args.corridor
+destination.mkdir(exist_ok=True)
+page = json.loads(args.source_page.read_text(encoding='utf-8-sig'))
 assert page['tile'] == '15/21489/9902' and page['frame']['id'] == 'perm-kondratovo-enu-v1'
-previous = json.loads((city / 'chunks/15-21490-9902/second-dalnyaya-west/source.json').read_text(encoding='utf-8'))
+dalnyaya_page = json.loads((city / 'chunks/15-21490-9902/second-dalnyaya-west/source.json').read_text(encoding='utf-8'))
 existing = set(json.loads((city / 'area/owners.json').read_text(encoding='utf-8')))
-existing.update(r['id'] for r in previous['owners'])
+existing.update(r['id'] for r in dalnyaya_page['owners'])
+previous = dalnyaya_page
+if args.corridor == 'taezhnaya-raduzhnaya':
+    previous = json.loads((here / 'source.json').read_text(encoding='utf-8'))
+    existing.update(r['id'] for r in previous['owners'])
 
 def write(name, text):
-    (here / name).write_text(text, encoding='utf-8', newline='\n')
+    (destination / name).write_text(text, encoding='utf-8', newline='\n')
 
 def compact(value):
     return json.dumps(value, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
@@ -52,25 +60,60 @@ def node(a,b):
     assert len(common)==1
     return Point(common.pop())
 
-dalnyaya = line('12000272', '7172')
-kirova = line('20324970', '7170')
-outer = line('11852078')
-taezhnaya = line('7830572', '2921805')
-entry = node(dalnyaya, kirova)
-turn = node(kirova, outer)
-end = node(outer, taezhnaya)
-assert entry.distance(Point(previous['roadPoints'][-1])) < .001
-a = substring(kirova, kirova.project(entry), kirova.project(turn))
-b = substring(outer, outer.project(turn), outer.project(end))
-assert Point(a.coords[-1]).distance(Point(b.coords[0])) < 1e-8
-axis = LineString([*a.coords,*list(b.coords)[1:]])
+junctions = None
+if args.corridor == 'kirova-taezhnaya':
+    dalnyaya = line('12000272', '7172')
+    kirova = line('20324970', '7170')
+    outer = line('11852078')
+    taezhnaya = line('7830572', '2921805')
+    entry = node(dalnyaya, kirova)
+    turn = node(kirova, outer)
+    end = node(outer, taezhnaya)
+    assert entry.distance(Point(previous['roadPoints'][-1])) < .001
+    a = substring(kirova, kirova.project(entry), kirova.project(turn))
+    b = substring(outer, outer.project(turn), outer.project(end))
+    assert Point(a.coords[-1]).distance(Point(b.coords[0])) < 1e-8
+    axis = LineString([*a.coords,*list(b.coords)[1:]])
+    pieces = [('20324970',a),('11852078',b)]
+    feature_ids = ['12000272','20324970','11852078','7830572']
+    export_prefix = 'kirovaTaezhnaya'
+else:
+    outer = line('11852078')
+    junction_ids = [
+        ('7830572','2921805'), ('3642970','3006451'), ('16164351','3006442'),
+        ('20324982','3006441'), ('7949848','3006440'), ('12000256','3006439'),
+    ]
+    joints = [node(outer,line(road,label)) for road,label in junction_ids]
+    measures = [outer.project(pt) for pt in joints]
+    assert all(a > b for a,b in zip(measures,measures[1:]))
+    entry, end = joints[0], joints[-1]
+    assert entry.distance(Point(previous['segments'][-1]['points'][-1])) < .001
+    axis = substring(outer, measures[0], measures[-1])
+    pieces = [('11852078',axis)]
+    feature_ids = ['11852078', *[road for road,_ in junction_ids]]
+    junctions = [dict(road=road,label=label,name=source(label,'road_label')['properties']['name'],
+        point=[round(v,5) for v in pt.coords[0]]) for (road,label),pt in zip(junction_ids,joints)]
+    export_prefix = 'taezhnayaRaduzhnaya'
 # Same surveyed-road class width as its predecessor. Use a union across the bend;
 # at the precise previous cap, subtract already placed geometry to avoid coplanar faces.
 # The predecessor overlapping pieces use the exact triangulated runtime coordinates.
 previous_road = unary_union([Polygon([(x/1000,z/1000) for x,z in t])
     for tris in previous['triangles'].values() for t in tris])
 surface = axis.buffer(previous['roadWidthM']/2, cap_style='flat', join_style='round')
+if junctions:
+    # Preserve the continuous intersection skin between two differently oriented caps.
+    # This adds a small join on the same road, not a detour or an unverified side road.
+    x,z = entry.coords[0]
+    before = previous['segments'][-1]['points'][-2]
+    after = axis.coords[1]
+    caps = []
+    for u,v in (before,after):
+        du,dv = u-x,v-z
+        f = previous['roadWidthM']/2/math.hypot(du,dv)
+        caps.extend((x+sign*dv*f,z-sign*du*f) for sign in (-1,1))
+    surface = surface.union(MultiPoint(caps).convex_hull)
 surface = surface.difference(previous_road)
+assert surface.union(previous_road).buffer(.002).covers(axis)
 assert surface.distance(previous_road) < .001
 
 # Load the nearby complete source groups, never just a crop of each house. Selection is
@@ -136,12 +179,13 @@ for x in range(math.floor(surface.bounds[0]/96),math.floor(surface.bounds[2]/96)
             cid=cell(96*x+1,96*z+1)
             road_patches[cid]=tris
             bound(cid,clipped.bounds)
-segments=[dict(id=id,lengthM=round(g.length,3),points=vertices(g)) for id,g in [('20324970',a),('11852078',b)]]
+segments=[dict(id=id,lengthM=round(g.length,3),points=vertices(g)) for id,g in pieces]
 write('source.json',compact(dict(frame=page['frame']['id'],page=page['tile'],digest=page['source']['vectorSha256'],
-    features={id:source(id)['source']['index'] for id in ['12000272','20324970','11852078','7830572']},
-    roadWidthM=previous['roadWidthM'],segments=segments,roadLengthM=round(axis.length,3),owners=owners,bounds=bounds,triangles=road_patches))+'\n')
+    features={id:source(id)['source']['index'] for id in feature_ids},
+    roadWidthM=previous['roadWidthM'],segments=segments,roadLengthM=round(axis.length,3),owners=owners,bounds=bounds,triangles=road_patches,
+    **({'junctions':junctions} if junctions else {})))+'\n')
 index=''.join('import {g'+v['id']+'} from "./g'+v['id']+'";\n' for v in owners)
-write('houses.ts',index+'export const kirovaTaezhnayaHouses={'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
+write('houses.ts',index+f'export const {export_prefix}Houses={{'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
 print([(seg['id'],seg['lengthM'],seg['points'][0],seg['points'][-1]) for seg in segments])
 print(axis.length,len(owners),sum(r['kind']=='urban-residential' for r in owners),
       sum(h is not None for r in owners for h in r['heights']),sum(h is None for r in owners for h in r['heights']), list(bounds), sum(map(len,road_patches.values())))
