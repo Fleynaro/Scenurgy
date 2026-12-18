@@ -94,6 +94,7 @@ import { civicSquare, civicStockFits } from "./civic-square";
 import { institutionApproach } from "./institution-approach";
 import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
+import { completeConstruction } from "./construction-yard";
 import { workdayFront } from "./workday-frontage";
 import { neighbourhoodErrands } from "./neighbourhood-errands";
 import { parkRoomStock } from "./park-rooms";
@@ -997,6 +998,11 @@ export async function infill(
       } else slots = divide(lot, input, survey, false, true);
     }
     if (lot.industrialCorner && !slots.length) continue;
+    if (local && !certifiedStock && slots.some(s=>s.id===lot.id+":crane")) {
+      const site=attributedSite(lot,input);
+      const active=await completeConstruction(site,slots,surface,input,(s,o,c)=>stockRequest(input,site,s,o,c));
+      if(active){slots=[...active.slots];certifiedStock=active.stock;}
+    }
     if (local && !certifiedStock) {
       const front=attributedSite(lot,input);
       const support=await workdayFront(front,input,survey,slots,(s,o,c)=>stockRequest(input,front,s,o,c));
