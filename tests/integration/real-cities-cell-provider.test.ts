@@ -80,8 +80,16 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
 it("includes the new Suvorova street in overview and the pedestrian approach in detailed cells", async () => {
   const overview=await card.spatial!.cell(v,"overview","far");
   expect(overview.meshes.some(m=>m.surfaces?.some(s=>s.part.startsWith("suvorovaFrontage.13565979-11852634.")))).toBe(true);
-  const cells=await Promise.all(Object.keys(suvorovaFrontageCellBounds).map(id=>card.spatial!.cell(v,id,"near")));
-  expect(cells.some(model=>model.meshes.some(m=>m.surfaces?.some(s=>s.part.startsWith("suvorovaFrontage.6155426."))))).toBe(true);
+  const originalFetch=globalThis.fetch;
+  try {
+    globalThis.fetch=async input=>{
+      const match=String(input).match(/\/stream-data\/cells\/(x-?\d+-z-?\d+\.json)\?/);
+      if(!match?.[1])throw new Error("Unexpected request from the cell provider: "+String(input));
+      return new Response(readFileSync(resolve("asset-packs/real-cities/perm/kondratovo/stream-data/cells",match[1]),"utf8"));
+    };
+    const cells=await Promise.all(Object.keys(suvorovaFrontageCellBounds).map(id=>card.spatial!.cell(v,id,"near")));
+    expect(cells.some(model=>model.meshes.some(m=>m.surfaces?.some(s=>s.part.startsWith("suvorovaFrontage.6155426."))))).toBe(true);
+  } finally {globalThis.fetch=originalFetch;}
 });
 it("its overview is much smaller than the full scene and is not made from detailed address builders", async () => {
   const far = await card.spatial!.cell(v, "overview", "far"),
