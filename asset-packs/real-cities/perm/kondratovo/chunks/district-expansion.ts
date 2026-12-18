@@ -28,9 +28,11 @@ import {drawCentralPublicVerges,centralPublicVergeCellBounds} from "./15-21491-9
 
 import {drawLowerSlobodskayaStreet,lowerSlobodskayaStreetBounds} from "./15-21491-9903/slobodskaya-svetlaya/lower-street-context";
 
+import {drawSlobodyNikolskayaPerimeter,slobodyNikolskayaPerimeterBounds} from "./15-21491-9903/sportivnaya-nikolskaya/slobody-corner-perimeters";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...northeastExpansionCellBounds};
-for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds),...Object.entries(raduzhnayaNorthwestCellBounds),...Object.entries(poputnayaLesnayaCellBounds),...Object.entries(lesnayaNorthBlockCellBounds),...Object.entries(lesnayaWestBlockCellBounds),...Object.entries(lesnayaSouthBlockCellBounds),...Object.entries(centralSlobodskayaCellBounds),...Object.entries(slobodskayaSvetlayaCellBounds),...Object.entries(sportivnayaNikolskayaCellBounds),...Object.entries(centralPublicVergeCellBounds),...Object.entries(lowerSlobodskayaStreetBounds)]){
+for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds),...Object.entries(raduzhnayaNorthwestCellBounds),...Object.entries(poputnayaLesnayaCellBounds),...Object.entries(lesnayaNorthBlockCellBounds),...Object.entries(lesnayaWestBlockCellBounds),...Object.entries(lesnayaSouthBlockCellBounds),...Object.entries(centralSlobodskayaCellBounds),...Object.entries(slobodskayaSvetlayaCellBounds),...Object.entries(sportivnayaNikolskayaCellBounds),...Object.entries(centralPublicVergeCellBounds),...Object.entries(lowerSlobodskayaStreetBounds),...Object.entries(slobodyNikolskayaPerimeterBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid district expansion cell bounds: "+id);
@@ -44,5 +46,6 @@ export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.fre
 export function drawDistrictExpansion(s:Survey,id?:string,overview=false,showArchiveShells=true){
  drawCentralPublicVerges(s,id,overview);
  drawLowerSlobodskayaStreet(s,id,overview);
+ drawSlobodyNikolskayaPerimeter(s,id,overview);
  return drawNortheastExpansion(s,id,overview,showArchiveShells)+drawSecondDalnyayaWest(s,id,overview,showArchiveShells).groups+drawKirovaTaezhnaya(s,id,overview,showArchiveShells).groups+drawTaezhnayaRaduzhnaya(s,id,overview,showArchiveShells).groups+drawRaduzhnayaNorthwest(s,id,overview,showArchiveShells).groups+drawPoputnayaLesnaya(s,id,overview,showArchiveShells).groups+drawLesnayaNorthBlock(s,id,overview,showArchiveShells).groups+drawLesnayaWestBlock(s,id,overview,showArchiveShells).groups+drawLesnayaSouthBlock(s,id,overview,showArchiveShells).groups+drawCentralSlobodskaya(s,id,overview,showArchiveShells).groups+drawSlobodskayaSvetlaya(s,id,overview,showArchiveShells).groups+drawSportivnayaNikolskaya(s,id,overview,showArchiveShells).groups;
 }
