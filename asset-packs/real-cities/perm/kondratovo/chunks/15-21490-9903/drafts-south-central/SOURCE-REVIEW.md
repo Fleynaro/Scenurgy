@@ -60,3 +60,9 @@ Ten public courtyard panoramas show the north-facing and west-facing legs of sou
 ## Long No. 2: opposite street and courtyard faces
 
 Source 105902963 is the L-shaped building west of the playground, distinct from the smaller same-numbered house. Three west-side street stations in 2025 and five east-facing courtyard stations in 2023 were rectified separately against the original wall edge positions. The west shows long shallow bands with masonry gaps and mixed timber/metal/PVC treatments. The east has flat windows, two short white loggia stacks, and a blind south terminal wall with a visible divider/drain trim. The 19 west bands and eight court loggia units model only readable geometry across these two facades; west lower rows behind foliage stay provisional. All six existing entry anchors, source footprint, roof and other elevations remain unchanged.
+
+## No. 9 by the memorial: opposing gabled street ends
+
+Source 105869731 is the red-and-pale residence north of the side street, not the unrelated, largely screened No. 9 farther south. The dated north and south street views show the prominent two-sided gable, red brick side fields, pale rising stair spines and localized balcony stacks on opposite ends. There is one blue apron on the south stack; other light/brown claddings retain their individual visible rhythms. The new windows are modeled, not reprojected textures. Other sides and view-obscured lower details are still provisional.
+
+The reconstructed visual roof is roughly 21.6 m, with approximately 16.2 m eaves and a 20–23 m working range for the ridge across the public observations. This is a relative architectural estimate from matched outer silhouette rays; it is not a survey of ground datum or exact roof overhangs. The archived 12 m cap, original exterior polygon and sole mapped exterior entry remain available separately and were not rewritten.
