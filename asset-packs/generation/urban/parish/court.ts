@@ -6,6 +6,7 @@ import { corners, distance, offset, relative } from "../metric";
 import type { RoadPiece } from "../types";
 import { extent, joins, slab } from "./joins";
 import { parishPlanting } from "./planting";
+import { completeParish } from "./grounds";
 
 /** The certified church and its ordinary signed lot, never a nominal class offer. */
 export type ParishLease = Readonly<{ church: Instance; lot: Parcel }>;
@@ -113,7 +114,8 @@ export async function parishCourt(input: PageInput, surface: Surface, plan: read
   const barrier=await Promise.all(([-1,1] as const).map(side=>
     placement(side<0?"west-fence-left":"west-fence-right","fence",side*(outer+inner)*0.5,fenceZ,
       span,0.65,earth,fence)));
-  if (barrier.some(b=>!b)) return;
+  const [westWing, eastWing] = barrier;
+  if (!westWing || !eastWing) return;
 
   const final=join.rows.map(({x,edge,y})=>[x,y-roadGrade,edge] as const);
   const start=join.rows.map(({x})=>[x,0,toe] as const);
@@ -161,6 +163,10 @@ export async function parishCourt(input: PageInput, surface: Surface, plan: read
       }
     }
   }
+  const grounds = await completeParish(input, surface, lease, {
+    earth, front: fenceZ, toe, bodyHalf: bedHalf, oldSeatSide: restSide, frontFence: [westWing, eastWing],
+  }, result);
+  if (grounds) { result.push(...grounds.pieces); flare.push(...grounds.paving); }
   result.unshift({...pad,at:{...church.at},providerId:"generation:parish-court",yaw:church.yaw,
     params:{layout:"parish-court",width:pathWidth,depth:join.high-toe,rise:0.23},
     meshes:flare});
