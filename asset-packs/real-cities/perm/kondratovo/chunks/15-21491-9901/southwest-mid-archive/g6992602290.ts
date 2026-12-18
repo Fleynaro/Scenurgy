@@ -1,0 +1,4 @@
+import source from "./g6992602290.json";
+import {archiveOwner} from "./source-shell";
+
+export const owner=archiveOwner(source);
