@@ -1,0 +1,12 @@
+import {expect,it} from "vitest";import fs from "node:fs";import {Survey} from "../../asset-packs/real-cities/construction/observed-model";import type {AreaTile} from "../../asset-packs/real-cities/perm/kondratovo/area/types";import {areaTiles} from "../../asset-packs/real-cities/perm/kondratovo/area/catalog.generated";import {drawKamaIsland,islandRailPath} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/market-green-island";import {greenContains} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/kama-public-planting";
+it("tracks only the street-facing open arc of the independently identified green, leaving its other edges open",()=>{const green=areaTiles.find(t=>t.key==="15/21491/9903")!.streets.find(f=>f.id==="2515228")!.polys![0]!;
+ const p=islandRailPath();expect(p.every(q=>greenContains(green.rings,...q))).toBe(true);const d=new Survey("near"),f=drawKamaIsland(d,areaTiles);
+ expect(f.publicIslandM).toBeGreaterThan(15);expect(f.publicIslandM).toBeLessThan(25);expect(f.publicIslandPosts).toBeGreaterThan(6);expect(f.publicIslandPosts).toBeLessThan(18);
+ expect(Math.hypot(p[0]![0]-p.at(-1)![0],p[0]![1]-p.at(-1)![1])).toBeGreaterThan(10);
+ const posts=d.model().meshes.flatMap(m=>m.surfaces??[]).filter(q=>q.part.includes(".post."));expect(posts).toHaveLength(f.publicIslandPosts);
+ expect(d.model().meshes.flatMap(m=>m.surfaces??[]).some(q=>/unobserved|school|entrance|camera|trunk/i.test(q.part))).toBe(false);
+});
+it("shares original public extent and exactly one owner across LOD, without growing grass off the source surface",()=>{const local=JSON.parse(fs.readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/x3-z-2.json","utf8")) as {tiles:AreaTile[]};
+ for(const lod of ["near","mid","far"] as const){const d=new Survey(lod),e=new Survey(lod),a=drawKamaIsland(d,areaTiles),b=drawKamaIsland(e,local.tiles,"x3-z-2");
+  expect(a).toEqual(b);expect(e.model()).toEqual(d.model());expect(a.lawnDetailSamples>0).toBe(lod!=="far");expect(drawKamaIsland(new Survey(lod),local.tiles,"x4-z-2").publicIslandPosts).toBe(0);
+ }expect(drawKamaIsland(new Survey("near"),areaTiles.map(t=>({...t,streets:t.streets.filter(s=>s.id!=="2515228")}))).publicIslandPosts).toBe(0);});

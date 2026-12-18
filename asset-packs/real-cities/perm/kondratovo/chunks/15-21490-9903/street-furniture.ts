@@ -1,3 +1,4 @@
+import {rail} from "../../../../construction/street-rail";
 import {crown,bush} from "../../../../construction/street-plants";
 import { Survey, observedCard, type XZ, type XYZ } from "../../../../construction/observed-model";
 import { plazaArtCard, placePlaza } from "./public-plaza";
@@ -13,15 +14,7 @@ export function lamp(d:Survey,id:string,x:number,z:number,heightScale=1,armScale
   d.rod(id+".housing","lampShade","black",at(-.56,6.99,.04),at(-1.07,7.18,.06),.099,.071);
   if(d.lod!=="far")d.rod(id+".lens","lampOptic","white",at(-.68,6.96,.044),at(-1.00,7.09,.056),.067,.049);
 }
-export function rail(d:Survey,a:XZ,b:XZ,idPrefix="publicGuardrail"){
- const length=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.max(1,Math.round(length/2.5));
- const p=(u:number,y:number):XYZ=>[a[0]+u*(b[0]-a[0]),y,a[1]+u*(b[1]-a[1])];
- for(let i=0;i<=count;i++){const id=idPrefix+".post."+i;
-   d.rod(id,"railPost","zinc",p(i/count,0),p(i/count,.90),.032);if(i===count)break;
-   d.rod(idPrefix+".top."+i,"guardrail","zinc",p(i/count,.85),p((i+1)/count,.85),.025);
-   d.rod(idPrefix+".low."+i,"guardrail","zinc",p(i/count,.25),p((i+1)/count,.25),.018);
-   if(d.lod!=="far")for(const sign of [-1,1])d.rod(idPrefix+".diagonal."+i+"."+String(sign+1),"crossBrace","zinc",p(i/count,sign>0?.27:.82),p((i+1)/count,sign>0?.82:.27),.014);}
-}
+export {rail} from "../../../../construction/street-rail";
 /** Leaf clumps around branches, not uniformly scaled billboards. The irregular ridge changes per whorl.
  * Every visual sample uses the same deterministic seed; reducing LOD removes twig clumps, not trees. */
 function tree(d:Survey,id:string,x:number,z:number,height:number,width:number,seed:number){
