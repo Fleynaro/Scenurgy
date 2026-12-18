@@ -1,5 +1,7 @@
 import {Survey} from "../../../construction/observed-model";
 import {drawKamaPlanting} from "../chunks/15-21491-9903/kama-public-planting";
+import {northernOrdinaryIds} from "../chunks/area-northern-ordinary";
+import {southeastPublicIds} from "../chunks/area-southeast-public";
 import {centralShopSourceIds} from "../chunks/area-central-public-shops";
 import {lowSouthRoofIds} from "../chunks/area-low-south-roofs";
 import {kamaFrontageSourceIds} from "../chunks/area-kama-frontages";
@@ -19,7 +21,7 @@ import {areaTiles} from "./catalog.generated";
 import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
-export const promotedAddressGroups=new Set([...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
+export const promotedAddressGroups=new Set([...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
  const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true);
