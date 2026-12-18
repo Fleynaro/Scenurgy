@@ -4,6 +4,7 @@ import type {AreaTile} from "../../area/types";
 import {southCrossingOwner} from "./owners";
 import {drawCentralApron} from "./central-aprons";
 import {drawKamskayaApproaches} from "./kamskaya-approaches";
+import {drawRingFoliage} from "../15-21491-9903/sadovoe-verge-foliage";
 import {drawSadovoeRingCorridor} from "../sadovoe-ring-corridor";
 import {ringEast2025} from "../sadovoe-ring-corridor/east-survey";
 export {southCrossingAxisIds,southCrossingCells} from "./owners";
@@ -154,5 +155,5 @@ export function drawSouthCrossings(d:Survey,tiles:readonly AreaTile[],gameCell?:
   for(const [i,[a,b]] of p.curbs.entries()){curb(d,prefix+".curb."+i,a,b);curbLengths+=Math.hypot(b[0]-a[0],b[1]-a[1]);}
   sites++;
  }
- return {...drawKamskayaApproaches(d,tiles,gameCell),...drawSadovoeRingCorridor(d,tiles,gameCell),southCrossings:sites,southZebraBars:bars,southCheckerSquares:alternateSquares,southCrossingSignPosts:signs,southObservedCurbM:curbLengths,southObservedPavementWingM2:pavementArea};
+ return {...drawRingFoliage(d,tiles,gameCell),...drawKamskayaApproaches(d,tiles,gameCell),...drawSadovoeRingCorridor(d,tiles,gameCell),southCrossings:sites,southZebraBars:bars,southCheckerSquares:alternateSquares,southCrossingSignPosts:signs,southObservedCurbM:curbLengths,southObservedPavementWingM2:pavementArea};
 }

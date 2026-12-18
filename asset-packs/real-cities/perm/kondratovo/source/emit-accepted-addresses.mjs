@@ -25,7 +25,7 @@ const list=warning+rows.map(([g,r,e],i)=>'import {'+e+' as h'+i+'} from "./'+r+'
  '\nimport type {Survey} from "../../../construction/observed-model";\nexport const acceptedAddressIds='+JSON.stringify(confirmed.map(r=>r[0]))+' as const;\nexport const partialAddressIds='+JSON.stringify(partial.map(r=>r[0]))+' as const;\n'+
  'const houses=['+rows.map((_,i)=>'h'+i).join(',')+'] as const;\nexport const acceptedAddressCards=houses.map(h=>h.card);\nexport function drawAcceptedAddresses(s:Survey,mode:"panorama"|"archive"){for(const h of houses)h.place(s,mode);return acceptedAddressIds.length;}\n';
 const lazy=warning+'import type {Place} from "./owners.generated";\nexport const acceptedAddressLoads:Record<string,()=>Promise<Place>>={\n'+
- rows.map(([g,r,e])=>' "'+g+'":()=>import("../chunks/'+r+'").then(m=>m.'+e+'.place),').join('\n')+'\n};\n';
+ rows.map(([g,r,e])=>' "'+g+'":()=>import("../chunks/'+r+'").then(m=>m.'+e+'.place),').join('\n')+'\n};\nexport const partialSourceIds='+JSON.stringify(partial.map(r=>r[0]))+' as const;\n';
 for(const [rel,body] of [["chunks/accepted-addresses.generated.ts",list],["stream/accepted-addresses.generated.ts",lazy]]){
  const file=path.join(root,rel);
  if(check){if(!fs.existsSync(file)||fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n")!==body)throw Error("Stale "+rel);}else fs.writeFileSync(file,body,"utf8");

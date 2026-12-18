@@ -10,3 +10,4 @@ export const acceptedAddressLoads:Record<string,()=>Promise<Place>>={
  "4346531936":()=>import("../chunks/15-21490-9902/surveyed-houses/small-rust-volume").then(m=>m.smallRustVolume.place),
  "6799072834":()=>import("../chunks/15-21490-9902/surveyed-houses/small-log-top").then(m=>m.smallLogTop.place),
 };
+export const partialSourceIds=["1580394464"] as const;
