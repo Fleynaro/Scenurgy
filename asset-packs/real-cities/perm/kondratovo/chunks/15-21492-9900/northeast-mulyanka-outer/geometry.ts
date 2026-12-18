@@ -1,3 +1,4 @@
+import {drawEastOriginalFootway,eastOriginalFootwayBounds} from "../northeast-mulyanka-east-footway";
 import {drawNorthCorridorRoads,northCorridorBounds} from "../northeast-mulyanka-boundary-extension";
 import {baseFacadeStyle,paintBaseFacade,type BaseFacadeEvidence} from "../../../construction/base-facade";
 import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-model";
@@ -54,7 +55,7 @@ const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],park
 export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly)drawNorthBoundaryArchiveRoads(d,cell);
  if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);drawMulyankaNorthPublicEdge(d,cell);}
- if(!roadsOnly)drawNorthCorridorRoads(d,cell);
+ if(!roadsOnly){drawNorthCorridorRoads(d,cell);drawEastOriginalFootway(d,cell);}
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];
@@ -75,6 +76,7 @@ for(const [id,b] of Object.entries(mulyankaWestObservedBounds)){extend(id,b.slic
 for(const [id,b] of Object.entries(mulyankaNorthVergeBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(northBoundaryArchiveBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(northCorridorBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(eastOriginalFootwayBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Top-down city diagram only: retain exact footprint topology and road graph,
