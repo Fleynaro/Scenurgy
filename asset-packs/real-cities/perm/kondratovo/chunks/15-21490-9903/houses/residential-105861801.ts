@@ -2,6 +2,8 @@ import type {GalleryModel} from "@scenurgy/asset-sdk";
 import {Survey,observedCard,type LOD,type XYZ,type XZ,type Ink} from "../../../../../construction/observed-model";
 import record from "./residential-105861801.source.json";import type {ArchiveBuilding} from "../../../area/types";
 import type {CM} from "../../../area/types";
+import {drawRedResidenceObservedWall,redResidenceStudy} from "./fourteen-observed-frontages";
+import type {HeightMode} from "./vertical-survey";
 export const redResidenceId="105861801";
 /** Three aligned outdoor panoramas A/G/H show this particular red block behind №6A.
  * The neighbouring mixed ochre building has a different identity. Its balconies and
@@ -14,7 +16,7 @@ if(height===null)throw Error("Missing source elevation for outer red residence")
 const H=height;
 const pts=part.polys.flatMap(shape=>shape.rings[0]??[]);
 const center:XZ=[(Math.min(...pts.map(p=>p[0]))+Math.max(...pts.map(p=>p[0])))/200,(Math.min(...pts.map(p=>p[1]))+Math.max(...pts.map(p=>p[1])))/200];
-export function drawRedResidence(d:Survey,centred=false){
+export function drawRedResidence(d:Survey,centred=false,mode:HeightMode="panorama"){
  const c=centred?center:[0,0],at=(p:CM,y:number):XYZ=>[p[0]/100-c[0]!,y,p[1]/100-c[1]!];
  let facadeRows=0;
  for(const [pi,poly] of part.polys.entries()){
@@ -29,6 +31,14 @@ export function drawRedResidence(d:Survey,centred=false){
     const xyz=(x:number,y:number,off=0):XYZ=>[u[0]+dir[0]*x+n[0]*off,y,u[2]+dir[1]*x+n[1]*off],
      quad=(sub:string,kind:string,ink:Ink,x0:number,x1:number,y0:number,y1:number,offset=0)=>d.quad(id+"."+sub,kind,ink,xyz(x0,y0,offset),xyz(x1,y0,offset),xyz(x1,y1,offset),xyz(x0,y1,offset),[n[0],0,n[1]]);
     quad("brick","wall","russet",0,len,0,H);
+    if(mode==="panorama"&&pi===0&&ri===0){
+      const reviewed=drawRedResidenceObservedWall({edge:j,length:len,height:H,lod:d.lod,
+        rect:(name,kind,ink,left,right,bottom,top,depth)=>quad("photo."+name,kind,ink,left,right,bottom,top,depth),
+        box:(name,kind,ink,u,y,width,height,depth)=>d.box(id+".photo."+name,kind,ink,
+          xyz(u,y,depth*.5),dir,n,width,height,depth),
+      });
+      if(reviewed!==undefined){facadeRows+=reviewed;continue;}
+    }
     // North-facing five-metre returns on each leg carry the conspicuous light bay of glazing.
     // G/H also resolve the dark individual windows beside those stacks. The narrow
     // side reveals stay solid; no rows projected around corners or across the court.
@@ -52,8 +62,17 @@ export function drawRedResidence(d:Survey,centred=false){
    }
   }
  }
- return {sourceGroup:redResidenceId,nominalRoofMetres:H,photoVisibleLightLoggiaRows:facadeRows,quality:"Exterior matched in three panoramas; unobserved courtyard finish inferred"};
+ return {sourceGroup:redResidenceId,nominalRoofMetres:H,photoVisibleLightLoggiaRows:facadeRows,...(mode==="panorama"?{facadeStations:redResidenceStudy.stations.length}:{}),quality:mode==="panorama"?"Street facades matched at six public stations; rear and courtyard provisional":"Exterior matched in three panoramas; unobserved courtyard finish inferred"};
 }
-export const redResidenceCard=observedCard("perm-kondratovo-residence-105861801","Д. 14 · краснокирпичный корпус","Пермь / Кондратово / Дома",
+const redCard=observedCard("perm-kondratovo-residence-105861801","Д. 14 · краснокирпичный корпус","Пермь / Кондратово / Дома",
  "Внутри этого контура карта однозначно указывает №14; улица отдельно не подписана. П-образный корпус за №6А на южном виде. Местоположение и высота 21 м из карты; светлые лоджии и красный кирпич подтверждены тремя панорамами.",
  (lod:LOD):GalleryModel=>{const d=new Survey(lod);return d.model(drawRedResidence(d,true));});
+/** One catalog owner; Archive and Panorama retain identical identity and plan. */
+export const redResidenceCard={...redCard,
+  fields:[...redCard.fields,{key:"heightMode",label:"Источник",group:"Модель",kind:"select" as const,
+    options:[{value:"panorama",label:"Фасады по панорамам"},{value:"archive",label:"Исходный Archive"}]}],
+  build:(v:Parameters<typeof redCard.build>[0])=>{
+    const d=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");
+    return d.model(drawRedResidence(d,true,v.heightMode==="archive"?"archive":"panorama"));
+  },
+};
