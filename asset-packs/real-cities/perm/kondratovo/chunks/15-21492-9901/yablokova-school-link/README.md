@@ -1,0 +1,5 @@
+# MapToGame connection: Yablokova to Shkolnaya
+
+One fixed 238.495 m road (east source page 15/21492/9901, row 319, `352128`) and two connecting sidewalk lines (`2253563` 122.914 m and `2197352` 136.514 m). Positions and the common terminal junction node come from the HTTP archive. Standard widths match the adjacent package; these are widths used for visualization, not independent surveys. No new inferred road, private access, or bridge. The west continuations stop at the current page; the old Yablokova sidewalk does **not** stitch to this package. The recorded pedestrian axes meet each other, not an invented path to houses on the opposite side. Unchanged earlier assets retain ownership of their surfaces.
+
+Regenerate with `python compile.py` (Shapely >= 2.1) or verify with `python compile.py --check`. The output chunks are 96 m in global ENU, millimetre geometry, metre extents. The compiler tests source joins and reports overlaps against the old package and all five adjacent building footprints.

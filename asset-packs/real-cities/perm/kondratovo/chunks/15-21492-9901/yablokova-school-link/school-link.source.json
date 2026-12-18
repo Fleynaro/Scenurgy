@@ -1,0 +1,119 @@
+{
+  "frame": "perm-kondratovo-enu-v1",
+  "road": {
+    "tile": "15/21492/9901",
+    "index": 319,
+    "layer": "road",
+    "id": "352128",
+    "partId": "352128",
+    "widthM": 6.5,
+    "points": [
+      [
+        893.40241,
+        1098.15268
+      ],
+      [
+        920.70031,
+        1063.76859
+      ],
+      [
+        947.40343,
+        1030.45525
+      ],
+      [
+        982.95548,
+        985.68029
+      ],
+      [
+        1035.69006,
+        918.41817
+      ],
+      [
+        1041.72134,
+        911.3986
+      ]
+    ],
+    "vectorSha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+  },
+  "walks": [
+    {
+      "tile": "15/21492/9901",
+      "index": 386,
+      "layer": "road",
+      "id": "2253563",
+      "partId": "2253563",
+      "widthM": 1.75,
+      "points": [
+        [
+          1038.86131,
+          926.66982
+        ],
+        [
+          962.3198,
+          1022.84287
+        ]
+      ],
+      "vectorSha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    },
+    {
+      "tile": "15/21492/9901",
+      "index": 404,
+      "layer": "road",
+      "id": "2197352",
+      "partId": "2197352",
+      "widthM": 1.75,
+      "points": [
+        [
+          983.57686,
+          1039.66657
+        ],
+        [
+          962.3198,
+          1022.84287
+        ],
+        [
+          956.6061,
+          1030.14011
+        ],
+        [
+          944.54445,
+          1043.14778
+        ],
+        [
+          893.40027,
+          1107.75176
+        ]
+      ],
+      "vectorSha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7"
+    }
+  ],
+  "join": {
+    "withRoad": "7678982",
+    "sourceVertexRange": [
+      0,
+      7
+    ],
+    "node": [
+      1041.72134,
+      911.3986
+    ],
+    "offsetM": 0
+  },
+  "review": {
+    "westernContinuationNote": "Only the east source page is emitted in this package; the west fragment is not patched.",
+    "westernSourceFragment": {
+      "tile": "15/21491/9901",
+      "index": 108,
+      "gapM": 0.03966000126074229
+    },
+    "walkJoin": {
+      "node": [
+        962.3198,
+        1022.84287
+      ],
+      "id1": "2253563",
+      "id2": "2197352"
+    },
+    "noRamps": "Yablokova pavement and sidewalk end at existing surveyed positions; no sidewalk tie-in or house driveway is inferred."
+  }
+}
