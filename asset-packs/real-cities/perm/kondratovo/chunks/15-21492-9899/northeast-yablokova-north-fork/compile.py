@@ -116,20 +116,34 @@ def main():
  road=unary_union(patches).difference(unary_union([old,house_mask]))
  walk=unary_union([bed(a,raw['roads'][k]['widthM']) for k,a in axes.items() if k not in roadAxes])
  walk=walk.difference(unary_union([old,road,house_mask]))
+ axis=unary_union([bed(a,review["axisMarkWidthM"]) for a in axis_only]).difference(unary_union([old,road,walk,house_mask]))
+ paved=unary_union([old,road,walk,axis])
+ pinfo=raw["reviewedSouthInfill"]["garageApron"]
+ frame=raw["build"][pinfo["group"]][0]["rings"][0]
+ side=pinfo["doorSide"]
+ wall=LineString([frame[side],frame[side+1]])
+ a,b=[wall.interpolate(x,normalized=True) for x in pinfo["boundsAlongFront"]]
+ axis_ref=axes[pinfo["curbAxis"]]
+ c,d=[axis_ref.interpolate(axis_ref.project(x)) for x in (a,b)]
+ # The threshold and the existing road are visible in both photos. Use the
+ # exact facade edge and road axis, with conservatively inferred apron edges.
+ apron=Polygon([a,b,d,c]).difference(unary_union([paved,house_mask]))
+ assert apron.is_valid and not apron.is_empty
+ apron_road_contact=apron.buffer(.003).intersection(road.boundary).length
+ apron_wall_contact=apron.buffer(.003).intersection(wall).length
+ assert apron_road_contact>4 and apron_wall_contact>4
  green=unary_union([Polygon(v['rings'][0],v['rings'][1:]) for v in raw['vegetation']])
- green=green.difference(unary_union([road,walk,old,house_mask]))
+ green=green.difference(unary_union([road,walk,old,house_mask,apron]))
  # At four downloaded stations the main local road shows a modest green
  # shoulder. Reconstruct only the photographed frontage; strips are schematic,
  # not invented lot or fence lines. Connectors without close imagery get none.
  observed=axes["3916727"]
  at=observed.project(Point(1169.6439,2013.3251))
- verge=bed(substring(observed,2,at),5.45).difference(unary_union([old,road,walk,green,house_mask]))
- axis=unary_union([bed(a,review["axisMarkWidthM"]) for a in axis_only]).difference(unary_union([old,road,walk,house_mask]))
- paved=unary_union([old,road,walk,axis])
+ verge=bed(substring(observed,2,at),5.45).difference(unary_union([old,road,walk,green,house_mask,apron]))
  assert axis.distance(house_mask)>.1, "Diagnostic line must not enter a measured footprint"
  gaps={k:round(a.difference(paved.buffer(.003)).length,5) for k,a in axes.items()}
  assert max(gaps.values())<.015,gaps
- union=unary_union([road,walk,green,axis,verge])
+ union=unary_union([road,walk,green,axis,verge,apron])
  overlap_old=union.intersection(old).area
  overlap_house=union.intersection(house_mask).area
  assert overlap_old<1e-8 and overlap_house<1e-8
@@ -141,7 +155,7 @@ def main():
  for e in range(floor(window.bounds[0]/96),floor(window.bounds[2]/96)+1):
   for n in range(floor(window.bounds[1]/96),floor(window.bounds[3]/96)+1):
    k=f'x{e}-z{n}';chunk=box(e*96,n*96,(e+1)*96,(n+1)*96)
-   for label,geom in [('road',road),('walk',walk),('green',green),('axis',axis),('verge',verge)]:
+   for label,geom in [('road',road),('walk',walk),('green',green),('axis',axis),('verge',verge),('apron',apron)]:
     ts=list(triangles(geom.intersection(chunk),1000))
     if not ts:continue
     cells.setdefault(k,{})[label]=ts
@@ -151,7 +165,7 @@ def main():
   e,n,E,N=d['bounds'];grow(d['cell'],e,n);grow(d['cell'],E,N)
  out=dict(cells=cells,bounds=bounds,houses=measured,metrics=dict(sourceRoadM=round(sum(x.length for x in roadAxes.values()),4),
   sourceWalkM=round(sum(a.length for k,a in axes.items() if k not in roadAxes),4),roadM2=round(road.area,4),
-  walkM2=round(walk.area,4),greenM2=round(green.area,4),photoVergeM2=round(verge.area,4),axisOnlyM=round(sum(x.length for x in axis_only),4),axisClearanceM=round(axis.distance(house_mask),4),minInteriorPavedM=round(min_interior_paved,4) if min_interior_paved is not None else None,garageOrHouseGroups=len(measured),parts=len(mask),
+  walkM2=round(walk.area,4),greenM2=round(green.area,4),photoVergeM2=round(verge.area,4),photoApronM2=round(apron.area,4),photoApronRoadContactM=round(apron_road_contact,4),photoApronWallContactM=round(apron_wall_contact,4),axisOnlyM=round(sum(x.length for x in axis_only),4),axisClearanceM=round(axis.distance(house_mask),4),minInteriorPavedM=round(min_interior_paved,4) if min_interior_paved is not None else None,garageOrHouseGroups=len(measured),parts=len(mask),
   seamMeters=seams,southernContactM=round(contact,4),gapsM=gaps,previousSurfaceOverlapM2=round(overlap_old,9),houseOverlapM2=round(overlap_house,9)))
  data=(json.dumps(out,sort_keys=True,separators=(',',':'),ensure_ascii=False)+'\n').encode()
  if '--check' in sys.argv:

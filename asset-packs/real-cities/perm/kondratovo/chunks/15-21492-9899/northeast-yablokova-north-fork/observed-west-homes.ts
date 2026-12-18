@@ -4,6 +4,10 @@ type WindowSet=Readonly<Record<number,readonly number[]>>;
 type PhotoHome={
  wall:Ink;gable:Ink;roof:Ink;plinth:Ink;frontGable:number;rise:number;
  windows:WindowSet;attic:readonly number[];stationIds:readonly string[];
+ hipInset?:number;
+ chimney?:{ridgeFraction:number;height:number};
+ bays?:{side:number;centers:readonly number[];width:number;height:number};
+ paintedFront?:{side:number;start:number;end:number;ink:Ink};
 };
 /**
  * Street-visible walls only. Fractions place recognizable windows along the
@@ -12,6 +16,15 @@ type PhotoHome={
  * Back faces are kept solid, and no interiors/entries are inferred.
  */
 const profiles:Readonly<Record<string,PhotoHome>>={
+ "1579912713":{wall:"shopWalnut",gable:"shopWalnut",roof:"agedBrownRibbedMetal",plinth:"umber",
+  frontGable:1,rise:1.75,windows:{1:[.24,.49,.73],2:[.51,.76]},attic:[],
+  chimney:{ridgeFraction:.44,height:.46},stationIds:["1408528898","1408529835"]},
+ "3435838885":{wall:"creamSlat",gable:"creamSlat",roof:"brownSlateRoof",plinth:"panelConcrete",
+  frontGable:3,rise:.95,hipInset:.27,windows:{},attic:[],bays:{side:0,centers:[.46,.70],width:2.55,height:2.24},
+  stationIds:["1408527604","1408526399"]},
+ "1579912773":{wall:"observedLarch",gable:"shopWalnut",roof:"fadedZincRoof",plinth:"sill",
+  frontGable:0,rise:2.0,windows:{0:[.65,.83]},attic:[],paintedFront:{side:0,start:.55,end:.96,ink:"chalk"},
+  stationIds:["1408528898","1408527604","1408529835"]},
  "1579912453":{wall:"shopWalnut",gable:"shopWalnut",roof:"brownSlateRoof",plinth:"umber",
   frontGable:2,rise:1.9,windows:{2:[.20,.46,.74]},attic:[2],stationIds:["1408526399","1408525104"]},
  "1579912953":{wall:"chalk",gable:"observedLarch",roof:"weatheredAnthraciteRoof",plinth:"sill",
@@ -31,10 +44,21 @@ export function drawWestObservedHome(s:Survey,id:string,key:string,corners:reado
  const p=profiles[id];if(!p||corners.length!==4)return false;
  const xyz=(v:XZ,h:number):XYZ=>[v[0],h,v[1]];
  const g=p.frontGable,opposite=(g+2)%4,a=corners[g]!,b=corners[(g+1)%4]!,c=corners[(g+2)%4]!,d=corners[(g+3)%4]!;
- const top=eave+p.rise, r0=xyz(mid(a,b),top), r1=xyz(mid(c,d),top);
+ const lerp=(a0:XZ,b0:XZ,t:number):XZ=>[a0[0]+(b0[0]-a0[0])*t,a0[1]+(b0[1]-a0[1])*t];
+ const blend=p.hipInset??0, g0=mid(a,b),g1=mid(c,d);
+ const top=eave+p.rise, r0=xyz(lerp(g0,g1,blend),top), r1=xyz(lerp(g1,g0,blend),top);
+ const roofTag=p.hipInset?"observedHipRoof":"observedGableRoof";
  const a3=xyz(a,eave),b3=xyz(b,eave),c3=xyz(c,eave),d3=xyz(d,eave);
- s.quad(key+".westRoof.a","observedGableRoof",p.roof,a3,d3,r1,r0,normalUp(a3,d3,r1));
- s.quad(key+".westRoof.b","observedGableRoof",p.roof,b3,c3,r1,r0,normalUp(b3,c3,r1));
+ s.quad(key+".westRoof.a",roofTag,p.roof,a3,d3,r1,r0,normalUp(a3,d3,r1));
+ s.quad(key+".westRoof.b",roofTag,p.roof,b3,c3,r1,r0,normalUp(b3,c3,r1));
+ if(p.chimney&&s.baseFacadeLod!=="far"){
+  const stake=lerp(g0,g1,p.chimney.ridgeFraction),du: XZ=[g1[0]-g0[0],g1[1]-g0[1]];
+  const length=Math.hypot(...du),u:XZ=[du[0]/length,du[1]/length];
+  // Sits 25 cm below the approximate ridge, so the stack penetrates both
+  // slopes rather than floating. Approximate relative position in both views.
+  s.box(key+".chimney","observedBrickChimney","russet",xyz(stake,top+(p.chimney.height-.25)/2),
+   u,[-u[1],u[0]],.40,p.chimney.height+.25,.32);
+ }
  const winding=Math.sign(corners.reduce((sum,v,j)=>{const w=corners[(j+1)%4]!;return sum+v[0]*w[1]-v[1]*w[0];},0));
  for(const [side,v] of corners.entries()){
   const w=corners[(side+1)%4]!,dx=w[0]-v[0],dz=w[1]-v[1],len=Math.hypot(dx,dz);
@@ -46,7 +70,29 @@ export function drawWestObservedHome(s:Survey,id:string,key:string,corners:reado
   const band=id==="1579913053"?.35:.23;
   rect("plinth","observedPlinth",p.plinth,0,len,0,band);
   rect("wall","observedExteriorWall",p.wall,0,len,band,eave);
+  if(p.paintedFront?.side===side){
+   const fac=p.paintedFront;
+   rect("paintedInfill","observedPaintedFront",fac.ink,len*fac.start,len*fac.end,band,eave-.13,.008);
+  }
+  if(p.bays?.side===side){
+   const bays=p.bays;
+   for(const [j,t] of bays.centers.entries()){
+    const u=len*t,lo=u-bays.width/2,hi=u+bays.width/2,o="bay"+j;
+    rect(o+".trim","observedGarageTrim","shopWalnut",lo-.08,hi+.08,.055,bays.height+.07,.012);
+    rect(o+".leaf","observedGarageDoor","agedBrownRibbedMetal",lo,hi,.065,bays.height,.018);
+    if(s.baseFacadeLod==="near"){
+     for(let row=1;row<=7;row++){
+      const y=.065+(bays.height-.065)*row/8;
+      rect(o+".rollRib"+row,"observedGarageRib","shopWalnut",lo+.04,hi-.04,y-.009,y+.009,.024);
+     }
+    }
+   }
+  }
   if(side===g||side===opposite){
+   if(p.hipInset){
+    const u=point(0,eave),v0=point(len,eave),ridge=side===g?r0:r1;
+    s.tri(pkey+".hip",roofTag,p.roof,u,v0,ridge,normalUp(u,v0,ridge));
+   }else
    s.tri(pkey+".gable","observedGableInfilling",p.gable,point(0,eave),point(len,eave),point(len/2,top),out);
   }
   const slots=p.windows[side]??[];
@@ -63,7 +109,7 @@ export function drawWestObservedHome(s:Survey,id:string,key:string,corners:reado
   };
   slots.forEach((f,i)=>furnishings("opening"+i,len*f,1.56,id==="1579913053"?.83:.79,id==="1579912453"?1.24:1.12));
   if(p.attic.includes(side))furnishings("attic",len/2,eave+p.rise*.45,.45,.69);
-  if(s.baseFacadeLod!=="far"&&id!=="1579912453"){
+  if(s.baseFacadeLod!=="far"&&!p.hipInset&&id!=="1579912453"){
    rect("cornice","observedCornice",id==="1579913053"?"frame":"sill",0,len,eave-.12,eave+.025,.02);
   }
  }

@@ -25,7 +25,10 @@ import {owner as g2001210407} from "./g2001210407";
 import {owner as g1579912453} from "./g1579912453";
 import {owner as g1579912953} from "./g1579912953";
 import {owner as g1579913053} from "./g1579913053";
-const owners=[g1579912453,g1579912953,g1579913053,g6457021412,g3861754700,g1579912423,g6798362244,g6798361584,g1579912313,g3904869500,g4178873733,g1579908263,g1579908293,g1579908613,g1579908583,g2001210407,g1579903913,g1579941483,g1579941613,g2001207517,g3435838305,g6457357762,g6457357772,g6457485862];
+import {owner as g3435838885} from "./g3435838885";
+import {owner as g1579912773} from "./g1579912773";
+import {owner as g1579912713} from "./g1579912713";
+const owners=[g3435838885,g1579912773,g1579912713,g1579912453,g1579912953,g1579913053,g6457021412,g3861754700,g1579912423,g6798362244,g6798361584,g1579912313,g3904869500,g4178873733,g1579908263,g1579908293,g1579908613,g1579908583,g2001210407,g1579903913,g1579941483,g1579941613,g2001207517,g3435838305,g6457357762,g6457357772,g6457485862];
 export const yablokovaNorthForkCards=owners.map(o=>o.card);
 export const yablokovaNorthForkBounds=baked.bounds;
 export const yablokovaNorthForkEvidence=source;
@@ -34,13 +37,14 @@ export function drawYablokovaNorthForkHouses(s:Survey,cell?:string,overview=fals
  return owners.reduce((n,owner)=>n+Number((showArchiveShells||!!owner.review)&&owner.place(s,cell,overview)),0);
 }
 
-type Surface="road"|"walk"|"green"|"axis"|"verge";
+type Surface="road"|"walk"|"green"|"axis"|"verge"|"apron";
 const materials:Record<Surface,readonly[Ink,number,string]>={
  road:["roadWingTarmac",.029,"archiveConnectedStreet"],
  walk:["footwayLinkPaving",.032,"archivePublicFootway"],
  green:["roadsideTurf",.018,"archiveVegetationOutline"],
  axis:["roadWearDark",.034,"archiveCenterlineOnlyUnverifiedWidth"],
  verge:["roadsideTurf",.018,"photographedVergeSchematicWidth"],
+ apron:["roadWearDry",.027,"photographedGarageApronApproximateEdges"],
 };
 const up:XYZ=[0,1,0];
 export function drawYablokovaNorthForkSurfaces(s:Survey,cell?:string,roadsOnly=false):void{
