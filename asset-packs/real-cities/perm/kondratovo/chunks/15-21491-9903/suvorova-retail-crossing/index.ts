@@ -2,12 +2,13 @@ import {Survey,type XYZ,type XZ,type Ink} from "../../../../../construction/obse
 import {roadSign} from "../../../../../signs/public-street-signs";
 import {drawSuvorovaFrontage} from "../suvorova-frontage";
 import {drawSuvorovaFieldJunction} from "../suvorova-field-junction";
+import {drawSuvorovaSouthPublicSidewalk,suvorovaSouthAsphalt} from "../suvorova-south-public-sidewalk";
 import geometry from "./surface.generated.json";
 import source from "./source.json";
 
 export const suvorovaRetailCrossingEvidence=source, suvorovaRetailCrossingGeometry=geometry;
 const front=geometry.asphaltProfiles.front as Readonly<Record<string,number[][][]>>;
-const field=geometry.asphaltProfiles.field as Readonly<Record<string,number[][][]>>;
+const field:Readonly<Record<string,number[][][]>>={...geometry.asphaltProfiles.field,...suvorovaSouthAsphalt};
 const ground=geometry.cells as Readonly<Record<string,Partial<Record<"walk"|"lip"|"west"|"shoulder",number[][][]>>>>;
 const curbs=geometry.curbs as Readonly<Record<string,number[][][]>>;
 const paint=geometry.paint as Readonly<Record<string,Record<string,number[][][]>>>;
@@ -82,5 +83,6 @@ export function drawSuvorovaFrontagesWithCrossing(s:Survey,activeGameCell?:strin
   }
   for(const site of source.posts)if(cellAt(site.e,site.n)===id){drawPost(s,site);result.posts++;}
  }
+ drawSuvorovaSouthPublicSidewalk(s,activeGameCell);
  return result;
 }
