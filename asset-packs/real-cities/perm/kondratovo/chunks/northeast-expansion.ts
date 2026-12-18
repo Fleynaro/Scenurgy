@@ -106,7 +106,7 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
  drawArtemyevskayaLink(s,id);
  drawNortheastNifantovaConnector(s,id);
  drawYablokovaMiddleLink(s,id);
- drawShosseynayaNetwork(s,id);
+ drawShosseynayaNetwork(s,id,overview);
  drawWestMulyankaNeighborhood(s,id);
  drawNortheastMulyankaCrossing(s,id);
  drawNortheastKrasavinskayaNetworkGaps(s,id);

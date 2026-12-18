@@ -100,6 +100,8 @@ for i in range(math.floor(x/96),math.floor(X/96)+1):
    patches[k]=[r for r in tris if len(set(map(tuple,r)))==3]
   if not patches:continue
   name=f'x{i}-z{j}';bounds[name]=rr(whole.intersection(window).bounds);cells[name]=patches
-report=dict(paths=data,links=links,bounds=bounds,cells=cells,roadAreaM2=round(road.area,3),walkAreaM2=round(walk.area,3),gravelEvidence=dict(axis="3497149",stations=station_points,alongM=rr([start,end]),stationAlongM=rr(limits),spanM=round(end-start,3),areaM2=round(gravel.area,3),shoulderM2=round(shoulder.area,3),treadProfile=[rr(list(p)) for p in profile]))
+# The overview uses the original continuous footprint without material seams.
+overviewRoad=[[rr(p) for p in list(t.exterior.coords)[:3]] for t in get_parts(constrained_delaunay_triangles(road))]
+report=dict(overviewRoad=overviewRoad,paths=data,links=links,bounds=bounds,cells=cells,roadAreaM2=round(road.area,3),walkAreaM2=round(walk.area,3),gravelEvidence=dict(axis="3497149",stations=station_points,alongM=rr([start,end]),stationAlongM=rr(limits),spanM=round(end-start,3),areaM2=round(gravel.area,3),shoulderM2=round(shoulder.area,3),treadProfile=[rr(list(p)) for p in profile]))
 (here/'network.generated.json').write_text(json.dumps(report,separators=(',',':'))+'\n')
 print([(p['id'],p['lengthM']) for p in data],'cells',len(cells),'tris',sum(len(t) for d in cells.values() for t in d.values()),'links',links)
