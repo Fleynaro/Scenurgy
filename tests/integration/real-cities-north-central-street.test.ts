@@ -5,7 +5,7 @@ import {northCentralParkingSlots as slots} from "../../asset-packs/real-cities/p
 const tile=[{key:"15/21490/9902",available:true}];
 const scene=(lod:"near"|"mid"|"far",cell?:string,data=tile)=>{const s=new Survey(lod);drawNorthCentralPublicStreet(s,data,cell);return s.model();};
 type Mesh=ReturnType<typeof scene>["meshes"][number];
-function area(meshes:Mesh[]){let total=0;for(const m of meshes){const {indices:I,positions:P}=m;
+function area(meshes:readonly Mesh[]){let total=0;for(const m of meshes){const {indices:I,positions:P}=m;
  for(let i=0;i<I.length;i+=3){const a=3*I[i]!,b=3*I[i+1]!,c=3*I[i+2]!;
  total+=Math.abs((P[b]!-P[a]!)*(P[c+2]!-P[a+2]!)-(P[c]!-P[a]!)*(P[b+2]!-P[a+2]!))/2;}}return total;}
 describe("public street against Kondratovo #7",()=>{
