@@ -6,6 +6,8 @@ type Mode="archive"|"panorama";
 const source:Record<string,{ids:readonly string[];note:string}>={
  "1580474964":{ids:["1408385906_649004134_23_1759223601","1408386067_649000912_23_1759223539"],note:"№37/3: высокая тёмная двускатная кровля с низким скатом и древесиной фронтона; светлая нижняя часть. Дворовая сторона не обследована."},
  "1580474764":{ids:["1408386753_648991963_23_1759223522"],note:"С улицы видна лишь часть светлой горизонтальной обшивки с секционным окном. Сильное перекрытие деревьями; форма кровли не подтверждена."},
+ "772955985":{ids:["1408410214_648983698_23_1759223867","1408410399_648980599_23_1759223863"],note:"Два этажа охристого кирпича с ритмом парных и одиночных светлых окон на восточном уличном фасаде. Кроны скрывают часть нижнего яруса."},
+ "3115918087":{ids:["1408400342_648977455_23_1759223491","1408397448_648978454_23_1759223495"],note:"Невысокий серый корпус; уличный торец с цветовым пятном настенной росписи, сбоку приглушённо-синие панели. Рисунок передан обобщённо."},
  "1580475834":{ids:["1408385721_649007503_23_1759223609","1408385637_649010602_23_1759223615","1408386932_649012196_23_1691911527"],note:"Красный кирпич, высокий зелёно-серый вальмовый верх, три арочных окна верхнего этажа. Противоположная стена не обследована."},
  "3904384920":{ids:["1408385721_649007503_23_1759223609","1408385906_649004134_23_1759223601"],note:"Отдельный невысокий краснокирпичный корпус: видна зелёная вальмовая крыша. Не часть соседнего дома №35."},
  "1580607134":{ids:["1408388829_648986236_23_1759223512","1408387421_648988785_23_1759223517","1408392605_648995208_23_1691910149"],note:"Дворец спорта «Красава»: красный многогранный центральный объём, сине-белые панели и ленты остекления."},
@@ -85,12 +87,56 @@ function partialGable(s:Survey,key:string,r:readonly CM[]){
    }
   }
  }
+
+ // The eastern upper face is boarded, while one slim window is legible on the public-facing
+ // northern return. Refrain from reconstructing the screened lower eastern opening or rear windows.
+ const win=publicWall(s,key,r,0),u=win.L*.62;win.rect("sideFrame","sill",u-.40,u+.40,1.05,2.35,.033);
+ win.rect("publicGlass","glass2",u-.30,u+.30,1.13,2.28,.044);
+ if(s.lod==="near"){
+   for(let i=2;i<26;i++){const z=i/27,cy=z<.19?3.15+(4.35-3.15)*z/.19:z<.58?4.35+(9.2-4.35)*(z-.19)/.39:9.2-(9.2-3.15)*(z-.58)/.42;
+      if(cy>3.32)s.rod(key+".frontBoards","wall","shopWalnut",v(1.002,z,3.16),v(1.002,z,cy-.035),.025,.025,4);}
+ }
+
  if(s.lod!=="far")s.rod(key+".gableRidge","roof","fadedZincRoof",v(0,.58,9.21),v(1,.58,9.21),.06,.06,5);
 }
 
 function finish(s:Survey,g:RoughFootprint){
  const house=g.id==="1580475834",garage=g.id==="3904384920",gym=g.id==="1580607134",school=g.id==="57228563";
  for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
+
+
+  if(g.id==="772955985"){
+   for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);if(w.nx<.95)continue;
+     // Distinct from the pale three-floor teaching block elsewhere in this sector.
+     w.rect("saffronFace","goldBrick",0,w.L,.23,5.91);w.rect("brickCourse","warmBand",0,w.L,3.04,3.13,.034);
+     const groups=[[.12,1.30],[.29,1.18],[.45,1.44],[.64,1.64],[.79,1.95],[.88,1.43]] as const;
+     for(const [mid,width] of groups){const u=w.L*mid;
+      for(const row of [0,1]){if(row===0&&mid>.6)continue;const y=1.03+2.35*row;
+       w.rect("visibleReveal","warmBand",u-width*.52,u+width*.52,y-.08,y+1.50,.044);
+       w.rect("visibleFrame","frame",u-width*.47,u+width*.47,y,y+1.43,.052);
+       w.rect("publicGlass","smokeGlass",u-width*.40,u+width*.40,y+.08,y+1.35,.063);
+       if(s.lod!=="far"){w.rect("transom","frame",u-width*.40,u+width*.40,y+.99,y+1.05,.072);
+         if(width>1.5)w.rect("pairedMullion","frame",u-.032,u+.032,y+.08,y+1.35,.072);}
+      }
+     }
+     w.rect("shallowParapet","brownSlateRoof",0,w.L,5.89,6,.067);
+   }continue;
+  }
+  if(g.id==="3115918087"){
+   for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);
+    if(w.nz>.88){
+     w.rect("paintGround","sill",0,w.L,.13,2.95);const c=w.L*.50,lo=w.L*.18,hi=w.L*.81;
+     s.tri(key+".publicMuralSky","wall","roofCyan",w.v(lo,.72,.043),w.v(hi,.92,.043),w.v(c,2.26,.043),w.normal);
+     s.tri(key+".publicMuralSky","wall","roofCyan",w.v(hi,.92,.043),w.v(hi,1.83,.043),w.v(c,2.26,.043),w.normal);
+     s.tri(key+".publicMuralMeadow","wall","storefrontGreen",w.v(lo,.6,.049),w.v(hi,.84,.049),w.v(c*.99,1.50,.049),w.normal);
+    }else if(w.nx<-.88){
+     w.rect("greyCladding","sill",0,w.L,.12,2.93);
+     for(const t of [.20,.48,.77]){const u=w.L*t;w.rect("bluePanel","darkBlue",u-.82,u+.82,.40,2.27,.048);
+      if(s.lod!=="far")w.rect("panelFrame","zinc",u-.86,u+.86,2.23,2.33,.056);}
+    }
+    if(w.nz>.88||w.nx<-.88)w.rect("edgeMetal","roof",0,w.L,2.91,3,.077);
+   }continue;
+  }
 
   if(g.id==="1580474964"&&r.length===4){partialGable(s,key,r);continue;}
   if(g.id==="1580474764"){
