@@ -94,6 +94,12 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const eightParts = eightDiagnostics.flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-eight-apron-")).map(m=>m.part);
     expect(eightParts).toHaveLength(19);
     expect(new Set(eightParts).size).toBe(19);
+    const fourSlots = streetParking.slots.filter(p=>p.id.startsWith("kondratovo-four-apron-"));
+    const fourDiagnostics = await Promise.all(fourCourtCells.map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
+    const fourParts = fourDiagnostics.flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-four-apron-")).map(m=>m.part);
+    expect(fourSlots).toHaveLength(8);
+    expect(fourParts.sort()).toEqual(fourSlots.map(p=>"diagnostic/virtual-parking/"+p.id).sort());
+    expect(fourSlots.every(p=>"autoPlace" in p&&p.autoPlace===false)).toBe(true);
     expect(streetParking.slots.filter(p=>p.id.startsWith("kondratovo-eight-apron-")).every(p=>"autoPlace" in p&&p.autoPlace===false)).toBe(true);
     for (const [i, [, prefix]] of cases.entries()) {
       const expected = parts(full, prefix);
