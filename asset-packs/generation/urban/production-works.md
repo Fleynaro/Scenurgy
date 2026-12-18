@@ -1,0 +1,22 @@
+# Production works on Russian industrial frontage
+
+The planner adds actual industrial production halls to zoned city plots, using the existing
+[Buildings → Industrial builder](../../buildings/industrial/README.md). It does not rename a warehouse, add buildings to a depot, claim an active rail spur, or convert residential or service parcels.
+
+A candidate needs a complete, level and dry industrial lease, including its access envelope,
+an existing signed street with a compatible at-grade sidewalk, clearance from other rights, and an owner that can host every mandatory anchor. An explicit `industry: 0` keeps the conventional repair and loading inventory. On a suitable lease a seeded, context-weighted choice uses either a taller monitor-roof works (a simple extraction stack can fit a deeper heavy-production lot) or a lower north-light fabrication hall. Differences include roof structure and clearance, hall width, structural bay count, storefront openings, service stock and side yard. Materials come from the normal procedural provider. No reference photos enter assets.
+
+The truck apron and paved staging strip fit one native road crossing and support the finished hall. A precast concrete or steel perimeter (according to the works and local fabric) has separate genuinely open vehicle and staff absences; no hidden leaf
+spans either. The grade staff door links to the existing sidewalk by its narrow independent
+native route. In the loading-yard flank the same installed utility providers supply a ventilated
+cabinet on its casting, raised extraction unit and multiple supported pipe lengths staged for loading.
+They stay out of the truck manoeuvring lane and clear of the staff slabs. Native bounds and indexed stock are preflighted as one group. If a body or fence rejects, resolve the conventional workyard first; only its own successful native course can be allowed to cut the existing curb. The current short lot is meant for a city-side factory or fabrication plant, not a full combined heat-and-power station or refinery. The distinct [thermal station and refinery site planner](industry-siting.ts) still owns
+those thresholds, authored large parcels, community setbacks, and its own approach geometry.
+
+Run `npx vitest run tests/integration/vector/russian-production-works.test.ts`. The fixture
+uses two different industrial parcels (162 and 194), three native LODs, an explicit zero production
+control, a municipal service parcel, a preserved selected workshop pin, and injected native
+cabinet refusal. Queries sample actual indexed ramp, slab, pipe supports and staff contacts,
+without replacing parts with bounding-box proxies.
+
+References: [Kamsky Cable galleries](https://kamkabel.ru/media-center/gallery/), [a historical overview with a production-hall and yard view](https://www.aluminas.ru/upload/documents/Kniga_90_let_aluminievoy_otrasli.pdf#page=37), [Perm CHP exterior](https://commons.wikimedia.org/wiki/File:Perm_CHP-6.jpg), and [Samara polytechnic archive industrial panorama](https://samgtu.ru/uploads/gazeta-file/2016_1-d2a4b0694c.pdf#page=6) (architecture and allocation reference only).

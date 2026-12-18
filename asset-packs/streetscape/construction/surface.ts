@@ -31,7 +31,9 @@ export const stock = {
   amber: "diffuser",
   green: "diffuser",
 } as const;
-export type Stock = keyof typeof stock;
+/** Additive cast-concrete stock. Old fixture editions still use their original manifest. */
+export const currentStock = { ...stock, concrete: "concrete" } as const;
+export type Stock = keyof typeof currentStock;
 /** Wall thickness is geometric. Only clear glazing transmits a ray. */
 export const glassTransmission = 0.76;
 /** @param p - Admitted recipe, not UI state.
@@ -71,6 +73,7 @@ export function palette(p: GalleryValues) {
     trim: { stock: "metal", ...paint, rgb: color("trim", 0xcb9844), metallic: 0.77 },
     stone: { stock: "stone", rgb: color("stone", 0xc0af94), roughness: 0.9, weathering: wear },
     joint: { stock: "concrete", rgb: color("joint", 0x796b60), roughness: 0.97, weathering: wear },
+    concrete: { stock: "concrete", rgb: color("concrete", 0xa8aaa6), roughness: 0.91, weathering: wear },
     glass: {
       stock: "glass",
       rgb: color("glass", 0x92c7ce),

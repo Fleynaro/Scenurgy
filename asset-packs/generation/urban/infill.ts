@@ -85,6 +85,7 @@ import { bed, sodBanks } from "./terrace";
 import { retainedFoundation, type ContactStock } from "./retained-foundation";
 import { rolledGardenBank } from "./rolled-garden-bank";
 import { industrialCourt, resolveWorkyard, workyardApproachId } from "./industrial-court";
+import { productionApproachId } from "./industrial-production";
 import { districtCottage } from "./soft-district";
 import { civicFrontage, isLandmark, neighbourhoodInstitution } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
@@ -213,8 +214,8 @@ function forHousehold(lot: Parcel, slot: Slot, candidate: Kind, input: PageInput
  * @param survey - Adjacent streets and existing access already measured.
  * @param skipCivic - Retry the unmodified baseline after failed civic stock.
  * @returns Only whole automatic programmes admitted before road cuts. */
-function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false): Slot[] {
-  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard, skipInnerYard);
+function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false): Slot[] {
+  const slots = planFrontage(lot, input, survey, skipCivic, skipWorkyard, skipInnerYard, skipProduction);
   const overlap = input.landUseOverlap;
   if (!overlap || !slots.length) return slots;
   const choices = slots.flatMap(slot => {
@@ -250,7 +251,7 @@ function divide(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = 
  * @param input - Immutable drawing and seed.
  * @returns Non-intersecting strips along an entrance. Keep clear space at
  * the door centre, and give a footway a separate civic/service margin. */
-function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false): Slot[] {
+function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCivic = false, skipWorkyard = false, skipInnerYard = false, skipProduction = false): Slot[] {
   const { id, yaw, depth, verge } = lot;
   if (lot.industrialCorner)
     return !skipWorkyard&&survey ? industrialCourt(lot,input,survey,"compact")??[] : [];
@@ -298,7 +299,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   if (lot.terraceCourt) return [...lot.terraceCourt];
   if (lot.bench) return homestead(lot, input.map.seed, pavementRise) ?? [];
   if (survey && !skipWorkyard && input.landUseCovers) {
-    const court = industrialCourt(lot, input, survey);
+    const court = industrialCourt(lot, input, survey, "industrial", !skipProduction);
     if (court) return court;
   }
   const options = zoning(lot, pick, districtCottage(lot,input.map.seed));
@@ -924,8 +925,16 @@ export async function infill(
     if (local && slots.some(slot => workyardApproachId(slot.id))) {
       // All anchors have the same owner. Resolve the real hall thresholds
       // and the apron before changing any part of the street.
-      const resolved = await resolveWorkyard(slots, lot.yaw, (slot, offer) =>
-        input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at))));
+      const realize = (slot: Slot, offer: Kind) =>
+        input.resolve(stockRequest(input, lot, slot, offer, input.contextAt(slot.at)));
+      let resolved = await resolveWorkyard(slots, lot.yaw, realize);
+      if (!resolved && slots.some(slot => productionApproachId(slot.id))) {
+        // A missing fenced court never spends the older, verified loading
+        // right. Check its exact native stock before making any road cut.
+        const ordinary = divide(lot, input, survey, false, false, false, true);
+        if (ordinary.some(slot => workyardApproachId(slot.id)))
+          resolved = await resolveWorkyard(ordinary, lot.yaw, realize);
+      }
       if (resolved) {
         slots = resolved.slots;
         certifiedStock = resolved.stock;

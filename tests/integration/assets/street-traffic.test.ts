@@ -13,7 +13,8 @@ function card(id: string) {
 }
 
 it("exports independent traffic fixtures without rewriting pinned street editions", () => {
-  expect(streetscape.current.manifest.version).toBe("1.7.0");
+  expect(streetscape.current.manifest.version).toBe("1.8.0");
+  expect(streetscape.retained[7]?.manifest.version).toBe("1.7.0");
   expect(streetscape.retained[6]?.manifest.version).toBe("1.6.0");
   const street15 = streetscape.retained[5]?.manifest;
   expect(street15?.version).toBe("1.5.0");

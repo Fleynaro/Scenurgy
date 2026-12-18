@@ -42,9 +42,16 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
     ? { ...r, classId: "street-light", streetside: "square" as const }
     : r;
   const profile = { ...streetFinish(site), ...regional };
+  // Show cast panels and factory portals in Models, but never roll them
+  // into ordinary garden, civic or medieval fences. A factory explicitly
+  // configures its surveyed span and cast stock instead.
+  const presets = key === "fence"
+    ? card.presets.filter(({ values }) =>
+        values.panelPattern === "standard" && values.gatewayMode === "none")
+    : card.presets;
   const initial = Object.keys(profile).length
-    ? card.presets[0]
-    : card.presets[Math.floor(dice(r.seed, key + ":profile") * card.presets.length)];
+    ? presets[0]
+    : presets[Math.floor(dice(r.seed, key + ":profile") * presets.length)];
   if (!initial) throw Error("No compatible stock recipe");
   const c = r.context ?? {};
   const cost = c.cost ?? 0.24 + 0.55 * dice(r.seed, key + ":craft"),
@@ -118,7 +125,15 @@ function register(namespace: string, cards: readonly GalleryBuilder[]): Provider
           );
         }
         const model = await card.build(values);
-        return assetResult(r, id, values, model.meshes, 0, undefined, card.contact);
+        // The extra dormant controls must not change normal fence packets
+        // or their signed stock estimates. Active cast stock keeps its full recipe.
+        const projected = card.id === "fence" && values.panelPattern === "standard" &&
+            values.gatewayMode === "none"
+          ? Object.fromEntries(Object.entries(values).filter(([k]) =>
+                !(k.startsWith("panel") ||
+                  k === "reverseRelief" || k === "concrete" || k.startsWith("gateway"))))
+          : values;
+        return assetResult(r, id, projected, model.meshes, 0, undefined, card.contact);
       },
     };
   });

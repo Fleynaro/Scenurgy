@@ -9,6 +9,8 @@ import { allocate } from "./projection";
 import type { Slot } from "./pockets";
 import { planUtilities } from "./utilities";
 import { occupiedStaffJoint, staffApproach } from "./industrial-staff";
+import { productionApproachId, productionBuilt, productionCourt, productionHallId, productionJoint, productionPerimeterId } from "./industrial-production";
+import { productionStockBuilt, productionStockId } from "./industrial-production-stock";
 
 const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
@@ -17,7 +19,7 @@ const compactApproach = ":compact-workyard:approach";
 
 /** Both private approaches use the same certified public kerb drop. */
 export const workyardApproachId = (id: string) =>
-  id.endsWith(workyardApproach) || id.endsWith(municipalApproach) || id.endsWith(compactApproach);
+  id.endsWith(workyardApproach) || id.endsWith(municipalApproach) || id.endsWith(compactApproach) || productionApproachId(id);
 
 /** @param a - Physical slot or road datum. @param b - Anchor of the whole lease.
  * @returns Whether both anchors belong to one native projection owner. */
@@ -31,10 +33,12 @@ function sameOwner(a: XZ, b: XZ) {
  * @param survey - Original grade, named road pieces and neighbouring lots.
  * @param programme - Full loading court, local fleet base, or compact light industry.
  * Non-paired programmes reuse a frontage only after a housing proposal was excluded.
+ * @param allowProduction - Permit the optional whole production plan. Native rejection retries the ordinary workyard once.
  * @returns An atomic complex with its public access fitted to existing roads.
  * The receiver owns one local driveway tablet, not a district or a through street. */
 export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurvey,
   programme: "industrial" | "service" | "compact" | "inferred" = "industrial",
+  allowProduction = true,
 ) {
   const inferred = programme === "inferred";
   const compact = programme === "compact" || inferred;
@@ -148,6 +152,17 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
     const offer = [hall, approach(head, compactApproach)];
     return offer.every(s => sameOwner(s.at, at)) ? offer : undefined;
   }
+  /** Reuse the exact grade and ownership for separate staff access. */
+  const fitStaff = (hall: Slot, pad: Slot) => staffApproach(hall, pad, yaw, (p, w, length) => {
+    const strip = corners(offset(pad.at, yaw, p.x, p.z), yaw, w, length);
+    const box = boundsOf(strip);
+    return !!covers?.(strip, permitted) && !input.protectedLand?.(strip) &&
+      !input.reservations.some(r => r.id.startsWith("pin:") && touches(r.bounds, box));
+  });
+  if (allowProduction && use === "industrial") {
+    const candidate = productionCourt(lot, c, basis, back, padWidth, rise, approach, fitStaff);
+    if (candidate?.every(slot => sameOwner(slot.at, at))) return [...candidate];
+  }
   const body = Math.min(18.5, Math.floor(width - 4.7) / 2);
   const length = Math.min(21, Math.floor((depth - 13.1) * 2) / 2);
   const workLength = Math.max(18, length - (basis("workshop-depth") < .5 ? 2 : 2.5));
@@ -175,16 +190,6 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
   if (2 * x < body + 1.35) return;
 
   const apron = approach(head, use === "service" ? municipalApproach : workyardApproach);
-  /** @param p - Proposed outer footway centre in local apron metres.
-   * @param w - Clear walkway width in metres. @param length - Full surveyed run.
-   * @returns Permission within the already-owned grade; a late fence pin or
-   * special land never becomes a request to cut a new opening. */
-  const footFits = (p: XZ, w: number, length: number) => {
-    const strip = corners(offset(apron.at, yaw, p.x, p.z), yaw, w, length);
-    const box = boundsOf(strip);
-    return !!covers?.(strip, permitted) && !input.protectedLand?.(strip) &&
-      !input.reservations.some(r => r.id.startsWith("pin:") && touches(r.bounds, box));
-  };
   if (use === "service") {
     // One multi-bay maintenance hall, never a railway depot or a factory. Reserve
     // a full-height vehicle staging lane by its flank rather than a second shed.
@@ -207,12 +212,12 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
       } }],
     };
     return [garage, apron].every(s => sameOwner(s.at, at))
-      ? [...staffApproach(garage, apron, yaw, footFits)] : undefined;
+      ? [...fitStaff(garage, apron)] : undefined;
   }
   // The occupied workshop receives the foot route. The adjacent freight-only
   // warehouse retains its independent truck apron, roof, and portal.
   const slots = [bay("warehouse", x * hand, bulkLength),
-    ...staffApproach(bay("workshop", -x * hand, workLength), apron, yaw, footFits)];
+    ...fitStaff(bay("workshop", -x * hand, workLength), apron)];
   return slots.every(slot => sameOwner(slot.at, at)) ? slots : undefined;
 }
 
@@ -222,7 +227,9 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
  * No driveway cut may survive a rejected hall or surface. */
 export function workyardStockFits(slot: Slot, stock: Asset) {
   const paving = workyardApproachId(slot.id);
-  if (stock.providerId !== (paving ? "base.public-paving" : "buildings.industrial") ||
+  const perimeter = productionPerimeterId(slot.id);
+  const prepared = productionStockId(slot.id);
+  if ((!perimeter && !prepared && stock.providerId !== (paving ? "base.public-paving" : "buildings.industrial")) ||
       !stock.meshes.some(m => m.indices.length > 0)) return false;
   const yaw = (slot.turn ?? 0) - (stock.frontYaw ?? 0);
   const at = offset({x:0,z:0}, yaw, -(stock.anchor?.x ?? 0), -(stock.anchor?.z ?? 0));
@@ -233,6 +240,8 @@ export function workyardStockFits(slot: Slot, stock: Asset) {
   }
   if (paving) return ["service-lane", "service-bay", "service-table"].every(
     material => stock.meshes.some(m => m.material === material && m.indices.length > 0));
+  if (prepared) return productionStockBuilt(stock, slot.options[0]?.classId ?? "");
+  if (perimeter || productionHallId(slot.id)) return productionBuilt(stock, !perimeter);
   if (slot.id.endsWith(":fleet-service:maintenance")) {
     // Match genuine opposing jambs at each entrance; two fragments of one
     // door do not make a multi-bay hall. All LODs must retain the openings.
@@ -271,7 +280,11 @@ export async function resolveWorkyard(
     if (item.issue || !workyardStockFits(slot, item.asset)) return;
     baseline.set(slot.id, item.asset);
   }
-  const fallback = { slots: original, stock: baseline };
+  const production = original.some(s => productionApproachId(s.id));
+  if (production && !productionJoint(preferred, baseline, yaw)) return;
+  // The factory fence has a separate measured staff gap. A missing walking
+  // partner cannot leave that gate stranded or cut a different street.
+  const fallback = production ? undefined : { slots: original, stock: baseline };
   if (!hall || !apron) return fallback;
   const fresh = new Map(baseline);
   for (const slot of [hall, apron]) {
