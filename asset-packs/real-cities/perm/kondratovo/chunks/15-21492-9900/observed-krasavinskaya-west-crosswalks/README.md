@@ -1,0 +1,5 @@
+# West Krasavinskaya pedestrian cross-links
+
+Three original MapToGame 15/21492/9900 pedestrian segments `2255813`, `6474290` and `10626501` join the two currently rendered footways `10372808` and `14653110` between lawn strips. Ground panoramas corroborate the ordinary paved walks and division by greens; these are not road crossings, inferred property access or new parking. Original axis lengths total 41.03471 m. Six physical pavement joins close at 0 m. The original source axis end offsets (2.53–15.19 cm) are recorded; no centerline is snapped, stretched or hidden by a connector. Add the previously unrendered footprint of source lawn `1133327`, 124.95439 m² remaining after retaining earlier surfaces.
+
+Existing crossovers, southern and inner court projects, buildings and fences are untouched. Two game cells carry these triangles at the actual source footway Y, not in the far global framing map. Run `python compile.py --check` and the scoped integration test to verify the result.
