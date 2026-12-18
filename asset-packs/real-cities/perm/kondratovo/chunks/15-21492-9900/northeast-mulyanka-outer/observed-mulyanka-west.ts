@@ -1,3 +1,4 @@
+import {drawShkolnayaCourtPlay,shkolnayaCourtPlay,shkolnayaCourtPlayBounds} from "./observed-shkolnaya-court-play";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../construction/observed-model";
 
 /** MapToGame at exact measured walls; links meet the archived metres-frame
@@ -132,6 +133,8 @@ function touch(id:string,[e,n]:XZ){
 for(const p of path)for(const q of rect(p))touch(cellAt(midpoint(p.a,p.b)),q);
 for(const t of signedReturnTriangles)for(const p of t)touch(returnTriangleCell,p);
 for(const {p} of plays){touch(cellAt(p),[p[0]-1.7,p[1]-1.6]);touch(cellAt(p),[p[0]+1.7,p[1]+1.6]);}
+touch(shkolnayaCourtPlay.cell,[shkolnayaCourtPlayBounds[0],shkolnayaCourtPlayBounds[1]]);
+touch(shkolnayaCourtPlay.cell,[shkolnayaCourtPlayBounds[2],shkolnayaCourtPlayBounds[3]]);
 export const mulyankaWestObservedBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** A small sample of the actual yard layout: two outdoor ping-pong tables
@@ -171,5 +174,6 @@ export function drawMulyankaWestObservedGround(d:Survey,id?:string):number{
   n++;
  }
  for(const [i,p] of plays.entries())if(id===undefined||cellAt(p.p)===id)play(d,p,i);
+ drawShkolnayaCourtPlay(d,id);
  return n;
 }
