@@ -1,3 +1,4 @@
+import {drawVodoprovodnayaSouthwestLoop,vodoprovodnayaSouthwestLoopBounds} from "../vodoprovodnaya-southwest-loop/index";
 import {drawVodoprovodnayaSouthBranch,vodoprovodnayaSouthBranchBounds} from "../vodoprovodnaya-south-branch/index";
 import {drawPolevayaSouthwestLoop,polevayaSouthwestLoopBounds} from "../polevaya-southwest-loop/index";
 import {drawPolevayaLowerWestLoop,polevayaLowerWestLoopBounds} from "../polevaya-lower-west-loop/index";
@@ -19,7 +20,7 @@ const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<
 export const northwestPublicBranchesEvidence=generated;
 /** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
 const bounds:Record<string,Box>={...generated.bounds as unknown as Record<string,Box>};
-for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds),...Object.entries(outerStroiteleyGroundBounds),...Object.entries(stroiteleySharedCourtBounds),...Object.entries(westDetstvaLoopBounds),...Object.entries(detstvaBerezLinkBounds),...Object.entries(polevayaEastLinkBounds),...Object.entries(polevayaWestLoopBounds),...Object.entries(polevayaLowerWestLoopBounds),...Object.entries(polevayaSouthwestLoopBounds),...Object.entries(vodoprovodnayaSouthBranchBounds)]){
+for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds),...Object.entries(outerStroiteleyGroundBounds),...Object.entries(stroiteleySharedCourtBounds),...Object.entries(westDetstvaLoopBounds),...Object.entries(detstvaBerezLinkBounds),...Object.entries(polevayaEastLinkBounds),...Object.entries(polevayaWestLoopBounds),...Object.entries(polevayaLowerWestLoopBounds),...Object.entries(polevayaSouthwestLoopBounds),...Object.entries(vodoprovodnayaSouthBranchBounds),...Object.entries(vodoprovodnayaSouthwestLoopBounds)]){
  const a=bounds[id];
  bounds[id]=a?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:b;
 }
@@ -42,5 +43,5 @@ export function drawNorthwestPublicBase(d:Survey,cell?:string):number{
  }return n;
 }
 export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false):number{
- return drawNorthwestPublicBase(d,cell)+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell)+drawWestDetstvaLoop(d,cell)+drawDetstvaBerezLink(d,cell)+drawPolevayaEastLink(d,cell)+drawPolevayaWestLoop(d,cell)+drawPolevayaLowerWestLoop(d,cell)+drawPolevayaSouthwestLoop(d,cell)+drawVodoprovodnayaSouthBranch(d,cell));
+ return drawNorthwestPublicBase(d,cell)+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell)+drawWestDetstvaLoop(d,cell)+drawDetstvaBerezLink(d,cell)+drawPolevayaEastLink(d,cell)+drawPolevayaWestLoop(d,cell)+drawPolevayaLowerWestLoop(d,cell)+drawPolevayaSouthwestLoop(d,cell)+drawVodoprovodnayaSouthBranch(d,cell)+drawVodoprovodnayaSouthwestLoop(d,cell));
 }
