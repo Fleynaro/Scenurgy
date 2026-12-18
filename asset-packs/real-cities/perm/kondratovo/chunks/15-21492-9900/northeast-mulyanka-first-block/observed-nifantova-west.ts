@@ -56,7 +56,7 @@ export function drawNifantovaWestFace(s:Survey,owner:string,part:string,faceKey:
    const y=base+k*step,yt=y+step,u="row-"+j+"-"+k;
    const a=y+step*.4,b=y+step*.875;
    const left=l+(mode==="stair"?pw*.20:.115),right=r-(mode==="stair"?pw*.22:.115);
-   const stock:Ink=mode==="stair"?"pale":"fadedZincRoof",kind=mode==="stair"?"westBeigeStairPier":"westLoggiaCladding";
+   const stock:Ink=mode==="stair"?"kondratovoFourSand":"baseGray",kind=mode==="stair"?"westBeigeStairPier":"westLoggiaCladding";
    panel(u+".apron",kind,stock,l,r,y,a);
    panel(u+".cap",kind,stock,l,r,b,yt);
    panel(u+".left",kind,stock,l,left,a,b);
@@ -92,16 +92,16 @@ export function drawNifantovaWestFace(s:Survey,owner:string,part:string,faceKey:
  const depth=far?-.02:-.30;
  let cursor=l;
  for(const [i,m] of nifantovaWestEvidence.vestibuleLeaves.entries()){
-  panel("recess-"+i,"westVestibuleBacking","shopCharcoal",cursor,m-.52,0,3.36,depth);
+  panel("recess-"+i,"westVestibuleBacking","seamConcrete",cursor,m-.52,0,3.36,depth);
   glass("portal-"+i,m-.52,m+.52,0,2.29,1,depth,"westWitnessedVestibuleGlazing");
-  panel("transom-"+i,"westVestibuleBacking","shopCharcoal",m-.52,m+.52,2.29,3.36,depth);
+  panel("transom-"+i,"westVestibuleBacking","seamConcrete",m-.52,m+.52,2.29,3.36,depth);
   cursor=m+.52;
  }
- panel("recess-right","westVestibuleBacking","shopCharcoal",cursor,r,0,3.36,depth);
+ panel("recess-right","westVestibuleBacking","seamConcrete",cursor,r,0,3.36,depth);
  if(!far){
-  s.quad(pre+".vestibule.lining.s","westVestibuleLining","shopCharcoal",at(l,0),at(l,0,depth),at(l,3.36,depth),at(l,3.36),[ux,0,uz]);
-  s.quad(pre+".vestibule.lining.n","westVestibuleLining","shopCharcoal",at(r,0,depth),at(r,0),at(r,3.36),at(r,3.36,depth),[-ux,0,-uz]);
-  s.quad(pre+".vestibule.soffit","westVestibuleLining","shopCharcoal",at(l,3.36),at(r,3.36),at(r,3.36,depth),at(l,3.36,depth),[0,-1,0]);
+  s.quad(pre+".vestibule.lining.s","westVestibuleLining","baseGray",at(l,0),at(l,0,depth),at(l,3.36,depth),at(l,3.36),[ux,0,uz]);
+  s.quad(pre+".vestibule.lining.n","westVestibuleLining","baseGray",at(r,0,depth),at(r,0),at(r,3.36),at(r,3.36,depth),[-ux,0,-uz]);
+  s.quad(pre+".vestibule.soffit","westVestibuleLining","baseGray",at(l,3.36),at(r,3.36),at(r,3.36,depth),at(l,3.36,depth),[0,-1,0]);
   s.quad(pre+".vestibule.floor","westVestibuleLining","seamConcrete",at(l,0,depth),at(r,0,depth),at(r,0),at(l,0),[0,1,0]);
  }
  panel("roof-coping","sourceRoofEdge","roof",0,L,top,w.top);
