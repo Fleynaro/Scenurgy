@@ -26,7 +26,7 @@ describe("northern silhouette extensions",()=>{
    for(const lod of ["near","mid","far"] as const){
      const d=new Survey(lod);
      expect(drawNorthernSilhouettes(d)).toEqual({silhouetteBuildings:5,silhouetteVolumes:14,
-       silhouetteFacadeStations:15,silhouetteResidentialDoors:1}); // the verified south 2A wall adds three distinct views
+       silhouetteFacadeStations:24,silhouetteResidentialDoors:1}); // Per-owner counts: 2/2 (7), 2/4 (5), №3 (2), №11 (3), 2A (7).
      const m=d.model();
      expect(m.meshes.every(mesh=>mesh.positions.every(Number.isFinite))).toBe(true);
      sizes.push(m.meshes.reduce((s,x)=>s+x.indices.length/3,0));
