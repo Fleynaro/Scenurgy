@@ -37,6 +37,8 @@ import { poputnayaLesnayaCellBounds } from '../../asset-packs/real-cities/perm/k
 import { krasavinskayaWestBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/krasavinskaya-west-gap";
 import { westMulyankaLoopBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/river-west-loop-completion";
 import { sportivnayaNikolskayaCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/sportivnaya-nikolskaya";
+import { observedStroiteleyBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/stroiteley-observed-row";
+import { southwestMidStreetDetailBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/southwest-mid-streets/street-detail";
 import { slobodskayaSvetlayaCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/slobodskaya-svetlaya";
 import { centralSlobodskayaCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/central-slobodskaya";
 import { lesnayaSouthBlockCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21488-9901/lesnaya-south-block";
@@ -56,7 +58,7 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
   const expandedIds=Object.keys(districtExpansionCellBounds);
-  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds),...kirovaTaezhnayaCells,...Object.keys(stroiteleyJunctionBounds),...Object.keys(shkolnayaWestSeamBounds),...Object.keys(bulkDistrictCellBounds),...Object.keys(mulyankaCrossingCellBounds),...Object.keys(northwestHousingBounds),...Object.keys(mulyankaSurfaceCellBounds),...Object.keys(artemyevskayaCellBounds),...Object.keys(taezhnayaRaduzhnayaCellBounds),...Object.keys(northeastNifantovaCellBounds),...Object.keys(shosseynayaNetworkBounds),...Object.keys(westMulyankaNeighborhoodCellBounds),...Object.keys(raduzhnayaNorthwestCellBounds),...Object.keys(yablokovaMiddleLinkBounds),...Object.keys(northeastKrasavinskayaNetworkCellBounds),...Object.keys(northwestPublicBranchesBounds),...Object.keys(shkolnayaFootwaysBounds),...Object.keys(southwestMidStreetBounds),...Object.keys(northMulyankaSurfaceBounds),...Object.keys(poputnayaLesnayaCellBounds),...Object.keys(krasavinskayaWestBounds),...Object.keys(westMulyankaLoopBounds),...Object.keys(lesnayaNorthBlockCellBounds),...Object.keys(artemyevskayaPublicCellBounds),...Object.keys(lesnayaWestBlockCellBounds),...Object.keys(lesnayaSouthBlockCellBounds),...Object.keys(centralSlobodskayaCellBounds),...Object.keys(slobodskayaSvetlayaCellBounds),...Object.keys(sportivnayaNikolskayaCellBounds)]));
+  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds),...kirovaTaezhnayaCells,...Object.keys(stroiteleyJunctionBounds),...Object.keys(shkolnayaWestSeamBounds),...Object.keys(bulkDistrictCellBounds),...Object.keys(mulyankaCrossingCellBounds),...Object.keys(northwestHousingBounds),...Object.keys(mulyankaSurfaceCellBounds),...Object.keys(artemyevskayaCellBounds),...Object.keys(taezhnayaRaduzhnayaCellBounds),...Object.keys(northeastNifantovaCellBounds),...Object.keys(shosseynayaNetworkBounds),...Object.keys(westMulyankaNeighborhoodCellBounds),...Object.keys(raduzhnayaNorthwestCellBounds),...Object.keys(yablokovaMiddleLinkBounds),...Object.keys(northeastKrasavinskayaNetworkCellBounds),...Object.keys(northwestPublicBranchesBounds),...Object.keys(shkolnayaFootwaysBounds),...Object.keys(southwestMidStreetBounds),...Object.keys(northMulyankaSurfaceBounds),...Object.keys(poputnayaLesnayaCellBounds),...Object.keys(krasavinskayaWestBounds),...Object.keys(westMulyankaLoopBounds),...Object.keys(lesnayaNorthBlockCellBounds),...Object.keys(artemyevskayaPublicCellBounds),...Object.keys(lesnayaWestBlockCellBounds),...Object.keys(lesnayaSouthBlockCellBounds),...Object.keys(centralSlobodskayaCellBounds),...Object.keys(slobodskayaSvetlayaCellBounds),...Object.keys(sportivnayaNikolskayaCellBounds),...Object.keys(observedStroiteleyBounds),...Object.keys(southwestMidStreetDetailBounds)]));
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
@@ -124,8 +126,8 @@ it("has one Yablokova 4 owner, the same full and streamed facade, and an indepen
   const owner=await card.spatial!.cell(mode,key,"far");
   expect(owner.facts?.nativeOwnerDraws).toBe(1);
   expect(collect(owner).length).toBeGreaterThan(0);
-  expect(collect(owner)).toEqual(collect(await card.build(mode)));
-  expect(collect(owner)).toEqual(collect(await card.spatial!.cell(mode,"overview","far")));
+  expect(collect(owner).sort()).toEqual(collect(await card.build(mode)).sort());
+  expect(collect(owner).sort()).toEqual(collect(await card.spatial!.cell(mode,"overview","far")).sort());
   expect(collect(await card.spatial!.cell(mode,"x9-z8","far"))).toEqual([]);
   const standalone=catalog.find(c=>c.id==="perm-kondratovo-yablokova-4")!;
   expect(standalone.spatial).toBeUndefined();
@@ -157,7 +159,9 @@ it("registers the five coarse Yablokova sources individually and streams each ex
     const owner=await provider.cell(vals,id,"far");
     const parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith("kondratovo."+gid+"."))).sort();
     expect(parts(owner).length).toBeGreaterThan(0);
-    expect(parts(owner)).toEqual(parts(layer));
+    expect(parts(owner).some(p=>p.includes(".base.schematicWindow."))).toBe(true);
+    expect(parts(layer).some(p=>p.includes(".base."))).toBe(false);
+    expect(parts(owner).filter(p=>p.includes(".roof."))).toEqual(parts(layer).filter(p=>p.includes(".roof.")));
     expect(owner.facts?.nativeOwnerDraws).toBeGreaterThanOrEqual(1);
   }
   expect((await provider.cell(vals,"x15-z9","far")).meshes.length).toBeGreaterThan(0);
