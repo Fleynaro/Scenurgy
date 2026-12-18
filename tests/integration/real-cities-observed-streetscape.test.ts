@@ -137,8 +137,12 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const eightWestSlots=streetParking.slots.filter(p=>p.id.startsWith("kondratovo-eight-west-"));
     expect(eightWestSlots).toHaveLength(17);
     expect(eightWestSlots.every(p=>"autoPlace" in p&&p.autoPlace===false)).toBe(true);
-    const eightWestGuides=(await Promise.all(eightFrontCells.map(id=>card.spatial!.cell({...values,view:"parking"},id,"mid")))).flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-eight-west-")).map(m=>m.part).sort();
-    expect(eightWestGuides).toEqual(eightWestSlots.map(p=>"diagnostic/virtual-parking/"+p.id).sort());
+    const eightWestGuides=(await Promise.all(eightFrontCells.map(id=>card.spatial!.cell({...values,view:"parking"},id,"mid")))).flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-eight-west-"));
+    expect(eightWestGuides.map(m=>m.part).sort()).toEqual(eightWestSlots.map(p=>"diagnostic/virtual-parking/"+p.id).sort());
+    expect(eightWestSlots.filter(p=>"headingPolarityReviewed" in p&&p.headingPolarityReviewed===false)).toHaveLength(5);
+    expect(eightWestGuides.filter(m=>m.indices.length===54)).toHaveLength(5);
+    expect(eightWestGuides.filter(m=>m.indices.length===57)).toHaveLength(12);
+    expect((await Promise.all(eightFrontCells.map(id=>card.spatial!.cell(values,id,"mid")))).flatMap(m=>m.meshes).some(m=>m.part.startsWith("diagnostic/virtual-parking/"))).toBe(false);
     const fourSlots = streetParking.slots.filter(p=>p.id.startsWith("kondratovo-four-apron-"));
     const fourDiagnostics = await Promise.all(fourCourtCells.map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
     const fourParts = fourDiagnostics.flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-four-apron-")).map(m=>m.part);
