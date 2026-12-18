@@ -59,6 +59,12 @@ describe("NE survey district",()=>{
   expect(tower.source.parts.map(p=>p.h)).toEqual([48,3]);expect(tower.spec.stations).toHaveLength(3);
   const a=new Survey("far");tower.place(a,"panorama");const m=a.model().meshes;
   expect(m.some(q=>q.surfaces?.some(v=>v.part.includes("partialPhotoDistantBay")))).toBe(true);
+  const close=new Survey("near");tower.place(close,"panorama");
+  const sourceOnly=new Survey("near");tower.place(sourceOnly,"archive");
+  const has=(s:Survey,k:string)=>s.model().meshes.some(q=>q.surfaces?.some(v=>v.part.includes(k)));
+  for(const role of ["observedStoneStorey","observedDisplayTransom","observedVerticalReveal","observedBayMullion"]){
+    expect(has(close,role)).toBe(true);expect(has(a,role)).toBe(false);expect(has(sourceOnly,role)).toBe(false);
+  }
   for(const finish of ["real-cities:chalk","real-cities:russet","real-cities:glass2"])expect(m.some(q=>q.material===finish)).toBe(true);
  });
 });

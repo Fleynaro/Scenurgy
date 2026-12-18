@@ -1,3 +1,4 @@
+import {nearSideElevation} from "../chunks/15-21491-9902/northeast-tower-street/west-elevation";
 import type {AreaTile,ArchiveBuilding,CM} from "../area/types";
 import {observedCard,Survey,type Ink,type XYZ} from "../../../construction/observed-model";
 
@@ -70,7 +71,7 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
     const rect=(tag:string,ink:Ink,u:number,v:number,lo:number,hi:number,offset=0)=>{
      if(v-u>.015&&hi-lo>.015)d.quad(wall+"."+tag,tag,ink,at(u,lo,offset),at(v,lo,offset),at(v,hi,offset),at(u,hi,offset),away);};
     const towerFinish=isTower&&ri===0?(spec.wallGroups?.brick.includes(i)?"russet":spec.wallGroups?.white.includes(i)?"chalk":spec.wallGroups?.glass.includes(i)?"glass2":undefined):undefined;
-    const verifiedWest=Boolean(towerFinish);
+
     const verifiedEast=photos&&ri===0&&((spec.photo==="yellow-hip"&&n[0]>.35)||
       (spec.photo==="cream-gable"&&isHouse&&(n[0]>.36||n[1]<-.60))||(clipped&&(n[0]<-.35||n[1]>.75)));
     const mural:Ink=towerFinish?towerFinish:verifiedEast?(creamUpper?"pale":"warmBrick"):isHouse?wallInk:smallInk;
@@ -90,22 +91,23 @@ export function roughNortheast(sheet:unknown,spec:RoughNeSpec){
      const nBay=Math.min(8,Math.max(1,Math.round(len/6)));for(let k=0;k<nBay;k++){const a=(k+.20)*len/nBay,b=(k+.53)*len/nBay;
       rect("partialPhotoDistantBay",towerFinish==="glass2"?"chalk":"glass2",a,b,2.4,h-.6,.029);}}
      continue;}
+    if(towerFinish){windows+=nearSideElevation(rect,len,h,towerFinish,d.lod);}else{
     // Openings on an unreviewed dwelling are indicated, not source evidence. No
     // speculative entrances or equipment on anonymous and non-residential shells.
     if(ri===0&&len>1.3&&h>1){rect("draftPlinth","stone",0,len,0,Math.min(.4,h*.18),.011);
      if(!hip)rect("draftCoping","zinc",0,len,h-.11,h,.014);}
     if(ri===0&&isHouse&&len>3.7&&h>4.5){
-     const rows=Math.min(18,Math.max(1,Math.round(h/3.05))),cols=Math.min(18,Math.max(1,Math.floor(len/(verifiedWest?3.05:4.15))));
+     const rows=Math.min(18,Math.max(1,Math.round(h/3.05))),cols=Math.min(18,Math.max(1,Math.floor(len/4.15)));
      const anchors=(spec.doors??[]).filter(q=>q[1]===part.id&&q[2]===pi&&q[3]===i);
-     for(let c=0;c<cols;c++){const u=len*(c+.5)/cols;const gl=verifiedWest&&(c%4===0||c%4===1);
-      const half=Math.min(gl?1.12:.72,len/cols*.37);
-      if(verifiedWest)rect("partialPhotoGlazingBay",gl?"glass2":towerFinish==="glass2"?"chalk":"darkBrick",u-half-.13,u+half+.13,1.9,h-.38,.027);
+     for(let c=0;c<cols;c++){const u=len*(c+.5)/cols;
+      const half=Math.min(.72,len/cols*.37);
       for(let j=0;j<rows;j++){
        if(j===0&&anchors.some(q=>Math.abs(dot([q[4]/100-(center?cx:0)-a[0],q[5]/100-(center?cz:0)-a[1]],t)-u)<1.50))continue;
-       const bot=(j+.26)*h/rows,top=Math.min(h-.25,bot+Math.min(gl?2.16:1.43,h/rows*.61));
-       rect(verifiedWest||verifiedEast?"partialPhotoOpening":"inferredOpening",gl?"smokeGlass":"glass2",u-half,u+half,bot,top,.048);windows++;
-       if(d.lod==="near"&&(verifiedWest||verifiedEast)){rect("partialPhotoMullion","frame",u-.023,u+.023,bot,top,.058);rect("partialPhotoSill","sill",u-half-.04,u+half+.04,bot-.05,bot,.059);}
+       const bot=(j+.26)*h/rows,top=Math.min(h-.25,bot+Math.min(1.43,h/rows*.61));
+       rect(verifiedEast?"partialPhotoOpening":"inferredOpening","glass2",u-half,u+half,bot,top,.048);windows++;
+       if(d.lod==="near"&&verifiedEast){rect("partialPhotoMullion","frame",u-.023,u+.023,bot,top,.058);rect("partialPhotoSill","sill",u-half-.04,u+half+.04,bot-.05,bot,.059);}
       }}
+    }
     }
     if(!ri)for(const q of spec.doors??[])if(q[1]===part.id&&q[2]===pi&&q[3]===i){
       const u=dot([q[4]/100-(center?cx:0)-a[0],q[5]/100-(center?cz:0)-a[1]],t);
