@@ -13,3 +13,9 @@ The selected map inventory contains 12 previously unowned groups in this sector:
 | 1580616074, 6992508280, 57228724 | Two neutral structures and one multipart public exterior. | No invented facade or service detail. |
 
 The full area and the gameplay streaming grid must replace the old shell by exact group ID rather than draw both. The statically imported card registry and the independently lazy gameplay loader registry are separate.
+## Public frontage at number 7
+
+`public-street.ts` adds pavement **beside** source street 6515563, a continuous front sidewalk with four residential approach gaps, five lawn sections and five unmarked street-side apron segments. The central ribbon and transverse public walk 10464407 remain archive geometry. 15 local 2023 panorama stations informed the ground-plane review: lengths along the source are fixed, but grass and asphalt lateral edges are visual estimates rather than cadastral outlines. The seam at 192 m east is clipped for the independent gameplay cells. No private-area route, paint or vehicle mesh is introduced.
+
+`parking-seven.ts` records 12 distinct two-camera stationary observations on the opposite public apron, not nominal capacity. Each entry has a native surveyed centre, inferred direction, source IDs, angle and uncertainty. All default to review, not automatic spawning: the photographed kerb/veg line and approximate class-width archive road do not guarantee clearance for a full vehicle. Parallel traffic, ambiguous vacancies and the transverse access were not converted to slots.
+
