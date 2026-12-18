@@ -16,8 +16,13 @@ const fourOutsidePorches={
 // Captured from 5a8668a3 before editing the northern architectural ranges.
 // Preserve the preceding porch work, roofs and every ordinary non-north wall.
 const fourOutsideNorth=["011a3c9946ca7eb0577d","b9011f249e1a5a29f61f","22f1b95a4ccd53f2aab4"] as const;
-// Baseline 8927bcb6 excludes only the precisely surveyed south wing faces.
-const sixAOutsideSouthRetail=["0ecfe2b5e00a9ab4a916","a9ab9daa6e7dbc84b1c2","07938f37cf3b211544d6"] as const;
+// The south-retail exclusion still checks every other surface, including the seven new
+// northern faces. Its pre-north receipt was 8927bcb6; remeasured at e200bc49.
+const sixAOutsideSouthRetail=["0752b8c45aaeb11ba537","ce525cb2c1dca76d35ff","7c5367befb0612e7da46"] as const;
+// Independently identical before and after the north-only revision. This excludes exactly
+// those seven faces, so the complete previous south-retail work, all four entrances, all
+// roofs and the other walls are locked to their pre-revision vertices, normals and finish.
+const sixAOutsideNorth=["29abf575ba1b0e32fa98","d5995a0a36cc18226bbf","607e206eecfcc5c4eaeb"] as const;
 describe("separate archived-address builders are immutable across additions",()=>{
  const owners=[
   // Only the six photographed porches and raised exterior thresholds
@@ -32,7 +37,7 @@ describe("separate archived-address builders are immutable across additions",()=
   // duplicated surface and its redundant trim are clipped. The separate
   // photo correction of the three south shop faces preserves that proof.
   {card:houseSixA, archive:["8795af2856adad218e7e","1b8660a59333ac8afefe","ae6cc5f36f3f052c3f89"],
-    panorama:["7e0e07119da25af30052","5d7010e8d113dc1b68d2","ea9172d89feb179099e0"]},
+    panorama:["8790e5b60bffce440424","5381807fa4712243f6de","979e311760233426fc40"]},
  ] as const;
  for(const owner of owners)for(const heightMode of ["archive","panorama"] as const)
   for(const [idx,lod] of (["near","mid","far"] as const).entries())
@@ -44,14 +49,17 @@ describe("separate archived-address builders are immutable across additions",()=
     }
     expect(h.digest("hex").slice(0,20)).toBe(owner[heightMode][idx]);
     if(owner.card===houseSixA&&heightMode==="panorama"){
-     const rows:string[]=[];
+     const rows:string[]=[],outsideNorth:string[]=[];
      for(const m of model.meshes)for(const r of m.surfaces??[]){
-      if(/^karlmarx6a\.1580524954\.facade\.0\.[345]\./.test(r.part))continue;
       const v=Array.from(m.indices.slice(r.firstIndex,r.firstIndex+r.indexCount),i=>
        [...m.positions.slice(i*3,i*3+3),...m.normals!.slice(i*3,i*3+3)]);
-      rows.push(JSON.stringify([r.part,r.partType,m.material,m.color,m.stock,m.roughness,m.metallic,v]));
+      const row=JSON.stringify([r.part,r.partType,m.material,m.color,m.stock,m.roughness,m.metallic,v]);
+      if(!/^karlmarx6a\.1580524954\.facade\.0\.[345]\./.test(r.part))rows.push(row);
+      if(!/^karlmarx6a\.105877677\.facade\.0\.(4|6|8|10|12|14|15)\./.test(r.part))outsideNorth.push(row);
      }
-     expect(createHash("sha256").update(rows.sort().join("\n")).digest("hex").slice(0,20)).toBe(sixAOutsideSouthRetail[idx]);
+     const digest=(r:string[])=>createHash("sha256").update(r.sort().join("\n")).digest("hex").slice(0,20);
+     expect(digest(rows)).toBe(sixAOutsideSouthRetail[idx]);
+     expect(digest(outsideNorth)).toBe(sixAOutsideNorth[idx]);
     }
     if(owner.card===houseFour){
      // Compare against the exact pre-porch geometry. Material buffers may
