@@ -1,3 +1,4 @@
+import {northWestKamskayaInfillFrontages} from "./north-west-infill-frontages";
 import {southWestKamskayaFrontages} from "./south-west-frontages";
 import {olderWestKamskayaFrontages} from "./older-west-frontages";
 import {middleWestKamskayaFrontages} from "./middle-west-frontages";
@@ -6,7 +7,7 @@ type Segment=readonly [number,number,number,number,number,number];
 type Cap=readonly [number,number,number,number,number,number,number];
 type Shape={readonly walls:readonly (readonly number[])[];readonly tops:readonly (readonly number[])[];readonly plans:readonly (readonly number[])[]};
 type Opening={u:number;y:number;w:number;h:number;kind:"window"|"door"|"panel"|"porch"|"vent";wall?:number;frame?:Ink;lights?:number};
-export type WestKamskayaFrontageProfile={id:string;row:number;stations:readonly number[];front:number;peak:number;eave:number;frontInk:Ink;sideInk:Ink;gableInk:Ink;roof:Ink;openings:readonly Opening[];canopy?:boolean;ridgeAt?:number;detailWall?:number;detailFrame?:Ink;bend?:{run:number;rise:number};clipGable?:{runM:number;rise:number};wallBands?:readonly {wall:number;top:number;ink:Ink}[];roofTrim?:Ink;frontQuoins?:Ink};
+export type WestKamskayaFrontageProfile={id:string;row:number;stations:readonly number[];front:number;peak:number;eave:number;frontInk:Ink;sideInk:Ink;gableInk:Ink;roof:Ink;roofAcross?:Ink;openings:readonly Opening[];canopy?:boolean;ridgeAt?:number;detailWall?:number;detailFrame?:Ink;bend?:{run:number;rise:number};clipGable?:{runM:number;rise:number};wallBands?:readonly {wall:number;top:number;ink:Ink}[];roofTrim?:Ink;frontQuoins?:Ink};
 /** Publicly visible materials only. Aligned bearings separate the two adjacent
  * green-roof houses, and repeated photos establish each selected front. Values
  * are local opening proportions, not source layout or signed-height overrides. */
@@ -20,7 +21,7 @@ export const westKamskayaObservedFrontages=[
  {id:"1580153674",row:784,stations:[1759222604,1759222608],front:1,peak:6,eave:3.36,frontInk:"civicCream",sideInk:"civicCream",gableInk:"civicCream",roof:"brownSlateRoof",
   openings:[{u:.26,y:1.76,w:.68,h:1.12,kind:"window"},{u:.48,y:1.21,w:.89,h:2.12,kind:"door"},{u:.73,y:1.79,w:1.17,h:1.23,kind:"window"}],canopy:true},
 ] as const satisfies readonly WestKamskayaFrontageProfile[];
-const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages].map(p=>[p.id,p]));
+const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages].map(p=>[p.id,p]));
 export const hasWestKamskayaObservedOpenings=(id:string)=>plans.get(id)?.openings.some(p=>p.kind==="window"||p.kind==="door")??false;
 const at=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
@@ -107,7 +108,10 @@ export function drawWestKamskayaObservedFrontage(s:Survey,id:string,g:Shape,o:XZ
    const runs=p.clipGable?[clip(clipped,gableClearance,1),clip(clipped,gableClearance,-1)]:[clipped];
    for(const run of runs)for(let j=2;j<run.length;j++){
     const a=run[0]!,b=run[j-1]!,c=run[j]!;
-    s.tri(k+".roof","observedPitchedRoof",p.roof,local(a,h(a)),local(b,h(b)),local(c,h(c)),[0,1,0]);
+    // The ridge split also bounds the observed patched sheet on cottages
+    // where the two slopes use different coverings.
+    const finish=p.roofAcross&&(distance(a)+distance(b)+distance(c)<0)?p.roofAcross:p.roof;
+    s.tri(k+".roof","observedPitchedRoof",finish,local(a,h(a)),local(b,h(b)),local(c,h(c)),[0,1,0]);
    }
   }
  }
