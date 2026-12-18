@@ -34,3 +34,9 @@ The 130 m-padded bounding box held 116 unique markers: 116 downloaded, zero know
 2. For the other eight candidates, seek new lawful public-street discovery coverage or owner-supplied public reference images. Where discovery is blocked, diagnose the search stage rather than treating it as a tile download failure. Do not infer permanent gaps or search closed premises.
 3. Mapped parking-point label 645728 now has two independently measured virtual parked poses in an unmarked gravel shoulder, not a predicted capacity. Four public stations gave both centres and independent headings. Candidate 645726 has a visible occupied margin in one 2025 view but no equivalent second clear view yet. Neither source marker is a polygon. Do not equate public observations with a legal/public parking claim.
 4. Preserve six original street centerlines (10813997, 14976221, 20324980, 2293599, 7084717, 7830579) and mapped surfacing across selection and streaming-cell boundaries. Source gallery cards are separate inspections, not an instruction to place their surfaces a second time. Compare loaded gameplay cells to full-scene inspection views.
+
+## Lane 2293416: the No. 5 pedestrian frontage
+
+Six 2025 oblique street stations confirm a narrow raised sidewalk and a tree/shrub belt on the north side of the driveway. Added 116 m of weathered walking surface and the short missing links between eight mapped paths and their existing residential entry positions. The original source driveway, approach IDs and walls were not moved. Exactly two 96 m runtime cells own the new ground geometry, with 186.17 m^2 of pavement and 327.57 m^2 of planting surface after subtracting known surfaces.
+
+The canopy bands have visible gaps at entries, and the seen larger trees use the existing shared forked-tree builder. Individual twigs and hidden individual bushes are procedural approximation. Meshes contain no vehicles, photos, storefront names or residential occupancy details.
