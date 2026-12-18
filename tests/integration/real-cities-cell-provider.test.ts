@@ -61,7 +61,7 @@ import {naberezhnayaWestLinkCellBounds,naberezhnayaWestLinkHouses} from "../../a
 import {northNaberezhnayaCellBounds,northNaberezhnayaHouses} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/naberezhnaya-north";
 import {lowerSlobodskayaSouthBounds} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/lower-slobodskaya-south";
 import {eastShkolnayaCourtApproachBounds,eastShkolnayaCourtApproachCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/east-shkolnaya-court-approach";
-import {northBoundaryArchiveCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-boundary-extension";
+import {northBoundaryArchiveCards,northCorridorCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-boundary-extension";
 import {medovySourceLoopBounds} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/medovy-source-loop";
 import {eastFootpathCourtsBounds,eastFootpathCourtsCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/east-footpath-courts";
 import {naberezhnayaCellBounds,naberezhnayaHouses} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/naberezhnaya";
@@ -93,7 +93,7 @@ const card = catalog.find((c) => c.id === "perm-kondratovo-karl-marx")!,
   v = card.presets[0]!.values!;
 it("offers streaming only to the composite; opens 10 framing triangles without assembling a district", async () => {
   expect(catalog.filter((c) => c.spatial)).toHaveLength(1);
-  for(const entry of [...vodoprovodnayaFrontageCards,...vodoprovodnayaBrickFrontCards,...vodoprovodnayaEndFrontCards,...lowerVodoprovodnayaCourtCards,...lowerVodoprovodnayaServiceFrontCards,...lowerSlobodskayaCards,...lowerVodoprovodnayaGreenFrontCards,...kamskayaWestInnerCourtCards,...eastCabinLinkCards,...Object.values(naberezhnayaHouses).map(x=>x.card),...Object.values(northNaberezhnayaHouses).map(x=>x.card),...Object.values(naberezhnayaWestLinkHouses).map(x=>x.card),...Object.values(naberezhnayaEastBlockHouses).map(x=>x.card),...eastFootpathCourtsCards,...eastShkolnayaCourtApproachCards,...northBoundaryArchiveCards,...industrialFrontageCards])expect(catalog.some(c=>c.id===entry.id)).toBe(true);
+  for(const entry of [...vodoprovodnayaFrontageCards,...vodoprovodnayaBrickFrontCards,...vodoprovodnayaEndFrontCards,...lowerVodoprovodnayaCourtCards,...lowerVodoprovodnayaServiceFrontCards,...lowerSlobodskayaCards,...lowerVodoprovodnayaGreenFrontCards,...kamskayaWestInnerCourtCards,...eastCabinLinkCards,...Object.values(naberezhnayaHouses).map(x=>x.card),...Object.values(northNaberezhnayaHouses).map(x=>x.card),...Object.values(naberezhnayaWestLinkHouses).map(x=>x.card),...Object.values(naberezhnayaEastBlockHouses).map(x=>x.card),...eastFootpathCourtsCards,...eastShkolnayaCourtApproachCards,...northBoundaryArchiveCards,...northCorridorCards,...industrialFrontageCards])expect(catalog.some(c=>c.id===entry.id)).toBe(true);
   const { model, plan } = await card.spatial!.open(v);
   expect(model.meshes.map((m) => m.indices.length / 3)).toEqual([10]);
   expect(validSpatialPlan(plan)).toBe(true);
