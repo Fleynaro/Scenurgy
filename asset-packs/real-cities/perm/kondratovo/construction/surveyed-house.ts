@@ -96,11 +96,14 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
   const flatTop=s.parts.map(part=>displayHeightM(readRoof(part,design.calibratedFlat),mode));
   const top=s.parts.map((part,i)=>
     mode==="panorama"?(design.photographedRoof?.[part.id]?.ridgeM??flatTop[i]!):part.height);
-  const base=s.parts.map(part=>{
+  const base=s.parts.map((part,index)=>{
     const support=design.raisedRoofParts?.[part.id];
     if(!support)return 0;
     const i=s.parts.findIndex(p=>p.id===support);
-    if(i<0||top[i]!>=part.height)throw Error("Invalid roof support: "+part.id);
+    // A cap can be above the archive wall but below the calibrated supporting
+    // roof. Compare effective wall tops in the same edition, never survey to archive.
+    const capWallTop=mode==="panorama"?(design.photographedRoof?.[part.id]?.eaveM??flatTop[index]!):part.height;
+    if(i<0||top[i]!>=capWallTop)throw Error("Invalid roof support: "+part.id);
     return top[i]!;
   });
   // Only full-height flat-walled parts can mask a wall. Raised caps and gables

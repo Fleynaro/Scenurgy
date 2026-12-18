@@ -18,13 +18,13 @@ function slopeEnvelope(lod:"near"|"mid"|"far",heightMode:"archive"|"panorama"){
  return {xa,peak,bottom,count};
 }
 describe("Kondratovo southwestern frontage",()=>{
- it("owns four distinct houses and audits twenty street observations",()=>{
+ it("owns four distinct houses and audits twenty-four street observations",()=>{
    expect(new Set<string>(southwestHousingSourceIds).size).toBe(4);
    expect(new Set(southwestHousingCards.map(c=>c.id)).size).toBe(4);
    const result=drawSouthwestHousing(new Survey("near"));
    expect(result.southwestBuildings).toBe(4);
    expect(result.southwestVolumes).toBe(9);
-   expect(result.southwestFacadeStations).toBe(20);
+   expect(result.southwestFacadeStations).toBe(24);
    expect(housePlan.doors).toHaveLength(0);
  });
  for(const lod of ["near","mid","far"] as const)it(lod+" gable has no missing slope or roof footprint shift",()=>{
