@@ -1,5 +1,6 @@
 import {groundStudyCard} from "./perm/kondratovo/terrain/two-shops-study";
 import {scMemorialCard} from "./perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/public-memorial";
+import {northwestSportgroundCard} from "./perm/kondratovo/chunks/15-21490-9902/northwest-sportgrounds";
 import { stagedGallery,type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { sourceCards, streetCard } from "./perm/kondratovo/surfaces-gallery";
 import { buildDistrictDressing, featureCards } from "./perm/kondratovo/features";
@@ -32,5 +33,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   });
   return withDraft.build(values);
 }};
-export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard],
+export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340")],
   {profile:"landscape",floor:"none",sky:"day"});

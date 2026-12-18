@@ -12,6 +12,7 @@ const cases = [
   ["x-2-z-2", "sadovoe.eastParking."],
   ["x0-z-3", "sc.bay645728.gravel"],
   ["x-3-z-2", "sadovoe.west."],
+  ["x-2-z1", "nw.sports."],
 ] as const;
 const streetSeam = ["x0-z0", "x0-z1"] as const;
 const paintSeam = ["x-3-z0", "x-3-z1"] as const;
@@ -26,6 +27,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   const card = catalog.find(c => c.id === "perm-kondratovo-karl-marx")!;
   const values = { ...card.presets[0]!.values, heightMode: "panorama", lod: "mid" };
   expect(catalog.filter(c => c.id === "perm-kondratovo-sc-square-3319938995")).toHaveLength(1);
+  expect(catalog.filter(c => c.id.startsWith("perm-kondratovo-sportground-"))).toHaveLength(3);
   const parking = streetParking.slots.filter(p => p.id.startsWith("sadovoe-east-observed-"));
   expect(parking).toHaveLength(8);
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
