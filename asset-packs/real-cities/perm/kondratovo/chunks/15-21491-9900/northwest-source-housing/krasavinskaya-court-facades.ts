@@ -2,7 +2,7 @@ import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model
 
 type Wall=readonly [number,number,number,number,number,number];
 type Span=readonly [start:number,end:number,finish:Ink,kind:string];
-type Style="longResidential"|"residentialReturn"|"utilityTwinDoors";
+type Style="longResidential"|"residentialReturn"|"utilityTwinDoors"|"northCorner"|"northWalkFace"|"utilityDoorVents";
 const apartmentViews=[
  "2025-09-15:1408505127_648874078_23_1758789890",
  "2025-09-15:1408507346_648872112_23_1758789898",
@@ -26,11 +26,29 @@ export const krasavinskayaCourtFacades:Readonly<Record<string,{style:Style;refs:
  "4186446703.2":{style:"utilityTwinDoors",refs:utilityViews},
 };
 
+/** The neighboring eastern and southeastern turns of the taller court's
+ * 21 m neighbor and the signed southwest utility face. These are disjoint from
+ * previously reviewed yellow walls 16/18/32 and from the two southern owners. */
+export const krasavinskayaNorthFacades:Readonly<Record<string,{style:Style;refs:readonly string[]}>>={
+ "1562720955.30":{style:"northCorner",refs:[
+  "2025-09-15:1408507346_648872112_23_1758789898",
+  "2025-09-15:1408509702_648873539_23_1758789693",
+ ]},
+ "1562720955.31":{style:"northWalkFace",refs:[
+  "2025-09-15:1408505908_648868765_23_1758789705",
+  "2026-09-15:1408506658_648871186_23_1788409830",
+  "2025-09-15:1408509798_648869967_23_1758789906",
+ ]},
+ "4186446853.1":{style:"utilityDoorVents",refs:[
+  "2026-09-15:1408511515_648862126_23_1788412099",
+ ]},
+};
+
 /** Apply only the photographed face. All face rectangles form a disjoint
  * partition of the input plane; there is no superimposed sheet over the
  * original wall and no change to position, physical footprint or roof. */
 export function paintKrasavinskayaCourtFace(s:Survey,id:string,index:number,w:Wall,origin:XZ=[0,0]):boolean {
- const evidence=krasavinskayaCourtFacades[id+"."+index];if(!evidence)return false;
+ const face=id+"."+index,evidence=krasavinskayaCourtFacades[face]??krasavinskayaNorthFacades[face];if(!evidence)return false;
  const [lo,hi,x,z,X,Z]=w,[ox,oz]=origin,dx=X-x,dz=Z-z,l=Math.hypot(dx,dz),h=hi-lo;
  if(l<3||h<2.5)return false;
  const n:XYZ=[dz/l,0,-dx/l],pt=(u:number,y:number):XYZ=>[x-ox+u*dx/l,lo+y,z-oz+u*dz/l];
@@ -68,6 +86,55 @@ export function paintKrasavinskayaCourtFace(s:Survey,id:string,index:number,w:Wa
   row(.12,h*.75,"panelConcrete","krasavinskayaUtilityConcrete",doors);
   row(h*.75,h-.16,"panelConcrete","krasavinskayaUtilityConcrete");
   row(h-.16,h,"shopCharcoal","krasavinskayaUtilityCoping");
+  return true;
+ }
+
+ if(evidence.style==="utilityDoorVents"){
+  // Southwest view separates one full-height door from high/low louvres.
+  // They are procedural visual planes, not openings into a utility interior.
+  const plinth=h*.055,doorTop=h*.78,slotL=l*.705,slotR=l*.925;
+  const grilles=[{a:h*.25,b:h*.43},{a:h*.56,b:h*.73}];
+  row(0,plinth,"civicFoundation","krasavinskayaUtilityBase");
+  // Partition by columns, so the narrow metal slats need not tessellate
+  // the single large door or the concrete beside the two vent cutouts.
+  for(const [a,b] of [[0,l*.24],[l*.46,slotL],[slotR,l]] as const)quad(a,b,plinth,doorTop,"baseGray","krasavinskayaNorthUtilityPanel");
+  quad(l*.24,l*.46,plinth,doorTop,"blue","krasavinskayaNorthServiceDoor");
+  let at=plinth;
+  for(const g of grilles){
+   quad(slotL,slotR,at,g.a,"baseGray","krasavinskayaNorthUtilityPanel");
+   const slats=lod==="near"?7:lod==="mid"?3:1;
+   const step=(g.b-g.a)/slats;
+   for(let i=0;i<slats;i++){
+    const a=g.a+i*step,b=a+step;
+    quad(slotL,slotR,a,a+step*.59,"darkBlue","krasavinskayaNorthUtilityLouvre");
+    quad(slotL,slotR,a+step*.59,b,"blue","krasavinskayaNorthUtilityLouvre");
+   }
+   at=g.b;
+  }
+  quad(slotL,slotR,at,doorTop,"baseGray","krasavinskayaNorthUtilityPanel");
+  row(h*.78,h-.14,"baseGray","krasavinskayaNorthUtilityPanel");
+  row(h-.14,h,"shopCharcoal","krasavinskayaUtilityCoping");
+  return true;
+ }
+
+ if(evidence.style==="northCorner"||evidence.style==="northWalkFace"){
+  const corner=evidence.style==="northCorner";
+  const modules=(corner?[
+   [.10,.24,2,false],[.284,.873,7,true],
+  ]:[
+   [.025,.179,3,false],[.252,.391,2,false],[.42,.545,2,false],[.578,.948,8,true],
+  ]) as readonly (readonly [number,number,number,boolean])[];
+  const levels=lod==="far"?3:7,dy=h/levels;
+  for(let floor=0;floor<levels;floor++){
+   const y=floor*dy,Y=y+dy,plinth=floor===0?.73:y;
+   if(floor===0)row(y,plinth,"seamConcrete","krasavinskayaNorthCourtPlinth");
+   const apron:Span[]=modules.filter(e=>e[3]).map(([a,b])=>[a*l,b*l,"baseGray","krasavinskayaNorthLoggiaApron"]);
+   const panes=modules.flatMap(([a,b,n,loggia],i)=>glass(a*l,b*l,n,(i+floor)%6===1?"curtain":loggia?"smokeGlass":"glass3",loggia?"krasavinskayaNorthLoggia":"krasavinskayaNorthCasement"));
+   row(plinth,y+dy*.39,"chalk","krasavinskayaNorthConcrete",apron);
+   row(y+dy*.39,y+dy*.824,"chalk","krasavinskayaNorthConcrete",panes);
+   row(y+dy*.824,Y-(lod==="near"?.024:0),"chalk","krasavinskayaNorthConcrete",apron);
+   if(lod==="near")row(Y-.024,Y,"sill","krasavinskayaNorthPanelJoint");
+  }
   return true;
  }
 
