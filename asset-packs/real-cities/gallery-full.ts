@@ -1,4 +1,4 @@
-import {GallerySurfaceMapBudget,rigBuffers,type GalleryModel} from "@scenurgy/asset-sdk";
+import {GallerySurfaceMapBudget,rigBuffers,type GalleryModel,type GalleryValues} from "@scenurgy/asset-sdk";
 import {groundStudyCard} from "./perm/kondratovo/terrain/two-shops-study";
 import {scMemorialCard} from "./perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/public-memorial";
 import {northwestSportgroundCard} from "./perm/kondratovo/chunks/15-21490-9902/northwest-sportgrounds";
@@ -47,6 +47,23 @@ const cards:GalleryBuilder[]=featureCards.map(card=>({...card,build:async values
 import {drawBulkDistrictOwners} from "./perm/kondratovo/chunks/district-bulk-expansion";
 const baseStreet=streetCard(buildDistrictDressing,buildRegionalContext);
 const fullGeometryLimit=64*1024*1024;
+type FacadeLod=Survey["lod"];
+// The live worker owns only a small LRU of the successful tier, never a
+// model, texture or transferred ArrayBuffer. A refreshed worker starts cold.
+const fullPreviewTiers=new Map<string,FacadeLod>();
+const fullPreviewTierCapacity=8;
+function fullPreviewRecipe(values:GalleryValues):string|undefined{
+ const fields=Object.entries(values);
+ if(fields.some(([,v])=>typeof v==="number"&&!Number.isFinite(v)))return undefined;
+ const key=JSON.stringify(fields.sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>[k,typeof v,Object.is(v,-0)?"-0":v]));
+ return key.length<=2048?key:undefined;
+}
+function rememberFullPreviewTier(key:string|undefined,lod:FacadeLod){
+ if(key===undefined)return;
+ fullPreviewTiers.delete(key);
+ fullPreviewTiers.set(key,lod);
+ if(fullPreviewTiers.size>fullPreviewTierCapacity)fullPreviewTiers.delete(fullPreviewTiers.keys().next().value!);
+}
 /** Match Gallery's byte accounting, including shared surface maps and rig
  * backing allocations. Never change its validation limits. */
 function fullGeometryBytes(model:GalleryModel):number{
@@ -63,8 +80,12 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   const jobs=draftJobs(areaTiles,draftOwners,promotedGroups);
   const excluded=new Set(jobs.map(x=>x.source.id));
   const lod=values.lod==="near"||values.lod==="far"?values.lod:"mid";
-  const trials=lod==="near"?["near","mid","far"] as const:lod==="mid"?["mid","far"] as const:["far"] as const;
-  const attempts=[] as {lod:Survey["lod"];bytes:number}[];
+  const cold:readonly FacadeLod[]=lod==="near"?["near","mid","far"]:lod==="mid"?["mid","far"]:["far"];
+  const key=fullPreviewRecipe(values),remembered=key===undefined?undefined:fullPreviewTiers.get(key);
+  // Revalidate the remembered result. If it no longer fits, preserve the
+  // canonical ordinary sequence for all other tiers, finest first.
+  const trials=remembered!==undefined&&cold.includes(remembered)?[remembered,...cold.filter(v=>v!==remembered)]:cold;
+  const attempts=[] as {lod:FacadeLod;bytes:number}[];
   for(const schematic of trials){
    const draft=new Survey(lod,schematic),bulk=new Survey(lod,schematic);
    const [,bulkOwners]=await Promise.all([drawDraftJobs(jobs,draft,"panorama"),drawBulkDistrictOwners(bulk)]);
@@ -74,8 +95,12 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
    });
    const model=await withDraft.build(values);
    const bytes=fullGeometryBytes(model);attempts.push({lod:schematic,bytes});
-   if(bytes<=fullGeometryLimit)return {...model,facts:{...model.facts,"Schematic facade detail":schematic,
-    "Full preview bytes":bytes,"Full preview budget trials":attempts.map(v=>v.lod+":"+v.bytes).join(", ")}};
+   if(bytes<=fullGeometryLimit){
+    rememberFullPreviewTier(key,schematic);
+    return {...model,facts:{...model.facts,"Schematic facade detail":schematic,
+     "Full preview bytes":bytes,"Full preview budget trials":attempts.map(v=>v.lod+":"+v.bytes).join(", ")}};
+   }
+   if(schematic===remembered&&key!==undefined)fullPreviewTiers.delete(key);
   }
   throw Error("Full district still exceeds the Gallery geometry budget at schematic Far; enable game chunks.");
 }};

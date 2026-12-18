@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import type {GalleryModel} from "@scenurgy/asset-sdk";
 import {describe,expect,it} from "vitest";
 import {measure} from "../../apps/client/gallery/catalog";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
@@ -6,6 +8,15 @@ import {draftJobs,drawDraftJobs} from "../../asset-packs/real-cities/perm/kondra
 import {draftOwners} from "../../asset-packs/real-cities/perm/kondratovo/area/draft-owners";
 import {promotedGroups} from "../../asset-packs/real-cities/perm/kondratovo/area/district";
 import gallery from "../../asset-packs/real-cities/gallery-full";
+function vertexAndPigmentDigest(model:GalleryModel):string{
+ const hash=createHash("sha256");
+ for(const m of model.meshes){
+  hash.update(JSON.stringify([m.part,m.material,m.color,m.roughness,m.metallic,m.stock,m.surfaces]));
+  for(const source of [m.positions,m.normals,m.indices,m.colors,m.flow,m.surfaceMap?.uv,m.surfaceMap?.rgba])
+   if(source)hash.update(Buffer.from(source.buffer,source.byteOffset,source.byteLength));
+ }
+ return hash.digest("hex");
+}
 const tags=(s:Survey)=>s.model().meshes.flatMap(m=>(m.surfaces??[]).map(r=>r.part));
 const jobs=draftJobs(areaTiles,draftOwners,promotedGroups);
 const old=jobs.map(({source,owner:{base:_,...owner}})=>({source,owner}));
@@ -41,6 +52,17 @@ describe("base pass in the original Kondratovo draft registry",()=>{
    for(const attempt of attempts.slice(0,-1))expect(Number(attempt.split(":")[1])).toBeGreaterThan(64*1024*1024);
    expect(attempts.at(-1)?.split(":")[0]).toBe(full.facts?.["Schematic facade detail"]);
    expect(m.triangles).toBeLessThan(previous);previous=m.triangles;
+   if(lod==="near"){
+    // Exact semantic recipe with different insertion order still hits the
+    // worker's learned tier. Hash geometry, per-face labels and pigment
+    // buffers, not only counts or a representative window.
+    const expected=vertexAndPigmentDigest(full);
+    const reordered=Object.fromEntries(Object.entries({...district.presets[0]!.values,lod}).reverse());
+    const warm=await district.build(reordered);
+    expect(String(warm.facts?.["Full preview budget trials"]).split(", ")).toEqual([attempts.at(-1)]);
+    expect(measure(warm)).toEqual(m);
+    expect(vertexAndPigmentDigest(warm)).toBe(expected);
+   }
   }
  },60000);
 });
