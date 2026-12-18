@@ -1,0 +1,5 @@
+# Public storefront threshold, Vodoprovodnaya no. 1
+
+This is the exterior upper approach behind the previously compiled civic stairs. It joins the building side of preserved source footway 5923237 to the publicly visible shop threshold, following two separately witnessed walls of public shell 6982851160 under tower owner 4499845020. Two landmarks give source wall positions 2.73 and 2.77 metres from the same corner. The deck, stair widths and rise are approximate readings of the 2025 and 2026 panoramas, not measurements or an accessibility classification. No new map graph edge, new access policy, tenant words, interior, private entrance or parking place is inferred.
+
+The apron abuts the existing civic model on its exact minus-0.96 m edge without replacing it. The design adds the stone crossing apron, four upper risers, a connected landing, a visibly separate sloping approach with guardrails and a dark glazed frontage. Source road axes and widths, both shell shapes, mapped lawns and all existing civic stairs remain unchanged. Panorama Detail only, three 96 m render cells, no imagery or texture copying.
