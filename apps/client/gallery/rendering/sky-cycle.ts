@@ -50,6 +50,7 @@ varying vec3 ray;
 uniform vec3 toward;
 uniform vec3 horizonTint;
 uniform float phase;
+uniform float cloudCover;
 float hashCell(vec2 p) {
   vec3 r=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
   r+=dot(r,r.yzx+33.33);
@@ -76,5 +77,14 @@ void main(){
   sky=mix(sky,edge,.76*thin);
   vec3 disk=mix(vec3(.98,.82,.56),vec3(1.,.42,.155),dusk);
   sky+=(1.-night)*disk*(.6*pow(sun,37.)+.56*pow(sun,540.)+.62*smoothstep(.99984,.99995,sun))*(1.-.68*thin);
+  // Soft stratus shares fixed world-direction noise; it is not a painted backdrop.
+  if(cloudCover>0.) {
+    float cloudBand=(field(uv*.38+vec2(4.,3.))*.60+clouds*.40-.5);
+    float heightShade=smoothstep(.02,.72,y);
+    vec3 sheet=mix(vec3(.756,.787,.829),vec3(.69,.722,.773),heightShade)
+      +cloudBand*vec3(.125,.13,.142);
+    sheet=mix(sheet,mix(vec3(.51,.443,.464),vec3(.095,.12,.171),night),dusk);
+    sky=mix(sky,sheet,cloudCover);
+  }
   gl_FragColor=vec4(sky,1.);
 }`;

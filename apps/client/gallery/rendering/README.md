@@ -14,6 +14,8 @@ The optional [panel patina](patina.ts) adds local wear to painted materials in t
 
 Use **Scene** to compare the contextual presentation with the neutral inspection stage. **Views → Scene view** resets the contextual camera. The lighting rig, intensity, orbit, wireframe, selection and engineering elevations remain separate. Camera framing uses only indexed geometry, never the floor or sky. A manual camera overrides the measured framing. Orbit and room examples therefore do not need their own renderer classes.
 
+Outdoor stages may opt into bounded `atmosphere.cloudCover` (0–1) alongside phase and metric visibility. Cloud cover changes the procedural sky and the balance of direct and ambient light, not asset materials, placement, or draw distance. Omitting it preserves the ordinary cycle.
+
 The worker resolves each [optional GalleryStage](../../../../packages/asset-sdk/gallery.ts) with [stageFor](quality.ts). An admitted provider hint wins; otherwise the space projection, catalog category and tags select a reusable treatment. An ordinary unknown object stands on matte stock. A model supplying its own sky never receives a second one. The Models UI explicitly opts in with `setOptions({ …, context: true })` before the first `setModel`. Batch renderers must do likewise and apply the same resolver to the same model and card. Callers outside Models stay neutral by default; the Cosmos Player uses only its verified projection. No object ID or name selects a camera, material or lighting exception in this renderer.
 
 | Treatment   | Default context                                      | Common adjustments                                                                                                   |

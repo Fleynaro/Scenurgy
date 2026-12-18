@@ -422,6 +422,10 @@ export function createStage(scene: Scene) {
         rim.diffuse = cycle.fill;
         rim.intensity *= cycle.bounce;
         intensity *= cycle.bounce;
+        // A cloud sheet broadens incident daylight rather than baking a darker facade.
+        const cover = (hints.atmosphere.cloudCover ?? 0) * (1 - phase);
+        if (cover) { key.intensity *= 1 - .40 * cover; fill.intensity *= 1 + .38 * cover;
+          rim.intensity *= 1 - .37 * cover; key.diffuse = Color3.Lerp(key.diffuse, new Color3(.97,.982,1),cover*.84); }
       }
       host.light(intensity);
       positionLight();

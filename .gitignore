@@ -8,3 +8,6 @@ playwright-report/
 .env
 .env.*
 !.env.example
+
+# Temporary native gallery verification work products are not release assets.
+.local-perm-qa/

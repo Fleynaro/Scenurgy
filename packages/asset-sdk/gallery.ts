@@ -363,7 +363,12 @@ export interface GalleryStage {
   /** Opt-in outdoor sky cycle. Phase 0 is daylight, 0.5 sunset and 1 night;
    * visibility is the metric 1/e transmittance haze distance. No wall or floor
    * pigment stores the incident light. Omit to keep the legacy sky and rig. */
-  readonly atmosphere?: { readonly phase: number; readonly visibility: number };
+  readonly atmosphere?: {
+    readonly phase: number;
+    readonly visibility: number;
+    /** Optional [0,1] cloud cover; relights the scene, never the material pigments. */
+    readonly cloudCover?: number;
+  };
   /** At most two live practical lights. Emissive materials do not automatically
    * add bulbs, and this presentation is not a claim about optical visibility. */
   readonly lights?: readonly {

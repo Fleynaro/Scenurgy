@@ -138,7 +138,8 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
       air.phase > 1 ||
       !Number.isFinite(air.visibility) ||
       air.visibility < 1 ||
-      air.visibility > 1e6)
+      air.visibility > 1e6 ||
+      (air.cloudCover !== undefined && (!Number.isFinite(air.cloudCover) || air.cloudCover < 0 || air.cloudCover > 1)))
   )
     return;
   if (camera !== undefined) {
@@ -188,7 +189,8 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
   return {
     profile,
     ...(sky && { sky }),
-    ...(air && { atmosphere: { phase: air.phase, visibility: air.visibility } }),
+    ...(air && { atmosphere: { phase: air.phase, visibility: air.visibility,
+      ...(air.cloudCover !== undefined && { cloudCover: air.cloudCover }) } }),
     ...(elevation !== undefined && { elevation }),
     ...(floor && { floor }),
     ...(intensity !== undefined && { intensity }),

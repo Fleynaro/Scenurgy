@@ -308,7 +308,12 @@ describe("opt-in metric atmosphere and lights", () => {
       expect(sample(hint)).not.toEqual(base);
       expect(scene.fogDensity).toBeCloseTo(0.0002, 6);
       expect(sample(regular)).toEqual(base);
+      const cloudy = { ...regular, atmosphere: { phase:0, visibility:5000, cloudCover: .93 } };
+      expect(admittedStage(cloudy)).toEqual(cloudy);
+      expect(sample(cloudy)).not.toEqual(sample({ ...regular, atmosphere:{phase:0,visibility:5000} }));
+      expect(sample(regular)).toEqual(base);
       for (const bad of [
+        { cloudCover: 1.01 }, { cloudCover: -1 }, { cloudCover: NaN },
         { visibility: 0 },
         { visibility: Infinity },
         { phase: 1.05 },

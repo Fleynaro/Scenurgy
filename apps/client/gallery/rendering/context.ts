@@ -90,7 +90,7 @@ function softbox(scene: Scene, profile: GalleryStage["profile"]): RawCubeTexture
  * @param phase - Optional outdoor sky cycle from daylight to night.
  * @returns A single analytic sky; no image URLs, floor discs or borrowed assets.
  * Unlike a camera-facing gradient its horizon remains fixed when orbiting. */
-function daylight(scene: Scene, key: DirectionalLight, phase?: number): Mesh {
+function daylight(scene: Scene, key: DirectionalLight, phase?: number, cloudCover=0): Mesh {
   const mesh = CreateBox("Gallery horizon", { size: 2 / Math.sqrt(3) }, scene);
   const material = new ShaderMaterial(
     "Day sky",
@@ -121,12 +121,12 @@ function daylight(scene: Scene, key: DirectionalLight, phase?: number): Mesh {
     },
     {
       attributes: ["position"],
-      uniforms: ["worldViewProjection", "toward", "skyTint", "horizonTint", "phase"],
+      uniforms: ["worldViewProjection", "toward", "skyTint", "horizonTint", "phase", "cloudCover"],
       needAlphaTesting: true,
     },
   );
   material.setColor3("horizonTint", phase === undefined ? horizonTint : skyCycle(phase).horizon);
-  if (phase !== undefined) material.setFloat("phase", phase);
+  if (phase !== undefined) { material.setFloat("phase", phase); material.setFloat("cloudCover",cloudCover); }
   material.backFaceCulling = false;
   material.disableDepthWrite = true;
   material.fogEnabled = false;
@@ -170,9 +170,10 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
       const environment =
         next?.sky ?? (profile === "orbit" ? "stars" : profile === "landscape" ? "day" : "none");
       const phase = next?.atmosphere?.phase;
+      const cloudCover = next?.atmosphere?.cloudCover ?? 0;
       const wantSky =
         phase !== undefined
-          ? "cycle-" + String(phase)
+          ? "cycle-" + String(phase) + "/" + String(cloudCover)
           : environment === "stars" && profile === "orbit" && next?.sky === undefined
             ? "orbit"
             : environment;
@@ -185,7 +186,7 @@ export function contextHost(scene: Scene, key: DirectionalLight) {
         sky?.dispose(false, true);
         sky =
           environment === "day"
-            ? daylight(scene, key, phase)
+            ? daylight(scene, key, phase, cloudCover)
             : environment === "stars"
               ? createStars(scene, wantSky === "orbit", key, nextOrbit)
               : undefined;
