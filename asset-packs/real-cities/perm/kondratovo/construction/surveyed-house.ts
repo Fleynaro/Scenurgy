@@ -22,12 +22,17 @@ export interface SurveyFacade {
 }
 export interface ReviewedWall {
   partId:string; length:number; h:number; archiveHeight:number; plinth:number; lod:LOD; outward:XZ; tangent:XZ;
-  northFrom:number;
+  northFrom:number; edgeIndex:number; base:number;
+  /** Position tests use the source outline, both for sharing a wall and for
+   * leaving mapped ground level residential openings at their true points. */
+  showAt(u:number,y:number):boolean;
   rect(tag:string,kind:string,ink:Ink,from:number,to:number,bottom:number,top:number,offset?:number):void;
   box(tag:string,kind:string,ink:Ink,centreU:number,centreY:number,width:number,height:number,depth:number):void;
 }
 export interface HouseReview {
   readonly description:string;
+  /** Optional viewer disambiguation; the archive address is still unchanged. */
+  readonly displayNote?:string;
   readonly unobserved:SurveyFacade;
   readonly fronts:Partial<Record<EdgeSide,SurveyFacade>>;
   /** Street photo IDs are evidence only. No textures or stored photographic pixels. */
@@ -41,6 +46,9 @@ export interface HouseReview {
    * Returning undefined requests the general compatible unobserved treatment. */
   readonly buildObservedWall?:(wall:ReviewedWall)=>number|undefined;
   readonly calibratedFlat?:HeightSurvey;
+  /** Extra roof volumes inside a lower footprint; their facade starts only at
+   * the supporting roof to avoid drawing a second wall over the same brick. */
+  readonly raisedRoofParts?:Readonly<Record<string,string>>;
 }
 const roundedGlass=["smokeGlass","skyGlass","glass2","curtain","glass","glass3"] as const;
 const outlineArea=(points:readonly XZ[])=>points.reduce((sum,a,i)=>{const n=points[(i+1)%points.length]!;return sum+a[0]*n[1]-a[1]*n[0];},0)/2;
@@ -59,25 +67,32 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
   const flatTop=s.parts.map(part=>displayHeightM(readRoof(part,design.calibratedFlat),mode));
   const top=s.parts.map((part,i)=>
     mode==="panorama"?(design.photographedRoof?.[part.id]?.ridgeM??flatTop[i]!):part.height);
+  const base=s.parts.map(part=>{
+    const support=design.raisedRoofParts?.[part.id];
+    if(!support)return 0;
+    const i=s.parts.findIndex(p=>p.id===support);
+    if(i<0||top[i]!>=part.height)throw Error("Invalid roof support: "+part.id);
+    return top[i]!;
+  });
   const flat=pos.flat(2), along=flat.map(p=>p[0]), north=flat.map(p=>p[1]);
   const ox=centered?(Math.min(...along)+Math.max(...along))/2:0,oz=centered?(Math.min(...north)+Math.max(...north))/2:0;
   let windowGroups=0,anchoredDoors=0,renderedRoofMaxM=0;
   for(const [p,part] of s.parts.entries()){
     const roof=mode==="panorama"?design.photographedRoof?.[part.id]:undefined;
     if(roof&&roof.sourceHeightM!==part.height)throw Error("Recheck a changed roof source: "+part.id);
-    const h=roof?.eaveM??flatTop[p]!,id="kondratovo."+s.group+"."+part.id;
+    const h=roof?.eaveM??flatTop[p]!,ground=base[p]!,id="kondratovo."+s.group+"."+part.id;
     renderedRoofMaxM=Math.max(renderedRoofMaxM,roof?.ridgeM??h);
     const rings=pos[p]!.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
     const gable=roof?gableProfile(roof,verts,id,d):undefined;
     const floors=design.floors?.(part)??Math.max(1,Math.round(h/3));
-    const plinth=Math.min(h*.27,1.06), step=(h-.70)/floors,roofMargin=Math.min(.5,step*.15);
-    const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&top[j]!>v[1]+.04&&
+    const plinth=ground+Math.min((h-ground)*.27,ground===0?1.06:.19), step=(h-ground-.70)/floors,roofMargin=Math.min(.5,step*.15);
+    const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&top[j]!>v[1]+.04&&base[j]!<=v[1]&&
       inPolygon([v[0]+ox,v[2]+oz],other[0]!)&&!other.slice(1).some(r=>inPolygon([v[0]+ox,v[2]+oz],r)));
     for(let idx=0;idx<part.roof.length;idx+=3){
       const a=verts[part.roof[idx]!]!,b=verts[part.roof[idx+1]!]!,c=verts[part.roof[idx+2]!]!;
       if(gable)gable.slope([a,b,c]);
       else d.tri(id+".roof","flatRoof","roof",[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],[0,1,0]);
-      d.tri(id+".base","foundation","stone",[a[0],0,a[1]],[b[0],0,b[1]],[c[0],0,c[1]],[0,-1,0]);
+      if(ground===0)d.tri(id+".base","foundation","stone",[a[0],0,a[1]],[b[0],0,b[1]],[c[0],0,c[1]],[0,-1,0]);
     }
     for(const [ri,r] of rings.entries()){
       const sign=Math.sign(outlineArea(r))*(ri? -1:1);
@@ -98,14 +113,32 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         const baseStyle=design.streetPlinth??"stone";
         // Shape follows the archivable wall plane. Thin architectural stock is an
         // overlay, with separated intervals where practical instead of image decals.
-        rect("foot","plinth",baseStyle,0,length,0,plinth);
+        rect("foot",ground===0?"plinth":"roofCapFlashing",baseStyle,0,length,ground,plinth);
         rect("field","brickWall",palette.wall,0,length,plinth,h);
         if(gable)gable.wall(face+".atticWall",a,b,palette.wall,normal);
         if(!gable&&d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
           box("eave","metalRainEdge","roof",length/2,h-.07,length,.12,.12);
+        const doors=s.doors.filter(x=>ri===0&&x.part===part.id&&x.edge===i).map(door=>{
+          const [x,z]=asPoint(s,door.point),dx=x-ox-a[0],dz=z-oz-a[1];
+          return {door,u:dx*t[0]+dz*t[1],depth:Math.max(.04,dx*n[0]+dz*n[1])};});
+        function drawDoors() {
+          for(const {door,u,depth} of doors){
+            const tag="entry."+door.source[2],p=at(u,1.16,depth);
+            if(covered(p))continue;
+            rect(tag+".reveal","entranceReveal","stone",u-.74,u+.74,.04,2.49,depth+.014);
+            rect(tag+".leaf","entranceDoor","door",u-.53,u+.53,.10,2.29,depth+.035);
+            if(d.lod!=="far"){
+              box(tag+".shelter","entranceCanopy","sill",u,2.58,2.0,.115,1.10);
+              box(tag+".landing","entranceLanding","stone",u,.108,1.57,.216,.89);
+            }
+            anchoredDoors++;
+          }
+        }
         const exactFront=ri===0?design.buildObservedWall?.({partId:part.id,length,h,archiveHeight:part.height,
-          plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,rect,box}):undefined;
-        if(exactFront!==undefined){windowGroups+=exactFront;continue;}
+          plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,edgeIndex:i,base:ground,
+          showAt:(u,y)=>!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box}):undefined;
+        if(exactFront!==undefined){windowGroups+=exactFront;drawDoors();continue;}
+        if(ground>0)continue; // Raised roof volumes have their own observed cap styling, not new living floors.
         const crossEnd=side==="north"||side==="south";
         if(type==="pale-panel")for(let j=1;j<floors;j++){
           const y=.36+j*step;rect("panelSeam."+j,"precastPanelSeam","seamConcrete",0,length,y,y+.032,.027);}
@@ -126,9 +159,6 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
             if(y>plinth)rect("redUpperCourse."+k,"brickBelt","russet",0,length,y,y+.37,.028);
         }
         if(length<1.80)continue;
-        const doors=s.doors.filter(x=>ri===0&&x.part===part.id&&x.edge===i).map(door=>{
-          const [x,z]=asPoint(s,door.point),dx=x-ox-a[0],dz=z-oz-a[1];
-          return {door,u:dx*t[0]+dz*t[1],depth:Math.max(.04,dx*n[0]+dz*n[1])};});
         const bays=Math.max(1,Math.round(length/palette.bayM)),wBay=length/bays;
         for(let k=0;k<bays;k++){
           const u=(k+.5)*wBay;
@@ -202,17 +232,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
             windowGroups++;
           }
         }
-        for(const {door,u,depth} of doors){
-          const tag="entry."+door.source[2],p=at(u,1.16,depth);
-          if(covered(p))continue;
-          rect(tag+".reveal","entranceReveal","stone",u-.74,u+.74,.04,2.49,depth+.014);
-          rect(tag+".leaf","entranceDoor","door",u-.53,u+.53,.10,2.29,depth+.035);
-          if(d.lod!=="far"){
-            box(tag+".shelter","entranceCanopy","sill",u,2.58,2.0,.115,1.10);
-            box(tag+".landing","entranceLanding","stone",u,.108,1.57,.216,.89);
-          }
-          anchoredDoors++;
-        }
+        drawDoors();
       }
     }
   }
@@ -228,6 +248,7 @@ export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
         design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":"archive nominal; no survey-to-roof correction"});
   };
   const card=observedCard(source.id,"Кондратово, дом "+source.number,"Пермь / Кондратово / Дома",design.description,build);
+  const name=design.displayNote?card.name+" · "+design.displayNote:card.name;
   const withEdition = design.photographedRoof||design.calibratedFlat ? {
     fields:[...card.fields,{key:"heightMode",label:"Крыша",group:"Обмер",kind:"select" as const,
       options:[{value:"panorama",label:"По панорамам"},{value:"archive",label:"Исходные отметки"}]}],
@@ -236,7 +257,7 @@ export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
       {name:"Исходная карта",description:"Исходная высота без визуального контура кровли.",values:{lod:"near",heightMode:"archive"}},
     ],
   } : {};
-  const cardWithEdition = {...card,...withEdition,
+  const cardWithEdition = {...card,...withEdition,name,
     build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",
       v.heightMode==="archive"?"archive":"panorama")
   } satisfies GalleryBuilder;

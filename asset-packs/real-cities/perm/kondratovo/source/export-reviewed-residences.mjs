@@ -72,6 +72,9 @@ const owners=[
  ['105869863','seven-edge'],['105880519','twelve-south'],
  ['1580484734','low-two-south',true],
  ['57227979','eleven-karl-marx',true,true],
+ ['57228192','two-crossroads',true,true],['57228040','one-painted-east',true,true],
+ ['105861121','three-continuous-east'],['105869640','four-loggias-east'],['105885168','two-red-base-east'],
+ ['57228551','one-b-terraces',true,true],
 ];
 const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
