@@ -5,6 +5,7 @@ import type { SurveyInput } from "../urban/district";
 import type { Surface } from "../contracts";
 import { offset } from "../urban/metric";
 import { streets } from "../urban/network";
+import type { RuralReceiver } from "./road-continuation";
 
 type Survey = Readonly<Omit<SurveyInput,"surveyAt"|"transitAt"> & { surface: Surface }>;
 const station = (p: XZ) => Math.round(p.x*1e5)+":"+Math.round(p.z*1e5);
@@ -13,35 +14,55 @@ const station = (p: XZ) => Math.round(p.x*1e5)+":"+Math.round(p.z*1e5);
  * An XZ endpoint inside a settlement polygon is not itself a connection:
  * the real owner must still fit the receiving arms, and both attached
  * materials must survive lane projection. No page is requested here. */
-export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) => Survey, receiver?: string) {
+export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) => Survey, receiver?: RuralReceiver) {
   const point = (at: XZ) => survey(pageBounds(owner(at)));
   const local = point(terminal);
   try {
     const graph = streets({ ...local, surveyAt: point, transitAt: survey }, local.surface);
     if (graph.issues.some(i => i.source === which.id)) return false;
-    const links=new Map<string,{ to:string, rural:boolean, real:boolean }[]>();
-    for (const { route, at, yaw, source } of graph.pieces)
+    const links=new Map<string,{ to:string, rural:boolean, real:number }[]>();
+    const target=typeof receiver==="string"?receiver:receiver?.id;
+    const chord=typeof receiver==="string"?undefined:receiver?.chord;
+    if(chord&&!graph.pieces.some(p=>p.classId==="junction"&&station(p.at)===station(terminal)&&
+      p.route.links.filter(l=>!l.transitOnly).length===3))return false;
+    function sides(a:XZ,b:XZ,dry:boolean,source:string) {
+      if(target&&source!==target)return 0;
+      if(!chord)return 3;
+      if(!dry)return 0;
+      const [l,r]=chord, dx=r.x-l.x,dz=r.z-l.z, length=Math.hypot(dx,dz);
+      if(length<.1)return 0;
+      const across=(p:XZ)=>Math.abs((p.x-terminal.x)*dz-(p.z-terminal.z)*dx)/length;
+      if(across(a)>.001||across(b)>.001)return 0;
+      const along=(p:XZ)=>((p.x-terminal.x)*dx+(p.z-terminal.z)*dz)/length;
+      const first=along(a),last=along(b);
+      // Reject painted connections, a stub inside the fan, and the wrong
+      // stroke on the same side. Both lists carry usable public road.
+      return Math.max(first,last)<-2&&Math.abs(first-last)>3?1:
+        Math.min(first,last)>2&&Math.abs(first-last)>3?2:0;
+    }
+    for (const { route, at, yaw, source, classId } of graph.pieces)
       for (const leg of route.links) {
         if (leg.transitOnly) continue;
         const node = (i:number) => {
           const q=route.nodes[i]!;
-          return station(offset(at,yaw,q.x,q.z));
+          return offset(at,yaw,q.x,q.z);
         };
-        const a=node(leg.from),b=node(leg.to);
-        if (a===b) continue;
-        for (const [from,to] of [[a,b],[b,a]] as const) {
+        const a=node(leg.from),b=node(leg.to),u=station(a),v=station(b);
+        if (u===v) continue;
+        const real=sides(a,b,!leg.deck&&classId==="road",source);
+        for (const [from,to] of [[u,v],[v,u]] as const) {
           const list=links.get(from)??[];
-          list.push({ to, rural:source===which.id, real:!receiver || source===receiver });
+          list.push({ to, rural:source===which.id, real });
           links.set(from,list);
         }
       }
     const first=station(terminal), seen=new Set([first]), work=[first];
-    let rural=false, existing=false;
+    let rural=false, existing=0;
     for(let i=0;i<work.length;i++)
       for(const edge of links.get(work[i]!)??[]){
         if(edge.rural)rural=true;
-        else if (edge.real) existing=true;
-        if(rural&&existing)return true;
+        else existing|=edge.real;
+        if(rural&&existing===3)return true;
         if(!seen.has(edge.to)){seen.add(edge.to);work.push(edge.to);}
       }
     return false;

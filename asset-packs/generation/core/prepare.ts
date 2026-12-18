@@ -16,7 +16,7 @@ import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
 import { completionReach, extendRoad, macroFeatures, ruralContinuations } from "./macro";
 import { continueRivers } from "./river-continuation";
-import { continueRoads } from "./road-continuation";
+import { continueRoads, type RuralReceiver } from "./road-continuation";
 import { authoredTownExits } from "./authored-town-exits";
 import { publicTownPorts, ruralPort } from "./road-ports";
 import { caveReservations, surfaceFor } from "../terrain";
@@ -531,13 +531,13 @@ export function prepareMap(input: unknown): {
     return { bounds, map:focused, surface, contextAt, reservations:caveReservations(focused,surface),
       ...(protectedLand && {protectedLand}), ...(landUses.landUseCovers&&{landUseCovers:landUses.landUseCovers}) };
   };
-  const native = (road: Line, at: XZ, local: (bounds: Bounds)=> readonly Feature[], receiver?: string) =>
+  const native = (road: Line, at: XZ, local: (bounds: Bounds)=> readonly Feature[], receiver?: RuralReceiver) =>
     ruralPort(road,at,bounds=>streetSurvey(bounds,[...local(bounds),road]),receiver);
   const roads = map.mode === "exterior" ? continueRoads(map, (bounds) => [
     ...index(bounds), ...macroAt(bounds), ...nearRiver(bounds),
-  ], fixed, (road,at,prior)=>native(road,at,bounds=>[...visualSources(bounds),
+  ], fixed, (road,at,prior,receiver)=>native(road,at,bounds=>[...visualSources(bounds),
     ...prior.filter(f=>touches(featureBounds(f), expand(bounds,384))),
-  ])) : [];
+  ],receiver)) : [];
   const extras = [...rivers,...roads];
   const continued = extras.length
     ? spatialIndex(extras.map((value) => ({ value, bounds: featureBounds(value) })))

@@ -8,6 +8,8 @@ type Span = Readonly<{ a: XZ; b: XZ; bounds: Bounds }>;
 type Town = Area & Readonly<{ role: "city" | "settlement" }>;
 type Right = Readonly<{ feature: Feature; edges: readonly Span[]; pad: number }>;
 type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score: number }>;
+/** A through receiver certifies both original halves at a signed interior station. */
+export type RuralReceiver = string | Readonly<{ id: string; chord: readonly [XZ,XZ] }>;
 const maxReach = 780;
 const apron = 5;
 const m = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -98,6 +100,49 @@ function destinations(a: XZ, b: XZ, source: Line, around: readonly Feature[]) {
   }
   return out.sort((p, q) =>
     p.score - q.score || compareId(p.target, q.target) || p.at.x - q.at.x || p.at.z - q.at.z);
+}
+
+/** Last resort for a signed motor route still missing an external outlet:
+ * a perpendicular or lightly skewed T inside an existing collector. Move
+ * no Director vertex. Quantize the station, not its two world coordinates,
+ * so oblique through roads still receive the exact same native endpoint. */
+function interiorDestinations(a:XZ,b:XZ,source:Line,around:readonly Feature[]) {
+  const width=featureWidth(source);
+  if(width<6.4||(source.height??0)!==0 ||
+      around.some(f=>f.id!==source.id&&f.kind==="line"&&f.role==="road"&&
+        polyline(f).some(e=>segmentDistance(a,e.a,e.b)<.001)))return [];
+  const out:Destination[]=[];
+  const travel=m(a,b), ux=(a.x-b.x)/travel,uz=(a.z-b.z)/travel;
+  for(const f of around) {
+    if(f.id===source.id||f.kind!=="line"||f.role!=="road"||f.id.startsWith("~auto:")||
+        (f.height??0)!==0||featureWidth(f)<Math.max(10,width+.4))continue;
+    const margin=Math.max(30,featureWidth(f)*2.2+7);
+    for(const edge of polyline(f)) {
+      const length=m(edge.a,edge.b);
+      if(length<2*margin+4||segmentDistance(a,edge.a,edge.b)>maxReach)continue;
+      const vx=(edge.b.x-edge.a.x)/length,vz=(edge.b.z-edge.a.z)/length;
+      const x=a.x-edge.a.x,z=a.z-edge.a.z;
+      const snap=x*vx+z*vz, den=ux*vz-uz*vx;
+      const ray=Math.abs(den)>.12?(z*ux-x*uz)/den:snap;
+      const options=new Set([ray,snap,ray-20,ray+20,ray-38,ray+38]
+        .map(s=>mm(Math.max(margin,Math.min(length-margin,s)))));
+      for(const s of options) {
+        const at=lerp(edge.a,edge.b,s/length), distance=m(a,at), along=outward(a,b,at);
+        if(distance<72||distance>maxReach||along<.74)continue;
+        if(!teeAngle(a,at,edge))continue;
+        out.push({at,target:f,socket:edge,
+          score:distance*(1+(1-along)*1.95)+48+Math.abs(s-ray)*.13});
+      }
+    }
+  }
+  return out.sort((p,q)=>p.score-q.score||compareId(p.target,q.target)||p.at.x-q.at.x||p.at.z-q.at.z);
+}
+
+/** A safe remaining terminal bay, checked again on the actual final chord. */
+function teeAngle(from:XZ,to:XZ,edge:Span) {
+  const cosine=((to.x-from.x)*(edge.b.x-edge.a.x)+(to.z-from.z)*(edge.b.z-edge.a.z))/
+    (m(from,to)*m(edge.a,edge.b));
+  return Math.abs(cosine)<=.55;
 }
 
 function publicReservations(nearby: readonly Feature[], skipAuthoredTowns = false, preserveAuthoredLots = false) {
@@ -205,7 +250,7 @@ function curvature(a: XZ, b: XZ, to: XZ, lateral: number) {
  * river tail, a road tail is independently indexed and not serialized into
  * the authored map. Failed calls never emit stub pavement. */
 export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly Feature[],
-  fixed: ReadonlySet<string>, native: (road: Line, end: XZ, prior: readonly Line[])=>boolean) {
+  fixed: ReadonlySet<string>, native: (road: Line, end: XZ, prior: readonly Line[], receiver?: RuralReceiver)=>boolean) {
   const emitted: Line[] = [];
   for (const source of draft.features.filter((f):f is Line =>
     f.kind === "line" && f.role === "road" && !!f.continuation && !fixed.has(f.id)).sort(compareId)) {
@@ -219,6 +264,7 @@ export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly
       const rights=publicReservations(near);
       const land=new LandSurface(new Landscape({ ...draft, features:near }));
       const first=span(a,b);
+      const previous=emitted.length;
       for (const dst of destinations(a,b,source,near).slice(0,8)) {
         const distance=m(a,dst.at), bend=Math.min(98,distance*0.145);
         const sign=dice(draft.seed,id+":"+dst.target.id)<.5?-1:1;
@@ -232,6 +278,32 @@ export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly
         if(!native(proposal,a,emitted)||!native(proposal,dst.at,emitted))continue;
         emitted.push(proposal);
         break;
+      }
+      // Keep the older endpoint and town result when it already works.
+      // A new interior connection must fit the real left *and* right half
+      // of its collector, not just any road that touches the final point.
+      if(emitted.length!==previous)continue;
+      const candidates=interiorDestinations(a,b,source,near).slice(0,7);
+      if(!candidates.length)continue;
+      const protectedRights=publicReservations(near,false,true);
+      let checked=0;
+      search: for(const dst of candidates) {
+        const edge=dst.socket!;
+        const wave=Math.min(61,m(a,dst.at)*.09);
+        const sign=dice(draft.seed,id+":tee:"+dst.target.id)<.5?-1:1;
+        const receiver={id:dst.target.id,chord:[edge.a,edge.b] as const};
+        let joined:Line|undefined;
+        for(const bend of [0,sign*wave,-sign*wave,sign*wave*.5,-sign*wave*.5]) {
+          const points=curvature(a,b,dst.at,bend);
+          if(!teeAngle(points.at(-2)!,dst.at,edge)||
+              !accepts(points,width,land,protectedRights,source,first,dst))continue;
+          if(++checked>9)break search;
+          const proposal={kind:"line",role:"road",id,width,points} satisfies Line;
+          if(native(proposal,a,emitted,source.id)&&native(proposal,dst.at,emitted,receiver)) {
+            joined=proposal;break;
+          }
+        }
+        if(joined){emitted.push(joined);break;}
       }
     }
   }
