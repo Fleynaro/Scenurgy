@@ -14,7 +14,7 @@ function ownerCell(src:typeof s0){
  const half=(p:number[])=>Math.floor((Math.min(...p)+Math.max(...p))/19200);
  return "x"+half(xx)+"-z"+half(zz);
 }
-const exactCaps=roughOwner(s0 as unknown as RoughFootprint,{},s0.sourceTile);
+const exactCaps=[s0,s1].map(src=>roughOwner(src as unknown as RoughFootprint,{},src.sourceTile));
 const rows=[{owner:g0,src:s0,cell:ownerCell(s0),visible:true},{owner:g1,src:s1,cell:ownerCell(s1),visible:true},{owner:g2,src:s2,cell:ownerCell(s2),visible:false}];
 function keep(id:string,x:number,z:number){
  const b=boxes[id];boxes[id]=b?[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)]:[x,z,x,z];
@@ -70,7 +70,7 @@ export function drawVstrechnayaNorthForest(s:Survey,id?:string,showBuildings=tru
  let n=0;
  for(const v of rows)if(id===undefined||id===v.cell){
   if(detail)v.owner.place(s);
-  else if(v.src.id===s0.id)exactCaps.placeOverview(s);
+  else if(v.src.id===s0.id||v.src.id===s1.id)exactCaps[v.src.id===s0.id?0:1]!.placeOverview(s);
   else if("placeOverview" in v.owner)v.owner.placeOverview(s);
   n++;
  }
