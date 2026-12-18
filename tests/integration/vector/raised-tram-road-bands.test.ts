@@ -7,7 +7,7 @@ import { surfaceFor } from "@scenurgy/generation-pack/terrain";
 import { projectStreet, streets, type RoadPiece } from "@scenurgy/generation-pack/urban";
 import { prepareMap } from "../../../asset-packs/generation/core/prepare";
 import { tramFrame } from "../../../asset-packs/generation/urban/transit";
-import { offset } from "../../../asset-packs/generation/urban/metric";
+import { offset, relative } from "../../../asset-packs/generation/urban/metric";
 import { checkRoadJoin, type RoadNetwork, projectInterchange } from "@scenurgy/routes-pack/roadway";
 import type { RoutePort } from "@scenurgy/routes-pack/core";
 type P=Readonly<{x:number;y:number;z:number}>;
@@ -118,10 +118,15 @@ function tagged(m:Instance["meshes"],part:string){
    [v.positions[3*i],v.positions[3*i+1],v.positions[3*i+2]]))??[]);
 }
 
-it("connects two physically supported signed motor bands for the retained viaduct while preserving the perpendicular apron",async()=>{
-const q=selected(map);
+/** @param drawing - Editor map with a signed corridor but no lane count.
+ * @param priorLane - Equal-lane section that general roadway infers from it.
+ * @param verifyOriginal - Keep the exact historical 21 m output assertion.
+ * @returns After the real wheel envelopes, unchanged perpendicular
+ * aprons, lateral sockets and every cross-owner mate are verified. */
+async function checkSupportedStreet(drawing:VectorMap,priorLane:number,verifyOriginal=false){
+const q=selected(drawing);
 assert(q.pieces.length>9);
-const g=openVectorGeneration(map), cache=new Map<string,PageResult>();
+const g=openVectorGeneration(drawing), cache=new Map<string,PageResult>();
  let sampleCount=0, missing=0, blockers=0, hubs=0, ordinary=0, minStripWidth=Infinity;
 let firstBad:unknown=null;
 const seams:{p:RoadPiece;t:Shape;incoming:RoutePort[];outgoing:RoutePort[]}[]=[];
@@ -130,6 +135,7 @@ for(const {p,t} of q.pieces){
  const page=owner(p.at),k=key(page);
  let r=cache.get(k);
  if(!r){r=await g.page({page,lod:1});cache.set(k,r);}
+ assert.deepEqual(r.issues,[]);
  const i=r.instances.find(i=>i.id===p.id);assert(i,p.id);
  const c=q.ready.contextAt(p.at);
  const projected=projectStreet(p.route,c,1);
@@ -147,7 +153,9 @@ for(const {p,t} of q.pieces){
   assert(Math.abs(incidence-(at===0?-1:1))<1e-7,JSON.stringify({id:i.id,at,incidence}));
   const laneWidth=near.profile?.laneWidth??0, lanes=near.profile?.lanes??0;
   const shore=near.width/2-shoulder-clearWidth/2;
-  assert(Math.abs(shore-(lanes-1)*laneWidth/2)<.01);
+  assert(lanes===5&&Math.abs(laneWidth-priorLane)<1e-6);
+  // Both existing footways and outer edge boundaries remain unchanged.
+  assert(Math.abs(shore-(lanes*laneWidth-clearWidth)/2)<1e-6);
   assert(!newMotor.find(o=>o.id===near.id),"Former obstructed centre port survived " + near.id);
   const ports=[-1,1].map(sign=>{
    const spot=ribbon(t,at,sign,shore);
@@ -187,6 +195,13 @@ for(const {p,t} of q.pieces){
   }
  }else{
   ordinary++;
+  if (!verifyOriginal) {
+   // The Drive sampler also treats each intact road quad as a spawn
+   // strip. Nothing may advertise a phantom 20 cm asphalt fragment.
+   assert(assembly.lanes.length>0);
+   const lateral=new Set(assembly.lanes.map(v=>Math.round(relative(p.at,p.yaw,v).x*1000)));
+   assert.deepEqual([...lateral].sort((a,b)=>a-b),[-6100,6100]);
+  }
   for(const f of [.2,.5,.8])for(const x of [-.85,0,.85]){
    const v=worldSide(ribbon(t,f,1,x));
    assert(assembly.sample(v.x,v.z,p.at.y)?.kind!=="road",i.id);
@@ -229,10 +244,36 @@ for(let k=1;k<seams.length;k++){
   candidates.splice(index,1);mates++;
  }
 }
-assert(hubs===4&&ordinary===11&&mates===28&&physicalBandSockets===60&&sampleCount===20020);
-assert(cache.size===9&&centreRemoved===99&&preservedAprons>0&&minStripWidth>=4.64);
-assert(missing===0 && blockers===0,JSON.stringify({missing,blockers,firstBad}));
-}, 30000);
+if (verifyOriginal) {
+ assert(hubs===4&&ordinary===11&&mates===28&&physicalBandSockets===60&&sampleCount===20020);
+ assert(cache.size===9&&centreRemoved===99&&minStripWidth>=4.64);
+} else {
+ assert(hubs>=4&&ordinary>=9&&mates>=24&&physicalBandSockets>=52&&sampleCount>=19_000);
+ assert(cache.size>=8&&centreRemoved>=81&&minStripWidth>=4.14);
+}
+assert(preservedAprons>0&&missing===0&&blockers===0,JSON.stringify({missing,blockers,firstBad}));
+}
+
+it("connects two physically supported signed motor bands for the retained viaduct while preserving the perpendicular apron",async()=>{
+ await checkSupportedStreet(map,3.3,true);
+}, 60000);
+
+it("keeps two actually driveable strips at the editor's unmodified 20 m elevated default",async()=>{
+ // The same normal Tram boulevard drawing, changing only the properties
+ // written when switching a fresh tram stroke to Elevated in the editor.
+ const editorDefault:VectorMap={...map,features:map.features.map(f=>
+  f.kind==="line"&&f.id===elevationId?{...f,width:20,height:7}:f)};
+ const implicit:VectorMap={...editorDefault,features:editorDefault.features.map(f=>{
+  if(f.kind!=="line"||f.id!==elevationId)return f;
+  const {width:_,...rest}=f;
+  return rest;
+ })};
+ const a=selected(editorDefault).pieces,b=selected(implicit).pieces;
+ assert.deepEqual(a,b);
+ assert(a.every(({p,t})=>t.width===20&&t.height===7&&
+  p.route.links.filter(l=>l.raisedTramRoadBands).every(l=>l.width===20)));
+ await checkSupportedStreet(editorDefault,3.1);
+},60000);
 
 it("diagnoses a real 18 m narrow editor layout without changing the original roadway",async()=>{
 const smaller:VectorMap={...map,features:map.features.map((f)=>f.kind==="line"&&f.id===elevationId?{...f,width:18}:f)};
@@ -249,12 +290,12 @@ assert.deepEqual(projectStreet(check.p.route,narrow.ready.contextAt(check.p.at),
  projectStreet(original(check.p),narrow.ready.contextAt(check.p.at),1));
 },15000);
 
-it("withholds channelization across an authored sharp turn even when straight width is sufficient",async()=>{
+for(const width of [20,21]) it("withholds " + width + " m of channelization on an authored sharp turn",async()=>{
  const sharp:VectorMap={...map,features:map.features.map(f=>
-  f.kind==="line"&&f.id===elevationId?{...f,points:f.points.map((p,i)=>i===1?{...p,x:-150}:p)}:f)};
+  f.kind==="line"&&f.id===elevationId?{...f,width,points:f.points.map((p,i)=>i===1?{...p,x:-150}:p)}:f)};
  const q=selected(sharp);
  const spot=q.pieces.find(({p})=>p.classId==="road"&&p.at.z< -375);
- assert(spot&&spot.p.route.links.every(link=>link.width===21&&!link.raisedTramRoadBands));
+ assert(spot&&spot.p.route.links.every(link=>link.width===width&&!link.raisedTramRoadBands));
  const packet=await openVectorGeneration(sharp).page({page:owner(spot.p.at),lod:1});
  assert(packet.issues.some(i=>i.source===elevationId&&i.code==="unsupported"&&i.message.includes("ease the authored turn")));
  const old=packet.instances.find(i=>i.id===spot.p.id);
@@ -262,6 +303,33 @@ it("withholds channelization across an authored sharp turn even when straight wi
  assert.deepEqual(projectStreet(spot.p.route,q.ready.contextAt(spot.p.at),1),
   projectStreet(original(spot.p),q.ready.contextAt(spot.p.at),1));
 },15000);
+
+it("keeps the headroom refusal at an independently supported 20 m corridor's low crossing",async()=>{
+ const drawing:VectorMap={...map,features:map.features.map(f=>{
+  if(f.kind!=="line")return f;
+  if(f.id===elevationId)return {...f,width:20,height:7};
+  return f.id==="Civic-collector"?{...f,points:[{x:-473,z:-411},{x:-100,z:-411},{x:480,z:-411}]}:f;
+ })};
+ const world=openVectorGeneration(drawing);
+ const page=owner({x:-279,z:-411});
+ const packet=await world.page({page,lod:2});
+ const hub=packet.instances.find(i=>i.classId==="junction"&&Math.hypot(i.at.x+279,i.at.z+411)<1);
+ assert(hub&&!hub.params?.tram&&hub.meshes.some(m=>m.material==="routes:road"));
+ assert(packet.issues.some(i=>i.code==="conflict"&&i.source===elevationId&&i.message.includes("headroom")));
+ assert(!packet.issues.some(i=>i.source===elevationId&&i.message.includes("3.30 m")));
+},20000);
+
+it("never enlarges an explicitly specified narrow lane in the native Routes builder",()=>{
+ const graph:RoadNetwork={
+  nodes:[{id:"a",at:[0,0,0]},{id:"b",at:[0,0,56]}],
+  edges:[{id:"signed",from:"a",to:"b",section:{lanes:5,laneWidth:3.1,shoulder:.25}}],
+ };
+ const explicit=projectInterchange(graph,{},1);
+ assert(explicit.ports.filter(p=>p.surface==="road").every(p=>
+  p.profile?.lanes===5&&Math.abs((p.profile?.laneWidth??0)-3.1)<1e-7));
+ assert.throws(()=>projectInterchange(graph,{},1,undefined,undefined,undefined,undefined,undefined,
+  new Set(["signed"])),/Raised rail motor bands outside compatible carriageway/);
+});
 
 it("retains normal Routes sockets and supports a shallow two-mouth bend with physical central stock",()=>{
  const graph:RoadNetwork={

@@ -364,3 +364,31 @@ use a near-orthogonal civic collector and an oblique four-lane road in
 different signed worlds. They follow tyre contacts under the installed
 mesh and verify all four running heads at both approach seams in Near
 and Horizon; a low placement retains its refusal.
+
+### Default-width raised streets
+
+The editor's 20 m elevated stroke supplies a signed corridor, not five
+signed traffic lanes. Keep the normal two 2 m walks and two 0.25 m
+shoulders. Its 15.5 m paved running width need not keep an inferred
+3.10 m strip under the new guideway. When the original edge widths do
+not fit the independently certified tram arrangement, the [motor-band
+survey](../../routes/roadway/interchange/motor-bands.ts) may use some of
+the unused centre for two 3.30 m outer lanes. At 20 m the guideway
+keeps 8.90 m, including the existing margin alongside its 6.70 m deck.
+The original corridor edges, authored plan and street profiles at
+perpendicular roads stay in place.
+
+The [native pavement](../../routes/roadway/paving.ts) builds each
+driving band as one full wearing strip, with real tyre support up to
+the new inner edge. Merely moving a socket would leave a gap; adding a
+narrow extra quad would emit a phantom Drive spawn strip. Arrows and
+edge paint use the measured lane centres. A plain explicit Routes
+network still retains its requested lane count and widths, even if
+they cannot support a segregated guideway. Narrow, sharply curved or
+low conflicting raised sketches still return their original issues.
+
+The [signed regression](../../../tests/integration/vector/raised-tram-road-bands.test.ts)
+runs the existing Tram boulevard with and without the editor's explicit
+20 m width. It sweeps both real motor lanes over the 7 m profile,
+checks the running contacts and physical joins, measures the lower
+road aprons and refuses 18 m and sharply curved 20 / 21 m alternatives.

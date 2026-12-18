@@ -86,11 +86,12 @@ export function tramPlan(
     const width = line.width ?? (height ? 20 : 12);
     // Authored raised stock currently uses the modern default transverse
     // section. Apply the same physical fit at projection in local context.
-    // A narrow or incompatible line keeps the signed old road and reports
-    // why its guideway cannot advertise separate through motor lanes.
+    // The signed width fixes both edges. The old general-road lane count
+    // is inferred, so the native survey can spend spare guiding reserve on
+    // the two outer lanes. Insufficient room or curvature is still reported.
     const section = height > 0 ? allocate({ width, from: 0, to: 1 }) : undefined;
     const fit = section?.lanes !== undefined && section.laneWidth !== undefined
-      ? raisedRailMotorPartition(section.lanes, section.laneWidth) : undefined;
+      ? raisedRailMotorPartition(section.lanes, section.laneWidth, true) : undefined;
     const roadBands = !!section && !!fit && hasRaisedRoadTurnRoom(line.points, width, section.shoulder ?? 0, fit);
     const anchors = new Map<string, Approach>();
     let start = 0;

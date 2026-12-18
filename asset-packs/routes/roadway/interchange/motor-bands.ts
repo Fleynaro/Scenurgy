@@ -5,23 +5,33 @@ import type { RouteSkin } from "../../core/skin";
 /** Installed deck, reserved shoulder clearance and minimum motor width (m). */
 export const raisedRailRoadEnvelope = { lane: 3.30, deckHalf: 3.35, safety: 0.25 } as const;
 
-/** Two original edge lanes and the measured inner reserve on a retained tram arm. */
+/** Two actual edge lanes and the measured inner reserve on a retained tram arm. */
 export interface RaisedRailMotorPartition {
-  /** Full width of each unchanged outer lane, m. */ readonly laneWidth: number;
+  /** Measured width of each outer lane, m. */ readonly laneWidth: number;
   /** Distance from the guideway datum to either lane centre, m. */ readonly laneCentre: number;
   /** Distance to the inner asphalt edge of either band, m. */ readonly reserve: number;
 }
 
 /** @param lanes - Original number of equal wearing strips. @param laneWidth -
- * Metres per strip, excluding outer shoulders. @returns A fit only when both
- * outer lanes keep 3.30 m and the 6.70 m standard slab has 0.25 m clearance
- * on each side. A failed layout is not silently narrowed or widened. */
-export function raisedRailMotorPartition(lanes: number, laneWidth: number): RaisedRailMotorPartition | undefined {
-  const reserve = (lanes / 2 - 1) * laneWidth;
-  if (!Number.isSafeInteger(lanes) || !Number.isFinite(laneWidth) ||
-      laneWidth < raisedRailRoadEnvelope.lane - 1e-8 ||
+ * Metres per strip, excluding outer shoulders.
+ * @param inferred - Only the vector-city planner's unrequested lane count
+ * under an explicit raised-tram corridor. Never pass this for a specified
+ * motor lane profile. @returns A fit only when both outer lanes keep
+ * 3.30 m and the 6.70 m slab has 0.25 m clearance on each side. */
+export function raisedRailMotorPartition(
+  lanes: number, laneWidth: number, inferred = false,
+): RaisedRailMotorPartition | undefined {
+  if (!Number.isSafeInteger(lanes) || !Number.isFinite(laneWidth) || laneWidth <= 0) return;
+  const lane = raisedRailRoadEnvelope.lane;
+  const minimum = inferred && laneWidth < lane - 1e-8;
+  const width = minimum ? lane : laneWidth;
+  // This street has a signed total width, not a signed count of motor
+  // lanes. Give any missing width to the outer lanes from the unused
+  // centre, never from the signed sidewalks or across the corridor.
+  const reserve = minimum ? lanes * laneWidth / 2 - width : (lanes / 2 - 1) * laneWidth;
+  if (width < lane - 1e-8 ||
       reserve < raisedRailRoadEnvelope.deckHalf + raisedRailRoadEnvelope.safety - 1e-8) return;
-  return { laneWidth, laneCentre: reserve + laneWidth / 2, reserve };
+  return { laneWidth: width, laneCentre: reserve + width / 2, reserve };
 }
 
 /** @param port - Original motor envelope, in the owner's outward frame.

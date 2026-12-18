@@ -95,6 +95,8 @@ export function offerRoundabout(graph: RoadNetwork, edits: RoadEdits = {}) {
  * @param lod - Requested geometry level. @param signal - Cooperative fence.
  * @returns Actual endpoints, contact measurements and crossing gaps.
  * No renderer, placement service, live traffic or World registration required.
+ * @param inferredMotorLanes - Only the World generator's unconstrained
+ * lane widths may trade a small part of the vacant centre for edge asphalt.
  */
 function assemble(
   graph: RoadNetwork,
@@ -110,6 +112,7 @@ function assemble(
   priorityTable?: PriorityTableEnd,
   roundedCorners = false,
   refugeEnd?: RefugeEnd,
+  inferredMotorLanes = false,
 ) {
   signal?.throwIfAborted();
   const common = roadSettings(edits);
@@ -138,7 +141,7 @@ function assemble(
       const outside = fromHub ? span.to : span.from;
       if (outside.radius) return;
       const port = span.ports.find(s => s.id === (fromHub ? "end" : "start") && s.surface === "road");
-      const band = raisedRailMotorPartition(span.p.lanes, span.p.laneWidth);
+      const band = raisedRailMotorPartition(span.p.lanes, span.p.laneWidth, inferredMotorLanes);
       if (port && band) return { port, band };
       return;
     };
@@ -191,7 +194,7 @@ function assemble(
   for (const { edge, path, p, from, to, ports: ends } of plan.spans) {
     signal?.throwIfAborted();
     const id = "link." + edge.id;
-    const band = separated?.has(edge.id) && raisedRailMotorPartition(p.lanes, p.laneWidth);
+    const band = separated?.has(edge.id) && raisedRailMotorPartition(p.lanes, p.laneWidth, inferredMotorLanes);
     if (separated?.has(edge.id) && (!band || edge.bridge || edge.oneWay || cuts?.length || heads?.length))
       throw new RangeError("Raised rail motor bands outside compatible carriageway at " + edge.id);
     const row = new Pavement(
@@ -326,7 +329,9 @@ function assemble(
  * @param footway - Optional paired stone edges and recessed crossing landings.
  * @returns The same clearance and opening checks, measured physical cuts,
  * and packed geometry as the sealed pathway. No authority to bind or write.
- * @param separated - World planner-certified rail arms only, not a Director graph control.
+ * @param separated - Certified arms. A plain set preserves explicit lane
+ * widths. Only the World planner wraps its automatically counted arms to
+ * permit drawing width from their surplus centre instead.
  * @param surveyedTurn - The two external native sockets already bound one actual
  * raised tram curve. Use one shared cut for its fan and both internal throats.
  * @param priorityTable - Single isolated auto feeder with independently certified walks.
@@ -340,13 +345,18 @@ export function projectInterchange(
   cuts?: readonly DriveCut[],
   heads?: readonly TurnHead[],
   footway?: Footway,
-  separated?: ReadonlySet<string>,
+  separated?: ReadonlySet<string> | { readonly inferredArms: ReadonlySet<string> },
   surveyedTurn = false,
   priorityTable?: PriorityTableEnd,
   roundedCorners = false,
   refugeEnd?: RefugeEnd,
 ) {
-  const { skin, ports, joins, gaps } = assemble(graph, edits, lod, signal, look, cuts, heads, footway, separated, surveyedTurn, priorityTable, roundedCorners, refugeEnd);
+  const inferred = !!separated && "inferredArms" in separated;
+  const bands = separated && "inferredArms" in separated ? separated.inferredArms : separated;
+  const { skin, ports, joins, gaps } = assemble(
+    graph, edits, lod, signal, look, cuts, heads, footway, bands,
+    surveyedTurn, priorityTable, roundedCorners, refugeEnd, inferred,
+  );
   return { ...skin.project(signal), ports, joins, gaps };
 }
 

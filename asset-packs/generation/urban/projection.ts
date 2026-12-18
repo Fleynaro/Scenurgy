@@ -302,7 +302,7 @@ export function raisedCrossingAperture(
       const n = route.nodes[route.links[i].to];
       if (!n || Math.min(Math.hypot(n.x - rail.a.x, n.z - rail.a.z),
         Math.hypot(n.x - rail.b.x, n.z - rail.b.z)) > 1e-6 ||
-        !raisedRailMotorPartition(span.p.lanes, span.p.laneWidth)) return;
+        !raisedRailMotorPartition(span.p.lanes, span.p.laneWidth, true)) return;
       trackArms++;
     }
     const mouths = span.ports.filter(port => port.id === "start" || port.id.startsWith("start."));
@@ -426,7 +426,7 @@ export function projectStreet(
   if (context.era !== "medieval") for (const [i, link] of route.links.entries()) {
     const section = network.edges[i]?.section;
     if (link.raisedTramRoadBands && section?.lanes && section.laneWidth &&
-        raisedRailMotorPartition(section.lanes, section.laneWidth)) separated.add("e" + String(i));
+        raisedRailMotorPartition(section.lanes, section.laneWidth, true)) separated.add("e" + String(i));
   }
   // Round only ordinary flat modern public collectors. Preserve transit,
   // junctions on structure, signed walks that decline the corner, giant
@@ -455,7 +455,7 @@ export function projectStreet(
     route.drives,
     route.turnHeads,
     footway,
-    separated,
+    { inferredArms: separated },
     route.links.length === 2 && separated.size === 2 &&
       !!route.tram?.some(t => t.hub && t.bend && t.height > 0),
     route.priorityTable,

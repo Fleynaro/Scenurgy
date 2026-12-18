@@ -9,6 +9,8 @@ import { zebraInset } from "./dropped-crossings";
  * @param end - Last usable station (m), before any exit crossing.
  * @param bands - Only selected lane indices and their signed directions when
  * separating traffic around a physical guideway; otherwise every lane is forward.
+ * @param measuredCentre - Actual guideway band's absolute metre offset from
+ * the carrier centre when its inferred wearing width was reallocated.
  * Repeat the direction cue near both mouths and on long intervening runs.
  * Clip each head at the very same bay boundaries as the lane. A triangle
  * spanning several bays can disappear into a convex crest or float above a
@@ -17,9 +19,11 @@ import { zebraInset } from "./dropped-crossings";
 function flowArrows(
   row: Pavement, start: number, end: number,
   bands?: readonly { readonly lane: number; readonly sign: number }[],
+  measuredCentre?: number,
 ) {
   const { p, section, step, skin } = row;
-  const half = Math.min(1, 0.24 * p.laneWidth);
+  const actualWidth = measuredCentre === undefined ? p.laneWidth : 2 * (section.running - measuredCentre);
+  const half = Math.min(1, 0.24 * actualWidth);
   const length = Math.min(5, 6 * half);
   const available = end - start;
   if (available < length + 2) return;
@@ -41,7 +45,8 @@ function flowArrows(
       const tip = center + sign * length / 2;
       const neck = tip - sign * 0.42 * length;
       const a0 = Math.min(tip, neck), b0 = Math.max(tip, neck);
-      const x = -section.running + (lane + 0.5) * p.laneWidth;
+      const x = measuredCentre === undefined
+        ? -section.running + (lane + 0.5) * p.laneWidth : sign * measuredCentre;
       const tag = (sign < 0 ? "reverse." : "forward.") + String(lane) + "." + String(i);
       row.ribbon(tag, "paint", Math.min(tail, neck), Math.max(tail, neck),
         x - 0.25 * half, x + 0.25 * half, 0.012);
@@ -81,7 +86,10 @@ export function markings(row: Pavement, oneWay = false, reserve = 0, curvedGuide
   const line = p.stripe;
   if (reserve) {
     if (!line) return;
-    flowArrows(row, start, end, [{ lane: 0, sign: -1 }, { lane: p.lanes - 1, sign: 1 }]);
+    const measured = running - reserve;
+    const reallocated = Math.abs(measured - p.laneWidth) > 1e-8;
+    flowArrows(row, start, end, [{ lane: 0, sign: -1 }, { lane: p.lanes - 1, sign: 1 }],
+      reallocated ? (running + reserve) / 2 : undefined);
     for (const side of [-1, 1]) {
       const inner = side * (reserve + line * 0.65), outer = side * (running - line * 0.65);
       if (!curvedGuideway) row.ribbon("guideway-edge." + String(side + 1), "paint", start, end,

@@ -221,12 +221,15 @@ export class Pavement {
     if (look) fillRutWater(this, id + ".water", rim, base, floor, look);
     else this.damaged.add(i);
   }
-  /** @param lane - Zero-based running strip. Construct stable structural
-   * surface first and append minor optical wear only on intact material. */
-  lane(lane: number) {
+  /** @param lane - Zero-based running strip.
+   * @param limits - Signed lateral metre bounds of a measured tram-side
+   * lane, when different from the ordinary road's inferred paint section.
+   * Its whole width is one physical wearing strip for wheel and spawn
+   * observers. Like other tram stock it does not get independent erosion. */
+  lane(lane: number, limits?: readonly [number, number]) {
     const { p, section, skin } = this;
-    const l = -section.running + lane * p.laneWidth,
-      r = l + p.laneWidth;
+    const l = limits?.[0] ?? -section.running + lane * p.laneWidth,
+      r = limits?.[1] ?? l + p.laneWidth;
     const name = this.id + ".lane." + String(lane);
     for (let i = 0; i < this.bays; i++) {
       const a = this.frame(i),
@@ -234,7 +237,7 @@ export class Pavement {
       const rand = (salt: number) => noise(p.seed, lane, i, salt);
       const start = this.station(i), step = this.span(i);
       const table = this.table && start < this.table.end && start + step > this.table.start;
-      const reserved = table ||
+      const reserved = !!limits || table ||
         (p.crossing & 1 && start < p.crossDepth + 1) ||
         (p.crossing & 2 && start + step > this.path.length - p.crossDepth - 1);
       if (!reserved && rand(0) < p.holes) {
@@ -436,10 +439,12 @@ export class Pavement {
         channelSector(skin, this.id, [left, rightEnd, right], curve);
       }
     } else if (reserve) {
-      // Keep the original outside lanes, shoulders and walkers' datum.
-      // The middle is real slab stock, not a road underneath a paint overlay.
-      this.lane(0);
-      this.lane(p.lanes - 1);
+      // Preserve the outside shoulder and pavement. When the survey
+      // widens a lane from the centre, build it as one contiguous stock
+      // width. An extra sliver would seed a false third driving strip.
+      const reallocated = section.running - p.laneWidth - reserve > 1e-8;
+      this.lane(0, reallocated ? [-section.running, -reserve] : undefined);
+      this.lane(p.lanes - 1, reallocated ? [reserve, section.running] : undefined);
       for (let i = 0; i < this.bays; i++) {
         const a = this.frame(i), b = this.frame(i + 1);
         skin.quad(this.id + ".guideway", "guideway", offset(a, -reserve),
