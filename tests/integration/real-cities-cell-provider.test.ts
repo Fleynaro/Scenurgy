@@ -58,6 +58,7 @@ import { artemyevskayaPublicCellBounds } from "../../asset-packs/real-cities/per
 import { districtExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/district-expansion";
 import { suvorovaFrontageCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/suvorova-frontage";
 import { suvorovaFieldJunctionBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9903/suvorova-field-junction";
+import { g6708719854 } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/yablokova-housing-strip/g6708719854";
 import { validSpatialPlan } from "../../apps/client/gallery/spatial-plan";
 const card = catalog.find((c) => c.id === "perm-kondratovo-karl-marx")!,
   v = card.presets[0]!.values!;
@@ -193,6 +194,17 @@ it("registers the five coarse Yablokova sources individually and streams each ex
   }
   expect((await provider.cell(vals,"x15-z9","far")).meshes.length).toBeGreaterThan(0);
 });
+it("opens the new Sadovyi 4A both as its own asset and in its streamed owner cell", async()=>{
+  const vals={...v,lod:"near",heightMode:"panorama"}, provider=card.spatial!;
+  const own=catalog.find(c=>c.id===g6708719854.card.id);
+  expect(own).toBeDefined();
+  expect((await own!.build(vals)).facts?.sourceGroup).toBe("6708719854");
+  const {plan}=await provider.open(vals);
+  expect(plan.cells.filter(c=>c.id===g6708719854.cell)).toHaveLength(1);
+  const city=await provider.cell(vals,g6708719854.cell,"near");
+  expect(city.meshes.some(m=>m.surfaces?.some(s=>s.part.startsWith("kondratovo.6708719854.")&&s.part.endsWith(".verticalGlazing")))).toBe(true);
+});
+
 it("streams a source-height southwest bulk building only through its owner cell",async()=>{
   const vals={...v,lod:"far",heightMode:"panorama"};
   const loader=card.spatial!,parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith("archiveSouthwestMid.1580110684.")||p.startsWith("rough1580110684.")));
