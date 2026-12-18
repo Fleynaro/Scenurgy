@@ -124,6 +124,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(courtSix)courtSix.drawSadovoeSixCourtWalk(s,id);
  if(courtFour)courtFour.drawSadovoeFourWestSide(s,id);
  if(v.heightMode!=="archive"&&(id==="x2-z-5"||id==="x3-z-5")){const {drawSadovoeFivePublicApproach}=await import("../chunks/15-21491-9903/sadovoe-five-public-approach");drawSadovoeFivePublicApproach(s,id);}
+ if(v.heightMode!=="archive"&&id==="x3-z-5"){const {drawSadovoeLowerPublicLane}=await import("../chunks/15-21491-9903/sadovoe-lower-public-lane");drawSadovoeLowerPublicLane(s,id);}
  if(gravel)gravel.drawSadovoeInnerGravelCourt(s,id);
  if(civic)civic.drawVodCivicStairs(s,id);
  if(v.heightMode!=="archive"&&["x2-z1","x2-z2","x3-z2"].includes(id)){const {drawVodStorefront}=await import("../chunks/15-21491-9902/kamskaya-vodoprovodnaya-storefront");drawVodStorefront(s,id);}
