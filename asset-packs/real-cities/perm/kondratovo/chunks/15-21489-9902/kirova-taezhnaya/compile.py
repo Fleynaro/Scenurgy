@@ -15,12 +15,12 @@ city = here.parents[2]
 lib = runpy.run_path(str(city / 'area/capture-area.py'))
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('source_page', type=Path)
-p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya','raduzhnaya-northwest','poputnaya-lesnaya'), default='kirova-taezhnaya')
+p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya','raduzhnaya-northwest','poputnaya-lesnaya','lesnaya-north-block'), default='kirova-taezhnaya')
 p.add_argument('--north-page',type=Path)
 p.add_argument('--west-page',type=Path)
 args = p.parse_args()
 page = json.loads(args.source_page.read_text(encoding='utf-8-sig'))
-expected_tile='15/21488/9901' if args.corridor=='poputnaya-lesnaya' else '15/21489/9902'
+expected_tile='15/21488/9901' if args.corridor in ('poputnaya-lesnaya','lesnaya-north-block') else '15/21489/9902'
 assert page['tile']==expected_tile and page['frame']['id']=='perm-kondratovo-enu-v1'
 destination = here.parent.parent / expected_tile.replace('/','-') / args.corridor
 destination.mkdir(parents=True,exist_ok=True)
@@ -31,6 +31,11 @@ if args.corridor == 'raduzhnaya-northwest':
         adjacent=json.loads(path.read_text(encoding='utf-8-sig'))
         assert adjacent['tile']==tile and adjacent['frame']['id']==page['frame']['id']
         pages.append(adjacent)
+if args.corridor=='lesnaya-north-block':
+    assert args.north_page is not None, 'Supply the north HTTP source page'
+    adjacent=json.loads(args.north_page.read_text(encoding='utf-8-sig'))
+    assert adjacent['tile']=='15/21488/9900' and adjacent['frame']['id']==page['frame']['id']
+    pages.append(adjacent)
 dalnyaya_page = json.loads((city / 'chunks/15-21490-9902/second-dalnyaya-west/source.json').read_text(encoding='utf-8'))
 existing = set(json.loads((city / 'area/owners.json').read_text(encoding='utf-8')))
 existing.update(r['id'] for r in dalnyaya_page['owners'])
@@ -38,11 +43,15 @@ previous = dalnyaya_page
 if args.corridor != 'kirova-taezhnaya':
     previous = json.loads((here / 'source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
-if args.corridor in ('raduzhnaya-northwest','poputnaya-lesnaya'):
+if args.corridor in ('raduzhnaya-northwest','poputnaya-lesnaya','lesnaya-north-block'):
     previous = json.loads((here.parent / 'taezhnaya-raduzhnaya/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
-if args.corridor=='poputnaya-lesnaya':
+if args.corridor in ('poputnaya-lesnaya','lesnaya-north-block'):
     previous = json.loads((here.parent / 'raduzhnaya-northwest/source.json').read_text(encoding='utf-8'))
+    existing.update(r['id'] for r in previous['owners'])
+
+if args.corridor=='lesnaya-north-block':
+    previous = json.loads((here.parent.parent / '15-21488-9901/poputnaya-lesnaya/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
 
 def write(name, text):
@@ -85,6 +94,7 @@ def cap_points(at, along, half_width):
 junctions = None
 page_pieces = None
 join_gaps = []
+graph_points = None
 if args.corridor == 'kirova-taezhnaya':
     dalnyaya = line('12000272', '7172')
     kirova = line('20324970', '7170')
@@ -140,7 +150,7 @@ elif args.corridor=='raduzhnaya-northwest':
     junctions=[dict(road=id,point=[round(v,5) for v in node.coords[0]]) for id,node in
         [('12000256',entry),('3642972',local_turn),('3642954',end)]]
     export_prefix='raduzhnayaNorthwest'
-else:
+elif args.corridor=='poputnaya-lesnaya':
     outer=line('11852078')
     branch=line('11982577')
     # The label has an extra point 1.08 cm off the original road chord.
@@ -161,6 +171,40 @@ else:
     label_defs=[('3642954',None,entry),('11982577','2887325',turn),('11982577','2922203',end)]
     junctions=[dict(road=id,label=label,point=[round(v,5) for v in node.coords[0]]) for id,label,node in label_defs]
     export_prefix='poputnayaLesnaya'
+else:
+    north=pages[1]
+    connector_id='11982577'
+    a0=line(connector_id)
+    b0,main_n,forest9,first_p,second_p,third_p=[line(id,doc=north) for id in
+        ('11982577','11852078','16146576','11982578','3642947','16164327')]
+    tag10=local(source('2922203','road_label'))
+    entry=Point(tag10.coords[-1])
+    assert entry.coords[0] in a0.coords
+    assert entry.distance(Point(previous['segments'][-1]['points'][-1])) < .001
+    a=substring(a0,a0.project(entry),0)
+    b=substring(b0,b0.length,0)
+    on_main=node(b0,main_n)
+    third=node(third_p,main_n)
+    nine=node(forest9,b0)
+    first=node(forest9,first_p)
+    second=node(second_p,main_n)
+    main=substring(main_n,main_n.project(on_main),main_n.project(third))
+    branch9=substring(forest9,forest9.project(nine),forest9.project(first))
+    branchfirst=substring(first_p,first_p.project(first),first_p.length)
+    branchsecond=substring(second_p,second_p.project(second),0)
+    pieces=[(connector_id,a),(connector_id,b),('11852078',main),('16146576',branch9),
+        ('11982578',branchfirst),('3642947',branchsecond)]
+    gap=Point(a.coords[-1]).distance(Point(b.coords[0]))
+    assert 0<gap<.06
+    join_gaps.append(round(gap,5))
+    ids_n=['11982577','11852078','16146576','11982578','3642947','16164327']
+    graph_points=[on_main,nine,first,second]
+    graph_junctions=[(connector_id,'11852078',on_main), (connector_id,'16146576',nine),
+        ('16146576','11982578',first),('11852078','3642947',second),('11852078','16164327',third)]
+    junctions=[dict(roads=[road,other],point=[round(v,5) for v in node.coords[0]]) for road,other,node in graph_junctions]
+    feature_ids=[connector_id]
+    axis=unary_union([geom for _,geom in pieces])
+    export_prefix='lesnayaNorthBlock'
 # Same surveyed-road class width as its predecessor. Use a union across the bend;
 # at the precise previous cap, subtract already placed geometry to avoid coplanar faces.
 # The predecessor overlapping pieces use the exact triangulated runtime coordinates.
@@ -174,6 +218,12 @@ if page_pieces:
         caps=cap_points(left.coords[-1],left.coords[-2],half)+cap_points(right.coords[0],right.coords[1],half)
         pieces_surface.append(MultiPoint(caps).convex_hull)
     surface=unary_union(pieces_surface)
+if graph_points:
+    half=previous['roadWidthM']/2
+    road_pieces=[geom.buffer(half,cap_style='flat',join_style='round') for _,geom in pieces]
+    road_pieces.extend(pt.buffer(half) for pt in graph_points)
+    caps=cap_points(a.coords[-1],a.coords[-2],half)+cap_points(b.coords[0],b.coords[1],half)
+    surface=unary_union([*road_pieces,MultiPoint(caps).convex_hull])
 if junctions:
     # Preserve the continuous intersection skin between two differently oriented caps.
     # This adds a small join on the same road, not a detour or an unverified side road.
@@ -189,6 +239,32 @@ if junctions:
 surface = surface.difference(previous_road)
 assert surface.union(previous_road).buffer(.002).covers(axis)
 assert surface.distance(previous_road) < .001
+
+# Vehicle classification provides a centerline, not a measured road width. In the
+# built-up north block the nominal corridor can overlap real footprint edges.
+# Trim its shoulders against the captured geometry, never move the centerline or houses.
+clearance_checks=[]
+clearance_m=.06
+if graph_points:
+    blockers=[]
+    for f in (f for doc in pages for f in doc['features']):
+        if f['source']['layer']!='building' or not f.get('geometry'):
+            continue
+        g=local(f)
+        if not g.is_valid:
+            g=make_valid(g)
+        overlap=surface.intersection(g)
+        if overlap.area>.001:
+            pt=overlap.representative_point()
+            clearance_checks.append(dict(id=f['source']['id'],prohibitedPoint=[round(v,5) for v in pt.coords[0]]))
+        if g.distance(surface)<clearance_m:
+            blockers.append(g)
+    if blockers:
+        kept=unary_union(blockers)
+        assert not axis.intersects(kept), 'Archived axis itself touches a building; no invented reroute'
+        surface=surface.difference(kept.buffer(clearance_m))
+        assert surface.union(previous_road).buffer(.002).covers(axis)
+        assert surface.intersection(kept).area<1e-6
 
 # Load the nearby complete source groups, never just a crop of each house. Selection is
 # in plan only. Every original polygon including holes and all source parts are retained.
@@ -265,7 +341,10 @@ write('source.json',compact(dict(frame=page['frame']['id'],page=page['tile'],dig
     roadWidthM=previous['roadWidthM'],segments=segments,roadLengthM=round(axis.length,3),owners=owners,bounds=bounds,triangles=road_patches,
     **({'junctions':junctions} if junctions else {}),
     **(dict(drawnPages=[[doc['tile'],source('11852078',doc=doc)['source']['index'],doc['source']['vectorSha256']] for doc in pages],
-          joinGapsM=join_gaps,endRoadSourceIndex=source('3642954',doc=pages[-1])['source']['index']) if page_pieces else {})))+'\n')
+          joinGapsM=join_gaps,endRoadSourceIndex=source('3642954',doc=pages[-1])['source']['index']) if page_pieces else {}),
+    **(dict(joinGapsM=join_gaps,clearanceM=clearance_m,clearanceChecks=clearance_checks,sourcePages={doc['tile']:[doc['source']['vectorSha256'],
+        {id:source(id,doc=doc)['source']['index'] for id in ids}] for doc,ids in [(page,feature_ids),(north,ids_n)]})
+      if graph_points else {})))+'\n')
 index=''.join('import {g'+v['id']+'} from "'+imports[v['id']]+'";\n' for v in owners)
 write('houses.ts',index+f'export const {export_prefix}Houses={{'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
 print([(seg['id'],seg['lengthM'],seg['points'][0],seg['points'][-1]) for seg in segments])
