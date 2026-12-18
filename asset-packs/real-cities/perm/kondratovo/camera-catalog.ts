@@ -13,6 +13,7 @@ export const surveyViews={
  parking:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
  parkingSite:cameraFromSurvey(9,26,-28,272,-52,75,1.65),
  marketLawn:cameraFromSurvey(323.967734,2.2,-149.566510,25.16086,-6.5,48,784/480),
+ churchSevenA:cameraFromSurvey(142,5.1,208,124.21570,5.19743,55.03288,1250/690),
  sevenPublicApron:cameraFromSurvey(173,26,169,341.93953,-24.45114,77.94629,1250/690),
  sadovyyLaneMouth:cameraFromSurvey(84.5,4.2,-350.4,222,-12.5,71,16/9),
  sadovyyHouseTwo:cameraFromSurvey(89.56,2.2,-356.35,172.6,4.4,48,16/9),
