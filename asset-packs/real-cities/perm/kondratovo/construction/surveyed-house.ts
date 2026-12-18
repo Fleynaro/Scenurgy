@@ -32,6 +32,9 @@ export interface ReviewedWall {
   showAt(u:number,y:number):boolean;
   rect(tag:string,kind:string,ink:Ink,from:number,to:number,bottom:number,top:number,offset?:number):void;
   box(tag:string,kind:string,ink:Ink,centreU:number,centreY:number,width:number,height:number,depth:number):void;
+  /** Rounded, sighted exterior relief on the fixed wall plane, not a
+   * second footprint; owners which only use flat surfaces need not use it. */
+  bowedCourse?(tag:string,kind:string,ink:Ink,from:number,to:number,mid:number,height:number,bulge:number):void;
 }
 export interface HouseReview {
   readonly description:string;
@@ -125,6 +128,15 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
           if(xb-xa<.002||hi-lo<.002)return;
           d.quad(face+"."+tag,kind,ink,at(xa,lo,depth),at(xb,lo,depth),at(xb,hi,depth),at(xa,hi,depth),normal);
         }
+        function bowedCourse(tag:string,kind:string,ink:Ink,from:number,to:number,mid:number,diameter:number,bulge:number){
+          if(to-from<.04||diameter<=0||bulge<=0)return;
+          const shape=(u:number,theta:number)=>at(u,mid+Math.sin(theta)*diameter*.5,Math.cos(theta)*bulge+.004);
+          const faces=d.lod==="near"?6:d.lod==="mid"?3:1;
+          for(let i=0;i<faces;i++){
+            const a=i*Math.PI/faces-Math.PI/2,b=(i+1)*Math.PI/faces-Math.PI/2;
+            d.quad(face+"."+tag,kind,ink,shape(from,a),shape(to,a),shape(to,b),shape(from,b),normal);
+          }
+        }
         const roofH=h-roofMargin;
         const baseStyle=design.streetPlinth??"stone";
         // Shape follows the archivable wall plane. Thin architectural stock is an
@@ -152,7 +164,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         }
         const exactFront=ri===0?design.buildObservedWall?.({partId:part.id,length,h,archiveHeight:part.height,
           plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,edgeIndex:i,base:ground,
-          showAt:(u,y)=>!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box}):undefined;
+          showAt:(u,y)=>!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,bowedCourse}):undefined;
         if(exactFront!==undefined){windowGroups+=exactFront;drawDoors();continue;}
         if(ground>0)continue; // Raised roof volumes have their own observed cap styling, not new living floors.
         const crossEnd=side==="north"||side==="south";

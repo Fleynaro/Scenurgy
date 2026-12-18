@@ -14,6 +14,8 @@ export interface GableRoof {
   /** Existing recipes default to their usual attic detail, but exterior
    * roof studies can explicitly keep the screened gable completely blank. */
   readonly atticLights?:boolean;
+  /** Photo-visible shallow lower pitch, inside the original outline. */
+  readonly shoulder?:{readonly fraction:number;readonly heightM:number};
   /** A narrow observed roof lantern, not a whole extra building storey.
    * It rests on a lower hip and lies entirely within the source footprint. */
   readonly crossWing?:{readonly center:number;readonly halfWidthM:number;readonly mainHipRunM:number;
@@ -31,11 +33,21 @@ export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,dra
   const vals=shape.map(axis),lo=Math.min(...vals),hi=Math.max(...vals),peak=(lo+hi)/2;
   const offset=(p:XZ)=>axis(p)-peak, half=(hi-lo)/2;
   if(half<.2)throw Error("Missing roof span "+id);
-  const raise=(p:XZ):XYZ=>[p[0],profile.ridgeM-Math.abs(offset(p))/half*(profile.ridgeM-profile.eaveM),p[1]];
-  function split(poly:readonly XZ[],side:number){
+  const step=profile.shoulder;
+  if(step&&(!(step.fraction>.03&&step.fraction<.56)||!(step.heightM>profile.eaveM&&step.heightM<profile.ridgeM)))
+    throw Error("Invalid lower roof step "+id);
+  const limit=step?half*(1-step.fraction):0;
+  const raise=(p:XZ):XYZ=>{
+    const d=Math.abs(offset(p));
+    if(!step)return [p[0],profile.ridgeM-d/half*(profile.ridgeM-profile.eaveM),p[1]];
+    const h=d>limit?profile.eaveM+(half-d)/(half-limit)*(step.heightM-profile.eaveM):
+      profile.ridgeM-d/limit*(profile.ridgeM-step.heightM);
+    return [p[0],h,p[1]];
+  };
+  function split(poly:readonly XZ[],side:number,cut=0){
     const out:XZ[]=[];
     for(let i=0;i<poly.length;i++){
-      const a=poly[i]!,b=poly[(i+1)%poly.length]!,x=offset(a)*side,y=offset(b)*side;
+      const a=poly[i]!,b=poly[(i+1)%poly.length]!,x=offset(a)*side-cut,y=offset(b)*side-cut;
       if(x>=-.0001)out.push(a);
       if(x*y<0)out.push(mix(a,b,x/(x-y)));
     }return out;
@@ -45,14 +57,20 @@ export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,dra
    * across the peak would otherwise remove whole areas of the gable roof. */
   function slope(points:readonly XZ[]){
     for(const side of [-1,1]){
-      const v=split(points,side).map(raise);
-      for(let i=2;i<v.length;i++)
-        draw.tri(id+".roof","gableRoof",profile.material,v[0]!,v[i-1]!,v[i]!,[0,1,0]);
+      const halves=split(points,side);
+      const strips=step?[split(halves,side,limit),split(halves,-side,-limit)]:[halves];
+      for(const strip of strips){
+        const v=strip.map(raise);
+        for(let i=2;i<v.length;i++)
+          draw.tri(id+".roof","gableRoof",profile.material,v[0]!,v[i-1]!,v[i]!,[0,1,0]);
+      }
     }
   }
   function wall(name:string,a:XZ,b:XZ,ink:Ink,normal:XYZ){
     const u=offset(a),v=offset(b),splitAt=u*v<0?u/(u-v):undefined;
-    const points=splitAt===undefined?[a,b]:[a,mix(a,b,splitAt),b];
+    const cuts=step?[-limit,0,limit].flatMap(c=>(u-c)*(v-c)<0?[(u-c)/(u-v)]:[]):
+      splitAt===undefined?[]:[splitAt];
+    const points=[a,...cuts.sort((x,y)=>x-y).map(f=>mix(a,b,f)),b];
     for(let i=1;i<points.length;i++){
       const q=points[i-1]!,r=points[i]!;
       draw.quad(name,"gableWall",ink,[q[0],profile.eaveM,q[1]],[r[0],profile.eaveM,r[1]],
