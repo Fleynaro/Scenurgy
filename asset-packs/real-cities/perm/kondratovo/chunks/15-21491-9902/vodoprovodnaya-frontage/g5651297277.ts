@@ -2,7 +2,6 @@
 import {observedCard,Survey,type XYZ,type XZ,type Ink} from "../../../../../construction/observed-model";
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import receipt from "./g5651297277.source.json";
-import {drawReviewedEastFace,reviewedEastEdge} from "./east-public-wall";
 export const vodoprovodnayaHousingSource=receipt.source;
 const src=receipt.source;
 const named="kondratovo.vodoprovodnaya."+src.id;
@@ -21,9 +20,10 @@ const looks={
  "5650955007":{wall:"deepBrick",stripe:"baseGray",accentU:.53},
 } as const satisfies Record<string,{wall:Ink;stripe:Ink;accentU:number}>;
 /** Primary housing volumes are the signed source file. Only a visibly facing
- * elevation gets the 2026 photo's cladding and bay rhythm. Three additional east edges use jointly verified 2026 views; hidden returns remain neutral. */
+ * elevation gets the 2026 photo's cladding and bay rhythm. The eastern
+ * section had unclear alignment/unfinished work and stays neutral. */
 function shape(s:Survey,local:boolean,detailed:boolean){
- let featured=0,eastReviewedWalls=0,eastReviewedBanks=0;
+ let featured=0;
  const at=(p:readonly number[],Y:number):XYZ=>[p[0]!-(local?C[0]:0),Y,p[1]!-(local?C[1]:0)];
  for(const [j,g] of src.parts.entries())for(const [i,f] of g.fragments.entries()){
   const H=g.heightM;if(H==null)continue;
@@ -34,8 +34,6 @@ function shape(s:Survey,local:boolean,detailed:boolean){
    const a=r[k-1]!,b=r[k]!,l=Math.hypot(b[0]!-a[0]!,b[1]!-a[1]!);if(l<1e-5)continue;
    const u:XZ=[(b[0]!-a[0]!)/l,(b[1]!-a[1]!)/l],n:XZ=[-u[1],u[0]], no:XYZ=[n[0],0,n[1]];
    const origin=at(a,0),wall=key+".w"+m+"."+k;
-   const east=detailed?reviewedEastEdge(g.id,f.tile,f.index,m,k):undefined;
-   if(east){eastReviewedWalls++;eastReviewedBanks+=drawReviewedEastFace(s,wall,origin,u,n,l,H,east);continue;}
    if(!detailed||!v||((view[0]-(a[0]!+b[0]!)*.5)*n[0]+(view[1]-(a[1]!+b[1]!)*.5)*n[1])<7||l<1.6){
     s.quad(wall,"sourceWall","baseGray",origin,at(b,0),at(b,H),at(a,H),no);
     continue;
@@ -74,7 +72,7 @@ function shape(s:Survey,local:boolean,detailed:boolean){
    }
   }
  }
- return {sourceGroup:src.id,sourceParts:src.parts.length,maxHeightM:48,registeredEntrances:src.archiveEntranceCount,windowBanks:featured,eastReviewedWalls,eastReviewedBanks,
+ return {sourceGroup:src.id,sourceParts:src.parts.length,maxHeightM:48,registeredEntrances:src.archiveEntranceCount,windowBanks:featured,
   evidence:"2026 street view, selected apparent elevations; no ready-state claim or access through construction fence"};
 }
 export function drawVodoprovodnayaHousing(s:Survey,cell?:string,detailed=true){
