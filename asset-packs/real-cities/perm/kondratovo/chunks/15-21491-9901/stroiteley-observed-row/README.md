@@ -1,0 +1,7 @@
+# Stroiteley observed residential row
+
+Four independent immutable residents replace the previously published neutral archive envelopes. Local MapToGame HTTP suggested and served three reference crops per building. The near faces of 2125322591 / 2125322781 show pale panels around open olive loggias, glazed grey strips and exposed shallow slabs; 2125322701 / 2125322851 show ochre and moss polygonal murals on their opposite street faces. The compositions are approximate hand-built procedural geometry and neutral physical colours, not traced photography, baked shading or copied texture. Unseen elevations remain the original grey base.
+
+All original source walls, roofs, offsets, heights and cell owners are kept. Extra facade detail does not move a single archive corner. Signed entrances 16450, 16449 and 16448 have a simple doorway and connected threshold, not an asserted photo reconstruction; 2125322591 has no confidently matched source point and keeps no new entry. No longer paths, fencing, trees, streetlights, people or parked cars were put here without better positional evidence.
+
+The integration calls `drawObservedStroiteley` instead of `drawNorthwestResidentialRow` in normal detailed/streamed mode and includes `observedStroiteleyBounds`. Archive comparison and lightweight roof-only overview must continue to use source-only data. Detailed textures are procedural. The standalone gallery cards are separate, not color presets of one home. Regression: `tests/integration/real-cities-stroiteley-observed-row.test.ts`.
