@@ -63,6 +63,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
  if(kamaWest)kamaWest.drawKamaWestWalkEdge(s,src.tiles,id);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
+ if(v.heightMode!=="archive"&&(id==="x0-z-3"||id==="x1-z-3")){const p=await import("../chunks/15-21490-9903/drafts-south-central/streets/lane2293416-verge");p.drawSouthCentralLane(s,id);}
  if(eastRing)eastRing.drawEastRingCrossing(s,src.tiles,id);
  if(neEdges)neEdges.drawNortheastPublicEdges(s,id);
  if(v.heightMode!=="archive"&&id==="x-3-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-west");p.drawSadovoeWestApproach(s,src.tiles,id);}

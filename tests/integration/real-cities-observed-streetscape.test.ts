@@ -18,6 +18,7 @@ const paintSeam = ["x-3-z0", "x-3-z1"] as const;
 const vergeCells = [...paintSeam,"x-2-z0","x-2-z1"] as const;
 const eastCrossingCells = ["x4-z-4","x4-z-5"] as const;
 const neEdgeCells = ["x2-z1","x2-z2","x3-z-1","x3-z0"] as const;
+const scLaneCells = ["x0-z-3","x1-z-3"] as const;
 const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
   .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
 
@@ -30,7 +31,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...eastCrossingCells,...neEdgeCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...eastCrossingCells,...neEdgeCells,...scLaneCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -67,6 +68,11 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const unpaintedAxis = (m:GalleryModel) => m.meshes.flatMap(x=>x.surfaces??[]).some(s=>s.part.includes(".f734605.crossing."));
     expect(neEdges.every(m=>!unpaintedAxis(m))).toBe(true);
     expect(unpaintedAxis(archive)).toBe(true);
+    const scLane = await Promise.all(scLaneCells.map(key=>card.spatial!.cell(values,key,"mid")));
+    const scLaneParts = scLane.map(m=>parts(m,"sc.lane2293416"));
+    expect(scLaneParts.every(p=>p.length>0)).toBe(true);
+    expect([...new Set(scLaneParts.flat())].sort()).toEqual(parts(full,"sc.lane2293416"));
+    expect(parts(archive,"sc.lane2293416")).toEqual([]);
     expect(parts(split[1]!,"nc8street.play.").length).toBeGreaterThan(0);
     expect(parts(split[0]!,"nc8street.play.")).toEqual([]);
     const diagnostics = await Promise.all(["x0-z-3","x-2-z-2"].map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
