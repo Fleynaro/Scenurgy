@@ -68,4 +68,4 @@ export async function northeastCardFor(id:string):Promise<GalleryBuilder|undefin
  const module=modules[id];return module?(await module()).house.card:undefined;
 }
 export const northeastDraftIds=Object.keys(modules);
-export const northeastPartialFacadeIds=["1580384364","1580394794","1580394984","4499845020"] as const;
+export const northeastPartialFacadeIds=["1580384364","1580394794","1580394984","1984739701","4499845020"] as const;

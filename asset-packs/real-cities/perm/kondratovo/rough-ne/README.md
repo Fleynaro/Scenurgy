@@ -11,3 +11,21 @@ Each geographic owner has one independent TypeScript builder inside its source s
 Further line-of-sight review: all 14 remaining residential/mixed rough groups were searched for alternate public street viewpoints with an occlusion filter and up to three saved dated views. Thirteen had at least one candidate; the source photos still showed nearer buildings, walls or vegetation over the projected exterior, and one had none within 115 m after rejecting obstructed rays. No hidden or ambiguous facade was promoted. The geometric filter is a candidate selector, not evidence that a building is visible.
 
 Tower ground floor: three public camera stations show dark masonry across the base, deep-framed commercial glazing below the russet/white upper elevations, and multi-storey glass loggias. These features run only on calibrated exterior wall indices. Repeated pane spacing is approximate, not a survey count; no storefront names or door locations are inferred.
+
+## Street-visible architectural group
+
+The pale warm-brick №32 has a distinct second gable toward the street joined
+to the main hipped planes inside its unchanged polygon. For №42 the observed
+broad northern belt and recessed bays are cut against the unchanged source
+walls under the previously recorded high roof. For the shared №30/31 volume,
+the one clearly visible short wing is separately pitched; the high east
+glazing and lower masonry band remain on their own wall parts. The five
+source components were not amalgamated or moved. Approximate street-facing
+bays and the photo-derived roof profiles stay inactive in archive mode.
+
+A fifth partial exterior, 1984739701, has the characteristic ochre wall and
+orange/blue bands clearly seen from three public locations. Only its west
+face is drafted from those photographs and its six metre archive top is
+unchanged. No entries, routes to premises, interiors or private sides were
+inferred. All five partial owners remain separate from fully qualified
+address/model counts.

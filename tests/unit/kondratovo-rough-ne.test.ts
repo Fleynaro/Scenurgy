@@ -21,7 +21,8 @@ describe("NE survey district",()=>{
   expect(new Set([...earlier,...Object.keys(northeastLoads)]).size).toBe(71);
   expect(receipt.reduce((n,r)=>n+Number(r[5]),0)).toBe(70);
   expect(receipt.filter(r=>r[4]==="border")).toHaveLength(26);
-  expect(northeastPartialFacadeIds).toHaveLength(4);
+  expect(northeastPartialFacadeIds).toHaveLength(5);
+  expect([...northeastPartialFacadeIds].sort()).toEqual(receipt.filter(row=>row[7]==="partial").map(row=>row[0]).sort());
   for(const [id,,cell] of receipt){expect(manifest.filter(c=>c.owners.includes(String(id))).map(c=>c.id)).toEqual([cell]);}
  });
  it("exposes one independent, pack-local asset-browser builder per owner",async()=>{
