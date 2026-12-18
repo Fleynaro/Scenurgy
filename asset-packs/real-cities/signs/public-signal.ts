@@ -6,7 +6,8 @@ export interface SignalPose {
 }
 /** A physical street signal. Bearings are clockwise from geographic north to the visible face.
  * The captured phase is a still visual reference, not a controller, live timing or inferred traffic rule. */
-export function trafficCrossingPole(d:Survey,id:string,p:SignalPose,standalone=false){
+export interface SignalPoleOptions {reverseVehicle?:boolean;}
+export function trafficCrossingPole(d:Survey,id:string,p:SignalPose,standalone=false,options:SignalPoleOptions={}){
  const {east:e,north:n,vehicleYaw:v,pedestrianYaw:g}=p;
  const dir=(a:number):XZ=>[Math.sin(a*Math.PI/180),Math.cos(a*Math.PI/180)];
  const facing=dir(v),tangent:XZ=[facing[1],-facing[0]];
@@ -35,6 +36,10 @@ export function trafficCrossingPole(d:Survey,id:string,p:SignalPose,standalone=f
   heights.forEach((h,i)=>face(s+"."+i,a,h,cols[i]!,dx,dz,true));
  };
  const carOff=base(-.205,0,.015);bank(".vehicles",v,[p.greenHeight+.51,p.greenHeight+.255,p.greenHeight],["glass2","glass2","signalLampGreen"],carOff[0]-e,carOff[2]-n);
+ // Both approach directions can share a mast. Keep existing single-head
+ // snapshots byte-for-byte identical unless the site explicitly requests
+ // its observed second physical vehicle bank.
+ if(options.reverseVehicle){const other=base(-.205,0,-.20);bank(".reverseVehicles",v+180,[p.greenHeight+.51,p.greenHeight+.255,p.greenHeight],["glass2","glass2","signalLampGreen"],other[0]-e,other[2]-n);}
  const pedOff=base(.17,0,-.09);bank(".pedestrians",g,[p.pedRedHeight,p.pedRedHeight-.235],["signalLampRed","glass2"],pedOff[0]-e,pedOff[2]-n);
  for(const [tag,angle] of [["inbound",v],["outbound",v+180]] as const){
   const f=dir(angle);
