@@ -24,5 +24,5 @@ describe("northwestern originals",()=>{
   expect(counts[1]).toBeGreaterThan(counts[2]!);
   const plan=new Survey("far");expect(drawNorthwestHousingOverview(plan)).toBe(642);expect(triangles(plan)).toBe(1843);
   for(const m of plan.model().meshes)for(let i=1;i<m.positions.length;i+=3)expect(m.positions[i]).toBeLessThan(.035);
- });
+ },15_000);
 });

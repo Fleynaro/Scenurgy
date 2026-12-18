@@ -1,3 +1,4 @@
+import {drawWestKamskayaObservedFrontage} from "../west-kamskaya-observed-frontages/index";
 import {westKamskayaContinuationEvidence} from "../west-kamskaya-continuation/index";
 import {garazhnayaKamskayaEvidence} from "../garazhnaya-kamskaya-link/index";
 import {drawWestDetstvaTimberFront} from "../detstva-west-timber-front/index";
@@ -58,6 +59,7 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
  * @param planOnly show top projection on the overview plane rather than full extents. */
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
+ if(!planOnly&&drawWestKamskayaObservedFrontage(d,id,envelope,origin))return;
  if(!planOnly&&drawWestDetstvaTimberFront(d,id,envelope,origin))return;
  if(!planOnly&&drawUpperVodoprovodnayaCottage(d,id,envelope,origin))return;
  if(!planOnly&&drawShosseynayaObservedGable(d,id,origin))return;
