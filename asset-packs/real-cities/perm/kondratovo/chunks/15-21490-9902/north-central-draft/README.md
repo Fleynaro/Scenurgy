@@ -45,3 +45,7 @@ The archived centreline between (43.18, 66.65) and (48.89, 183.85) in local east
 
 ### Four neutral owners reviewed again
 Do not silently promote a generic mass to a panorama match. The nearest saved views show open asphalt at the small mapped 1580616074 square. Other garage doors near 4346227766 are not a match for the footprint. In three public views the hipped roof near 1580616954 and the adjacent slender 6992508280 cannot be assigned uniquely; the two groups retain their separate neutral builders and original archive geometry.
+
+
+The repeated opaque shapes in the parking photographs are not scene geometry. The separate `parking-eight.ts` list retains 19 distinct, two-station observations, with along-street and cross-street headings as seen and a roughly one-metre positional tolerance. These are survey markers with no spawning permission, not a count of the court's maximum capacity: ambiguous spaces and vehicles on other streets are omitted. Additional paired views resolve the long narrow grass divider between two different orientations of stationary vehicles; it tapers into the tree island instead of filling the whole paved court. Three independently projected trunk bases agree around local chainage 42.1–42.7 m, 5.35–5.54 m off the road centre. Two visibly different crowns are drawn there. Species, branch placement and 6–7 m canopy height are estimates.
+

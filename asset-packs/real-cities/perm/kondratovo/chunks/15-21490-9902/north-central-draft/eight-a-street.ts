@@ -1,3 +1,4 @@
+import {multiStemDeciduous,deciduousCrown} from "../../../../../construction/multi-stem-deciduous";
 import type {Survey,Ink,XZ,XYZ} from "../../../../../construction/observed-model";
 import type {AreaTile} from "../../../area/types";
 export const northCentralEightStreetCells=["x0-z0","x0-z1"] as const;
@@ -25,7 +26,7 @@ for(let i=1;i<west.length;i++){const [u0,v0]=west[i-1]!,[u1,v1]=west[i]!,w0=path
 // Back edge stops short of the independently mapped parallel lane (19391088). The opening
 // of mapped cross-lane 15053074 around 21.7 m is left untouched, including its throat.
 const pens:readonly (readonly [string,number,number,number,number,number,number])[]=[
- ["entry",3.3,6.1,2.1,5.25,2.1,7.3],["south",6.1,18.42,2.1,9.25,2.1,9.17],
+ ["entry",3.3,6.1,2.1,5.25,2.1,7.3],["south",6.1,19.36,2.1,9.25,2.1,9.17],
  ["south-mid",25.0,32.4,2.1,9.10,2.1,9.13],["middle-a",32.4,42.4,2.1,9.13,2.1,9.10],
  ["middle-b",42.4,65.1,2.1,9.1,2.1,9.15],["middle-c",65.1,81.7,2.1,9.15,2.1,9.18],
  ["north-pocket",81.7,91.6,2.1,9.18,2.1,9.32],["narrow",91.6,95.3,2.1,9.32,2.1,5.1],
@@ -34,9 +35,9 @@ const pens:readonly (readonly [string,number,number,number,number,number,number]
 // this avoids overlapping coplanar asphalt/grass and retains their rounded noses.
 const islands=[
  {id:"south-return",sections:[[5.2,5.1,6.1],[6.1,4.55,7.3],[7.2,4.18,9.25],[9.2,4.15,9.23],[10.23,4.75,9.22],[10.72,5.45,9.21],[10.83,6.05,9.21]]},
- {id:"south-apron-tip",sections:[[16.4,5.25,8.65],[16.9,4.62,9.17],[17.74,4.19,9.17],[18.42,4.15,9.17]]},
- {id:"return-lawn",sections:[[26.2,5.22,7.80],[26.8,4.55,8.27],[27.7,4.23,8.64],[29.25,4.13,8.64],[30.55,4.64,8.63],[31.1,5.37,8.6]]},
- {id:"tree-island",sections:[[36.65,5.07,8.40],[37.25,4.11,9.12],[38.33,3.55,9.12],[42.4,3.21,9.1],[44.5,3.27,9.1],[45.64,4.22,9.11],[45.94,4.95,9.10]]}
+ {id:"south-apron-tip",sections:[[17.85,8.18,8.64],[18.57,8.06,9.14],[19.1,7.88,9.17],[19.36,7.55,9.17]]},
+ {id:"return-lawn",sections:[[25.55,5.4,7.99],[26.4,4.6,8.8],[27.5,4.1,9.12],[29,3.76,9.11],[29.7,3.57,8.6],[30.4,3.53,6.25],[31.15,3.75,4.38]]},
+ {id:"tree-island",sections:[[39.02,3.50,3.85],[39.45,3.42,6.32],[40.13,3.44,8.35],[42.4,3.4,8.75],[44.9,3.6,5.55],[45.6,3.64,5.52],[49.1,4.37,5.84],[55.2,4.80,6.42],[63.2,4.70,6.10],[68.5,4.87,6.05],[75.4,4.89,6.16],[82.1,4.64,6.03],[88.25,4.79,5.97],[90.18,4.91,5.73],[90.85,5.0,5.23]]}
 ] as const;
 const lerp=(a:number,b:number,q:number)=>a+(b-a)*q;
 for(const [id,u0,u1,left0,back0,left1,back1] of pens){
@@ -73,8 +74,21 @@ export function drawNorthCentralEightAStreet(s:Survey,tiles:readonly Pick<AreaTi
  const lower=gameCell==="x0-z0",pt=(a:XZ,y:number):XYZ=>[a[0],y,a[1]];
  for(const p of ground){let ring=p.uv.map(([u,v])=>eightStreetAt(u,v));if(gameCell)ring=clipped(ring,lower);
   for(let i=2;i<ring.length;i++)s.tri("nc8street."+p.id,p.kind,p.ink,pt(ring[0]!,p.y),pt(ring[i-1]!,p.y),pt(ring[i]!,p.y),[0,1,0]);}
+ if(!gameCell||gameCell==="x0-z1")paintTreeIsland(s);
  for(const k of kerbs){let a=eightStreetAt(...k.a),b=eightStreetAt(...k.b);
   if(gameCell){const ai=lower?a[1]<=96:a[1]>=96,bi=lower?b[1]<=96:b[1]>=96;if(!ai&&!bi)continue;
    if(ai!==bi){const t=(96-a[1])/(b[1]-a[1]),m:XZ=[lerp(a[0],b[0],t),96];if(ai)b=m;else a=m;}}
   s.quad("nc8street."+k.id+".riser","streetKerbFace","stone",pt(a,k.bottom),pt(b,k.bottom),pt(b,k.top),pt(a,k.top),[tz*k.side,0,-tx*k.side]);}
+}
+
+/** Three independent road-pose ground rays put the broadest trunk near (u42.1–42.7,v5.35–5.54).
+ * The second, narrower crown stands behind it. Outer crown dimensions and bark are approximate;
+ * unlike the wide tree row elsewhere in town this small island must not be uniformly planted. */
+function paintTreeIsland(s:Survey){
+ const q=eightStreetAt(42.46,5.46),r=eightStreetAt(41.07,6.47);
+ multiStemDeciduous(s,"nc8street.plants.wide",{at:q,spread:[1.98,2.17],height:6.95,crownBase:.88,stems:2,phase:1.35,seed:28,drift:[-.18,.20]});
+ s.rod("nc8street.plants.narrow.stem","streetTreeTrunk","bark",[r[0],.09,r[1]],[r[0]+.09,5.70,r[1]-.1],.094,.019,s.lod==="near"?7:5);
+ const rings=s.lod==="far"?3:6;
+ for(let i=0;i<rings;i++){const t=i/(rings-1),y=1.98+t*4.68,ax=1.02*(1-t*.79);
+  deciduousCrown(s,"nc8street.plants.narrow.layer."+i,[r[0]+.08*t,y,r[1]-.12*t],[ax,.94-t*.38,ax*.86],1.36+i*.76,i%3===0?"canopyOlive":"canopyCool",true);}
 }

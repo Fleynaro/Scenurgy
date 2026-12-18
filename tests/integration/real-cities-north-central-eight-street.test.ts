@@ -16,7 +16,7 @@ describe("public street against Kondratovo #8A",()=>{
   let core=false,cross=false,insideHouse=false,parkOverlap=false;const islands=new Set<string>();
   for(const m of all.meshes)for(const range of m.surfaces??[]){if(range.part.startsWith("nc8street.lawn."))islands.add(range.part);
    for(let i=range.firstIndex;i<range.firstIndex+range.indexCount;i++){const j=m.indices[i]!*3,x=m.positions[j]!,z=m.positions[j+2]!,[u,v]=eightStreetUV([x,z]);if(Math.abs(v)<2.0999)core=true;
-    if(v>0&&u>18.421&&u<24.999)cross=true;if(v>9.601&&u>21.7&&u<82)parkOverlap=true;if(house.some(r=>has(r,x*100,z*100)))insideHouse=true;}}
+    if(v>0&&u>19.361&&u<24.999)cross=true;if(v>9.601&&u>21.7&&u<82)parkOverlap=true;if(house.some(r=>has(r,x*100,z*100)))insideHouse=true;}}
   expect({core,cross,insideHouse,parkOverlap}).toEqual({core:false,cross:false,insideHouse:false,parkOverlap:false});expect(islands.size).toBe(4);
   expect(all.meshes.flatMap(m=>m.surfaces??[]).some(a=>/vehicle|car-body|paint|gate|building|centreline/i.test(a.part))).toBe(false);
  });
@@ -27,5 +27,27 @@ describe("public street against Kondratovo #8A",()=>{
     expect(cell==="x0-z0"?Math.max(...zs):Math.min(...zs)).toBeCloseTo(96,4);}
    expect(sum).toBeCloseTo(full,2);}
   expect(run("x1-z2").meshes).toEqual([]);expect(run(undefined,[{key:"15/21490/9902",available:false}]).meshes).toEqual([]);
+ });
+});
+
+import {northCentralEightParkingSlots as slots} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/north-central-draft/parking-eight";
+describe("Kondratovo 8A paired apron evidence",()=>{
+ it("retains distinct public observations, separated stations and no automated spawning",()=>{
+  expect(new Set(slots.map(s=>s.id)).size).toBe(19);for(const [i,s] of slots.entries()){
+   const [u,v]=eightStreetUV([s.position[0],s.position[2]]);expect(u).toBeGreaterThan(10);expect(u).toBeLessThan(95);
+   expect(v).toBeGreaterThan(2);expect(v).toBeLessThan(9.5);expect(s.angularSeparationDeg).toBeGreaterThan(25);
+   expect(s.source[0]).not.toBe(s.source[1]);expect(s.autoPlace).toBe(false);expect(s.access).toBe("clearance-review");
+   for(const t of slots.slice(i+1))expect(Math.hypot(s.position[0]-t.position[0],s.position[2]-t.position[2])).toBeGreaterThan(1.7);
+  }
+  expect(slots.some(s=>s.yawDegrees<20)).toBe(true);expect(slots.some(s=>s.yawDegrees>260)).toBe(true);
+ });
+ it("places the sighted pair of trees only on its own planting island, with simpler distant foliage",()=>{
+  const counts:number[]=[];
+  for(const lod of ["near","mid","far"] as const){const s=run("x0-z1",[tile],lod);
+   const tips=s.meshes.flatMap(m=>m.surfaces??[]).filter(f=>f.part.startsWith("nc8street.plants."));
+   expect(tips.some(p=>p.part.includes(".wide."))).toBe(true);expect(tips.some(p=>p.part.includes(".narrow."))).toBe(true);
+   counts.push(tips.reduce((x,t)=>x+t.indexCount/3,0));}
+  expect(counts[0]!).toBeGreaterThan(1.75*counts[1]!);expect(counts[1]!).toBeGreaterThan(counts[2]!);
+  expect(run("x0-z0").meshes.flatMap(m=>m.surfaces??[]).some(t=>t.part.startsWith("nc8street.plants."))).toBe(false);
  });
 });
