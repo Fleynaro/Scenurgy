@@ -14,6 +14,7 @@ type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score:
  * If it names an existing signed collector, that street must also still
  * be reachable from the new mouth without leaving the old local network. */
 export type RuralReceiver = string
+  | Readonly<{ id: string; shortEnd: XZ; width: number }>
   | Readonly<{ id: string; chord: readonly [XZ, XZ] }>
   | Readonly<{ id: string; socket: readonly XZ[]; collector?: string; ruralTee?: true }>;
 const maxReach = 780;
@@ -254,14 +255,84 @@ function curvature(a: XZ, b: XZ, to: XZ, lateral: number) {
   }),to];
 }
 
+
+type ShortEnd = Readonly<{ source: Line; end: End; at: XZ; from: XZ; width: number }>;
+const shortReach = 54;
+const endKey = (p: XZ) => p.x + ":" + p.z;
+
+/** Two opted-in original road tips can delimit one short missing interval,
+ * rather than two different termini. This comes *after* the existing tail
+ * and collector policies. Choosing only a unique mutual partner prevents
+ * a view window or a tied neighbouring street from assigning a shortcut. */
+function closeShortBreaks(
+  draft: VectorMap,
+  requested: readonly Line[],
+  local: (box: Bounds) => readonly Feature[],
+  emitted: Line[],
+  native: (road: Line, end: XZ, previous: readonly Line[], receiver?: RuralReceiver) => boolean,
+) {
+  const ends: ShortEnd[] = [];
+  for (const source of requested) {
+    const width = featureWidth(source);
+    if (source.id.startsWith("~auto:") || (source.height ?? 0) !== 0 || width < 7.2 || width >= 10.6)
+      continue;
+    for (const end of ["start", "end"] as const) {
+      if (source.continuation !== end && source.continuation !== "both") continue;
+      const at = source.points.at(end === "start" ? 0 : -1);
+      const from = source.points.at(end === "start" ? 1 : -2);
+      if (at && from && m(at, from) >= 24) ends.push({ source, end, at, from, width });
+    }
+  }
+  if (ends.length < 2) return;
+  const index = spatialIndex(ends.map((value) => ({ bounds: boundsOf([value.at]), value })));
+  const claimed = new Set(emitted.flatMap((road) =>
+    [endKey(road.points[0]!), endKey(road.points.at(-1)!)],
+  ));
+  const mates = (source: ShortEnd) => index(expand(boundsOf([source.at]), shortReach)).filter((other) => {
+    if (other.source === source.source || other.width !== source.width) return false;
+    const length = m(source.at, other.at);
+    return length >= Math.max(27, source.width * 3) && length < shortReach &&
+      // No severe bends or substitute junction: each drawn tangent has to
+      // face the new axis within about 13°, in the signed travel direction.
+      outward(source.at, source.from, other.at) >= .974 &&
+      outward(other.at, other.from, source.at) >= .974;
+  });
+  for (const one of ends) {
+    if (claimed.has(endKey(one.at))) continue;
+    const options = mates(one);
+    const [other] = options;
+    if (options.length !== 1 || !other || claimed.has(endKey(other.at))) continue;
+    const incoming = mates(other);
+    if (incoming.length !== 1 || incoming[0] !== one) continue;
+    const points = [one.at, other.at];
+    const box = expand(boundsOf(points), 192);
+    const around = [...local(box), ...emitted.filter(r => touches(box, featureBounds(r)))].sort(compareId);
+    const surface = new LandSurface(new Landscape({ ...draft, features: around }));
+    const first = span(one.at, one.from);
+    const next = { at: other.at, target: other.source, socket: span(other.at, other.from), score: 0 };
+    if (!accepts(points, one.width, surface, publicReservations(around, false, true), one.source, first, next))
+      continue;
+    const road = {
+      kind: "line", role: "road", id: tailId(one.source, one.end) + ":short-seam", width: one.width, points,
+    } satisfies Line;
+    if (!native(road, one.at, emitted, { id: one.source.id, shortEnd: one.from, width: one.width }) ||
+        !native(road, other.at, emitted, { id: other.source.id, shortEnd: other.from, width: one.width }))
+      continue;
+    emitted.push(road);
+    claimed.add(endKey(one.at));
+    claimed.add(endKey(other.at));
+  }
+}
+
 /** Drawn coordinates and paved legacy roles remain authoritative. Like a
  * river tail, a road tail is independently indexed and not serialized into
  * the authored map. Failed calls never emit stub pavement. */
 export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly Feature[],
   fixed: ReadonlySet<string>, native: (road: Line, end: XZ, prior: readonly Line[], receiver?: RuralReceiver)=>boolean) {
   const emitted: Line[] = [];
-  for (const source of draft.features.filter((f):f is Line =>
-    f.kind === "line" && f.role === "road" && !!f.continuation && !fixed.has(f.id)).sort(compareId)) {
+  const requested = draft.features.filter((f): f is Line =>
+    f.kind === "line" && f.role === "road" && !!f.continuation && !fixed.has(f.id)).sort(compareId);
+  for (const source of requested) {
     for (const end of ["start","end"] as const) {
       if (source.continuation !== end && source.continuation !== "both") continue;
       const a = source.points.at(end === "start" ? 0 : -1), b = source.points.at(end === "start" ? 1 : -2);
@@ -315,6 +386,7 @@ export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly
       }
     }
   }
+  closeShortBreaks(draft, requested, local, emitted, native);
   return emitted;
 }
 

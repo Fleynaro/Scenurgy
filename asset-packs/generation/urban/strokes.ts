@@ -50,7 +50,10 @@ export function strokes(input: SurveyInput) {
       // stretching for kilometres outside a town. Legacy streets keep
       // their context-allocated banks and the signed motor width.
       const rural = line.id.startsWith("~auto:rural-road:") ||
-        (line.id.startsWith("~auto:road-continuation:") && width < 13);
+        (line.id.startsWith("~auto:road-continuation:") && width < 13 &&
+          // A certified short seam keeps the identical section of its two
+          // signed road pieces, including their ordinary walking banks.
+          !line.id.endsWith(":short-seam"));
       runs.push({ source: line.id, id: address(line.id, i), ...band, width, hard: true,
         ...(rural && { walks:[0,0] as const }) });
       if (runs.length > 256) throw new RangeError("Too many road spans near one demand");

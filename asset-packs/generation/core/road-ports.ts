@@ -5,7 +5,8 @@ import { expand, featureBounds, pointBounds } from "./spatial";
 import type { SurveyInput } from "../urban/district";
 import type { Surface } from "../contracts";
 import { distance, offset } from "../urban/metric";
-import type { RoadPiece } from "../urban/types";
+import type { RoadPiece, StreetLink } from "../urban/types";
+import { allocate } from "../urban/projection";
 import { streets } from "../urban/network";
 import type { RuralReceiver } from "./road-continuation";
 
@@ -61,6 +62,77 @@ function directTownMouth(
   return;
 }
 
+
+/** A close signed join is stricter than generic reachability: its old and
+ * new arm must meet through one ordinary two-arm fillet (or share the exact
+ * straight socket) at the same height and cross-section. A remote path or
+ * an extra branch must not stand in for the short physical seam. */
+function shortMouth(
+  pieces: readonly RoadPiece[],
+  terminal: XZ,
+  which: Line,
+  receiver: Extract<RuralReceiver, { shortEnd: XZ }>,
+  contextAt: SurveyInput["contextAt"],
+) {
+  const { id, shortEnd, width } = receiver;
+  const plain = (link: StreetLink) => link.width === width && !link.use &&
+    !link.deck && !link.transitOnly && !link.bend && !link.raisedTramRoadBands;
+  const section = (span: StreetLink, piece: RoadPiece) =>
+    allocate(span, contextAt?.(piece.at, undefined, piece.context));
+  type Profile = ReturnType<typeof section>;
+  type Socket = XZ & { readonly y: number; readonly section?: Profile };
+  const coherent = (a: Profile, b: Profile) => a.lanes === 2 && b.lanes === 2 &&
+    a.laneWidth >= 2.3 && a.laneWidth === b.laneWidth && a.shoulder === b.shoulder &&
+    a.walkLeft === a.walkRight && a.walkLeft === b.walkLeft && b.walkLeft === b.walkRight;
+  const vertex = (piece: RoadPiece, i: number) => {
+    const n = piece.route.nodes[i]!;
+    return { ...worldPort(piece, i), y: piece.at.y + n.y };
+  };
+  const hub = pieces.find((p) => p.classId === "junction" && station(p.at) === station(terminal));
+  const tips = new Map<string, Socket>();
+  if (hub) {
+    if (hub.route.links.length !== 2 || hub.route.tram?.length || hub.route.slipLane ||
+        !hub.route.links.every(plain)) return false;
+    for (const link of hub.route.links) {
+      const tip = vertex(hub, link.to);
+      tips.set(station(tip), { ...tip, section: section(link, hub) });
+    }
+    if (tips.size !== 2) return false;
+  }
+  const share = (source: string, from: XZ): Array<Socket & { readonly section: Profile }> => {
+    const result: Array<Socket & { readonly section: Profile }> = [];
+    for (const piece of pieces) {
+      if (piece.classId !== "road" || piece.source !== source || piece.route.tram?.length) continue;
+      for (const link of piece.route.links) {
+        if (!plain(link)) continue;
+        const a = vertex(piece, link.from), b = vertex(piece, link.to);
+        const length = distance(a, b);
+        if (length < 5.5) continue;
+        for (const [at, away] of [[a, b], [b, a]] as const) {
+          const key = station(at), tip = tips.get(key);
+          if (hub ? !tip || Math.abs(tip.y - at.y) > .001 : key !== station(terminal)) continue;
+          const dot = ((away.x - at.x) * (from.x - terminal.x) +
+            (away.z - at.z) * (from.z - terminal.z)) / (length * distance(from, terminal));
+          const profile = section(link, piece);
+          if (dot >= .998 && (!tip?.section || coherent(tip.section, profile)))
+            result.push({ ...at, section: profile });
+        }
+      }
+    }
+    return result;
+  };
+  if (which.points.length !== 2) return false;
+  const [a, b] = which.points;
+  const key = station(terminal);
+  const away = a && station(a) === key ? b : b && station(b) === key ? a : undefined;
+  if (!away) return false;
+  const original = share(id, shortEnd), continuation = share(which.id, away);
+  const [one] = original, [other] = continuation;
+  return original.length === 1 && continuation.length === 1 && !!one && !!other &&
+    (hub ? station(one) !== station(other) : station(one) === station(other)) &&
+    Math.abs(one.y - other.y) <= .001 && coherent(one.section, other.section);
+}
+
 /** Verify the very same native graph that will trim and render the mouth.
  * An XZ endpoint inside a settlement polygon is not itself a connection:
  * the real owner must still fit the receiving arms, and both attached
@@ -71,6 +143,8 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
   try {
     const graph = streets({ ...local, surveyAt: point, transitAt: survey }, local.surface);
     if (graph.issues.some(i => i.source === which.id)) return false;
+    if (receiver && typeof receiver !== "string" && "shortEnd" in receiver)
+      return shortMouth(graph.pieces, terminal, which, receiver, local.contextAt);
     const links=new Map<string,{ to:string, rural:boolean, real:number }[]>();
     const socket = receiver && typeof receiver !== "string" && "socket" in receiver ? receiver : undefined;
     const mates = socket && directTownMouth(graph.pieces, terminal, which.id, socket.id, socket.socket);
