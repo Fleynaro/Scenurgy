@@ -1,3 +1,4 @@
+import {drawGreySouthWalk,greySouthWalkBounds} from "../../15-21493-9899/podlesnaya-grey-south-walk";
 import {drawGreyPanelGround,greyPanelBounds} from "../../15-21493-9899/podlesnaya-paired-grey-west";
 import {drawPodlesnayaWestGround,podlesnayaWestBounds} from "../../15-21493-9899/podlesnaya-west-residence-public";
 import {drawPodlesnayaLongSouthGround,podlesnayaLongSouthBounds} from "../../15-21493-9899/podlesnaya-long-south-front";
@@ -75,6 +76,7 @@ export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);drawKufoninaNorthCrossPageStreet(d,cell);drawPodlesnayaLongSouthGround(d,cell);}
  if(!roadsOnly)drawPodlesnayaWestGround(d,cell);
  if(!roadsOnly)drawGreyPanelGround(d,cell);
+ if(!roadsOnly)drawGreySouthWalk(d,cell);
  if(!roadsOnly)drawKrasavinskayaNorthParcelPaths(d,cell);
  if(!roadsOnly)drawKrasavinskayaInnerCourt(d,cell);
  if(!roadsOnly)drawKrasavinskayaWestWalks(d,cell);
@@ -112,6 +114,7 @@ for(const [id,b] of Object.entries(krasavinskayaConstructionFenceBounds)){extend
 for(const [id,b] of Object.entries(northPhotoFieldBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(kufoninaNorthCrossPageBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(podlesnayaNorthPanelBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(greySouthWalkBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(greyPanelBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(podlesnayaWestBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(podlesnayaLongSouthBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}

@@ -1,0 +1,4 @@
+# Grey Podlesnaya panels: south pedestrian connection
+- The original 43.02 m run of 10465856 joins the next original 24.01 m of 14694112 at ENU [1999.3801,1931.1278]. The second joins the prior package by the exact published cap [1996.8198,1955.0000]. The 2.24 m side stub and any crossing below the source boundary are not reconstructed.
+- Four local archived street views show an asphalt sidewalk on this side and green strips next to a public roadway. The two vegetation outlines keep only this part of the archive and do not overlap the walking geometry or the already published section.
+- Existing procedural surface palette, nominal width 2.0 m, no observed terrain levels, no inferred building access, routes, vehicles, people, or copied panorama pixels.
