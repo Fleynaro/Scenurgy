@@ -61,6 +61,7 @@ import {
 import { stageFor, highDetail, mipBytes, sampling, type ViewingQuality } from "./quality";
 import { orbitRadius } from "./bounds";
 import { createStage } from "./stage";
+import { CellUploads } from "./cell-uploads";
 import { indexGalleryParts, type GalleryParts, type PartHit } from "../semantic-parts";
 import { drawIntervals, markPart, partBounds } from "./semantic-highlight";
 import type { GalleryLight } from "./stage";
@@ -105,6 +106,9 @@ export interface MotionLayer {
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
   readonly maxTextureSize: number;
+  /** Survey-space stream: keep camera and materials resident while replacing individual static cells. */
+  appendCells(changes:readonly {id:string;model?:GalleryModel}[]):void;
+  watchEye(fn:(x:number,y:number,z:number)=>void):()=>void;
   /** Local actuators for this exact installed instance, if any. */
   readonly interactions: InteractionPlayer | undefined;
   /** @param start - Start a transient layer on the current model.
@@ -211,6 +215,23 @@ export function createViewer(
   const listeners = new AbortController();
   let items: { source: GalleryMesh; mesh: Mesh }[] = [];
   let parts = indexGalleryParts([]);
+  const cellMeshes=new Map<string,{mesh:Mesh;source:GalleryMesh}[]>();
+  let spatialIndexDirty=false,streamShadowsDirty=false,spatialActive=false,streamShadowTime=0,streamReadyTime=0,shadowWake=0;
+  const uploads=new CellUploads<GalleryMesh,{mesh:Mesh;source:GalleryMesh}>(
+    source=>{const mesh=new Mesh(source.part,scene);mesh.setEnabled(false);geometry(mesh,source);mesh.material=material(source);
+      mesh.freezeWorldMatrix();return {mesh,source};},
+    (id,next)=>{const old=cellMeshes.get(id)??[];if(!old.length&&!next.length)return [];
+      if(old.length){const drop=new Set(old.map(x=>x.mesh));items=items.filter(x=>!drop.has(x.mesh));
+        for(const {mesh} of old){mesh.setEnabled(false);stage.shadows.removeShadowCaster(mesh,false);drawIndices.delete(mesh);}}
+      if(next.length){cellMeshes.set(id,next);for(const r of next){r.mesh.setEnabled(true);items.push(r);stage.shadows.addShadowCaster(r.mesh,false);}}
+      else cellMeshes.delete(id);
+      spatialIndexDirty=true;streamShadowsDirty=true;return old;},
+    r=>r.mesh.dispose(true)
+  );
+  // Most of a drive has no selected part and no open parts inspector. Do not reclassify
+  // tens of thousands of native sub-faces for every asynchronous upload. A pick is still exact.
+  function residentParts(){if(spatialIndexDirty){drawIndices.clear();items.forEach((r,i)=>drawIndices.set(r.mesh,i));
+      parts=indexGalleryParts(items.map(r=>r.source));spatialIndexDirty=false;}return parts;}
   const drawIndices = new Map<Mesh, number>();
   const marks = new Map<Mesh, Mesh>();
   const narrowed = new Set<Mesh>();
@@ -254,7 +275,7 @@ export function createViewer(
   let paintedRadius: number | undefined;
   let orthoRatio = Math.tan(camera.fov / 2);
   const aspect = () => Math.max(1, engine.getRenderWidth()) / Math.max(1, engine.getRenderHeight());
-  const selectedPart = () => (selected === null ? undefined : parts.byId.get(selected));
+  const selectedPart = () => (selected === null ? undefined : residentParts().byId.get(selected));
 
   /** @param map - Validated preview color stream. @returns A scene-owned,
    * mipmapped texture shared by draws that refer to the same pixel data. */
@@ -467,6 +488,12 @@ export function createViewer(
   function paint(now: number): void {
     frame = 0;
     if (!alive || document.hidden) return;
+    if(spatialActive){const installed=uploads.size?uploads.flush():false;
+      canvas.dataset.streamUploadQueued=String(uploads.size);
+      if(installed){canvas.dataset.streamResidentTriangles=String(items.reduce((n,r)=>n+r.source.indices.length/3,0));if(selected!==null){if(!residentParts().byId.has(selected))selected=null;markSelection();present();}}
+      if(streamShadowsDirty){const delay=360-(now-streamShadowTime);if(delay<=0){if(shadowWake)window.clearTimeout(shadowWake);shadowWake=0;stage.shadows.getShadowMap()?.resetRefreshCounter();streamShadowsDirty=false;streamShadowTime=now;}
+        else if(!shadowWake)shadowWake=window.setTimeout(()=>{shadowWake=0;wake();},Math.max(1,delay));}
+    }
     // Water alone does not justify rendering a static object at 144 Hz.
     // Any real input calls wake(), which immediately clears this throttle.
     if (passiveWaterFrame && last && now - last < 1000 / (quality.tier === "eco" ? 15 : 30) - 0.5) {
@@ -494,12 +521,12 @@ export function createViewer(
       paintedRadius = camera.radius;
       canvas.dataset.cameraRadius = String(paintedRadius);
     }
-    if (awaitingShaders) {
-      awaitingShaders = !scene.isReady(true);
+    if (awaitingShaders && (!spatialActive || (!uploads.size&&now-streamReadyTime>75))) {
+      streamReadyTime=now;awaitingShaders = !scene.isReady(true);
       canvas.dataset.ready = String(!awaitingShaders && items.length > 0);
     }
     if (
-      activeFlight ||
+      uploads.size || activeFlight ||
       interactions?.moving ||
       awaitingShaders ||
       player?.playing ||
@@ -781,6 +808,8 @@ export function createViewer(
     clearMarks();
     narrowed.clear();
     drawIndices.clear();
+    if(shadowWake)window.clearTimeout(shadowWake);shadowWake=0;uploads.clear();cellMeshes.clear();spatialIndexDirty=false;spatialActive=false;streamShadowsDirty=false;
+    delete canvas.dataset.streamUploadQueued;delete canvas.dataset.streamResidentTriangles;
     parts = indexGalleryParts([]);
     selected = null;
     for (const { mesh } of items) {
@@ -918,8 +947,8 @@ export function createViewer(
           e.clientY - rect.top,
           (m) => m.isEnabled() && m.isVisible && m.isPickable,
         );
-        const draw = hit.pickedMesh instanceof Mesh ? drawIndices.get(hit.pickedMesh) : undefined;
-        onPick(draw === undefined ? null : parts.at(draw, hit.faceId));
+        const indexed=residentParts();const draw = hit.pickedMesh instanceof Mesh ? drawIndices.get(hit.pickedMesh) : undefined;
+        onPick(draw === undefined ? null : indexed.at(draw, hit.faceId));
       }
       press = undefined;
       wake();
@@ -999,7 +1028,7 @@ export function createViewer(
       return interactions;
     },
     get parts() {
-      return parts;
+      return residentParts();
     },
     flight(start) {
       if (!alive || layer || flight || !items.length)
@@ -1109,6 +1138,12 @@ export function createViewer(
         restore();
         throw error;
       }
+    },
+    watchEye(fn){const emit=()=>fn(camera.position.x,camera.position.y,camera.position.z);const sub=scene.onAfterRenderObservable.add(emit);emit();return ()=>{scene.onAfterRenderObservable.remove(sub);};},
+    appendCells(changes){
+      if(!alive||!changes.length)return;spatialActive=true;
+      for(const c of changes)uploads.set(c.id,c.model?.meshes.map(raw=>({...raw,part:"grid/"+c.id+"/"+raw.part})));
+      canvas.dataset.streamUploadQueued=String(uploads.size);dirty();
     },
     setModel(model, fit, carry) {
       const measured = measureModel(model);
@@ -1287,7 +1322,7 @@ export function createViewer(
     },
     camera: frameView,
     select(part) {
-      const next = part !== null && parts.byId.has(part) ? part : null;
+      const next = part !== null && residentParts().byId.has(part) ? part : null;
       if (selected === next) return;
       selected = next;
       markSelection();

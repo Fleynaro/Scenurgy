@@ -77,7 +77,7 @@ export type {
   GalleryValues,
   GalleryField,
   GalleryPreset,
-  GalleryBuilder,
+  GalleryBuilder, GalleryGameCell, GallerySpatialProvider, GallerySpatialPlan, GameCellLod,
   GalleryMesh,
   GalleryTextureQuality,
   GalleryGeometryQuality,

@@ -1,0 +1,32 @@
+import type {Survey} from "../../../construction/observed-model";
+export type Place=(s:Survey,mode:"panorama"|"archive")=>unknown;
+export const addressLoads:Record<string,()=>Promise<Place>>={
+ "105861801":()=>import("../chunks/15-21490-9903/houses/residential-105861801").then(m=>(s)=>m.drawRedResidence(s)),
+ "105867342":()=>import("../chunks/15-21490-9903/surveyed-houses/five-south").then(m=>m.houseFiveSouth.place),
+ "105867642":()=>import("../chunks/15-21491-9903/surveyed-houses/east-one").then(m=>m.houseEastOne.place),
+ "105869731":()=>import("../chunks/15-21490-9903/surveyed-houses/nine-south").then(m=>m.houseNineSouth.place),
+ "105869863":()=>import("../chunks/15-21490-9903/surveyed-houses/seven-edge").then(m=>m.houseSevenEdge.place),
+ "105875239":()=>import("../chunks/15-21491-9903/surveyed-houses/east-five").then(m=>m.houseEastFive.place),
+ "105880519":()=>import("../chunks/15-21490-9903/surveyed-houses/twelve-south").then(m=>m.houseTwelveSouth.place),
+ "105880591":()=>import("../chunks/15-21490-9902/surveyed-houses/eight-a").then(m=>m.houseEightA.place),
+ "105887111":()=>import("../chunks/15-21490-9903/houses/number-four").then(m=>m.placeFour),
+ "105887807":()=>import("../chunks/15-21490-9903/houses/number-seven/builder").then(m=>m.placeSeven),
+ "105891198":()=>import("../chunks/15-21490-9902/surveyed-houses/four-east").then(m=>m.houseFourEast.place),
+ "105898418":()=>import("../chunks/15-21491-9903/surveyed-houses/east-three-a").then(m=>m.houseEastThreeA.place),
+ "105900457":()=>import("../chunks/15-21490-9902/surveyed-houses/eight-b").then(m=>m.houseEightB.place),
+ "105902963":()=>import("../chunks/15-21490-9903/surveyed-houses/two-south").then(m=>m.houseTwoSouth.place),
+ "105904287":()=>import("../chunks/15-21491-9903/surveyed-houses/east-six").then(m=>m.houseEastSix.place),
+ "1580477284":()=>import("../chunks/15-21490-9903/surveyed-houses/thirty-five-a").then(m=>m.houseThirtyFiveA.place),
+ "1580478404":()=>import("../chunks/15-21490-9903/surveyed-houses/fifty-four").then(m=>m.houseFiftyFour.place),
+ "1580516314":()=>import("../chunks/15-21490-9902/surveyed-houses/twenty-two").then(m=>m.houseTwentyTwo.place),
+ "1580612844":()=>import("../chunks/15-21490-9902/houses/number-eight/builder").then(m=>m.placeEight),
+ "3303596845":()=>import("../chunks/15-21490-9903/surveyed-houses/two-one").then(m=>m.houseTwoOne.place),
+ "4165200289":()=>import("../chunks/15-21490-9902/kiosk-4165200289").then(m=>m.drawKiosk),
+ "57227895":()=>import("../chunks/15-21490-9903/surveyed-houses/sixteen-west").then(m=>m.houseSixteen.place),
+ "57227979":()=>import("../chunks/15-21490-9903/surveyed-houses/eleven-karl-marx").then(m=>m.houseEleven.place),
+ "57228042":()=>import("../chunks/15-21490-9903/surveyed-houses/eighteen-west").then(m=>m.houseEighteen.place),
+ "57228191":()=>import("../chunks/15-21490-9903/houses/number-six").then(m=>m.placeSix),
+ "57228219":()=>import("../chunks/15-21490-9903/surveyed-houses/eight-west").then(m=>m.houseEightWest.place),
+ "57228228":()=>import("../chunks/15-21490-9903/surveyed-houses/twenty-west").then(m=>m.houseTwentyWest.place),
+ "57228419":()=>import("../chunks/15-21490-9903/houses/number-six-a").then(m=>m.placeSixA)
+};

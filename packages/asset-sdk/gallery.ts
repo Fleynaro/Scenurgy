@@ -68,7 +68,19 @@ export interface GalleryBuildContext {
   readonly geometryQuality: GalleryGeometryQuality;
 }
 
+/** Independent game-space cell, in the same metre frame as the final render.
+ * Bounds [minX,minZ,maxX,maxZ] contain complete cross-cell owners; geographic survey tiles are unrelated. */
+export interface GalleryGameCell {readonly id:string;readonly box:readonly [number,number,number,number];}
+export type GameCellLod="near"|"mid"|"far";
+export interface GallerySpatialPlan { readonly cells:readonly GalleryGameCell[];readonly gridMetres:number;readonly near:number;readonly mid:number;readonly far:number;readonly hysteresis:number;readonly overviewHeight:number; }
+export interface GallerySpatialProvider {
+  /** Does not build any address mesh; returns a ground/framing seed and small ownership index. */
+  open(values:GalleryValues):Promise<{model:GalleryModel,plan:GallerySpatialPlan}>;
+  /** Produce only this requested owner cell and representation, or the explicitly separate miniature area overview. */
+  cell(values:GalleryValues,id:string,lod:GameCellLod):Promise<GalleryModel>;
+}
 export interface GalleryBuilder {
+  readonly spatial?:GallerySpatialProvider;
   /** Opt-in independent contact response for sandbox sessions, not a signed World binding. */
   readonly contact?: GalleryContactResponse;
   /** Opt in only when the builder realizes more than one useful geometry budget. */

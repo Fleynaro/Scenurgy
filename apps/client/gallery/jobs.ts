@@ -9,7 +9,7 @@ import type {
   GalleryModel,
   GalleryMesh,
   GalleryTextureQuality,
-  GalleryGeometryQuality,
+  GalleryGeometryQuality, GallerySpatialPlan, GameCellLod,
 } from "@scenurgy/asset-sdk";
 import type { WardrobeReceipt } from "./retained-wardrobe";
 import type { Look } from "./wardrobe";
@@ -46,8 +46,10 @@ export type Request =
       count: number;
     }
   | { kind: "catalog" }
+  | ({kind:"cell";cellId:string;lod:GameCellLod}&Look)
   | ({
       kind: "build";
+      readonly streaming?: boolean;
       readonly projection?: "source";
     } & Look & GalleryRenderRequest)
   | { kind: "cover" | "spin"; key: string };
@@ -63,7 +65,8 @@ export type Output =
   | { kind: "range.close" }
   | { kind: "motion"; frames: readonly MotionFrame[] }
   | { kind: "catalog"; catalog: Catalog }
-  | { kind: "build"; model: GalleryModel; summary: Summary; fitting?: WardrobeReceipt }
+  | {kind:"cell";model:GalleryModel;buildMs:number}
+  | { kind: "build"; model: GalleryModel; summary: Summary; fitting?: WardrobeReceipt;spatialPlan?:GallerySpatialPlan }
   | { kind: "cover" | "spin"; image: Blob }
   | { kind: "error"; error: string };
 export type Result = Output & { token: number };

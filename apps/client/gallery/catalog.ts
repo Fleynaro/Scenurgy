@@ -20,12 +20,13 @@ import type { Wearable } from "./wardrobe";
 export { checkedValues };
 
 /** Metadata only. Provider closures never cross the worker boundary. */
-export type Card = Omit<GalleryBuilder, "build" | "equipmentBody" | "buildInspection" | "buildGeometry"> & {
+export type Card = Omit<GalleryBuilder, "build" | "equipmentBody" | "buildInspection" | "buildGeometry" | "spatial"> & {
   readonly pack: string;
   readonly key: string;
   readonly wearable?: Wearable;
   readonly acceptsEquipment?: true;
   readonly hasInspectionMaps?: true;
+  readonly hasSpatial?: true;
 };
 export interface Catalog {
   readonly items: readonly Card[];
@@ -204,6 +205,7 @@ export async function discover(
           presets,
           tags,
           heavy: !!heavy,
+          ...(builder.spatial && typeof builder.spatial.open==="function" && typeof builder.spatial.cell==="function" ? {hasSpatial:true as const}:{}),
           ...(typeof builder.buildGeometry === "function" ? { geometryQuality: true } : {}),
           ...(typeof builder.buildInspection === "function"
             ? {

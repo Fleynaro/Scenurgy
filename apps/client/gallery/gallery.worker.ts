@@ -3,6 +3,7 @@ import {
   type GalleryDamageSession,
   type FractureHit,
 } from "@scenurgy/asset-runtime";
+import {validCellId,validSpatialPlan} from "./spatial-plan";
 import { bodyBalance } from "./range/balance";
 import { installation } from "../assets/installed-packs";
 import { Telemetry } from "@scenurgy/telemetry";
@@ -10,7 +11,7 @@ import { RetainedWardrobe } from "./retained-wardrobe";
 import type { GalleryBuilder, GalleryGeometryQuality, GalleryMesh, GalleryModel } from "@scenurgy/asset-sdk";
 import { buildPreview, discoverWardrobe, type WardrobeModule } from "./wardrobe-registry";
 import { bindMechanisms } from "./interactions/partition";
-import { discover, measure } from "./catalog";
+import { checkedValues,discover, measure } from "./catalog";
 import type { Output, Task } from "./jobs";
 import { columns, rows, frames } from "./jobs";
 import { isViewingQuality, stageFor } from "./rendering/quality";
@@ -159,6 +160,19 @@ async function run(task: Task): Promise<void> {
       send({ kind: "catalog", catalog: registry.catalog });
       return;
     }
+    if (task.kind==="cell" || task.kind==="build" && task.streaming===true) {
+      const builder=registry.builders.get(task.key),spatial=builder?.spatial;
+      if(!builder||!spatial||task.outfit.length)throw Error("This asset does not support spatial inspection.");
+      const values=checkedValues(builder,task.values);
+      if(task.kind==="cell"){
+        if(!validCellId(task.cellId)||!(["near","mid","far"] as const).includes(task.lod))throw Error("Invalid game cell.");
+        const start=performance.now(),model=await spatial.cell(values,task.cellId,task.lod);let bytes=0;const transfer:Transferable[]=[];
+        if(model.meshes.length){measure(model);for(const b of new Set(model.meshes.flatMap(m=>[m.positions.buffer,m.indices.buffer,...(m.normals?[m.normals.buffer]:[])]))){if(b instanceof ArrayBuffer){transfer.push(b);bytes+=b.byteLength;}}}
+        if(bytes>64e6)throw Error("Game cell too large.");send({kind:"cell",model,buildMs:performance.now()-start},transfer);
+      }else{const {model,plan}=await spatial.open(values);if(!validSpatialPlan(plan))throw Error("Invalid game grid.");
+        send({kind:"build",model:{...model,stage:stageFor(model,builder)},summary:measure(model),spatialPlan:plan});
+      }return;
+    }
     if (task.kind === "range.open") {
       wardrobe.clear();
       range = undefined;
@@ -208,6 +222,9 @@ async function run(task: Task): Promise<void> {
       isViewingQuality(task.textureQuality)
         ? task.textureQuality
         : undefined;
+    if(task.kind==="cover"||task.kind==="spin"){const card=registry.builders.get(task.key);
+      if(card?.spatial){const v=checkedValues(card,card.presets[0]?.values??{}),mini=await card.spatial.cell(v,"overview","far");
+        measure(mini);send({kind:task.kind,image:await picture(mini,task.kind==="spin")});return;}}
     const raw = await buildPreview(
       registry,
       task.key,

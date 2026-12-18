@@ -1,13 +1,13 @@
 import type {GalleryModel} from "@scenurgy/asset-sdk";
 import {Survey,observedCard,type LOD,type XYZ,type XZ,type Ink} from "../../../../../construction/observed-model";
-import {areaTiles} from "../../../area/catalog.generated";
+import record from "./residential-105861801.source.json";import type {ArchiveBuilding} from "../../../area/types";
 import type {CM} from "../../../area/types";
 export const redResidenceId="105861801";
 /** Three aligned outdoor panoramas A/G/H show this particular red block behind №6A.
  * The neighbouring mixed ochre building has a different identity. Its balconies and
  * mass are never given to this address. The interior courtyard and rear retain a
  * simpler inferred finish; the source polygon, including courtyard recess, is exact. */
-const group=areaTiles.flatMap(t=>t.buildings).find(g=>g.id===redResidenceId);
+const group=record as unknown as ArchiveBuilding;
 if(!group||group.parts.length!==1)throw Error("Missing surveyed red residential shell");
 const part=group.parts[0]!,height=part.h;
 if(height===null)throw Error("Missing source elevation for outer red residence");

@@ -1,5 +1,7 @@
 import { Survey, type LOD } from "../../construction/observed-model";
 import { signCards } from "../../signs/public-street-signs";
+import {houseEleven} from "./chunks/15-21490-9903/surveyed-houses/eleven-karl-marx";
+import {southernLowProvisionalCards} from "./chunks/15-21490-9903/houses-southern-low-provisional";
 import {southeastHousingCards,drawSoutheastHousing} from "./chunks/15-21490-9903/houses-block-southeast";
 import {eastHousingCards,drawEastHousing} from "./chunks/15-21491-9903/houses-block-east";
 import {northCentralHousingCards,drawNorthCentralHousing} from "./chunks/15-21490-9902/houses-block-central-extension";
@@ -19,7 +21,7 @@ import type { GalleryBuilder,GalleryModel } from "@scenurgy/asset-sdk";
 import type { HeightMode } from "./chunks/15-21490-9903/houses/vertical-survey";
 export type { HeightMode } from "./chunks/15-21490-9903/houses/vertical-survey";
 export {parkingSlots,parkingAreas} from "./chunks/15-21490-9903/street-observations";
-export const featureCards: readonly GalleryBuilder[] = [...southeastHousingCards,...eastHousingCards,...northCentralHousingCards,...southCentralHousingCards,kioskCard,houseFour,houseSix,houseSixA,houseEight,houseSeven,redResidenceCard,...southwestHousingCards,...northHousingCards,...westHousingCards,...furnitureCards,...signCards];
+export const featureCards: readonly GalleryBuilder[] = [houseEleven.card,...southernLowProvisionalCards,...southeastHousingCards,...eastHousingCards,...northCentralHousingCards,...southCentralHousingCards,kioskCard,houseFour,houseSix,houseSixA,houseEight,houseSeven,redResidenceCard,...southwestHousingCards,...northHousingCards,...westHousingCards,...furnitureCards,...signCards];
 /** Full street reference frame only: independent house cards recenter for orbital inspection. */
 export function buildStreetDressing(lod:LOD,mode:HeightMode="panorama"):GalleryModel{
   const survey=new Survey(lod), a=placeFour(survey,mode), b=placeSixA(survey,mode),c=placeSix(survey,mode),props=drawFixtures(survey);
@@ -29,7 +31,7 @@ export function buildStreetDressing(lod:LOD,mode:HeightMode="panorama"):GalleryM
 }
 /** New address owners are composed without mutating the original three-house pilot goldens. */
 export function buildDistrictDressing(lod:LOD,mode:HeightMode="panorama"):GalleryModel{
- const pilot=buildStreetDressing(lod,mode),d=new Survey(lod),red=drawRedResidence(d),north=drawNorthHousing(d,mode),west=drawWestHousing(d,mode),sw=drawSouthwestHousing(d,mode);placeEight(d,mode);placeSeven(d,mode);const east=drawEastHousing(d,mode),southeast=drawSoutheastHousing(d,mode),centralNorth=drawNorthCentralHousing(d),centralSouth=drawSouthCentralHousing(d,mode),kiosk=drawKiosk(d,mode);
- const extension=d.model();return {meshes:[...pilot.meshes,...extension.meshes.map(m=>({...m,part:"district/"+m.part}))],facts:{...pilot.facts,...north,...west,...sw,...east,...southeast,...centralNorth,...centralSouth,streetKioskSurvey:kiosk.sourceGroup,additionalPhotoMatchedGroups:(3+southeast.southeastBuildings+east.eastBuildings+northCentralHousingCards.length+southCentralHousingCards.length)+north.northBuildings+west.westBuildings+sw.southwestBuildings,visibleRedLoggiaRows:red.photoVisibleLightLoggiaRows}};
+ const pilot=buildStreetDressing(lod,mode),d=new Survey(lod),red=drawRedResidence(d),north=drawNorthHousing(d,mode),west=drawWestHousing(d,mode),sw=drawSouthwestHousing(d,mode);houseEleven.place(d,mode);placeEight(d,mode);placeSeven(d,mode);const east=drawEastHousing(d,mode),southeast=drawSoutheastHousing(d,mode),centralNorth=drawNorthCentralHousing(d),centralSouth=drawSouthCentralHousing(d,mode),kiosk=drawKiosk(d,mode);
+ const extension=d.model();return {meshes:[...pilot.meshes,...extension.meshes.map(m=>({...m,part:"district/"+m.part}))],facts:{...pilot.facts,...north,...west,...sw,...east,...southeast,...centralNorth,...centralSouth,streetKioskSurvey:kiosk.sourceGroup,additionalPhotoMatchedGroups:(4+southeast.southeastBuildings+east.eastBuildings+northCentralHousingCards.length+southCentralHousingCards.length)+north.northBuildings+west.westBuildings+sw.southwestBuildings,visibleRedLoggiaRows:red.photoVisibleLightLoggiaRows}};
 }
 

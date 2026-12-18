@@ -1,7 +1,7 @@
 import {Survey,observedCard,type XYZ,type XZ,type Ink} from "../../../../construction/observed-model";
-import {areaTiles} from "../../area/catalog.generated";
+import ownSource from "./kiosk-4165200289.source.json";import type {ArchiveBuilding} from "../../area/types";
 export const kioskSource="4165200289";
-const group=areaTiles.find(t=>t.key==="15/21490/9902")!.buildings.find(g=>g.id===kioskSource)!;
+const group=ownSource as unknown as ArchiveBuilding;
 const part=group.parts[0]!,poly=part.polys[0]!,foot=poly.rings[0]!.map(([x,z])=>[x/100,z/100] as XZ);
 const cx=foot.reduce((v,p)=>v+p[0],0)/foot.length,cz=foot.reduce((v,p)=>v+p[1],0)/foot.length;
 const base=.126;

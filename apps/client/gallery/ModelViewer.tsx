@@ -8,6 +8,7 @@ import {
   useEffect,
 } from "react";
 import type { GalleryGeometryQuality, GalleryValues } from "@scenurgy/asset-sdk";
+import {SpatialSession,emptyStats} from "./spatial-stream";
 import { Icon } from "../ui/Icon";
 import { ModelGames } from "../games/ModelGames";
 import { OutfitPanel } from "./OutfitPanel";
@@ -137,6 +138,9 @@ export default function ModelViewer({
   const [displayed, display] = useState<Displayed>();
   const [options, configure] = useState(defaultView);
   const [geometry, setGeometry] = useState<GalleryGeometryQuality>("standard");
+  const [streamFlag,setStreamFlag]=useState(()=>{try{return localStorage.getItem("models.gameChunks")!=="off";}catch{return true;}});
+  const streaming=!!item.hasSpatial&&streamFlag;
+  const [streamStats,setStreamStats]=useState(emptyStats);
   const [textureLimit, setTextureLimit] = useState(2048);
   const [busy, wait] = useState(true),
     [error, fail] = useState(""),
@@ -357,7 +361,7 @@ export default function ModelViewer({
       ...(sourceQuality && { textureQuality: sourceQuality }),
       ...(geometryQuality && { geometryQuality }),
     };
-    return session.request({ kind: "build", ...target, ...representation }, (r) => {
+    return session.request({ kind: "build", ...target, ...representation, ...(streaming?{streaming:true}:{}) }, (r) => {
       wait(false);
       if (r.kind === "error") {
         fail(r.error);
@@ -405,7 +409,15 @@ export default function ModelViewer({
         fail("Could not display the new geometry. Try another preset.");
       }
     });
-  }, [session, request, target, sourceQuality, geometryQuality]);
+  }, [session, request, target, sourceQuality, geometryQuality,streaming]);
+  useEffect(()=>{const v=engine.current,p=displayed?.spatialPlan;if(!v||!p||!streaming||busy)return;
+    let deadline=0 as ReturnType<typeof window.setTimeout>,lastUpdate=0;let latest=emptyStats;
+    const publish=()=>{deadline=0;lastUpdate=performance.now();setStreamStats(latest);};
+    const active=new SpatialSession(p,(cellId,lod,done)=>session.request({kind:"cell",...target,cellId,lod},r=>done(r.kind==="cell"?r.model:undefined,r.kind==="cell"?r.buildMs:0)),
+      changes=>v.appendCells(changes),next=>{latest=next;if(!next.queued||performance.now()-lastUpdate>230){if(deadline)clearTimeout(deadline);publish();}else if(!deadline)deadline=window.setTimeout(publish,230);});
+    const unwatch=v.watchEye((x,y,z)=>active.update(x,y,z));return ()=>{if(deadline)clearTimeout(deadline);unwatch();active.close();};
+  },[session,displayed?.spatialPlan,target,streaming,busy]);
+
   useEffect(() => {
     engine.current?.setOptions(options);
   }, [options]);
@@ -656,7 +668,7 @@ export default function ModelViewer({
               </select>
             </div>
             <div className="light-modes detail-controls">
-              <span aria-hidden="true">LOD</span>
+              <span aria-hidden="true">{streaming?"LOD auto":"LOD"}</span>
               <select
                 aria-label="Mesh LOD"
                 title={
@@ -665,7 +677,7 @@ export default function ModelViewer({
                     : "This model does not expose alternate mesh levels here"
                 }
                 value={shownLod}
-                disabled={!availableLod || lodLocked}
+                disabled={!availableLod || lodLocked || streaming}
                 onChange={(event) => {
                   changeDetail(event.currentTarget.value);
                 }}
@@ -681,6 +693,7 @@ export default function ModelViewer({
                 )}
               </select>
             </div>
+            {item.hasSpatial && <div className="light-modes detail-controls"><button className="compact-btn" role="switch" aria-checked={streaming} aria-label="Игровые чанки" title="Вкл.: LOD по расстоянию и конечный радиус. Выкл.: весь район, ручной уровень детализации." onClick={()=>{const next=!streamFlag;setStreamFlag(next);setStreamStats(emptyStats);try{localStorage.setItem("models.gameChunks",next?"on":"off");}catch{}}}>{streaming?"Чанки: вкл.":"Чанки: выкл."}</button></div>}
             {hasGeometry && (
               <div className="light-modes detail-controls">
                 <span aria-hidden="true">Geometry</span>
@@ -796,13 +809,14 @@ export default function ModelViewer({
           <div
             className="stage-info"
             role="status"
-            data-triangles={displayed?.summary.triangles}
+            data-triangles={(displayed?.summary.triangles??0)+(displayed?.spatialPlan&&streaming?streamStats.triangles:0)}
+              data-game-chunks={streaming?"on":item.hasSpatial?"off":undefined} data-stream-queued={streaming?streamStats.queued:undefined} data-stream-near={streaming?streamStats.near:undefined} data-stream-mid={streaming?streamStats.mid:undefined} data-stream-far={streaming?streamStats.far:undefined} data-stream-overview={streaming?String(streamStats.overview):undefined} data-stream-bytes={streaming?streamStats.bytes:undefined} data-stream-build-ms={streaming?streamStats.milliseconds:undefined} data-stream-builds={streaming?streamStats.builds:undefined} data-stream-errors={streaming?streamStats.errors:undefined}
           >
             {busy
               ? "Building…"
               : dirty
                 ? "Draft not applied"
-                : displayed.summary.triangles.toLocaleString() + " triangles"}
+                 : streaming && displayed.spatialPlan ? streamStats.overview ? "Обзор района · облегчённая схема" : "Ячейки: "+streamStats.near+" Near · "+streamStats.mid+" Mid · "+streamStats.far+" Far"+(streamStats.queued?" · загрузка "+streamStats.queued:"") : displayed.summary.triangles.toLocaleString() + " triangles"}
           </div>
           <span className="stage-hint">
             Drag to orbit · Ctrl + drag or scroll to zoom · Right-drag to pan · Click a part
@@ -1008,7 +1022,7 @@ export default function ModelViewer({
               <Details
                 model={displayed.model}
                 summary={displayed.summary}
-                parts={displayed.parts}
+                parts={streaming&&displayed.spatialPlan&&engine.current?engine.current.parts:displayed.parts}
                 selection={selection}
                 player={displayed.interactions}
                 choose={choose}
