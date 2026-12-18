@@ -1,5 +1,6 @@
 import type {Survey} from "../../../construction/observed-model";
 import {drawNortheastExpansion,northeastExpansionCellBounds} from "./northeast-expansion";
+import {drawVodJunctionWalk,vodJunctionWalkCellBounds} from "./15-21491-9902/northeast-vodoprovodnaya-junction-walk";
 import {drawSecondDalnyayaWest,secondDalnyayaCellBounds} from "./15-21490-9902/second-dalnyaya-west";
 
 import {drawKirovaTaezhnaya,kirovaTaezhnayaCellBounds} from "./15-21489-9902/kirova-taezhnaya";
@@ -41,7 +42,7 @@ import {drawCentralGardenWalk,centralGardenWalkBounds} from "./15-21491-9903/cen
 
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...northeastExpansionCellBounds};
-for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds),...Object.entries(raduzhnayaNorthwestCellBounds),...Object.entries(poputnayaLesnayaCellBounds),...Object.entries(lesnayaNorthBlockCellBounds),...Object.entries(lesnayaWestBlockCellBounds),...Object.entries(lesnayaSouthBlockCellBounds),...Object.entries(centralSlobodskayaCellBounds),...Object.entries(naberezhnayaCellBounds),...Object.entries(northNaberezhnayaCellBounds),...Object.entries(naberezhnayaWestLinkCellBounds),...Object.entries(naberezhnayaEastBlockCellBounds),...Object.entries(slobodskayaSvetlayaCellBounds),...Object.entries(sportivnayaNikolskayaCellBounds),...Object.entries(centralPublicVergeCellBounds),...Object.entries(lowerSlobodskayaStreetBounds),...Object.entries(slobodyNikolskayaPerimeterBounds),...Object.entries(suvorovaFrontageCellBounds),...Object.entries(suvorovaFieldJunctionBounds),...Object.entries(centralTownhouseApproachBounds),...Object.entries(centralGardenWalkBounds)]){
+for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds),...Object.entries(raduzhnayaNorthwestCellBounds),...Object.entries(poputnayaLesnayaCellBounds),...Object.entries(lesnayaNorthBlockCellBounds),...Object.entries(lesnayaWestBlockCellBounds),...Object.entries(lesnayaSouthBlockCellBounds),...Object.entries(centralSlobodskayaCellBounds),...Object.entries(naberezhnayaCellBounds),...Object.entries(northNaberezhnayaCellBounds),...Object.entries(naberezhnayaWestLinkCellBounds),...Object.entries(naberezhnayaEastBlockCellBounds),...Object.entries(slobodskayaSvetlayaCellBounds),...Object.entries(sportivnayaNikolskayaCellBounds),...Object.entries(centralPublicVergeCellBounds),...Object.entries(lowerSlobodskayaStreetBounds),...Object.entries(slobodyNikolskayaPerimeterBounds),...Object.entries(suvorovaFrontageCellBounds),...Object.entries(suvorovaFieldJunctionBounds),...Object.entries(centralTownhouseApproachBounds),...Object.entries(centralGardenWalkBounds),...Object.entries(vodJunctionWalkCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid district expansion cell bounds: "+id);
@@ -60,6 +61,7 @@ export function drawDistrictExpansion(s:Survey,id?:string,overview=false,showArc
  drawSuvorovaFieldJunction(s,id,overview);
  drawCentralTownhouseApproach(s,id,overview);
  drawCentralGardenWalk(s,id,overview);
+ drawVodJunctionWalk(s,id,overview);
  const naberezhnaya=drawNaberezhnaya(s,id,overview,!overview&&showArchiveShells);
  return (overview?0:drawNorthNaberezhnaya(s,id,false,showArchiveShells).groups+drawNaberezhnayaWestLink(s,id,false,showArchiveShells).groups+drawNaberezhnayaEastBlock(s,id,false,showArchiveShells).groups)+naberezhnaya.groups+drawNortheastExpansion(s,id,overview,showArchiveShells)+drawSecondDalnyayaWest(s,id,overview,showArchiveShells).groups+drawKirovaTaezhnaya(s,id,overview,showArchiveShells).groups+drawTaezhnayaRaduzhnaya(s,id,overview,showArchiveShells).groups+drawRaduzhnayaNorthwest(s,id,overview,showArchiveShells).groups+drawPoputnayaLesnaya(s,id,overview,showArchiveShells).groups+drawLesnayaNorthBlock(s,id,overview,showArchiveShells).groups+drawLesnayaWestBlock(s,id,overview,showArchiveShells).groups+drawLesnayaSouthBlock(s,id,overview,showArchiveShells).groups+drawCentralSlobodskaya(s,id,overview,showArchiveShells).groups+drawSlobodskayaSvetlaya(s,id,overview,showArchiveShells).groups+drawSportivnayaNikolskaya(s,id,overview,showArchiveShells).groups;
 }
