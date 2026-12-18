@@ -1,3 +1,4 @@
+import {drawWestConnectorVerge} from "./west-connector-verge";
 import {drawOchreSlobodskayaHome,ochreSlobodskayaHome} from "./g1580384754-observed";
 import {Survey,type XYZ} from "../../../../../construction/observed-model";
 import {naberezhnayaWestLinkHouses} from "./houses";
@@ -27,5 +28,6 @@ export function drawNaberezhnayaWestLink(s:Survey,activeGameCell?:string,overvie
    roadTriangles++;
   }
  }
+ drawWestConnectorVerge(s,activeGameCell,overview);
  return {groups,sourceHeights,footprints,roadTriangles};
 }
