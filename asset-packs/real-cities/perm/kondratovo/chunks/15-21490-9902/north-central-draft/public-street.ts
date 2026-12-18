@@ -1,3 +1,4 @@
+import {drawSevenStreetBeds} from "./planting-seven";
 import {Survey,type Ink,type XZ} from "../../../../../construction/observed-model";
 import type {AreaTile} from "../../../area/types";
 export const northCentralStreetCells=["x1-z2","x2-z2"] as const;
@@ -53,6 +54,7 @@ export function drawNorthCentralPublicStreet(s:Survey,tiles:readonly Pick<AreaTi
  for(const p of slices){const ring=gameCell?cut(p.ring,192,gameCell==="x2-z2"):p.ring;
  for(let i=2;i<ring.length;i++){const A=ring[0]!,B=ring[i-1]!,C=ring[i]!;
  s.tri(p.id,p.kind,p.ink,[A[0],p.y,A[1]],[B[0],p.y,B[1]],[C[0],p.y,C[1]],[0,1,0]);}}
+ drawSevenStreetBeds(s,at,gameCell);
  // The nine-centimetre kerb needs a visible face: the grass must not show through the road-side edge.
  const start=at(.15,3.83),end=at(84.85,3.83),seam=(192-start[0])/(end[0]-start[0]);
  const t0=gameCell==="x2-z2"?seam:0,t1=gameCell==="x1-z2"?seam:1;

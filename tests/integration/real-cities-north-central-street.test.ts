@@ -29,6 +29,19 @@ describe("public street against Kondratovo #7",()=>{
    const slope=(q[1]!-p[1]!)/(q[0]!-p[0]!),dv=Math.abs(v-(p[1]!+(u-p[0]!)*slope))/Math.hypot(1,slope);expect(dv).toBeGreaterThanOrEqual(2.0999);
   }
  });
+ it("places the observed planted beds between the four porches, not on the sidewalk",()=>{
+  const ex=84.79/Math.hypot(84.79,13.97),nz=13.97/Math.hypot(84.79,13.97);
+  const porchU=[[124.79,213.69],[144.78,216.86],[165.10,220.36],[187.95,224.17]].map(([x,z])=>(x!-115.90)*ex+(z!-212.10)*nz);
+  const counts:number[]=[];
+  for(const lod of ["near","mid","far"] as const){
+   let triangles=0,allClear=true;const beds=new Set<string>();
+   for(const m of scene(lod).meshes)for(const r of m.surfaces??[])if(r.part.startsWith("nc7street.plants.")){
+    beds.add(r.part.split(".")[2]!);triangles+=r.indexCount/3;
+    for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i++){const j=m.indices[i]!*3,x=m.positions[j]!-115.90,z=m.positions[j+2]!-212.10,u=x*ex+z*nz,v=x*nz-z*ex;
+     if(v<.18||v>2.32||porchU.some(door=>Math.abs(u-door)<5.01))allClear=false;}}
+   expect(beds.size).toBe(6);expect(allClear).toBe(true);counts.push(triangles);
+  }expect(counts[0]!).toBeLessThan(3300);expect(counts[1]!).toBeLessThan(counts[0]!*0.45);expect(counts[2]!).toBeLessThan(counts[1]!*0.46);
+ });
  it("keeps all 12 visually confirmed poses unpainted, unique, two-camera and non-spawning",()=>{
   expect(slots).toHaveLength(12);expect(new Set(slots.map(s=>s.id)).size).toBe(12);
   for(const [i,s] of slots.entries()){expect(s.autoPlace).toBe(false);expect(s.access).toBe("clearance-review");expect(new Set(s.source).size).toBe(2);expect(s.angularSeparationDeg).toBeGreaterThan(32);

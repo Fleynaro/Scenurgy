@@ -36,3 +36,6 @@ The Church #7A upper-profile read used existing local archived public street pan
 | 1408430060_648984091_23_1691911054 | 348.48° | +10.70° |
 
 The north gallery estimates are about 9.2 m at the lower trim and 13.1 m at the eave. Tip estimates from the three available uncropped views varied roughly from 20–23 m for an assumed 2.2 m camera. The roof mesh is therefore provisional, not survey-grade. Raw archive mode preserves the unchanged 6 m shell.
+
+### Shrub beds outside the residential frontage
+The ground and facade rectifications of the same 15 public road stations show foliage in six separated zones along the 85.94 m frontage. Sizes, lobe counts and species are illustrative. No evenly spaced street-tree row, guessed plantings behind the building or vegetation inside any other parcel was added. The six beds avoid the four raised porches, their through walks, the public sidewalk and the open carriageway. Mid simplifies leaf clusters and Far only retains separate green masses.
