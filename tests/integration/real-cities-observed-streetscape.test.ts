@@ -43,7 +43,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells,...nwPlayCells,...eightWestCells,...eightFrontCells,"x-3-z-1"].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells,...nwPlayCells,...eightWestCells,...eightFrontCells,"x-3-z-1","x3-z1","x3-z2"].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -118,6 +118,12 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const edgeParts = neEdges.map(m=>parts(m,"kondratovo.ne.publicEdges."));
     expect(edgeParts.every(p=>p.length>0)).toBe(true);
     expect([...new Set(edgeParts.flat())].sort()).toEqual(parts(full,"kondratovo.ne.publicEdges."));
+    const branchPrefix="kondratovo.ne.branchWalk.";
+    const branchCells=["x2-z1","x3-z1","x3-z2"] as const;
+    const branchParts=(await Promise.all(branchCells.map(id=>card.spatial!.cell(values,id,"mid")))).map(m=>parts(m,branchPrefix));
+    expect(branchParts.every(list=>list.length>0)).toBe(true);
+    expect([...new Set(branchParts.flat())].sort()).toEqual(parts(full,branchPrefix));
+    expect(parts(archive,branchPrefix)).toEqual([]);
     const unpaintedAxis = (m:GalleryModel) => m.meshes.flatMap(x=>x.surfaces??[]).some(s=>s.part.includes(".f734605.crossing."));
     expect(neEdges.every(m=>!unpaintedAxis(m))).toBe(true);
     expect(unpaintedAxis(archive)).toBe(true);
