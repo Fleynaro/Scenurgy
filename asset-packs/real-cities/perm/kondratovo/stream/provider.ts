@@ -61,6 +61,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  await drawDraftJobs(jobs,drafts,"panorama");
  if(westMouth)westMouth.drawNortheastKamskayaWestMouth(s,id);
+ if(newCrossings){const guidance=await import("../chunks/northeast-kamskaya-guidance");guidance.drawNortheastKamskayaGuidance(s,id);}
  if(newCrossings){newCrossings.drawNortheastRecordedCrossings(s,id);const verges=await import("../chunks/15-21491-9902/northeast-kamskaya-verges");verges.drawNortheastKamskayaVerges(s,id);}
  if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
  if(kamaWest)kamaWest.drawKamaWestWalkEdge(s,src.tiles,id);

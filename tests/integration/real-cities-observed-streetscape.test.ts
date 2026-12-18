@@ -59,6 +59,11 @@ it("registers the observed streetscape in Models and exactly one game cell per f
       expect(parts(cells[cases.findIndex(([id])=>id===key)]!,prefix)).toEqual(expected);
       expect(parts(archive,prefix)).toEqual([]);
     }
+    const guidancePrefix="kondratovo.ne.kamskayaLead.";
+    const guidanceParts=["x2-z1","x2-z2"].map(key=>parts(cells[cases.findIndex(([id])=>id===key)]!,guidancePrefix));
+    expect(guidanceParts.every(cell=>cell.length>0)).toBe(true);
+    expect(guidanceParts.flat().sort()).toEqual(parts(full,guidancePrefix));
+    expect(parts(archive,guidancePrefix)).toEqual([]);
     const split = await Promise.all(streetSeam.map(key => card.spatial!.cell(values, key, "mid")));
     const splitParts = split.map(m=>parts(m,"nc8street."));
     expect(splitParts.every(p=>p.length>0)).toBe(true);
