@@ -22,10 +22,10 @@ it("uses each reviewed archive crossing axis without editing source ground or cl
 it("requires the real source geometry and one eligible 96m cell per setting",()=>{
  const first=new Survey("near"),next=new Survey("near"),both=new Survey("near");
  expect(drawSouthCrossings(first,areaTiles,"x2-z-4")).toMatchObject({southCrossings:1,southZebraBars:7,southCheckerSquares:15,southCrossingSignPosts:2});
- expect(drawSouthCrossings(next,areaTiles,"x3-z-4")).toMatchObject({southCrossings:1,southZebraBars:11,southCheckerSquares:0,southCrossingSignPosts:2});
+ expect(drawSouthCrossings(next,areaTiles,"x3-z-4")).toMatchObject({southCrossings:1,southZebraBars:7,southCheckerSquares:15,southCrossingSignPosts:2});
  expect(drawSouthCrossings(new Survey("near"),areaTiles,"x4-z-2")).toMatchObject({southCrossings:1,southZebraBars:17,southCrossingSignPosts:2});
  expect(drawSouthCrossings(new Survey("near"),areaTiles,"x3-z-2")).toMatchObject({southCrossings:1,southZebraBars:28,southCrossingSignPosts:1});
- expect(drawSouthCrossings(both,areaTiles)).toMatchObject({southCrossings:4,southZebraBars:63,southCheckerSquares:15,southCrossingSignPosts:7});
+ expect(drawSouthCrossings(both,areaTiles)).toMatchObject({southCrossings:4,southZebraBars:59,southCheckerSquares:30,southCrossingSignPosts:7});
  const other=areaTiles.map(t=>({...t,streets:t.streets.filter(f=>!southCrossingAxisIds.has(f.id))}));
  expect(drawSouthCrossings(new Survey("near"),other).southCrossings).toBe(0);
  expect(drawSouthCrossings(new Survey("near"),areaTiles,"x1-z-4").southCrossings).toBe(0);
@@ -59,7 +59,7 @@ it("preserves every stripe in each LOD, but simple signs and curbs drop fine geo
  const totals:Record<LOD,number>={near:0,mid:0,far:0};
  for(const lod of ["near","mid","far"] as const){
   const s=new Survey(lod);
-  expect(drawSouthCrossings(s,areaTiles).southZebraBars).toBe(63);
+  expect(drawSouthCrossings(s,areaTiles).southZebraBars).toBe(59);
   for(const m of s.model().meshes){
    expect(m.positions.every(Number.isFinite)).toBe(true);
    expect(m.indices.every(i=>i<m.positions.length/3)).toBe(true);

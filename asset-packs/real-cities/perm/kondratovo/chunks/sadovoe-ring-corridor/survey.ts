@@ -9,13 +9,14 @@ export const ringRoad="11852634",driveRoad="18982608",eastFootway="10020421",wes
 /** Exact archival road knots, retained on both sides of the 4 cm source cut.
  * Rendering adds only complements. Ground profiles do not edit route data. */
 export const ringCentre=[
- [163.22,-362.70],[241.03,-370],[243.57,-370.24],[243.61,-370.24],[311.26,-375.71],
+ [163.22,-362.70],[241.03,-370],[243.57,-370.24],[243.61,-370.24],[311.26,-375.71],[324.91,-376.66],[440.23,-386.51],
 ] as const satisfies readonly XZ[];
 /** Evaluate the original straight portions at an east coordinate. The road
  * radius usually differs from north displacement by <1.5cm here. Use the
  * measured tangent to project the pavement edge in that same ENU frame. */
 export function ringAt(e:number,lateralM=0):XZ{
- const [before,first,west,east,last]=ringCentre,a=e<first[0]?before:e<243.59?first:east,b=e<first[0]?first:e<243.59?west:last;
+ const [before,first,west,east,checker,drive,end]=ringCentre;
+ const [a,b]=e<first[0]?[before,first]:e<243.59?[first,west]:e<checker[0]?[east,checker]:e<drive[0]?[checker,drive]:[drive,end];
  const grade=(b[1]-a[1])/(b[0]-a[0]);
  return [e,a[1]+grade*(e-a[0])+lateralM*Math.hypot(1,grade)];
 }
@@ -47,10 +48,13 @@ export const ringManhole={e:247.9,n:-368.64,radius:.309,witness:ringWitnesses[1]
 /** Surface scuffing visible after/around the junction, not road paint or a
  * generated wetness event. Dimensions are approximate worn areas only. */
 export const ringScuffs=[
- [[240.10,-1.77,.23],[243.87,-1.65,.46],[247.98,-1.51,.71],[252.20,-1.42,.49],[259.10,-1.43,.41],[266.8,-1.34,.12]],
- [[244.36,-2.63,.12],[248.28,-2.50,.43],[252.74,-2.44,.55],[256.82,-2.49,.24],[263.18,-2.43,.14]],
- [[253.1,-.88,.06],[257.62,-.94,.27],[261.2,-.98,.14],[268.25,-1.06,.08]],
- [[270.2,-.46,.065],[275.1,-.65,.089],[284.1,-.72,.056],[290.8,-.82,.043],[294.78,-.85,.027]],
+ [[240.1,-1.77,.022],[241.88,-1.68,.29],[244.96,-1.65,.38],[247.80,-1.53,.19],[248.36,-1.48,.021]],
+ [[250.04,-1.54,.023],[251.38,-1.51,.29],[253.77,-1.48,.32],[255.19,-1.46,.034]],
+ [[257.52,-1.47,.018],[259.34,-1.45,.25],[262.34,-1.40,.27],[266.81,-1.36,.018]],
+ [[244.36,-2.60,.035],[248.28,-2.53,.30],[250.76,-2.47,.11],[251.67,-2.45,.017]],
+ [[253.42,-2.46,.025],[254.74,-2.43,.25],[256.37,-2.49,.19],[258.43,-2.42,.023]],
+ [[253.1,-.88,.025],[257.62,-.94,.18],[261.2,-.98,.09],[266.5,-1.06,.019]],
+ [[272.3,-.51,.034],[275.1,-.65,.067],[280.1,-.71,.021]],
 ] as const;
 export const driveReturns=[
  [[235.6,-372.74],[236.12,-373.78],[236.91,-375.48],[237.43,-377.45]],

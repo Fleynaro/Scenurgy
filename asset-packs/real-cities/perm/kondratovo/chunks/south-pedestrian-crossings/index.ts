@@ -5,6 +5,7 @@ import {southCrossingOwner} from "./owners";
 import {drawCentralApron} from "./central-aprons";
 import {drawKamskayaApproaches} from "./kamskaya-approaches";
 import {drawSadovoeRingCorridor} from "../sadovoe-ring-corridor";
+import {ringEast2025} from "../sadovoe-ring-corridor/east-survey";
 export {southCrossingAxisIds,southCrossingCells} from "./owners";
 
 type Cell = (typeof southCrossingOwner)[keyof typeof southCrossingOwner];
@@ -45,18 +46,19 @@ export const southCrossingEvidence=[
  },
  {
   id:"17391250",sourceTile:"15/21491/9903",gameCell:southCrossingOwner["17391250"],archiveAxis:[[333.80,-381.10],[334.44,-374.12]],roadPart:"11852634",
-  // In both August 2023 views alternating paint is weathered and some
-  // distal stripes merge with pale asphalt. The reconstructed repeats are
-  // a conservative estimate, not a claim of exact current paint condition.
-  paint:{center:[332.10,-377.31],span:6.10,run:3.10,bands:11,bandWidth:.38,alternating:true},
+  // Reciprocal road views in September 2025 distinguish seven white
+  // bars over the junction and separate old checker paint 22 m to the west.
+  // The September road never mixes in the older alternating paint.
+  paint:{center:[332.99,-378.02],span:5.06,run:2.96,bands:7,bandWidth:.40},
+  auxPaint:ringEast2025.checker,
   posts:[
-   {role:"south",position:[330.03,-380.45],faceAzimuth:275,doubleFace:true,uncertaintyM:.9},
+   {role:"south",position:[330.82,-382.49],faceAzimuth:275,doubleFace:true,heightM:2.99,uncertaintyM:.91},
    {role:"north",position:[335.10,-371.30],faceAzimuth:95,uncertaintyM:1.35},
   ],
-  groundSources:["2104644","18383457","4708400","4708399"],
+  groundSources:["2104644","18383457","4708400","4708399","3873341","14816743"],
   curbs:[[[334.12,-383.64],[334.12,-381.42]]],
-  witnesses:["1408442277_649035202_23_1691909406","1408443846_649033888_23_1691909400","1408442122_649036392_23_1691909409"],
-  date:"2023-08-15",notes:"Observed faded alternating paint; exact band count and pole base approximate.",
+  witnesses:ringEast2025.stations,
+  date:ringEast2025.date,notes:"Seven white bars and distinct western checker from 2025; the older alternating paint is retained as dated evidence only.",
  },
  {
   id:"4939183",sourceTile:"15/21491/9903",gameCell:southCrossingOwner["4939183"],

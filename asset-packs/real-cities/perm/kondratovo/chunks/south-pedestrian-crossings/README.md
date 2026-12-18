@@ -8,7 +8,7 @@ are separate. No copied imagery, people or vehicles are included.
 | Source crossing and road | Single gameplay cell | Dated public evidence |
 | --- | --- | --- |
 | 13216027, road 11852634 | x2-z-4 | September 2025: seven white bars plus independent two-row checker paint. The checker is not a surveyed bump or a collision change. |
-| 17391250, road 11852634 | x3-z-4 | August 2023 opposing views: pale alternating treatment and two poles. Distal repeats are estimated and current condition is unknown. |
+| 17391250, road 11852634 | x3-z-4 | September 2025 reciprocal road views: seven white bars and a distinct western checker 22 m away. The foreground pole is aligned to the mapped planted island. The documented alternating August 2023 state is retained as evidence only. |
 | 4939183, road 13565979 | x4-z-2 | September 2025 near and reverse photos: brighter alternating paint crossing the broader Kamskaya road. The count at a partially obstructed end is estimated. |
 | 13248060, road 3495707 | x3-z-2 | September 2025 views approaching from opposite streets: long, heavily eroded paint spanning the fan-shaped Centralnaya approach. Only a geometrically matched pole is reproduced. |
 

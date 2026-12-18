@@ -41,3 +41,34 @@ Validation on Windows:
 
     python -B asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/compile-connector.py --check
     npx.cmd vitest run tests/unit/real-city-sadovoe-corridor.test.ts
+
+## Continuation toward crossing 17391250
+
+The east continuation E297–335 keeps both junction axes and connects the
+earlier section's curbs at the same coordinates and elevations. The case
+uses reciprocal public road views from 15 September 2025, all listed in
+[east-survey.ts](east-survey.ts). Older August 2023 views are retained as
+their own evidence; the older alternating bands are never drawn as 2025.
+
+- The real side drive 14816743 remains open. A 23.05 m² paint-free turn
+  fan fills only uncovered pavement around the mapped greens, existing
+  sidewalks and triangular island. The turn is not a replacement for the
+  underlying road and no collider is invented.
+- Original pedestrian traces 18383457 and 2104644 gain two narrow,
+  25–52 mm visual lips where the paths meet the existing road. No new
+  sidewalk centreline or building approach is inferred.
+- From both directions, seven ordinary white bars are visible at the
+  17391250 crossing instead of the archived 2023 colour treatment. A
+  separate 15-square staggered checker sits about 22 m west. It is painted
+  geometry only. Its physical height is not evidenced.
+- The small shrubs are relative plant silhouettes on the actual grass
+  island. An independently matched public roadside sign stack, crossing
+  sign and flush cover stay in the visible positions. No vehicles or
+  people, readable photo content, utilities or restricted access details
+  are included.
+
+The second clip is physically inside game cell x3-z-4 and only drawn
+once in the native Models scene. Deterministic generation:
+
+    python -B asset-packs/real-cities/perm/kondratovo/chunks/sadovoe-ring-corridor/compile-east.py --check
+    npx.cmd vitest run tests/unit/real-city-sadovoe-corridor.test.ts tests/unit/real-city-south-crossings.test.ts tests/integration/real-cities-reviewed-crossing-ownership.test.ts

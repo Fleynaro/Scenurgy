@@ -3,6 +3,8 @@ import {bush,crown} from "../../../../construction/street-plants";
 import {roadSign} from "../../../../signs/public-street-signs";
 import type {AreaTile,CM} from "../../area/types";
 import data from "./connector.generated.json";
+import east from "./east.generated.json";
+import {ringEast2025} from "./east-survey";
 import {driveReturns,driveRoad,eastFootway,eastTile,ringAt,ringBushes,ringLamps,ringManhole,ringRoad,ringScuffs,ringTrees,ringWarning,westFootway,westTile} from "./survey";
 const prefix="sadovoe.link.";
 const yRoad=.025;
@@ -85,20 +87,23 @@ function streetMast(d:Survey,s:(typeof ringLamps)[number]){
 function scuffs(d:Survey,owns:(p:XZ)=>boolean){
  let panels=0;
  for(const [index,rows] of ringScuffs.entries()){
-  if(d.lod==="far"&&index>1)continue;
+  if(d.lod==="far"&&(index===1||index>3))continue;
   for(let j=1;j<rows.length;j++){
    const a=rows[j-1]!,b=rows[j]!,c=(row:readonly[number,number,number],side:number):XYZ=>{
     const [e,n]=ringAt(row[0],row[1]+row[2]*side);return [e,yRoad+.0074,n];
    };
    if(!owns(ringAt((a[0]+b[0])/2,(a[1]+b[1])/2)))continue;
-   d.quad(prefix+"asphaltWear."+index+"."+j,"asphaltWear",index%2?"roadWearDry":"roadWearDark",
-    c(a,1),c(b,1),c(b,-1),c(a,-1),[0,1,0]);panels++;
+   // No dense dark polygon over a full traffic lane: the dated surface
+   // has isolated grain changes. Use the same tarmac pigment on open edges.
+   const k=prefix+"asphaltWear."+index+"."+j,
+    pigment=index%2===0&&j%3!==0?"roadWearDry":"roadWingTarmac";
+   d.quad(k,"asphaltWear",pigment,c(a,1),c(b,1),c(b,-1),c(a,-1),[0,1,0]);panels++;
   }
  }
  return panels;
 }
-function serviceCover(d:Survey){
- const {e,n,radius}=ringManhole,p=(y:number):XYZ=>[e,y,n],k=prefix+"observedCover";
+function serviceCover(d:Survey,{e,n,radius}:Readonly<{e:number;n:number;radius:number}>=ringManhole,k=prefix+"observedCover"){
+ const p=(y:number):XYZ=>[e,y,n];
  const sides=d.lod==="near"?22:d.lod==="mid"?14:10;
  d.rod(k+".rim","coverRim","seamConcrete",p(.022),p(.033),radius,radius,sides);
  d.rod(k+".cap","serviceCover","black",p(.027),p(.038),radius*.88,radius*.88,sides);
@@ -106,6 +111,61 @@ function serviceCover(d:Survey){
   const e0=e+i*.071,n0=Math.sqrt(Math.max(0,(radius*.77)**2-(i*.071)**2))*.88;
   d.box(k+".groove"+(i+2),"coverGrip","baseGray",[e0,.040,n],[0,1],[1,0],n0*2,.004,.009);
  }
+}
+/** Reuse the dated material and the original ENU road edge on both sides of
+ * the earlier seam. The new turn is bounded by clipped ground support, not
+ * road-navigation or a second countryside extension. */
+function drawEastJoin(d:Survey,tiles:readonly AreaTile[],cell?:string){
+ const fact={ringEastFanM2:0,ringEastRampM2:0,ringEastCurbs:0,ringEastBushes:0,ringEastBoards:0,ringEastCovers:0};
+ if(cell&&cell!==east.cell)return fact;
+ const t=tiles.find(t=>t.available&&t.key===eastTile);
+ if(!t)return fact;
+ const has=(id:string,kind:string)=>t.streets.some(s=>s.id===id&&s.kind===kind);
+ if(!has(ringEast2025.street,"road"))return fact;
+ const grounded=(id:string,p:XZ)=>t.streets.some(s=>s.id===id&&s.kind==="green"&&s.polys?.some(q=>gpoly(q.rings,p)));
+ const run=(id:string,p:readonly XZ[])=>{
+  for(let i=1;i<p.length;i++){
+   beam(d,"east."+id+"."+i,p[i-1]!,p[i]!,.136,.083);fact.ringEastCurbs++;
+  }
+ };
+ // Exactly matching the endpoint, section dimensions and elevations of
+ // the E297.15 curb on the existing strip. Nodes near the true junction
+ // preserve its branching physical geometry. Don't bridge the driveway.
+ const from=297.15,south=318.45;
+ for(const [id,to,off] of [["north",333.13,3.255],["south",south,-3.249]] as const){
+  const x=[from,...Array.from({length:Math.ceil((to-from)/2.75)-1},(_,i)=>from+(i+1)*2.75),to,311.26,
+    ...(to>324.91?[324.91]:[])].sort((a,b)=>a-b);
+  run(id,x.map(e=>ringAt(e,off)));
+ }
+ if(has(ringEast2025.drive,"road")){
+  patch(d,"east.turn","road","roadWingTarmac",yRoad,east.driveFan.triangles);fact.ringEastFanM2=east.driveFan.areaM2;
+  run("turnReturn",[ringAt(south,-3.249),...ringEast2025.returnCurb]);
+  if(has("3873341","green"))run("island",ringEast2025.islandCurb);
+ }
+ for(const lip of east.lips)if(has(lip.path,"walk")){
+  const [e,n]=lip.top,[q,s]=lip.direction;
+  if(e===undefined||n===undefined||q===undefined||s===undefined)throw Error("Incomplete photographed approach");
+  const l=Math.hypot(q-e,s-n),out=(pt:readonly number[])=>{
+   const [x,z]=pt;if(x===undefined||z===undefined)throw Error("Incomplete ramp vertex");
+   return ((e-x/1000)*(q-e)+(n-z/1000)*(s-n))/l;
+  };
+  const runway=Math.max(.06,...lip.triangles.flat().map(out));
+  const point=(pt:readonly number[])=>metres(pt,yWalk-(yWalk-yRoad)*Math.max(0,Math.min(1,out(pt)/runway)));
+  for(const [a,b,c] of lip.triangles)if(a&&b&&c)
+   d.tri(prefix+"east.lip."+lip.path,"walk","footwayLinkPaving",point(a),point(b),point(c),[0,1,0]);
+  fact.ringEastRampM2+=lip.areaM2;
+ }
+ const w=ringEast2025.warning;
+ if(grounded(w.green,w.position)){
+  roadSign(d,prefix+"east.warning.children","children-warning",...w.position,w.yaw,true,w.childrenY);
+  roadSign(d,prefix+"east.warning.hump","hump-board",...w.position,w.yaw,false,w.humpY);
+  fact.ringEastBoards=2;
+ }
+ serviceCover(d,ringEast2025.cover,prefix+"east.observedCover");fact.ringEastCovers=1;
+ for(const z of ringEast2025.bushes)if(grounded(z.green,z.center)){
+  bush(d,prefix+"east.islandBush."+z.id,...z.center,z.size,true);fact.ringEastBushes++;
+ }
+ return fact;
 }
 /** Render the date-matched ordinary public corridor in full or the actual two
  * gameplay cells. All additions require existing geographic ground records.
@@ -156,5 +216,5 @@ export function drawSadovoeRingCorridor(d:Survey,tiles:readonly AreaTile[],cell?
  for(const t of ringTrees)if(owns(t.center)&&green(t.green,eastTile,t.center)){streetTree(d,t);tree++;}
  for(const s of ringBushes)if(owns(s.center)&&green(s.green,s.tile,s.center)){bush(d,prefix+"bush."+s.id,s.center[0],s.center[1],s.size,true);shrubs++;}
  for(const l of ringLamps)if(owns(l.center)&&green(l.green,eastTile,l.center)){streetMast(d,l);lamps++;}
- return {ringFootwayM2:walk,ringFanM2:corner,ringArchiveJoinM2:join,ringCurbRuns:curb,ringTrees:tree,ringBushes:shrubs,ringLamps:lamps,ringBoards:boards,ringWearSpans:wear,ringServiceCovers:covers};
+ return {...drawEastJoin(d,tiles,cell),ringFootwayM2:walk,ringFanM2:corner,ringArchiveJoinM2:join,ringCurbRuns:curb,ringTrees:tree,ringBushes:shrubs,ringLamps:lamps,ringBoards:boards,ringWearSpans:wear,ringServiceCovers:covers};
 }
