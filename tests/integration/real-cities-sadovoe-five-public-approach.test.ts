@@ -20,6 +20,9 @@ describe("the public ramp and exposed approach at Sadovoe no. 5",()=>{
   expect(Math.max(...a)).toBeCloseTo(r.publicForecourt.upperDeck,4);
   expect(faces(n,"publicApproach.ramp.mid").length).toBeGreaterThan(0);
   expect(faces(f,"publicApproach.ramp.mid")).toHaveLength(0);
+  expect(faces(n,"publicApproach.portal.fasciaRib").length).toBeGreaterThan(200);
+  expect(faces(f,"publicApproach.portal.fasciaRib")).toHaveLength(0);
+  expect(faces(f,"publicApproach.portal.fascia").length).toBeGreaterThan(0);
   expect(drawSadovoeFivePublicApproach(new Survey("near"),"x3-z-5").ramps).toBe(0);
  });
  it("clips surfaces and leaves the archive spillover untouched",()=>{

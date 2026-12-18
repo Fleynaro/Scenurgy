@@ -32,6 +32,22 @@ function publicRamp(s:Survey){
  s.quad(key+".ramp.rear","wallSideRampCheek","shutterBuff",p(a,.017,.025),p(b,.017,.025),p(b,y1,.025),p(a,y0,.025),inner);
  s.quad(key+".ramp.extension","stoneLandingExtension","sill",p(-.783,y0,.891),p(a,y0,.891),p(a,y0,d),p(-.783,y0,d),up);
  s.quad(key+".ramp.extensionSide","peachRaisedLandingSide","salmonPanel",p(-.783,.018,d),p(a,.018,d),p(a,y0,d),p(-.783,y0,d),side);
+ // The 2023 reciprocal views show a low red fascia over two pale piers.
+ // It encloses the earlier generic canopy strip at the same fixed threshold;
+ // the piers sit on the approach edges, not across the sloping deck.
+ const w=4.02;
+ s.box(key+".portal.fascia","paintedRibbedPorchFascia","marketWarmFascia",p(-.35,2.685,1.215),u,n,w,.292,.112);
+ s.box(key+".portal.roof","publicPorchCover","shutterBuff",p(-.35,2.790,.61),u,n,w,.137,1.21);
+ if(s.lod==="near")for(let j=0;j<28;j++){
+  const t=-.35-w*.5+.068+j*(w-.12)/27;
+  s.box(key+".portal.fasciaRib","paintedVerticalFasciaFold","marketRoseFascia",p(t,2.687,1.276),u,n,.016,.280,.013);
+ }
+ for(const [j,t] of [-2.08,1.34].entries()){
+  const yBase=j===0?.049:h(t),top=2.57;
+  s.box(key+".portal.pier","roseCastPorchPier","salmonPanel",p(t,(top+yBase)/2,1.096),u,n,.236,top-yBase,.285);
+  s.box(key+".portal.pierLightEdge","palePorchPierEdge","chalk",p(t-.082,(top+yBase)/2,1.241),u,n,.060,top-yBase,.012);
+ }
+
  // Three short west-facing treads merge into the same witnessed landing.
  for(let i=0;i<3;i++){
   const t=-.785-(i+.5)*.298,H=y1+(y0-y1)*(3-i)/3;

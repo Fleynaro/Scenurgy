@@ -1,8 +1,8 @@
 # No. 5: south-facing public ramp and outer Sadovoe side approach
 The photographed exterior of address group 105875239 at source door 2216697
 gets its visible long ramp, three small west-facing treads, a low green
-garden rail and an independently trimmed asphalt mouth. The earlier exact
-house shell, door, and porch remain unchanged. The ramp attaches to the
+garden rail, red ribbed canopy with pale piers, and an independently trimmed asphalt mouth. The earlier exact
+house shell and mapped door remain unchanged. The ramp attaches to the
 outer edge of the existing rendered landing at 0.216 m, using a local height
 fit rather than a surveyed gradient or accessibility compliance claim.
 The second visible public street-edge area has surveyed archive road 6928483
