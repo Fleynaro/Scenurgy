@@ -97,6 +97,13 @@ function rangesOf(mesh: GalleryMesh): readonly Surface[] | undefined | null {
   return mesh.surfaces;
 }
 
+/** Never compute a district's 40,000 selection labels just to switch its display mode.
+ * The snapshot keeps the same source doubles and face/owner semantics when the inspector is opened. */
+export function deferredGalleryParts(meshes:readonly GalleryMesh[]):GalleryParts {
+ let indexed:GalleryParts|undefined;const get=()=>indexed??=indexGalleryParts(meshes);
+ return {get byId(){return get().byId;},at:(draw,face)=>get().at(draw,face),sourceOf:hit=>get().sourceOf(hit)};
+}
+
 /** @param meshes - Immutable worker draw plan, after pose domains have been separated.
  * @returns Exact selectable owners in build order. Index once per model, in O(draws + ranges);
  * a canvas pick only looks up a single face and one owner. */
@@ -106,7 +113,7 @@ export function indexGalleryParts(meshes: readonly GalleryMesh[]): GalleryParts 
     string,
     {
       first: PartHit;
-      label: string;
+      type: string|undefined;
       draws: { draw: number; ranges: PartRange[] }[];
       materials: Set<string>;
       triangles: number;
@@ -131,7 +138,7 @@ export function indexGalleryParts(meshes: readonly GalleryMesh[]): GalleryParts 
       if (!entry) {
         entry = {
           first: { part, draw, ...(substance && { substance }) },
-          label: label(part, partType),
+          type: partType,
           draws: [],
           materials: new Set(),
           triangles: 0,
@@ -157,7 +164,9 @@ export function indexGalleryParts(meshes: readonly GalleryMesh[]): GalleryParts 
     }
   }
   const byId = new Map<string, GalleryPart>(
-    Array.from(grouped, ([id, entry]) => [id, { ...entry, materials: [...entry.materials] }]),
+    Array.from(grouped, ([id, entry]) => {
+      let words:string|undefined;return [id,{first:entry.first,draws:entry.draws,triangles:entry.triangles,materials:[...entry.materials],get label(){return words??=label(id,entry.type);}}];
+    }),
   );
   return {
     byId,

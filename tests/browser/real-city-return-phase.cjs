@@ -86,7 +86,14 @@ async function natural(p,go) {
  await p.evaluate(()=>{const state=window.__perfWakes={on:true,count:0};const c=window.__gameCameraProbe.getEngine().getRenderingCanvas();
   function next(){if(!state.on)return;state.count++;c.dispatchEvent(new WheelEvent("wheel",{deltaY:0,bubbles:true,cancelable:true}));requestAnimationFrame(next);}next();});
  try{for(const target of ["off","on"]){
+  let profile;
+  if(target==="off"&&process.argv.includes("profile-switch")){profile=await p.context().newCDPSession(p);await profile.send("Profiler.enable");await profile.send("Profiler.setSamplingInterval",{interval:400});await profile.send("Profiler.start");}
   const start=await p.evaluate(()=>performance.now());await sw.click();const stable=await settled(p,target);
+  if(profile){const out=await profile.send("Profiler.stop");const by=new Map(out.profile.nodes.map(n=>[n.id,n])),sum=new Map(),nested=new Map();for(const n of by.values())for(const child of n.children??[])by.get(child).parent=n.id;
+   const key=n=>(n.callFrame.functionName||"(anonymous)")+" @ "+n.callFrame.url.split("/").at(-1).split("?")[0]+":"+(n.callFrame.lineNumber+1);
+   for(let i=0;i<out.profile.samples.length;i++){let n=by.get(out.profile.samples[i]);const dt=out.profile.timeDeltas[i]/1000;sum.set(key(n),(sum.get(key(n))??0)+dt);
+    const seen=new Set();while(n){const k=key(n);if(!seen.has(k)){nested.set(k,(nested.get(k)??0)+dt);seen.add(k);}n=n.parent?by.get(n.parent):null;}}
+   console.log("TOP_SELF_MS",JSON.stringify([...sum].sort((a,b)=>b[1]-a[1]).slice(0,19)));console.log("TOP_CUMULATIVE_MS",JSON.stringify([...nested].sort((a,b)=>b[1]-a[1]).slice(0,33)));await profile.detach();}
   const r=await p.evaluate(()=>({stop:performance.now(),ff:window.__permPerf.frames,tasks:window.__permPerf.tasks,
    recent:window.__permPerf.worker.filter(x=>x.kind==="build").slice(-2)}));
   out.push({target,ms:r.stop-start,gaps:drawGaps(r.ff,start,r.stop),longTasks:r.tasks.filter(t=>t[0]>=start&&t[0]<=r.stop).map(t=>t[1]),recent:r.recent,

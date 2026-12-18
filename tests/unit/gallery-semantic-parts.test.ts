@@ -7,7 +7,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
-import { indexGalleryParts } from "../../apps/client/gallery/semantic-parts";
+import { deferredGalleryParts, indexGalleryParts } from "../../apps/client/gallery/semantic-parts";
 import {
   drawIntervals,
   markPart,
@@ -39,6 +39,11 @@ function fixture(): GalleryMesh {
 }
 
 describe("exact Gallery surface inspection", () => {
+  it("uses the same hit, finish and readable name in the deferred whole-district snapshot",()=>{
+    const q=fixture(),a=indexGalleryParts([q]),b=deferredGalleryParts([q]);
+    const hit=a.at(0,1)!;expect(b.at(0,1)).toEqual(hit);expect(b.sourceOf(hit)).toBe(q);
+    expect(b.byId.get(hit.part)?.label).toBe(a.byId.get(hit.part)?.label);
+  });
   it("identifies parted triangles inside one material and joins only the selected owner's ranges", () => {
     const combined = fixture();
     const [first] = combined.surfaces ?? [];

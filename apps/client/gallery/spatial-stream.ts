@@ -169,14 +169,14 @@ export class SpatialSession {
     ).length;
     this.stats(s);
   }
-  close() {
+  close(removeDraws=true) {
     if (this.dead) return;
     this.dead = true;
     for (const p of this.pending.values()) p.cancel();
     this.pending.clear();
     this.cache.clear();
     this.desired.clear();
-    if (this.live.size) this.set([...this.live.keys()].map((id) => ({ id })));
+    if (removeDraws && this.live.size) this.set([...this.live.keys()].map((id) => ({ id })));
     this.live.clear();
   }
 }

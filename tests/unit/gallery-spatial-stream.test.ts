@@ -135,6 +135,13 @@ describe("game cells follow current native camera, independently of map tile bou
     expect(jobs.map((q) => q.lod)).toEqual(["near", "mid"]);
     s.close();
   });
+  it("preserves the visible city while superseding its scheduler until an equal full replacement is ready",()=>{
+    const writes=vi.fn(),pending=vi.fn(),jobs:((m:GalleryModel|undefined,ms:number)=>void)[]=[];
+    const s=new SpatialSession({...p,cells:p.cells.slice(0,2)},(_id,_lod,done)=>{jobs.push(done);return pending;},writes,()=>{},1);
+    s.update(0,2,0);jobs[0]!(repr(3),1);expect(writes).toHaveBeenCalledTimes(1);
+    s.close(false);expect(pending).toHaveBeenCalledTimes(1);jobs[1]!(repr(7),1);
+    expect(writes).toHaveBeenCalledTimes(1); // stale worker result cannot clear or replace the visible owner
+  });
   it("rejects invalid/unbounded worker contracts rather than creating open-ended loads", () => {
     expect(validSpatialPlan(p)).toBe(true);
     expect(validSpatialPlan({ ...p, far: 0 })).toBe(false);

@@ -361,10 +361,10 @@ export default function ModelViewer({
       ...(sourceQuality && { textureQuality: sourceQuality }),
       ...(geometryQuality && { geometryQuality }),
     };
-    return session.request({ kind: "build", ...target, ...representation, ...(streaming?{streaming:true}:{}) }, (r) => {
-      wait(false);
+    const controller=new AbortController();
+    const cancel=session.request({ kind: "build", ...target, ...representation, ...(streaming?{streaming:true}:{}) }, async (r) => {
       if (r.kind === "error") {
-        fail(r.error);
+        wait(false);fail(r.error);
         return;
       }
       if (r.kind !== "build" || !engine.current) return;
@@ -375,7 +375,15 @@ export default function ModelViewer({
         const sameInstance =
           prior && (prior === target || sameInstanceDetail(prior, target, request.detail));
         const carry = sameInstance ? engine.current.interactions?.checkpoint() : undefined;
-        const player = engine.current.setModel(r.model, !prior, carry);
+        // Only the explicit "load the entire district" fallback is staged. Ordinary models and
+        // default distance streaming retain their existing lifetimes and GPU budgets.
+        const view=engine.current;
+        const staticDistrict=item.hasSpatial&&!streaming&&r.model.meshes.length>=64&&!r.model.rig&&!r.model.mechanisms
+          &&!r.model.water?.length&&!r.model.lightControls?.length&&!r.model.emissionControls?.length&&r.model.presentation!=="space";
+        const prepared=staticDistrict?await view.prepareStatic(r.model,controller.signal):undefined;
+        if(controller.signal.aborted||engine.current!==view){prepared?.release();return;}
+        let player:ReturnType<typeof view.setModel>;try{player=view.setModel(r.model,!prior,carry,prepared);}finally{prepared?.release();}
+        wait(false);
         if (!player)
           open((current) =>
             current === "animation" || current === "motion"
@@ -406,16 +414,18 @@ export default function ModelViewer({
           textureEdge: engine.current.reviewStats().largestMap,
         });
       } catch {
-        fail("Could not display the new geometry. Try another preset.");
+        if(controller.signal.aborted)return;wait(false);fail("Could not display the new geometry. Try another preset.");
       }
     });
-  }, [session, request, target, sourceQuality, geometryQuality,streaming]);
+    return ()=>{controller.abort();cancel();};
+  }, [session, request, target, sourceQuality, geometryQuality,streaming,item.hasSpatial]);
   useEffect(()=>{const v=engine.current,p=displayed?.spatialPlan;if(!v||!p||!streaming||busy)return;
     let deadline=0,lastUpdate=0;let latest=emptyStats;
     const publish=()=>{deadline=0;lastUpdate=performance.now();setStreamStats(latest);};
     const active=new SpatialSession(p,(cellId,lod,done)=>session.request({kind:"cell",...target,cellId,lod},r=>done(r.kind==="cell"?r.model:undefined,r.kind==="cell"?r.buildMs:0)),
       changes=>v.appendCells(changes),next=>{latest=next;if(!next.queued||performance.now()-lastUpdate>230){if(deadline)clearTimeout(deadline);publish();}else if(!deadline)deadline=window.setTimeout(publish,230);});
-    const unwatch=v.watchEye((x,y,z)=>active.update(x,y,z));return ()=>{if(deadline)clearTimeout(deadline);unwatch();active.close();};
+    const unwatch=v.watchEye((x,y,z)=>active.update(x,y,z));return ()=>{if(deadline)clearTimeout(deadline);unwatch();active.close(false); // setModel/dispose replaces or frees retained draws atomically.
+};
   },[session,displayed?.spatialPlan,target,streaming,busy]);
 
   useEffect(() => {

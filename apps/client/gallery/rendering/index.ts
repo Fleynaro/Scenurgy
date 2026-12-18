@@ -62,7 +62,7 @@ import { stageFor, highDetail, mipBytes, sampling, type ViewingQuality } from ".
 import { orbitRadius } from "./bounds";
 import { createStage } from "./stage";
 import { CellUploads } from "./cell-uploads";
-import { indexGalleryParts, type GalleryParts, type PartHit } from "../semantic-parts";
+import { deferredGalleryParts,indexGalleryParts, type GalleryParts, type PartHit } from "../semantic-parts";
 import { drawIntervals, markPart, partBounds } from "./semantic-highlight";
 import type { GalleryLight } from "./stage";
 
@@ -103,9 +103,12 @@ export interface MotionLayer {
   dispose(): void;
 }
 
+/** Detached static geometry. Only a successful, current request may publish these hidden draws. */
+interface PreparedStatic { readonly model:GalleryModel; readonly rows:readonly Mesh[]; readonly bounds:ModelBounds; adopted:boolean; release():void; }
 /** One scene/context reused across parameter edits, picks and camera changes. */
 export interface Viewer {
   readonly maxTextureSize: number;
+  prepareStatic(model:GalleryModel,signal:AbortSignal):Promise<PreparedStatic>;
   /** Survey-space stream: keep camera and materials resident while replacing individual static cells. */
   appendCells(changes:readonly {id:string;model?:GalleryModel}[]):void;
   watchEye(fn:(x:number,y:number,z:number)=>void):()=>void;
@@ -121,6 +124,7 @@ export interface Viewer {
     model: GalleryModel,
     fit: boolean,
     carry?: InteractionContinuation,
+    prepared?: PreparedStatic,
   ): RigPlayer | undefined;
   /** @param options - Complete desired inspection state. */
   setOptions(options: ViewOptions): void;
@@ -794,7 +798,7 @@ export function createViewer(
     dirty();
   }
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
-  function clearModel(): void {
+  function clearModel(retainStaticMaterials=false): void {
     flight?.dispose();
     interactions?.dispose();
     interactions = undefined;
@@ -821,6 +825,7 @@ export function createViewer(
     backdrop.length = 0;
     player?.dispose();
     player = undefined;
+    if(retainStaticMaterials)return; // These identical scene-local PBRs are already used by the next prepared draws.
     for (const finish of finishes.values()) finish.dispose();
     finishes.clear();
     finishLeases.length = 0;
@@ -1145,13 +1150,31 @@ export function createViewer(
       for(const c of changes)uploads.set(c.id,c.model?.meshes.map(raw=>({...raw,part:"grid/"+c.id+"/"+raw.part})));
       canvas.dataset.streamUploadQueued=String(uploads.size);dirty();
     },
-    setModel(model, fit, carry) {
-      const measured = measureModel(model);
+    async prepareStatic(model,signal){
+      signal.throwIfAborted();if(model.rig||model.mechanisms||model.water?.length||model.lightControls?.length||model.emissionControls?.length||model.presentation==="space")
+        throw Error("Only a static district may use the sliced installation");
+      const rows:Mesh[]=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],hasSubject=model.meshes.some(s=>!s.background);
+      const frame=()=>new Promise<void>((ok,fail)=>{let id=0;const abort=()=>{cancelAnimationFrame(id);fail(signal.reason);};
+        signal.addEventListener("abort",abort,{once:true});id=requestAnimationFrame(()=>{signal.removeEventListener("abort",abort);ok();});});
+      const release=()=>{for(const m of rows)if(!m.isDisposed())m.dispose(true);rows.length=0;};
+      try{for(let i=0;i<model.meshes.length;){await frame();signal.throwIfAborted();if(!alive)throw Error("Viewer disposed");
+        const t=performance.now();let step=0;do{const source=model.meshes[i++]!;const m=new Mesh(source.part,scene);m.setEnabled(false);rows.push(m);
+          geometry(m,source);m.material=material(source);m.freezeWorldMatrix();
+          if(!source.background||!hasSubject){const b=measureModel({meshes:[source]});for(const j of [0,1,2] as const){lo[j]=Math.min(lo[j]!,b.center[j]-b.size[j]/2);hi[j]=Math.max(hi[j]!,b.center[j]+b.size[j]/2);}}
+          step++;}while(i<model.meshes.length&&step<12&&performance.now()-t<3.2);
+      }const ctr:[number,number,number]=[0,0,0],size:[number,number,number]=[0,0,0];for(const j of [0,1,2] as const){ctr[j]=(lo[j]!+hi[j]!)/2;size[j]=hi[j]!-lo[j]!;}
+      if(![...ctr,...size].every(Number.isFinite))throw Error("Nonfinite prepared extent");
+      const result:PreparedStatic={model,rows,bounds:{center:ctr,size,span:Math.max(...size,.001)},adopted:false,release(){if(!result.adopted)release();}};return result;
+      }catch(e){release();throw e;}
+    },
+    setModel(model, fit, carry, prepared) {
+      if(prepared&&(prepared.model!==model||prepared.adopted||prepared.rows.length!==model.meshes.length))throw Error("Incompatible static snapshot");
+      const measured = prepared?.bounds??measureModel(model);
       const previous = fit ? undefined : player?.pose;
       const previousFocus = view === "portrait" ? player?.rig.focus : undefined;
       const previousBox = box,
         wasIsolated = options.isolate && selected !== null;
-      clearModel();
+      clearModel(!!prepared);
       selected = null;
       box = measured;
       space = model.presentation === "space";
@@ -1171,10 +1194,11 @@ export function createViewer(
         dimmers.install(model.emissionControls);
         for (const effect of model.lightControls ?? [])
           for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);
-        parts = indexGalleryParts(model.meshes);
-        for (const source of model.meshes) {
+        parts = prepared?deferredGalleryParts(model.meshes):indexGalleryParts(model.meshes);
+        for (const [index,source] of model.meshes.entries()) {
           const Draw = affine.has(ownerOf(source)) ? AffineDraw : Mesh;
-          const mesh = new Draw(source.part, scene);
+          const mesh = prepared?.rows[index]??new Draw(source.part, scene);
+          if(prepared)mesh.setEnabled(true);
           drawIndices.set(mesh, items.length);
           items.push({ source, mesh });
           const lens = lenses.get(ownerOf(source));
@@ -1183,7 +1207,7 @@ export function createViewer(
             group.push(mesh);
             emitterDraws.set(lens.lens, group);
           }
-          geometry(mesh, source);
+          if(!prepared)geometry(mesh, source);
           if (space) {
             if (source.background) {
               mesh.isPickable = false;
@@ -1227,7 +1251,7 @@ export function createViewer(
         stage.frame(box);
         treatment();
         for (const { source, mesh } of items) {
-          mesh.material = material(source);
+          if(!prepared)mesh.material = material(source);
           const wet = water.domain(ownerOf(source));
           if (wet !== undefined && wet % 2 === 1) water.clock(wet).jets.push(mesh);
           const lens = lenses.get(ownerOf(source));
@@ -1257,6 +1281,7 @@ export function createViewer(
           ortho();
         }
         present();
+        if(prepared)prepared.adopted=true;
         return player;
       } catch (error) {
         clearModel();
