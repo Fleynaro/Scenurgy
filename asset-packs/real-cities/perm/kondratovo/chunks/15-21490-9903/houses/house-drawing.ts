@@ -1,3 +1,4 @@
+import type {AddressElevationReader} from "./address-elevation";
 import { sixAEastFront } from "./six-a-east";
 import {isSixASouthShop,sixASouthShop} from "./six-a-south-shop";
 import {fourNorthGlazing,fourNorthPlinthM,isFourNorthWall} from "./four-north-brick";
@@ -20,6 +21,7 @@ interface Arch {
   levels:(part:HouseSource["parts"][number])=>number;
   roofSurvey?:HeightSurvey;
   overlappingExteriorParts?:boolean;
+  publicElevation?:AddressElevationReader;
 }
 /** №4 only, independently observed from the west: retail/plaster at grade,
  * an ordinary window row above it, then four red enclosed balconies. The
@@ -263,6 +265,9 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         }
         const northLight=reviewedNorth?fourNorthGlazing({id:face,edge:i,length:len,lod:draw.lod,floors,floorDatum:lowerFloor,rect,box}):undefined;
         if(northLight)windows+=northLight.rows;
+        const actual=mode==="panorama"?arch.publicElevation?.({partId:part.id,ring:ri,edge:i,face,
+          originX:a[0]+ox,tangentX:t[0],length:len,height:H,lod:draw.lod,rect,box}):undefined;
+        if(actual)windows+=actual.windows;
         if(len<2.1)continue;
         const nearestDoors=s.doors.filter(d=>d.part===part.id&&ri===0&&d.edge===i).map(d=>{
           const p=position(s,d.point),u=(p[0]-ox-a[0])*t[0]+(p[1]-oz-a[1])*t[1];
@@ -287,7 +292,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
           const ribbon=arch.style==="ochre"&&painted==="honey"&&len>10&&(Math.abs(n[0])>.72||Math.abs(n[1])>.72)
           || community && easting && (H>6.2?(physicalZ > -156.7 && physicalZ < -100.2):H>=5.5);
           for(let fl=0;fl<floors;fl++){
-            if(towerEast||lowPublicEast||observed6aGlass||southRetail)continue;
+            if(towerEast||lowPublicEast||observed6aGlass||southRetail||actual?.replacesLevel(fl))continue;
             const lower=lowerFloor(fl),wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+(photoFour&&fl>0?1.49:step*.52);
             if(arc&&u>arc.lo-1&&u<arc.hi+1&&cy<arc.top+.11)continue;
             if(northLight&&fl<northLight.rows&&u+wid*.53>northLight.left&&u-wid*.53<northLight.right)continue;

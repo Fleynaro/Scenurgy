@@ -4,6 +4,7 @@ import {sourcePoint} from "../../asset-packs/real-cities/perm/kondratovo/coords"
 import source from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/karl-marx-6a.json";
 import {drawHouse} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/house-drawing";
 import {placeSixA} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/number-six-a";
+import {sixANorthElevation} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/six-a-north-public";
 import {sixARoofSurvey} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/vertical-survey";
 import {visibleWallRects} from "../../asset-packs/real-cities/perm/kondratovo/construction/shared-facade-ownership";
 import house22Source from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/surveyed-houses/twenty-two.json";
@@ -36,7 +37,7 @@ const sourceWidth=(part:string,edge:number)=>{
  return Math.hypot(a[0]-b[0],a[1]-b[1]);
 };
 const old={key:"karlmarx6a",style:"ochre" as const,
- levels:(p:{height:number})=>Math.max(1,Math.round(p.height/3)),roofSurvey:sixARoofSurvey};
+ levels:(p:{height:number})=>Math.max(1,Math.round(p.height/3)),roofSurvey:sixARoofSurvey,publicElevation:sixANorthElevation};
 
 describe("Kondratovo 6А shared survey walls have one exterior surface at every LOD",()=>{
  for(const mode of modes)for(const lod of lods)it(mode+" / "+lod+" keeps the exposed part without double-painted facade",()=>{
