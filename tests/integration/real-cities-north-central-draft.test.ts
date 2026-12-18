@@ -2,6 +2,7 @@ import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {northCentralDraftIds as ids,northCentralDraftByGroup as by,northCentralDraftCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/area-north-central-draft";
 import {northCentralDraftLoads} from "../../asset-packs/real-cities/perm/kondratovo/chunks/north-central-draft-loaders";
+import {fiveBRoofEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/north-central-draft/photo-five-b";
 import {oneAStreetEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/north-central-draft/photo-one-a";
 import {solveParkingCentre} from "../../asset-packs/real-cities/perm/kondratovo/construction/parking-observation";
 import {entranceSurvey} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/north-central-draft/photo-seven";
@@ -49,6 +50,14 @@ describe("Kondratovo north-central draft owners",()=>{
      const parts=w.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);expect(parts).toContain(prefix+".sheet.front");
      expect(parts.includes(prefix+".seam.front.3")).toBe(lod==="near");expect(raw.meshes.some(m=>m.surfaces?.some(r=>r.part.startsWith(prefix)))).toBe(false);}
    }
+ });
+ it("does not flatten the photographed 5B wings or extend guessed bays/access around the envelope",async()=>{
+   const id="57228724",src=tile.buildings.find(o=>o.id===id)!;expect(src.parts.map(p=>p.h)).toEqual([6,3,3]);
+   const hip=solveParkingCentre(fiveBRoofEvidence.map(v=>({view:v,px:v.hip[0],py:v.hip[1]})));expect(hip.position[0]).toBeCloseTo(133.96,1);expect(hip.position[2]).toBeCloseTo(167.68,1);
+   for(const lod of ["near","mid","far"]){const owner=by[id],w=await owner.card.build({lod,heightMode:"panorama"}),raw=await owner.card.build({lod,heightMode:"archive"});
+    expect(raw.facts?.maxHeightM).toBe(6);expect(w.facts?.westWingEstimateM).toBe(7.85);expect(w.facts?.eastHipEstimateM).toBe(11.7);
+    const parts=w.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);expect(parts.filter(p=>p.startsWith("nc5b.east.hip.")).length).toBe(9);
+    expect(parts.some(p=>p.includes("door")||p.includes("entrance"))).toBe(false);expect(parts.includes("nc5b.west.face.glass.upper.7")).toBe(true);}
  });
  it("retains four mapped residential doorway stations and eight visible loggias across LODs",async()=>{
    for(const lod of ["near","mid","far"]){const m=await by["105870552"].card.build({lod});const parts=m.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);

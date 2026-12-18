@@ -11,7 +11,8 @@ The selected map inventory contains 12 previously unowned groups in this sector:
 | 1580616954, 772956005 | Distant views overlap other structures. | Do not transplant a neighbouring roof or doorway. |
 | 3904506790, 4178825723 | Two independent public street frames apiece register the two separate low green sheet roofs with the respective 3 m source envelopes. The first is not the taller ochre building behind it. | Material, eaves and shallow ridges estimated; foliage prevents counting panels or recovering doors. |
 | 4346227766 | Small auxiliary structure screened by vegetation. | The nearest visible doors may be a foreground structure, not registration-grade evidence. |
-| 1580616074, 6992508280, 57228724 | Two neutral structures and one multipart public exterior. | No invented facade or service detail. |
+| 57228724, №5Б | Two independent public street bearings to the east hip give 11.6/11.9 m; the west corner gives 8.0/7.7 m using a 2.2 m camera assumption. The frontages read as red-brown capped flat west wing and gray-green hipped east wing. Two other cameras resolve the visible west window rhythm and dark plinth. | A 2–5 m apparent footprint/imagery registration discrepancy is kept as uncertainty: the original fronts are not moved to force agreement. No private routes, entrances, signage or interiors are included. Source part heights remain 6/3/3 m in raw mode. |
+| 1580616074, 6992508280 | Two neutral auxiliary structures. | No invented facade or service detail. |
 
 The full area and the gameplay streaming grid must replace the old shell by exact group ID rather than draw both. The statically imported card registry and the independently lazy gameplay loader registry are separate.
 ## Public frontage at number 7
