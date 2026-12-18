@@ -32,5 +32,5 @@ export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false
     n++;
    }
   }
- }return n+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+drawStroiteleySharedCourt(d,cell,overview);
+ }return n+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell));
 }
