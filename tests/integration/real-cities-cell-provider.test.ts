@@ -9,6 +9,9 @@ import { nativeModel } from "../../asset-packs/real-cities/perm/kondratovo/nativ
 import { yablokovaApproachCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/yablokova-approach";
 import { northwestRowBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/northwest-residential-row";
 import { mulyankaFirstBlockCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-first-block";
+import { mulyankaOuterCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-outer";
+import { yablokovaSchoolLinkCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/yablokova-school-link";
+import { southMulyankaTrackCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/river-west-southern-track";
 import { eastMidDistrictBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/east-mid-archive/district-layer";
 import { secondDalnyayaCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/second-dalnyaya-west";
 import { districtExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/district-expansion";
@@ -24,7 +27,7 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
   const expandedIds=Object.keys(districtExpansionCellBounds);
-  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells]));
+  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds)]));
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
@@ -37,6 +40,8 @@ it("its overview is much smaller than the full scene and is not made from detail
     tris = far.meshes.reduce((n, m) => n + m.indices.length / 3, 0);
   expect(tris).toBeGreaterThan(2000);
   expect(tris).toBeLessThan(13000);
+  const outerFootprints=far.meshes.flatMap(m=>m.surfaces??[]).filter(s=>s.part.startsWith("overview-mulyanka."));
+  expect(new Set(outerFootprints.map(s=>s.part.split(".")[1])).size).toBe(76);
   expect(far.meshes.some((m) => m.part.startsWith("overview-reviewed/"))).toBe(true);
   // Persistent public catalog is data-only; branch's generated geo data never passes through this import.
   const descriptor = readFileSync(resolve("asset-packs/real-cities/gallery.ts"), "utf8");

@@ -16,9 +16,15 @@ import {drawNortheastMulyankaFirstBlock,mulyankaFirstBlockCellBounds} from "./15
 
 import {drawEastMidDistrict,eastMidDistrictBounds} from "./15-21492-9901/east-mid-archive/district-layer";
 
+import {drawYablokovaSchoolLink,yablokovaSchoolLinkCellBounds} from "./15-21492-9901/yablokova-school-link";
+import {drawSouthMulyankaTrack,southMulyankaTrackCellBounds} from "./15-21492-9901/river-west-southern-track";
+import {drawNortheastMulyankaOuter,mulyankaOuterCellBounds} from "./15-21492-9900/northeast-mulyanka-outer";
+
+import {drawMulyankaOuterOverview} from "./15-21492-9900/northeast-mulyanka-outer/geometry";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -28,11 +34,14 @@ for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...O
 export const northeastExpansionCellBounds:Readonly<Record<string,Box>>=Object.freeze(bounds);
 
 /** Identical authorship for the overview, full preview and individually loaded 96m tiles. */
-export function drawNortheastExpansion(s:Survey,id?:string){
+export function drawNortheastExpansion(s:Survey,id?:string,overview=false){
  drawKondratovoYablokovaApproach(s,id);
  drawYablokovaFirstPublicBlock(s,id);
  drawKondratovoYablokovaPublicAdvance(s,id);
  drawWestMulyankaTrack(s,id);
+ drawYablokovaSchoolLink(s,id);
+ drawSouthMulyankaTrack(s,id);
+ if(overview)drawMulyankaOuterOverview(s);
  return Number(!!drawKondratovoYablokovaFour(s,id))+Number(!!drawKondratovoYablokovaSix(s,id))+drawYablokovaHousingStrip(s,id)
-  +drawNorthwestResidentialRow(s,id)+drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id);
+  +drawNorthwestResidentialRow(s,id)+drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id)+(overview?0:drawNortheastMulyankaOuter(s,id));
 }

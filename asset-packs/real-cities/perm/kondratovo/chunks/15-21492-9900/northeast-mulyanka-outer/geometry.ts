@@ -33,12 +33,12 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string):bool
 }
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
-export function drawSourceBeds(d:Survey,cell?:string){
+export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];
   if(!block)continue;
-  for(const key of Object.keys(ground) as Key[]){
+  for(const key of (roadsOnly?["lane"] as const:Object.keys(ground) as Key[])){
    const [ink,h]=ground[key];
    for(const t of block[key]??[])d.tri("kondratovo.mulyanka.outer."+c+"."+key,"sourceLocal"+key,ink,link(t[0]!,h),link(t[1]!,h),link(t[2]!,h),up);
   }
@@ -50,3 +50,13 @@ const extend=(cell:string,p:readonly number[])=>{const [x,z]=p as XZ,v=bounds[ce
 for(const [c,b] of Object.entries(source.cells))for(const ts of Object.values(b))for(const triangle of ts)for(const p of triangle)extend(c,p);
 for(const id of Object.keys(source.groups) as Owner[]){const c=ownerCell(id);for(const q of source.groups[id])for(const ring of q.rings)for(const p of ring)extend(c,p);}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
+
+/** Top-down city diagram only: retain exact footprint topology and road graph,
+ * but not walls, parallel pedestrian surfaces, or grass meshes at this height.
+ * Per-cell Far keeps complete 3D source owners and public paths. */
+export function drawMulyankaOuterOverview(s:Survey){
+ drawSourceBeds(s,undefined,true);
+ for(const [id,parts] of Object.entries(source.groups))for(const p of parts)
+  for(const t of p.roof)s.tri("overview-mulyanka."+id+"."+p.src.partId,"sourceFootprint","roof",
+   link(t[0]!,.042),link(t[1]!,.042),link(t[2]!,.042),up);
+}

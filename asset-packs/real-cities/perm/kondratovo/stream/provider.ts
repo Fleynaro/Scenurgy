@@ -50,7 +50,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const selected=o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>archiveOnly.has(b.id))})),hi=archiveDistrict(selected,none,false);
   const inks=hi.meshes.map(m=>({...m,part:"overview-reviewed/"+m.part,material:m.material+"/reviewed",color:(m.part.endsWith("/roofs")?[.54,.43,.36]:[.73,.63,.49]) as readonly[number,number,number]}));
   const draftInks=draftOutline.meshes.map(m=>({...m,part:"overview-draft/"+m.part,material:m.material+"/draft",color:(m.part.endsWith("/roofs")?[.43,.46,.47]:[.63,.65,.59]) as readonly[number,number,number]}));
-  const extension=new Survey("far");if(expand)drawDistrictExpansion(extension);
+  const extension=new Survey("far");if(expand)drawDistrictExpansion(extension,undefined,true);
   return nativeModel({meshes:[...plain.meshes,...inks,...draftInks,...extension.model().meshes],facts:{overview:"Lightweight Far diagram; no detailed address models or real game cells loaded"}});
  }
  const extension=expand&&Object.hasOwn(districtExpansionCellBounds,id);

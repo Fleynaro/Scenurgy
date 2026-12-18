@@ -14,6 +14,6 @@ for(const [id,b] of Object.entries(secondDalnyayaCellBounds)){
 export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.freeze(bounds);
 
 /** One 1:1 ENU frame, one owner per archived group, independent east/west routes. */
-export function drawDistrictExpansion(s:Survey,id?:string){
- return drawNortheastExpansion(s,id)+drawSecondDalnyayaWest(s,id).groups;
+export function drawDistrictExpansion(s:Survey,id?:string,overview=false){
+ return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id).groups;
 }
