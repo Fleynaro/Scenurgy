@@ -1,3 +1,4 @@
+import {sirenevayaNarodnayaLinkEvidence} from "../sirenevaya-narodnaya-link/index";
 import {vodoprovodnayaSouthwestLoopEvidence} from "../vodoprovodnaya-southwest-loop/index";
 import {vodoprovodnayaSouthBranchEvidence} from "../vodoprovodnaya-south-branch/index";
 import {polevayaSouthwestLoopEvidence} from "../polevaya-southwest-loop/index";
@@ -29,10 +30,10 @@ interface Envelope {
  source:readonly (readonly [string,number,string,number])[];
 }
 /** One immutable descriptor per source building. Existing detailed buildings are excluded. */
-export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups,...polevayaEastLinkEvidence.groups,...polevayaWestLoopEvidence.groups,...polevayaLowerWestLoopEvidence.groups,...polevayaSouthwestLoopEvidence.groups,...vodoprovodnayaSouthBranchEvidence.groups,...vodoprovodnayaSouthwestLoopEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
+export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups,...polevayaEastLinkEvidence.groups,...polevayaWestLoopEvidence.groups,...polevayaLowerWestLoopEvidence.groups,...polevayaSouthwestLoopEvidence.groups,...vodoprovodnayaSouthBranchEvidence.groups,...vodoprovodnayaSouthwestLoopEvidence.groups,...sirenevayaNarodnayaLinkEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
 export const northwestHousingStitches=generated.stitchM2;
 const houses=Object.entries(northwestHousing);
-const archiveOnlyExpansion=new Set([...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups),...Object.keys(polevayaEastLinkEvidence.groups),...Object.keys(polevayaWestLoopEvidence.groups),...Object.keys(polevayaLowerWestLoopEvidence.groups),...Object.keys(polevayaSouthwestLoopEvidence.groups),...Object.keys(vodoprovodnayaSouthBranchEvidence.groups),...Object.keys(vodoprovodnayaSouthwestLoopEvidence.groups)]);
+const archiveOnlyExpansion=new Set([...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups),...Object.keys(polevayaEastLinkEvidence.groups),...Object.keys(polevayaWestLoopEvidence.groups),...Object.keys(polevayaLowerWestLoopEvidence.groups),...Object.keys(polevayaSouthwestLoopEvidence.groups),...Object.keys(vodoprovodnayaSouthBranchEvidence.groups),...Object.keys(vodoprovodnayaSouthwestLoopEvidence.groups),...Object.keys(sirenevayaNarodnayaLinkEvidence.groups)]);
 const byCell=new Map<string,(typeof houses)[number][]>();
 const boxes:Record<string,Box>={};
 for(const entry of houses){
