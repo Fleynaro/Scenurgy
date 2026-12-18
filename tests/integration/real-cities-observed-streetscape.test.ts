@@ -6,6 +6,7 @@ import { streetParking } from "../../asset-packs/real-cities/perm/kondratovo/par
 
 const cases = [
   ["x2-z2", "kondratovo.ne.street.speedTable."],
+  ["x2-z1", "kondratovo.ne.turnFrontage."],
   ["x0-z-2", "sc.square3319938995."],
   ["x2-z-4", "kondratovo.numberEight.streetBifurcatedTree."],
   ["x2-z-3", "kondratovo.numberEight.gardenDome."],
