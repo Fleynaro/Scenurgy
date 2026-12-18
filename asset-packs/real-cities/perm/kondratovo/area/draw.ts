@@ -72,7 +72,7 @@ const roadW=(cls:string)=>cls==="1"||cls==="2"?12:cls==="3"||cls==="4"?9.3:cls==
  * neighboring chunk cannot recolour, rescale, duplicate or randomly swap an address. */
 import {reviewedSourceFragment} from "../chunks/15-21490-9902/reviewed-corridor-ids";
 export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<string>,northComparison:boolean,
- onlyTile?:string, showBuildings=true,promoteReviewedNorth=false):GalleryModel{
+ onlyTile?:string, showBuildings=true,promoteReviewedNorth=false,replacedCrossingAxes?:ReadonlySet<string>):GalleryModel{
  let groupCount=0,partCount=0,featureCount=0,emptyHeight=0;const meshes:GalleryMesh[]=[];const ids=new Set<string>();
  for(const tile of tiles){
   if(!tile.available||onlyTile&&tile.key!==onlyTile)continue;
@@ -86,6 +86,8 @@ export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<st
     if(p.h!==null){const w=get("walls"),start=w.ix.length;for(const poly of p.polys)walls(w,poly,p.h);w.range(stem+".side",start);}
     else emptyHeight++;}}
   for(const f of tile.streets){
+    // A reviewed paint group replaces only its exact archival schematic line, never another road layer carrying the same number.
+    if(f.kind==="crossing"&&replacedCrossingAxes?.has(f.id))continue;
     if(northComparison&&f.ref||promoteReviewedNorth&&reviewedSourceFragment(tile.key,f.id,f.ref))continue; // overlay supplies real northern physical surfaces for station A.
     const type:Surface=f.kind==="road"?"roads":f.kind==="green"?"greens":f.kind==="walk"?"walks":f.kind==="parking"?"parking":"crossings";
     const b=get(type),start=b.ix.length;

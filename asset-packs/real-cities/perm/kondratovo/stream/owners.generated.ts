@@ -46,11 +46,13 @@ export const addressLoads:Record<string,()=>Promise<Place>>={
  "1580620244":()=>import("../chunks/15-21490-9903/surveyed-houses/shop-three-b-wood").then(m=>m.shopThreeBWood.place),
  "1580621614":()=>import("../chunks/15-21491-9903/kama-frontages/flower-one-a").then(m=>m.flowerOneA.place),
  "1580621664":()=>import("../chunks/15-21491-9903/kama-frontages/east-grocery-one-b").then(m=>m.eastGroceryOneB.place),
+ "1592679997":()=>import("../chunks/15-21490-9903/surveyed-houses/shop-five-b-split").then(m=>m.fiveBStorefronts.place),
  "1956066021":()=>import("../chunks/15-21491-9903/kama-frontages/brick-row-one-v").then(m=>m.brickRowOneV.place),
  "2003425807":()=>import("../chunks/15-21491-9902/surveyed-houses/two-two-blue-tower").then(m=>m.houseTwoTwoBlueTower.place),
  "2048244270":()=>import("../chunks/15-21491-9903/southeast-public/central-steep-hip").then(m=>m.centralSteepHip.place),
  "3303596845":()=>import("../chunks/15-21490-9903/surveyed-houses/two-one").then(m=>m.houseTwoOne.place),
  "3319951865":()=>import("../chunks/15-21490-9902/surveyed-houses/north-blue-small-pavilion").then(m=>m.northBlueSmallPavilion.place),
+ "3319952095":()=>import("../chunks/15-21490-9902/surveyed-houses/north-blue-hip-kiosk").then(m=>m.northBlueHipKiosk.place),
  "3695014464":()=>import("../chunks/15-21490-9902/surveyed-houses/north-nineteen-garages").then(m=>m.northNineteenGarages.place),
  "3908350720":()=>import("../chunks/15-21491-9902/surveyed-houses/two-four-stepped").then(m=>m.houseTwoFourStepped.place),
  "4164971589":()=>import("../chunks/15-21491-9903/kama-frontages/produce-stall").then(m=>m.kamaProduceStall.place),
@@ -78,6 +80,7 @@ export const addressLoads:Record<string,()=>Promise<Place>>={
  "6457132832":()=>import("../chunks/15-21490-9903/kultura-side/dark-path-pavilion").then(m=>m.kulturaDarkPathPavilion.place),
  "6546942802":()=>import("../chunks/15-21490-9903/surveyed-houses/shop-low-grey-kiosk").then(m=>m.shopLowGreyKiosk.place),
  "6798533214":()=>import("../chunks/15-21491-9903/kama-frontages/cake-stall").then(m=>m.kulturaCakeStall.place),
+ "6799052784":()=>import("../chunks/15-21490-9902/surveyed-houses/north-white-hip-outbuilding").then(m=>m.northWhiteHipOutbuilding.place),
  "7091594176":()=>import("../chunks/15-21491-9903/kama-frontages/kama-two-one").then(m=>m.kamaTwoOne.place),
  "772956065":()=>import("../chunks/15-21490-9902/surveyed-houses/three-north-tower").then(m=>m.houseThreeNorthTower.place)
 };
