@@ -1,0 +1,5 @@
+# West Krasavinskaya visible frontages and small white pavilion
+
+Source owners 1562720954 and 1562720955 retain their existing plans and original 27 m and 21 m height envelopes. Seven visible signed surfaces receive their own model treatment. The west end has a plain panel grid while its connected outer-facing facade has darker curved glass bands; the older south row has lighter bowed loggias. The commercial band is an approximate visual treatment only; neither a shop label nor a newly navigable door is included. Earlier verified facade elements and doors stay with their existing owners.
+
+The existing 3 m source small structure 4123370382 (15/21491/9900#326) retains its signed four corners. Three outward pale sheet sides and the shallow slope are visible in 2025 and 2026 photos. The 3.56 m high edge is visually approximated, not a resurvey. Unseen parts remain plain, with no mapped access details, fences, or surrounding utility objects.

@@ -38,6 +38,7 @@ import {paintKrasavinskayaCourtFace} from "./krasavinskaya-court-facades";
 import {paintKrasavinskayaMintFront} from "./krasavinskaya-mint-front";
 import {drawKrasavinskayaTurquoiseRoof,paintKrasavinskayaTurquoiseWall} from "../../15-21492-9900/observed-krasavinskaya-turquoise-houses/index";
 import {paintKrasavinskayaCourtReturn} from "../../15-21492-9900/observed-krasavinskaya-court-returns/index";
+import {drawKrasavinskayaWhitePavilion,paintKrasavinskayaWestPavilionFace} from "../../15-21492-9900/observed-krasavinskaya-west-pavilion-front/index";
 import {paintKrasavinskayaConstructionFront} from "../../15-21492-9900/observed-krasavinskaya-construction-front/facades";
 
 type Box=readonly [number,number,number,number];
@@ -65,6 +66,7 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
  * @param planOnly show top projection on the overview plane rather than full extents. */
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
+ if(!planOnly&&drawKrasavinskayaWhitePavilion(d,id,envelope.walls as [number,number,number,number,number,number][],origin))return;
  if(!planOnly&&drawWestKamskayaObservedFrontage(d,id,envelope,origin))return;
  if(!planOnly&&drawWestDetstvaTimberFront(d,id,envelope,origin))return;
  if(!planOnly&&drawUpperVodoprovodnayaCottage(d,id,envelope,origin))return;
@@ -83,6 +85,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaTurquoiseWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaCourtReturn(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintKrasavinskayaWestPavilionFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaConstructionFront(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaMintFront(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaCourtFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
