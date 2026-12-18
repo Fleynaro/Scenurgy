@@ -191,7 +191,12 @@ export function featherServiceVerge(
       const along = (v: number) => Math.max(0, Math.min(1, (v - 2) / (n - 5))) - 0.5;
       const x = along(i) * width, z = along(j) * depth;
       const p = offset(at, yaw, x, z);
-      const inset = side === 0 ? Math.min(width / 2 - Math.abs(x), z + depth / 2) : width / 2 - side * x;
+      const rear = z + depth / 2;
+      const outside = side === 0 ? width / 2 - Math.abs(x) : width / 2 - side * x;
+      // Fuel shoulders meet their rear strip as well as open ground.
+      // Give that seam the same continuous pigment. A quay and the
+      // protected forward drive retain their existing edge behaviour.
+      const inset = side === 0 || edge === "forecourt" ? Math.min(outside, rear) : outside;
       const span = 0.93 + 0.23 * noise(input.map.seed ^ 14581, p.x + 0.31 * p.z, p.z, 3.2);
       // The forward margin is a physical service/drive interface. Keep
       // its original hue too, not just its polygon and contact height.
