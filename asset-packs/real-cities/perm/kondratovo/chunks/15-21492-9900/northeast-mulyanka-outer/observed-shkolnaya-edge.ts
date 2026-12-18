@@ -1,3 +1,4 @@
+import {drawShkolnayaSilverCourt} from "./observed-shkolnaya-silver-court";
 import {drawShkolnayaOchreCourtFace} from "./observed-shkolnaya-ochre-court";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../construction/observed-model";
 
@@ -52,6 +53,7 @@ function pickTheme(group:string,w:Frame):Theme|undefined{
  */
 export function drawShkolnayaEdgeFace(d:Survey,group:string,part:string,face:string,w:Frame):boolean{
  if(drawShkolnayaOchreCourtFace(d,group,part,face,w))return true;
+ if(drawShkolnayaSilverCourt(d,group,part,face,w))return true;
  const theme=pickTheme(group,w);if(!theme)return false;
  const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]),tx=(w.b[0]-w.a[0])/L,tz=(w.b[1]-w.a[1])/L;
  if(L<4)return false;
