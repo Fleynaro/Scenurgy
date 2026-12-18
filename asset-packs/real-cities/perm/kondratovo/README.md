@@ -1,0 +1,5 @@
+# Kondratovo / Карла Маркса
+
+Open Models → Real Cities → Пермь / Кондратово. Work one source tile and one small street section at a time; the master plan is not regenerated from a seed. Current owner: [15 / 21490 / 9903](chunks/15-21490-9903/README.md). Local coordinates have x east, y up, z north. Yandex-specific ellipsoidal Mercator from the two-dimensional local archive, not OSM/Google XYZ; see [projection and origin](coords.ts).
+
+**Editing workflow:** Check the street-name layer against the physical road layer; digitize facades from local observations, keeping archived footprint and height separately. Follow the street against the archive and attach each observation to a stable source feature, compare the Babylon scene and vector dimensions, then add a small new section. Cross-tile dependencies refer to existing asset identities. Source geometry, measured appearances, estimates and absent data must not be conflated. Invisible parking slots require both a position and supported heading; a parking-facility point alone is not a surveyed stall. Keep private captures, people, vehicles and license plates out of the model and repository.

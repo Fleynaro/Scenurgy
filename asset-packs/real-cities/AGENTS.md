@@ -1,0 +1,3 @@
+# Real Cities asset pack
+
+Inherit [all asset and release gates](../AGENTS.md), in particular [procedural, unbaked materials](../AGENTS.md#6-visual-realism-and-efficient-pbr), [native Models presentation](../AGENTS.md#7-reusable-context-scenes-and-material-quality), [device budgets](../AGENTS.md#10-device-budgets-and-geometry-quality) and [fixture and screenshot gates](../AGENTS.md#4-maximum-composable-variation-and-reproducible-examples). Do not replace geodata with a seeded procedural street plan. Source identity, master coordinate frame, observed appearance, inferred appearance and uncertainty must remain separate. A missing photograph is not evidence that an object is absent. Never ship photographs, raw map archives, user credentials or personal traces with a model.
