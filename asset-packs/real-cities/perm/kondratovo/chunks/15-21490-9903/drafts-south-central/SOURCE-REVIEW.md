@@ -40,3 +40,9 @@ The 130 m-padded bounding box held 116 unique markers: 116 downloaded, zero know
 Six 2025 oblique street stations confirm a narrow raised sidewalk and a tree/shrub belt on the north side of the driveway. Added 116 m of weathered walking surface and the short missing links between eight mapped paths and their existing residential entry positions. The original source driveway, approach IDs and walls were not moved. Exactly two 96 m runtime cells own the new ground geometry, with 186.17 m^2 of pavement and 327.57 m^2 of planting surface after subtracting known surfaces.
 
 The canopy bands have visible gaps at entries, and the seen larger trees use the existing shared forked-tree builder. Individual twigs and hidden individual bushes are procedural approximation. Meshes contain no vehicles, photos, storefront names or residential occupancy details.
+
+## Karl Marx west: public pedestrian link at the L-shaped block
+
+Eight street stations across the 2023 and 2025 archive show a path between the two mapped lawns, a bending walk at the southern end, and a dense deciduous stand in front of the L-shaped block. The new 90.4 m footway fills the gap from the western end of source lane 2293416 to the existing public approach on 2293599 along 11852634. Both source road surfaces, lawns and the building were preserved. Short fitted foot links add 16.5 m^2 next to the 157.0 m^2 primary path, with no triangulated cap over existing roads or grass.
+
+Ten tree/group anchors correspond to the visible canopy line, not a census of every individual tree. The largest exposed fan fork was matched in two stations. Heights and secondary branches are approximate; leafy understory has rooted stems. The old facade behind the trees was deliberately left untouched rather than upgraded on the basis of missing views.
