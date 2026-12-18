@@ -1,3 +1,4 @@
+import {owner as long} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21493-9900/podlesnaya-residential-spur/g1594679186";
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {drawPodlesnayaResidentialSpur as draw,podlesnayaResidentialSpurBounds as bounds,podlesnayaResidentialSpurEvidence as e,podlesnayaResidentialSpurOwners as owners} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21493-9900/podlesnaya-residential-spur";
@@ -28,7 +29,7 @@ describe("northern Podlesnaya residential spur",()=>{
  });
  it("uses whole measured groups and the official budget for facade detail in full-map previews",()=>{
   expect(owners.map(q=>q.id)).toEqual(["105888875","2062858594","1594679186"]);
-  expect(owners.filter(q=>q.panoramaMatch).map(q=>q.id)).toEqual(["105888875","2062858594"]);
+  expect(owners.filter(q=>q.panoramaMatch).map(q=>q.id)).toEqual(["105888875","2062858594","1594679186"]);
   expect(owners.flatMap(q=>q.sourceM)).toEqual([48,48,27]);
   function count(s:Survey){return s.model().meshes.reduce((n,m)=>n+m.indices.length,0);}
   const full=new Survey("near"),limited=new Survey("near","mid",true);
@@ -40,5 +41,19 @@ describe("northern Podlesnaya residential spur",()=>{
    const s=new Survey(lod);
    expect(Object.keys(bounds).reduce((n,id)=>n+draw(s,id,true,lod!=="far"),0)).toBe(3);
   }
+ });
+
+ it("applies the photographed finish to the east-facing projections, not guessed floorplan geometry",()=>{
+  const a=new Survey("near"),b=new Survey("far"),raw=new Survey("near");
+  const exact=long.place(a),source=long.place(raw,"archive");long.place(b);
+  expect(exact.archiveRoofMaxM).toBe(27);expect(exact.displayedRoofMaxM).toBe(27);
+  expect(exact.exactWallEdges).toBe(42);expect(source.exactWallEdges).toBe(42);
+  expect(exact.verifiedPublicStations).toBe(4);
+  const tags=(s:Survey)=>s.model().meshes.flatMap(m=>m.surfaces?.map(v=>v.partType)??[]);
+  expect(tags(a)).toContain("real-cities:verifiedSpurLoggiaSill");
+  expect(tags(a).filter(tag=>tag==="real-cities:verifiedSpurLoggiaSill")).toHaveLength(63);
+  expect(tags(b)).toContain("real-cities:verifiedSpurLoggiaPanel");
+  expect(tags(b)).not.toContain("real-cities:verifiedSpurMullion");
+  expect(tags(raw)).not.toContain("real-cities:verifiedSpurOchreMasonry");
  });
 });

@@ -1,3 +1,4 @@
+import {owner as low} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21493-9900/podlesnaya-east-court/g4714362463";
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {drawPodlesnayaEastCourt as draw,podlesnayaEastCourtBounds as bounds,podlesnayaEastCourtEvidence as e,podlesnayaEastCourtOwners as owners} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21493-9900/podlesnaya-east-court";
@@ -30,7 +31,7 @@ describe("east Podlesnaya court",()=>{
  });
  it("keeps all four measured parts under their three original owners",()=>{
   expect(new Set(owners.map(q=>q.id)).size).toBe(3);
-  expect(owners.filter(q=>q.panoramaMatch).map(q=>q.id)).toEqual(["1580884284","4714358043"]);
+  expect(owners.filter(q=>q.panoramaMatch).map(q=>q.id)).toEqual(["1580884284","4714358043","4714362463"]);
   expect(owners.flatMap(q=>q.sourceM).length).toBe(4);
   expect(owners[0]!.sourceM.sort()).toEqual([54,75]);
   for(const lod of ["near","mid","far"] as const){
@@ -39,5 +40,16 @@ describe("east Podlesnaya court",()=>{
    expect(s.model().meshes.reduce((n,m)=>n+m.indices.length,0)).toBeGreaterThan(600);
   }
   expect(draw(new Survey("far"),undefined,false,false)).toBe(0);
+ });
+
+ it("keeps the approved height and survey wall topology for the second pale structure's shallow gable",()=>{
+  const detailed=new Survey("near"),archive=new Survey("near");
+  const a=low.place(detailed),b=low.place(archive,"archive");
+  expect(a.archiveRoofMaxM).toBe(3);expect(a.displayedRoofMaxM).toBe(3);expect(a.exactWallEdges).toBe(b.exactWallEdges);
+  expect(a.verifiedPublicStations).toBe(3);
+  const tags=(s:Survey)=>s.model().meshes.flatMap(m=>m.surfaces?.map(v=>v.partType)??[]);
+  expect(tags(detailed)).toContain("real-cities:metalRoof");
+  expect(tags(archive)).not.toContain("real-cities:metalRoof");
+  expect(tags(detailed).every(tag=>!/(entrance|door)/i.test(tag??""))).toBe(true);
  });
 });

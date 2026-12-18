@@ -14,8 +14,8 @@ function ownerCell(src:typeof s0){
  const half=(p:number[])=>Math.floor((Math.min(...p)+Math.max(...p))/19200);
  return "x"+half(xx)+"-z"+half(zz);
 }
-const exactCaps=[roughOwner(s0 as unknown as RoughFootprint,{},s0.sourceTile),roughOwner(s1 as unknown as RoughFootprint,{},s1.sourceTile)];
-const rows=[{owner:g0,src:s0,cell:ownerCell(s0),cap:0,visible:true},{owner:g1,src:s1,cell:ownerCell(s1),cap:1,visible:true},{owner:g2,src:s2,cell:ownerCell(s2),cap:-1,visible:false}];
+const exactCaps=[roughOwner(s0 as unknown as RoughFootprint,{},s0.sourceTile),roughOwner(s1 as unknown as RoughFootprint,{},s1.sourceTile),roughOwner(s2 as unknown as RoughFootprint,{},s2.sourceTile)];
+const rows=[{owner:g0,src:s0,cell:ownerCell(s0),cap:0,visible:true},{owner:g1,src:s1,cell:ownerCell(s1),cap:1,visible:true},{owner:g2,src:s2,cell:ownerCell(s2),cap:2,visible:true}];
 function keep(id:string,x:number,z:number){
  const b=boxes[id];boxes[id]=b?[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)]:[x,z,x,z];
 }
@@ -69,8 +69,7 @@ export function drawPodlesnayaEastCourt(s:Survey,id?:string,showBuildings=true,d
  let n=0;
  for(const v of rows)if(id===undefined||id===v.cell){
   if(detail)v.owner.place(s);
-  else if(v.cap>=0)exactCaps[v.cap]!.placeOverview(s);
-  else if("placeOverview" in v.owner)v.owner.placeOverview(s);
+  else exactCaps[v.cap]!.placeOverview(s);
   n++;
  }
  return n;

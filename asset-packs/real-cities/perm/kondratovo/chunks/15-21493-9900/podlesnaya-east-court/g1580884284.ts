@@ -37,7 +37,7 @@ export const owner=observedFrontage(ref,{
     w.wall(key+".R","windowTrim",ink,b,b+s,lo-s,hi+s,.098);
     w.wall(key+".B","windowTrim",ink,a,b,lo-s,lo,.098);
     w.wall(key+".T","windowTrim",ink,a,b,hi,hi+s,.098);
-    if(w.lod!=="far"&&(glassBands||openLoggia))
+    if(glassBands||openLoggia)
      w.wall(key+".mullion","windowMullion",ink,k-.024,k+.024,lo,hi,.106);
    }
   }
