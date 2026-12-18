@@ -18,3 +18,13 @@ At the northern cut, 3497149 and 11855555 meet the separately owned continuation
 on the exact same perpendicular cap points, at the same .027 m nominal layer.
 Road 7678982 remains with its existing owner; no duplicate is emitted. A nominal
 flat neutral floor is used only in the accompanying Babylon QA scene.
+
+## Continuity pass
+
+The archive has three omitted through connections that join road components,
+not newly inferred streets. Source `6510883` joins `6510861` to Vodoprovodnaya
+(`11855555`). Sources `2298974` and `2443139` both meet the same existing
+branch (`10905267`) and reconnect it to Vodoprovodnaya. They reuse the archive
+class-8 width fallback and have no fresh driveway or sidewalk claims.
+No invented route is added to connect isolated reaches that terminate at the
+selection boundary. Runtime driving/navigation on those reaches is not asserted.

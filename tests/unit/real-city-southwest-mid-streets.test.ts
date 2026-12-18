@@ -11,8 +11,8 @@ const segmentDist=(p:number[],a:number[],b:number[])=>{
 };
 describe("Kondratovo southwest-middle public sources",()=>{
  it("keeps all displayed axis vertices on real source segments, not inferred branches",()=>{
-  expect(Object.keys(data.axes)).toHaveLength(15);
-  expect(survey.source.length).toBe(16);
+  expect(Object.keys(data.axes)).toHaveLength(18);
+  expect(survey.source.length).toBe(19);
   expect(Object.keys(data.axes)).not.toContain(survey.alreadyRendered.mainRoadId);
   for(const [id,a] of Object.entries(data.axes)){
    const r=survey.source.find(x=>x.id===id)!;expect(r.kind).toBe(a.kind);
@@ -48,4 +48,29 @@ describe("Kondratovo southwest-middle public sources",()=>{
     expect(s.model().meshes.reduce((a,m)=>a+m.indices.length/3,0)).toBe(total);
   }
  });
+});
+it("keeps all three locally critical through connections physically paved along the archived axis",()=>{
+ const join=[
+  ["6510861","6510883"],["6510883","11855555"],
+  ["11855555","2298974"],["2298974","10905267"],
+  ["10905267","2443139"],["2443139","11855555"],
+ ] as const;
+ for(const [a,b] of join){
+  const u=data.axes[a].parts.flat(),v=data.axes[b].parts.flat(),points=data.axes[b].parts.flatMap(l=>l.slice(1).map((w,i)=>[l[i]!,w] as const));
+  const other=data.axes[a].parts.flatMap(l=>l.slice(1).map((w,i)=>[l[i]!,w] as const));
+  const delta=Math.min(...u.flatMap(x=>points.map(([p,q])=>segmentDist(x,p,q))),...v.flatMap(x=>other.map(([p,q])=>segmentDist(x,p,q))));
+  expect(delta).toBeLessThan(.08); // source centreline ends can differ by centimetres; pavement below must still be continuous
+ }
+ const roads=Object.values(data.cells).flatMap(c=>("road" in c?c.road:[])??[]);
+ const contains=(t:number[][],p:number[])=>{
+  const signs=t.map((a,i)=>{const b=t[(i+1)%3]!;return (b[0]!-a[0]!)*(p[1]!-a[1]!)-(b[1]!-a[1]!)*(p[0]!-a[0]!);});
+  return signs.every(z=>z>=-.00001)||signs.every(z=>z<=.00001);
+ };
+ for(const id of ["6510883","2298974","2443139"] as const)for(const l of data.axes[id].parts)for(const [i,p] of l.entries()){
+   if(i===0)continue;const q=l[i-1]!;const n=Math.max(2,Math.ceil(Math.hypot(p[0]!-q[0]!,p[1]!-q[1]!)/4));
+   for(let j=0;j<=n;j++){
+    const d=j/n,x=[p[0]!*d+q[0]!*(1-d),p[1]!*d+q[1]!*(1-d)];
+    expect(roads.some(t=>contains(t,x)),id+" pavement at "+x.join(",")).toBe(true);
+   }
+ }
 });
