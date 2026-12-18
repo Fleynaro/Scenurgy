@@ -70,6 +70,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const mode=v.heightMode==="archive"?"archive":"panorama",owners=src.homes.filter(g=>addressLoads[g]);
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];
+ if(id==="x3-z-2"){const {drawKamaVergeSpan}=await import("../chunks/15-21491-9903/kama-verge-utility-span");drawKamaVergeSpan(s,src.tiles,id);}
  if(id==="x3-z-2"){const {drawKamaPlanting}=await import("../chunks/15-21491-9903/kama-public-planting");drawKamaPlanting(s,src.tiles);const {drawKamaIsland}=await import("../chunks/15-21491-9903/market-green-island");drawKamaIsland(s,src.tiles,id);const {drawMarketCanopy}=await import("../chunks/15-21491-9903/market-canopy");drawMarketCanopy(s,src.tiles,id);}
  if(id==="x0-z0"){const {drawEightVerge}=await import("../chunks/15-21490-9902/number-eight-verge");drawEightVerge(s,src.tiles,id);}
  if(id===northSlot||id==="x1-z-1"){
