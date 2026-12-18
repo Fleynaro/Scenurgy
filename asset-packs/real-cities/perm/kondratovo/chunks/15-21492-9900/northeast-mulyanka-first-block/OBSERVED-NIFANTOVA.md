@@ -1,0 +1,5 @@
+# Нифантова / Красавинская, первый читаемый фасадный проход
+
+Three independent MapToGame building groups use their unchanged roof planes, ring outlines and heights. Six dated public panorama directions support the visible side coatings: grey glazed loggias with white frames, yellow/green polygon fields, smaller outlined panels, dark bases, and the yellow, orange or green entrance covers. Decorative trim and pigment are procedural, not sampled textures. Unseen elevations retain the older schematic treatment. The physical entrance anchors (665021, 665020, 779504, 774167) are MapToGame points matched to the exterior wall; door and cover profiles are sight approximations.
+
+The four concrete walks reach the edges of existing ways 2299957, 18979914 and 14929974. A frontage path joins the two north-east lobbies. These minor surfaces are photo-fit, not additions to the traffic graph. No cars, people, photo files or inferred gated passages. Roof sign text, time-dependent shop signs and unseen details were not inferred.
