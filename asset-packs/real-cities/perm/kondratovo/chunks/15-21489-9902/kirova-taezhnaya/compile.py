@@ -15,12 +15,12 @@ city = here.parents[2]
 lib = runpy.run_path(str(city / 'area/capture-area.py'))
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('source_page', type=Path)
-p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya','raduzhnaya-northwest','poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block'), default='kirova-taezhnaya')
+p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya','raduzhnaya-northwest','poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block','lesnaya-south-block'), default='kirova-taezhnaya')
 p.add_argument('--north-page',type=Path)
 p.add_argument('--west-page',type=Path)
 args = p.parse_args()
 page = json.loads(args.source_page.read_text(encoding='utf-8-sig'))
-expected_tile='15/21488/9901' if args.corridor in ('poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block') else '15/21489/9902'
+expected_tile='15/21488/9901' if args.corridor in ('poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block','lesnaya-south-block') else '15/21489/9902'
 assert page['tile']==expected_tile and page['frame']['id']=='perm-kondratovo-enu-v1'
 destination = here.parent.parent / expected_tile.replace('/','-') / args.corridor
 destination.mkdir(parents=True,exist_ok=True)
@@ -43,19 +43,23 @@ previous = dalnyaya_page
 if args.corridor != 'kirova-taezhnaya':
     previous = json.loads((here / 'source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
-if args.corridor in ('raduzhnaya-northwest','poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block'):
+if args.corridor in ('raduzhnaya-northwest','poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block','lesnaya-south-block'):
     previous = json.loads((here.parent / 'taezhnaya-raduzhnaya/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
-if args.corridor in ('poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block'):
+if args.corridor in ('poputnaya-lesnaya','lesnaya-north-block','lesnaya-west-block','lesnaya-south-block'):
     previous = json.loads((here.parent / 'raduzhnaya-northwest/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
 
-if args.corridor in ('lesnaya-north-block','lesnaya-west-block'):
+if args.corridor in ('lesnaya-north-block','lesnaya-west-block','lesnaya-south-block'):
     previous = json.loads((here.parent.parent / '15-21488-9901/poputnaya-lesnaya/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
 
 if args.corridor=='lesnaya-west-block':
     previous = json.loads((here.parent.parent / '15-21488-9901/lesnaya-north-block/source.json').read_text(encoding='utf-8'))
+    existing.update(r['id'] for r in previous['owners'])
+
+if args.corridor=='lesnaya-south-block':
+    previous = json.loads((here.parent.parent / '15-21488-9901/lesnaya-west-block/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
 
 def write(name, text):
@@ -99,6 +103,7 @@ junctions = None
 page_pieces = None
 join_gaps = []
 graph_points = None
+graph_inputs = None
 extra_previous_caps = []
 if args.corridor == 'kirova-taezhnaya':
     dalnyaya = line('12000272', '7172')
@@ -210,7 +215,7 @@ elif args.corridor=='lesnaya-north-block':
     feature_ids=[connector_id]
     axis=unary_union([geom for _,geom in pieces])
     export_prefix='lesnayaNorthBlock'
-else:
+elif args.corridor=='lesnaya-west-block':
     north=pages[1]
     main_n,third_p,nine_n,first_p=[line(id,doc=north) for id in ('11852078','16164327','16146576','11982578')]
     nine_s,seven_s=[line(id) for id in ('16146576','20324959')]
@@ -244,6 +249,37 @@ else:
     ids_n=['11852078','16164327','16146576','11982578']
     axis=unary_union([geom for _,geom in pieces])
     export_prefix='lesnayaWestBlock'
+else:
+    nine,seven=line('16146576'),line('20324959','2922200')
+    entry=node(nine,seven)
+    old_nine=[seg for seg in previous['segments'] if seg['id']=='16146576'][-1]['points']
+    assert entry.distance(Point(old_nine[-1]))<.001
+    # The archive has two disconnected strings for 11982578. Keep only the
+    # component sharing the actual 9th Lesnaya node; do not bridge to its namesake.
+    components=list(lib['geoms'](line('11982578'),'LineString'))
+    linked=[f for f in components if set(f.coords).intersection(nine.coords)]
+    assert len(linked)==1
+    first=linked[0]
+    on_first=node(nine,first)
+    side_specs=[('3642948','2922199'),('20324960','2922190'),
+                ('16164329','2922189'),('7830560','2910695')]
+    arms=[(id,line(id,label)) for id,label in side_specs]
+    joints=[node(first,g) for _,g in arms]
+    approach=substring(nine,nine.project(entry),nine.project(on_first))
+    spine=substring(first,first.project(on_first),first.project(joints[-1]))
+    for g,j in zip([g for _,g in arms],joints):
+        assert min(Point(g.coords[0]).distance(j),Point(g.coords[-1]).distance(j))<.001
+    pieces=[('16146576',approach),('11982578',spine)]+[(id,g if g.coords[0]==j.coords[0] else
+        LineString(list(g.coords)[::-1])) for (id,g),j in zip(arms,joints)]
+    extra_previous_caps=[(entry.coords[0],old_nine[-2],approach.coords[1])]
+    graph_points=[on_first,*joints]
+    junctions=[dict(roads=[road,other],point=[round(v,5) for v in node.coords[0]]) for road,other,node
+        in [('16146576','20324959',entry),('16146576','11982578',on_first),
+            *[('11982578',id,j) for (id,_),j in zip(arms,joints)]]]
+    feature_ids=['16146576','20324959','11982578',*[id for id,_ in arms]]
+    graph_inputs=[(page,feature_ids)]
+    axis=unary_union([geom for _,geom in pieces])
+    export_prefix='lesnayaSouthBlock'
 # Same surveyed-road class width as its predecessor. Use a union across the bend;
 # at the precise previous cap, subtract already placed geometry to avoid coplanar faces.
 # The predecessor overlapping pieces use the exact triangulated runtime coordinates.
@@ -261,8 +297,10 @@ if graph_points:
     half=previous['roadWidthM']/2
     road_pieces=[geom.buffer(half,cap_style='flat',join_style='round') for _,geom in pieces]
     road_pieces.extend(pt.buffer(half) for pt in graph_points)
-    caps=cap_points(a.coords[-1],a.coords[-2],half)+cap_points(b.coords[0],b.coords[1],half)
-    surface=unary_union([*road_pieces,MultiPoint(caps).convex_hull])
+    if join_gaps:
+        caps=cap_points(a.coords[-1],a.coords[-2],half)+cap_points(b.coords[0],b.coords[1],half)
+        road_pieces.append(MultiPoint(caps).convex_hull)
+    surface=unary_union(road_pieces)
 if extra_previous_caps:
     half=previous['roadWidthM']/2
     for at,prev_tip,next_tip in extra_previous_caps:
@@ -386,7 +424,7 @@ write('source.json',compact(dict(frame=page['frame']['id'],page=page['tile'],dig
     **(dict(drawnPages=[[doc['tile'],source('11852078',doc=doc)['source']['index'],doc['source']['vectorSha256']] for doc in pages],
           joinGapsM=join_gaps,endRoadSourceIndex=source('3642954',doc=pages[-1])['source']['index']) if page_pieces else {}),
     **(dict(joinGapsM=join_gaps,clearanceM=clearance_m,clearanceChecks=clearance_checks,sourcePages={doc['tile']:[doc['source']['vectorSha256'],
-        {id:source(id,doc=doc)['source']['index'] for id in ids}] for doc,ids in [(page,feature_ids),(north,ids_n)]})
+        {id:source(id,doc=doc)['source']['index'] for id in ids}] for doc,ids in (graph_inputs or [(page,feature_ids),(north,ids_n)])})
       if graph_points else {})))+'\n')
 index=''.join('import {g'+v['id']+'} from "'+imports[v['id']]+'";\n' for v in owners)
 write('houses.ts',index+f'export const {export_prefix}Houses={{'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
