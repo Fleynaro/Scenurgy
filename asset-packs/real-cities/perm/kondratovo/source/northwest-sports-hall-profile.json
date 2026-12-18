@@ -1,0 +1,73 @@
+{
+  "owner": "1580607134",
+  "part": "105874399",
+  "resolution": [
+    784,
+    480
+  ],
+  "horizontalFov": 76,
+  "pitch": -2,
+  "cameraHeightMApprox": 2.3,
+  "corners": {
+    "low": [
+      -122.27,
+      119.7
+    ],
+    "raised": [
+      -149.25,
+      124.78
+    ]
+  },
+  "reference": [
+    {
+      "station": "1408394710_648979409_23_1759223498",
+      "yaw": 149,
+      "lowSourceCornerPx": [
+        437,
+        120
+      ],
+      "raisedOuterPx": [
+        718,
+        56
+      ],
+      "lon": 56.100562,
+      "lat": 57.979032
+    },
+    {
+      "station": "1408392038_648981026_23_1759223503",
+      "yaw": 101,
+      "lowSourceCornerPx": [
+        618,
+        126
+      ],
+      "lon": 56.100114,
+      "lat": 57.978888
+    },
+    {
+      "station": "1408397448_648978454_23_1759223495",
+      "yaw": -160,
+      "lowSourceCornerPx": [
+        223,
+        125
+      ],
+      "raisedOuterPx": [
+        450,
+        124
+      ],
+      "lon": 56.101021,
+      "lat": 57.979117
+    }
+  ],
+  "upperHallM": 13.6,
+  "roofScreenM": 15.1,
+  "estimated": [
+    "camera eye height",
+    "upper screen depth",
+    "rear cap length"
+  ],
+  "unresolved": [
+    "remote eastern and southern facade cladding",
+    "unseen openings",
+    "invisible surface layout above roof"
+  ]
+}

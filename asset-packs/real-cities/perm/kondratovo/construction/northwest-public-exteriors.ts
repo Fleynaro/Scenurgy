@@ -1,5 +1,5 @@
 import type {GalleryValues} from "@scenurgy/asset-sdk";
-import {Survey,type Ink,type LOD,type XYZ} from "../../../construction/observed-model";
+import {Survey,type Ink,type LOD,type XYZ,type XZ} from "../../../construction/observed-model";
 import {roughOwner,type RoughFootprint,type RoughProfile} from "./rough-owner";
 import type {CM} from "../area/types";
 import exteriorReceipts from "../source/northwest-exterior-receipts.json";
@@ -159,11 +159,55 @@ function ochreStreetHalf(s:Survey,key:string,r:readonly CM[]){
  }
 }
 
+
+/** Northern yard side of the sport complex, independently visible from three road
+ * stations. Unlike the western red entrance drum, the long sports volume is about
+ * 13.6m. The southwest service projection is not stretched up with it. */
+function sportsNorth(s:Survey,key:string,r:readonly CM[]){
+ const a=r[9]!,b=r[10]!,c=r[11]!,d=r[12]!,h=13.6,xyz=(v:CM,y:number):XYZ=>[v[0]*.01,y,v[1]*.01];
+ const blend=(a:CM,b:CM,t:number):CM=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+ // Four real footprint corners bound the main hall, including the through roof;
+ // no expansion of its footprint or of the two independently low outer annexes.
+ s.quad(key+".highHallCap","roof","roof",xyz(a,h),xyz(b,h),xyz(c,h),xyz(d,h),[0,1,0]);
+ const fill=(p:CM,q:CM,top:number,ink:Ink,tag:string)=>{const u=(q[0]-p[0])*.01,v=(q[1]-p[1])*.01,n:XYZ=[-v,0,u];
+  s.quad(key+"."+tag,"wall",ink,xyz(p,8.995),xyz(q,8.995),xyz(q,top),xyz(p,top),n);};
+ fill(a,b,h,"blankDrum","hallVolume");fill(b,c,h,"blankDrum","hallVolume");fill(c,d,h,"blankDrum","hallVolume");fill(d,a,h,"blankDrum","hallVolume");
+ // The separately stepped northern shoulder is visible at the marked notch. Its
+ // rear extent is screened. Keep the short closure an explicitly estimated cap,
+ // not an assumption that this entire 100m entrance wing is 15 metres tall.
+ const sW=blend(r[6]!,r[5]!,.26),sE=blend(r[9]!,r[12]!,.10),cap=[r[6]!,r[7]!,r[8]!,r[9]!,sE,sW];
+ for(let i=1;i<cap.length-1;i++)s.tri(key+".estimatedNorthShoulderCap","roof","roof",xyz(cap[0]!,h),xyz(cap[i]!,h),xyz(cap[i+1]!,h),[0,1,0]);
+ for(let i=0;i<cap.length;i++)fill(cap[i]!,cap[(i+1)%cap.length]!,h,"blankDrum","northShoulder");
+ const f=publicWall(s,key,r,7),ww=f.L;
+ // Raised roof screen is set further back than the foreground lip; width follows
+ // the subdued blue shoulder only, so it does not cover the main (low) end.
+ const cc=f.v(ww*.50,(h+15.10)*.5,-1.73),axis:XZ=[(r[8]![0]-r[7]![0])/(100*ww),(r[8]![1]-r[7]![1])/(100*ww)],side:XZ=[f.normal[0],f.normal[2]];
+ s.box(key+".steppedBlueRoofScreen","roof","darkBlue",cc,axis,side,ww*.87,15.10-h,3.2);
+ for(const i of [6,7,8,9]){const w=publicWall(s,key,r,i);
+  // There are broad, unglazed runs of cladding here. Do not copy the public
+  // entrance's full strip window, balcony rows or its red drum to this side.
+  w.rect("northPaleBase","blankDrum",0,w.L,.16,3.79,.039);
+  w.rect("northBlueSkirt","roofCyan",0,w.L,.11,.41,.059);
+  w.rect("northMidBlue","blue",0,w.L,3.78,10.03,.044);
+  w.rect("northLowerReveal","darkBlue",0,w.L,3.67,4.07,.062);
+  w.rect("northPaleUpper","blankDrum",0,w.L,10.02,12.88,.047);
+  w.rect("northBlueRoofEdge","darkBlue",0,w.L,12.84,h,.066);
+  if(s.lod==="near"){const n=Math.round(w.L/1.26);for(let z=1;z<n;z++){const x=w.L*z/n;
+   w.rect("northSteelSeam","darkBlue",x-.012,x+.012,4.08,10,.065);}}
+ }
+ // One west-of-centre lower aperture is visible below the broad colour bands.
+ // Opposite elevations masked by a stand, trees or the entrance stay unresolved.
+ const w=publicWall(s,key,r,9),u=w.L*.74;
+ w.rect("northLowerFrame","frame",u-.97,u+.97,.95,2.41,.066);w.rect("northLowerGlass","smokeGlass",u-.87,u+.87,1.05,2.31,.077);
+ if(s.lod!=="far")w.rect("northLowerDivider","frame",u-.032,u+.032,1.05,2.31,.085);
+}
+
 function finish(s:Survey,g:RoughFootprint){
  const house=g.id==="1580475834",garage=g.id==="3904384920",gym=g.id==="1580607134",school=g.id==="57228563";
  for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
 
 
+  if(gym&&part.id==="105874399"&&r.length===16)sportsNorth(s,key,r);
   if(g.id==="1580473564"&&r.length===6){ochreStreetHalf(s,key,r);continue;}
   if(g.id==="1580456644"&&r.length===4){redPublicGable(s,key,r);continue;}
   if(g.id==="3115924457"){
@@ -291,7 +335,7 @@ export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:
  const working=g.id==="3115924457"?roughOwner({...g,parts:g.parts.map(p=>p.id==="1580611384"?{...p,h:8.6}:p)},
    {...profile,inferBays:false,wall:"goldBrick",cap:"roof",description:src.notes},tile):rough;
  const place=(s:Survey,mode:Mode="panorama")=>{const facts=(mode==="panorama"?working:rough).place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
-   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:mode==="panorama"&&g.id==="1580473564"?7.8:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.notes:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.stationIds.length:0};};
+   maxHeightM:mode==="panorama"&&g.id==="1580607134"?15.10:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:mode==="panorama"&&g.id==="1580473564"?7.8:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.notes:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.stationIds.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
  return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
 }
