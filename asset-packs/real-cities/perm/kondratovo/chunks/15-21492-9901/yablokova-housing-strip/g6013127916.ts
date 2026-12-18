@@ -1,5 +1,6 @@
-import {surveyHome} from "./survey-home";
-import source from "./g6013127916.source.json";
 
-/** Independent source owner 6013127916; no shared address style or placement override. */
-export const g6013127916=surveyHome(source);
+import source from "./g6013127916.source.json";
+import {observedSadovyiTwo} from "./sadovyi-two-front";
+
+/** This owner uses the original exact 48 m shell and original game cell. */
+export const g6013127916=observedSadovyiTwo(source);
