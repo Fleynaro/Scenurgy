@@ -55,6 +55,7 @@ def main():
  # would conflict with an exact building footprint or minimum clearance.
  patches=[]
  axis_only=[]
+ min_interior_paved=None
  review=raw["widthReview"]
  for k,a in roadAxes.items():
   width=raw["roads"][k]["widthM"]
@@ -71,10 +72,26 @@ def main():
    elif r.geom_type=="LineString" and not r.is_empty:
     ends=sorted(a.project(Point(v)) for v in (r.coords[0],r.coords[-1]))
     intervals.append((max(start,ends[0]-.75),min(a.length,ends[1]+.75)))
-  cursor=0
+  # Do not place isolated short squares of guessed pavement between two
+  # unknown-width intervals. Keep the centreline through the whole unclear
+  # reach instead. Existing connected pavement to the south stays intact.
+  min_paved_run=2*width
+  merged=[]
   for lo,hi in sorted(intervals):
+   if merged and lo-merged[-1][1]<min_paved_run:
+    merged[-1]=(merged[-1][0],max(hi,merged[-1][1]))
+   else:merged.append((lo,hi))
+  if merged and a.length-merged[-1][1]<min_paved_run:
+   merged[-1]=(merged[-1][0],a.length)
+  cursor=0
+  for lo,hi in merged:
    if hi<=cursor:continue
-   if lo>cursor:patches.append(bed(substring(a,cursor,lo),width))
+   if lo>cursor:
+    if cursor:
+     length=lo-cursor
+     assert length>=min_paved_run
+     min_interior_paved=length if min_interior_paved is None else min(length,min_interior_paved)
+    patches.append(bed(substring(a,cursor,lo),width))
    axis_only.append(substring(a,max(lo,cursor),hi))
    cursor=hi
   if cursor<a.length:patches.append(bed(substring(a,cursor,a.length),width))
@@ -128,7 +145,7 @@ def main():
   e,n,E,N=d['bounds'];grow(d['cell'],e,n);grow(d['cell'],E,N)
  out=dict(cells=cells,bounds=bounds,houses=measured,metrics=dict(sourceRoadM=round(sum(x.length for x in roadAxes.values()),4),
   sourceWalkM=round(sum(a.length for k,a in axes.items() if k not in roadAxes),4),roadM2=round(road.area,4),
-  walkM2=round(walk.area,4),greenM2=round(green.area,4),axisOnlyM=round(sum(x.length for x in axis_only),4),axisClearanceM=round(axis.distance(house_mask),4),garageOrHouseGroups=len(measured),parts=len(mask),
+  walkM2=round(walk.area,4),greenM2=round(green.area,4),axisOnlyM=round(sum(x.length for x in axis_only),4),axisClearanceM=round(axis.distance(house_mask),4),minInteriorPavedM=round(min_interior_paved,4) if min_interior_paved is not None else None,garageOrHouseGroups=len(measured),parts=len(mask),
   seamMeters=seams,southernContactM=round(contact,4),gapsM=gaps,previousSurfaceOverlapM2=round(overlap_old,9),houseOverlapM2=round(overlap_house,9)))
  data=(json.dumps(out,sort_keys=True,separators=(',',':'),ensure_ascii=False)+'\n').encode()
  if '--check' in sys.argv:

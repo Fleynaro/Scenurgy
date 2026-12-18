@@ -15,6 +15,10 @@ describe("source-owned Yablokova north fork",()=>{
   expect(evidence.roads["18026036"].vertices.at(-1)).toEqual([1433.0602,2075.6315]);
   expect(metrics.axisOnlyM).toBeGreaterThan(10);
   expect(metrics.axisClearanceM).toBeGreaterThan(.1);
+  // A short invented asphalt block between two known/unknown width transitions
+  // looks like a real forecourt. The smallest remaining internal span must
+  // exceed twice the schematic width.
+  expect(metrics.minInteriorPavedM??Infinity).toBeGreaterThanOrEqual(13);
   expect(evidence.roads["12052608"].vertices[0]).toEqual([947.2231,1791.0642]);
   expect(evidence.roads["7940052"].vertices).toContainEqual([1152.5457,1897.4816]);
   expect(evidence.roads["8312849"].vertices.at(-1)).toEqual([1152.5457,1897.4816]);
