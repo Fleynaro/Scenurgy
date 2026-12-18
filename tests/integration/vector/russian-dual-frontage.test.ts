@@ -47,9 +47,9 @@ for (const lod of [1, 2] as const) {
     const home = rows.get(district.id);
     expect(home?.providerId).toBe("russia.khrushchyovka");
     if (!home) throw Error("Missing occupied mixed-use walk-up");
-    const keys = [":shop-spur", ":side-return", ":court-walk", ":stair-0"] as const;
-    const [shop, passage, yard, stair] = keys.map(k => rows.get(district.id + ":dual-front" + k));
-    if (!shop || !passage || !yard || !stair) throw Error("Missing physical walk-up entrance surfaces");
+    const keys = [":shop-spur", ":side-return", ":court-walk", ":stair-0", ":footing"] as const;
+    const [shop, passage, yard, stair, bedding] = keys.map(k => rows.get(district.id + ":dual-front" + k));
+    if (!shop || !passage || !yard || !stair || !bedding) throw Error("Missing physical walk-up entrance surfaces");
     const faces = home.meshes.flatMap(m => m.surfaces ?? []).filter(f => f.indexCount > 0);
     expect(faces.filter(f => f.part.endsWith(".core.entrance.door")).map(f => f.part))
       .toEqual(["rear.s0.f1.core.entrance.door"]);
@@ -61,11 +61,12 @@ for (const lod of [1, 2] as const) {
     expect(next.value.strips.map(s => s.outward ?? 1).sort()).toEqual([-1, 1]);
 
     const square = { min: { x: -72, z: 112 }, max: { x: -8, z: 176 } };
-    const grid = new SurfaceGrid(square), street = new SurfaceGrid(square);
+    const grid = new SurfaceGrid(square), street = new SurfaceGrid(square), walks = new SurfaceGrid(square);
     for (const i of rows.values()) {
       if (i.classId !== "road" && i.classId !== "public-paving" && i !== home) continue;
       for (const m of i.meshes) {
         for (const _ of grid.add(i, m)) { /* Indexed native body, not the planner envelope. */ }
+        if (i !== home) for (const _ of walks.add(i, m)) { /* Support under the exterior stairs. */ }
         if (i.classId === "road") for (const _ of street.add(i, m)) { /* Only genuine road sidewalks. */ }
       }
     }
@@ -78,7 +79,7 @@ for (const lod of [1, 2] as const) {
       const alongX = Number(p.params?.width) > Number(p.params?.depth);
       const length = Number(alongX ? p.params?.width : p.params?.depth);
       for (const bank of [-.65, 0, .65]) for (let s = -length / 2 + .07; s < length / 2 - .055; s += .13)
-        sample(offset(p.at, p.yaw, alongX ? s : bank, alongX ? bank : s));
+        sample(offset(p.at, p.yaw, alongX ? s : bank, alongX ? bank : s), walks);
     }
     // Probe BOTH approaches at the physically emitted outer edge of the
     // first step. This catches a paved run that stops against bare soil.
@@ -110,6 +111,19 @@ for (const lod of [1, 2] as const) {
     const end = side * Number(yard.params?.width) / 2;
     for (const x of [-.04, .04]) for (const z of [-.75, 0, .75])
       sample(offset(yard.at, yard.yaw, end + x, z));
+    expect(bedding.params?.layout).toBe("residential-footing");
+    const bearing = new SurfaceGrid(square);
+    for (const mesh of bedding.meshes) for (const _ of bearing.add(bedding, mesh)) { /* Only building support. */ }
+    const base = home.meshes.flatMap(m => (m.surfaces ?? []).filter(f => f.part === "base").map(f => ({ m, f })));
+    expect(base.length).toBeGreaterThan(0);
+    for (const { m, f } of base) {
+      for (let n = f.firstIndex; n < f.firstIndex + f.indexCount; n++) {
+        const i = Number(m.indices[n]) * 3;
+        if (Math.abs(Number(m.positions[i + 1])) > .0001) continue;
+        const at = offset(home.at, home.yaw, Number(m.positions[i]), Number(m.positions[i + 2]));
+        expect(bearing.sample(at.x, at.z, home.at.y + .002)?.y).toBeCloseTo(home.at.y, 3);
+      }
+    }
     expect(rows.get(district.id + ":dual-front:seat-1")?.classId).toBe("bench");
     expect(rows.get(district.id + ":paving")).toBeUndefined();
   }, 30_000);

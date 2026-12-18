@@ -8,6 +8,7 @@ import type { FuelSurvey } from "./fuel-access";
 import type { Parcel } from "./frontage";
 import { collectorWidth } from "./interchange";
 import { corners, occupies, offset, relative } from "./metric";
+import { footingLayout } from "./parcel-ground";
 import type { Kind, Slot } from "./pockets";
 import { allocate } from "./projection";
 import type { RoadPiece } from "./types";
@@ -210,7 +211,7 @@ export function dualFrontGrocery(
     if (!shape || !grocery || !doors?.length ||
         doors.some(d => d.normal[0] !== 0 || d.normal[1] !== -1) ||
         !reachesCollector(lot, input, survey, grocery.door, dock)) return;
-    return { width, grocery, doors };
+    return { width, depth: Number(shape.depth), grocery, doors };
   };
   let buildingWidth = lot.width;
   let found = fitted(draft);
@@ -240,22 +241,39 @@ export function dualFrontGrocery(
     id: dualFrontagePart(lot.id, part), at: offset(lot.at, lot.yaw, x, z),
     width, depth, tightCrop: true, options: [{ classId: "public-paving", params: { width, depth, rise: step } }],
   });
-  const t = grocery.face + grocery.run - .045;
+  // This native block still sits at the common sidewalk datum. Its soil
+  // is lower by the full rise, so a walk-only layout needs its own bearing
+  // under the entire base (the old full-plot paving used to provide this).
+  // Expose an 8 cm sealed splash strip outside the real concrete footing.
+  const span = found.width + .05, run = found.depth + .05;
+  const width = span + .16, depth = run + .16;
+  const footing: Slot = {
+    id: dualFrontagePart(lot.id, "footing"), at: lot.at, width, depth, tightCrop: true,
+    options: [{ classId: "public-paving", params: {
+      layout: footingLayout, width, depth, rise: step, span, run, wing: 0, leg: 0, facing: 0,
+    } }],
+  };
+  // Both exterior stairs have solid stock down to the raised datum.
+  // Continue the respective approach under the whole flight, not merely
+  // to the lowest riser, and meet the footing edge without overlapping it.
+  const lip = depth / 2;
   const end = dock + sidewalkLap;
-  const service = r("shop-spur", grocery.door, (end + t) / 2, walk, end - t);
+  const service = r("shop-spur", grocery.door, (end + lip) / 2, walk, end - lip);
   const x = doors.map(d => d.approach[0]);
   const ends = [...x.map(u => u - walk / 2), ...x.map(u => u + walk / 2), gate.joinX];
   const a = Math.min(...ends), b = Math.max(...ends);
   const shared = r("court-walk", (b + a) / 2, gate.z, b - a, walk);
   const landing = gate.z + walk / 2;
   const flights = doors.map((d, i) => {
-    // The pose chart's approach point stands clear of the stair. Remove
-    // that signed lead before meeting the actual lowest tread; retaining
-    // it here would strand the plinth half a metre from the pavement.
-    const toe = d.approach[1] - d.normal[1] * (panelApproachLead + .045);
-    return r("stair-" + i, d.approach[0], (toe + landing) / 2, walk, toe - landing);
+    const tip = d.approach[1] - d.normal[1] * (panelApproachLead + .045);
+    // Keep at least one corridor-width beside the step before the turn.
+    // The signed pose and actual housing face must both fit the same bed.
+    if (!(tip - landing >= 1 && -lip > tip)) return;
+    return r("stair-" + i, d.approach[0], (-lip + landing) / 2, walk, -lip - landing);
   });
-  const strips = [service, shared, ...flights];
+  if (flights.some(s => s === undefined)) return;
+  const steps = flights.filter((s): s is Slot => s !== undefined);
+  const strips = [footing, service, shared, ...steps];
   if (strips.some(p => p.width < 1 || p.depth < 1 || !dry(input, survey,
       corners(p.at, lot.yaw, p.width, p.depth))) ||
       Math.abs(grocery.door) + walk / 2 > lot.pavingWidth / 2 ||
@@ -267,7 +285,7 @@ export function dualFrontGrocery(
   const furniture: Slot[] = [];
   for (let i = 1; i < sorted.length; i++) {
     const m = sorted[i - 1]!, n = sorted[i]!;
-    if (n - m < 5.1 || furniture.length >= 3 || flights.some(f => f.depth < 2)) continue;
+    if (n - m < 5.1 || furniture.length >= 3 || steps.some(f => f.depth < 2)) continue;
     // Independent seeded offsets stop wide rear paths looking like one kit.
     const u = (m + n) / 2 + .32 * (dice(input.map.seed, lot.id + ":rear-seat:" + i) - .5);
     const p = offset(lot.at, lot.yaw, u, landing + .88);
@@ -309,4 +327,5 @@ export function dualFrontageStockFits(lot: Parcel, slot: Slot, asset: Asset) {
   }
   return providerId === "base.public-paving" && meshes.some(m => m.material === "paving" && m.indices.length > 0);
 }
+
 

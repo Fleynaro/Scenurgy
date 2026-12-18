@@ -35,8 +35,10 @@ taking any carriageway. A cramped frontage keeps its original, independently rea
 and front stairs.
 
 The stair paths meet the physical lowest tread, not the pose chart's point
-which stands 55 cm away. The paths and communal rear walk meet on the same
-built elevation. Existing shared parking and play leases are assessed
+which stands 55 cm away. The paths, communal rear walk and the full physical concrete footing meet
+on the same built elevation. The compact support pad carries the shell and
+each exterior flight above the actual soil; it does not convert the rest of
+the plot into a solid slab. Existing shared parking and play leases are assessed
 before the optional mixed-use frontage is considered.
 Only free gaps between the stair arrivals can receive seats. Paths are native
 public paving; doors remain independent model components. Adoption is atomic:
