@@ -77,7 +77,9 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const krasavinsky=v.heightMode!=="archive"&&(id==="x0-z-2"||id==="x1-z-2")?await import("../chunks/15-21490-9903/drafts-south-central/streets/krasavinsky-approach"):undefined;
  const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest||krasavinsky?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[]),...(krasavinsky?[krasavinsky.krasavinskyCrossingAxis]:[])]):detailedCrossingAxes;
  const westMouth=v.heightMode!=="archive"&&id==="x2-z2"?await import("../chunks/15-21490-9902/northeast-kamskaya-west-mouth"):undefined;
- const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
+ const courtSix=v.heightMode!=="archive"&&(id==="x2-z-4"||id==="x3-z-4")?await import("../chunks/15-21491-9903/sadovoe-no-six-court-walk"):undefined;
+ const tiles=westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles;
+ const arc=archiveDistrict(courtSix?courtSix.sadovoeSixCourtWalkTiles(tiles):tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  const expansionOwnerDraws=extension?drawDistrictExpansion(s,id,false,v.archiveBuildings!=="off")
   +(v.archiveBuildings!=="off"?await drawBulkDistrictOwners(s,id):0):0;
  await drawDraftJobs(jobs,drafts,"panorama");
@@ -113,6 +115,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   drawNorthCentralHallStreet(s,src.tiles,id);
  }
  if(westMouth)westMouth.drawNortheastKamskayaWestMouth(s,id);
+ if(courtSix)courtSix.drawSadovoeSixCourtWalk(s,id);
  if(eightWest)eightWest.drawEightWestCrossings(s,src.tiles,id);
  if(v.heightMode!=="archive"&&/^x(?:-1|0)-z[012]$/.test(id)){const frontage=await import("../chunks/15-21490-9902/north-central-draft/eight-west-frontage");frontage.drawEightWestFrontage(s,src.tiles,id);}
  if(newCrossings){const guidance=await import("../chunks/northeast-kamskaya-guidance");guidance.drawNortheastKamskayaGuidance(s,id);}
