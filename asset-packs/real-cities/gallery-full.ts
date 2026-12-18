@@ -4,6 +4,7 @@ import { sourceCards, streetCard } from "./perm/kondratovo/surfaces-gallery";
 import { buildDistrictDressing, featureCards } from "./perm/kondratovo/features";
 import {buildRegionalContext,promotedGroups} from "./perm/kondratovo/area/district";
 import {areaTiles} from "./perm/kondratovo/area/catalog.generated";
+import {southCentralRoadCards} from "./perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/centerline-cards";
 import {roadInspectionCards} from "./perm/kondratovo/area/road-inspection-cards";
 import {kamaVergeSpanCard} from "./perm/kondratovo/chunks/15-21491-9903/kama-verge-utility-span";
 import {draftCards} from "./perm/kondratovo/area/draft-cards";
@@ -30,5 +31,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   });
   return withDraft.build(values);
 }};
-export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,...roadInspectionCards,kamaVergeSpanCard,groundStudyCard],
+export default stagedGallery([districtCard,...cards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard],
   {profile:"landscape",floor:"none",sky:"day"});
