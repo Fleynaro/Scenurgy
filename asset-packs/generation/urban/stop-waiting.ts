@@ -31,6 +31,7 @@ type StopSlot = Readonly<{
   at: XZ;
   width: number;
   depth: number;
+  turn?: number;
   options: readonly Readonly<{ classId: string; params?: Values }>[];
   streetside?: NonNullable<ResolveRequest["streetside"]>;
 }>;
@@ -294,3 +295,71 @@ export async function planWaitingBay<S extends StopSlot>(
     seatAsset: seatAtLOD.asset,
   };
 }
+
+
+/** Admit the complete neighbourhood replacement before any of its pieces
+ * can be drawn independently. A hand-edited or incompatible offer still
+ * has the original waiting bay; there is no orphan canopy or empty sign. */
+export async function certifyBoardingBay<S extends StopSlot>(
+  lot: StopLot,
+  retained: readonly S[],
+  fitting: { readonly slots: readonly S[]; readonly clearAxis: number },
+  level: Lod,
+  resolve: ResolveStop<S>,
+  { offset, relative, grade }: Footing,
+) {
+  const roof = fitting.slots.find(s => s.id === lot.id + ":platform");
+  const pad = retained.find(s => s.id === lot.id + ":paving" && s.options[0]?.classId === "public-paving");
+  if (!roof || !pad || lot.bench || lot.kerbReach <= 0 ||
+      ![":waiting", ":stop"].every(role => retained.some(s => s.id === lot.id + role))) return;
+  const y = grade(roof.at);
+  const onApron = (p: XZ) => {
+    const q = relative(pad.at, lot.yaw, p);
+    return Math.abs(q.x) <= pad.width / 2 - .02 &&
+      Math.abs(q.z) <= pad.depth / 2 - .02 &&
+      Math.abs(grade(p) - y) <= .005;
+  };
+  const inner: Rect = { left: fitting.clearAxis - clear / 2, right: fitting.clearAxis + clear / 2,
+    back: -clear / 2, front: clear / 2 };
+  const entry = { ...inner, front: inner.front + .35 };
+  for (const x of [inner.left, fitting.clearAxis, inner.right])
+    for (const z of [inner.back, 0, inner.front, entry.front])
+      if (!onApron(offset(roof.at, lot.yaw, x, z))) return;
+  const stock: Readonly<Record<string, string>> = {
+    shelter: "streetscape.shelter", bench: "streetscape.waiting-seats",
+    "traffic-sign": "streetscape.traffic-sign", "litter-bin": "streetscape.litter-bin",
+  };
+  const checked = await Promise.all(fitting.slots.map(async slot => {
+    const mid = await resolve(slot, 1);
+    const other = level === 1 ? mid : await resolve(slot, level);
+    const expected = stock[slot.options[0]?.classId ?? ""];
+    if (!expected || mid.issue || other.issue || mid.asset.providerId !== expected ||
+        other.asset.providerId !== expected || !nativeOrientation(mid.asset) || !nativeOrientation(other.asset))
+      return;
+    const turn = slot.turn ?? 0;
+    const axis = relative(roof.at, lot.yaw, slot.at);
+    for (const asset of [mid.asset, other.asset])
+      for (const x of [asset.min.x, asset.max.x])
+        for (const z of [asset.min.z, asset.max.z]) {
+          const local = offset({ x: 0, z: 0 }, turn, x, z);
+          if (Math.abs(local.x) > slot.width / 2 + tolerance ||
+              Math.abs(local.z) > slot.depth / 2 + tolerance ||
+              !onApron(offset(slot.at, lot.yaw + turn, x, z))) return;
+        }
+    const point = ([x, h, z]: Vertex): Vertex => {
+      const local = offset(axis, turn, x, z);
+      return [local.x, h, local.z];
+    };
+    const triangles = Array.from(faces(mid.asset), ([a, b, c]): Face => [point(a), point(b), point(c)]);
+    if (blocked(triangles, entry)) return;
+    if (slot === roof) {
+      const high = triangles.filter(f => f.every(p => p[1] >= head));
+      for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++)
+        if (!high.some(f => overhead(f, inner.left + clear * i / 6, inner.back + clear * j / 6)))
+          return;
+    }
+    return { slot, asset: other.asset };
+  }));
+  return checked.every(p => p !== undefined) ? checked : undefined;
+}
+

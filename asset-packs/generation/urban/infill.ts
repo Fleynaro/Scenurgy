@@ -1,6 +1,6 @@
 import { garageThreshold, installedGarageThreshold, type GarageThreshold } from "./garage-threshold";
 import { panelDoors, regionalSkyline } from "../resolver/regional";
-import { planWaitingBay } from "./stop-waiting";
+import { certifyBoardingBay, planWaitingBay } from "./stop-waiting";
 import { educationActivity } from "./education-activity";
 import { recoverCornerWorkyards, type WorkyardCorner } from "./corner-workyards";
 import type { ParishLease } from "./parish/court";
@@ -521,8 +521,15 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
             : primary,
       step,
       outsideStair,
-    ).filter(child => shopAxis === undefined || Math.abs(relative(lot.at, lot.yaw, child.at).x - shopAxis) >=
-      1.29 + child.width / 2),
+    ).flatMap(child => {
+      if (shopAxis === undefined) return [child];
+      const allows = (p: Slot) => Math.abs(relative(lot.at, lot.yaw, p.at).x - shopAxis!) >=
+        1.29 + p.width / 2;
+      if (!allows(child)) return [];
+      if (!child.boarding || child.boarding.slots.every(allows)) return [child];
+      const { boarding: _, ...old } = child;
+      return [old];
+    }),
   );
   return slots;
 }
@@ -1326,7 +1333,18 @@ export async function infill(
     // Soil and trunk use the same anchor, bounds, crop and page owner.
     // Resolve the soil first and commit it only if its tree fits too.
     const planting: Instance[] = [];
-    if (slots.some(slot => slot.streetside === "platform")) {
+    const boarding = slots.find(slot => slot.boarding)?.boarding;
+    const acceptedBoarding = boarding && await certifyBoardingBay(lot, slots, boarding, input.lod,
+      (slot, lod) => input.resolve(stockRequest({ ...input, lod }, lot, slot, slot.options[0]!, input.contextAt(slot.at))),
+      { offset, relative, grade: p => surface.groundAt(p) });
+    if (acceptedBoarding) {
+      const byId = new Map(acceptedBoarding.map(p => [p.slot.id, p.slot]));
+      const prior = new Set(slots.map(slot => slot.id));
+      slots = [...slots.map(slot => byId.get(slot.id) ?? slot),
+        ...acceptedBoarding.filter(({ slot }) => !prior.has(slot.id)).map(({ slot }) => slot)];
+      certifiedStock ??= new Map<string, Asset>();
+      for (const { slot, asset } of acceptedBoarding) certifiedStock.set(slot.id, asset);
+    } else if (slots.some(slot => slot.streetside === "platform")) {
       const waiting = await planWaitingBay(lot, slots, input.lod, (slot, lod) =>
         input.resolve(stockRequest({ ...input, lod }, lot, slot, slot.options[0]!, input.contextAt(slot.at))),
         { offset, relative, grade: p => surface.groundAt(p) });

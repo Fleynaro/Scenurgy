@@ -3,6 +3,7 @@ import type { ResolveRequest, Values, XZ } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
 import { villageWall } from "./garden-wall";
+import { boardingBay } from "./boarding-bay";
 import { collectorWidth } from "./interchange";
 import { offset } from "./metric";
 
@@ -30,6 +31,8 @@ export interface SharedResidentialCourt {
 
 export interface Slot {
   sharedCourt?: SharedResidentialCourt;
+  /** An alternative bus stop, submitted only after its whole footprint fits native stock. */
+  boarding?: { readonly slots: readonly Slot[]; readonly clearAxis: number };
   /** Sidewalk cut reserved by this complete service bay. */
   gate?: CourtGate;
   id: string;
@@ -277,6 +280,22 @@ export function pockets(
     shade();
     const x = -side * inner;
     place("platform", x + 0.47, 4.3, [{ classId: "shelter" }], 0, 0, true);
+    const roof = result.at(-1)!;
+    // No planted sockets move: only the unused band before the existing
+    // soil bed can extend a stop on a busier frontage. Respect stair runs.
+    const bay = !lot.isolatedWalk && boardingBay({
+      context: lot.context, density: lot.density, center: lot.centerScore,
+      destination: use, room, band, extend: !spur && !twin, outside: side === 1 ? -1 : 1,
+    });
+    if (bay) {
+      const centre = -side * (lobby + bay.span / 2);
+      roof.boarding = { clearAxis: bay.clearAxis, slots: bay.fittings.map(p => ({
+        id: id + ":" + p.id,
+        at: offset(at, yaw, centre + p.x, depth / 2 + clearWalk + band / 2 + p.z),
+        width: p.width, depth: p.depth, options: [p.offer], step, ...(p.turn !== undefined && { turn: p.turn }),
+        streetside: "platform",
+      })) };
+    }
     place("waiting", x + 0.47, 2.8, [{ classId: "bench" }], 0, 0, true);
     place(
       "stop",
