@@ -16,3 +16,21 @@ it("discovers all provisional objects separately and centers only the inspection
  expect(Math.min(...zs)+Math.max(...zs)).toBeCloseTo(0,4);
  expect(model.facts?.coverage).toBe("provisional");
 });
+
+it("loads both complete district modes and retains original map shells and the same fixed camera in archive mode",async()=>{
+ const {default:gallery}=await import("../../asset-packs/real-cities/gallery-full");
+ const district=gallery.find(card=>card.id==="perm-kondratovo-karl-marx");
+ expect(district).toBeDefined();
+ if(!district)throw Error("Unable to find actual district card");
+ const v={lod:"far",view:"sadovyyHouseTwo",northContext:"off",archiveBuildings:"on"} as const;
+ const [provisional,archive]=await Promise.all([district.build({...v,heightMode:"panorama"}),district.build({...v,heightMode:"archive"})]);
+ expect(provisional.facts?.provisionalBuildingGroups).toBe(246);
+ expect(archive.facts?.provisionalBuildingGroups).toBeUndefined();
+ expect(provisional.stage?.camera).toEqual(archive.stage?.camera);
+ expect(provisional.meshes.length).toBeGreaterThan(30);
+ expect(archive.meshes.length).toBeGreaterThan(30);
+ const parts=(m:typeof archive)=>m.meshes.flatMap(x=>x.surfaces??[]).map(r=>r.part);
+ const gray=(m:typeof archive)=>parts(m).filter(p=>p.startsWith("source.g"));
+ expect(gray(archive).length).toBeGreaterThan(300);
+ expect(gray(provisional).length).toBe(0);
+},15000);
