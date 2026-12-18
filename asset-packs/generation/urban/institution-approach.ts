@@ -2,6 +2,7 @@ import type { Asset, Context, PageInput, ResolveRequest, Values, XZ } from "../c
 import { boundsOf, dice, owner, pointInPolygon } from "../core";
 import { touches } from "../core/spatial";
 import { servicedBy } from "./court-access";
+import { inferredWardOffer } from "./civic";
 import type { FuelSurvey } from "./fuel-access";
 import type { Parcel } from "./frontage";
 import { corners, occupies, offset, relative, sweep } from "./metric";
@@ -25,10 +26,11 @@ function publicGround(c:Context) {
  * @param asset - Confirmed native build at one actual tier, never nominal
  * dimensions. @returns Whether it bears at its floor and fits this envelope. */
 function fitted(slot:Slot,asset:Asset) {
+  const footprint=[asset.min.x,asset.max.x].flatMap(x=>[asset.min.z,asset.max.z].map(z=>
+    offset({x:0,z:0},slot.turn??0,x,z)));
   return !asset.frontYaw && !asset.anchor?.x && !asset.anchor?.y && !asset.anchor?.z &&
     Math.abs(asset.min.y)<epsilon &&
-    Math.max(-asset.min.x,asset.max.x)<=slot.width/2+epsilon &&
-    Math.max(-asset.min.z,asset.max.z)<=slot.depth/2+epsilon &&
+    footprint.every(p=>Math.abs(p.x)<=slot.width/2+epsilon&&Math.abs(p.z)<=slot.depth/2+epsilon) &&
     asset.meshes.some(m=>m.indices.length>0);
 }
 
@@ -171,15 +173,35 @@ export async function institutionApproach(
     // the public sidewalk need not detour around seats or read a high ad.
     const half=Math.min(inside-1,pathHalf+5.2+1.3*pick("plaza-room"));
     floor("meeting-apron",box(-half,half,footingFront,near));
-    for(const side of [-1,1]){
-      step("meeting-seat-"+side,side*(half-1.62),z-.43,2.92,1.16,"bench","streetscape.waiting-seats",
-        {places:side===hand?4:3,gap:0,width:.49,back:.38,slats:4,armStep:0,armEnds:true,shell:"wood"});
+    const seats=(n:number,x:number,s:number,wide:boolean,turn=0)=>
+      step("meeting-seat-"+n,x,s,2.92,1.16,"bench","streetscape.waiting-seats",
+        {places:wide?4:3,gap:0,width:.49,back:.38,slats:4,armStep:0,armEnds:true,shell:"wood"},turn);
+    const board=(x:number,s:number,turn=0)=>
+      step("event-board",x,s,turn?1.02:2.56,turn?2.56:1.02,"advertising-board","streetscape.advertising-board",
+        {width:2,height:1.5,clearance:.70,pair:true,lamps:false,artwork:"festival"},turn);
+    const insidePage=owner(at), sameOwner=(x:number,d:number)=>{
+      const p=owner(offset(at,yaw,x,d));return p.x===insidePage.x&&p.z===insidePage.z;
+    };
+    const wing=half-1.32;
+    // A narrow hall on a world-page seam can have its full central
+    // slab on the correct owner but its seats and noticeboard on the
+    // other side. Keep the same doors, plaza and sidewalk. In a deep
+    // pocket, fit two opposed rows and a transverse board on the one
+    // retained bank instead of dropping half the institution at load.
+    const symmetric=[-1,1].every(s=>sameOwner(s*(half-1.62),z-.43))&&sameOwner(hand*wing,z+.75);
+    if(!symmetric&&inferredWardOffer(offer)){
+      const seatX=pathHalf+1.59, boardX=half-.64, rear=footingFront+.63, fore=near-.63;
+      if(depth<2.72||boardX-.52<seatX+1.47+.27||seatX-1.46<pathHalf+.12)return;
+      const side=[hand,-hand].find(s=>sameOwner(s*seatX,rear)&&sameOwner(s*seatX,fore)&&sameOwner(s*boardX,z));
+      if(side===undefined)return;
+      seats(-1,side*seatX,rear,true);
+      seats(1,side*seatX,fore,false,Math.PI);
+      board(side*boardX,z,side*Math.PI/2);
+    } else {
+      for(const side of [-1,1])seats(side,side*(half-1.62),z-.43,side===hand);
+      // A grounded public noticeboard sits outside the original door queue.
+      board(hand*wing,z+.75);
     }
-    // Replace the unrelated elevated generic advert with a grounded small
-    // cultural notice board along one edge, away from the door queue.
-    const side=hand, wing=half-1.32;
-    step("event-board",side*wing,z+.75,2.56,1.02,"advertising-board","streetscape.advertising-board",
-      {width:2,height:1.5,clearance:.70,pair:true,lamps:false,artwork:"festival"});
   }
   const address=owner(at);
   const installed=next.slice(1);

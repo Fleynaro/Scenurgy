@@ -180,21 +180,24 @@ function wardStock(lot: Parcel, clinic: boolean, pick: (key: string) => number):
   } };
 }
 
-/** @param lot - Existing unpinned regional commercial lobby, not a fresh lot.
- * @param input - Immutable drawing and the visible approved building address.
- * @param survey - Signed public streets and neighbouring family stock.
- * @returns A neighbourhood service only after real access/land tests. A
- * protected park, occupied shop, major avenue or office belt stays intact. */
-export function neighbourhoodInstitution(lot: Parcel, input: PageInput, survey: FuelSurvey): Kind | undefined {
+const wardSeparation=111;
+const automaticWardOffers=new WeakSet<Kind>();
+/** A proposal has not earned replacement rights until its entire outdoor
+ * programme, including the arrival, has been fitted from native stock. */
+export const inferredWardOffer=(offer:Kind)=>automaticWardOffers.has(offer);
+type WardEntrance=Readonly<{families:number; mouth:Parcel["at"]}>;
+/** Find a real lobby lease and its served bank. A private drive, park or
+ * inaccessible road remains ineligible, regardless of neighbourhood demand. */
+function wardEntrance(lot:Parcel,input:PageInput,survey:FuelSurvey,procedural:boolean):WardEntrance|undefined{
   const { at, yaw, depth, width, roadWidth, context: c } = lot;
-  if (lot.source.startsWith("~auto:") || c.region !== "russia" ||
+  if (c.region !== "russia" ||
       (c.era !== undefined && c.era !== "modern") ||
       c.landUse === "service" || c.landUse === "industrial" ||
       c.centrality === 0 || (c.industry ?? 0) >= .4 || (c.urbanDetail ?? 1) < .55 ||
       lot.density < .59 || lot.urbanity < .8 || lot.court || lot.village || lot.exposed ||
       lot.linkHouse || lot.ribbon || lot.bench || lot.recreation || lot.returns.length ||
       width < 24 || depth < 24 || roadWidth < 8.8 || roadWidth > 12.5 || !lot.kerbReach ||
-      !survey.lots || !input.map.features.some(f => f.kind === "area" && f.role === "city" && f.id === lot.source)) return;
+      !survey.lots || (!procedural&&!input.map.features.some(f => f.kind === "area" && f.role === "city" && f.id === lot.source))) return;
   const setback = lot.verge + lot.kerbReach;
   const mouth = offset(at, yaw, 0, depth / 2 + setback);
   const road = servicedBy(survey.plan.pieces, survey.plan.heritage,
@@ -223,7 +226,8 @@ export function neighbourhoodInstitution(lot: Parcel, input: PageInput, survey: 
   for (const f of input.map.features) {
     if (f.kind !== "area" || !f.context || local({ ...c, ...f.context }) ||
         !touches(boundary, boundsOf(f.points))) continue;
-    if (border.some(p => pointInPolygon(p, f.points))) return;
+    if (border.some(p => pointInPolygon(p, f.points)) ||
+        (procedural&&f.points.some(p=>pointInPolygon(p,border)))) return;
     let a = f.points.at(-1);
     for (const b of f.points) {
       if (a && occupies(border, sweep(a, b, 0))) return;
@@ -232,7 +236,7 @@ export function neighbourhoodInstitution(lot: Parcel, input: PageInput, survey: 
   }
   const families = new Set<string>();
   for (const raw of survey.lots) {
-    if (raw.id === lot.id || raw.source !== lot.source || distance(raw.at, at) > 92 ||
+    if (raw.id === lot.id || raw.source !== lot.source || distance(raw.at, at) > (procedural?110:92) ||
         raw.green || raw.parkWalk || raw.estateGarden || raw.promenade || raw.bank ||
         raw.quayAccess || raw.recreation || !raw.kerbReach) continue;
     const site = attributedSite(raw, input), sc = site.context;
@@ -241,13 +245,67 @@ export function neighbourhoodInstitution(lot: Parcel, input: PageInput, survey: 
         [.25,.5,.75].some(t => survey.surface.waterAt(interpolate(at, site.at, t)) !== undefined)) continue;
     const existing = civicFrontage(site, input.map.seed, input.map.features, input.landUseOverlap);
     if (existing && ["clinic","community"].includes(String(existing.params?.purpose))) return;
-    if (!existing && localProgramme(site, input.map.seed)?.classId === "apartment") families.add(site.id);
+    if (!existing && distance(raw.at,at)<=92 && localProgramme(site,input.map.seed)?.classId==="apartment")
+      families.add(site.id);
   }
   if (families.size < 3) return;
+  return {families:families.size,mouth};
+}
+
+// A page may see an additional clipped outer row. Never rank candidates
+// by that observer's exact apartment count. On genuinely overlapping
+// street catchments compare immutable physical frontages, then a seeded
+// address draw for ties. No city is required to get either institution.
+const wardSurveyCache=new WeakMap<FuelSurvey,Map<string,WardEntrance|null>>();
+function inferredWardEntrance(lot:Parcel,input:PageInput,survey:FuelSurvey):WardEntrance|undefined{
+  let entries=wardSurveyCache.get(survey);
+  if(!entries){entries=new Map();wardSurveyCache.set(survey,entries);}
+  const old=entries.get(lot.id);if(old!==undefined)return old??undefined;
+  const chosen=localProgramme(lot,input.map.seed);
+  const fit=chosen?.providerId==="russia.civic-commercial"&&!chosen.params&&
+    groundUse(lot,"commercial",input.map.seed)==="lobby"&&!openUse(lot,input.map.seed)&&
+    !civicFrontage(lot,input.map.seed,input.map.features,input.landUseOverlap)&&
+    dice(input.map.seed,lot.id+":inferred-neighbourhood-service")<.89
+    ? wardEntrance(lot,input,survey,true):undefined;
+  entries.set(lot.id,fit??null);
+  return fit;
+}
+
+/** @param lot - Existing unpinned regional lobby, not a fresh lot.
+ * @param input - Immutable drawing, owner survey and active user priorities.
+ * @param survey - Physical sidewalks and nearby housing leases. */
+export function neighbourhoodInstitution(lot: Parcel, input: PageInput, survey: FuelSurvey): Kind | undefined {
   const pick = (key: string) => dice(input.map.seed, lot.id + ":neighbourhood-civic:" + key);
-  if (pick("opportunity") >= .78) return;
-  const clinic = pick("programme") < (families.size >= 5 ? .63 : .49);
-  return wardStock(lot, clinic, pick);
+  if(!lot.source.startsWith("~auto:")){
+    const fit=wardEntrance(lot,input,survey,false);
+    if(!fit||pick("opportunity")>=.78)return;
+    return wardStock(lot,pick("programme")<(fit.families>=5?.63:.49),pick);
+  }
+  const fit=inferredWardEntrance(lot,input,survey);
+  if(!fit||!survey.lots)return;
+  // Prefer a broader local sidewalk bank with enough real residual
+  // public frontage for people waiting/arriving, not another isolated
+  // office car park. Same scalar comparisons on both page sides.
+  const score=(l:Parcel)=>Math.min(38,l.width)+.43*l.roadWidth+
+    6*l.centerScore+2.3*(1-Math.abs(2*(l.station+.5)/l.count-1)) +
+    1.1*dice(input.map.seed,l.id+":inferred-institution-location");
+  const ours=score(lot);
+  for(const raw of survey.lots){
+    if(raw.id===lot.id||raw.source!==lot.source||distance(raw.at,lot.at)>wardSeparation+22)continue;
+    const site=attributedSite(raw,input), other=score(site);
+    if(other<ours||other===ours&&site.id>lot.id)continue;
+    const alternate=inferredWardEntrance(site,input,survey);
+    if(!alternate||distance(fit.mouth,alternate.mouth)>wardSeparation)continue;
+    // Do not withhold service across a river because a nominally
+    // nearer frontage is on the opposite bank.
+    if([.25,.5,.75].some(t=>survey.surface.waterAt(interpolate(fit.mouth,alternate.mouth,t))!==undefined))continue;
+    return;
+  }
+  const clinic=pick("inferred programme")<
+(lot.townGrain==="estate"?.24:.59)+(Math.min(8,fit.families)-3)*.044;
+  const offer=wardStock(lot,clinic,pick);
+  automaticWardOffers.add(offer);
+  return offer;
 }
 
 /** @param candidate - Locally assigned or pinned programme.

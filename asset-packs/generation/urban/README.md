@@ -35,6 +35,29 @@ cases](../../../tests/integration/vector/russian-authored-local-institutions.tes
 check two actual editor maps, three native LODs, the walk seam, and thin
 authored exclusions without moving the street.
 
+
+**Inferred modern wards.** A district can lack both clinics and meeting halls
+even when several apartment blocks are already built. The separate default
+rule compares existing, uncommitted civic-lobby addresses on actually
+surveyed Russian local sidewalks. No eligibility comes just from spare land
+or how close a visitor's camera is. Within adjacent catchments, one frontage
+wins by usable width, position within the complete row, and the original
+centrality signal. Places already served by a local institution and the
+existing authored-town rule keep their current behaviour.
+
+A winning model is not enough: the real entrance, waiting roof or meeting
+apron, seating and cycle rack or noticeboard must all fit. If a community
+room straddles an owner seam, an actual one-sided layout can turn its two
+seating rows and upright board onto the same busy bank without losing the
+central door or the public sidewalk. A failed offer restores the previous
+lobby. Checks in [the native ward fixtures](../../../tests/integration/vector/russian-inferred-local-institutions.test.ts)
+cover a clinic and a hall, three detail tiers, real walk contact, competition
+between adjacent addresses, and an authored strip veto.
+
+Design references, not layout or medical standards: [clinics in Perm's
+regional accessibility catalogue](https://bezbarierov.permkrai.ru/node/22306)
+and [Samara's district culture centre Pobeda](https://www.culture.ru/institutes/32457/dom-kultury-pobeda).
+
 [Station contract](types.ts): an occurrence is a local road graph, one XZ
 origin, one reference elevation and a yaw in radians from +Z towards +X.
 Links use **full** physical corridor widths (public strokes 2–30 m including

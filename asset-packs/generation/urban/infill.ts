@@ -88,7 +88,7 @@ import { rolledGardenBank } from "./rolled-garden-bank";
 import { industrialCourt, resolveWorkyard, workyardApproachId } from "./industrial-court";
 import { productionApproachId } from "./industrial-production";
 import { districtCottage } from "./soft-district";
-import { civicFrontage, isLandmark, neighbourhoodInstitution } from "./civic";
+import { civicFrontage, inferredWardOffer, isLandmark, neighbourhoodInstitution } from "./civic";
 import { nurseryCourt, nurseryStock } from "./nursery-court";
 import { civicSquare, civicStockFits } from "./civic-square";
 import { institutionApproach } from "./institution-approach";
@@ -1033,6 +1033,12 @@ export async function infill(
       const ward=await institutionApproach(wardLot,input,survey,slots,
         (slot,kind,context)=>stockRequest(input,wardLot,slot,kind,context));
       if(ward){slots=[...ward.slots];certifiedStock=new Map(ward.stock);}
+      else {
+        const root=slots[0]!, first=root.options[0];
+        // The editor and the original lobby are prior claims. An
+        // inferred institution may not leave a bare unsupported door.
+        if(first&&inferredWardOffer(first))slots=[{...root,options:root.options.slice(1)},...slots.slice(1)];
+      }
     }
     if (local && !certifiedStock) {
       const retreat = squareRetreat(lot, input, surface, plan, slots);
