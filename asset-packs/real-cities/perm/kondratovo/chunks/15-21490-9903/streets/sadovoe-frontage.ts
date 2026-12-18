@@ -52,6 +52,29 @@ function curb(s:Survey,id:string,a:XZ,b:XZ,out:XZ){
  s.quad(id,"publicCurb","seamConcrete",P(a,h),P(b,h),P(c,h),P(d,h),[0,1,0]);
  if(s.lod!=="far")s.quad(id,"publicCurb","seamConcrete",P(a,yRoad),P(b,yRoad),P(b,h),P(a,h),[-out[0],0,-out[1]]);
 }
+/** The same public lamp appears in three nearby headings. Bottom rays from the south and
+ * the adjacent street agree within 0.3 m. Do not infer hanging utility connections from it. */
+export const sadovoeFrontageLamp={
+ foot:[-172.12,-213.43] as XZ,collarH:7.88,head:[-171.78,8.72,-214.63] as XYZ,
+ positionalToleranceM:.65,heightToleranceM:.55,
+} as const;
+function drawVerifiedLamp(s:Survey){
+ const {foot:[x,z],collarH,head:[hx,hy,hz]}=sadovoeFrontageLamp,base="sadovoe.parking.light.";
+ const c:XYZ=[x,collarH,z],t:XYZ=[x,collarH+.24,z],elbow:XYZ=[x+.052,collarH+.39,z-.20];
+ const bar:XYZ=[hx-.028,hy-.025,hz+.11];
+ s.rod(base+"mast","publicLampMast","seamConcrete",[x,0,z],c,.145,.096,s.lod==="near"?8:5);
+ if(s.lod!=="far")s.rod(base+"collar","publicLampCollar","shopCharcoal",[x,collarH-.16,z],t,.123,.114,6);
+ s.rod(base+"gooseneck","publicLampNeck","zinc",s.lod==="far"?c:t,elbow,.048,.045,5);
+ s.rod(base+"boom","publicLampArm","zinc",elbow,bar,.043,.039,5);
+ // Oval road-light bowl, a slightly domed metal back, and a diffusing lens; no
+ // baked lighting or permanently-on glow. Orient along the observed small outreach.
+ const len=Math.hypot(hx-x,hz-z),u:XZ=[(hx-x)/len,(hz-z)/len],n:XZ=[-u[1],u[0]],sides=s.lod==="near"?10:s.lod==="mid"?7:5;
+ const rim=(angle:number):XYZ=>[hx+u[0]*.276*Math.cos(angle)+n[0]*.128*Math.sin(angle),hy,
+  hz+u[1]*.276*Math.cos(angle)+n[1]*.128*Math.sin(angle)];
+ for(let i=0;i<sides;i++){const a=rim(i*2*Math.PI/sides),b=rim((i+1)*2*Math.PI/sides);
+  s.tri(base+"shade","publicLampHousing","roof",a,b,[hx,hy+.104,hz],[0,1,0]);
+  s.tri(base+"lens","publicLampLens","chalk",b,a,[hx,hy-.061,hz],[0,-1,0]);}
+}
 /** Adds only the missing parking surface to the west of the existing source
  * ribbon. No centreline override, source walk replacement, cars or people. */
 export function drawSadovoeFrontage(s:Survey,tiles:readonly AreaTile[],cell?:string){
@@ -67,5 +90,6 @@ export function drawSadovoeFrontage(s:Survey,tiles:readonly AreaTile[],cell?:str
   const at=(v:XZ,k:number):XYZ=>[v[0]-dz*half*k,yPaint,v[1]+dx*half*k];
   s.quad("sadovoe.parking.paint."+i,"parkingPaint","roadPaintFadedWhite",at(p,1),at(q,1),at(q,-1),at(p,-1),[0,1,0]);
  }
+ drawVerifiedLamp(s);
  return {sadovoePaint:row.paint.length,sadovoeParkingPoses:sadovoeFrontageParkingSlots.length};
 }

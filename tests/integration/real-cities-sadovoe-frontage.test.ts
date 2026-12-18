@@ -1,7 +1,7 @@
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import type {AreaTile} from "../../asset-packs/real-cities/perm/kondratovo/area/types";
-import {sadovoeFrontageCell,drawSadovoeFrontage,sadovoeFrontageParkingSlots,sadovoeArchiveWestEdge,sadovoeFrontageEvidence as e} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/streets/sadovoe-frontage";
+import {sadovoeFrontageCell,drawSadovoeFrontage,sadovoeFrontageParkingSlots,sadovoeArchiveWestEdge,sadovoeFrontageLamp,sadovoeFrontageEvidence as e} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/streets/sadovoe-frontage";
 import raw from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/archive-inventory.json";
 import streamed from "../../asset-packs/real-cities/perm/kondratovo/stream-data/cells/x-2-z-3.json";
 const tile=raw as unknown as AreaTile;
@@ -23,6 +23,8 @@ describe("photographed Sadovoe frontage alongside the existing source road",()=>
  });
  it.each(["near","mid","far"] as const)("keeps all directly visible paint at %s and no vehicle or guide geometry",lod=>{
   const s=new Survey(lod);drawSadovoeFrontage(s,[tile]);const ms=s.model().meshes,names=ms.flatMap(m=>m.surfaces!.map(r=>r.part));
+  expect(names).toContain("sadovoe.parking.light.mast");expect(names).toContain("sadovoe.parking.light.lens");
+  const lamp=sadovoeFrontageLamp;expect(lamp.foot[0]).toBeLessThan(e.rear[0][0]-2);expect(Math.abs(lamp.head[1]-8.72)).toBeLessThan(.001);
   expect(names.filter(n=>n.includes(".paint."))).toHaveLength(5);expect(names.every(n=>n.startsWith("sadovoe.parking."))).toBe(true);
   for(const m of ms)expect(Array.from(m.positions).every(Number.isFinite)).toBe(true);
  });

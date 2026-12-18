@@ -21,8 +21,12 @@ describe("Kondratovo southwest independent first-pass exteriors",()=>{
   }
  });
  it("keeps no-height footprints flat; offers tentative photo and original height for No.52",()=>{
-  for(const id of ["1580487264","1580487334"]){const s=new Survey("near");swDraftOwners[id]!(s,owners.find(g=>g.id===id)!);
+  for(const id of ["1580487264"]){const s=new Survey("near");swDraftOwners[id]!(s,owners.find(g=>g.id===id)!);
    const a=s.model().meshes;expect(a.every(m=>Array.from(m.positions).filter((_,i)=>i%3===1).every(y=>Math.abs(y-.013)<1e-5))).toBe(true);}
+  const n19=owners.find(g=>g.id==="1580487334")!;for(const [mode,y] of [["archive",.013],["panorama",9.9]] as const){
+   const s=new Survey("near");swDraftOwners[n19.id]!(s,n19,mode);const m=s.model().meshes;
+   expect(Math.max(...m.flatMap(q=>Array.from(q.positions).filter((_,i)=>i%3===1)))).toBeCloseTo(y,4);
+   const tags=m.flatMap(q=>q.surfaces!.map(v=>v.part));expect(tags.some(n=>n.includes("eastRake"))).toBe(mode==="panorama");expect(tags.some(n=>/door|window/i.test(n))).toBe(false);}
   const id="1580486774",g=owners.find(g=>g.id===id)!;
   for(const [mode,y] of [["archive",3],["panorama",7.65]] as const){const s=new Survey("near");swDraftOwners[id]!(s,g,mode);
    const meshes=s.model().meshes;expect(Math.max(...meshes.flatMap(m=>Array.from(m.positions).filter((_,i)=>i%3===1)))).toBeCloseTo(y,4);
