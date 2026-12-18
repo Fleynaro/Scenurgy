@@ -59,6 +59,8 @@ import {drawEastStreetfront,eastStreetfrontBounds} from "./15-21492-9901/river-w
 import {drawKrasavinskayaStreet,krasavinskayaStreetCellBounds} from "./15-21492-9900/northeast-krasavinskaya-street";
 import {drawSouthwestFrontageSite,southwestFrontageSiteBounds} from "./15-21491-9901/southwest-mid-streets/frontage-site";
 import {drawSouthwestApartmentDiagonal,southwestApartmentDiagonalBounds} from "./15-21491-9901/southwest-mid-streets/apartment-diagonal";
+import {drawSouthwestObservedPlaycourt,southwestObservedPlaycourtBounds} from "./15-21491-9901/southwest-mid-streets/observed-south-playcourt";
+import {drawVodoprovodnayaFrontage,vodoprovodnayaFrontageBounds} from "./15-21491-9902/vodoprovodnaya-frontage";
 
 import {drawNorthStroiteleyVerge,northStroiteleyVergeBounds} from "./15-21492-9900/north-stroiteley-streetfront";
 
@@ -67,7 +69,7 @@ import {drawShosseynayaLinkYard,shosseynayaLinkYardBounds} from "./15-21491-9900
 
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds),...Object.entries(northeastKrasavinskayaNetworkCellBounds),...Object.entries(northwestPublicBranchesBounds),...Object.entries(shkolnayaFootwaysBounds),...Object.entries(southwestMidStreetBounds),...Object.entries(northMulyankaSurfaceBounds),...Object.entries(krasavinskayaWestBounds),...Object.entries(westMulyankaLoopBounds),...Object.entries(artemyevskayaPublicCellBounds),...Object.entries(observedStroiteleyBounds),...Object.entries(southwestMidStreetDetailBounds),...Object.entries(shkolnayaObservedGroundBounds),...Object.entries(shosseynayaStroiteleyVergeBounds),...Object.entries(eastStreetfrontBounds),...Object.entries(krasavinskayaStreetCellBounds),...Object.entries(southwestFrontageSiteBounds),...Object.entries(southwestApartmentDiagonalBounds),...Object.entries(northStroiteleyVergeBounds),...Object.entries(krasavinskayaNorthFrontageBounds),...Object.entries(shosseynayaLinkYardBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds),...Object.entries(northeastKrasavinskayaNetworkCellBounds),...Object.entries(northwestPublicBranchesBounds),...Object.entries(shkolnayaFootwaysBounds),...Object.entries(southwestMidStreetBounds),...Object.entries(northMulyankaSurfaceBounds),...Object.entries(krasavinskayaWestBounds),...Object.entries(westMulyankaLoopBounds),...Object.entries(artemyevskayaPublicCellBounds),...Object.entries(observedStroiteleyBounds),...Object.entries(southwestMidStreetDetailBounds),...Object.entries(shkolnayaObservedGroundBounds),...Object.entries(shosseynayaStroiteleyVergeBounds),...Object.entries(eastStreetfrontBounds),...Object.entries(krasavinskayaStreetCellBounds),...Object.entries(southwestFrontageSiteBounds),...Object.entries(southwestApartmentDiagonalBounds),...Object.entries(southwestObservedPlaycourtBounds),...Object.entries(vodoprovodnayaFrontageBounds),...Object.entries(northStroiteleyVergeBounds),...Object.entries(krasavinskayaNorthFrontageBounds),...Object.entries(shosseynayaLinkYardBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -105,6 +107,7 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
   drawKrasavinskayaStreet(s,id);
   drawSouthwestFrontageSite(s,id);
   drawSouthwestApartmentDiagonal(s,id);
+  drawSouthwestObservedPlaycourt(s,id);
   drawNorthStroiteleyVerge(s,id);
   drawKrasavinskayaNorthFrontage(s,id);
   drawShosseynayaLinkYard(s,id);
@@ -123,6 +126,7 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
   if(!overview)drawNortheastMulyankaOuter(s,id,false);
   return surveyed;
  }
+ drawVodoprovodnayaFrontage(s,id,showArchiveShells,!overview);
  return surveyed+drawYablokovaHousingStrip(s,id,!overview)+Number(!!drawArtemyevskayaPublicShell(s,id,!overview))
   +drawNortheastMulyankaFirstBlock(s,id,true,!overview)+drawEastMidDistrict(s,id,!overview)+(overview?0:drawNortheastMulyankaOuter(s,id)+drawNorthwestHousing(s,id));
 }
