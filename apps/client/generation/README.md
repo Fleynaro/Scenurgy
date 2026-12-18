@@ -179,6 +179,14 @@ the most recent successful window is reused, within this tab.
   runway above the real survey. To descend there, wait for the native
   neighbourhood to arrive or return over the current one.
   Returning to a prior centre regenerates its deterministic content.
+  In exterior **Fly → Single page → Detail only**, if the actual Near
+  observer packet is too large, the worker can try the same signed page
+  once at Mid, with Mid outside-owner geometry and the normal validation
+  and memory caps. The old view stays mounted until the new page is
+  admitted; the caption identifies Mid and the next handoff still starts
+  at Near. Cancelling or reversing cancels this attempt as usual.
+  Ordinary **Generate**, multi-page, horizon and other failures retain
+  their existing strict behavior; a refused Mid still stops at the edge.
 - **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
   **Standard** and **HD** are separate from geometry: they change GPU
   sampling and material quality on the same Worker result. Use **Expand**

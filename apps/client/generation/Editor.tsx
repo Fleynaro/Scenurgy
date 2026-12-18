@@ -110,7 +110,7 @@ export function Editor({ horizonEntries = false }: { readonly horizonEntries?: b
     !!rendered &&
     (map !== rendered.map ||
       hour !== rendered.hour ||
-      lod !== rendered.lod ||
+      lod !== (rendered.requestedLod ?? rendered.lod) ||
       focusDetail !== Boolean(rendered.focusDetail) ||
       radius !== rendered.radius ||
       (map.mode === "exterior" && horizon !== rendered.horizon) ||

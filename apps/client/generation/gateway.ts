@@ -6,7 +6,7 @@ import { ComputePool } from "../compute/compute-pool";
 import type { ComputeWorkerPort } from "../compute/compute-pool";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
 import type { PageWork } from "./generation.worker";
-import { readPacket, packetBytes } from "./packet";
+import { readPacket, packetBytes, PAGE_BYTE_BUDGET_MESSAGE } from "./packet";
 import type { Packet, PacketSky, Stamp } from "./packet";
 import { pageKey, visiblePages, windowBounds } from "./window";
 
@@ -20,6 +20,8 @@ export interface WindowRequest extends Focus {
   readonly focusDetail?: boolean;
 }
 export interface FrameData extends WindowRequest {
+  /** Desired Near for the next handoff when this frame itself is admitted at Mid. */
+  readonly requestedLod?: 0;
   /** One fixed preview choice on the owning gateway, never part of the authored map. */
   readonly horizonEntries?: true;
   readonly instances: readonly Instance[];
@@ -61,6 +63,21 @@ export class WindowCapacityIssue extends RequestIssue {
       },
     ]);
   }
+}
+
+/** @param reply - Frame-validated response for the current full observer job.
+ * @returns Whether this is the worker's exact empty packet-size refusal, not
+ * a rejected stamp, source/owner/window capacity failure or partial geometry. */
+function isObserverByteRefusal(reply: Packet): boolean {
+  const { issues, instances, dependencies } = reply.result;
+  return !reply.sky && instances.length === 0 && dependencies.length === 0 &&
+    issues.length === 1 && issues[0]?.code === "budget" &&
+    issues[0].message === PAGE_BYTE_BUDGET_MESSAGE;
+}
+
+interface GenerationPolicy {
+  /** Permit one genuine Mid page only for a Fly handoff in exterior single-page Detail only. */
+  readonly allowObserverMidFallback?: true;
 }
 
 /** A single coordinator per MPA document. Unrelated World compute handlers
@@ -132,7 +149,15 @@ export class VectorGateway {
     void this.telemetry.shutdown();
   }
 
-  async generate(request: WindowRequest, progress: (status: string) => void): Promise<FrameData> {
+  /** @param request - Map, signed center and desired visual geometry; the map is never mutated.
+   * @param progress - Synchronous status callback; it may cancel this transaction.
+   * @param policy - Opt-in Fly policy. Ordinary Generate and other callers remain strict.
+   * @returns An atomic window with the actual admitted LOD and any distinct desired Near LOD. */
+  async generate(
+    request: WindowRequest,
+    progress: (status: string) => void,
+    policy: GenerationPolicy = {},
+  ): Promise<FrameData> {
     this.cancel();
     const { map, center, lod, radius, hour } = request;
     const entries = this.horizonEntries ? { horizonEntries: true as const } : {};
@@ -153,8 +178,16 @@ export class VectorGateway {
     const trace = this.telemetry.inject(span);
     const workers = this.pool.parallelism;
     const next = new Map<string, Packet>();
-    const sunKey = [map.seed, hour, lod].join("/");
-    let light = map.mode === "exterior" && this.light?.key === sunKey ? this.light : undefined;
+    let effectiveLod = lod;
+    const permitsObserverMid = policy.allowObserverMidFallback === true &&
+      map.mode === "exterior" && radius === 0 && lod === 0 &&
+      !request.horizon && !request.focusDetail;
+    const lightKey = (tier: Lod) => [map.seed, hour, tier].join("/");
+    let sunKey = lightKey(effectiveLod);
+    const cachedLight = () => map.mode === "exterior" && this.light?.key === sunKey
+      ? this.light
+      : undefined;
+    let light = cachedLight();
     const owners = new Map<string, Page>();
     const byPage = new Map<string, Packet>();
     const ids = new Set<string>();
@@ -169,53 +202,78 @@ export class VectorGateway {
           signal.throwIfAborted();
           const key = pageKey(page);
           const observer = key === pageKey(center) && map.mode === "exterior";
-          // The actual tier is part of both the signed worker stamp and
-          // the cache identity. A returning centre must not reuse its ring mesh.
-          const pageLod = request.focusDetail && lod === 0 && !observer ? 1 : lod;
-          const id = [
-            revision,
-            pageLod,
-            key,
-            extra ? [pageKey(center), radius].join(":") : "",
-            ...(this.horizonEntries ? ["entries-v1"] : []),
-          ].join("/");
-          let packet = this.cache.get(id);
-          const sample = observer && !light;
-          if (packet) cacheHits++;
-          const stamp: Stamp = { epoch, revision, page, lod: pageLod, ...entries };
-          const input: PageWork = {
-            stamp,
-            map,
-            trace,
-            ...(extra && { crop: bounds }),
-            ...(sample && { sky: { seed: map.seed, hour, only: !!packet } }),
-          };
-          if (!packet || sample) {
-            const reply = await this.pool.submit({
-              key: id,
-              priority: observer ? 3 : extra ? 1 : 2,
-              portable: true,
-              reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
-              input,
-              signal,
-              decode: (value) => readPacket(value, stamp, "frame"),
-            });
-            workerMs += reply.elapsedMs;
+          // The signed page/tier pair owns its own result, cache key and
+          // lighting request. An accepted Mid packet must never look like Near
+          // to the decoder or inherit a Near sky-only cache ticket.
+          const acquire = async (pageLod: Lod) => {
             signal.throwIfAborted();
-            if (reply.result.issues.length) throw new RequestIssue(reply.result.issues);
-            if (sample) {
-              if (!reply.sky) throw Error("Missing light sample for the observer page.");
-              // Split ownership, not buffers: only one sky lives across all
-              // pages. A time-only response must never replace geometry.
-              const geometry = { stamp, result: reply.result, elapsedMs: reply.elapsedMs };
-              light = {
-                key: sunKey,
-                sky: reply.sky,
-                bytes: packetBytes(reply) - packetBytes(geometry),
-              };
-              packet ??= geometry;
-            } else packet = reply;
+            const id = [
+              revision,
+              pageLod,
+              key,
+              extra ? [pageKey(center), radius].join(":") : "",
+              ...(this.horizonEntries ? ["entries-v1"] : ""),
+            ].join("/");
+            let packet = this.cache.get(id);
+            const sample = observer && !light;
+            if (packet) cacheHits++;
+            const stamp: Stamp = { epoch, revision, page, lod: pageLod, ...entries };
+            const input: PageWork = {
+              stamp,
+              map,
+              trace,
+              ...(extra && { crop: bounds }),
+              ...(sample && { sky: { seed: map.seed, hour, only: !!packet } }),
+            };
+            if (!packet || sample) {
+              const reply = await this.pool.submit({
+                key: id,
+                priority: observer ? 3 : extra ? 1 : 2,
+                portable: true,
+                reserveBytes: 2 * LIMITS.pageBytes + LIMITS.sourceBytes,
+                input,
+                signal,
+                decode: (value) => readPacket(value, stamp, "frame"),
+              });
+              workerMs += reply.elapsedMs;
+              signal.throwIfAborted();
+              if (reply.result.issues.length)
+                return { kind: "refused", reply } as const;
+              if (sample) {
+                if (!reply.sky) throw Error("Missing light sample for the observer page.");
+                // Split ownership, not buffers: only one sky lives across all
+                // pages. A time-only response must never replace geometry.
+                const geometry = { stamp, result: reply.result, elapsedMs: reply.elapsedMs };
+                light = {
+                  key: sunKey,
+                  sky: reply.sky,
+                  bytes: packetBytes(reply) - packetBytes(geometry),
+                };
+                packet ??= geometry;
+              } else packet = reply;
+            }
+            return { kind: "admitted", id, packet } as const;
+          };
+          const pageLod = request.focusDetail && effectiveLod === 0 && !observer ? 1 : effectiveLod;
+          let admission = await acquire(pageLod);
+          if (
+            admission.kind === "refused" &&
+            permitsObserverMid &&
+            observer && !extra && pageLod === 0 &&
+            isObserverByteRefusal(admission.reply)
+          ) {
+            // Stay in this window transaction and cancellation signal; this is
+            // the only attempt at Mid, even if it is itself refused. Outside
+            // owners are resolved at Mid only after the observer is admitted.
+            effectiveLod = 1;
+            sunKey = lightKey(effectiveLod);
+            light = cachedLight();
+            span.addEvent("vector.observer_mid_retry", { reason: "page-byte-budget" });
+            progress("Near exceeded the page budget · Preparing Mid");
+            admission = await acquire(effectiveLod);
           }
+          if (admission.kind === "refused") throw new RequestIssue(admission.reply.result.issues);
+          const { id, packet } = admission;
           signal.throwIfAborted();
           bytes += packetBytes(packet) + (observer && light ? light.bytes : 0);
           if (bytes > LIMITS.residentBytes) throw new WindowCapacityIssue(bounds);
@@ -299,6 +357,7 @@ export class VectorGateway {
       this.light = light;
       this.cache = next;
       outcome = "ok";
+      if (effectiveLod !== lod) span.setAttribute("scenurgy.vector.admitted_lod", effectiveLod);
       const stats = {
         epoch,
         revision,
@@ -313,6 +372,8 @@ export class VectorGateway {
       };
       return {
         ...request,
+        lod: effectiveLod,
+        ...(effectiveLod !== lod && { requestedLod: 0 as const }),
         ...entries,
         instances,
         stats,

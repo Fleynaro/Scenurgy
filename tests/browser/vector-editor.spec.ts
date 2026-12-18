@@ -223,3 +223,89 @@ for (const radius of ["0", "1"])
       expect(errors).toEqual([]);
     },
   );
+
+test("a bounded single-page Fly handoff uses a genuine Mid on a Near-only refusal", async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(180000);
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await context.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+  await page.setViewportSize({ width: 1330, height: 800 });
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.goto("/");
+  await page.getByRole("link", {name: "New world", exact: true}).click();
+  const map = {
+    version: 1, mode: "exterior", seed: 1264, features: [],
+    context: { region: "russia", era: "modern", density: .77, cost: .42, warmth: .46,
+      urbanDetail: .88, centrality: .53, industry: .12 },
+  };
+  await page.locator('input[aria-label="Open vector map"]').setInputFiles({
+    name: "dense-single-page.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(map)),
+  });
+  await expect(page.getByRole("status")).toContainText("Imported 0 features.");
+  await page.getByRole("combobox", {name: "Extent"}).selectOption("0");
+  await page.getByRole("combobox", {name: "Horizon"}).selectOption("0");
+  await page.getByRole("combobox", {name: "Geometry"}).selectOption("0");
+  await page.getByLabel("Page X").fill("-1");
+  await page.getByLabel("Page X").blur();
+  const button = (name:string) => page.getByRole("button",{name,exact:true});
+  const canvas = page.getByLabel("Generated 3D world");
+  await button("Generate").click();
+  await expect(canvas).toHaveAttribute("data-ready","true",{timeout:90000});
+  await expect(canvas).toHaveAttribute("data-page","-1:0");
+  await expect(canvas).toHaveAttribute("data-lod","0");
+  await button("Street").click();
+  await button("Fly").click();
+  await expect(canvas).toHaveAttribute("data-follow","streaming");
+  const bound = await canvas.boundingBox();
+  if (!bound) throw Error("No native viewport");
+  const pose = () => canvas.evaluate(el => ({
+    eye: (el.dataset.eye ?? "").split(",").map(Number),
+    look: (el.dataset.look ?? "").split(",").map(Number),
+  }));
+  const first = await pose();
+  // Reset the test camera from the real Street preset using the normal
+  // right-handed mouse input, not a bypass of Follow or the flight guard.
+  const scale = 0.004;
+  const delta = Math.PI / 2 - Math.atan2(first.look[0]!, first.look[2]!);
+  const wrapped = Math.atan2(Math.sin(delta),Math.cos(delta));
+  const dx = -Math.round(wrapped / scale);
+  const dy = Math.round((Math.asin(first.look[1]!) - .07) / scale);
+  const start = {x:bound.x+bound.width/2-dx/2,y:bound.y+bound.height/2-dy/2};
+  await page.mouse.move(start.x,start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x+dx,start.y+dy,{steps:5});
+  await page.mouse.up();
+  await expect.poll(async()=> (await pose()).look[0]).toBeGreaterThan(.99);
+
+  const request = async (key: string) => {
+    await page.keyboard.down("Shift");
+    await page.keyboard.down(key);
+    try {
+      await expect(canvas).toHaveAttribute("data-follow","loading",{timeout:30000});
+    } finally { await page.keyboard.up(key); await page.keyboard.up("Shift"); }
+  };
+  await request("w");
+  await expect(canvas).toHaveAttribute("data-page","0:0",{timeout:90000});
+  await expect(canvas).toHaveAttribute("data-ready","true",{timeout:30000});
+  await expect(canvas).toHaveAttribute("data-lod","1");
+  await expect(canvas).toHaveAttribute("data-requested-lod","0");
+  await expect(page.getByText("Geometry: Mid · Near exceeded the page budget")).toBeVisible();
+  await expect(page.getByText("Previous result · Draft changed")).toHaveCount(0);
+  expect((await pose()).eye[0]).toBeGreaterThanOrEqual(0);
+  await page.screenshot({path:info.outputPath("dense-flight-mid.png")});
+
+  await request("s");
+  await expect(canvas).toHaveAttribute("data-page","-1:0",{timeout:90000});
+  await expect(canvas).toHaveAttribute("data-lod","0");
+  await expect(canvas).not.toHaveAttribute("data-requested-lod",/.+/);
+  await expect(page.getByText("Geometry: Mid · Near exceeded the page budget")).toHaveCount(0);
+  await button("Edit map").click();
+  await expect(page.getByRole("combobox",{name:"Horizon"})).toHaveValue("0");
+  await expect(page.getByRole("combobox",{name:"Geometry"})).toHaveValue("0");
+  await expect(page.getByRole("button",{name:"View 3D",exact:true})).toBeVisible();
+  expect(errors).toEqual([]);
+});

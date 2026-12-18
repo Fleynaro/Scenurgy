@@ -4,7 +4,7 @@ import type { Instance, Page } from "@scenurgy/generation-pack";
 import type { ComputeWorkerPort } from "../../apps/client/compute/compute-pool";
 import type { PageWork } from "../../apps/client/generation/generation.worker";
 import { VectorGateway, WindowCapacityIssue, type WindowRequest } from "../../apps/client/generation/gateway";
-import { readPacket, type Packet, type Stamp } from "../../apps/client/generation/packet";
+import { readPacket, PAGE_BYTE_BUDGET_MESSAGE, type Packet, type Stamp } from "../../apps/client/generation/packet";
 import { survey } from "../../apps/client/generation/horizon";
 import { horizonEntryPreview } from "../../apps/client/generation/entry-preview";
 import {
@@ -158,6 +158,105 @@ function transport(
   gateways.push(gateway);
   return { gateway, sent, delivered, cancelled, retired: () => retired };
 }
+
+/** @param work - The exact signed job that the real Worker would refuse.
+ * @param message - One diagnostic, reserved for the explicit negative cases.
+ * @returns A validated empty response with no sky, partial draws or dependencies. */
+function observerRefusal(work: PageWork, message = PAGE_BYTE_BUDGET_MESSAGE): Packet {
+  const { stamp } = work;
+  const { page } = stamp;
+  const bounds = pageBounds(page);
+  return {
+    stamp,
+    elapsedMs: 2,
+    result: { version: 1, page, bounds, instances: [], dependencies: [],
+      issues: [{ code: "budget", message, bounds }] },
+  };
+}
+
+describe("Signed single-page flight Near → Mid", () => {
+  const detail: WindowRequest = { ...request, radius: 0, lod: 0, horizon: 0 };
+  const flight = { allowObserverMidFallback: true } as const;
+
+  it("tries one real Mid response in the same epoch and uses Mid dependencies, then regains Near", async () => {
+    const owner = { x: -1, z: 1 };
+    const { gateway, sent } = transport(1, (work) => {
+      if (pageKey(work.stamp.page) !== pageKey(detail.center)) return reply(work);
+      if (work.stamp.lod === 0) return observerRefusal(work);
+      const packet = reply(work, [owner]);
+      return {
+        ...packet,
+        result: { ...packet.result, instances: packet.result.instances.map(i => ({
+          ...i, meshes: i.meshes.map(m=>({ ...m, part: "genuine-mid" })),
+        })) },
+      };
+    });
+    const got = await gateway.generate(detail, quiet, flight);
+    expect(got).toMatchObject({ lod: 1, requestedLod: 0, center: detail.center, horizon: 0 });
+    expect(got.instances[0]?.meshes[0]?.part).toBe("genuine-mid");
+    expect(got.stats.owners).toBe(1);
+    expect(sent.map(w=>[w.stamp.page,w.stamp.lod,!!w.crop])).toEqual([
+      [detail.center,0,false],[detail.center,1,false],[owner,1,true],
+    ]);
+    expect(sent.every(w=>w.stamp.epoch===got.stats.epoch&&w.stamp.revision===got.stats.revision)).toBe(true);
+    expect(sent[1]?.sky).toEqual({seed:detail.map.seed,hour:detail.hour,only:false});
+    const next = await gateway.generate({ ...detail, center: { x: 4, z: -3 } }, quiet, flight);
+    expect(next.lod).toBe(0);
+    expect(next.requestedLod).toBeUndefined();
+    expect(next.stats.revision).toBe(got.stats.revision);
+    expect(next.stats.epoch).toBe(got.stats.epoch + 1);
+  });
+
+  it("does not apply the fallback to manual Generate, wider/horizon windows or other diagnostics", async () => {
+    for (const [q, policy, message] of [
+      [detail, {}, PAGE_BYTE_BUDGET_MESSAGE],
+      [{ ...detail, horizon: 3 } as const, flight, PAGE_BYTE_BUDGET_MESSAGE],
+      [{ ...detail, radius: 1 } as const, flight, PAGE_BYTE_BUDGET_MESSAGE],
+      [detail, flight, "The visible set exceeds the resident byte limit."],
+    ] as const) {
+      const t = transport(1, w => observerRefusal(w,message));
+      await expect(t.gateway.generate(q,quiet,policy)).rejects.toThrow(message);
+      expect(t.sent.map(w=>w.stamp.lod)).toEqual([0]);
+    }
+
+    const wrong = transport(1, w => {
+      const packet=observerRefusal(w);
+      return { ...packet, stamp: { ...packet.stamp, epoch: packet.stamp.epoch + 1 } };
+    });
+    await expect(wrong.gateway.generate(detail,quiet,flight)).rejects.toThrow(/invalid compute result/iu);
+    expect(wrong.sent.map(w=>w.stamp.lod)).toEqual([0]);
+  });
+
+  it("keeps a second failure as a refusal rather than retrying or leaking its partial data", async () => {
+    const t = transport(1, w => observerRefusal(w));
+    await expect(t.gateway.generate(detail,quiet,flight)).rejects.toThrow(PAGE_BYTE_BUDGET_MESSAGE);
+    expect(t.sent.map(w=>w.stamp.lod)).toEqual([0,1]);
+  });
+
+  it("does not issue a fallback after the observer withdraws at the progress boundary", async () => {
+    const t=transport(1, w=>observerRefusal(w));
+    const stop=(message: string) => {
+      if(message.startsWith("Near exceeded")) t.gateway.cancel();
+    };
+    await expect(t.gateway.generate(detail,stop,flight)).rejects.toMatchObject({name:"AbortError"});
+    expect(t.sent.map(w=>w.stamp.lod)).toEqual([0]);
+  });
+
+  it("discards a late Mid when the current request is cancelled while that worker is in flight", async () => {
+    const t=transport(1, w=>{
+      if (pageKey(w.stamp.page)!==pageKey(detail.center)) return reply(w);
+      if (w.stamp.lod===0) return observerRefusal(w);
+      t.gateway.cancel();
+      return reply(w);
+    });
+    await expect(t.gateway.generate(detail,quiet,flight)).rejects.toMatchObject({name:"AbortError"});
+    expect(t.sent.map(w=>w.stamp.lod)).toEqual([0,1]);
+    expect(t.cancelled.length).toBe(1);
+    const valid=await t.gateway.generate({...detail,center:{x:1,z:0}},quiet,flight);
+    expect(valid.lod).toBe(0);
+    expect(valid.instances.map(i=>i.id)).toEqual(["1:0"]);
+  });
+});
 
 describe("Immutable Horizon entry preview preference", () => {
   it("only accepts a single explicit value of 1", () => {

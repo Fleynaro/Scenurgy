@@ -63,6 +63,9 @@ type Charge = { bytes: number; transfers: ArrayBuffer[] };
 // necessarily has a different object identity and will be rechecked by the host.
 const checked = new WeakMap<Packet, Charge>();
 
+/** Exact trusted worker refusal, distinct from other generation budgets. */
+export const PAGE_BYTE_BUDGET_MESSAGE = "Invalid vector packet: page byte budget";
+
 /** A short view can hold a much larger allocation alive. Count that allocation
  * exactly once, including maps shared across materials. Estimate metadata in
  * UTF-16 units and reference slots; this is not a measurement of GPU memory. */
@@ -138,7 +141,7 @@ export function streetFrontFits(coarse: Packet, detail: Packet): boolean {
     const next = charge(detail), original = charge(coarse);
     return next <= LIMITS.pageBytes && next <= original + maxExtra;
   } catch (error) {
-    if (!(error instanceof RangeError && error.message === "Invalid vector packet: page byte budget")) throw error;
+    if (!(error instanceof RangeError && error.message === PAGE_BYTE_BUDGET_MESSAGE)) throw error;
     return false;
   }
 }

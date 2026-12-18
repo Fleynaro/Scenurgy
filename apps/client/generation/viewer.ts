@@ -169,6 +169,9 @@ export function present(
       });
       stage.shadows.frustumEdgeFalloff = 0.03;
       canvas.dataset.page = pageKey(frame.center);
+      canvas.dataset.lod = String(frame.lod);
+      if (frame.requestedLod === 0) canvas.dataset.requestedLod = "0";
+      else delete canvas.dataset.requestedLod;
       canvas.dataset.instances = String(frame.instances.length);
       canvas.dataset.horizon = String(frame.surround?.length ?? 0);
       canvas.dataset.apron = String(frame.apron?.meshes.length ?? 0);
@@ -209,12 +212,14 @@ export function present(
                   map: frame.map,
                   center,
                   radius: frame.radius,
-                  lod: frame.lod,
+                  lod: frame.requestedLod ?? frame.lod,
                   ...(frame.focusDetail && { focusDetail: true }),
                   hour: frame.hour,
-                  ...(frame.horizon && { horizon: frame.horizon }),
+                  // The explicit Detail-only value survives a successful rebase.
+                  ...(frame.horizon !== undefined && { horizon: frame.horizon }),
                 },
                 notice,
+                { allowObserverMidFallback: true },
               ),
               lease,
             ),
