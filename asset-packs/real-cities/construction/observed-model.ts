@@ -29,6 +29,7 @@ export const swatches = {
   rust:[0xaa5841,"brick",.83,0,"masonry"], umber:[0x735b52,"brick",.82,0,"masonry"],
   baseGray:[0x9a9fa6,"plaster",.88,0,"masonry"], weatheredGreenRoof:[0x486863,"metal",.61,.30,"metal"],
   kondratovoThreeWeatheredGreen:[0x657554,"plaster",.88,0,"concrete"],
+  kondratovoFourSand:[0xb4a07e,"concrete",.91,0,"concrete"],
   kondratovoFivePeach:[0xdfb297,"plaster",.88,0,"concrete"],
   panelConcrete:[0x9c9986,"concrete",.91,0,"concrete"], fadedZincRoof:[0x777d7d,"metal",.63,.39,"metal"],
   seamConcrete:[0x7b786e,"concrete",.96,0,"concrete"],
