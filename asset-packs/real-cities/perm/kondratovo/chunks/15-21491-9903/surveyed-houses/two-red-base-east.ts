@@ -1,7 +1,10 @@
 import source from "./two-red-base-east.json";
-import {surveyedHouse,type HouseReview,type ReviewedWall} from "../../../construction/surveyed-house";
+import {surveyedHouse,type HouseReview,type ReviewedWall,type StudyHeightMode} from "../../../construction/surveyed-house";
+import {Survey,type XZ} from "../../../../../construction/observed-model";
+import {sourcePoint} from "../../../coords";
+import {drawTwoSouthStock,twoSouthWall} from "./two-red-south-cascade";
 import {bank,field} from "../../../construction/registered-openings";
-const archiveSouthWest=new Set([105,107,111,115,116]);
+const archiveSouthWest=new Set([105]);
 const rows=[2.22,4.99,7.70,10.45,13.16] as const;
 type Bay=readonly [centreM:number,widthM:number,projectionM?:number];
 type Elevation={baseM:number; bays:readonly Bay[]; highPier?:readonly [fromM:number,toM:number,topM:number]};
@@ -55,6 +58,8 @@ function drawStreet(w:ReviewedWall,o:Elevation):number{
 function frontage(w:ReviewedWall):number|undefined {
   const surveyed=eastSurvey[w.edgeIndex];
   if(surveyed)return drawStreet(w,surveyed);
+  const south=twoSouthWall(w);
+  if(south!==undefined)return south;
   if(!archiveSouthWest.has(w.edgeIndex))return;
   const L=w.length;
   // Preserve the independently observed earlier exposures. The new survey
@@ -80,8 +85,23 @@ const design:HouseReview={
   description:"Дом №2: восточный ступенчатый фасад с красным первым поясом, тёмным цоколем и белыми застеклёнными лоджиями. Скрытые стены и высота по-прежнему предварительные.",
   unobserved:{family:"plain",wall:"pale",detail:"chalk",bayM:3.53},
   fronts:{north:{family:"pale-panel",wall:"pale",detail:"baseGray",bayM:3.62}},
-  sightings:["1408441872_649030621_23_1691909260","1408447043_649036863_23_1691909665","1408455753_649027152_23_1759222372","1408450348_649021133_23_1759224380"],
-  facadeEvidence:"public east street face and north return checked on 2025 panoramas; earlier separate walls retained; hidden elevations provisional",
+  sightings:["1408441872_649030621_23_1691909260","1408447043_649036863_23_1691909665","1408455753_649027152_23_1759222372","1408450348_649021133_23_1759224380",
+    "1408443542_649034842_23_1759225450","1408443846_649033888_23_1691909400","1408446596_649035089_23_1759225444",
+    "1408449710_649035381_23_1759225438","1408449113_649036998_23_1691909675"],
+  facadeEvidence:"public east/north return plus west gable and step-painted south loggia frontage checked in more than one direction; screened elevations are provisional",
   limitedFrontage:true,streetPlinth:"stone",buildObservedWall:frontage,
 };
-export const houseTwoRedBaseEast=surveyedHouse(source,design);
+const residence=surveyedHouse(source,design);
+const plan=source.parts[0]!.rings[0]!.map(p=>sourcePoint(source.anchorTile[1]!,p[0]!/source.units,p[1]!/source.units,source.anchorTile[0]!));
+const mid=(axis:0|1)=>(Math.min(...plan.map(p=>p[axis]))+Math.max(...plan.map(p=>p[axis])))*.5;
+const localOrigin:XZ=[mid(0),mid(1)];
+export const houseTwoRedBaseEast={
+  card:{...residence.card,build:(v:Parameters<typeof residence.card.build>[0])=>{
+    const model=residence.card.build(v),stock=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");
+    drawTwoSouthStock(stock,plan,localOrigin);
+    return {...model,meshes:[...model.meshes,...stock.model().meshes]};
+  }},
+  place:(s:Survey,mode:StudyHeightMode="panorama")=>{
+    const facts=residence.place(s,mode);drawTwoSouthStock(s,plan,[0,0]);return facts;
+  },
+};

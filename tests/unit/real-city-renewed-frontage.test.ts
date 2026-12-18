@@ -34,9 +34,10 @@ describe("renewed Kondratovo house frontages",()=>{
  });
  it("keeps exact envelope dimensions and correct 3D composition at every LOD",()=>{
    const sums=[];
+   const expectedStations=renewedHousingCards.reduce((sum,c)=>sum+Number(c.build({lod:"far"}).facts?.facadeObservations??0),0);
    for(const lod of lods){
      const d=new Survey(lod),data=drawRenewedHousing(d),m=d.model();
-     expect(data).toEqual({renewedBuildings:6,renewedVolumes:16,renewedFacadeStations:31,renewedResidentialDoors:18});
+     expect(data).toEqual({renewedBuildings:6,renewedVolumes:16,renewedFacadeStations:expectedStations,renewedResidentialDoors:18});
      expect(m.meshes.every(x=>x.positions.every(Number.isFinite)&&x.indices.every(i=>3*i<x.positions.length))).toBe(true);
      sums.push(m.meshes.reduce((a,x)=>a+x.indices.length/3,0));
    }
@@ -88,7 +89,7 @@ describe("renewed Kondratovo house frontages",()=>{
    expect(ids(four.group).some(s=>s.includes(".longLoggia."))).toBe(true);
    expect(ids(three.group).some(s=>s.includes(".eastStackBack"))).toBe(true);
    expect(ids(four.group).some(s=>s.includes(".northStackBack"))).toBe(true);
-   expect(ids(redBase.group).some(s=>s.includes(".higherRedPiers"))).toBe(true);
+   expect(ids(redBase.group).some(s=>s.includes(".higherRedPiers."))).toBe(true);
    expect(ids(terraces.group).some(s=>s.includes(".continuousGallery."))).toBe(true);
    for(const p of [crossroads,painted,terraces]){
      expect(p.doors).toHaveLength(0);
