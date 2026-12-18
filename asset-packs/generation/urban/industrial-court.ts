@@ -11,6 +11,7 @@ import { planUtilities } from "./utilities";
 import { occupiedStaffJoint, staffApproach } from "./industrial-staff";
 import { productionApproachId, productionBuilt, productionCourt, productionHallId, productionJoint, productionPerimeterId } from "./industrial-production";
 import { productionStockBuilt, productionStockId } from "./industrial-production-stock";
+import { compactEquipment, compactOutfitId, compactPerimeterId, compactWorkyard, fitCompactOutfit } from "./compact-workyard";
 
 const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
@@ -150,7 +151,13 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
       } }],
     };
     const offer = [hall, approach(head, compactApproach)];
-    return offer.every(s => sameOwner(s.at, at)) ? offer : undefined;
+    if (!offer.every(s => sameOwner(s.at, at))) return;
+    if (inferred || c.industry === 0) return offer;
+    // Keep the original legal workshop and road even if the bounded
+    // operational stock does not fit the remaining side of the local bay.
+    const extra = compactWorkyard(lot, head, padWidth, rise, store, older, basis,
+      point => sameOwner(point, at));
+    return [...offer, ...extra];
   }
   /** Reuse the exact grade and ownership for separate staff access. */
   const fitStaff = (hall: Slot, pad: Slot) => staffApproach(hall, pad, yaw, (p, w, length) => {
@@ -227,8 +234,8 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
  * No driveway cut may survive a rejected hall or surface. */
 export function workyardStockFits(slot: Slot, stock: Asset) {
   const paving = workyardApproachId(slot.id);
-  const perimeter = productionPerimeterId(slot.id);
-  const prepared = productionStockId(slot.id);
+  const perimeter = productionPerimeterId(slot.id) || compactPerimeterId(slot.id);
+  const prepared = productionStockId(slot.id) || compactEquipment(slot.id);
   if ((!perimeter && !prepared && stock.providerId !== (paving ? "base.public-paving" : "buildings.industrial")) ||
       !stock.meshes.some(m => m.indices.length > 0)) return false;
   const yaw = (slot.turn ?? 0) - (stock.frontYaw ?? 0);
@@ -266,7 +273,8 @@ export async function resolveWorkyard(
   const hall = preferred.find(s => s.options[0]?.params?.staffEntry !== undefined);
   const apron = preferred.find(s => s.options[0]?.params?.staffX !== undefined);
   const targets = new Set([hall?.id, apron?.id]);
-  const original = preferred.map(s => {
+  const extra = preferred.filter(s => compactOutfitId(s.id));
+  const original = preferred.filter(s => !compactOutfitId(s.id)).map(s => {
     const offer = s.options[0];
     if (!offer?.params || !targets.has(s.id)) return s;
     const { staffEntry: _, staffX: __, staffStart: ___, ...params } = offer.params;
@@ -285,6 +293,19 @@ export async function resolveWorkyard(
   // The factory fence has a separate measured staff gap. A missing walking
   // partner cannot leave that gate stranded or cut a different street.
   const fallback = production ? undefined : { slots: original, stock: baseline };
+  if (extra.length && fallback) {
+    const complete = new Map(baseline);
+    for (const slot of extra) {
+      const offer = slot.options[0];
+      if (!offer) return fallback;
+      const item = await resolve(slot, offer);
+      if (item.issue || !workyardStockFits(slot, item.asset)) return fallback;
+      complete.set(slot.id,item.asset);
+    }
+    const landing = original.find(s => s.id.endsWith(compactApproach));
+    return landing && fitCompactOutfit(landing,original,extra,complete,yaw)
+      ? {slots:[...original,...extra],stock:complete} : fallback;
+  }
   if (!hall || !apron) return fallback;
   const fresh = new Map(baseline);
   for (const slot of [hall, apron]) {

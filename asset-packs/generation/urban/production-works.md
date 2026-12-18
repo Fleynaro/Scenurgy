@@ -47,3 +47,24 @@ for both native sites on three LODs, the geometrically clear leaves, tyre-height
 continuity, street-first owner dependency, inland work district, and rejection
 cases for a pin, water, service strip, and an explicit zero. This scope checks
 yard support and smoke outlets; it does not simulate truck schedules or plant operation.
+
+## Compact workyard equipment and enclosure
+
+A small signed Russian industrial parcel can keep its original bay and access
+while still reading as a working address. A storage shed has two batches of
+bearing-supported pipe stock. A repair workshop uses a lowered ventilation skid
+and switchboard instead, both on the flank of its existing raised paving. No
+vehicles, public landscaping, or duplicate factories are added. Select a
+seeded working side, try the other side only if local ownership demands it, and
+protect the shared central drive from the actual indexed hulls.
+
+Well-fitting parcels receive a whole perimeter of rolled or precast stock with
+an open truck mouth. If a fence course belongs to a different page, the planner
+never publishes half a new fence; equipment, where it still fits together,
+stays on the native paved bay. A rejected native outfit keeps the existing
+hall, curb connection, and vehicle lane. Purely inferred yards and explicit
+zero-intensity settings retain their original contents.
+
+`npx vitest run tests/integration/vector/russian-compact-industrial-outfit.test.ts`
+checks two native street layouts around a thermal plant, physical supports
+at all local LODs, the open working mouth, and a provider refusal.

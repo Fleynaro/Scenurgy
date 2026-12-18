@@ -24,11 +24,12 @@ export const productionHallId = (id: string) => id.endsWith(hallSuffix);
 /** @param lot - Authored production parcel, +Z to the signed street.
  * @param coat - One regional fabrication supplier key, shared across seams.
  * @param heavy - Choose cast perimeter stock for a heavy courtyard, rather than generic steel everywhere.
- * @param staff - Factory staff walkway centre (m), not part of the motor gate.
- * @returns Native steel boundary courses within the lease, open only
- * across the vehicle throat. Turn ownership stays in the original lot;
- * the divider never inserts a plate/collider across the live entrance. */
-function perimeter(lot: Parcel, coat: number, staff: number, heavy: boolean): Slot[] {
+ * @param staff - Separate factory staff walkway centre (m), when one exists.
+ * @param address - Stable occurrence suffix for this set of boundary courses.
+ * @returns Native cast or rolled steel courses inside the lease, with openings
+ * only for the certified entrances. No closed leaf crosses an active throat. */
+export function workyardPerimeter(lot: Parcel, coat: number, staff: number|undefined,
+  heavy: boolean, address = fenceTag): Slot[] {
   const { id, width, depth, at, yaw } = lot;
   const half = width / 2 - .36, front = depth / 2 - .64, back = -depth / 2 + .26;
   const throat = 3.8; // Existing apron drawing uses a 6.4 m feed; posts stay outside it.
@@ -53,7 +54,7 @@ function perimeter(lot: Parcel, coat: number, staff: number, heavy: boolean): Sl
     for (let n = 0; n < sections; ++n) {
       const centre = (n + .5) * span - run / 2;
       result.push({
-        id: id + fenceTag + kind + ":" + String(n),
+        id: id + address + kind + ":" + String(n),
         at: offset(at, yaw, x + (side ? 0 : centre), z + (side ? centre : 0)),
         width: side ? .5 : span, depth: side ? span : .5,
         turn, step: 0,
@@ -61,7 +62,9 @@ function perimeter(lot: Parcel, coat: number, staff: number, heavy: boolean): Sl
         options: [{ classId: "fence", params: {
           survey: "[]", corner: 0, rise: 0, bays, pitch,
           height: stockHeight, post, postRound: false, capRise: cast ? .04 : 0,
-          panelPattern, ...(cast && { concrete: 0xa8a49a, panelThickness: .13,
+          // Standard steel is the ordinary native default and its adapter
+          // deliberately drops inactive mould controls. Only pin a cast panel.
+          ...(cast && { panelPattern, concrete: 0xa8a49a, panelThickness: .13,
             panelRelief: .06, panelColumns: 7, panelRows: 4, reverseRelief: false }),
           postStock: "metal", railStock: "metal", picketStock: "metal", metal,
           // Nominal broad steel sheets with edge joints, not garden pickets.
@@ -81,7 +84,7 @@ function perimeter(lot: Parcel, coat: number, staff: number, heavy: boolean): Sl
     // decorative closed leaf or a collider spanning its opening.
     const low = sign < 0 ? -half + .18 : throat;
     const high = sign < 0 ? -throat : half - .18;
-    const spans = staff > low && staff < high ?
+    const spans = staff !== undefined && staff > low && staff < high ?
       [[low, staff - 1.08], [staff + 1.08, high]] : [[low, high]];
     for (const [i, [a, b]] of spans.entries()) {
       if (a === undefined || b === undefined || b - a < 1.5) continue;
@@ -168,7 +171,7 @@ export function productionCourt(
   const yard = productionYardStock(lot, head, staff, rise, tall, pick);
   if (!yard.some(s => s.options[0]?.classId === "pipe-section") ||
       !yard.some(s => s.options[0]?.classId === "service-cabinet")) return;
-  return [hall, paved, ...perimeter(lot, pick("fence-fabric"), staff, tall), ...yard];
+  return [hall, paved, ...workyardPerimeter(lot, pick("fence-fabric"), staff, tall), ...yard];
 }
 
 /** @param item - Fitted native provider output; bounds are checked by the
