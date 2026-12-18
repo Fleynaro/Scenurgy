@@ -1,0 +1,5 @@
+# South Krasavinskaya hedge in front of the signed residential frontage
+
+A dense irregular deciduous strip is visible from both ends of the public street in the September panoramas cited in source.json. Roots are approximate, procedural and limited to the supported cores of three original narrow lawn strips (3569946, 3155425, 4320374). The signed grass boundaries stay 1:1: the earlier lawn 3155425 is reused unchanged; only the two previously missing outer lawn surfaces are emitted, 307.57639 square metres after clipping. No photograph is a texture, and the number, position and species of individual plants are not survey claims.
+
+Forty bounded clumps get attached stems near the camera and a cheaper foliage volume at distance. The source breaks and surface width protect the actual walking lanes. No parking spaces, vehicle lanes, entrances, fences or facades were added or moved. Use compile.py --check with Shapely 2.1 to regenerate the positions, collision checks, and turf triangles.
