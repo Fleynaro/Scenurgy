@@ -130,7 +130,7 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
         scene.quad(edge+".gable","atticWall",design.gableInk??"russet",out(l,slab),out(h,slab),out(h,q[1]),out(l,p[1]),normal);
        }
       }
-      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:design.useFacadeBudget?scene.baseFacadeLod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,plaque,strut},mode);
+      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:design.useFacadeBudget?(scene.wholeDistrictPreview&&scene.baseFacadeLod==="mid"?"far":scene.baseFacadeLod):scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,plaque,strut},mode);
       edges++;
      }
     }

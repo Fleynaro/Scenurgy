@@ -26,7 +26,7 @@ describe("upper Second Mulyanskaya tower court",()=>{
   expect(e.uses.filter(q=>q.kind.startsWith("urban-")).map(q=>q.id)).toEqual(["1966303","215363","1966296"]);
  });
  it("honours the candidate budget in full district without changing road layers or source dimensions",()=>{
-  const rich=new Survey("mid"),compact=new Survey("mid","far");
+  const rich=new Survey("mid"),compact=new Survey("mid","mid",true);
   draw(rich);draw(compact);
   const a=rich.model(),b=compact.model(),triangles=(m:typeof a)=>m.meshes.reduce((n,r)=>n+r.indices.length/3,0);
   expect(triangles(b)).toBeLessThan(triangles(a)*.58);
