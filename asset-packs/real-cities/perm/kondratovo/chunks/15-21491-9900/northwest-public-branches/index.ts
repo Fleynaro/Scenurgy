@@ -1,3 +1,4 @@
+import {drawIzumrudnayaSourceLane,izumrudnayaSourceLaneBounds} from "../izumrudnaya-source-lane/index";
 import {drawVesenniySourceLane,vesenniySourceLaneBounds} from "../vesenniy-source-lane/index";
 import {drawZelyonayaSourceContinuation,zelyonayaSourceContinuationBounds} from "../zelyonaya-source-continuation/index";
 import {drawZemlyanichnayaSourceLink,zemlyanichnayaSourceLinkBounds} from "../zemlyanichnaya-source-link/index";
@@ -24,7 +25,7 @@ const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<
 export const northwestPublicBranchesEvidence=generated;
 /** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
 const bounds:Record<string,Box>={...generated.bounds as unknown as Record<string,Box>};
-for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds),...Object.entries(outerStroiteleyGroundBounds),...Object.entries(stroiteleySharedCourtBounds),...Object.entries(westDetstvaLoopBounds),...Object.entries(detstvaBerezLinkBounds),...Object.entries(polevayaEastLinkBounds),...Object.entries(polevayaWestLoopBounds),...Object.entries(polevayaLowerWestLoopBounds),...Object.entries(polevayaSouthwestLoopBounds),...Object.entries(vodoprovodnayaSouthBranchBounds),...Object.entries(vodoprovodnayaSouthwestLoopBounds),...Object.entries(sirenevayaNarodnayaLinkBounds),...Object.entries(zemlyanichnayaSourceLinkBounds),...Object.entries(zelyonayaSourceContinuationBounds),...Object.entries(vesenniySourceLaneBounds)]){
+for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds),...Object.entries(outerStroiteleyGroundBounds),...Object.entries(stroiteleySharedCourtBounds),...Object.entries(westDetstvaLoopBounds),...Object.entries(detstvaBerezLinkBounds),...Object.entries(polevayaEastLinkBounds),...Object.entries(polevayaWestLoopBounds),...Object.entries(polevayaLowerWestLoopBounds),...Object.entries(polevayaSouthwestLoopBounds),...Object.entries(vodoprovodnayaSouthBranchBounds),...Object.entries(vodoprovodnayaSouthwestLoopBounds),...Object.entries(sirenevayaNarodnayaLinkBounds),...Object.entries(zemlyanichnayaSourceLinkBounds),...Object.entries(zelyonayaSourceContinuationBounds),...Object.entries(vesenniySourceLaneBounds),...Object.entries(izumrudnayaSourceLaneBounds)]){
  const a=bounds[id];
  bounds[id]=a?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:b;
 }
@@ -47,5 +48,5 @@ export function drawNorthwestPublicBase(d:Survey,cell?:string):number{
  }return n;
 }
 export function drawNorthwestPublicBranches(d:Survey,cell?:string,overview=false):number{
- return drawNorthwestPublicBase(d,cell)+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell)+drawWestDetstvaLoop(d,cell)+drawDetstvaBerezLink(d,cell)+drawPolevayaEastLink(d,cell)+drawPolevayaWestLoop(d,cell)+drawPolevayaLowerWestLoop(d,cell)+drawPolevayaSouthwestLoop(d,cell)+drawVodoprovodnayaSouthBranch(d,cell)+drawVodoprovodnayaSouthwestLoop(d,cell)+drawSirenevayaNarodnayaLink(d,cell)+drawZemlyanichnayaSourceLink(d,cell)+drawZelyonayaSourceContinuation(d,cell)+drawVesenniySourceLane(d,cell));
+ return drawNorthwestPublicBase(d,cell)+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell)+drawOuterStroiteleyGround(d,cell)+(overview?0:drawStroiteleySharedCourt(d,cell)+drawWestDetstvaLoop(d,cell)+drawDetstvaBerezLink(d,cell)+drawPolevayaEastLink(d,cell)+drawPolevayaWestLoop(d,cell)+drawPolevayaLowerWestLoop(d,cell)+drawPolevayaSouthwestLoop(d,cell)+drawVodoprovodnayaSouthBranch(d,cell)+drawVodoprovodnayaSouthwestLoop(d,cell)+drawSirenevayaNarodnayaLink(d,cell)+drawZemlyanichnayaSourceLink(d,cell)+drawZelyonayaSourceContinuation(d,cell)+drawVesenniySourceLane(d,cell)+drawIzumrudnayaSourceLane(d,cell));
 }
