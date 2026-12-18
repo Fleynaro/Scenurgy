@@ -4,6 +4,8 @@ import {Survey} from "../../asset-packs/real-cities/construction/observed-model"
 import {drawNorthCorridorRoads,drawNorthCorridorHouses,northCorridorCards,northCorridorBounds,northCorridorHouses,northCorridorMetrics,northCorridorSource,northBoundaryArchiveSource} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-boundary-extension";
 import {drawNortheastMulyankaOuter,mulyankaOuterCellBounds} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-outer";
 
+import {nifantovaConnectorEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-nifantova-connector";
+
 describe("north Mulyanka source corridor",()=>{
  it("continues both previous caps through original shared vertices without duplicated paving",()=>{
   const {roads,junctions}=northCorridorSource;
@@ -13,7 +15,11 @@ describe("north Mulyanka source corridor",()=>{
    expect(roads[a as keyof typeof roads].vertices).toContainEqual(at);
    expect(roads[b as keyof typeof roads].vertices).toContainEqual(at);
   }
-  expect(northCorridorMetrics.routeLengthM).toBeCloseTo(566.534,2);
+  expect(northCorridorMetrics.routeLengthM).toBeCloseTo(714.56,2);
+  expect(roads["7678982"].vertices[0]).toEqual(northCorridorSource.southernCap.cap);
+  expect(northCorridorSource.southernCap.cap).toEqual(nifantovaConnectorEvidence.sources.at(-1)?.axis.at(-1));
+  expect(northCorridorSource.southernCap.appendedLengthM).toBeCloseTo(148.026,3);
+  expect(northCorridorMetrics.contactM.southernConnector).toBeGreaterThan(6.49);
   expect(junctions).toContainEqual({a:"10721896",b:"6598895",at:[1124.6189,1784.1302]});
   expect(roads["6598895"].vertices).toHaveLength(11);
   // Preserve the north and south surveyed caps. Another apparent route lies
@@ -24,15 +30,17 @@ describe("north Mulyanka source corridor",()=>{
   expect(northCorridorMetrics.houseRoadOverlapM2).toBe(0);
   expect(Math.min(...Object.values(northCorridorMetrics.contactM))).toBeGreaterThan(4.5);
  });
- it("places thirty independently owned archival groups and retains both parts of 4126255292",()=>{
-  expect(northCorridorCards).toHaveLength(30);
-  expect(northCorridorMetrics.parts).toBe(31);
+ it("places thirty-two independently owned archival groups and retains both parts of 4126255292",()=>{
+  expect(northCorridorCards).toHaveLength(32);
+  expect(northCorridorMetrics.parts).toBe(33);
   const owners=northCorridorSource.build;
   expect(owners["4126255292"]).toHaveLength(2);
   expect(owners).not.toHaveProperty("4803899396"); // Footprint exists, height is absent.
   expect(owners["6457485892"][0]!.height).toBe(6);
+  expect(owners["3905193190"][0]!.height).toBe(3);
+  expect(owners["6798539734"][0]!.height).toBe(6);
   expect(northCorridorHouses["4126255292"].roofs).toHaveLength(2);
-  expect(northCorridorMetrics.roofAreaM2).toBeCloseTo(2755.9554,2);
+  expect(northCorridorMetrics.roofAreaM2).toBeCloseTo(2807.0937,2);
   for(const [id,q] of Object.entries(northCorridorHouses)){
    const unique=Object.keys(northCorridorBounds).filter(k=>k===q.cell);
    expect(unique).toHaveLength(1);
@@ -43,7 +51,7 @@ describe("north Mulyanka source corridor",()=>{
   }
   const counts=["near","mid","far"].map(lod=>{
    const s=new Survey(lod as "near"|"mid"|"far");
-   expect(drawNorthCorridorHouses(s)).toBe(30);
+   expect(drawNorthCorridorHouses(s)).toBe(32);
    drawNorthCorridorRoads(s);
    return measure(s.model({})).triangles;
   });

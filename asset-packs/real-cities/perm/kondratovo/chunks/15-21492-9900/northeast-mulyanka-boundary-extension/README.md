@@ -52,3 +52,14 @@ Ten additional original groups / ten parts contribute 685.6767 m² of original
 footprints with archived 3 m / 6 m shell heights; no layout or facade is
 inferred. The nearby source footprint 4803899396 has no elevation and was
 left out of the 3D archive. The archive switch hides shells only.
+
+## Actual continuation from the existing southern cap
+
+The earlier Nifantova connector already followed 7678982 up to
+(1046.9505 E / 1660.3542 N). Reuse that exact cap with the archived axis and
+continue the next 148.026 m to its actual junction at
+(1122.3975 E / 1785.7159 N), not an edge inferred from the picture. The bake
+subtracts the previous connector surface and checks the 6.504 m shared contact.
+Two adjacent measured envelopes (3905193190 and 6798539734) keep their original
+3 m / 6 m shell heights and unique catalogue ownership. This closes a real
+connection on the included page but adds nothing beyond its northern edge.

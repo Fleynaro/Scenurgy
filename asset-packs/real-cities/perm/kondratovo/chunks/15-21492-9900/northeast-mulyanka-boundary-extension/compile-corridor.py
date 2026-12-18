@@ -11,11 +11,12 @@ def pieces(s):
  if s.geom_type=="Polygon" and not s.is_empty:yield s
  elif hasattr(s,"geoms"):
   for g in s.geoms:yield from pieces(g)
-def build(raw,original,earlier,background):
+def build(raw,original,earlier,background,connector):
  window=box(*raw["bounds"])
  old = unary_union([Polygon(t) for c in background["cells"].values()
    for k in ("lane","walk","parking") for t in c.get(k,[]) if Polygon(t).is_valid and Polygon(t).intersects(window)]
-  +[Polygon([(e/1000,n/1000) for e,n in t]) for ts in earlier["road"].values() for t in ts])
+  +[Polygon([(e/1000,n/1000) for e,n in t]) for ts in earlier["road"].values() for t in ts]
+  +[Polygon(t) for ts in connector["cells"].values() for t in ts if Polygon(t).intersects(window)])
  houses={}
  for group,parts in raw["build"].items():
   assert group not in background["groups"] and group not in original["build"]
@@ -37,6 +38,9 @@ def build(raw,original,earlier,background):
  def contact(at):
   return round(new.buffer(.002).intersection(old.boundary).intersection(Point(at).buffer(8)).length,3)
  meets={k:contact(raw["roads"][k]["vertices"][0 if k=="10721896" else -1]) for k in ("10721896","3691711")}
+ cap=raw["southernCap"]["cap"]
+ assert cap==connector["sources"][-1]["axis"][-1]==raw["roads"]["7678982"]["vertices"][0]
+ meets["southernConnector"]=contact(cap)
  assert min(meets.values())>4
  extent={};cells={}
  def grow(k,x,z):
@@ -67,7 +71,8 @@ def build(raw,original,earlier,background):
   houseRoadOverlapM2=round(new.intersection(house_mask).area,9)))
 def main():
  a=argparse.ArgumentParser(description=__doc__);a.add_argument("--check",action="store_true");args=a.parse_args()
- data=build(read(P/"corridor.source.json"),read(P/"source.json"),read(P/"generated.json"),read(P.parent/"northeast-mulyanka-outer/source.json"))
+ data=build(read(P/"corridor.source.json"),read(P/"source.json"),read(P/"generated.json"),read(P.parent/"northeast-mulyanka-outer/source.json"),
+  read(P.parent/"northeast-nifantova-connector/source.json"))
  p=P/"corridor.generated.json";b=(json.dumps(data,sort_keys=True,separators=(",",":"))+"\n").encode()
  if args.check and b!=p.read_bytes():raise SystemExit("North corridor bake changed")
  if not args.check:p.write_bytes(b)
