@@ -68,6 +68,7 @@ export const surveyViews={
  grocery:cameraFromSurvey(...groceryCamera),
  twoA:cameraFromSurvey(278.4039859203,2.2,-132.8633570865,46.5520144,40.2369506,101,784/480),
  eastBlock:cameraFromSurvey(east,2.2,north,230,5,77,1.62),
+ yablokovaApproach:[546,315,-150,619,0,-528,.85] as const,
  frontages:cameraFromSurvey(-165,145,-225,42,-37,75,1.55),
 } as const;
 export function fixedStreetCamera(view:unknown):StageCamera|undefined{

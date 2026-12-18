@@ -1,9 +1,12 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { GalleryModel } from "@scenurgy/asset-sdk";
 import catalog from "../../asset-packs/real-cities/gallery";
-import { promotedGroups } from "../../asset-packs/real-cities/perm/kondratovo/area/district";
+import { buildRegionalContext, promotedGroups } from "../../asset-packs/real-cities/perm/kondratovo/area/district";
 import { addressLoads } from "../../asset-packs/real-cities/perm/kondratovo/stream/owners.generated";
+import { nativeModel } from "../../asset-packs/real-cities/perm/kondratovo/native-frame";
+import { yablokovaApproachCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/yablokova-approach";
 import { validSpatialPlan } from "../../apps/client/gallery/spatial-plan";
 const card = catalog.find((c) => c.id === "perm-kondratovo-karl-marx")!,
   v = card.presets[0]!.values!;
@@ -12,9 +15,12 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   const { model, plan } = await card.spatial!.open(v);
   expect(model.meshes.map((m) => m.indices.length / 3)).toEqual([10]);
   expect(validSpatialPlan(plan)).toBe(true);
-  expect(plan.cells).toHaveLength(71);
+  const archive = await card.spatial!.open({ ...v, heightMode: "archive" });
+  expect(archive.plan.cells).toHaveLength(71);
+  const oldIds = new Set(archive.plan.cells.map(c=>c.id));
+  expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...yablokovaApproachCells])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
-  const xs = Array.from(model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
+  const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
   expect(Math.min(...xs)).toBeCloseTo(-293.01, 2);
   expect(Math.max(...xs)).toBeCloseTo(472.44, 2);
   expect(new Set(Object.keys(addressLoads))).toEqual(promotedGroups);
@@ -29,4 +35,20 @@ it("its overview is much smaller than the full scene and is not made from detail
   const descriptor = readFileSync(resolve("asset-packs/real-cities/gallery.ts"), "utf8");
   expect(descriptor).not.toContain("area/catalog.generated");
   expect(descriptor).not.toMatch(/import [^()]+ from ["']\.\/gallery-full/);
+});
+
+it("streams the Yablokova approach from the same geometry as the full map without loading old payloads", async () => {
+  const part = "kondratovo.expansion.road.7678982.x9-z8.";
+  const detail = await card.spatial!.cell(v, "x9-z8", "far");
+  const overview = await card.spatial!.cell(v, "overview", "far");
+  const section = (model:GalleryModel)=>model.meshes.flatMap(m=>(m.surfaces??[]).filter(s=>s.part.startsWith(part)).map(s=>[
+    s.part,
+    Array.from(m.indices.subarray(s.firstIndex,s.firstIndex+s.indexCount)).flatMap(i=>Array.from(m.positions.subarray(i*3,i*3+3))),
+  ]));
+  const local=section(detail);
+  const global=section(overview);
+  expect(local.length).toBeGreaterThan(0);
+  expect(local).toEqual(global);
+  expect(local).toEqual(section(nativeModel(buildRegionalContext({...v,lod:"far"}))));
+  await expect(card.spatial!.cell({...v,heightMode:"archive"}, "x9-z8", "far")).rejects.toThrow("Unknown game cell");
 });
