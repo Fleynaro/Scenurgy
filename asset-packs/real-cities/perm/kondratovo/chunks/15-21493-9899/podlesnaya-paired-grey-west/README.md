@@ -1,0 +1,5 @@
+# Two grey panel houses on Podlesnaya
+- Separate original owners 1594678536 and 1594678426 from page 15/21493/9899 (rows 1988, 1971). Two directed saved station views per group were found and checked through the MapToGame ID endpoint; their source walls are 3 and 2, respectively.
+- Both archived envelopes, including height 27 m and flat roof, are unchanged as standalone models. In the city two overlapping archive outlines share one roof and hide only the internal wall regions; the ~1.06 m² joint does not get double paint.
+- The observed roadway fronts use panel joints, grey aggregate paint and varied pale glazing. Other sides and branch routes stay neutral; no invented entrances, deep interior, trim dimensions, shop signs, or panorama texture.
+- Source walking axis 14694112 and verge 14373167 are rendered only along the visible frontage. Width and zero terrain are illustrative; no northern connection is claimed.
