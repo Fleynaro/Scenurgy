@@ -33,4 +33,13 @@ it("loads both complete district modes and retains original map shells and the s
  const gray=(m:typeof archive)=>parts(m).filter(p=>p.startsWith("source.g"));
  expect(gray(archive).length).toBeGreaterThan(300);
  expect(gray(provisional).length).toBe(0);
+ // Keep the archive axes for both crossings while showing only photo-derived stripes in the normal view.
+ for(const id of ["4954355","4948630"]){
+   const axis=(p:string)=>p.includes(".f"+id+".crossing.");
+   const paint=(p:string)=>p.startsWith("kondratovo.ne.cross"+id+".band");
+   expect(parts(archive).some(axis)).toBe(true);
+   expect(parts(archive).some(paint)).toBe(false);
+   expect(parts(provisional).some(axis)).toBe(false);
+   expect(parts(provisional).some(paint)).toBe(true);
+ }
 },15000);

@@ -1,3 +1,6 @@
+import {drawNortheastRecordedCrossings,northeastCrossingAxisIds} from "../chunks/northeast-kamskaya-crossings";
+import {drawSoutheastGreenEdges} from "../chunks/15-21491-9903/southeast-approach-planting";
+import {drawSouthCentralCourt} from "../chunks/15-21490-9903/drafts-south-central/streets/public-playground";
 import {drawNorthCentralPublicStreet} from "../chunks/15-21490-9902/north-central-draft/public-street";
 import {drawKamaVergeSpan} from "../chunks/15-21491-9903/kama-verge-utility-span";
 import {drawSadovoeFrontage} from "../chunks/15-21490-9903/streets/sadovoe-frontage";
@@ -48,12 +51,14 @@ import meta from "./manifest.json";
 export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressIds,kioskSource]);
 export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>=new Set()):GalleryModel {
- const region=archiveDistrict(areaTiles,new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,reviewedRingSeam);
+ const nativeCrossingAxes=v.heightMode==="archive"?detailedCrossingAxes:new Set([...detailedCrossingAxes,...northeastCrossingAxisIds]);
+ const region=archiveDistrict(areaTiles,new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,reviewedRingSeam);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const streetExtras=new Survey(plants.lod);
  const southwestBay=drawSadovoeFrontage(streetExtras,areaTiles),northeastPosts=drawNortheastTowerTrafficPost(streetExtras);
- drawSouthCentralStreets(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
- drawNorthCentralPublicStreet(streetExtras,areaTiles);
+ drawSouthCentralStreets(streetExtras);drawSouthCentralCourt(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
+ drawNorthCentralPublicStreet(streetExtras,areaTiles);drawSoutheastGreenEdges(streetExtras,areaTiles);
+ if(v.heightMode!=="archive")drawNortheastRecordedCrossings(streetExtras);
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
