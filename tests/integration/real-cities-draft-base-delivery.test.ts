@@ -46,12 +46,20 @@ describe("base pass in the original Kondratovo draft registry",()=>{
    console.log("draft-metrics",JSON.stringify({lod,original:a,base:d,full:m,actualSchematicLod:full.facts?.["Schematic facade detail"],trials:full.facts?.["Full preview budget trials"],legacyBuildMs:Math.round(t1-t0),baseBuildMs:Math.round(t2-t1),fullBuildMs:Math.round(t3-start),schematicOwners:full.facts?.schematicBaseGroups}));
    expect(full.facts?.schematicBaseGroups).toBeGreaterThan(205);
    expect(full.facts?.["Full preview bytes"]).toBe(m.bytes);
+   expect(full.facts?.["Full preview requested LOD"]).toBe(lod);
+   const detailOrder=["near","mid","far"] as const;
+   const effective=full.facts?.["Full preview delivered LOD"] as typeof detailOrder[number];
+   expect(detailOrder).toContain(effective);
+   expect(detailOrder.indexOf(effective)).toBeGreaterThanOrEqual(detailOrder.indexOf(lod));
+   const geometryAttempts=String(full.facts?.["Full preview geometry trials"]).split(", ");
+   expect(geometryAttempts[0]?.split(":")[0]).toBe(lod+"/"+lod);
+   expect(geometryAttempts.at(-1)?.split(":")[0]).toBe(effective+"/"+full.facts?.["Schematic facade detail"]);
    expect(m.bytes).toBeLessThanOrEqual(64*1024*1024);
    const attempts=String(full.facts?.["Full preview budget trials"]).split(", ");
    expect(attempts[0]?.split(":")[0]).toBe(lod);
    for(const attempt of attempts.slice(0,-1))expect(Number(attempt.split(":")[1])).toBeGreaterThan(64*1024*1024);
    expect(attempts.at(-1)?.split(":")[0]).toBe(full.facts?.["Schematic facade detail"]);
-   expect(m.triangles).toBeLessThan(previous);previous=m.triangles;
+   expect(m.triangles).toBeLessThanOrEqual(previous);previous=m.triangles;
    if(lod==="near"){
     // Exact semantic recipe with different insertion order still hits the
     // worker's learned tier. Hash geometry, per-face labels and pigment

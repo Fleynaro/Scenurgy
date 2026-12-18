@@ -51,9 +51,15 @@ import {drawBulkDistrictOwners} from "./perm/kondratovo/chunks/district-bulk-exp
 const baseStreet=streetCard(buildDistrictDressing,buildRegionalContext);
 const fullGeometryLimit=64*1024*1024;
 type FacadeLod=Survey["lod"];
-// The live worker owns only a small LRU of the successful tier, never a
+type FullPreviewTier=Readonly<{geometry:FacadeLod;schematic:FacadeLod}>;
+type FullPreviewAttempt=FullPreviewTier&Readonly<{bytes:number}>;
+const finestToCoarsest=["near","mid","far"] as const;
+const geometryLod=(values:GalleryValues):FacadeLod=>values.lod==="near"||values.lod==="far"?values.lod:"mid";
+const sameTier=(a:FullPreviewTier,b:FullPreviewTier)=>a.geometry===b.geometry&&a.schematic===b.schematic;
+
+// The live worker owns only a small LRU of the successful pair, never a
 // model, texture or transferred ArrayBuffer. A refreshed worker starts cold.
-const fullPreviewTiers=new Map<string,FacadeLod>();
+const fullPreviewTiers=new Map<string,FullPreviewTier>();
 const fullPreviewTierCapacity=8;
 function fullPreviewRecipe(values:GalleryValues):string|undefined{
  const fields=Object.entries(values);
@@ -61,10 +67,10 @@ function fullPreviewRecipe(values:GalleryValues):string|undefined{
  const key=JSON.stringify(fields.sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>[k,typeof v,Object.is(v,-0)?"-0":v]));
  return key.length<=2048?key:undefined;
 }
-function rememberFullPreviewTier(key:string|undefined,lod:FacadeLod){
+function rememberFullPreviewTier(key:string|undefined,tier:FullPreviewTier){
  if(key===undefined)return;
  fullPreviewTiers.delete(key);
- fullPreviewTiers.set(key,lod);
+ fullPreviewTiers.set(key,tier);
  if(fullPreviewTiers.size>fullPreviewTierCapacity)fullPreviewTiers.delete(fullPreviewTiers.keys().next().value!);
 }
 /** Match Gallery's byte accounting, including shared surface maps and rig
@@ -77,44 +83,66 @@ function fullGeometryBytes(model:GalleryModel):number{
  for(const b of rigBuffers(model.rig,model.meshes,Number.MAX_SAFE_INTEGER))bytes+=b.byteLength;
  return bytes;
 }
+
+/**
+ * Whole-district, non-streaming budget selection. Keep the requested geometry
+ * through the established schematic passes and exact compaction before trying
+ * the complete district one LOD lower. A builder or buffer-measurement error is
+ * not a budget receipt; its error propagates without trying another tier.
+ */
+export async function buildBudgetedFullDistrict(
+ requested:FacadeLod,
+ build:(tier:FullPreviewTier)=>GalleryModel|Promise<GalleryModel>,
+ options:Readonly<{budget?:number;schematic?:boolean;preferred?:FullPreviewTier}>={},
+):Promise<{model:GalleryModel;tier:FullPreviewTier}>{
+ const limit=Math.min(options.budget??fullGeometryLimit,fullGeometryLimit);
+ if(!Number.isSafeInteger(limit)||limit<=0)throw new RangeError("Invalid full district preview budget.");
+ const schematic=options.schematic!==false;
+ const cold=finestToCoarsest.slice(finestToCoarsest.indexOf(requested)).flatMap(geometry=>
+  (schematic?finestToCoarsest.slice(finestToCoarsest.indexOf(geometry)):[geometry]).map(level=>({geometry,schematic:level})));
+ const preferred=options.preferred;
+ const trials=preferred&&cold.some(t=>sameTier(t,preferred))?[preferred,...cold.filter(t=>!sameTier(t,preferred))]:cold;
+ const attempts:FullPreviewAttempt[]=[];
+ for(const tier of trials){
+  const model=await build(tier),rawBytes=fullGeometryBytes(model);
+  // Preserve the established schematic policy and avoid scanning rejected
+  // drafts twice. Exact indexing still gets a last chance at every true LOD.
+  const finalSchematic=!schematic||tier.schematic==="far";
+  const optimize=(rawBytes<=limit&&rawBytes>=48*1024*1024)||(rawBytes>limit&&finalSchematic);
+  const delivery=optimize?compactFullCity(model):model;
+  const bytes=delivery===model?rawBytes:fullGeometryBytes(delivery);
+  attempts.push({...tier,bytes});
+  if(bytes<=limit)return {tier,model:{...delivery,facts:{...delivery.facts,
+   ...(schematic?{"Schematic facade detail":tier.schematic}:{}),
+   "Full preview requested LOD":requested,"Full preview delivered LOD":tier.geometry,
+   "Full preview LOD fallback":requested===tier.geometry?"none":"geometry budget ("+requested+" → "+tier.geometry+")",
+   "Full preview bytes":bytes,"Full preview unindexed bytes":rawBytes,
+   "Full preview budget trials":attempts.map(v=>v.schematic+":"+v.bytes).join(", "),
+   "Full preview geometry trials":attempts.map(v=>v.geometry+"/"+v.schematic+":"+v.bytes).join(", "),
+  }}};
+ }
+ throw Error("Full district still exceeds the Gallery geometry budget at geometry Far; enable game chunks.");
+}
 const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
-  const showArchiveShells=values.heightMode!=="archive"&&values.archiveBuildings!=="off";
-  if(!showArchiveShells)return baseStreet.build(values);
-  const jobs=draftJobs(areaTiles,draftOwners,promotedGroups);
-  const excluded=new Set(jobs.map(x=>x.source.id));
-  const lod=values.lod==="near"||values.lod==="far"?values.lod:"mid";
-  const cold:readonly FacadeLod[]=lod==="near"?["near","mid","far"]:lod==="mid"?["mid","far"]:["far"];
-  const key=fullPreviewRecipe(values),remembered=key===undefined?undefined:fullPreviewTiers.get(key);
-  // Revalidate the remembered result. If it no longer fits, preserve the
-  // canonical ordinary sequence for all other tiers, finest first.
-  const trials=remembered!==undefined&&cold.includes(remembered)?[remembered,...cold.filter(v=>v!==remembered)]:cold;
-  const attempts=[] as {lod:FacadeLod;bytes:number}[];
-  for(const schematic of trials){
-   const draft=new Survey(lod,schematic),bulk=new Survey(lod,schematic);
-   const [,bulkOwners]=await Promise.all([drawDraftJobs(jobs,draft,"panorama"),drawBulkDistrictOwners(bulk)]);
-   const withDraft=streetCard(buildDistrictDressing,v=>{
-     const region=buildRegionalContext(v,excluded,schematic);
-     return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,schematicBaseGroups:jobs.filter(job=>job.owner.base).length,bulkExpansionSourceOwners:bulkOwners}};
-   });
-   const model=await withDraft.build(values);
-   const rawBytes=fullGeometryBytes(model);
-   // Preserve the established schematic-tier policy. Compact only the chosen
-   // payload, or use exact indexing to rescue the unavoidable final Far tier.
-   // Redundant rejected Near/Mid batches are never scanned a second time.
-   const optimize=(rawBytes<=fullGeometryLimit && rawBytes>=48*1024*1024) ||
-     (rawBytes>fullGeometryLimit && schematic==="far");
-   const delivery=optimize?compactFullCity(model):model;
-   const bytes=delivery===model?rawBytes:fullGeometryBytes(delivery);
-   attempts.push({lod:schematic,bytes});
-   if(bytes<=fullGeometryLimit){
-    rememberFullPreviewTier(key,schematic);
-    return {...delivery,facts:{...delivery.facts,"Schematic facade detail":schematic,
-     "Full preview bytes":bytes,"Full preview unindexed bytes":rawBytes,
-     "Full preview budget trials":attempts.map(v=>v.lod+":"+v.bytes).join(", ")}};
-   }
-   if(schematic===remembered&&key!==undefined)fullPreviewTiers.delete(key);
-  }
-  throw Error("Full district still exceeds the Gallery geometry budget at schematic Far; enable game chunks.");
+ const showArchiveShells=values.heightMode!=="archive"&&values.archiveBuildings!=="off";
+ const key=fullPreviewRecipe(values),preferred=key===undefined?undefined:fullPreviewTiers.get(key);
+ const jobs=showArchiveShells?draftJobs(areaTiles,draftOwners,promotedGroups):[];
+ const excluded=new Set(jobs.map(x=>x.source.id));
+ const schematicBaseGroups=jobs.filter(job=>job.owner.base).length;
+ const result=await buildBudgetedFullDistrict(geometryLod(values),async ({geometry,schematic})=>{
+  const effective={...values,lod:geometry};
+  if(!showArchiveShells)return baseStreet.build(effective);
+  const draft=new Survey(geometry,schematic),bulk=new Survey(geometry,schematic);
+  const [,bulkOwners]=await Promise.all([drawDraftJobs(jobs,draft,"panorama"),drawBulkDistrictOwners(bulk)]);
+  const withDraft=streetCard(buildDistrictDressing,v=>{
+   const region=buildRegionalContext(v,excluded,schematic);
+   return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,schematicBaseGroups,bulkExpansionSourceOwners:bulkOwners}};
+  });
+  return withDraft.build(effective);
+ },{schematic:showArchiveShells,...(preferred?{preferred}:{})});
+ rememberFullPreviewTier(key,result.tier);
+ return result.model;
 }};
+
 export default stagedGallery([districtCard,...cards,artemyevskayaShellCard,artemyevskayaClinicCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
   {profile:"landscape",floor:"none",sky:"day"});
