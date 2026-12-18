@@ -73,7 +73,7 @@ const roadW=(cls:string)=>cls==="1"||cls==="2"?12:cls==="3"||cls==="4"?9.3:cls==
  * neighboring chunk cannot recolour, rescale, duplicate or randomly swap an address. */
 import {reviewedSourceFragment} from "../chunks/15-21490-9902/reviewed-corridor-ids";
 export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<string>,northComparison:boolean,
- onlyTile?:string, showBuildings=true,promoteReviewedNorth=false,replacedCrossingAxes?:ReadonlySet<string>,authoredSeam?:SourceSeamOverride):GalleryModel{
+ onlyTile?:string, showBuildings=true,promoteReviewedNorth=false,replacedCrossingAxes?:ReadonlySet<string>,authoredSeam?:SourceSeamOverride,overviewCapsOnly=false):GalleryModel{
  let groupCount=0,partCount=0,featureCount=0,emptyHeight=0;const meshes:GalleryMesh[]=[];const ids=new Set<string>();
  const active=tiles.filter(t=>t.available&&(!onlyTile||t.key===onlyTile)).map(tile=>({...tile,streets:tile.streets.filter(f=>
    !(f.kind==="crossing"&&replacedCrossingAxes?.has(f.id))&&
@@ -87,8 +87,7 @@ export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<st
    for(const p of g.parts){const stem="source.g"+g.id+".p"+p.id;partCount++;
     const tr=get(p.h===null?"footprints":"roofs"),r0=tr.ix.length;
     for(const poly of p.polys)top(tr,poly,p.h??.013);tr.range(stem+".top",r0);
-    if(p.h!==null){const w=get("walls"),start=w.ix.length;for(const poly of p.polys)walls(w,poly,p.h);w.range(stem+".side",start);}
-    else emptyHeight++;}}
+    if(p.h===null)emptyHeight++;else if(!overviewCapsOnly){const w=get("walls"),start=w.ix.length;for(const poly of p.polys)walls(w,poly,p.h);w.range(stem+".side",start);}}}
   for(const f of tile.streets){
     // The active inventory already suppresses every reviewed replacement.
     const type:Surface=f.kind==="road"?"roads":f.kind==="green"?"greens":f.kind==="walk"?"walks":f.kind==="parking"?"parking":"crossings";

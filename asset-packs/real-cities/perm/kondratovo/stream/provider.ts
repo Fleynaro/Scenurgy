@@ -46,9 +46,11 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const f=Object.values(distant)[0];if(!f)throw Error("Overview not installed.");const o=(await f()).default;
   const draftsOn=v.heightMode!=="archive"&&v.archiveBuildings!=="off";
   const draftIds=draftsOn?new Set([...draftOwners.keys()].filter(id=>!archiveOnly.has(id))):none;
-  const plain=archiveDistrict(o,new Set([...archiveOnly,...draftIds]),false,undefined,v.archiveBuildings!=="off");
-  const draftOutline=archiveDistrict(o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>draftIds.has(b.id))})),none,false);
-  const selected=o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>archiveOnly.has(b.id))})),hi=archiveDistrict(selected,none,false);
+  // The expanded bird's-eye map preserves footprint geometry and road topology.
+  // Walls remain fully generated in normal game cells (including their Far LOD).
+  const plain=archiveDistrict(o,new Set([...archiveOnly,...draftIds]),false,undefined,v.archiveBuildings!=="off",false,undefined,undefined,expand);
+  const draftOutline=archiveDistrict(o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>draftIds.has(b.id))})),none,false,undefined,true,false,undefined,undefined,expand);
+  const selected=o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>archiveOnly.has(b.id))})),hi=archiveDistrict(selected,none,false,undefined,true,false,undefined,undefined,expand);
   const inks=hi.meshes.map(m=>({...m,part:"overview-reviewed/"+m.part,material:m.material+"/reviewed",color:(m.part.endsWith("/roofs")?[.54,.43,.36]:[.73,.63,.49]) as readonly[number,number,number]}));
   const draftInks=draftOutline.meshes.map(m=>({...m,part:"overview-draft/"+m.part,material:m.material+"/draft",color:(m.part.endsWith("/roofs")?[.43,.46,.47]:[.63,.65,.59]) as readonly[number,number,number]}));
   const extension=new Survey("far");if(expand){drawDistrictExpansion(extension,undefined,true);if(v.archiveBuildings!=="off")drawBulkDistrictOverview(extension);}
