@@ -56,3 +56,7 @@ All eight mapped entrances, the source 1:1 horizontal layout and other elevation
 ## No. 12: continuous L-shaped courtyard front
 
 Ten public courtyard panoramas show the north-facing and west-facing legs of source 105880519. The real area reads as sand-lime brick with flat window banks, three localized upper loggia runs (12 units), an exterior dark trim line above entrances, and a completely blank north-end gable. The calibrated local mesh varies sash width and stair-window height, using the original archive edges. Tree-covered details, roof elevation, all six named source entry anchors, source footprint and non-courtyard walls are preserved rather than extrapolated.
+
+## Long No. 2: opposite street and courtyard faces
+
+Source 105902963 is the L-shaped building west of the playground, distinct from the smaller same-numbered house. Three west-side street stations in 2025 and five east-facing courtyard stations in 2023 were rectified separately against the original wall edge positions. The west shows long shallow bands with masonry gaps and mixed timber/metal/PVC treatments. The east has flat windows, two short white loggia stacks, and a blind south terminal wall with a visible divider/drain trim. The 19 west bands and eight court loggia units model only readable geometry across these two facades; west lower rows behind foliage stay provisional. All six existing entry anchors, source footprint, roof and other elevations remain unchanged.
