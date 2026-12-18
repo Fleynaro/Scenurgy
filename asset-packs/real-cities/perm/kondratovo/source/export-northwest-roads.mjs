@@ -13,7 +13,8 @@ for(const [id,pieces] of [...all].sort(([a],[b])=>a.localeCompare(b))){
  if(!pts.length||!pts.every(([x,z])=>x*.01<(-.000587667*59168)&&z*.01>=(-.001069*111376.7)))continue;
  // All pieces lie in this sector regardless of orientation/arclength midpoint.
  const tile=pieces[0].owner.replaceAll('/','-'),d=path.join(root,'chunks',tile,'roads-nw');
- fs.mkdirSync(d,{recursive:true});fs.writeFileSync(path.join(d,'r'+id+'.ts'),'import {northwestRoad} from "../../../construction/northwest-road";\nexport const road=northwestRoad("'+id+'",'+JSON.stringify(pieces)+' as const);\n');
+ const extra=id==="19391052"?{heading:'import {withNorthwestMixedDrive} from "../../15-21490-9903/streets/northwest-mixed-drive";\n',before:"withNorthwestMixedDrive(",after:")"}:{heading:"",before:"",after:""};
+ fs.mkdirSync(d,{recursive:true});fs.writeFileSync(path.join(d,'r'+id+'.ts'),'import {northwestRoad} from "../../../construction/northwest-road";\n'+extra.heading+'export const road='+extra.before+'northwestRoad("'+id+'",'+JSON.stringify(pieces)+' as const)'+extra.after+';\n');
  reg.push('  "'+id+'":()=>import("../chunks/'+tile+'/roads-nw/r'+id+'").then(m=>m.road),');
 }
 fs.writeFileSync(path.join(root,'stream','roads-nw.ts'),'/** Standalone road cards; do not append these meshes over the same archive roads. */\nexport const northwestRoadInspectors={\n'+reg.join('\n')+'\n} as const;\n');
