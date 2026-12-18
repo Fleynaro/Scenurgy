@@ -1,0 +1,173 @@
+{
+  "evidence": "Public approach photographs show the red base, pale upper panels, continuing middle bands and existing folded stacks. Aperture size and rhythm are schematic; no new entry, fixture, interior or hidden face.",
+  "faces": [
+    {
+      "bays": [
+        "window",
+        "window"
+      ],
+      "edge": 7,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408607681_648817004_23_1758367786",
+        "1408609047_648817319_23_1758718069"
+      ]
+    },
+    {
+      "bays": [],
+      "edge": 8,
+      "finish": "paint band only, no asserted opening",
+      "stationIds": [
+        "1408607681_648817004_23_1758367786",
+        "1408609047_648817319_23_1758718069"
+      ]
+    },
+    {
+      "bays": [
+        "window",
+        "window"
+      ],
+      "edge": 9,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408607681_648817004_23_1758367786",
+        "1408609047_648817319_23_1758718069"
+      ]
+    },
+    {
+      "bays": [],
+      "edge": 10,
+      "finish": "paint band only, no asserted opening",
+      "stationIds": [
+        "1408607681_648817004_23_1758367786",
+        "1408609047_648817319_23_1758718069"
+      ]
+    },
+    {
+      "bays": [
+        "window",
+        "loggia"
+      ],
+      "edge": 11,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408607681_648817004_23_1758367786",
+        "1408609047_648817319_23_1758718069"
+      ]
+    },
+    {
+      "bays": [],
+      "edge": 12,
+      "finish": "paint band only, no asserted opening",
+      "stationIds": [
+        "1408608331_648820195_23_1758367791",
+        "1408604003_648823672_23_1727949834"
+      ]
+    },
+    {
+      "bays": [
+        "window",
+        "window",
+        "loggia",
+        "window"
+      ],
+      "edge": 13,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408609047_648817319_23_1758718069",
+        "1408608331_648820195_23_1758367791"
+      ]
+    },
+    {
+      "bays": [],
+      "edge": 14,
+      "finish": "paint band only, no asserted opening",
+      "stationIds": [
+        "1408609047_648817319_23_1758718069",
+        "1408608331_648820195_23_1758367791"
+      ]
+    },
+    {
+      "bays": [
+        "loggia",
+        "window",
+        "window",
+        "loggia"
+      ],
+      "edge": 15,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408608331_648820195_23_1758367791",
+        "1408604003_648823672_23_1727949834"
+      ]
+    },
+    {
+      "bays": [],
+      "edge": 16,
+      "finish": "paint band only, no asserted opening",
+      "stationIds": [
+        "1408604003_648823672_23_1727949834",
+        "1408603740_648823763_23_1603099677"
+      ]
+    },
+    {
+      "bays": [
+        "window",
+        "loggia",
+        "window",
+        "window"
+      ],
+      "edge": 17,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408608331_648820195_23_1758367791",
+        "1408604003_648823672_23_1727949834"
+      ]
+    },
+    {
+      "bays": [],
+      "edge": 18,
+      "finish": "paint band only, no asserted opening",
+      "stationIds": [
+        "1408609047_648817319_23_1758718069",
+        "1408608331_648820195_23_1758367791"
+      ]
+    },
+    {
+      "bays": [
+        "loggia",
+        "window"
+      ],
+      "edge": 19,
+      "finish": "observed band and schematic bay rhythm",
+      "stationIds": [
+        "1408608331_648820195_23_1758367791",
+        "1408604003_648823672_23_1727949834"
+      ]
+    }
+  ],
+  "heightM": 30,
+  "owner": "105884744",
+  "stations": {
+    "1408603740_648823763_23_1603099677": [
+      1924.7012,
+      1716.3869
+    ],
+    "1408604003_648823672_23_1727949834": [
+      1927.3061,
+      1717.2869
+    ],
+    "1408607681_648817004_23_1758367786": [
+      1963.7445,
+      1783.4117
+    ],
+    "1408608331_648820195_23_1758367791": [
+      1970.2068,
+      1751.7837
+    ],
+    "1408609047_648817319_23_1758718069": [
+      1977.2899,
+      1780.2998
+    ]
+  }
+}

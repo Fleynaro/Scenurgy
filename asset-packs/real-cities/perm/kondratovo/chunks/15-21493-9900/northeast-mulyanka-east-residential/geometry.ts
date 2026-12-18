@@ -1,6 +1,7 @@
 import {Survey,observedCard,type Ink,type XYZ} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import baked from "./generated.json";
+import {drawKufonina18PublicElevation,kufonina18PublicElevationEvidence} from "./kufonina18-public-east-facets";
 import {drawKufoninaEastThroughWalk,kufoninaEastThroughBounds} from "../kufonina-east-through-walk";
 import {drawObservedPublicCourt} from "./observed-court";
 import {drawKufoninaPublicLawnPlants,drawKufoninaLawnSapling} from "./observed-park-lawn";
@@ -45,6 +46,9 @@ export function makeEastResidentialOwner(id:EastResidentialId){
     if(r===0&&id===seam.a&&i===seam.aEdge)continue;
     const bottom=r===0&&id===seam.b&&i===seam.bEdge?source.building[seam.a as EastResidentialId].height:0;
     const normal:XYZ=[sign*n/len,0,-sign*e/len],wall=key+".wall."+r+"."+i;
+    if(r===0&&id===kufonina18PublicElevationEvidence.owner&&raw.height===kufonina18PublicElevationEvidence.heightM&&
+      drawKufonina18PublicElevation(s,wall,i,len,raw.height,(u,y)=>[a[0]!-cx+e*u/len,y,a[1]!-cz+n*u/len],normal))
+     continue;
     if(r!==0||!ev?.face.includes(i)){
      s.quad(wall,"archiveMeasuredWall","baseGray",xyz(a,bottom),xyz(b,bottom),xyz(b,raw.height),xyz(a,raw.height),normal);
      continue;
