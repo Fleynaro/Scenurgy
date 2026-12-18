@@ -21,6 +21,9 @@ export const swatches = {
   warmBrick:[0xc3a574,"brick",.83,0,"masonry"], goldBrick:[0xd0ae70,"brick",.81,0,"masonry"],
   storefrontGreen:[0x538546,"enamel",.63,.19,"metal"], storeOrange:[0xcc772c,"enamel",.65,.19,"metal"],
   mustardPanel:[0xcaa251,"plaster",.87,0,"concrete"], salmonPanel:[0x9f6e5f,"plaster",.88,0,"concrete"],
+  // Paint derived from the two public 2026 Yablokova facade views, not foliage or baked lighting.
+  yablokovaMuralOlive:[0x777951,"plaster",.87,0,"concrete"],yablokovaMuralOutline:[0xb6b593,"plaster",.81,0,"paint"],
+  yablokovaMuralGold:[0xcaa740,"plaster",.83,0,"paint"],
   warmBand:[0xab865e,"brick",.83,0,"masonry"], deepBrick:[0x715249,"brick",.84,0,"masonry"],
   darkBrick:[0x664a43,"brick",.84,0,"masonry"], terra:[0x9b491f,"metal",.72,.38,"metal"],
   bloom:[0xc2c9b6,"plaster",.91,0,"foliage"], soil:[0x62574b,"stone",.97,0,"soil"],

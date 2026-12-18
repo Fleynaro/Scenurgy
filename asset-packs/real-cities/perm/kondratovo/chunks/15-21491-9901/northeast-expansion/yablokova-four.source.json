@@ -1,0 +1,63 @@
+{
+  "id": "5733085417",
+  "labelId": "6013132796",
+  "number": "4",
+  "streetId": "1656375",
+  "heightM": 48,
+  "registeredEntrances": 0,
+  "stationDate": "2026-09-15",
+  "stationIds": [
+    "1408496476_648921160_23_1788419046",
+    "1408507710_648914294_23_1788418030"
+  ],
+  "earlierComparison": "1408494712_648923743_23_1758789004",
+  "outerCorners": "The long northwest elevation and northeast terminal wall were independently matched to the two September 2026 views.",
+  "fragments": [
+    {
+      "tile": "15/21491/9901",
+      "index": 564,
+      "vectorSha256": "85596d4e58254913342159fe3fd785baef5ad4f1691f2000baddfef1b56215af",
+      "ring": [
+        [
+          884.57018,
+          679.93373
+        ],
+        [
+          875.99851,
+          693.57824
+        ],
+        [
+          893.45067,
+          704.76893
+        ],
+        [
+          893.45494,
+          685.64816
+        ]
+      ]
+    },
+    {
+      "tile": "15/21492/9901",
+      "index": 1253,
+      "vectorSha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7",
+      "ring": [
+        [
+          893.49034,
+          704.76894
+        ],
+        [
+          945.56861,
+          738.06355
+        ],
+        [
+          954.14043,
+          724.37968
+        ],
+        [
+          893.49461,
+          685.64817
+        ]
+      ]
+    }
+  ]
+}
