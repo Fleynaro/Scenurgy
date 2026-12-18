@@ -14,6 +14,7 @@ export const swatches = {
   civicBlue:[0x5c82a7,"plaster",.88,0,"concrete"], civicYellow:[0xb9ae54,"plaster",.88,0,"concrete"],
   civicLime:[0x9cab50,"plaster",.89,0,"concrete"], civicApricot:[0xb67a4d,"plaster",.89,0,"concrete"],
   civicFoundation:[0x5b6570,"concrete",.92,0,"concrete"],
+  observedLarch:[0x945d3d,"timber",.82,0,"wood"], observedLarchPale:[0xa26743,"timber",.85,0,"wood"],
   // Warm metal and oxidized copper for photographed roof finials; no baked shine.
   // Neutral thin sheet glass, chosen only by the two-date open transit shelter.
   transitClearGlazing:[0xbdcbc9,"glass",.25,.04,"glass"],

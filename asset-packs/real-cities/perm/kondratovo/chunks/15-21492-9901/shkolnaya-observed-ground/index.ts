@@ -14,12 +14,14 @@ import {public4071072825,public4071072825Bounds} from "../observed-public-407107
 
 import {drawClinicVerge,clinicVergeBounds} from "../observed-clinic-verge";
 
+import {drawOutdoorArtemyevskayaWalk,outdoorArtemyevskayaWalkBounds} from "../observed-artemyevskaya-street-walk";
+
 const sharedBounds:Record<string,readonly number[]>={...data.bounds};
-for(const [cell,b] of [...Object.entries(yablokovaCourtyardBounds),...Object.entries(shkolnayaInnerPassageBounds),...Object.entries(shkolnayaEastExitBounds),...Object.entries(tealCourtBounds),...Object.entries(shkolnayaCrossingVergeBounds),...Object.entries(public4071072825Bounds),...Object.entries(clinicVergeBounds)]){
+for(const [cell,b] of [...Object.entries(yablokovaCourtyardBounds),...Object.entries(shkolnayaInnerPassageBounds),...Object.entries(shkolnayaEastExitBounds),...Object.entries(tealCourtBounds),...Object.entries(shkolnayaCrossingVergeBounds),...Object.entries(public4071072825Bounds),...Object.entries(clinicVergeBounds),...Object.entries(outdoorArtemyevskayaWalkBounds)]){
  const p=sharedBounds[cell];
  sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
 }
-export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds & typeof shkolnayaInnerPassageBounds & typeof shkolnayaEastExitBounds & typeof tealCourtBounds & typeof shkolnayaCrossingVergeBounds & typeof public4071072825Bounds & typeof clinicVergeBounds>;
+export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds & typeof shkolnayaInnerPassageBounds & typeof shkolnayaEastExitBounds & typeof tealCourtBounds & typeof shkolnayaCrossingVergeBounds & typeof public4071072825Bounds & typeof clinicVergeBounds & typeof outdoorArtemyevskayaWalkBounds>;
 export const shkolnayaObservedGroundMetrics=data.metrics;
 export const shkolnayaObservedGroundEvidence=source.observations;
 type Props={tag:string;kind:string;at:readonly number[];cell:string;height?:number;radius?:number;ends?:readonly (readonly number[])[]};
@@ -80,5 +82,5 @@ export function drawShkolnayaObservedGround(s:Survey,cell?:string){
  const courtyard=drawYablokovaCourtyard(s,cell);
  const passage=drawShkolnayaInnerPassage(s,cell);
  const eastExit=drawShkolnayaEastExit(s,cell);
- return {triangles,items,frontage,courtyard,passage,eastExit,tealCourt:drawTealCourt(s,cell),verges:drawShkolnayaCrossingVerges(s,cell),publicExterior:public4071072825.place(s,cell),clinicVerge:drawClinicVerge(s,cell)};
+ return {triangles,items,frontage,courtyard,passage,eastExit,tealCourt:drawTealCourt(s,cell),verges:drawShkolnayaCrossingVerges(s,cell),publicExterior:public4071072825.place(s,cell),clinicVerge:drawClinicVerge(s,cell),outdoorStreetWalk:drawOutdoorArtemyevskayaWalk(s,cell)};
 }
