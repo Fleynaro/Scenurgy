@@ -63,6 +63,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  await drawDraftJobs(jobs,drafts,"panorama");
  if(westMouth)westMouth.drawNortheastKamskayaWestMouth(s,id);
  if(eightWest)eightWest.drawEightWestCrossings(s,src.tiles,id);
+ if(v.heightMode!=="archive"&&/^x(?:-1|0)-z[012]$/.test(id)){const frontage=await import("../chunks/15-21490-9902/north-central-draft/eight-west-frontage");frontage.drawEightWestFrontage(s,src.tiles,id);}
  if(newCrossings){const guidance=await import("../chunks/northeast-kamskaya-guidance");guidance.drawNortheastKamskayaGuidance(s,id);}
  if(newCrossings){newCrossings.drawNortheastRecordedCrossings(s,id);const verges=await import("../chunks/15-21491-9902/northeast-kamskaya-verges");verges.drawNortheastKamskayaVerges(s,id);}
  if(newCrossings&&id==="x2-z2"){const hump=await import("../chunks/15-21490-9902/northeast-kamskaya-hump");hump.drawNortheastKamskayaHump(s,id);}
