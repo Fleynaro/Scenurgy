@@ -30,3 +30,17 @@ Gameplay owner: x4-z-3; no additional game cell for this source lot.
 Run `npx.cmd vitest run tests/unit/real-city-market-forecourt.test.ts`.
 See the [geographic owner guide](README.md) and the
 [area-wide parking registry](../../area/PARKING-AND-REGULATORS.md).
+
+## The separately observed row at the brick wall
+
+The same commercial address has a different narrow paved parking strip
+beside the rear brick wall. A nearer view (1408447485_649020842_23_1759224373,
+15 Sep 2025) shows three legible white separators and a sidewalk immediately
+against the wall. It is not part of 209743, and no raw picture is included.
+[brick-side-parking.ts](brick-side-parking.ts) retains the original shop
+6181363029 and service road 2293416 coordinates. The asphalt joins the
+existing class-8 ribbon edge, with a short independently measured footway
+and solid visible curb facing the stalls. The two clear positions are
+separately controlled, remain review-only and never spawn vehicles. Where
+the row fades around the corner, no third pose or extrapolated paving is
+made. Game owner x3-z-3 is independent of the accessible row on x4-z-3.
