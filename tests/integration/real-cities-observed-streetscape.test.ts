@@ -53,7 +53,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(court.length).toBeGreaterThan(0);
     expect(parts(cells[courtIndex]!,"sadovoe.court1478183.")).toEqual(court);
     expect(parts(archive,"sadovoe.court1478183.")).toEqual([]);
-    for(const [key,prefix] of [["x-2-z-2","sadovoe.play1551111855."],["x2-z2","kondratovo.ne.kamskayaWestMouth."],["x-2-z-2","sadovoe.drive10663828."]] as const){
+    for(const [key,prefix] of [["x-2-z-2","sadovoe.play1551111855."],["x2-z2","kondratovo.ne.kamskayaWestMouth."],["x-2-z-2","sadovoe.drive10663828."],["x-3-z-2","sadovoe.connector15231247."]] as const){
       const expected=parts(full,prefix);
       expect(expected.length,prefix).toBeGreaterThan(0);
       expect(cells.filter(cell=>parts(cell,prefix).length)).toHaveLength(1);
