@@ -69,6 +69,16 @@ Unengineered, explicitly drawn freshwater margins in modern Russian regions can 
 
 For a compact dry modern Russian town/settlement without a separately drawn mountain, an explicit `urbanRelief` request on the town, a contained District or a Context mask also permits restoring the low hills suppressed by the grade. Only unleased ground in the low-density inner fringe qualifies; a secondary solver fills from the real natural ground signal, not invented height noise. It retains the existing shared owner/collider/horizon sampler and road/parcel setbacks. No request, a locally authored zero, service/industrial use, American style and uncertain/unsupported occupancies keep the existing surface. [Rolling-fringe checks](../../../tests/integration/vector/russian-rolling-fringe.test.ts) verify two seeds, exact signed owner boundaries and actual driver ground rather than the shape function alone. [District and Context parity](../../../tests/integration/vector/district-rolling-outskirts.test.ts) checks the dry transition, protected street, adjacent ground, water veto and actual terrain vertices.
 
+A distant lake or river no longer disables that opt-in for a separate inland city on the
+same drawing. The lowland survey conservatively rejects a city when a freshwater
+envelope intersects its bounding box plus a 96 m bank margin. The existing
+per-station water, road, and lot checks still apply in the detached dry host.
+Same-city water, mountains with freshwater, authored zeroes and unsupported
+works keep the existing behavior. This is not a new default hill, and the
+same shared surface feeds far ground as well as the driving sampler.
+[Freshwater isolation checks](../../../tests/integration/vector/russian-fresh-basin-isolation.test.ts)
+compare actual terrain contacts and occupied lots in a two-town drawing.
+
 Run `npm exec -- vitest run tests/integration/vector-terrain.test.ts`. The checks read
 the actual indexed surfaces at signed boundaries and independently interpolate random
 interiors, including an oblique river meeting a lake and a road that must not dam it.

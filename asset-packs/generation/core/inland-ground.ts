@@ -1,4 +1,4 @@
-import type { Area, Bounds, Page, PageInput, Reservation, XZ } from "../contracts";
+import type { Area, Bounds, Feature, Page, PageInput, Reservation, XZ } from "../contracts";
 import { publicWay } from "../urban/sidewalk";
 import { streets } from "../urban/network";
 import { frontages } from "../urban/frontage";
@@ -10,7 +10,7 @@ import { distance, fade } from "../terrain/fields";
 import { inlandShoulders } from "../terrain/inland-shoulder";
 import { boundsOf, LIMITS, owner, PAGE_SIZE, pageBounds } from "./geometry";
 import { encloses, type Prepared } from "./prepare";
-import { expand, featureWidth, spatialIndex, touches } from "./spatial";
+import { expand, featureBounds, featureWidth, spatialIndex, touches } from "./spatial";
 
 type OwnerInput = Readonly<{
   surface: ReturnType<typeof surfaceFor>;
@@ -23,6 +23,13 @@ const pairBudget = 32;
 // a gradual bank never eats an occurrence arriving from an adjacent page.
 const occupancyReach = PAGE_SIZE + 12;
 const allowedAreas = new Set(["context", "city", "district", "settlement", "mountain", "forest"]);
+// A lake or river anywhere in the same document need not govern a
+// detached city. Keep a full 96 m surveyed bank band around the target
+// host, wider than the 84 m potential shoulder exclusion. Widths are
+// included in the query; a very narrow curve can conservatively veto.
+const freshSetback = 96;
+const freshWater = (f: Feature) =>
+  (f.kind === "area" && f.role === "lake") || (f.kind === "line" && f.role === "river");
 const key = ({ x, z }: Page) => x + ":" + z;
 const point = (p: XZ): Bounds => ({ min: p, max: p });
 
@@ -59,7 +66,8 @@ function rollingFringe(p:XZ,inset:number,surface:ReturnType<typeof surfaceFor>):
 
 /** First-size signed inland authoring pass. Areas with routed water,
  * reservations from mandatory actors, theatres or other unsupported work
- * keep their old entire surface. Close only genuine compact dry polygons;
+ * keep their original physical stage near each certified host. A separate
+ * water basin cannot flatten a west-side dry town. Close only genuine compact polygons;
  * no ordinary seed gains a hill or a second city survey. A compact Russian
  * low-rise author may opt in to restoring the existing low hills without
  * drawing a separate mountain. This uses exactly the same signed census.
@@ -76,8 +84,8 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   if ((map.context?.era??"modern")!=="modern" ||
       map.features.some(f=>(f.context?.era??"modern")!=="modern" ||
         (f.context?.cultivation??0)>0 || (f.context?.parkPaths??0)>0 ||
-        (f.kind==="area" ? !!f.enclosure || !allowedAreas.has(f.role) :
-          f.kind!=="line" || f.role!=="road" || featureWidth(f)>=17))) return;
+        (f.kind==="area" ? !!f.enclosure || (!freshWater(f) && !allowedAreas.has(f.role)) :
+          !freshWater(f) && (f.kind!=="line" || f.role!=="road" || featureWidth(f)>=17)))) return;
   const mountains=map.features.filter((f):f is Area=>f.kind==="area"&&f.role==="mountain"&&!f.id.startsWith("~auto:"));
   const cities=map.features.filter((f):f is Area=>f.kind==="area"&&
     (f.role==="city"||f.role==="settlement")&&!f.id.startsWith("~auto:"));
@@ -85,6 +93,12 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   const lowland=mountains.length===0 &&
     (map.context?.region==="russia" || map.features.some(f=>f.context?.region==="russia"));
   if(!mountains.length&&!lowland)return;
+  const waters=map.features.filter(freshWater);
+  // Existing explicit massif rules stay exactly as they were. Only a
+  // compact lowland shoulder earns independent hydrological admission.
+  if(mountains.length&&waters.length)return;
+  const freshwater=waters.length
+    ? spatialIndex(waters.map(value=>({bounds:featureBounds(value),value}))) : undefined;
   // Do not widen the existing mountainous pass or alter its regional
   // semantics. The new fallback is only for layouts with no explicit massif.
   const rollScopes = lowland ? map.features
@@ -107,6 +121,7 @@ export function inlandGround(prepared: Prepared, read: (page: Page) => OwnerInpu
   for(const city of cities) {
     const bounds=boundsOf(city.points);
     if(lowland) {
+      if(freshwater?.(expand(bounds,freshSetback)).length)continue;
       // Only a real request attached to this host, not another city's mask,
       // can start the cost of certifying the terrain.
       const requested=(city.context?.urbanRelief??map.context?.urbanRelief??0)>0 ||
