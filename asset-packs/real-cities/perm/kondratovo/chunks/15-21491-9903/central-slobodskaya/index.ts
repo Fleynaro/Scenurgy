@@ -6,6 +6,7 @@ import {drawSlobodskayaTimberFence,placeSlobodskayaTimberAnnex} from "./slobodsk
 import {drawGardenEntryApron,placeGardenEntryFacade} from "./garden-entry-front";
 import {placeSlobodskayaOutbuilding} from "./slobodskaya-outbuildings";
 import {placeNorthCentralWing} from "./north-central-wing";
+import {drawNorthGarageApron,placeNorthCentralGarage} from "./north-central-garages";
 import {placeReviewedCentralPublicFront} from "./reviewed-street-front";
 export {centralSlobodskayaHouses};
 export const centralSlobodskayaSource=source,centralSlobodskayaCells=Object.keys(source.bounds);
@@ -22,7 +23,7 @@ export function drawCentralSlobodskaya(s:Survey,activeGameCell?:string,overview=
  if(showArchiveBuildings)for(const item of source.owners){
   if(activeGameCell&&item.cell!==activeGameCell)continue;
   const house=localHouse(item.id);
-  const r=overview?house.placeOverview(s):showReviewedPublicFronts?(placeSvetlayaCornerFront(s,item.id,house)??placeSlobodskayaTimberAnnex(s,item.id,house)??placeGardenEntryFacade(s,item.id,house)??placeSlobodskayaOutbuilding(s,item.id,house)??placeNorthCentralWing(s,item.id,house)??placeReviewedCentralPublicFront(s,item.id,house)):house.placeBase(s);
+  const r=overview?house.placeOverview(s):showReviewedPublicFronts?(placeSvetlayaCornerFront(s,item.id,house)??placeSlobodskayaTimberAnnex(s,item.id,house)??placeGardenEntryFacade(s,item.id,house)??placeSlobodskayaOutbuilding(s,item.id,house)??placeNorthCentralWing(s,item.id,house)??placeNorthCentralGarage(s,item.id,house)??placeReviewedCentralPublicFront(s,item.id,house)):house.placeBase(s);
   groups++;sourceHeights+=r.sourceHeights;footprints+=r.footprintsOnly;
  }
  for(const [cell,tris] of Object.entries(roads)){
@@ -36,6 +37,7 @@ export function drawCentralSlobodskaya(s:Survey,activeGameCell?:string,overview=
   drawSvetlayaCornerApproach(s,activeGameCell,overview);
   drawSlobodskayaTimberFence(s,activeGameCell,overview);
   drawGardenEntryApron(s,activeGameCell,overview);
+  drawNorthGarageApron(s,activeGameCell,overview);
  }
  return {groups,sourceHeights,footprints,roadTriangles};
 }
