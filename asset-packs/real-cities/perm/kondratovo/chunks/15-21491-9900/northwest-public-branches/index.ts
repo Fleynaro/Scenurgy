@@ -1,3 +1,4 @@
+import {archivedStroiteleyParkWalkBounds,drawArchivedStroiteleyParkWalk} from "../stroiteley-archived-park-walk/index";
 import type {Survey} from "../../../../../construction/observed-model";
 import generated from "./network.generated.json";
 
@@ -7,7 +8,12 @@ const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<
 /** Original centerlines, explicit measured source contacts, and clipped provenance. */
 export const northwestPublicBranchesEvidence=generated;
 /** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
-export const northwestPublicBranchesBounds=generated.bounds as unknown as Readonly<Record<string,Box>>;
+const bounds:Record<string,Box>={...generated.bounds as unknown as Record<string,Box>};
+for(const [id,b] of Object.entries(archivedStroiteleyParkWalkBounds)){
+ const a=bounds[id];
+ bounds[id]=a?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:b;
+}
+export const northwestPublicBranchesBounds:Readonly<Record<string,Box>>=Object.freeze(bounds);
 /** Draw the union of validated public ribbons, or one independently streamed cell.
  * @param d destination metric Survey. @param cell omitted for the complete network.
  * @returns Number of modeled pavement triangles. */
@@ -23,5 +29,5 @@ export function drawNorthwestPublicBranches(d:Survey,cell?:string):number{
     n++;
    }
   }
- }return n;
+ }return n+drawArchivedStroiteleyParkWalk(d,cell);
 }
