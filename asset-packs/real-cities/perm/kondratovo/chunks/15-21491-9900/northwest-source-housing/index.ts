@@ -1,3 +1,4 @@
+import {polevayaLowerWestLoopEvidence} from "../polevaya-lower-west-loop/index";
 import {polevayaWestLoopEvidence} from "../polevaya-west-survey-loop/index";
 import {polevayaEastLinkEvidence} from "../polevaya-detstva-vodoprovodnaya/index";
 import {detstvaBerezLinkEvidence} from "../detstva-berezovaya-link/index";
@@ -25,10 +26,10 @@ interface Envelope {
  source:readonly (readonly [string,number,string,number])[];
 }
 /** One immutable descriptor per source building. Existing detailed buildings are excluded. */
-export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups,...polevayaEastLinkEvidence.groups,...polevayaWestLoopEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
+export const northwestHousing=({...generated.groups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups,...polevayaEastLinkEvidence.groups,...polevayaWestLoopEvidence.groups,...polevayaLowerWestLoopEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
 export const northwestHousingStitches=generated.stitchM2;
 const houses=Object.entries(northwestHousing);
-const archiveOnlyExpansion=new Set([...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups),...Object.keys(polevayaEastLinkEvidence.groups),...Object.keys(polevayaWestLoopEvidence.groups)]);
+const archiveOnlyExpansion=new Set([...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups),...Object.keys(polevayaEastLinkEvidence.groups),...Object.keys(polevayaWestLoopEvidence.groups),...Object.keys(polevayaLowerWestLoopEvidence.groups)]);
 const byCell=new Map<string,(typeof houses)[number][]>();
 const boxes:Record<string,Box>={};
 for(const entry of houses){
