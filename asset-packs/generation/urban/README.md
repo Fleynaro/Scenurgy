@@ -1621,3 +1621,10 @@ unmodified city seeds whose selected corridors cross different signed page bound
 [Neighbourhood errands](neighbourhood-errands.md) divides oversized plain
 forecourts into purpose-built arrival and activity space in established
 residential catchments. The original storefront and road remain intact.
+
+## District park rooms with separate play and activity areas
+
+[Park rooms](park-rooms.md) can give a deliberately equipped modern Russian
+park a real family court or a larger ball-practice and recovery compound.
+Both connect to the already admitted promenade without changing its route
+or borrowing land from an adjoining residential plot.

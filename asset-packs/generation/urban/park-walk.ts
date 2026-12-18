@@ -7,6 +7,7 @@ import { address, corners, cut, distance, heading, occupies, offset, relative, s
 import type { streets } from "./network";
 import { parkCourses, parkParams, parkSpineCourses, spineParams, type SpineWidth } from "./park-walk-paving";
 import { parkRestAllowed, type SpineBays } from "./park-spine-bays";
+import { planParkRoom } from "./park-rooms";
 import type { Slot } from "./pockets";
 import { allocate } from "./projection";
 import type { AccessCurve } from "./quay-access-paving";
@@ -258,14 +259,24 @@ export function parkWalks(
                 break;
               }
             }
-            if (!furnishings.length) return lot;
+            const room=planParkRoom(input,area,id,at,parkSpineCourses(curve,width,bays),quad=>{
+              const box=boundsOf(quad), g=support(quad);
+              return !!g && g.min>=4.999 && g.max<=5.001 && unclaimed(box) &&
+                quad.every(p=>surface.wetDistance(p)>=15&&(surface.seaDistance?.(p)??Infinity)>=35) &&
+                !input.reservations.some(r=>touches(r.bounds,box)) &&
+                !lots(expand(box,.1)).some(l=>touches(l.bounds,box)) &&
+                !roads(box).some(r=>occupies(quad,r.run)) &&
+                !limits(box).some(mask=>overlaps(quad,mask));
+            });
+            if (!furnishings.length&&!room) return lot;
             // Keep the original route owner and pivot even when an
             // asymmetrical recess grows past its bounds into a next page.
             const extent = (axis: keyof XZ) => 2 * Math.max(at[axis]-kept.bounds.min[axis],
               kept.bounds.max[axis]-at[axis]) + 0.001;
             const widthM = extent("x"), depthM = extent("z");
-            return {...lot, bounds:kept.bounds,width:widthM,depth:depthM,pavingWidth:widthM,
-              parkWalk:{footprint:kept.footprint,slots:[
+            const extentBounds=room?boundsOf([kept.bounds.min,kept.bounds.max,room.bounds.min,room.bounds.max]):kept.bounds;
+            return {...lot, bounds:extentBounds,width:widthM,depth:depthM,pavingWidth:widthM,
+              parkWalk:{footprint:kept.footprint,...(room&&{room}),slots:[
                 {id,at,width:widthM,depth:depthM,y:5,options:[{classId:"public-paving",
                   params:spineParams(at,curve,width,bays)}]},
                 ...furnishings,

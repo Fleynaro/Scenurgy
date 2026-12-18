@@ -4,6 +4,7 @@ import { inferDistrict, type SoftDistrict } from "./soft-district";
 import { gateRise } from "./village-gates";
 import { promenades } from "./promenade";
 import { parkWalks } from "./park-walk";
+import type { ParkRoomPlan } from "./park-rooms";
 import { boulevardFootLinks } from "./boulevard-foot/plan";
 import { signedFitnessGrounds, type FitnessLease } from "./sports/fitness-siting";
 import { reachesSidewalk, servicedBy, type CourtGate } from "./court-access";
@@ -43,7 +44,8 @@ export interface Parcel {
   /** Optional light-industry lease; never a fallback house or exhibition. */
   readonly industrialCorner?: true;
   /** A signed public-only walk reservation, not a buildable lot or motor gate. */
-  readonly parkWalk?: { readonly slots: readonly Slot[]; readonly footprint: readonly Bounds[] };
+  readonly parkWalk?: { readonly slots: readonly Slot[]; readonly footprint: readonly Bounds[];
+    readonly room?: ParkRoomPlan };
   /** Shared public verge, admitted only on a surviving native sidewalk. */
   readonly promenade?: {
     readonly start: boolean;

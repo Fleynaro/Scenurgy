@@ -95,6 +95,7 @@ import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
 import { workdayFront } from "./workday-frontage";
 import { neighbourhoodErrands } from "./neighbourhood-errands";
+import { parkRoomStock } from "./park-rooms";
 import { groceryOffer } from "./grocery-frontage";
 import { dualFrontageBounds, dualFrontageReach, dualFrontageStockFits,
   dualFrontGrocery, mayHaveDualFrontage, mayHavePrivateRearCourt, privateRearCourt } from "./dual-front-grocery";
@@ -948,6 +949,11 @@ export async function infill(
       }
     }
     if (!local && !garden && !roadOwner) continue;
+    let admittedParkRoom=false;
+    if(local&&lot.parkWalk?.room&&inBounds(input.bounds,lot.at)){
+      const built=await parkRoomStock(lot.parkWalk.room,input,(s,k,c)=>stockRequest(input,lot,s,k,c));
+      if(built){slots=[...slots,...built.slots];certifiedStock=built.stock;admittedParkRoom=true;}
+    }
     let rearMotorCourt:Slot|undefined;
     const parkingReports=new Map<string,ReturnType<typeof parkingReceipt>>();
     let greenCourse: ReturnType<typeof groveTrail>;
@@ -1276,8 +1282,10 @@ export async function infill(
       bank.push(cut);
       drives.set(road, bank);
     }
-    if (lot.parkWalk)
+    if (lot.parkWalk) {
       reservations.push(...lot.parkWalk.footprint.map((bounds, i) => ({ id: lot.id + ":" + String(i), bounds })));
+      if(admittedParkRoom) reservations.push(...(lot.parkWalk.room?.footprint??[]).map((bounds,i)=>({id:lot.id+":room:"+i,bounds})));
+    }
     else reservations.push(expandedMotorEstate&&lot.spaciousEstate ? {id:lot.id,bounds:lot.spaciousEstate.bounds}
       : garden ? claim(lot, slots) : { id: lot.id, bounds: dualBounds ?? lot.bounds });
     if (!local) continue;
