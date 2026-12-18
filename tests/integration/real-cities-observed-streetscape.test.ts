@@ -23,6 +23,7 @@ const scLaneCells = ["x0-z-3","x1-z-3"] as const;
 const landscapeCells = ["x-3-z-2","x-2-z-2"] as const;
 const bankCells = ["x3-z-4","x3-z-5",...eastCrossingCells] as const;
 const fourCourtCells = ["x0-z-1","x1-z-1"] as const;
+const scWestCells = ["x-1-z-3","x-1-z-4","x0-z-3","x0-z-4"] as const;
 const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
   .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
 
@@ -36,7 +37,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -78,7 +79,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(scLaneParts.every(p=>p.length>0)).toBe(true);
     expect([...new Set(scLaneParts.flat())].sort()).toEqual(parts(full,"sc.lane2293416"));
     expect(parts(archive,"sc.lane2293416")).toEqual([]);
-    for(const [keys, prefix] of [[landscapeCells,"sadovoe.residential."],[bankCells,"sadovoe.reviewedBank371."],[fourCourtCells,"fourcourt."]] as const){
+    for(const [keys, prefix] of [[landscapeCells,"sadovoe.residential."],[bankCells,"sadovoe.reviewedBank371."],[fourCourtCells,"fourcourt."],[scWestCells,"sc.westLink11852634"]] as const){
       const chunkParts=(await Promise.all(keys.map(key=>card.spatial!.cell(values,key,"mid")))).map(m=>parts(m,prefix));
       expect(chunkParts.every(p=>p.length>0),prefix).toBe(true);
       expect([...new Set(chunkParts.flat())].sort(),prefix).toEqual(parts(full,prefix));
