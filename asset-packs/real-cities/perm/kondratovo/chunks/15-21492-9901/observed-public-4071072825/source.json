@@ -1,0 +1,60 @@
+{
+  "owner": "4071072825",
+  "type": "generalized-civic-block",
+  "tile": "15/21492/9901",
+  "row": 1285,
+  "archiveSha256": "503e3df5cdb71783988eb88c1b37e1f70237e29a09a78c75de09d6b1d51d1dc7",
+  "archiveHeightM": 9,
+  "ring": [
+    [
+      911.83939,
+      957.42059
+    ],
+    [
+      974.39434,
+      957.43534
+    ],
+    [
+      974.40843,
+      899.64002
+    ],
+    [
+      911.85257,
+      899.62526
+    ]
+  ],
+  "approximation": {
+    "visibleWindowRows": 3,
+    "roofUpstandM": 11.55,
+    "heightBasis": "archive main height; photographed roof upstand approximated, not surveyed",
+    "extentBasis": "generalized archive rectangle, not detailed footprint",
+    "unknown": "west elevation, interior, grounds, door positions, and operational details not modeled"
+  },
+  "views": [
+    {
+      "id": "1408511325_648900551_23_1758789610",
+      "date": "2025-09-15",
+      "side": "east"
+    },
+    {
+      "id": "1408508451_648897637_23_1788418695",
+      "date": "2026-09-15",
+      "side": "east-north"
+    },
+    {
+      "id": "1408507340_648895609_23_1758789601",
+      "date": "2025-09-15",
+      "side": "north-east"
+    },
+    {
+      "id": "1408509810_648908413_23_1758788974",
+      "date": "2025-09-15",
+      "side": "south-east"
+    },
+    {
+      "id": "1408506533_648911239_23_1788418925",
+      "date": "2026-09-15",
+      "side": "south"
+    }
+  ]
+}

@@ -9,6 +9,11 @@ type Finish = readonly [rgb:number, stock:GalleryStock, roughness:number, metall
 /** Physical pigment only, no lighting/photo in textures. The runtime samples the metre-space
  * stock procedurally at the selected material-quality tier independently of geometrical LOD. */
 export const swatches = {
+  // Painted exterior panels from public panoramas; no photographic texture or baked light.
+  civicCream:[0xccbea5,"plaster",.91,0,"concrete"], civicGreen:[0x609575,"plaster",.88,0,"concrete"],
+  civicBlue:[0x5c82a7,"plaster",.88,0,"concrete"], civicYellow:[0xb9ae54,"plaster",.88,0,"concrete"],
+  civicLime:[0x9cab50,"plaster",.89,0,"concrete"], civicApricot:[0xb67a4d,"plaster",.89,0,"concrete"],
+  civicFoundation:[0x5b6570,"concrete",.92,0,"concrete"],
   // Warm metal and oxidized copper for photographed roof finials; no baked shine.
   // Neutral thin sheet glass, chosen only by the two-date open transit shelter.
   transitClearGlazing:[0xbdcbc9,"glass",.25,.04,"glass"],
