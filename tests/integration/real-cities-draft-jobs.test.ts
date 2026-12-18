@@ -28,3 +28,21 @@ it("rejects duplicated provisional source ownership instead of drawing twice", (
   const owners = new Map<string, DraftOwner>([["draft",{draw: () => undefined}]]);
   expect(() => draftJobs([tile(duplicate), tile(duplicate)],owners,new Set())).toThrow("Duplicate Kondratovo draft source");
 });
+
+it("accounts for every selected source group without overwriting authored owners", async () => {
+  const [{draftOwners}, {areaTiles}, {promotedGroups}, {addressLoads}] = await Promise.all([
+    import("../../asset-packs/real-cities/perm/kondratovo/area/draft-owners"),
+    import("../../asset-packs/real-cities/perm/kondratovo/area/catalog.generated"),
+    import("../../asset-packs/real-cities/perm/kondratovo/area/district"),
+    import("../../asset-packs/real-cities/perm/kondratovo/stream/owners.generated"),
+  ]);
+  const source = areaTiles.flatMap(tile => tile.buildings.map(group=>group.id));
+  const reviewed = new Set(Object.keys(addressLoads));
+  const uncovered = source.filter(id=>!reviewed.has(id));
+  expect(source).toHaveLength(342);
+  expect(new Set(source).size).toBe(342);
+  expect(reviewed.size).toBe(96);
+  expect([...reviewed].sort()).toEqual([...promotedGroups].sort());
+  expect([...draftOwners.keys()].sort()).toEqual(uncovered.sort());
+  expect(draftJobs(areaTiles,draftOwners,reviewed)).toHaveLength(246);
+});
