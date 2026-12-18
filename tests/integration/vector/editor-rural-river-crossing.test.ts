@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { it } from "vitest";
 import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { prepareMap } from "../../../asset-packs/generation/core/prepare";
@@ -73,9 +74,9 @@ function scenario(seed:number, width:number, shift=0, biasAngle=0) {
 type TestWorld = ReturnType<typeof scenario>;
 /** @param fixture - Two normal signed towns with a separate original river.
  * @param lod - Native mesh detail, not an abstract planning representation. */
-async function drive(fixture: TestWorld, lod: 0 | 2) {
+async function drive(fixture: TestWorld, lod: 0 | 2, reopen?: VectorMap) {
   const {map,west,mid,river}=fixture;
-  const withWater={...map,features:[...map.features,river]};
+  const withWater=reopen??{...map,features:[...map.features,river]};
   const {p,list}=authored(withWater,west);
   assert.equal(list.length,1);
   const road=list[0]!, width=road.width!;
@@ -152,6 +153,21 @@ async function drive(fixture: TestWorld, lod: 0 | 2) {
   }
   console.info("freshwater-route",{ seed:map.seed, lod, owners:samples.size,wheels:across.length,
     overWater:flooded,nativeBridge:bridge.id, width });
+  const occurrences=[bridge,...[...all.values()].filter(i=>i.classId==="junction"&&
+    [road.points[0]!,road.points.at(-1)!].some(p=>distance(i.at,p)<.01))];
+  assert.equal(occurrences.length,3);
+  const native=occurrences.map(i=>{
+    const hash=createHash("sha256");
+    hash.update(JSON.stringify([i.id,i.at,i.yaw,i.params]));
+    for(const m of i.meshes){
+      hash.update(m.material);
+      for(const a of [m.positions,m.indices,m.normals]){
+        if(a)hash.update(new Uint8Array(a.buffer,a.byteOffset,a.byteLength));
+      }
+    }
+    return {id:i.id,geometry:hash.digest("hex")};
+  }).sort((a,b)=>a.id.localeCompare(b.id));
+  return {road,native,owners:samples.size,wheels:across.length,overWater:flooded,lowest};
 }
 
 it("connects authored towns across one supported freshwater reach, including wheels and mesh bearings",async()=>{
@@ -199,4 +215,42 @@ it("refuses an otherwise straight freshwater reach with unsupported undisturbed 
   const f=scenario(149,28);
   assert.deepEqual(authored({...f.map,features:[...f.map.features,f.river]},f.west).list,[]);
 });
+
+
+
+it("reopens the editor's working bridge, a separate continued river and a separate lake",async()=>{
+  const base=scenario(120,28);
+  const extra:Line={kind:"line",role:"river",id:"editor-separate-river",width:18,continuation:"end",
+    points:[{x:1010,z:-754},{x:1192,z:-754}]};
+  const lake:Area={kind:"area",role:"lake",id:"editor-separate-lake",
+    points:box({x:788,z:-1045},.18,111,92)};
+  const augmented={...base.map,features:[...base.map.features,base.river,extra,lake]};
+  const editor=validateMap(augmented).map;assert(editor);
+  // The editor exports its admitted drawing as JSON, not prepared tails
+  // or generated instances; the import path validates the parsed document.
+  const saved=JSON.stringify(editor);
+  assert(!saved.includes("~auto:"));
+  const reopened=validateMap(JSON.parse(saved) as unknown).map;assert(reopened);
+  assert.deepEqual(reopened,editor);
+  const reopen=authored(reopened,base.west).p;
+  const donor=reopen.map.features.find(f=>f.id===extra.id);
+  assert.deepEqual(donor,editor.features.find(f=>f.id===extra.id));
+  assert(donor?.kind==="line"&&donor.continuation==="end");
+  const last=donor.points.at(-1)!;
+  const after=reopen.forPage(owner(last)).features.find(f=>f.id==="~auto:river-extension:editor-separate-river:end");
+  assert(after?.kind==="line"&&after.role==="river");
+  assert.equal(after.width,donor.width);
+  assert.deepEqual(after.points[0],last);
+  assert(after.points.length>=5&&distance(after.points.at(-1)!,last)>96);
+  const tangent=heading(donor.points[0]!,last);
+  assert(Math.cos(heading(last,after.points[1]!)-tangent)>.99999);
+  const witness=interpolate(after.points[1]!,after.points[2]!,.5);
+  const water=surfaceFor(reopen.featuresFor({min:{x:646,z:-1175},max:{x:1730,z:-410}}));
+  assert(water.waterAt(witness)!==undefined&&water.waterAt({x:788,z:-1045})!==undefined);
+  assert.equal(water.waterAt({x:896,z:-874}),undefined,"Separate water must keep dry land between the sources");
+  const old=await drive(base,2), next=await drive(base,2,reopened);
+  assert.deepEqual(next,old,"Far bridge, both original outlets, course and tyre contact must be unchanged");
+  console.info("bridge-editor-reopen",{seed:editor.seed,bridge:next.native[0]?.id,unchangedActors:next.native.length,
+    sameTyres:next.wheels,sameOverWater:next.overWater,continuedRiver:after.id,tailMetres:distance(last,after.points.at(-1)!)});
+},60_000);
 
