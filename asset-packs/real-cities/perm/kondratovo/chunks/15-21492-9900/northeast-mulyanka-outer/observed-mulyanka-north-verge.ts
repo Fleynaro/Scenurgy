@@ -51,7 +51,7 @@ const foliage=[
 function drawFenceFace(d:Survey,key:string,a:XZ,b:XZ,h:number,gate=false){
  const l=Math.hypot(b[0]-a[0],b[1]-a[1]),m=point(a,b,.5),N=edge(a,b),T:XZ=[-N[1],N[0]];
  const near=d.lod==="near"&&d.baseFacadeLod==="near";
- const stock:Ink=gate?"deepBrick":"agedBrownRibbedMetal";
+ const stock:Ink="agedBrownRibbedMetal";
  const P=(u:number,y:number,v=0):XYZ=>[m[0]+T[0]*u+N[0]*v,y+topGround,m[1]+T[1]*u+N[1]*v];
  d.box(key+".sheet","ruralFencePanel",stock,P(0,h/2),T,N,l,h,.053);
  if(d.lod==="far")return;
@@ -64,7 +64,7 @@ function drawFenceFace(d:Survey,key:string,a:XZ,b:XZ,h:number,gate=false){
    d.box(key+".rib."+i,"fenceCorrugation",stock,P(off,h/2,.037),T,N,.019,h-.04,.039);
   }
  }
- for(const side of [-1,1])d.box(key+".post."+side,"fencePost","terra",P(side*(l/2-.038),h*.51),T,N,.077,h*1.03,.095);
+ for(const side of [-1,1])d.box(key+".post."+side,"fencePost","weatheredAnthraciteRoof",P(side*(l/2-.038),h*.51),T,N,.077,h*1.03,.095);
  if(gate){
   d.box(key+".split","gateSeam","seamConcrete",P(0,h*.50,.032),T,N,.031,h-.057,.023);
   if(near)d.rod(key+".latch","gateLatch","zinc",P(-.12,h*.52,.056),P(.092,h*.52,.056),.013,.013,5);
