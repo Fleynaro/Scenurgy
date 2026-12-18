@@ -1,11 +1,14 @@
 import source from "./two-four-stepped.json";
+import {reviewSteppedWestFront,steppedWestStreetWitnesses} from "./stepped-west-front";
 import {surveyedHouse,type HouseReview,type ReviewedWall} from "../../../construction/surveyed-house";
 import {bank,field} from "../../../construction/registered-openings";
 import type {Ink} from "../../../../../construction/observed-model";
 
-const MAIN="3908350440", lowSeen=new Set([1,3,5,7,19]), caps=new Set(["6986036070","6986036170"]);
+const MAIN="3908350440", caps=new Set(["6986036070","6986036170"]);
 const accents:readonly Ink[]=["salmonPanel","chalk","mustardPanel","baseGray","bloom","warmBrick"];
 function facade(w:ReviewedWall):number|undefined{
+  const updated=reviewSteppedWestFront(w);
+  if(updated!==undefined)return updated;
   const L=w.length,e=w.edgeIndex;
   if(caps.has(w.partId)){
     // Y24–30m corrections are finish layouts, not a new height datum.
@@ -14,7 +17,7 @@ function facade(w:ReviewedWall):number|undefined{
     if(w.outward[1]<-.7)field(w,"capClayLeft","warmBrick",0,L*.52,w.base+.28,w.h-.56,.053);
     return 0;
   }
-  if(!lowSeen.has(e)&&e!==18)return;
+  if(e!==19&&e!==18)return;
   const wings=e===18;
   field(w,"mainLightPanels","chalk",0,L,w.plinth,w.h);
   let n=0;
@@ -37,7 +40,8 @@ const design:HouseReview={
   description:"Дом 2/4: ступенчатый корпус с отдельными верхними секциями и цветными вставками над светлым фасадом. Читается верх и часть длинной стены; нижние и скрытые грани приблизительные.",
   unobserved:{family:"plain",wall:"chalk",detail:"baseGray",bayM:3.53},
   fronts:{west:{family:"pale-panel",wall:"pale",detail:"stone",bayM:3.51}},
-  sightings:["1408449591_649016249_23_1759222386"], limitedFrontage:true,
+  sightings:["1408449591_649016249_23_1759222386",...steppedWestStreetWitnesses],
+  facadeEvidence:"Western panel banks and grey riser accents confirmed; rear sides and obstructed details remain draft.", limitedFrontage:true,
   streetPlinth:"pavement", raisedRoofParts:{"6986036070":MAIN,"6986036170":MAIN},buildObservedWall:facade,
 };
 export const houseTwoFourStepped=surveyedHouse(source,design);
