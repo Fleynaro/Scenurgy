@@ -52,3 +52,21 @@ A priority diamond and a blue artificial-bump board share one pole along source 
 The 13 streamed NW game cells span 69 mapped owners. Inspect the same production provider at Near, Mid and Far; on 18 December, checkout `c1e2730f` returned the twelve photo-partial newly drafted owners, both residential play polygons (209585, 209586), all three municipal court polygons (477258, 477260, 464340), and the photographed public tree/shrub groups at every LOD. In this Northwest window the complete native production meshes contain 78,169 / 51,016 / 20,004 triangles. These are counts for this integrated checkout, not a global permanent budget. The photos support groups of tree crowns, not a surveyed tree census.
 
 A useful check is to stand at the same two public points, 56.101837 E / 57.977183 N and 56.100015 E / 57.977280 N. The eastern play site has a small roofed shelter, sandpit and low slide partly screened by nearby bushes; the western one has the independent roundabout, seesaw, slide and play structure. Plain archive mode is intentionally separate from these photo-reconstructed aspects.
+
+
+## Additional public directions for the eight still-provisional residential owners
+
+The coarse NW batch contains eight `urban-residential` owners without an attributable facade, in addition to the other unresolved small structures. A second, wider search considered existing street images up to 142 m from the source ring. A geometrically clear ray is only a way to choose images: a tree is not in the archived building solids, and a pixel inside a projected address outline is not proof of identity. None of these eight warranted promotion.
+
+| Source group | Additional public panorama directions inspected | Why the elevation stays provisional |
+| --- | --- | --- |
+| 1580456574 | 1408400342_648977455_23_1759223491, 1408410399_648980599_23_1759223863, 1408412636_648974210_23_1759223474 | Pitched fragments in the close angle; both genuinely different directions look through continuous trees. |
+| 1580456674 (5) | 1408394710_648979409_23_1759223498, 1408410584_648977455_23_1759223858, 1408390404_648983653_23_1759223508 | Distant roof colour cannot be attached to a distinct footprint; lower walls are screened by greenery or neighbouring houses. |
+| 1580473234 (13) | 1408394710_648979409_23_1759223498, 1408387421_648988785_23_1759223517, 1408386753_648991963_23_1759223522 | Different earlier-reviewed foreground owners occlude the frontage; no new pair with a common roof corner. |
+| 1580473684 (16) | 1408388829_648986236_23_1759223512, 1408386467_648994927_23_1759223527, 1408389419_648994949_23_1691910157 | The clear close wall belongs to the foreground building; the two independent public angles show foliage. |
+| 4346372696 | 1408392038_648981026_23_1759223503 | Only one promising wide-baseline-search direction; a foreground roof occupies the far address projection. |
+| 6798526304 | 1408397448_648978454_23_1759223495, 1408406307_648975243_23_1759223483, 1408394710_648979409_23_1759223498 | Three tree-screened sides of the street, without two different attributable views of the owner. |
+| 6798531404 | 1408392038_648981026_23_1759223503, 1408394710_648979409_23_1759223498 | Small projected envelope (under six degrees), foreground house/foliage and no common upper edge. |
+| 6798531424 (18А) | 1408389419_648994949_23_1691910157, 1408392605_648995208_23_1691910149, 1408387254_648999710_23_1691910177 | Three 2023 views do show the same reddish house. Its matching roof/eave features triangulate **9.6–19.5 m outside** this footprint, towards the already documented 39/1 and its neighbour. They must not be added as a second roof here. Camera registration makes positive claims about the nearer owner unsafe from this fit alone. |
+
+The correct follow-up is a distinct public station that sees a specific outer corner, preferably another season or another street direction. A larger image of the same tree is not a new source. The draft assets remain available in the catalog; hidden sides or private yards were not inferred. No photograph is bundled.
