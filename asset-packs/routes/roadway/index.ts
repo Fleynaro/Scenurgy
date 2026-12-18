@@ -109,3 +109,4 @@ export { turningRings, turnHeadEnd, turnHeadLateralMax, type TurnEnd, type TurnH
 export { dividedCrossing, type DividedCrossing } from "./interchange/divided-crossing";
 
 export { minimumRefugeRoad, type RefugeEnd } from "./refuge-crossing";
+export { projectTurnBay, turnBaySection, turnBayWidthAt, type TurnBay } from "./turn-bay";

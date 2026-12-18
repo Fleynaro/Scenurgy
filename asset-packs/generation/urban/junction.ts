@@ -33,6 +33,8 @@ export interface Junction {
   annularApron?: number;
   /** Stable indices of a surveyed minor-to-major right-turn channel. */
   rightTurn?: NonNullable<RouteSpec["slipLane"]>;
+  /** One widened approach at this node; the other three sections are untouched. */
+  leftTurnPocket?: number;
   junctionFootprint?: readonly Sweep[];
 }
 

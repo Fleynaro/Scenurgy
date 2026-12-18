@@ -1,3 +1,4 @@
+import { turnBayWidthAt } from "@scenurgy/routes-pack/roadway";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import {
@@ -63,10 +64,13 @@ export function planUtilities(
   if ((walk ?? 0) < 1.55) return;
   // A small clear band by the outer kerb is reserved for the upright; the
   // remaining pedestrian width and the entire carriageway are unobstructed.
-  const cross = sign * (link.width / 2 - 0.58);
   const endMargin = 5;
   const n = Math.ceil((length - 2 * endMargin) / 31);
-  const local = (metres: number) => offset(a, dir, cross, metres);
+  const local = (metres:number) => {
+    const bay=route.turnBay, d=bay?.end==="end"?length-metres:metres;
+    const width=bay?turnBayWidthAt(link.width,bay,d):link.width;
+    return offset(a,dir,sign*(width/2-.58),metres);
+  };
   const world = (q: XZ) => offset(at, yaw, q.x, q.z);
   const posts = Array.from({ length: n + 1 }, (_, i) => {
     const q = local(endMargin + ((length - 2 * endMargin) * i) / n);

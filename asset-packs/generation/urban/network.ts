@@ -1,3 +1,5 @@
+import { turnBayWidthAt, type TurnBay } from "@scenurgy/routes-pack/roadway";
+import { fitTurnBays } from "./turn-bay-sites";
 import { widenCollector } from "./arterial";
 import { preserveFuelAccess, type FuelAccessGuard } from "./arterial-access";
 import { laneEnvelope } from "../core/era";
@@ -143,6 +145,7 @@ function runsFor(
   area: Bounds,
   issues: Issue[],
   tram: ReturnType<typeof tramPlan>["plan"],
+  turnBay?: TurnBay & {readonly width:number},
 ) {
   const out: RoadPiece[] = [];
   const len = distance(run.a, run.b);
@@ -169,7 +172,7 @@ function runsFor(
   // and identifier survive a remote crossing being culled from the map.
   // Keep the bearing rhythm of a bounded single river span independent of
   // arbitrary course cuts. Each dry ramp and the deck remain separate assets.
-  const unit = run.overRiver || upper - lower < 6 ? length + 1 : 108;
+  const unit = turnBay || run.overRiver || upper - lower < 6 ? length + 1 : 108;
   const pos = relative(base.a, yaw, interpolate(area.min, area.max, 0.5)).z;
   const reach = distance(area.min, area.max) / 2 + run.radius + 5;
   const lo = Math.max(Math.floor(lower / unit), Math.floor((pos - reach) / unit));
@@ -192,6 +195,7 @@ function runsFor(
       if (run.overRiver && !hits(area, sweep(a, b, run.radius + 0.5))) continue;
       const track = tram.get(run);
       const route: RouteSpec = {
+        ...(turnBay && {turnBay}),
         ...(track && {
           tram: [
             {
@@ -204,7 +208,8 @@ function runsFor(
           { x: 0, y: 0, z: -metres / 2 },
           { x: 0, y: 0, z: metres / 2 },
         ],
-        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0, false, track) }],
+        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0, false, track),
+          ...(turnBay && {width:turnBay.width,pocketApproach:true as const}) }],
       };
       out.push({
         source: run.source,
@@ -242,7 +247,8 @@ function hub(
   const links: StreetLink[] = [];
   for (const { angle, run, toward } of arms) {
     const v = offset({ x: 0, z: 0 }, angle - yaw, 0, radius);
-    links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0, toward === run.a, plan.get(run)) });
+    links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0, toward === run.a, plan.get(run)),
+      ...(point.leftTurnPocket===links.length && {pocketApproach:true as const}) });
     nodes.push({ ...v, y: 0 });
   }
   const tram = hubCourses(plan, arms, nodes.slice(1), p, issues);
@@ -252,7 +258,8 @@ function hub(
     classId: "junction",
     at: { ...p, y: roadY },
     yaw,
-    route: { nodes, links, ...(tram.length && { tram }), ...(point.rightTurn && { slipLane: point.rightTurn }) },
+    route: { nodes, links, ...(tram.length && { tram }), ...(point.rightTurn && { slipLane: point.rightTurn }),
+      ...(point.leftTurnPocket!==undefined && {leftTurnPocketArm:point.leftTurnPocket}) },
     ...(point.junctionFootprint && { junctionFootprint: point.junctionFootprint }),
   };
 }
@@ -285,13 +292,12 @@ export function intervals(piece: RoadPiece): Sweep[] {
       return offset(piece.at, piece.yaw, v.x, v.z);
     }
     let prev = sample(0);
-    const reach =
-      edge.width / 2 +
-      Math.abs(radius) * (1 - Math.cos(angle / (2 * n))) +
-      (edge.deck ? 0.25 : 0.12);
+    const padding=Math.abs(radius)*(1-Math.cos(angle/(2*n)))+(edge.deck ? .25 : .12);
+    const bay=piece.route.turnBay;
+    const widthAt=(i:number)=>bay?turnBayWidthAt(edge.width,bay,(bay.end==="start"?i:n-i)*chord/n):edge.width;
     for (let i = 1; i <= n; i++) {
       const p = sample(i / n);
-      result.push(sweep(prev, p, reach));
+      result.push(sweep(prev,p,Math.max(widthAt(i-1),widthAt(i))/2+padding));
       prev = p;
     }
   }
@@ -465,6 +471,8 @@ function projectGraph(
     n=>hub(n,surface,tram,[]));
   fitChannelizedJunctions(nodes, edges, input, surface, r=>tram.has(r), stock,
     n=>hub(n,surface,tram,[]));
+  const pockets=fitTurnBays(nodes,edges,input,surface,r=>tram.has(r),stock,
+    n=>hub(n,surface,tram,[]));
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < localJunctionRadiusLimit &&
@@ -478,7 +486,7 @@ function projectGraph(
   const estateFeeders = new Set<RoadPiece>();
   for (const edge of edges) {
     if (!hits(area, edge)) continue;
-    const spans = runsFor(edge, nodes, surface, area, issues, tram);
+    const spans = runsFor(edge, nodes, surface, area, issues, tram, pockets.get(edge));
     pieces.push(...spans);
     if (edge.frontage && edge.district)
       for (const piece of spans) {

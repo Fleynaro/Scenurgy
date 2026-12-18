@@ -5,6 +5,7 @@ import {
   offerRoundabout,
   offerChannelizedTurn,
   projectInterchange,
+  projectTurnBay,
   junctionPavedFootprint,
   raisedRailMotorPartition,
   roadSettings,
@@ -82,7 +83,7 @@ export function allocate(span: StreetLink, context?: Context): AllocatedStreet {
     shoulder,
     walkLeft,
     walkRight,
-    ...(lanes === 1 && { opposing: 0 }),
+    ...(lanes === 1 ? { opposing: 0 } : span.pocketApproach ? { opposing:.6 } : {}),
   };
 }
 
@@ -386,7 +387,13 @@ export function projectStreet(
     route.links.every(l => l.from === 0 && !l.deck && !l.use && !l.bend && !l.transitOnly && l.width >= 8.8) &&
     route.nodes.every(n => n.supportY === undefined && n.setback === undefined && n.y === route.nodes[0]?.y) &&
     !route.tram?.length && !route.turnHeads?.length && !route.drives?.length && !route.priorityTable;
-  const native = projectInterchange(
+  const approach=route.turnBay && spans[0];
+  if(route.turnBay && (!approach || spans.length!==1 || route.drives?.length ||
+      route.turnHeads?.length || route.tram?.length || route.priorityTable || route.refuge))
+    throw new RangeError("Turn pocket cannot replace a separately reserved road profile");
+  const native = route.turnBay && approach
+    ? projectTurnBay(approach.path,approach.p,route.turnBay,lod,signal,footway)
+    : projectInterchange(
     network,
     edits,
     lod,

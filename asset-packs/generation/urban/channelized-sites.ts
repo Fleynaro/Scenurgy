@@ -28,7 +28,7 @@ function eligible(c: Context | undefined): c is Context {
  * convex only within one triangle: clip each triangle first, then merge just
  * overlapping intervals. Keep the 2 cm safety border without claiming both
  * empty corners of a single circumscribed rectangle. */
-function projectedFootprint(piece: RoadPiece, c: Context): Sweep[] {
+export function projectedJunctionFootprint(piece: RoadPiece, c: Context): Sweep[] {
   const mesh = streetJunctionFootprint(piece.route,c)
     .map(t=>t.map(([x, , z])=>offset(piece.at,piece.yaw,x,z)));
   const rows = new Map<number, { a: number; b: number }[]>();
@@ -143,7 +143,7 @@ export function fitChannelizedJunctions(
         try {
           const piece=hub(candidate);
           const width = streetChannelizedWidth(piece.route,c);
-          const footprint = width ? projectedFootprint(piece,c) : [];
+          const footprint = width ? projectedJunctionFootprint(piece,c) : [];
           if (width && footprint.length) {
             offer = {node:n,radius:r,nativeSetback:r-throat,slip:{...slip,width},footprint};
             break;

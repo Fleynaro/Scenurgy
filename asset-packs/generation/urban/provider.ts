@@ -67,6 +67,8 @@ export const routeProviders: readonly Provider[] = [
               ),
             }),
             joins,
+            ...(route.turnBay && {turnBayEnd:route.turnBay.end,turnStorage:route.turnBay.storage,turnTaper:route.turnBay.taper}),
+            ...(route.leftTurnPocketArm!==undefined && {junctionKind:"left-turn-pocket",turnArm:route.leftTurnPocketArm}),
             ...(route.refuge && { crossingKind: "median-refuge", crossingStages: 2, refugeEnd: route.refuge }),
             ...(route.nodes.some(n => n.roundaboutRadius !== undefined) && {
               junctionKind: "roundabout",

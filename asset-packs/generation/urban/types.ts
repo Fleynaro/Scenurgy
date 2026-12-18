@@ -1,5 +1,5 @@
 import type { Bounds, Context, XYZ, XZ } from "../contracts";
-import type { PriorityTableEnd, RefugeEnd, TurnHead } from "@scenurgy/routes-pack/roadway";
+import type { PriorityTableEnd, RefugeEnd, TurnHead, TurnBay } from "@scenurgy/routes-pack/roadway";
 
 /**
  * A local network, not the provider's recipe. All centreline coordinates are
@@ -9,6 +9,9 @@ import type { PriorityTableEnd, RefugeEnd, TurnHead } from "@scenurgy/routes-pac
 export interface RouteSpec {
   /** Owner-certified replacement for one existing residential zebra. */
   readonly priorityTable?: PriorityTableEnd;
+  /** Width and turn bay are paired with a surveyed hub mouth, never a raw preset. */
+  readonly turnBay?: TurnBay;
+  readonly leftTurnPocketArm?: number;
   /** One surveyed wide approach owns both lowered banks and the median. */
   readonly refuge?: RefugeEnd;
   /** Degree-one sockets with measured local bearing for a passenger-car turnaround. */
@@ -57,6 +60,8 @@ export interface StreetLink {
   readonly to: number;
   /** Full pavement width, including sidewalks and shoulders, in metres. */
   readonly width: number;
+  /** Outward five-lane section with the extra lane on the inbound bank. */
+  readonly pocketApproach?: true;
   /** Trunk: through road. Ramp: one-way transfer from `from` to `to`.
    * Neither admits a sidewalk; an unmarked local street is not a ramp. */
   readonly use?: "trunk" | "ramp";
