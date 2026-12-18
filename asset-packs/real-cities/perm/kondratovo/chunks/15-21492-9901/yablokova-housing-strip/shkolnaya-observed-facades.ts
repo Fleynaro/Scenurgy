@@ -1,3 +1,4 @@
+import {drawKrasavinskayaWestHouse} from "../observed-krasavinskaya-west-house";
 import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 
 type FaceProfile=Readonly<{rows:number;sections:number;accent:Ink;style:"loggia"|"flat"|"market";refs:readonly string[]}>;
@@ -19,6 +20,7 @@ type Interval=Readonly<{begin:number;end:number;ink:Ink;kind:string}>;
 /** Replace one signed plane instead of overlaying it. Each row partitions
  * the complete wall and therefore leaves no float, overlap, or depth acne. */
 export function drawObservedShkolnayaFacade(d:Survey,w:ObservedFacadeWall){
+ const court=drawKrasavinskayaWestHouse(d,w);if(court)return court;
  const cfg=shkolnayaObservedFacadeProfiles[w.key];
  // Distant models keep the cheaper first-pass surfaces already in production.
  if(!cfg||d.lod==="far")return undefined;

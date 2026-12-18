@@ -11,12 +11,12 @@ const extents=(s:Survey)=>{
 };
 const keys=(s:Survey)=>s.model().meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);
 describe("Public Shkolnaya apartment and retail elevations",()=>{
- it("selects just three original exterior spans, keeps their heights and roofs, and does not add unobserved far walls",()=>{
+ it("keeps the original street profiles, physical heights and roofs, without transferring added observations to Far",()=>{
   expect(Object.keys(evidence)).toHaveLength(3);expect(Object.values(evidence).every(v=>v.refs.length===2)).toBe(true);
-  for(const a of wrappers){
+  for(const [i,a] of wrappers.entries()){
    const archive=new Survey("near"),detailed=new Survey("near"),far=new Survey("far");
    const u=a.place(archive)!,v=a.placeBase(detailed)!,f=a.placeBase(far)!;
-   expect(v.maxM).toBe(u.maxM);expect(v.observedWalls).toBe(1);expect(f.observedWalls).toBe(0);
+   expect(v.maxM).toBe(u.maxM);expect(v.observedWalls).toBe(i===0?5:1);expect(f.observedWalls).toBe(0);
    expect(extents(detailed)).toEqual(extents(archive));
    expect(keys(detailed).some(k=>k.includes(".observed."))).toBe(true);
    expect(keys(far).some(k=>k.includes(".observed."))).toBe(false);
