@@ -8,8 +8,11 @@ type Span = Readonly<{ a: XZ; b: XZ; bounds: Bounds }>;
 type Town = Area & Readonly<{ role: "city" | "settlement" }>;
 type Right = Readonly<{ feature: Feature; edges: readonly Span[]; pad: number }>;
 type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score: number }>;
-/** A through receiver certifies both original halves at a signed interior station. */
-export type RuralReceiver = string | Readonly<{ id: string; chord: readonly [XZ,XZ] }>;
+/** A through receiver certifies both original halves of a signed chord.
+ * A town socket certifies one direct shared junction with existing streets. */
+export type RuralReceiver = string
+  | Readonly<{ id: string; chord: readonly [XZ, XZ] }>
+  | Readonly<{ id: string; socket: readonly XZ[] }>;
 const maxReach = 780;
 const apron = 5;
 const m = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -327,18 +330,28 @@ export function ruralCorridorsOverlap(a: Line, b: Line) {
   return polyline(a).some(x=>spans.some(y=>separation(x,y)<=width));
 }
 
-/** @returns A full corridor across a rural gap, or no road. The endpoints
- * are exact native stations of two real seeded towns. Grade, shore and
- * signed reservations are surveyed in one common metre frame before any
- * page can see the route. This never grows a graph at the viewing boundary. */
-export function fitRuralCorridor(map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[], origin?: Area) {
+/** @param map - Admitted, immutable context and seed.
+ * @param a - Exact departure station on the native road graph, world metres.
+ * @param b - Exact receiving station on the native road graph, world metres.
+ * @param id - Canonical source identity independent of the viewport.
+ * @param near - Complete signed surroundings for the course and terrain.
+ * @param towns - Optional compact authored origin and receiving town with
+ * certified public mouths. Only those envelopes are traversable; signed
+ * lots and all other authored reservations still have priority.
+ * @returns A full dry corridor between known stations or no road. This
+ * never grows a graph from the viewing boundary. */
+export function fitRuralCorridor(
+  map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[],
+  towns?: readonly [origin: Area, destination?: Area],
+) {
   const distance = m(a,b);
-  if (distance < (origin ? 220 : 1180) || distance > 2420) return;
+  if (distance < (towns ? 220 : 1180) || distance > 2420) return;
   const width = 6.8 + Math.floor(dice(map.seed,id+":width") * 1.15 * 5) / 5;
   const ground = new LandSurface(new Landscape({ ...map, features: near }));
-  // The caller owns only the source town's unopened public approach;
-  // keeping that area in the terrain survey preserves its real grades.
-  const rights = publicReservations(origin ? near.filter(f=>f.id!==origin.id) : near,true,!!origin);
+  // A public mouth permits entering only its own town envelope. Keep
+  // both areas in the terrain survey so their actual grades stay intact.
+  const rights = publicReservations(towns ? near.filter((f) =>
+    f.id !== towns[0].id && f.id !== towns[1]?.id) : near, true, !!towns);
   const samples = Math.ceil(distance/84), cx=(b.x-a.x)/distance, cz=(b.z-a.z)/distance;
   const sign=dice(map.seed,id+":curve")<.5?-1:1;
   const size=Math.min(140,distance*.086);

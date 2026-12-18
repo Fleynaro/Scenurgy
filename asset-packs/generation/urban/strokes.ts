@@ -213,6 +213,9 @@ export function stitch(
   // visible up to 105 m into the neighbour. Survey both on both pages.
   const area = expand(input.bounds, 245);
   for (const run of base) {
+    // The rural pair has already paid for a direct native mouth at each
+    // accounting station. Do not invent a second city approach past it.
+    if (run.source.startsWith("~auto:rural-road:town-pair:")) continue;
     for (const [a, b] of [
       [run.a, run.b],
       [run.b, run.a],

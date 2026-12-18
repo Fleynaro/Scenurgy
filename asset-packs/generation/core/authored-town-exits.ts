@@ -4,9 +4,9 @@ import { compareId, expand, featureBounds, spatialIndex, touches } from "./spati
 import { fitRuralCorridor, ruralCorridorsOverlap, townRoadContact } from "./road-continuation";
 
 type Survey = (bounds: Bounds) => readonly Feature[];
-type Contact = (road: Line, end: XZ, envelope: readonly Line[], town: Area) => boolean;
+type Contact = (road: Line, end: XZ, envelope: readonly Line[], town: Area, arms?: readonly XZ[]) => boolean;
 type Port = Readonly<{at:XZ; approaches:readonly XZ[]}>;
-type NativePorts = (town: Area,facing?: XZ)=>readonly Port[];
+type NativePorts = (town: Area, facing?: XZ, exact?: true) => readonly Port[];
 
 const reach = 1660;
 const envelope = reach + 175;
@@ -44,9 +44,35 @@ function ruralSpace(points: readonly XZ[], a:Area,b:Area) {
 }
 
 interface Proposal { readonly source: Area; readonly road: Line; }
+/** @param read - Pure lookup for a stable, uniquely named settlement in this map revision.
+ * @returns A bounded cache shared by all visible owners. Empty results are also
+ * stable, so a distant rejected crossing is not surveyed again by every page. */
+function remember<T>(read: (source: Area) => T) {
+  const entries = new Map<string, { result: T }>();
+  return (source: Area): T => {
+    const old = entries.get(source.id);
+    if (old) return old.result;
+    const result = read(source);
+    if (entries.size >= 72) {
+      const oldest = entries.keys().next();
+      if (!oldest.done) entries.delete(oldest.value);
+    }
+    entries.set(source.id, { result });
+    return result;
+  };
+}
+
+/** @param area - An admitted town; its immutable polygon is never replaced.
+ * @returns Whether the whole local port survey fits the compact-town budget. */
+function compact(area: Area) {
+  const { min, max } = featureBounds(area);
+  return Math.max(max.x - min.x, max.z - min.z) <= 680;
+}
+
 /** At most one optional centred public outlet for a roadless authored town.
  * Keep source polygons, drawn roads and the completed seeded network as
- * prior claims. Nothing runs from one observer to a guessed horizon point. */
+ * prior claims. A compact pair helps only when neither already has an
+ * outlet. Nothing runs from one observer to a guessed horizon point. */
 export function authoredTownExits(
   map: VectorMap, authority: Survey, seeded: Survey,
   established: (bounds: Bounds) => readonly Line[], native: Contact, nativePorts: NativePorts,
@@ -110,17 +136,79 @@ export function authoredTownExits(
       for (const [u,v] of [[0,0],[1,0],[0,1],[2,0],[1,1],[0,2],[0,3]] as const) {
         const start = origins[u], end = receivers[v];
         if (!start || !end) continue;
-        const fitted = fitRuralCorridor(map, start, end, id, known, source);
+        const fitted = fitRuralCorridor(map, start, end, id, known, [source]);
         if (fitted && ruralSpace(fitted.points,source,target) && native(fitted,start,inherited,source) && native(fitted,end,inherited,target))
           return { source, road: fitted };
       }
     }
     return null;
   }
+
+  /** No fallback may consume a port already served by a signed, seeded
+   * or established country route, or in use by the preferred old outlet. */
+  const unserved = remember((source) => {
+    if (plan(source)) return false;
+    const area = expand(featureBounds(source), view);
+    return ![...authority(area), ...seeded(area), ...established(area)].some(
+      (f) => road(f) && townRoadContact(source, f),
+    );
+  });
+  const nearest = remember((source): Area | undefined => {
+    if (!compact(source)) return;
+    const bounds = featureBounds(source),
+      center = middle(bounds);
+    const nearby = byArea(expand(bounds, reach))
+      .filter((target) => target !== source && compact(target) &&
+        !touches(expand(bounds, 24), featureBounds(target)))
+      .map((target) => ({ target, distance: dist(center, middle(featureBounds(target))) }))
+      .filter(({ distance }) => distance > 380 && distance < reach)
+      .sort((a, b) => a.distance - b.distance || compareId(a.target, b.target))
+      .slice(0, 4);
+    // No road graph when there isn't a nearby compact pair. An early signed
+    // connection or the old seeded outlet wins before any pair receives land.
+    return nearby.length && unserved(source) ?
+      nearby.find(({ target }) => unserved(target))?.target : undefined;
+  });
+
+  const exactPorts = remember((source) => nativePorts(source, undefined, true));
+
+  /** A mutual pick spends at most one public approach from either
+   * neighbourhood. Identity and geometry are identical from both ends. */
+  const pair = remember((source): Line | undefined => {
+    const target = nearest(source);
+    if (!target || compareId(source, target) >= 0 || nearest(target) !== source) return;
+    const a = middle(featureBounds(source)), b = middle(featureBounds(target));
+    const starts = compatible(exactPorts(source), source, b).slice(0, 3),
+      ends = compatible(exactPorts(target), target, a).slice(0, 3);
+    if (!starts.length || !ends.length) return;
+    const search = expand(boundsOf([...source.points, ...target.points]), 260);
+    const inherited = established(search);
+    const known = [...new Map([...authority(search), ...seeded(search), ...inherited]
+      .map((f) => [f.id, f])).values()].sort(compareId);
+    // Recheck with the entire corridor in view, not only the two port halos.
+    if (known.some((f) => road(f) && (townRoadContact(source, f) || townRoadContact(target, f)))) return;
+    const id = "~auto:rural-road:town-pair:" + JSON.stringify([source.id, target.id]);
+    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [1, 2], [2, 1], [2, 2]] as const) {
+      const start = starts[u], end = ends[v];
+      const outgoing = exactPorts(source).find(({ at }) => at === start)?.approaches,
+        receiving = exactPorts(target).find(({ at }) => at === end)?.approaches;
+      if (!start || !end || !outgoing?.length || !receiving?.length) continue;
+      const fitted = fitRuralCorridor(map, start, end, id, known, [source, target]);
+      // These are real receiving street arms after fitting—not merely
+      // coordinates within a town. Reject when either mouth loses its route.
+      if (fitted && ruralSpace(fitted.points, source, target) &&
+          native(fitted, start, inherited, source, outgoing) &&
+          native(fitted, end, inherited, target, receiving))
+        return fitted;
+    }
+    return undefined;
+  });
+
   return (bounds: Bounds) => {
     const demand = expand(bounds,view);
     const out: Line[] = [];
-    for (const source of byArea(expand(demand,envelope)).sort(compareId)) {
+    const local = byArea(expand(demand, envelope)).sort(compareId);
+    for (const source of local) {
       const candidate = plan(source);
       if (!candidate || !touches(demand,featureBounds(candidate.road))) continue;
       // Overlapping optional approaches yield to a deterministic neighbour.
@@ -132,6 +220,21 @@ export function authoredTownExits(
           return !!earlier && ruralCorridorsOverlap(candidate.road, earlier.road);
         });
       if (!conflicts) out.push(candidate.road);
+    }
+    for (const source of local) {
+      const candidate = pair(source);
+      if (!candidate || !touches(demand, featureBounds(candidate))) continue;
+      const nearby = byArea(expand(featureBounds(candidate), envelope));
+      // The original town-to-seeded planner always wins. In the rare
+      // case of crossing optional pairs, the earlier canonical pair wins
+      // even when its source is outside this camera's visible area.
+      if (nearby.some((other) => {
+        const primary = plan(other)?.road;
+        if (primary && ruralCorridorsOverlap(candidate, primary)) return true;
+        const previous = compareId(other, source) < 0 && pair(other);
+        return !!previous && ruralCorridorsOverlap(candidate, previous);
+      })) continue;
+      out.push(candidate);
     }
     return out.sort(compareId);
   };

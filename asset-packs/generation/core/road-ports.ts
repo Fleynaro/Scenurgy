@@ -3,12 +3,61 @@ import { owner, pageBounds, pointInPolygon } from "./geometry";
 import { expand, featureBounds, pointBounds } from "./spatial";
 import type { SurveyInput } from "../urban/district";
 import type { Surface } from "../contracts";
-import { offset } from "../urban/metric";
+import { distance, offset } from "../urban/metric";
+import type { RoadPiece } from "../urban/types";
 import { streets } from "../urban/network";
 import type { RuralReceiver } from "./road-continuation";
 
 type Survey = Readonly<Omit<SurveyInput,"surveyAt"|"transitAt"> & { surface: Surface }>;
 const station = (p: XZ) => Math.round(p.x*1e5)+":"+Math.round(p.z*1e5);
+
+/** @param piece - A projected road assembly. @param index - Its local port.
+ * @returns The actual projected port in signed world metres. */
+function worldPort(piece: RoadPiece, index: number) {
+  const n = piece.route.nodes[index]!;
+  return offset(piece.at, piece.yaw, n.x, n.z);
+}
+
+/** @param pieces - The real projected road graph at the terminal owner.
+ * @param terminal - Exact original town street station, world metres.
+ * @param rural - Candidate country road identity. @param town - Existing town source.
+ * @param arms - Outgoing points on every original projected urban arm, in metres.
+ * @returns Whether dry carriageways meet the same trimmed junction without
+ * erasing any preexisting arm. A newly stitched access or nearby junction
+ * does not count as a working pair of ports. */
+function directTownMouth(
+  pieces: readonly RoadPiece[], terminal: XZ, rural: string, town: string, arms: readonly XZ[],
+) {
+  const hub = pieces.find((p) => p.classId === "junction" && station(p.at) === station(terminal));
+  if (!hub) return false;
+  const tips = new Set(hub.route.links.flatMap((leg) =>
+    leg.transitOnly || leg.deck || leg.use ? [] : [station(worldPort(hub, leg.to))],
+  ));
+  const existing = new Map<string, XZ>(), attached = new Map<string, XZ>();
+  for (const piece of pieces) {
+    if (piece.classId !== "road" || (piece.source !== rural && piece.source !== town)) continue;
+    for (const leg of piece.route.links) {
+      if (leg.transitOnly || leg.deck || leg.use) continue;
+      const a = worldPort(piece, leg.from), b = worldPort(piece, leg.to);
+      if (distance(a, b) < 5.5) continue;
+      for (const p of [a, b]) {
+        const key = station(p);
+        if (tips.has(key)) (piece.source === rural ? attached : existing).set(key, p);
+      }
+    }
+  }
+  const approach = attached.values().next().value;
+  if (!approach || attached.size !== 1 || existing.size < arms.length) return false;
+  const dot = (a: XZ, b: XZ) =>
+    ((a.x-terminal.x)*(b.x-terminal.x)+(a.z-terminal.z)*(b.z-terminal.z)) /
+      (distance(a, terminal)*distance(b, terminal));
+  // Native trimming moves a port along its own bearing, not into another
+  // household's street. Also require at least one turn of 90° or less from
+  // the new lane; a severe only exit isn't suitable for a country road.
+  const continuing = [...existing.values()];
+  return arms.every((a) => continuing.some((b) => dot(a,b) > .998)) &&
+    continuing.some((p) => dot(approach,p) <= 1e-5);
+}
 
 /** Verify the very same native graph that will trim and render the mouth.
  * An XZ endpoint inside a settlement polygon is not itself a connection:
@@ -22,7 +71,9 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
     if (graph.issues.some(i => i.source === which.id)) return false;
     const links=new Map<string,{ to:string, rural:boolean, real:number }[]>();
     const target=typeof receiver==="string"?receiver:receiver?.id;
-    const chord=typeof receiver==="string"?undefined:receiver?.chord;
+    if (receiver && typeof receiver !== "string" && "socket" in receiver)
+      return directTownMouth(graph.pieces, terminal, which.id, receiver.id, receiver.socket);
+    const chord=receiver && typeof receiver !== "string" ? receiver.chord : undefined;
     if(chord&&!graph.pieces.some(p=>p.classId==="junction"&&station(p.at)===station(terminal)&&
       p.route.links.filter(l=>!l.transitOnly).length===3))return false;
     function sides(a:XZ,b:XZ,dry:boolean,source:string) {
@@ -78,7 +129,9 @@ type NativeTownPort = Readonly<{ at: XZ; approaches: readonly XZ[] }>;
 
 /** Read actual baseline street junction centres and usable native terminals.
  * The authored polygon is the search domain, never the destination itself. */
-export function publicTownPorts(town: Area, survey: (bounds: Bounds) => Survey, toward?: XZ): NativeTownPort[] {
+export function publicTownPorts(
+  town: Area, survey: (bounds: Bounds) => Survey, toward?: XZ, exact?: true,
+): NativeTownPort[] {
   const box = featureBounds(town);
   // The baseline origin audit stays small. At a larger receiving town,
   // inspect just the facing neighbourhood, never its whole road graph.
@@ -129,7 +182,13 @@ export function publicTownPorts(town: Area, survey: (bounds: Bounds) => Survey, 
           n.dry &&= classId!=="bridge" && classId!=="interchange" && !leg.deck;
         }
       }
+    // A projected arm tip can be several metres from its original street
+    // station. It has native triangles, but asking for a road to that tip
+    // would trigger terminal stitching instead of connecting those streets.
+    const original = exact ? new Set(graph.kept.flatMap((r) => r.source === town.id
+      ? [station(r.a), station(r.b)] : [])) : undefined;
     return [...nodes.values()].filter(n=>n.town&&n.dry&&n.adjacent.size<=3&&
+      (!original || original.has(station(n.at))) &&
       pointInPolygon(n.at,town.points)&&local.surface.wetDistance(n.at)>13)
       .map(n=>({at:n.at,approaches:[...n.adjacent.values()]}));
   } catch(error){
