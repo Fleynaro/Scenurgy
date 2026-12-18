@@ -6,9 +6,11 @@ import {drawKirovaTaezhnaya,kirovaTaezhnayaCellBounds} from "./15-21489-9902/kir
 
 import {bulkDistrictCellBounds} from "./district-bulk-expansion";
 
+import {drawTaezhnayaRaduzhnaya,taezhnayaRaduzhnayaCellBounds} from "./15-21489-9902/taezhnaya-raduzhnaya";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...northeastExpansionCellBounds};
-for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds)]){
+for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds),...Object.entries(taezhnayaRaduzhnayaCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid district expansion cell bounds: "+id);
@@ -19,5 +21,5 @@ export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.fre
 
 /** One 1:1 ENU frame, one owner per archived group, independent east/west routes. */
 export function drawDistrictExpansion(s:Survey,id?:string,overview=false){
- return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id).groups+drawKirovaTaezhnaya(s,id).groups;
+ return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id).groups+drawKirovaTaezhnaya(s,id).groups+drawTaezhnayaRaduzhnaya(s,id).groups;
 }
