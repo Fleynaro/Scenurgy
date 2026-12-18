@@ -22,6 +22,9 @@ export interface GableRoof {
     readonly peakM:number;readonly roundedLight?:boolean};
   readonly loft?:{readonly lowerRidgeM:number;readonly eaveM:number;readonly depthM:number;
     readonly from:number;readonly to:number;readonly finish:Ink;readonly northGlass?:boolean};
+  /** Visible plain rooftop silhouette. No internal flue or equipment. */
+  readonly roofStack?:{readonly acrossFraction:number;readonly alongFraction:number;readonly widthM:number;
+    readonly lengthM:number;readonly riseAboveRidgeM:number;readonly finish:Ink};
   readonly stationIds:readonly string[];
 }
 const mix=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];

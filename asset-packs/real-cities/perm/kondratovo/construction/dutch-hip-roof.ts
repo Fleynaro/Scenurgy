@@ -128,5 +128,20 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
       draw.tri(id+".loft.end","hipLoftEnd",loft.finish,point(x,e),point(y,e),loftPoint(uc,v,r),normal);
     }
   }
+  const stack=profile.roofStack;
+  if(stack){
+    const {acrossFraction:su,alongFraction:sv,widthM:width,lengthM:length,riseAboveRidgeM:riseOver}=stack;
+    if(su<.2||su>.8||sv<.2||sv>.8||width<=0||length<=0||width>(hiU-loU)*.17||length>(hiV-loV)*.17||riseOver<=0)
+      throw Error("Invalid visible roof stack "+id);
+    const u=loU+(hiU-loU)*su,v=loV+(hiV-loV)*sv;
+    const at=(x:number,y:number):XZ=>[n[0]*x+t[0]*y,n[1]*x+t[1]*y],c=at(u,v);
+    const support=[-.5,.5].flatMap(k=>[-.5,.5].map(j=>at(u+width*k,v+length*j))).map(p=>cap(p,ridgeSplit(p)>0)[1]);
+    const bottom=Math.min(...support)-.075,top=profile.ridgeM+riseOver;
+    dbox(bottom,top);
+    function dbox(y0:number,y1:number){
+      draw.box(id+".roofStack","exteriorMasonryStack",stack!.finish,[c[0],(y0+y1)*.5,c[1]],n,t,width,y1-y0,length);
+      if(draw.lod!=="far")draw.box(id+".stackCap","masonryStackCap","sill",[c[0],y1-.034,c[1]],n,t,width+.095,.067,length+.095);
+    }
+  }
   return {slope,wall};
 }
