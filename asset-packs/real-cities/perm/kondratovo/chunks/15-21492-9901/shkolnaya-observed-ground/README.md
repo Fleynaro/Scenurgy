@@ -1,0 +1,3 @@
+# Shkolnaya/Artemyevskaya: first ground pass
+
+MapToGame HTTP grass / residential vegetation polygons clipped to the selected sector and measured pavement/building exclusion. 2025 road panoramas support a narrow planted verge, barrier and plain lamp in this vicinity. Five small deciduous trees, one low rail segment and one daylight lamp are placed inside the corresponding existing footprint at coarse granularity; they do not imply a surveyed inventory, exact stem coordinates, or a full surrounding fence. No road was moved. No photos, people or vehicles. Use `python compile.py --check` (Shapely >= 2.1).

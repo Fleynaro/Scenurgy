@@ -1,0 +1,63 @@
+import type {Survey,XZ,XYZ} from "../../../../../construction/observed-model";
+import source from "./source.json";
+import data from "./generated.json";
+
+export const shkolnayaObservedGroundBounds=data.bounds;
+export const shkolnayaObservedGroundMetrics=data.metrics;
+export const shkolnayaObservedGroundEvidence=source.observations;
+type Props={tag:string;kind:string;at:readonly number[];cell:string;height?:number;radius?:number;ends?:readonly (readonly number[])[]};
+const p=(a:number[],y:number):XYZ=>[a[0]!/1000,y,a[1]!/1000];
+const cells:Readonly<Record<string,Readonly<Record<string,number[][][]>>>>=data.cells;
+const props:readonly Props[]=data.props;
+
+function deciduous(s:Survey,key:string,x:number,z:number,h:number,r:number){
+ const sides=s.lod==="near"?8:6,layers=s.lod==="near"?4:3;
+ s.rod(key+".trunk","treeTrunk","bark",[x,0,z],[x,h*.72,z],.085,.024,sides);
+ for(let i=0;i<(s.lod==="near"?3:2);i++){
+  const cx=x+(i%2===0?.19:-.20)*r,cz=z+(i-1)*r*.23,cy=h*(.70+i*.064);
+  const canopy=(az:number,el:number)=>{
+   const a=az/sides*Math.PI*2,e=el/layers*Math.PI,c=Math.cos(e),f=Math.sin(e),w=1+.09*Math.sin(3*a+i);
+   const n:XYZ=[Math.cos(a)*f,c,Math.sin(a)*f];
+   return {v:[cx+n[0]*r*w,cy+n[1]*h*.20,cz+n[2]*r*w] as XYZ,n};
+  };
+  for(let j=0;j<layers;j++)for(let k=0;k<sides;k++){
+   const a=canopy(k,j),b=canopy(k+1,j),c=canopy(k+1,j+1),d=canopy(k,j+1);
+   const ink=i===0?"canopyCool":i===1?"canopyOlive":"canopyLeafTip";
+   s.tri(key+".canopy","coarseDeciduousCrown",ink,a.v,b.v,c.v,b.n,[a.n,b.n,c.n]);
+   s.tri(key+".canopy","coarseDeciduousCrown",ink,a.v,c.v,d.v,b.n,[a.n,c.n,d.n]);
+  }
+ }
+}
+function guard(s:Survey,key:string,h:Props){
+ const [a,b]=h.ends!,dx=b![0]!-a![0]!,dz=b![1]!-a![1]!,l=Math.hypot(dx,dz),t:XZ=[dx/l,dz/l],n:XZ=[-t[1],t[0]];
+ for(const y of [.35,.66])s.box(key+".rail","coarseLowRailing","mustardPanel",[h.at[0]!,y,h.at[1]!],t,n,l,.036,.034);
+ const count=Math.max(2,Math.ceil(l/1.6)+1);
+ for(let i=0;i<count;i++){const f=i/(count-1),x=a![0]!+dx*f,z=a![1]!+dz*f;s.box(key+".post","coarseLowRailing","mustardPanel",[x,.36,z],t,n,.045,.72,.045);}
+}
+function light(s:Survey,key:string,x:number,z:number,h:number){
+ s.rod(key+".pole","streetLampPole","zinc",[x,0,z],[x,h,z],.068,.047,s.lod==="near"?8:5);
+ s.rod(key+".arm","streetLampArm","zinc",[x,h-.04,z],[x-.58,h+.07,z+.13],.032,.023,5);
+ s.box(key+".head","daytimeStreetLamp","black",[x-.64,h+.07,z+.15],[1,0],[0,1],.29,.073,.19);
+}
+
+/** Fixed source lawn outlines and small panorama-supported categories with
+ * explicitly coarse placement. Far keeps lawful ground polygons only. */
+export function drawShkolnayaObservedGround(s:Survey,cell?:string){
+ let triangles=0,items=0;
+ for(const [id,parts] of Object.entries(cells)){
+  if(cell!==undefined&&cell!==id)continue;
+  for(const [sourceId,ts] of Object.entries(parts))for(const [a,b,c] of ts){
+   s.tri("kondratovo.shkolnaya.lawn."+sourceId+"."+id,"mappedLawn","roadsideTurf",p(a!,.009),p(b!,.009),p(c!,.009),[0,1,0]);
+   triangles++;
+  }
+ }
+ if(s.lod!=="far")for(const q of props){
+  if(cell!==undefined&&cell!==q.cell)continue;
+  const [x,z]=q.at,key="kondratovo.shkolnaya.verge."+q.tag;
+  if(q.kind==="tree")deciduous(s,key,x!,z!,q.height!,q.radius!);
+  else if(q.kind==="rail")guard(s,key,q);
+  else light(s,key,x!,z!,q.height!);
+  items++;
+ }
+ return {triangles,items};
+}
