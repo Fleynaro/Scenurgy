@@ -4,12 +4,14 @@ import {drawSecondDalnyayaWest,secondDalnyayaCellBounds} from "./15-21490-9902/s
 
 import {drawKirovaTaezhnaya,kirovaTaezhnayaCellBounds} from "./15-21489-9902/kirova-taezhnaya";
 
+import {bulkDistrictCellBounds} from "./district-bulk-expansion";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...northeastExpansionCellBounds};
-for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds)]){
+for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entries(kirovaTaezhnayaCellBounds),...Object.entries(bulkDistrictCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
-  throw Error("Invalid western route cell bounds: "+id);
+  throw Error("Invalid district expansion cell bounds: "+id);
  const a=bounds[id];
  bounds[id]=a?[Math.min(a[0],e0),Math.min(a[1],n0),Math.max(a[2],e1),Math.max(a[3],n1)]:[e0,n0,e1,n1];
 }

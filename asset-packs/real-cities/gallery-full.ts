@@ -39,16 +39,19 @@ const cards:GalleryBuilder[]=featureCards.map(card=>({...card,build:async values
  const model=await card.build(values);
  return (model.facts?.["sourceGroup"]!==undefined||card.category.endsWith("/ Дома")||card.category.endsWith("/ Здания"))?nativeModel(model):model;
 }}));
+import {drawBulkDistrictOwners} from "./perm/kondratovo/chunks/district-bulk-expansion";
 const baseStreet=streetCard(buildDistrictDressing,buildRegionalContext);
 const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
-  const jobs=values.heightMode!=="archive"&&values.archiveBuildings!=="off"?draftJobs(areaTiles,draftOwners,promotedGroups):[];
-  if(!jobs.length)return baseStreet.build(values);
+  const showArchiveShells=values.heightMode!=="archive"&&values.archiveBuildings!=="off";
+  const jobs=showArchiveShells?draftJobs(areaTiles,draftOwners,promotedGroups):[];
+  if(!showArchiveShells)return baseStreet.build(values);
   const draft=new Survey(values.lod==="near"||values.lod==="far"?values.lod:"mid");
-  await drawDraftJobs(jobs,draft,"panorama");
+  const bulk=new Survey(draft.lod);
+  const [,bulkOwners]=await Promise.all([drawDraftJobs(jobs,draft,"panorama"),drawBulkDistrictOwners(bulk)]);
   const excluded=new Set(jobs.map(x=>x.source.id));
   const withDraft=streetCard(buildDistrictDressing,v=>{
     const region=buildRegionalContext(v,excluded);
-    return {...region,meshes:[...region.meshes,...draft.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length}};
+    return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,bulkExpansionSourceOwners:bulkOwners}};
   });
   return withDraft.build(values);
 }};

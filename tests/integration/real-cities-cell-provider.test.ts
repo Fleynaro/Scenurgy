@@ -17,6 +17,8 @@ import { kirovaTaezhnayaCells } from "../../asset-packs/real-cities/perm/kondrat
 import { stroiteleyJunctionBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/stroiteley-source-junction";
 import { shkolnayaWestSeamBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9901/yablokova-school-west-seam";
 import { secondDalnyayaCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/second-dalnyaya-west";
+import { bulkDistrictCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/district-bulk-expansion";
+import { mulyankaCrossingCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9900/northeast-mulyanka-crossing";
 import { districtExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/district-expansion";
 import { validSpatialPlan } from "../../apps/client/gallery/spatial-plan";
 const card = catalog.find((c) => c.id === "perm-kondratovo-karl-marx")!,
@@ -30,7 +32,7 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
   const expandedIds=Object.keys(districtExpansionCellBounds);
-  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds),...kirovaTaezhnayaCells,...Object.keys(stroiteleyJunctionBounds),...Object.keys(shkolnayaWestSeamBounds)]));
+  expect(new Set(expandedIds)).toEqual(new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7","x9-z11","x10-z11","x10-z10","x8-z9","x9-z6","x13-z8","x14-z8","x14-z9","x15-z9","x13-z9",...Object.keys(northwestRowBounds),...Object.keys(mulyankaFirstBlockCellBounds),...Object.keys(eastMidDistrictBounds),...secondDalnyayaCells,...Object.keys(mulyankaOuterCellBounds),...Object.keys(yablokovaSchoolLinkCellBounds),...Object.keys(southMulyankaTrackCellBounds),...kirovaTaezhnayaCells,...Object.keys(stroiteleyJunctionBounds),...Object.keys(shkolnayaWestSeamBounds),...Object.keys(bulkDistrictCellBounds),...Object.keys(mulyankaCrossingCellBounds)]));
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
@@ -42,7 +44,10 @@ it("its overview is much smaller than the full scene and is not made from detail
   const far = await card.spatial!.cell(v, "overview", "far"),
     tris = far.meshes.reduce((n, m) => n + m.indices.length / 3, 0);
   expect(tris).toBeGreaterThan(2000);
-  expect(tris).toBeLessThan(13000);
+  // Over twice the old source coverage, while all high-elevation expansions use caps.
+  expect(tris).toBeLessThan(16000);
+  const archived=await card.spatial!.cell({...v,heightMode:"archive"},"overview","far");
+  expect(archived.meshes.reduce((n,m)=>n+m.indices.length/3,0)).toBeLessThan(13000);
   const outerFootprints=far.meshes.flatMap(m=>m.surfaces??[]).filter(s=>s.part.startsWith("overview-mulyanka."));
   expect(new Set(outerFootprints.map(s=>s.part.split(".")[1])).size).toBe(76);
   expect(far.meshes.some((m) => m.part.startsWith("overview-reviewed/"))).toBe(true);
@@ -127,4 +132,17 @@ it("registers the five coarse Yablokova sources individually and streams each ex
     expect(owner.facts?.nativeOwnerDraws).toBeGreaterThanOrEqual(1);
   }
   expect((await provider.cell(vals,"x15-z9","far")).meshes.length).toBeGreaterThan(0);
+});
+it("streams a source-height southwest bulk building only through its owner cell",async()=>{
+  const vals={...v,lod:"far",heightMode:"panorama"};
+  const loader=card.spatial!,parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith("archiveSouthwestMid.1580110684.")));
+  const c=await loader.cell(vals,"x5-z11","far");
+  expect(parts(c).some(p=>p.includes(".wall"))).toBe(true);
+  expect(parts(await loader.cell(vals,"x4-z11","far"))).toEqual([]);
+  const overview=parts(await loader.cell(vals,"overview","far"));
+  expect(overview.length).toBeGreaterThan(0);
+  expect(overview.every(p=>!p.includes(".wall"))).toBe(true);
+  const full=await card.build(vals);
+  expect(parts(full)).toEqual(parts(c));
+  expect(full.facts?.bulkExpansionSourceOwners).toBe(120);
 });
