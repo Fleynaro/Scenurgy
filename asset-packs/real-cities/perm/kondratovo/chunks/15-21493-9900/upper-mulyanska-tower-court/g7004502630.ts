@@ -7,6 +7,7 @@ export const owner=observedFrontage(ref,{
  description:"Все части и их высоты из MapToGame. Красная кладка и светлые лоджии по уличным видам, без выдуманного положения входов и без фототекстур.",
  witnesses:["1408608408_648833675_23_1727949245","1408609787_648837089_23_1759400324"],
  mainInk:"deepBrick",base:"seamConcrete",roof:"weatheredAnthraciteRoof",gableInk:"rust",
+ useFacadeBudget:true,
  partNamespace:"archiveUpperMulyanskaTower",
  draw(w,mode){if(mode!=="archive")towerFront(w,1);},
 });

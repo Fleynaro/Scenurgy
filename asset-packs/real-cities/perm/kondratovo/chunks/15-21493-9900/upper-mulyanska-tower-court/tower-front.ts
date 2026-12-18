@@ -6,6 +6,7 @@ export function towerFront(w:FrontWall,style:0|1){
  const L=w.length,h=w.top,[dx,dz]=w.outward;
  if(L<3.0||h<6.2||dx<-.18)return;
  const levels=Math.max(2,Math.round(h/3)-1),pitch=(h-2.5)/levels;
+ const sparse=w.lod==="far";
  const alignEast=dx>.63,alignSouth=dz<-.59,alignNorth=dz>.59;
  // Stair cores and unusually short returns are left as masonry.
  const stripes=alignEast||alignSouth||alignNorth;
@@ -13,9 +14,10 @@ export function towerFront(w:FrontWall,style:0|1){
  const bays=Math.max(1,Math.min(11,Math.floor(L/(loggia?3.5:2.9))));
  if(stripes)for(let f=0;f<levels;f++){
   const y=1.32+pitch*f;
-  w.wall("masonryJoint"+f,"horizontalMasonryCourse","warmBand",.035,L-.035,y,y+.047,.009);
-  if(w.lod==="far"&&f%2!==0)continue;
+  if(!sparse||f%3===0)w.wall("masonryJoint"+f,"horizontalMasonryCourse","warmBand",.035,L-.035,y,y+.047,.009);
+  if(sparse&&f%3!==0)continue;
   for(let n=0;n<bays;n++){
+   if(sparse&&n%2!==0)continue;
    const k=(n+.5)*L/bays, lightLoggia=loggia&&(n%3!==1||L<9.5), half=Math.min(lightLoggia?1.31:.63,(L/bays)*.40);
    const v0=k-half,v1=k+half;
    if(lightLoggia){
@@ -26,6 +28,7 @@ export function towerFront(w:FrontWall,style:0|1){
    const b=y+.67,t=y+(lightLoggia?1.80:1.55),key="towerBay"+f+"_"+n;
    const ink=lightLoggia?"frame":"sill",s=lightLoggia?.067:.041;
    w.wall(key+".glass","windowGlazing",(n*13+f*7+style*3)%11===0?"glass":"glass2",v0,v1,b,t,.087);
+   if(sparse)continue;
    w.wall(key+".left","windowTrim",ink,v0-s,v0,b-s,t+s,.094);
    w.wall(key+".right","windowTrim",ink,v1,v1+s,b-s,t+s,.094);
    w.wall(key+".bottom","windowTrim",ink,v0,v1,b-s,b,.094);

@@ -23,6 +23,8 @@ export interface FacadeDesign {
  readonly mainInk:Ink;readonly base:Ink;readonly roof:Ink;readonly gableInk?:Ink;
  /** Keep established owner prefixes when a draft builder gains a surveyed frontage. */
  readonly partNamespace?:string;
+ /** Opt in to the full-district facade density budget without changing individual chunks or asset cards. */
+ readonly useFacadeBudget?:boolean;
  readonly openSide?:(part:string,edge:number)=>boolean;
  readonly noRoof?:(part:string)=>boolean;
  readonly renderHeight?:(part:string,source:number,mode:StudyHeightMode)=>number;
@@ -128,7 +130,7 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
         scene.quad(edge+".gable","atticWall",design.gableInk??"russet",out(l,slab),out(h,slab),out(h,q[1]),out(l,p[1]),normal);
        }
       }
-      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,plaque,strut},mode);
+      if(ri===0)design.draw({key:edge,length:len,top:tall,lod:design.useFacadeBudget?scene.baseFacadeLod:scene.lod,part:p.id,edge:i,outward:n,reverse:sign<0,wall,solid,pediment,plaque,strut},mode);
       edges++;
      }
     }
