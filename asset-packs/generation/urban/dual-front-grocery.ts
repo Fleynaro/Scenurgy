@@ -42,16 +42,31 @@ const modern = (c: Parcel["context"]) =>
   (c.urbanDetail ?? 1) > 0 && c.landUse !== "industrial" && c.landUse !== "service" &&
   (c.industry ?? 0) < .45 && c.density !== 0;
 
+/** A later inward court may not replace an authored parcel or an existing
+ * public garden, terrace, depot lease, or protected link programme. */
+const ordinaryEntry = (lot: Parcel) =>
+  !lot.village && !lot.green && !lot.court && !lot.ribbon && !lot.linkHouse &&
+  !lot.exposed && !lot.bench && !lot.recreation && !lot.parkWalk && !lot.bank &&
+  !lot.estateGarden && !lot.returns.length && modern(lot.context) && !!lot.kerbReach;
+
 /** @param lot - An ordinary frontage partition, not a landmark's entrance.
- * @returns Whether this corner has an outer edge available for a second approach.
+ * @returns Whether a terminal collector lot can borrow a second separate approach.
  * A middle parcel may not cross its neighbours' gardens just because a side
  * road happens to be within the same page. */
 export function mayHaveDualFrontage(lot: Parcel) {
-  return !lot.village && !lot.green && !lot.court && !lot.ribbon && !lot.linkHouse &&
-    !lot.exposed && !lot.bench && !lot.recreation && !lot.parkWalk && !lot.bank &&
-    !lot.estateGarden && !lot.returns.length && modern(lot.context) && !!lot.kerbReach &&
-    lot.roadWidth >= collectorWidth && lot.width >= 18 && lot.depth >= 24 &&
-    (lot.station === 0 || lot.station + 1 === lot.count);
+  return ordinaryEntry(lot) && lot.roadWidth >= collectorWidth && lot.width >= 18 &&
+    lot.depth >= 24 && (lot.station === 0 || lot.station + 1 === lot.count);
+}
+
+/** @param lot - Legal address from the same neighborhood and street plan.
+ * @returns Whether a quiet slab plot can offer a useful rear shared space.
+ * A central strip may keep its own gable return; it may not borrow its neighbors. */
+export function mayHavePrivateRearCourt(lot: Parcel) {
+  return ordinaryEntry(lot) && lot.roadWidth >= 8.8 && lot.roadWidth <= 13 &&
+    lot.width >= 23 && lot.depth >= 27 && lot.density > .53 &&
+    (lot.context.landUse === "residential" ||
+      (lot.context.landUse === undefined && lot.districtBias !== "core" && lot.districtBias !== "work" &&
+        (lot.context.centrality ?? lot.centerScore) < .77));
 }
 
 /** @param input - Authored rights and inherited masks. @param survey - Signed ground and streets.
@@ -160,23 +175,27 @@ function reachesCollector(lot: Parcel, input: PageInput, survey: FuelSurvey, x: 
 
 /** @param lot - Whole legal plot including the inner soil and both road edges.
  * @param input - Receiver context and physical exclusions. @param survey - Road and support checks.
- * @param shop - Already fitted native storefront. @param step - Paving height from soil.
+ * @param shopAxis - Storefront door to keep independent, if one already owns the street face.
+ * @param step - Paving height from soil.
  * @param fittedWidth - Width reserved for the building before selecting its core and wings.
  * @param dock - Native collector edge. @returns A narrow gable passage and its separate mouth,
  * or undefined. No public shop path is privatized by the fallback. */
 function gableExit(
-  lot: Parcel, input: PageInput, survey: FuelSurvey, shop: NonNullable<ReturnType<typeof walkUpRetail>>,
+  lot: Parcel, input: PageInput, survey: FuelSurvey, shopAxis: number | undefined,
   step: number, fittedWidth: number, dock: number,
 ): Exit | undefined {
   const z = -lot.depth / 2 + walk / 2 + .12;
   const start = z - walk / 2;
-  for (const side of (shop.door > 0 ? [-1, 1] : [1, -1]) as readonly Side[]) {
+  const preferLeft = shopAxis === undefined
+    ? dice(input.map.seed, lot.id + ":resident-gable") > .5
+    : shopAxis > 0;
+  for (const side of (preferLeft ? [-1, 1] : [1, -1]) as readonly Side[]) {
     const x = side * (lot.pavingWidth / 2 - walk / 2 - .12);
     const inner = x - side * walk / 2;
     // The foundation/roof trim can extend outside nominal wall bounds.
     // Keep an extra 70 cm to its nearest walking edge across all LOD.
     if (Math.abs(inner) < fittedWidth / 2 + .7 ||
-        Math.abs(x - shop.door) < walk + .3 ||
+        (shopAxis !== undefined && Math.abs(x - shopAxis) < walk + .3) ||
         !reachesCollector(lot, input, survey, x, dock)) continue;
     const end = dock + sidewalkLap;
     const at = offset(lot.at, lot.yaw, x, (end + start) / 2), length = end - start;
@@ -196,21 +215,46 @@ function gableExit(
  * @returns Opposite-facing residential doors and two independent walks, or no upgrade. */
 export function dualFrontGrocery(
   lot: Parcel, input: PageInput, survey: FuelSurvey, request: ResolveRequest, shop: Kind, step: number,
+) {
+  return mayHaveDualFrontage(lot) ? rearLease(lot, input, survey, request, shop, step, true) : undefined;
+}
+
+/** @param lot - Quiet ordinary housing address; never a public retail premise.
+ * @param input - Authored context and protected reservations. @param survey - Retained dry streets.
+ * @param request - Existing native apartment profile. @param home - Exact baseline supplier.
+ * @param step - Connected sidewalk and stair datum. @returns A distinct courtyard with its
+ * own rear gathering space and the same dwelling's entrance count. */
+export function privateRearCourt(
+  lot: Parcel, input: PageInput, survey: FuelSurvey, request: ResolveRequest, home: Kind, step: number,
+) {
+  return mayHavePrivateRearCourt(lot) && request.frontage === "private" &&
+    request.providerId === "russia.khrushchyovka" && request.classId === "apartment"
+    ? rearLease(lot, input, survey, request, home, step, false) : undefined;
+}
+
+/** @param lot - Physical backing parcel. @param input - Effective land ownership.
+ * @param survey - Streets and terrain as actually fitted. @param request - Original building stock.
+ * @param offer - Ordinary home or previously allocated ground-floor shop, without door changes.
+ * @param step - Paving height in metres. @param retail - Whether a front shop MUST remain supported.
+ * @returns The primary building lease and all mandatory native paths; a private lease also earns a real use in the rear. */
+function rearLease(
+  lot: Parcel, input: PageInput, survey: FuelSurvey, request: ResolveRequest, offer: Kind, step: number, retail: boolean,
 ): { offer: Kind; slots: Slot[]; buildingWidth: number } | undefined {
-  if (!mayHaveDualFrontage(lot)) return;
-  const params = { ...shop.params, entranceSide: "rear" };
+  const params = { ...offer.params, entranceSide: "rear" };
   const draft = { ...request, params };
   const dock = lot.depth / 2 + lot.verge + lot.kerbReach;
   const original = regionalSkyline(request);
-  if (!original) return;
+  const previousDoors = panelDoors(request);
+  if (!original || !previousDoors?.length) return;
   const fitted = (recipe: ResolveRequest) => {
     const shape = regionalSkyline(recipe);
     const grocery = walkUpRetail(recipe);
     const doors = panelDoors(recipe);
     const width = Number(shape?.width);
-    if (!shape || !grocery || !doors?.length ||
-        doors.some(d => d.normal[0] !== 0 || d.normal[1] !== -1) ||
-        !reachesCollector(lot, input, survey, grocery.door, dock)) return;
+    if (!shape || !doors?.length ||
+        doors.some(d => d.normal[0] !== 0 || d.normal[1] !== -1)) return;
+    if (retail ? !grocery || !reachesCollector(lot, input, survey, grocery.door, dock)
+      : !!grocery || doors.length !== previousDoors.length || shape.floors !== original.floors) return;
     return { width, depth: Number(shape.depth), grocery, doors };
   };
   let buildingWidth = lot.width;
@@ -218,7 +262,7 @@ export function dualFrontGrocery(
   // A blind rear door never buys a lease. Prefer an actual side street,
   // then test a separate gable route wholly inside the original parcel.
   let gate = found && (courtExit(lot, input, survey, step) ??
-    gableExit(lot, input, survey, found.grocery, step, found.width, dock));
+    gableExit(lot, input, survey, found.grocery?.door, step, found.width, dock));
   if (!gate) {
     // A dense row need not put every remaining square metre into the
     // façade. Reserve the entire 2.4 m gable walk and a wall clearance
@@ -228,7 +272,7 @@ export function dualFrontGrocery(
     if (inset < 21 || inset >= lot.width || inset < lot.width * .72) return;
     const trial = fitted({ ...draft, maxWidth: inset });
     if (!trial || trial.width < Number(original.width) * .75) return;
-    const connection = gableExit(lot, input, survey, trial.grocery, step, trial.width, dock);
+    const connection = gableExit(lot, input, survey, trial.grocery?.door, step, trial.width, dock);
     if (!connection) return;
     gate = connection;
     buildingWidth = inset;
@@ -258,7 +302,7 @@ export function dualFrontGrocery(
   // to the lowest riser, and meet the footing edge without overlapping it.
   const lip = depth / 2;
   const end = dock + sidewalkLap;
-  const service = r("shop-spur", grocery.door, (end + lip) / 2, walk, end - lip);
+  const service = grocery && r("shop-spur", grocery.door, (end + lip) / 2, walk, end - lip);
   const x = doors.map(d => d.approach[0]);
   const ends = [...x.map(u => u - walk / 2), ...x.map(u => u + walk / 2), gate.joinX];
   const a = Math.min(...ends), b = Math.max(...ends);
@@ -273,11 +317,54 @@ export function dualFrontGrocery(
   });
   if (flights.some(s => s === undefined)) return;
   const steps = flights.filter((s): s is Slot => s !== undefined);
-  const strips = [footing, service, shared, ...steps];
+  const strips = [footing, ...(service ? [service] : []), shared, ...steps];
   if (strips.some(p => p.width < 1 || p.depth < 1 || !dry(input, survey,
       corners(p.at, lot.yaw, p.width, p.depth))) ||
-      Math.abs(grocery.door) + walk / 2 > lot.pavingWidth / 2 ||
+      (grocery && Math.abs(grocery.door) + walk / 2 > lot.pavingWidth / 2) ||
       x.some(u => Math.abs(u) + walk / 2 > lot.pavingWidth / 2)) return;
+
+
+  if (!retail) {
+    // A purely residential rear doorway must earn a useful courtyard, not a
+    // long blind strip of paving. Leave the full stair bank and gable lane
+    // clear, then place a green rest nook or small sand court in real free space.
+    let edge = a + .16;
+    const candidates: Array<readonly [number, number]> = [];
+    for (const axis of [...x].sort((l, r) => l - r)) {
+      const next = axis - walk / 2 - .24;
+      if (next > edge) candidates.push([edge, next]);
+      edge = Math.max(edge, axis + walk / 2 + .24);
+    }
+    if (b - .16 > edge) candidates.push([edge, b - .16]);
+    candidates.sort((v, w) => (w[1] - w[0]) - (v[1] - v[0]));
+    const gap = candidates.find(([l, r]) => r - l >= 4.45);
+    if (!gap || -lip - landing < 4.15) return;
+    const [left, right] = gap, span = Math.min(7.4, right - left);
+    const u = (left + right) / 2;
+    const family = span >= 6.25 && -lip - landing >= 5.05 &&
+      (lot.context.cost ?? .42) * .32 + dice(input.map.seed, lot.id + ":inner-yard-programme") > .43;
+    const rest = r("private-rest", u, landing + .96, span, 1.92);
+    const place = (id: string, x: number, z: number, width: number, depth: number, kind: Kind, rise = step): Slot => ({
+      id: dualFrontagePart(lot.id, id), at: offset(lot.at, lot.yaw, x, z),
+      width, depth, step: rise, options: [kind], tightCrop: true,
+    });
+    const seats = span >= 5.65 ? [-1, 1].map(h => u + h * span * .245) : [u];
+    const elements = seats.map((x, i) => place("private-seat-" + i, x, landing + 1.04, 2.54, 1.26,
+      { classId: "bench", params: { shell: "wood", places: 2, armEnds: true, gap: 0 } }));
+    const focus = family
+      ? [r("private-sand-pad", u, landing + 3.12, 2.6, 2.4),
+        place("private-sand", u, landing + 3.15, 2.1, 1.92, { classId: "sandpit", params: {
+          width: 1.70, depth: 1.50, rim: .24, planks: 2, paired: false, ledge: .16, fill: .62, wear: .36,
+        } })]
+      : [-.24, .24].map((h, i) => place("private-green-" + i, u + span * h, landing + 2.76, 1.55, 1.26, {
+        classId: "planter", providerId: "streetscape.planter",
+        params: { width: 1.22, depth: .72, height: .32, round: false, wall: "wood", ribs: 0, bands: 1,
+          density: .54, clumps: 5, spread: .08, growth: .28, flowering: .15, drop: .17 },
+      }, 0));
+    const yard = [rest, ...elements, ...focus];
+    if (yard.some(p => !dry(input, survey, corners(p.at, lot.yaw, p.width, p.depth)))) return;
+    return { offer: { ...offer, params }, buildingWidth, slots: [...strips, gate.slot, ...yard] };
+  }
 
   // Small seating groups share a rear garden, not the live landing. Their
   // pitch, end and number depend on free space between the actual stairs.
@@ -296,7 +383,7 @@ export function dualFrontGrocery(
     });
   }
   return {
-    offer: { ...shop, params }, buildingWidth,
+    offer: { ...offer, params }, buildingWidth,
     slots: [...strips, gate.slot, ...furniture],
   };
 }
@@ -322,10 +409,13 @@ export function dualFrontageStockFits(lot: Parcel, slot: Slot, asset: Asset) {
     if (providerId !== "russia.khrushchyovka") return false;
     const faces = meshes.flatMap(m => m.surfaces ?? []);
     const entries = faces.filter(f => f.part.endsWith(".core.entrance.door") && f.indexCount > 0);
+    const shop = slot.options[0]?.params?.groundShop;
+    const wantsShop = shop === "left" || shop === "right";
     return entries.length > 0 && entries.every(f => f.part.startsWith("rear.")) &&
-      faces.some(f => f.part.startsWith("front.") && f.part.endsWith(".grocery.door.pane") && f.indexCount > 0);
+      wantsShop === faces.some(f => f.part.startsWith("front.") && f.part.endsWith(".grocery.door.pane") && f.indexCount > 0);
   }
   return providerId === "base.public-paving" && meshes.some(m => m.material === "paving" && m.indices.length > 0);
 }
+
 
 

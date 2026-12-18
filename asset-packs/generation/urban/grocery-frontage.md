@@ -52,3 +52,27 @@ market junction Editor fixture. Capital avenue remains the tight-site
 negative control; Seeded panel estates protects an existing 75-dwelling,
 eight-space shared courtyard across observer tiers. The layout is selected from physical space and inherited
 land use, not the example name or seed.
+
+## A quieter home without a storefront
+
+Where ordinary panel housing already fits a dry local street and has room
+for both its existing stair cores and a rear activity bay, the same signed
+entrance path supports a separate residential court. This is not another
+city-generation route: the native house, sidewalk, slope and land-use checks
+are identical to the retail plan. A direct side return must meet a real side
+street. A middle-lot path stays within its own land and exits around the
+gable without taking a neighbour's yard. The existing shared estates, parks
+and certified access leases are assessed first.
+
+The planner preserves the number of entrances and floors. The usable bay
+must fit between real stair approaches, not overlap them. Large enough bays
+can form a small sand court with two nearby seats; a quieter or narrower
+space keeps seats and planted pots. Only the measured base, paths and
+furnished pads are paved. The program includes neither motor access nor
+parking, and it keeps a neighborhood storefront on its independent street
+face when one already owns that lot.
+
+The Native River Town cases in [russian-quiet-rear-court.test.ts](../../../tests/integration/vector/russian-quiet-rear-court.test.ts)
+exercise sand and planted court variants across four signed owners. The test
+checks doors, actual sidewalk arrival, grounding and stock rather than
+requiring the same composition across arbitrary seeds.

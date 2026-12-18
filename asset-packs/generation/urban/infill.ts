@@ -95,7 +95,7 @@ import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
 import { groceryOffer } from "./grocery-frontage";
 import { dualFrontageBounds, dualFrontageReach, dualFrontageStockFits,
-  dualFrontGrocery, mayHaveDualFrontage } from "./dual-front-grocery";
+  dualFrontGrocery, mayHaveDualFrontage, mayHavePrivateRearCourt, privateRearCourt } from "./dual-front-grocery";
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
 import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
@@ -432,6 +432,8 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   if (step && survey && !slots.length && !park && !landmark && !boundary &&
       local && options[0] === local && local.providerId === "russia.khrushchyovka") {
     const request = stockRequest(input, lot, { id, at, width, depth, options, step }, local, lot.context);
+    const dwell = !skipDualFrontage && privateRearCourt(lot, input, survey, request, local, step);
+    if (dwell) return [{ id, at, width: dwell.buildingWidth, depth, options: [dwell.offer], step }, ...dwell.slots];
     const offer = groceryOffer(lot, input, survey, request, step);
     if (offer) {
       // The public shop and the private door bank may claim separate ramps
@@ -912,7 +914,7 @@ export async function infill(
     const survey = { plan, surface, lots:homeLots };
     // The local page can own a quiet-side mouth whose apartment is next
     // door. The extra probe uses the same fixed maximum verge, not this LOD.
-    const acrossPage = !local && mayHaveDualFrontage(lot) &&
+    const acrossPage = !local && (mayHaveDualFrontage(lot) || mayHavePrivateRearCourt(lot)) &&
       touches(lot.bounds, expand(input.bounds, dualFrontageReach));
     let slots = local || garden || roadOwner || acrossPage
       ? (sharedSlots.get(lot.id) ?? leases.get(lot.id) ??
