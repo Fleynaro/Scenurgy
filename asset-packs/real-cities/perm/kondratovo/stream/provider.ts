@@ -1,6 +1,7 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
+import {exteriorCoverage} from "./exterior-coverage";
 import {Survey} from "../../../construction/observed-model";
-import {detailedCrossingAxes,southCrossingCells,kamskayaApproachCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
+import {detailedCrossingAxes,southCrossingCells,kamskayaApproachCells,southRoadsideCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
 import {archiveDistrict} from "../area/draw";import type {AreaTile} from "../area/types";
 import {neutralPreviewGround} from "../preview-ground";import {nativeModel} from "../native-frame";
 import {districtOverview} from "../area/overview";import {fixedStreetCamera} from "../camera-catalog";
@@ -12,7 +13,7 @@ const indexes=import.meta.glob<{default:Row[]}>("../stream-data/manifest.json");
 const pieces=import.meta.glob<string>("../stream-data/cells/*.json",{query:"?url&no-inline",import:"default"});
 const distant=import.meta.glob<{default:AreaTile[]}>("../stream-data/overview.json");
 const getIndex=async()=>{const f=Object.values(indexes)[0];if(!f)throw Error("Game-cell manifest is not installed.");return (await f()).default;};
-const archiveOnly=new Set(Object.keys(addressLoads)),none=new Set<string>();
+const archiveOnly=new Set(Object.keys(addressLoads)),none=new Set<string>(),coverage=exteriorCoverage(archiveOnly);
 const board=()=>{const [e0,n0,e1,n1]=receipt.sceneBox;const ref={positions:new Float32Array([e0!,0,n0!,e1!,0,n1!])} as GalleryMesh;return neutralPreviewGround([ref]);};
 const southSlot="x0-z-2",northSlot="x0-z-1";
 const sourceArea:(b:Row["box"],ref:Row["box"])=>Row["box"]=(b,r)=>[Math.min(b[0],r[0]),Math.min(b[1],r[1]),Math.max(b[2],r[2]),Math.max(b[3],r[3])];
@@ -25,7 +26,7 @@ export const open:GallerySpatialProvider["open"]=async (v)=>{
  const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=board();
  const camera=fixedStreetCamera(v.view)??districtOverview(support);
  return {plan,model:{...nativeModel({meshes:[support]}),facts:{"Игровые ячейки":cells.length,"Размер ячейки, м":plan.gridMetres,"Исходных чанков":area.tiles.length,
- "Зданий / групп по карте":area.tiles.reduce((n,t)=>n+t.groups,0),"Групп с отдельными фасадами":archiveOnly.size-1,"Учтено в площади":"В пределах первого согласованного участка. Обзор — облегчённая схема; рядом с камерой настоящая сборка."},
+ "Зданий / групп по карте":area.tiles.reduce((n,t)=>n+t.groups,0),"Групп с отдельными фасадами":coverage.reviewed,"Частично сверенные группы, отдельно":coverage.partiallyReviewed,"Учтено в площади":"В пределах первого согласованного участка. Обзор — облегчённая схема; рядом с камерой настоящая сборка."},
  stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,cameraNear:v.view==="overview"||v.view==="frontages"?2:.55,
  atmosphere:{phase:.03,visibility:v.view==="overview"?13000:3200,cloudCover:v.view==="overview"?.28:.97},camera}}};
 };
@@ -40,7 +41,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load)throw Error("Unknown game cell.");
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
  // Suppress clipped source-axis fragments also in adjacent game cells, but import the detailed feature once per owner.
- const crossings=(southCrossingCells.has(id)||kamskayaApproachCells.has(id))?await import("../chunks/south-pedestrian-crossings"):undefined;
+ const crossings=(southCrossingCells.has(id)||kamskayaApproachCells.has(id)||southRoadsideCells.has(id))?await import("../chunks/south-pedestrian-crossings"):undefined;
  const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes),s=new Survey(lod);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
@@ -50,6 +51,9 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];
  if(id==="x3-z-2"){const {drawKamaPlanting}=await import("../chunks/15-21491-9903/kama-public-planting");drawKamaPlanting(s,src.tiles);const {drawKamaIsland}=await import("../chunks/15-21491-9903/market-green-island");drawKamaIsland(s,src.tiles,id);const {drawMarketCanopy}=await import("../chunks/15-21491-9903/market-canopy");drawMarketCanopy(s,src.tiles,id);}
+ if(id===northSlot||id==="x1-z-1"){
+  const {drawFourNorthWalk}=await import("../chunks/15-21490-9902/residential-four-north/draw");drawFourNorthWalk(s,src.tiles,id);
+ }
  if(id===southSlot){
   const [{survey},{buildSurfaces},{drawFixtures}]=await Promise.all([import("../chunks/15-21490-9903/streets/survey"),import("../street-surface"),import("../chunks/15-21490-9903/street-furniture")]);
   detail.push(...buildSurfaces(survey,undefined,lod).meshes);drawFixtures(s);
