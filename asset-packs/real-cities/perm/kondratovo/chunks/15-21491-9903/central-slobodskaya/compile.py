@@ -1,0 +1,187 @@
+"""Compile the Centralnaya/Slobodskaya archive-only extension from a local HTTP receipt."""
+import argparse
+import json
+import math
+import runpy
+from collections import defaultdict
+from pathlib import Path
+
+from shapely import constrained_delaunay_triangles, make_valid
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box, shape
+from shapely.ops import substring, transform, unary_union
+
+here=Path(__file__).resolve().parent
+city=here.parents[2]
+lib=runpy.run_path(str(city/'area/capture-area.py'))
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('source_page',type=Path)
+page=json.loads(p.parse_args().source_page.read_text(encoding='utf-8-sig'))
+assert page['tile']=='15/21491/9903' and page['frame']['id']=='perm-kondratovo-enu-v1'
+old=json.loads((here.parent/'archive-inventory.json').read_text(encoding='utf-8'))
+legacy=set(json.loads((city/'area/owners.json').read_text(encoding='utf-8')))
+bulk=city/'chunks/15-21491-9901/southwest-mid-archive/survey.json'
+if bulk.exists():
+    legacy.update(json.loads(bulk.read_text(encoding='utf-8'))['owners'])
+
+def write(name,value):
+    (here/name).write_text(value,encoding='utf-8',newline='\n')
+
+def compact(value):
+    return json.dumps(value,ensure_ascii=False,allow_nan=False,separators=(',',':'))
+
+def get(id,layer='road'):
+    return next(f for f in page['features'] if f['source']['id']==id and f['source']['layer']==layer)
+
+def geometry(f):
+    g=transform(lib['enu'],shape(f['geometry']))
+    return g if g.is_valid else make_valid(g)
+
+def road(id,label=None):
+    f=get(id)
+    assert f['properties']['fc']==7 and f['properties']['z_level']==0
+    g=geometry(f)
+    if label is not None:
+        assert g.equals(geometry(get(label,'road_label')))
+    return g
+
+def joint(a,b):
+    common=set(a.coords)&set(b.coords)
+    assert len(common)==1
+    return Point(common.pop())
+
+def point(x,z):
+    return [round(x,5),round(z,5)]
+
+def cell_id(x,z):
+    return f'x{math.floor(x/96)}-z{math.floor(z/96)}'
+
+def cap(p,peer,half):
+    dx,dz=peer[0]-p[0],peer[1]-p[1]
+    scale=half/math.hypot(dx,dz)
+    return [(p[0]+sign*dz*scale,p[1]-sign*dx*scale) for sign in (-1,1)]
+
+central=road('3495707','7155')
+slobod=road('16017385','7148')
+svetlaya=road('12000279','7152')
+turn=joint(central,slobod)
+south=joint(slobod,svetlaya)
+old_central=next(f for f in old['streets'] if f['kind']=='road' and f['id']=='3495707')
+assert old_central['cls']=='7' and len(old_central['lines'])==1
+width=6.5  # Source class-7 display width, not a surveyed curb-to-curb width.
+old_line=[(x/100,z/100) for x,z in old_central['lines'][0]]
+entry=Point(old_line[-1])
+residual=entry.distance(central)
+assert residual<.01
+central_tail=substring(central,central.project(entry),central.length)
+new_central=LineString([entry.coords[0],*list(central_tail.coords)[1:]])
+new_slobod=substring(slobod,slobod.project(turn),slobod.project(south))
+assert turn.coords[0] in new_central.coords
+assert Point(new_slobod.coords[0]).distance(turn)<1e-8
+axes=[new_central,new_slobod]
+axis=unary_union(axes)
+
+# Merge only the displayed ribbons, neither source polyline is rerouted.
+# Preserve the old quantized cap exactly and do not render coplanar asphalt in that old cap.
+a,b=cap(old_line[-1],old_line[-2],width/2),cap(new_central.coords[0],new_central.coords[1],width/2)
+asphalt=unary_union([*(g.buffer(width/2,cap_style='flat',join_style='round') for g in axes),
+    MultiPoint(a+b).convex_hull,turn.buffer(width/2)])
+old_asphalt=LineString(old_line).buffer(width/2,cap_style='flat',join_style='bevel')
+asphalt=asphalt.difference(old_asphalt)
+clearance=.06
+nearby=defaultdict(list)
+protected=[]
+checks=[]
+for f in page['features']:
+    s=f['source']
+    if s['layer']!='building' or not f.get('geometry'):
+        continue
+    g=geometry(f)
+    if g.is_empty:
+        continue
+    # Keep all parts of an owner once any part places it in the extension corridor.
+    if s['id'] not in legacy:
+        nearby[s['id']].append((s,f['properties'],g))
+    if g.distance(asphalt)<clearance:
+        overlap=g.intersection(asphalt)
+        if overlap.area>.001:
+            checks.append(dict(id=s['id'],prohibitedPoint=point(*overlap.representative_point().coords[0])))
+        protected.append(g)
+if protected:
+    obstacles=unary_union(protected)
+    assert not axis.intersects(obstacles), 'Archive centerline itself intersects a footprint'
+    asphalt=asphalt.difference(obstacles.buffer(clearance))
+    assert asphalt.intersection(obstacles).area<1e-6
+assert asphalt.distance(old_asphalt)<.001
+assert asphalt.union(old_asphalt).buffer(.002).covers(axis)
+
+owners=[]
+bounds={}
+patches={}
+
+def bound(cid,bb):
+    w,s,e,n=bb
+    prior=bounds.get(cid,[w,s,e,n])
+    full=[min(w,prior[0]),min(s,prior[1]),max(e,prior[2]),max(n,prior[3])]
+    bounds[cid]=[(math.floor if m<2 else math.ceil)(v*100)/100 for m,v in enumerate(full)]
+
+for gid,group in sorted(nearby.items()):
+    region=unary_union([g for _,_,g in group])
+    if region.distance(axis)>36:
+        continue
+    fragments=[]
+    parts=[]
+    by_part=defaultdict(list)
+    for s,tag,g in group:
+        by_part[s['partId']].append((s,tag,g))
+    for pid,bits in sorted(by_part.items()):
+        hs={float(p['height']) for _,p,_ in bits if p.get('height') and float(p['height'])>0}
+        polys=[]
+        for s,_,g in bits:
+            encoded=[lib['encode_polygon'](item) for item in lib['geoms'](g,'Polygon') if item.area>.15]
+            if any(encoded):
+                polys.extend(item for item in encoded if item)
+                fragments.append([s['tile'],s['index'],s['partId']])
+        if polys:
+            parts.append(dict(id=pid,h=next(iter(hs)) if len(hs)==1 else None,polys=polys))
+    if not parts:
+        continue
+    bb=region.bounds
+    cid=cell_id((bb[0]+bb[2])/2,(bb[1]+bb[3])/2)
+    kinds=sorted({p.get('ft_type_name','unknown') for _,p,_ in group})
+    kind='urban-residential' if 'urban-residential' in kinds else kinds[0]
+    doc=dict(id=gid,parts=parts)
+    write(f'g{gid}.ts','import {roughOwner} from "../../../construction/rough-owner";\n'
+          f'export const g{gid}=roughOwner({compact(doc)} as const,'
+          f'{{type:{compact(kind)},suppressBays:true}}, "{page["tile"]}");\n')
+    owners.append(dict(id=gid,cell=cid,fragments=fragments,heights=[p['h'] for p in parts],kind=kind))
+    bound(cid,bb)
+
+for x in range(math.floor(asphalt.bounds[0]/96),math.floor(asphalt.bounds[2]/96)+1):
+    for z in range(math.floor(asphalt.bounds[1]/96),math.floor(asphalt.bounds[3]/96)+1):
+        clipped=asphalt.intersection(box(96*x,96*z,96*(x+1),96*(z+1)))
+        if clipped.area<.001:
+            continue
+        tris=[]
+        for poly in lib['geoms'](clipped,'Polygon'):
+            for t in lib['geoms'](constrained_delaunay_triangles(poly),'Polygon'):
+                tri=[[round(X*1000),round(Z*1000)] for X,Z in list(t.exterior.coords)[:3]]
+                (x1,z1),(x2,z2),(x3,z3)=tri
+                if (x2-x1)*(z3-z1)!=(x3-x1)*(z2-z1):
+                    tris.append(tri)
+        if tris:
+            cid=cell_id(96*x+1,96*z+1)
+            patches[cid]=tris
+            bound(cid,clipped.bounds)
+segments=[dict(id=id,lengthM=round(g.length,3),points=[point(*pt) for pt in g.coords])
+          for id,g in [('3495707',new_central),('16017385',new_slobod)]]
+write('source.json',compact(dict(frame=page['frame']['id'],page=page['tile'],digest=page['source']['vectorSha256'],
+    features={id:get(id)['source']['index'] for id in ['3495707','16017385','12000279']},
+    roadWidthM=width,roadLengthM=round(sum(g.length for g in axes),3),segments=segments,
+    connectionCm=old_central['lines'][0][-1],sourceResidualM=round(residual,5),clearanceM=clearance,
+    clearanceChecks=checks,owners=owners,bounds=bounds,triangles=patches))+'\n')
+imports=''.join('import {g'+v['id']+'} from "./g'+v['id']+'";\n' for v in owners)
+write('houses.ts',imports+'export const centralSlobodskayaHouses={'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
+print([(seg['id'],seg['lengthM'],seg['points'][0],seg['points'][-1]) for seg in segments])
+print(sum(g.length for g in axes),len(owners),sum(r['kind']=='urban-residential' for r in owners),
+      sum(h is not None for r in owners for h in r['heights']),sum(h is None for r in owners for h in r['heights']),
+      list(bounds),sum(map(len,patches.values())),len(checks))
