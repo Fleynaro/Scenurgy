@@ -11,6 +11,7 @@ import { curbReturn } from "./curb-return";
 import { channelSector, type guidewayCutters } from "./motor-bands";
 import { addRoundabout, fitRoundabout, roundaboutLane } from "./roundabout";
 import { roundaboutFillet } from "./roundabout-fillet";
+import { addSlipIsland, fitSlipCorner, type SlipCorner } from "./slip-corner";
 
 const tau = 2 * Math.PI;
 const up: Point = [0, 1, 0];
@@ -90,7 +91,7 @@ const orderedMouths = (node: PlannedNode, mouths: readonly Mouth[]) =>
   mouths.map((mouth) => outlet(node, mouth)).sort((a, b) => a.heading - b.heading);
 
 /** Native perimeter fan, before adding any render-only kerb detail. */
-function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMouths>, rounded = false) {
+function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMouths>, rounded = false, slip?: SlipCorner) {
   const c = node.at;
   const outerRadius = node.roundaboutAnnular && node.roundaboutRadius !== undefined
     ? node.roundaboutRadius + roundaboutLane(arms.map(a => a.source.roundaboutSection)) + .085
@@ -116,10 +117,12 @@ function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMout
       }
       continue;
     }
-    const curved = rounded && turn < Math.PI - 0.01 ? curbReturn(c,
-      { cut: a.right, forward: a.core.forward, lanes: a.core.profile?.lanes ?? 0 },
-      { cut: b.left, forward: b.core.forward, lanes: b.core.profile?.lanes ?? 0 },
-    ) : undefined;
+    const curved = slip && a.source.edge === node.rightTurn?.[1] && b.source.edge === node.rightTurn[0]
+      ? slip.cuts
+      : rounded && turn < Math.PI - 0.01 ? curbReturn(c,
+        { cut: a.right, forward: a.core.forward, lanes: a.core.profile?.lanes ?? 0 },
+        { cut: b.left, forward: b.core.forward, lanes: b.core.profile?.lanes ?? 0 },
+      ) : undefined;
     if (curved) {
       let previous = a.right;
       for (const next of [...curved, b.left]) {
@@ -162,10 +165,30 @@ export function surveyedRoundaboutRadius(node: PlannedNode, mouths: readonly Mou
   )?.apronRadius;
 }
 
+/** Confirm the fit against the native kerb (not a bounding rectangle). In clockwise
+ * order the east side of the outgoing arm meets the right-hand incoming lane. */
+function channel(node: PlannedNode, arms: ReturnType<typeof orderedMouths>) {
+  const pair = node.rightTurn;
+  if (!pair) return;
+  const i = arms.findIndex(a => a.source.edge === pair[1]);
+  const a = arms[i], b = arms[(i + 1) % arms.length];
+  if (!a || !b || b.source.edge !== pair[0]) return;
+  return fitSlipCorner(node.at,
+    { cut: a.right, forward: a.core.forward, lanes: a.core.profile?.lanes ?? 0 },
+    { cut: b.left, forward: b.core.forward, lanes: b.core.profile?.lanes ?? 0 });
+}
+
+export function surveyedSlipWidth(node: PlannedNode, mouths: readonly Mouth[]) {
+  return channel(node, orderedMouths(node, mouths))?.laneWidth;
+}
+
 /** @returns The same physical ground sectors emitted by the hub,
  * including the pavement between otherwise disconnected radial strips. */
 export function hubPavedFootprint(node: PlannedNode, mouths: readonly Mouth[]) {
-  return Array.from(junctionSectors(node, orderedMouths(node, mouths)),
+  const arms = orderedMouths(node, mouths);
+  const slip = channel(node, arms);
+  if (node.rightTurn && !slip) throw new RangeError("No physical right-turn corner at " + node.id);
+  return Array.from(junctionSectors(node, arms, false, slip),
     ({ a, b }) => [node.at, a.outer, b.outer] as const);
 }
 
@@ -194,7 +217,9 @@ export function addHub(
   const arms = orderedMouths(node, mouths);
   const bend = continuous(arms);
   const id = "hub." + node.id;
-  const sectors = [...junctionSectors(node, arms, rounded && !curve && node.roundaboutRadius === undefined)];
+  const slip = curve ? undefined : channel(node, arms);
+  if (node.rightTurn && !slip) throw new RangeError("No physical right-turn corner at " + node.id);
+  const sectors = [...junctionSectors(node, arms, rounded && !curve && node.roundaboutRadius === undefined, slip)];
   const roundabout = node.roundaboutRadius === undefined ? undefined : !curve && fitRoundabout(
     node, sectors, arms.map(({ core, source }) => ({ core, edge: source.edge, section: source.roundaboutSection })),
     p, node.roundaboutRadius,
@@ -220,6 +245,7 @@ export function addHub(
   const fill = (tag: string, a: Corner, b: Corner, opening: boolean) => {
     cell(a.outer, b.outer);
     if (curve) channelSector(skin, id, [c, a.inner, b.inner], curve);
+    else if (slip) channelSector(skin, id, [c, a.inner, b.inner], [slip.cutter], false);
     else if (!roundabout) skin.tri(id + ".apron", "road", c, a.inner, b.inner, true);
     skin.tri(id + ".floor", "base", down(c), down(b.outer), down(a.outer), true);
     if (opening) return;
@@ -261,6 +287,7 @@ export function addHub(
     }
   };
   for (const { tag, a, b, opening } of sectors) fill(tag, a, b, opening);
+  if (slip) addSlipIsland(skin, id, slip, p.curb);
   if (bend) {
     // A and B face out of the hub. Along A→B the lateral axes are
     // therefore -A.right and +B.right. Their offset lines intersect at

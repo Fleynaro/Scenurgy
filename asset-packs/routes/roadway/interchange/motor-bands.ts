@@ -46,7 +46,7 @@ type Cutter = readonly ((v: Point) => number)[];
 
 /** @param points - Convex oriented bay perimeter. @returns Exact affine
  * half-planes, or no bay for folded or inconsistent strip geometry. */
-function bayCutter(points: readonly Point[]): Cutter | undefined {
+export function bayCutter(points: readonly Point[]): Cutter | undefined {
   let orientation = 0;
   for (let i = 0; i < points.length; i++) {
     const p = points[i], q = points[(i + 1) % points.length], r = points[(i + 2) % points.length];
@@ -117,7 +117,7 @@ function insideCutter(fragment: readonly Point[], cutter: Cutter) {
  * Contiguous convex guideway bays. Carve only actual bay overlaps; leave
  * disjoint road pieces intact to avoid fragment growth around a bend. */
 export function channelSector(
-  skin: RouteSkin, id: string, triangle: readonly Point[], cutters: readonly Cutter[],
+  skin: RouteSkin, id: string, triangle: readonly Point[], cutters: readonly Cutter[], fillBed = true,
 ) {
   const fill = (fragment: readonly Point[], material: "road" | "guideway") => {
     const p = fragment[0];
@@ -141,7 +141,7 @@ export function channelSector(
         outside.push(fragment);
         continue;
       }
-      fill(inside, "guideway");
+      if (fillBed) fill(inside, "guideway");
       let rest = fragment;
       for (const distance of cutter) {
         if (rest.every(v => distance(v) >= 0)) continue;

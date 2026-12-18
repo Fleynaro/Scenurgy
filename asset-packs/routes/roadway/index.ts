@@ -94,6 +94,7 @@ export {
   buildInterchange,
   projectInterchange,
   offerRoundabout,
+  offerChannelizedTurn,
   junctionPavedFootprint,
   planNetwork,
   readNetwork,

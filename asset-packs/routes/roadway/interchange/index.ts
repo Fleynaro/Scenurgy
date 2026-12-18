@@ -13,7 +13,7 @@ import { exposurePalette, roadExposure, type RoadSurfaceLook } from "../exposure
 import { markings } from "../markings";
 import { planNetwork } from "./plan";
 import type { RoadNetwork } from "./plan";
-import { addHub, hubPavedFootprint, surveyedRoundaboutRadius } from "./hub";
+import { addHub, hubPavedFootprint, surveyedRoundaboutRadius, surveyedSlipWidth } from "./hub";
 import type { Mouth } from "./hub";
 import { roundaboutPalette } from "./roundabout";
 import { measuredWidth, shaftCell, verifyOverpasses } from "./verify";
@@ -42,6 +42,24 @@ export function junctionPavedFootprint(graph: RoadNetwork, edits: RoadEdits = {}
     const outlets = mouths.get(node.id);
     return outlets ? hubPavedFootprint(node, outlets) : [];
   });
+}
+
+/** Survey the intended turn before the World planner trims the adjoining spans. */
+export function offerChannelizedTurn(graph: RoadNetwork, edits: RoadEdits = {}) {
+  const plan = planNetwork(graph, roadSettings(edits));
+  const hubs = plan.nodes.filter(n => n.radius > 0);
+  const node = hubs[0];
+  if (!node?.rightTurn || hubs.length !== 1 || (plan.spans.length < 3 || plan.spans.length > 4)) return;
+  const mouths: Mouth[] = [];
+  for (const { edge, from, to, p, path, ports } of plan.spans) {
+    if (edge.bridge || edge.oneWay || path.bend || path.rise || path.length < 2.84 ||
+        Math.min(p.walkLeft, p.walkRight) < 1.25 || p.opposing !== 0.5) return;
+    const end = from.id === node.id ? "start" : to.id === node.id ? "end" : undefined;
+    if (!end) return;
+    mouths.push({ edge: edge.id,
+      strips: ports.filter(port => port.id === end || port.id.startsWith(end + ".")) });
+  }
+  return surveyedSlipWidth(node, mouths);
 }
 
 /** Radius a compact at-grade city junction can take entirely inside the
@@ -333,7 +351,7 @@ export async function buildInterchange(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
 ) {
-  const footway = graph.nodes.some(n => n.roundaboutRadius !== undefined) ? { road: 0.17, garden: 0.08 } : undefined;
+  const footway = graph.nodes.some(n => n.roundaboutRadius !== undefined || n.rightTurn) ? { road: 0.17, garden: 0.08 } : undefined;
   const { skin, ports, joins, gaps, plan, common } =
     assemble(graph, edits, lod, signal, undefined, undefined, undefined, footway);
   const built = await skin.build(ports, { graph, common }, signal);

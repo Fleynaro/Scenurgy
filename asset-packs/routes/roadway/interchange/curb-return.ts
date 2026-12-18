@@ -7,7 +7,7 @@ export interface ReturnCut {
   readonly width: number;
 }
 /** One outward tangent, its bordering curb and the real motor allocation. */
-interface ReturnMouth {
+export interface ReturnMouth {
   readonly cut: ReturnCut;
   readonly forward: Point;
   readonly lanes: number;
@@ -60,7 +60,7 @@ function inside(q: Point, centre: Point, a: Point, b: Point) {
  * two equally wide street approaches. It is bounded by measured room,
  * not a street name, an era-independent minimum or a preset seed.
  */
-export function curbReturn(centre: Point, first: ReturnMouth, next: ReturnMouth): ReturnCut[] | undefined {
+export function solveCurbReturn(centre: Point, first: ReturnMouth, next: ReturnMouth, radiusGoal?: number) {
   const a = first.cut, b = next.cut;
   if (a.width < minFootway || b.width < minFootway ||
       Math.abs(a.inner[1] - centre[1]) > metricNoise || Math.abs(b.inner[1] - centre[1]) > metricNoise)
@@ -75,8 +75,8 @@ export function curbReturn(centre: Point, first: ReturnMouth, next: ReturnMouth)
   const half = alpha / 2;
   // Design radii (metres), not a regulatory rule. An avenue-to-local T
   // should still feel different from a wide-large street encounter.
-  const goal = Math.min(first.lanes, next.lanes) >= 3 ? 6.6 :
-    Math.max(first.lanes, next.lanes) >= 3 ? 3.9 : 4.6;
+  const goal = radiusGoal ?? (Math.min(first.lanes, next.lanes) >= 3 ? 6.6 :
+    Math.max(first.lanes, next.lanes) >= 3 ? 3.9 : 4.6);
   const radius = Math.min(goal, (Math.min(da, db) - throatTail) * Math.tan(half));
   if (!(radius >= Math.max(a.width, b.width) + rimMargin)) return;
   const miter = shift(a.inner, u, -da);
@@ -108,5 +108,9 @@ export function curbReturn(centre: Point, first: ReturnMouth, next: ReturnMouth)
       return;
     former = q;
   }
-  return cuts;
+  return { cuts, miter, firstAxis: u, nextAxis: v, circle, radius };
 }
+
+/** The ordinary corner keeps exactly the first, unspecialised radius policy. */
+export const curbReturn = (centre: Point, first: ReturnMouth, next: ReturnMouth) =>
+  solveCurbReturn(centre, first, next)?.cuts;

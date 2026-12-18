@@ -54,6 +54,8 @@ export interface RoadNode {
   readonly roundaboutRadius?: number;
   /** Curved outer kerbs with tapered radial entrances, not a mini retaining the fan envelope. */
   readonly roundaboutAnnular?: true;
+  /** Ordered incoming/outgoing edge IDs of a separately channelled right turn. */
+  readonly rightTurn?: readonly [string, string];
   /** If set, add a central shaft down to this Y. */ readonly footY?: number;
 }
 /** Each directed link owns precisely one circular plan arc and cubic elevation transition. */
@@ -130,7 +132,7 @@ export function readNetwork(data: unknown): RoadNetwork {
     throw new RangeError("Invalid crossing clearance");
   const names = new Set<string>();
   for (const n of graph.nodes as readonly RoadNode[]) {
-    fields(n, ["id", "at", "setback", "footY", "roundaboutRadius", "roundaboutAnnular"]);
+    fields(n, ["id", "at", "setback", "footY", "roundaboutRadius", "roundaboutAnnular", "rightTurn"]);
     const position: readonly number[] = n.at;
     if (
       !token(n.id) ||
@@ -152,6 +154,10 @@ export function readNetwork(data: unknown): RoadNetwork {
       throw new RangeError("Invalid roundabout radius or footing at " + n.id);
     if (n.roundaboutAnnular !== undefined && (n.roundaboutAnnular !== true || n.roundaboutRadius === undefined))
       throw new RangeError("An annular junction needs a declared roundabout radius at " + n.id);
+    if (n.rightTurn !== undefined && (!Array.isArray(n.rightTurn) || n.rightTurn.length !== 2 ||
+        !n.rightTurn.every(token) || n.rightTurn[0] === n.rightTurn[1] ||
+        n.roundaboutRadius !== undefined || n.footY !== undefined))
+      throw new RangeError("A channelized turn needs two distinct at-grade edges at " + n.id);
     names.add(n.id);
   }
   const ids = new Set<string>();
@@ -172,6 +178,12 @@ export function readNetwork(data: unknown): RoadNetwork {
       bridgeSettings(e.bridge);
     }
     ids.add(e.id);
+  }
+  for (const n of graph.nodes as readonly RoadNode[]) if (n.rightTurn) {
+    const incident = graph.edges.filter(e => e.to === n.id || e.from === n.id);
+    if ((incident.length < 3 || incident.length > 4) || incident.some(e => e.bridge || e.oneWay || e.bend) ||
+        n.rightTurn.some(id => !incident.some(e => e.id === id)))
+      throw new RangeError("A channelized right turn needs an undivided T or cross junction at " + n.id);
   }
   return graph;
 }

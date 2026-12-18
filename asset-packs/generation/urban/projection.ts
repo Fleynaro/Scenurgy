@@ -3,6 +3,7 @@ import { hubOutlets, railDeck } from "./rail-deck";
 import {
   planNetwork,
   offerRoundabout,
+  offerChannelizedTurn,
   projectInterchange,
   junctionPavedFootprint,
   raisedRailMotorPartition,
@@ -167,6 +168,7 @@ function graph(route: RouteSpec, context: Context): RoadNetwork {
       ...(setback !== undefined && { setback }),
       ...(roundaboutRadius !== undefined && { roundaboutRadius }),
       ...(roundaboutAnnular && { roundaboutAnnular }),
+      ...(i === 0 && route.slipLane && { rightTurn: [`e${route.slipLane.edges[0]}`, `e${route.slipLane.edges[1]}`] as const }),
     })),
     edges: route.links.map((span, i) => ({
       id: "e" + String(i),
@@ -269,6 +271,11 @@ export function finish(context: Context, route?: RouteSpec, seed = 0): RoadEdits
  * ring diameter. A candidate may never disable an otherwise valid junction. */
 export function streetRoundaboutRadius(route: RouteSpec, context: Context) {
   return offerRoundabout(graph(route, context), { ...finish(context, route), crossDepth: 1.5 });
+}
+
+/** Measured before the three external road sockets are committed to the new setback. */
+export function streetChannelizedWidth(route: RouteSpec, context: Context) {
+  return offerChannelizedTurn(graph(route, context), { ...finish(context, route), crossDepth: 1.5 });
 }
 
 /** The world owner passes an already admitted pose, never an object control

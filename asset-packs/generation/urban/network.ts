@@ -20,6 +20,7 @@ import { allocate } from "./projection";
 import { turnHeadClaims } from "./turn-head";
 import { closeInterruptedStreets } from "./local-reconnect";
 import { fitAnnularJunctions } from "./roundabout-sites";
+import { fitChannelizedJunctions } from "./channelized-sites";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
@@ -251,7 +252,7 @@ function hub(
     classId: "junction",
     at: { ...p, y: roadY },
     yaw,
-    route: { nodes, links, ...(tram.length && { tram }) },
+    route: { nodes, links, ...(tram.length && { tram }), ...(point.rightTurn && { slipLane: point.rightTurn }) },
   };
 }
 
@@ -261,6 +262,7 @@ function hub(
 export function intervals(piece: RoadPiece): Sweep[] {
   const result: Sweep[] = [];
   const circle=piece.route.nodes[0];
+  if (piece.route.slipLane) result.push(sweep(piece.at,piece.at,piece.route.slipLane.lease));
   if (circle?.roundaboutAnnular && circle.roundaboutRadius!==undefined) {
     // Radial arms alone don't cover a circular road between them. Include
     // the central physical lease so yards and foundations cannot overlap it.
@@ -458,8 +460,10 @@ function projectGraph(
   });
   fitAcuteAprons(input, surface, nodes, edges, (run) => tram.has(run),
     (node) => hub(node, surface, tram, []), issues);
-  fitAnnularJunctions(nodes, edges, input, surface, r=>tram.has(r),
-    [...exchanges.flatMap(intervals), ...depots.map(d=>depotFootprint(d).run)],
+  const stock = [...exchanges.flatMap(intervals), ...depots.map(d=>depotFootprint(d).run)];
+  fitAnnularJunctions(nodes, edges, input, surface, r=>tram.has(r), stock,
+    n=>hub(n,surface,tram,[]));
+  fitChannelizedJunctions(nodes, edges, input, surface, r=>tram.has(r), stock,
     n=>hub(n,surface,tram,[]));
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {

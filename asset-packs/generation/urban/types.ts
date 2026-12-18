@@ -14,6 +14,8 @@ export interface RouteSpec {
   /** A directionally fitted crossing has two surveyed landing banks.
    * Use native lowered kerbs on both even outside the split-footway style. */
   readonly pairedLandings?: true;
+  /** Present only after the actual native hub proves a raised splitter and motor lane. */
+  readonly slipLane?: { readonly edges: readonly [incoming: number, outgoing: number]; readonly width: number; readonly lease: number };
   /** Raised walk openings measured from the beginning of this single
    * native span. Solver-owned; never passed through loose demand params. */
   readonly drives?: readonly { station: number; side: -1 | 1 }[];
