@@ -11,7 +11,8 @@ export const eastResidentialOwners=baked.owners;
 type FacadeEvidence={
  face:readonly number[];wall:Ink;paint:Ink;rows:number;view:readonly string[];
  profile?:string;gable?:number;loggiaBays?:readonly number[];
- entry?:{edge:number;center:readonly number[];openingWidthM:number;protectedDepthM:number;label:string};
+ entry?:{edge:number;center:readonly number[];openingWidthM:number;protectedDepthM:number;landingDepthM?:number;label:string};
+ portal?:{heightM:number;footprint:readonly (readonly number[])[];opening:Readonly<Record<string,{loM:number;hiM:number}>>};
 };
 const evidence=source.facade as Readonly<Record<string,FacadeEvidence>>;
 
@@ -44,7 +45,9 @@ export function makeEastResidentialOwner(id:EastResidentialId){
     const entry=i===ev.entry?.edge?ev.entry:undefined,oldBldg=ev.profile==="yellowRedLoft";
     const eCenter=entry?(entry.center[0]!-a[0]!)*e/len+(entry.center[1]!-a[1]!)*n/len:0;
     const anchor=(extra:number,y:number):XYZ=>{const c=P(eCenter,y);return [c[0]+extra*normal[0],y,c[2]+extra*normal[2]];};
-    const hDoor=2.44,halfDoor=(entry?.openingWidthM??0)/2;
+    const hDoor=2.44,halfDoor=(entry?.openingWidthM??0)/2,portal=ev.portal?.opening[i];
+    const opening=entry?{loM:eCenter-halfDoor,hiM:eCenter+halfDoor,height:hDoor}
+      :portal?{...portal,height:ev.portal!.heightM}:undefined;
     const rect=(tag:string,ink:Ink,x:number,X:number,y:number,Y:number)=>{
      if(X-x<.001||Y-y<.001)return;
      s.quad(wall+".observed."+tag+"."+q++,tag,ink,P(x,y),P(X,y),P(X,Y),P(x,Y),normal);
@@ -52,12 +55,12 @@ export function makeEastResidentialOwner(id:EastResidentialId){
     const fill=(tag:string,ink:Ink,x:number,X:number,y:number,Y:number)=>{
      // Keep the doorway an actual partition of the coplanar wall. No overlapping
      // painted quad, decal or material on an independently displaced wall plane.
-     if(!entry||x>=eCenter+halfDoor||X<=eCenter-halfDoor||y>=hDoor){
+     if(!opening||x>=opening.hiM||X<=opening.loM||y>=opening.height){
       rect(tag,ink,x,X,y,Y);return;
      }
-     rect(tag,ink,x,X,Math.max(hDoor,y),Y);
-     rect(tag,ink,x,Math.min(eCenter-halfDoor,X),y,Math.min(Y,hDoor));
-     rect(tag,ink,Math.max(eCenter+halfDoor,x),X,y,Math.min(Y,hDoor));
+     rect(tag,ink,x,X,Math.max(opening.height,y),Y);
+     rect(tag,ink,x,Math.min(opening.loM,X),y,Math.min(Y,opening.height));
+     rect(tag,ink,Math.max(opening.hiM,x),X,y,Math.min(Y,opening.height));
     };
     if(oldBldg&&i===ev.gable){
      // A visible yellow diagonal on the blind southern end, converging only in
@@ -81,7 +84,10 @@ export function makeEastResidentialOwner(id:EastResidentialId){
       const pig=oldBldg
        ? (loggia?(Math.floor(row*10/size)%5===3||Math.floor(row*10/size)%7===4?ev.wall:ev.paint)
           :(row>0&&i!==2?"mustardPanel":ev.wall))
-       : loggia?ev.paint:ev.wall;
+       : ev.profile==="kufonina18"
+         ? (loggia?(Math.floor(row*10/size)%5===3?ev.wall:ev.paint)
+          :(row===Math.round(size*.76)&&i!==26?ev.paint:ev.wall))
+         : loggia?ev.paint:ev.wall;
       const w=loggia?.11:.26;
       const rhythm=(j*31+row*7+i)%9;
       const b0=y+G*(loggia?.30:.23),b1=y+G*(loggia?.84:.68);
@@ -108,9 +114,26 @@ export function makeEastResidentialOwner(id:EastResidentialId){
        const c=P(eCenter+delta*(halfCanopy-.14),1.26),p=[c[0]+depth*.83*normal[0],c[1],c[2]+depth*.83*normal[2]] as const;
        s.box(wall+".canopy-post."+delta,"observedEntranceSupport","seamConcrete",p,u,v,.12,2.52,.12);
       }
-      s.box(wall+".landing","archiveAlignedEntranceLanding","footwayLinkPaving",anchor(depth*.786,.012),u,v,2.05,.044,depth*1.572);
+      const landing=entry.landingDepthM??depth*1.572;
+      s.box(wall+".landing","archiveAlignedEntranceLanding","footwayLinkPaving",anchor(landing/2,.012),u,v,2.05,.044,landing);
      }
     }
+   }
+  }
+  if(ev?.portal){
+   // The two photographs see through the same void. The long sides and soffit
+   // are interior faces; both coplanar exterior wall quads stop at the portal.
+   const {heightM:h,footprint}=ev.portal,p=footprint.slice(0,-1);
+   const area=p.reduce((sum,a,i)=>{const b=p[(i+1)%p.length]!;return sum+a[0]!*b[1]!-b[0]!*a[1]!;},0);
+   const inward=-Math.sign(area);
+   for(const [i,a] of p.entries()){
+    const b=p[(i+1)%p.length]!,e=b[0]!-a[0]!,n=b[1]!-a[1]!,L=Math.hypot(e,n);
+    if(L<5)continue; // Portal dressing only; the two mouths stay open.
+    s.quad(key+".throughArcade.reveal."+i,"observedArcadeWall","civicCream",
+     xyz(a,0),xyz(b,0),xyz(b,h),xyz(a,h),[inward*n/L,0,-inward*e/L]);
+   }
+   for(let i=1;i<p.length-1;i++){
+    s.tri(key+".throughArcade.soffit","observedArcadeSoffit","pale",xyz(p[0]!,h),xyz(p[i]!,h),xyz(p[i+1]!,h),[0,-1,0]);
    }
   }
   return true;
@@ -120,7 +143,7 @@ export function makeEastResidentialOwner(id:EastResidentialId){
   ev?"Исходный контур, высота и сверенные по панорамам стороны. Окна схематичны.":"Исходный объём. Фасады не сверены.",
   lod=>{const s=new Survey(lod);draw(s,undefined,true);
    return s.model({sourceGroup:id,sourcePartCount:1,maxHeightM:raw.height,sourceFrame:source.frame,
-    evidence:ev?"Selected facade colors observed; apertures schematic":"Original archive shell only"});})};
+    evidence:ev?.portal?"Observed through arcade and selected facade finishes; windows approximate":ev?"Selected facade colors observed; apertures schematic":"Original archive shell only"});})};
 }
 
 export function drawEastResidentialGround(s:Survey,cell?:string):void{

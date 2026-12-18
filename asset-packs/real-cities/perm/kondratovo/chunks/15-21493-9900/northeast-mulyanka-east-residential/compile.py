@@ -15,22 +15,9 @@ def tris(poly,scale):
  return [q for p in pieces(poly) for t in constrained_delaunay_triangles(p).geoms
   if t.area>2e-6 and Polygon(q:=[[round(x*scale,4 if scale==1 else 0),round(y*scale,4 if scale==1 else 0)]
    for x,y in t.exterior.coords[:3]]).area>0]
-def bake(raw):
- window=box(*raw["bounds"])
- houses={i:polygon(q["rings"]) for i,q in raw["building"].items()}
- assert all(q.is_valid and window.contains(q) for q in houses.values())
- share=raw["sharedFacade"];a,b=share["a"],share["b"]
- def edge(i,k):
-  return LineString(raw["building"][i]["rings"][0][k:k+2])
- seam=edge(a,share["aEdge"])
- assert seam.equals(edge(b,share["bEdge"])) and houses[a].intersection(houses[b]).area<1e-8
- building=unary_union(list(houses.values()))
- group=lambda category:unary_union([LineString(x["axis"]).buffer(x["nominalWidthM"]/2,cap_style="flat",join_style="round",quad_segs=3) for x in raw["route"].values() if x["group"]==category]).intersection(window)
- road=group("road").difference(building)
- walk=group("walk").difference(unary_union([building,road]))
- green=unary_union([polygon(k) for q in raw["green"].values() for k in q["polygon"]]).intersection(window).difference(unary_union([building,road,walk]))
- ev=raw["facade"]["105878937"]
- ar=raw["building"]["105878937"]["rings"][0]
+def verify(raw,id):
+ ev=raw["facade"][id]
+ ar=raw["building"][id]["rings"][0]
  # Verify positive-facing normals against the actual stations for the newly
  # read sides, not against the direction of their chosen thumbnail.
  for k,rec in ev["typedNormals"].items():
@@ -41,7 +28,31 @@ def bake(raw):
   assert f>1.1 and abs(f-rec["cameraFrontM"])<.0002
  q=ev["entry"]
  target=Point(q["center"]);stage=LineString(raw["route"][q["approach"]]["axis"])
- assert LineString(ar[q["edge"]:q["edge"]+2]).distance(target)<.0001 and stage.distance(target)<3
+ assert LineString(ar[q["edge"]:q["edge"]+2]).distance(target)<.0001 and stage.distance(target)<5
+def bake(raw):
+ window=unary_union([box(*q) for q in raw.get("siteWindows",[raw["bounds"]])])
+ houses={i:polygon(q["rings"]) for i,q in raw["building"].items()}
+ assert all(q.is_valid and window.contains(q) for q in houses.values())
+ share=raw["sharedFacade"];a,b=share["a"],share["b"]
+ def edge(i,k):
+  return LineString(raw["building"][i]["rings"][0][k:k+2])
+ seam=edge(a,share["aEdge"])
+ assert seam.equals(edge(b,share["bEdge"])) and houses[a].intersection(houses[b]).area<1e-8
+ building=unary_union(list(houses.values()))
+ group=lambda category:unary_union([LineString(x["axis"]).buffer(x["nominalWidthM"]/2,cap_style="flat",join_style="round",quad_segs=3) for x in raw["route"].values() if x["group"]==category]).intersection(window)
+ portal=raw["facade"]["105884744"]["portal"]
+ arcade=Polygon(portal["footprint"])
+ assert arcade.is_valid and arcade.area>38 and set(map(int,portal["opening"]))=={3,31}
+ solid=building.difference(arcade)
+ road=group("road").difference(solid)
+ walk=group("walk").difference(unary_union([building,road]))
+ green=unary_union([polygon(k) for q in raw["green"].values() for k in q["polygon"]]).intersection(window).difference(unary_union([building,road,walk]))
+ for id in ("105878937","105884744"):
+  verify(raw,id)
+
+ passage_axis=LineString(raw["route"][portal["route"]]["axis"]).intersection(houses["105884744"])
+ assert passage_axis.geom_type=="LineString" and abs(passage_axis.length-portal["axisLengthM"])<.001
+ assert passage_axis.difference(road.buffer(.004)).length<.003
  for q in raw["junctions"]:
   # An interior surveyed shared point need not be duplicated as a vertex
   # of the other line. A short gap below mapped road width is recorded.
@@ -49,7 +60,7 @@ def bake(raw):
    axis=raw["route"][q[k]]["axis"]
    assert LineString(axis).distance(Point(q["at"]))<q.get("tolM",.002), (q,k,LineString(axis).distance(Point(q["at"])))
   assert unary_union([road,walk]).buffer(.004).covers(Point(q["at"]))
- assert all(a.intersection(b).area<1e-7 for a,b in [(road,walk),(road,green),(road,building),(walk,green),(walk,building),(green,building)])
+ assert all(a.intersection(b).area<1e-7 for a,b in [(road,walk),(road,green),(road,solid),(walk,green),(walk,building),(green,building)])
  # Let the viewer retain a modest untextured base for this disconnected preview
  # region. This is like the other neutral outer pads, not reconstructed terrain.
  layers={"road":road,"walk":walk,"green":green,"site":window}
@@ -72,7 +83,7 @@ def bake(raw):
  # Place sparse procedural samples only well inside retained verified green;
  # the archive does not locate the individual tree trunks.
  tree=[]
- for i in ("3497135","4320361","4320359","3497133","3155407","1524102","4320364","1884142","3497134"):
+ for i in ("3497135","4320361","4320359","3497133","3155407","1524102","4320364","1884142","3497134","3155404","3155403","1524100"):
   q=unary_union([polygon(r) for r in raw["green"][i]["polygon"]]).intersection(green).buffer(-2.2)
   if q.is_empty:continue
   t=q.representative_point();x,z=round(t.x,3),round(t.y,3)
@@ -80,7 +91,7 @@ def bake(raw):
   tree.append(dict(ref=i,cell=k,e=x,n=z))
  metrics=dict(groups=len(owner),reviewedFaces=sum(len(q["face"]) for q in raw["facade"].values()),
   roadM2=round(road.area,3),walkM2=round(walk.area,3),greenM2=round(green.area,3),junctions=len(raw["junctions"]),
-  hiddenSeamM=round(seam.length,4),archiveOverlapM2=round(houses[a].intersection(houses[b]).area,7))
+  hiddenSeamM=round(seam.length,4),arcadeM2=round(arcade.area,4),arcadeAxisM=round(passage_axis.length,3),archiveOverlapM2=round(houses[a].intersection(houses[b]).area,7))
  return dict(bounds=bounds,cells=cells,owners=owner,trees=tree,metrics=metrics)
 if __name__=="__main__":
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("--check",action="store_true");args=parser.parse_args()

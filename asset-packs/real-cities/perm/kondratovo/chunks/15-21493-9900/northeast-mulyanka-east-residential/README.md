@@ -37,3 +37,20 @@ face has muted mustard and red fields and white/red loggia fronts; the south
 gable has a blind diagonal pigment division. Unread west faces stay archival.
 Road masks use the surveyed axes; no north continuation beyond vector support
 or missing physical link is supplied.
+
+## Kufonina 18 and the original crossing inside the building
+
+The extension uses the exact archived continuation of 19180566 to 10658470,
+including both its confirmed inner connections via 2710205 and 18462626.
+Kufonina 18 (105884744, original 30 m), 105859989 and 1580074274 are all complete
+surveys on page 15/21493/9900. Unseen parts and the two lower neighbors stay
+neutral. The selected red and cream facade fronts are tuned to the camera-facing
+planes; their window subdivision remains a visual first pass.
+
+The panorama shows the same through arcade from both sides. The opening is
+aligned to original route 2861236, with a 3.3 m assumed width/3.2 m clearance
+rather than measured portal dimensions. No polygon fills either end or the
+street under the 30 m mass, and the roof outline is unchanged. The photo of the
+other canopy identifies entrance 5. Its position projects the original approach
+6003117 onto the visible west wall; canopy dimensions remain estimated. No
+northern page, other passage, interiors, raw photos, people or cars were added.
