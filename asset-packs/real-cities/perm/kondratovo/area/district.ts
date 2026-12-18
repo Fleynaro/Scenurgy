@@ -6,6 +6,7 @@ import {drawKamaPlanting} from "../chunks/15-21491-9903/kama-public-planting";
 import {drawSouthCrossings} from "../chunks/south-pedestrian-crossings";
 import {drawPublicMarketCrossing} from "../chunks/15-21491-9903/public-market-signal";
 import {detailedCrossingAxes} from "../chunks/reviewed-crossing-owners";
+import {reviewedRingSeam} from "../chunks/reviewed-source-seams";
 import {drawMarketPavedMouth} from "../chunks/15-21491-9903/market-forecourt-seam";
 import {drawMarketForecourt} from "../chunks/15-21491-9903/market-forecourt";
 import {drawBrickSideParking} from "../chunks/15-21491-9903/brick-side-parking";
@@ -40,7 +41,7 @@ import meta from "./manifest.json";
 export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressIds,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
- const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes);
+ const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,reviewedRingSeam);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);

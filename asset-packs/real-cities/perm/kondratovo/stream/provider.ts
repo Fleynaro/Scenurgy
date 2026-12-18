@@ -2,6 +2,7 @@ import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel}
 import {exteriorCoverage} from "./exterior-coverage";
 import {Survey} from "../../../construction/observed-model";
 import {detailedCrossingAxes,southCrossingCells,kamskayaApproachCells,southRoadsideCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
+import {reviewedRingSeam,reviewedRingSeamCell} from "../chunks/reviewed-source-seams";
 import {archiveDistrict} from "../area/draw";import type {AreaTile} from "../area/types";
 import {neutralPreviewGround} from "../preview-ground";import {nativeModel} from "../native-frame";
 import {districtOverview} from "../area/overview";import {fixedStreetCamera} from "../camera-catalog";
@@ -42,7 +43,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
  // Suppress clipped source-axis fragments also in adjacent game cells, but import the detailed feature once per owner.
  const crossings=(southCrossingCells.has(id)||kamskayaApproachCells.has(id)||southRoadsideCells.has(id))?await import("../chunks/south-pedestrian-crossings"):undefined;
- const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes),s=new Survey(lod);
+ const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
  if(id==="x4-z-3"){const {drawMarketForecourt}=await import("../chunks/15-21491-9903/market-forecourt");drawMarketForecourt(s,src.tiles,id);const {drawMarketPavedMouth}=await import("../chunks/15-21491-9903/market-forecourt-seam");drawMarketPavedMouth(s,src.tiles,id);}

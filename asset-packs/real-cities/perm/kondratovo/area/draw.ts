@@ -1,6 +1,7 @@
 import type {GalleryMesh,GalleryModel,GalleryStock} from "@scenurgy/asset-sdk";
 import {parseLocalId,parseSymbol} from "@scenurgy/contracts";
 import type {AreaTile,Shape,CM,ArchiveSeamJoin} from "./types";
+import {sourceSeams,sourceSeamPatch,type SourceSeamOverride} from "./source-seam";
 type Vec=readonly [number,number,number];
 type V2=readonly [number,number];
 type Range=NonNullable<GalleryMesh["surfaces"]>[number];
@@ -72,10 +73,13 @@ const roadW=(cls:string)=>cls==="1"||cls==="2"?12:cls==="3"||cls==="4"?9.3:cls==
  * neighboring chunk cannot recolour, rescale, duplicate or randomly swap an address. */
 import {reviewedSourceFragment} from "../chunks/15-21490-9902/reviewed-corridor-ids";
 export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<string>,northComparison:boolean,
- onlyTile?:string, showBuildings=true,promoteReviewedNorth=false,replacedCrossingAxes?:ReadonlySet<string>):GalleryModel{
+ onlyTile?:string, showBuildings=true,promoteReviewedNorth=false,replacedCrossingAxes?:ReadonlySet<string>,authoredSeam?:SourceSeamOverride):GalleryModel{
  let groupCount=0,partCount=0,featureCount=0,emptyHeight=0;const meshes:GalleryMesh[]=[];const ids=new Set<string>();
- for(const tile of tiles){
-  if(!tile.available||onlyTile&&tile.key!==onlyTile)continue;
+ const active=tiles.filter(t=>t.available&&(!onlyTile||t.key===onlyTile)).map(tile=>({...tile,streets:tile.streets.filter(f=>
+   !(f.kind==="crossing"&&replacedCrossingAxes?.has(f.id))&&
+   !(northComparison&&f.ref||promoteReviewedNorth&&reviewedSourceFragment(tile.key,f.id,f.ref)))}));
+ const bridges=sourceSeams(active,authoredSeam);
+ for(const tile of active){
   const buffers=new Map<Surface,Buffer>();
   const get=(type:Surface)=>{let b=buffers.get(type);if(!b){b=new Buffer(tile.key,type);buffers.set(type,b);}return b;};
   for(const g of (showBuildings?tile.buildings:[])){if(exclude.has(g.id))continue;
@@ -86,9 +90,7 @@ export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<st
     if(p.h!==null){const w=get("walls"),start=w.ix.length;for(const poly of p.polys)walls(w,poly,p.h);w.range(stem+".side",start);}
     else emptyHeight++;}}
   for(const f of tile.streets){
-    // A reviewed paint group replaces only its exact archival schematic line, never another road layer carrying the same number.
-    if(f.kind==="crossing"&&replacedCrossingAxes?.has(f.id))continue;
-    if(northComparison&&f.ref||promoteReviewedNorth&&reviewedSourceFragment(tile.key,f.id,f.ref))continue; // overlay supplies real northern physical surfaces for station A.
+    // The active inventory already suppresses every reviewed replacement.
     const type:Surface=f.kind==="road"?"roads":f.kind==="green"?"greens":f.kind==="walk"?"walks":f.kind==="parking"?"parking":"crossings";
     const b=get(type),start=b.ix.length;
     if(f.kind==="green"||f.kind==="parking")for(const p of f.polys??[])top(b,p,f.kind==="parking"?.027:.004);
@@ -98,7 +100,15 @@ export function archiveDistrict(tiles:readonly AreaTile[],exclude:ReadonlySet<st
       for(const line of f.lines??[])ribbon(b,line,width,h);
       for(const join of f.joins??[])seamBevel(b,join,width,h);
     }
-    b.range("source.t"+tile.key.replaceAll("/",".")+".f"+f.id+"."+f.kind+"."+f.ref,start);featureCount++;
+    const id="source.t"+tile.key.replaceAll("/",".")+".f"+f.id+"."+f.kind+"."+f.ref;
+    b.range(id,start);featureCount++;
+    const patchStart=b.ix.length;
+    for(const join of bridges.get(f)??[]){
+      const h=f.kind==="walk"?.052:.025,poly=sourceSeamPatch(join,f.kind==="walk"?1.6:roadW(f.cls));
+      const at=([x,z]:V2):Vec=>[x,h,z];
+      for(let k=2;k<poly.length;k++)b.tri(at(poly[0]!),at(poly[k-1]!),at(poly[k]!),[0,1,0]);
+    }
+    b.range(id+".geoSeam",patchStart);
   }
   for(const b of buffers.values())if(b.ix.length)meshes.push(b.mesh());
  }
