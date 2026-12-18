@@ -1,9 +1,10 @@
+import {middleWestKamskayaFrontages} from "./middle-west-frontages";
 import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 type Segment=readonly [number,number,number,number,number,number];
 type Cap=readonly [number,number,number,number,number,number,number];
 type Shape={readonly walls:readonly (readonly number[])[];readonly tops:readonly (readonly number[])[];readonly plans:readonly (readonly number[])[]};
-type Opening={u:number;y:number;w:number;h:number;kind:"window"|"door"|"panel"};
-type Profile={id:string;row:number;stations:readonly number[];front:number;peak:number;eave:number;frontInk:Ink;sideInk:Ink;gableInk:Ink;roof:Ink;openings:readonly Opening[];canopy?:boolean};
+type Opening={u:number;y:number;w:number;h:number;kind:"window"|"door"|"panel"|"porch"};
+export type WestKamskayaFrontageProfile={id:string;row:number;stations:readonly number[];front:number;peak:number;eave:number;frontInk:Ink;sideInk:Ink;gableInk:Ink;roof:Ink;openings:readonly Opening[];canopy?:boolean;ridgeAt?:number;detailWall?:number;detailFrame?:Ink;bend?:{run:number;rise:number}};
 /** Publicly visible materials only. Aligned bearings separate the two adjacent
  * green-roof houses, and repeated photos establish each selected front. Values
  * are local opening proportions, not source layout or signed-height overrides. */
@@ -16,8 +17,9 @@ export const westKamskayaObservedFrontages=[
   openings:[{u:.50,y:3.53,w:1.58,h:.72,kind:"window"}]},
  {id:"1580153674",row:784,stations:[1759222604,1759222608],front:1,peak:6,eave:3.36,frontInk:"civicCream",sideInk:"civicCream",gableInk:"civicCream",roof:"brownSlateRoof",
   openings:[{u:.26,y:1.76,w:.68,h:1.12,kind:"window"},{u:.48,y:1.21,w:.89,h:2.12,kind:"door"},{u:.73,y:1.79,w:1.17,h:1.23,kind:"window"}],canopy:true},
-] as const satisfies readonly Profile[];
-const plans:ReadonlyMap<string,Profile>=new Map(westKamskayaObservedFrontages.map(p=>[p.id,p]));
+] as const satisfies readonly WestKamskayaFrontageProfile[];
+const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages].map(p=>[p.id,p]));
+export const isWestKamskayaObserved=(id:string)=>plans.has(id);
 const at=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
 /** Fold each exact original roof triangle at the observed ridge, leaving all
@@ -30,54 +32,69 @@ export function drawWestKamskayaObservedFrontage(s:Survey,id:string,g:Shape,o:XZ
  const fw=walls[p.front];
  if(!fw||!tops.length)return false;
  const [, ,ax,az,bx,bz]=fw;
- const a:XZ=[ax,az],b:XZ=[bx,bz],w=Math.hypot(bx-ax,bz-az),u:XZ=[(bx-ax)/w,(bz-az)/w],n:XZ=[u[1],-u[0]],m=at(a,b,.5);
+ const a:XZ=[ax,az],b:XZ=[bx,bz],w=Math.hypot(bx-ax,bz-az),u:XZ=[(bx-ax)/w,(bz-az)/w],n:XZ=[u[1],-u[0]],m=at(a,b,p.ridgeAt??.5);
  if(w<.01)return false;
  const distance=([x,z]:XZ)=>(x-m[0])*u[0]+(z-m[1])*u[1];
  const sides=tops.flatMap(([,a,b,c,d,e,f])=>[distance([a,b]),distance([c,d]),distance([e,f])]);
  const left=-Math.min(...sides),right=Math.max(...sides);
  if(Math.min(left,right)<.01)return false;
- const h=(v:XZ)=>{const d=distance(v);return p.peak-(p.peak-p.eave)*Math.min(1,Math.abs(d)/(d<0?left:right));};
+ const cuts=p.bend?[-left*p.bend.run,0,right*p.bend.run]:[0];
+ const h=(v:XZ)=>{
+  const d=distance(v),r=Math.min(1,Math.abs(d)/(d<0?left:right)),k=p.bend;
+  const h=!k?1-r:r<k.run?1-(1-k.rise)*r/k.run:k.rise*(1-r)/(1-k.run);
+  return p.eave+(p.peak-p.eave)*h;
+ };
  const local=([x,z]:XZ,y:number):XYZ=>[x-o[0],y,z-o[1]];
  const k="kondratovo.west-kamskaya.observed.b"+id;
- const split=(a:XZ,b:XZ)=>{const da=distance(a),db=distance(b);return at(a,b,da/(da-db));};
  for(const [i,[, ,x,z,X,Z]] of walls.entries()){
   const a:XZ=[x,z],b:XZ=[X,Z],normal:XYZ=[Z-z,0,x-X],front=i===p.front;
   const ink=front?p.frontInk:p.sideInk;
   s.quad(k+".wall"+i,"observedCottageWall",ink,local(a,0),local(b,0),local(b,p.eave),local(a,p.eave),normal);
-  const pts=distance(a)*distance(b)<-1e-10?[a,split(a,b),b]:[a,b];
+  const da=distance(a),db=distance(b),mid=cuts.map(v=>(v-da)/(db-da)).filter(t=>t>1e-8&&t<1-1e-8).sort((a,b)=>a-b);
+  const pts=[a,...mid.map(t=>at(a,b,t)),b];
   for(let j=1;j<pts.length;j++){
    const a=pts[j-1]!,b=pts[j]!;
    s.quad(k+".roof-end"+i,"observedGableInfill",front?p.gableInk:ink,local(a,p.eave),local(b,p.eave),local(b,h(b)),local(a,h(a)),normal);
   }
  }
+ // Clip each exact original triangle into piecewise-linear roof runs. The
+ // optional breaks change the slope, not the footprint coverage.
+ const clip=(poly:readonly XZ[],cut:number,sign:number)=>{
+  const out:XZ[]=[];
+  for(let i=0;i<poly.length;i++){
+   const a=poly[i]!,b=poly[(i+1)%poly.length]!,A=sign*(distance(a)-cut),B=sign*(distance(b)-cut);
+   if(A>=0)out.push(a);
+   if(A*B<0)out.push(at(a,b,A/(A-B)));
+  }
+  return out;
+ };
  for(const [,a,b,c,d,e,f] of tops){
-  const vertices:XZ[]=[[a,b],[c,d],[e,f]];
-  for(const sign of [-1,1]){
-   const clipped:XZ[]=[];
-   for(let j=0;j<3;j++){
-    const a=vertices[j]!,b=vertices[(j+1)%3]!,A=sign*distance(a),B=sign*distance(b);
-    if(A>=0)clipped.push(a);
-    if(A*B<0)clipped.push(split(a,b));
-   }
+  const vertices:XZ[]=[[a,b],[c,d],[e,f]],edges=[-Infinity,...cuts,Infinity];
+  for(let i=1;i<edges.length;i++){
+   const lo=edges[i-1]!,hi=edges[i]!;
+   let clipped=Number.isFinite(lo)?clip(vertices,lo,1):vertices;
+   if(Number.isFinite(hi))clipped=clip(clipped,hi,-1);
    for(let j=2;j<clipped.length;j++){
     const a=clipped[0]!,b=clipped[j-1]!,c=clipped[j]!;
     s.tri(k+".roof","observedPitchedRoof",p.roof,local(a,h(a)),local(b,h(b)),local(c,h(c)),[0,1,0]);
    }
   }
  }
+ const detailWall=walls[p.detailWall??p.front]??fw,da:XZ=[detailWall[2],detailWall[3]],db:XZ=[detailWall[4],detailWall[5]];
+ const length=Math.hypot(db[0]-da[0],db[1]-da[1]),du:XZ=[(db[0]-da[0])/length,(db[1]-da[1])/length],dn:XZ=[du[1],-du[0]];
  if(s.lod!=="far")for(const [i,v] of p.openings.entries()){
-  const q=at(a,b,v.u),label=k+"."+v.kind+i;
-  const pnt=(depth:number):XYZ=>local([q[0]+n[0]*depth,q[1]+n[1]*depth],v.y);
-  const glass=v.kind==="panel"?"shopCharcoal":v.kind==="door"?"shopWalnut":"glass2";
-  const frame=id==="1580153544"?"black":"frame";
-  s.box(label+".trim","observedOpeningTrim",v.kind==="panel"?"shopCharcoal":frame,pnt(.014),u,n,v.w+.08,v.h+.08,.028);
-  s.box(label,"observedFacadeInset",glass,pnt(.033),u,n,v.w,v.h,.017);
+  const q=at(da,db,v.u),label=k+"."+v.kind+i;
+  const pnt=(depth:number):XYZ=>local([q[0]+dn[0]*depth,q[1]+dn[1]*depth],v.y);
+  const glass=v.kind==="panel"?"shopCharcoal":v.kind==="porch"?"black":v.kind==="door"?"shopWalnut":"glass2";
+  const frame=p.detailFrame??(id==="1580153544"?"black":"frame");
+  s.box(label+".trim","observedOpeningTrim",v.kind==="panel"?"shopCharcoal":v.kind==="porch"?p.frontInk:frame,pnt(.014),du,dn,v.w+.08,v.h+.08,.028);
+  s.box(label,"observedFacadeInset",glass,pnt(.033),du,dn,v.w,v.h,.017);
   if(v.kind==="panel"){
-   s.box(label+".horizontal-divider","observedDarkPanelDivision","zinc",pnt(.044),u,n,v.w,.032,.011);
-   s.box(label+".vertical-divider","observedDarkPanelDivision","zinc",pnt(.044),u,n,.032,v.h,.011);
+   s.box(label+".horizontal-divider","observedDarkPanelDivision","zinc",pnt(.044),du,dn,v.w,.032,.011);
+   s.box(label+".vertical-divider","observedDarkPanelDivision","zinc",pnt(.044),du,dn,.032,v.h,.011);
   }
   if(s.lod==="near"&&v.w>.96&&v.kind==="window")
-   s.box(label+".mullion","observedOpeningTrim",frame,pnt(.045),u,n,.047,v.h,.022);
+   s.box(label+".mullion","observedOpeningTrim",frame,pnt(.045),du,dn,.047,v.h,.022);
  }
  if(s.lod!=="far"&&p.canopy){
   // Visible awning over the actual door; only the outer cover was clear above the fence.

@@ -1,26 +1,29 @@
+import {middleWestKamskayaFrontages} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/middle-west-frontages";
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
 import {drawNorthwestHousing,drawNorthwestHousingOverview,northwestHousing,northwestHousingCards} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/northwest-source-housing";
 import {drawWestKamskayaObservedFrontage,westKamskayaObservedFrontages as fronts} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages";
 
 const area=(a:number,b:number,c:number,d:number,e:number,f:number)=>Math.abs((c-a)*(f-b)-(d-b)*(e-a))/2;
+const allFronts=[...fronts,...middleWestKamskayaFrontages];
 const parts=(s:Survey)=>s.model().meshes.flatMap(m=>m.surfaces??[]);
 
 describe("panorama-confirmed frontages on west Kamskaya",()=>{
- it("binds the catalogue to exactly four complete original owners, not neighbouring occluded structures",()=>{
+ it("binds the catalogue to eight complete original owners, not neighbouring occluded structures",()=>{
   expect(fronts.map(p=>[p.id,p.row])).toEqual([["1580153544",767],["2101832911",777],["4123503962",778],["1580153674",784]]);
-  for(const p of fronts){
+  for(const p of allFronts){
    const h=northwestHousing[p.id]!;
    expect(h.source).toContainEqual(["15/21490/9901",p.row,p.id,p.peak]);
-   expect(new Set(p.stations).size).toBe(2);
+   expect(new Set(p.stations).size).toBeGreaterThanOrEqual(2);
    expect(northwestHousingCards.filter(v=>v.id.endsWith(p.id))).toHaveLength(1);
   }
   expect(northwestHousing["1580153544"]?.source).toHaveLength(2);
+  expect(middleWestKamskayaFrontages.map(p=>[p.id,p.row])).toEqual([["1580153704",875],["1580153724",864],["1580153754",884],["1580153764",891]]);
   const s=new Survey("near");expect(drawWestKamskayaObservedFrontage(s,"2101831721",northwestHousing["2101831721"]!,[0,0])).toBe(false);
   expect(parts(s)).toHaveLength(0);
  });
  it("folds the roof without changing projected square metres, source height, or source bounds at any LOD",()=>{
-  for(const p of fronts)for(const lod of ["near","mid","far"] as const){
+  for(const p of allFronts)for(const lod of ["near","mid","far"] as const){
    const g=northwestHousing[p.id]!,s=new Survey(lod),o:[number,number]=[g.bounds[0],g.bounds[1]];
    expect(drawWestKamskayaObservedFrontage(s,p.id,g,o)).toBe(true);
    const pms=parts(s);
@@ -45,9 +48,20 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
    expect(minY).toBeGreaterThanOrEqual(p.eave-.001);expect(maxY).toBe(p.peak);
   }
  });
+ it("retains the two distinct pitches of the observed blue gambrel at all detail levels",()=>{
+  for(const lod of ["near","mid","far"] as const){
+   const s=new Survey(lod),id="1580153764";drawWestKamskayaObservedFrontage(s,id,northwestHousing[id]!,[0,0]);
+   const normals=new Set<number>();
+   for(const m of s.model().meshes)for(const r of m.surfaces??[]){
+    if(!r.part.endsWith(".roof")) continue;
+    for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){const j=m.indices[i]!*3+1;normals.add(Math.round(1000*m.normals![j]!));}
+   }
+   expect(Math.max(...normals)-Math.min(...normals)).toBeGreaterThan(200);
+  }
+ });
  it("uses the reviewed relief in the detailed scene, leaving the low-cost archive projection intact",()=>{
   const plan=new Survey("far");drawNorthwestHousingOverview(plan);
-  for(const p of fronts){
+  for(const p of allFronts){
    const s=new Survey("near");drawNorthwestHousing(s,northwestHousing[p.id]!.owner);
    const near=parts(s).filter(q=>q.part.includes(".b"+p.id+"."));
    expect(near.some(q=>q.part.includes("west-kamskaya.observed."))).toBe(true);
