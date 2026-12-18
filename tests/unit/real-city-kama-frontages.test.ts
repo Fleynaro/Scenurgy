@@ -44,3 +44,50 @@ it("exports seven lightweight coherent exterior geometries at all LODs",()=>{
  expect(totals.near).toBeGreaterThan(totals.mid);expect(totals.mid).toBeGreaterThan(totals.far);
  expect(totals.far).toBeLessThan(2300);
 });
+
+function showcaseStock(lod:LOD,mode:"archive"|"panorama"="panorama"){
+ const scene=new Survey(lod);drawKamaFrontages(scene,mode);
+ const out=new Map<string, {indices:number; ys:number[]; material:string}>();
+ for(const m of scene.model().meshes)for(const s of m.surfaces??[]){
+  const ys=Array.from(m.indices.slice(s.firstIndex,s.firstIndex+s.indexCount),i=>m.positions[3*i+1]!);
+  const old=out.get(s.part);
+  if(old){old.indices+=s.indexCount;old.ys.push(...ys);}
+  else out.set(s.part,{indices:s.indexCount,ys,material:m.material??""});
+ }
+ return out;
+}
+
+it("keeps the photographed showcase subdivisions legible in Near and Mid without changing the archive fallback",()=>{
+ const near=showcaseStock("near"),mid=showcaseStock("mid"),far=showcaseStock("far");
+ const flower="kondratovo.1580621614.1580621614.outline0.edge0.2.";
+ const grocer="kondratovo.1580621664.1580621664.outline0.edge0.5.";
+ const brick="kondratovo.1956066021.1956066021.outline0.edge0.5.";
+ for(const stock of [near,mid]){
+  expect([...stock.keys()].filter(k=>k.startsWith(flower+"flowerBay")&&k.endsWith(".lower0"))).toHaveLength(3);
+  for(let i=0;i<7;i++){
+   const glass=stock.get(grocer+"pantryRibbon.pane"+i)!;
+   const opaque=stock.get(grocer+"pantryRibbon.lower"+i)!;
+   const header=stock.get(grocer+"pantryRibbon.header"+i)!;
+   expect(glass.material).not.toEqual(opaque.material);
+   expect(header.material).toBe("real-cities:storefrontGreen");
+   expect(Math.max(...opaque.ys)).toBeLessThan(Math.min(...glass.ys));
+   expect(Math.max(...glass.ys)).toBeLessThan(Math.min(...header.ys));
+  }
+  for(let i=0;i<3;i++){
+   const bay=brick+"brickRetailBay"+i;
+   const regular=stock.get(bay+".pane0")!, upper=stock.get(bay+".headlight0")!;
+   expect(Math.min(...regular.ys)).toBeGreaterThan(.68);
+   expect(Math.max(...regular.ys)).toBeLessThan(Math.min(...upper.ys));
+   expect(stock.get(bay+".transom")?.indices).toBe(stock===near?36:6);
+   expect([...stock.keys()].filter(k=>k.startsWith(bay+".lightBar"))).toHaveLength(stock===near?7:3);
+  }
+ }
+ expect([...far.keys()].filter(k=>k.startsWith(brick+"brickRetailBay")&&k.includes(".lightBar"))).toHaveLength(0);
+ expect(far.get(grocer+"pantryRibbon.lower0")).toBeDefined();
+ expect(far.get(grocer+"pantryRibbon.header0")).toBeDefined();
+ const archive=showcaseStock("near","archive");
+ expect(archive.get(flower+"flowerDisplay.glass")).toBeDefined();
+ expect(archive.get(grocer+"largePantry.glass")).toBeDefined();
+ expect(archive.get(brick+"shopGlass2.glass")).toBeDefined();
+ expect([...archive.keys()].some(k=>[flower+"flowerBay",grocer+"pantryRibbon",brick+"brickRetailBay"].some(prefix=>k.startsWith(prefix)))).toBe(false);
+});

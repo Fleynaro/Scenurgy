@@ -26,3 +26,20 @@ are procedural, not copies of logos or photographs.
 
 Repeat tile/owner and geometry checks:
     npx.cmd vitest run tests/unit/real-city-kama-frontages.test.ts
+
+## September frontage follow-up
+
+The archival modes and source rings are untouched. On the visible fronts only,
+the painted lower panels and individually framed lights at 1A, the continuous
+seven-bay shopfront with green headers and warm lower displays at 1B, and the
+three squat, divided brick-return windows at 1V remain legible in both Near and
+Mid. Signs sit on the brick/dark fascia instead of a continuous flat green strip.
+The mild frame relief is architectural interpretation; no exact construction
+detail, copied photograph, advertisement, or shop interior is asserted. Far
+drops the tiny sash subdivisions, keeping the main material courses.
+
+Independent checks used 1A stations `1408442277 / 1408444037 / 1408445624`;
+1B `1408447664 / 1408449591 / 1408450235`; and 1V `1408445624 / 1408444037`.
+The source places each aperture rhythm on one known wall plane. Vertical bands
+are proportions of that photo-observed opening, not surveyed absolute
+elevations derived from an assumed vehicle camera height or local ground datum.
