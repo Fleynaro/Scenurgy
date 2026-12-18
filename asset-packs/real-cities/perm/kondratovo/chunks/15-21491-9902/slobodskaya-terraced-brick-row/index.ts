@@ -1,3 +1,4 @@
+import {drawSlobodskayaTerminusWall,slobodskayaTerminusWall} from "./terminus-wall";
 import {drawSlobodskayaPineVerge} from "./pine-verge";
 import {type Survey,type XYZ,type XZ,type Ink} from "../../../../../construction/observed-model";
 import source from "./source.json";
@@ -125,6 +126,11 @@ for(const f of faces){
   bounds[k]=[Math.min(q[0],...points.map(p=>p[0])),Math.min(q[1],...points.map(p=>p[2])),Math.max(q[2],...points.map(p=>p[0])),Math.max(q[3],...points.map(p=>p[2]))];
  }
 }
+const barrierCell=slobodskayaTerminusWall.ownerCell,current=bounds[barrierCell]!;
+const [[x0,z0],[x1,z1]]=slobodskayaTerminusWall.endpoints;
+const barrierPad=slobodskayaTerminusWall.profileDepthM*.5;
+bounds[barrierCell]=[Math.min(current[0],x0-barrierPad),Math.min(current[1],z0-barrierPad),
+ Math.max(current[2],x1+barrierPad),Math.max(current[3],z1+barrierPad)];
 export const slobodskayaBrickRowBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Exactly one common support owner and one named upper component per recorded part. */
@@ -146,6 +152,6 @@ export function drawSlobodskayaBrickRow(s:Survey,cell?:string,overview=false,pan
    if(f.kind==="observedRidgeRoof")stats.roof++;
   }
  }
- if(!overview&&panorama)drawSlobodskayaPineVerge(s,cell);
+ if(!overview&&panorama){drawSlobodskayaPineVerge(s,cell);drawSlobodskayaTerminusWall(s,cell);}
  return stats;
 }
