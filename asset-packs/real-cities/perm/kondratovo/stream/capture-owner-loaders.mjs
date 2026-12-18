@@ -11,7 +11,7 @@ for(const name of fs.readdirSync(path.join(base,"chunks")).sort()){
   const json=JSON.parse(fs.readFileSync(path.join(d,f.replace(".ts",".json")),"utf8"));add(json.group,"../chunks/"+name+"/surveyed-houses/"+f.slice(0,-3),"m."+exp+".place");
  }}
 // Independent shops and houses with photographed non-parametric fronts use a separate ownership family.
-for(const name of fs.readdirSync(path.join(base,"chunks")).sort())for(const family of ["observed-frontages","kama-frontages","southeast-public","west-photo-houses"]){
+for(const name of fs.readdirSync(path.join(base,"chunks")).sort())for(const family of ["observed-frontages","kama-frontages","southeast-public","west-photo-houses","kultura-side"]){
  const d=path.join(base,"chunks",name,family);if(!fs.existsSync(d))continue;
  for(const f of fs.readdirSync(d).filter(f=>f.endsWith(".ts")).sort()){
   const src=fs.readFileSync(path.join(d,f),"utf8"),exp=src.match(/export const (\w+)\s*=\s*observedFrontage\(/u)?.[1];if(!exp)continue;
