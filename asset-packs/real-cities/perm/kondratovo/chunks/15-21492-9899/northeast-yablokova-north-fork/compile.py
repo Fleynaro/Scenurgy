@@ -1,0 +1,108 @@
+"""Bake two documented tile seams, a real street junction and complete native groups."""
+import json, sys
+from pathlib import Path
+from math import floor
+from shapely import unary_union, constrained_delaunay_triangles
+from shapely.geometry import LineString, Point, Polygon, box
+
+P=Path(__file__).parent
+OLD=P.parent.parent/'15-21492-9900'
+def read(p):return json.loads(p.read_bytes())
+def polygons(g):
+ if g.geom_type=='Polygon' and not g.is_empty:
+  yield g
+ elif hasattr(g,'geoms'):
+  for x in g.geoms:yield from polygons(x)
+def triangles(g,scale=None):
+ def xy(p):
+  return [round(v*scale) if scale else round(v,4) for v in p]
+ for face in polygons(g):
+  for t in constrained_delaunay_triangles(face).geoms:
+   if t.area<2e-6:continue
+   coords=[xy(p) for p in list(t.exterior.coords)[:3]]
+   if Polygon(coords).area>0:yield coords
+
+def main():
+ raw=read(P/'source.json')
+ window=box(*raw['clipBounds'])
+ prior=[]
+ outer=read(OLD/'northeast-mulyanka-outer/source.json')
+ for cell in outer['cells'].values():
+  prior.extend(Polygon(t) for k in ('lane','walk','parking','green') for t in cell.get(k,[]))
+ for f in ('generated.json','corridor.generated.json'):
+  prior.extend(Polygon([(e/1000,n/1000) for e,n in t])
+   for ts in read(OLD/'northeast-mulyanka-boundary-extension'/f)['road'].values() for t in ts)
+ old=unary_union([p for p in prior if p.intersects(window) and p.is_valid])
+ measured={}
+ mask=[]
+ for i,parts in raw['build'].items():
+  assert i not in outer['groups']
+  faces=[Polygon(p['rings'][0],p['rings'][1:]) for p in parts]
+  assert all(f.is_valid and window.contains(f) and f.area>2 for f in faces)
+  for face in faces:
+   assert not any(face.intersection(earlier).area>.002 for earlier in mask)
+  mask.extend(faces)
+  e,n,E,N=unary_union(faces).bounds
+  roof=[list(triangles(f)) for f in faces]
+  assert all(abs(sum(Polygon(t).area for t in ts)-f.area)<.002 for f,ts in zip(faces,roof))
+  measured[i]=dict(cell=f"x{floor((e+E)/192)}-z{floor((n+N)/192)}",bounds=[e,n,E,N],roofs=roof)
+ house_mask=unary_union(mask)
+ axes={k:LineString(r['vertices']) for k,r in raw['roads'].items()}
+ roadAxes={k:a for k,a in axes.items() if not raw['roads'][k]['sourceClass'].startswith('10_')}
+ bed=lambda a,w:a.buffer(w/2,quad_segs=3,cap_style='flat',join_style='round')
+ patches=[bed(a,raw['roads'][k]['widthM']) for k,a in roadAxes.items()]
+ seams={}
+ for q in raw['sourceTileSeams']:
+  a=raw['roads'][q['a']];b=raw['roads'][q['b']]
+  p=a['vertices'][-1];r=b['vertices'][0]
+  gap=LineString([p,r])
+  assert 0<gap.length<.05, q
+  seams[q['a']+'/'+q['b']]=round(gap.length,5)
+  # Rejoin the two original ends by blending their actual cross sections.
+  # A separate horizontal overlay based only on the gap direction could leave
+  # triangular cracks at an oblique page boundary.
+  left=bed(LineString([a['vertices'][-2],p]),a['widthM'])
+  right=bed(LineString([r,b['vertices'][1]]),b['widthM'])
+  overlap=Point(p).buffer(max(a['widthM'],b['widthM'])*.8)
+  bridge=unary_union([left.intersection(overlap),right.intersection(overlap)]).convex_hull
+  patches.append(bridge)
+ for q in raw['junctions']:
+  assert all(q['at'] in raw['roads'][k]['vertices'] for k in (q['a'],q['b']))
+ road=unary_union(patches).difference(unary_union([old,house_mask]))
+ walk=unary_union([bed(a,raw['roads'][k]['widthM']) for k,a in axes.items() if k not in roadAxes])
+ walk=walk.difference(unary_union([old,road,house_mask]))
+ green=unary_union([Polygon(v['rings'][0],v['rings'][1:]) for v in raw['vegetation']])
+ green=green.difference(unary_union([road,walk,old,house_mask]))
+ paved=unary_union([old,road,walk])
+ gaps={k:round(a.difference(paved.buffer(.003)).length,5) for k,a in axes.items()}
+ assert max(gaps.values())<.015,gaps
+ union=unary_union([road,walk,green])
+ overlap_old=union.intersection(old).area
+ overlap_house=union.intersection(house_mask).area
+ assert overlap_old<1e-8 and overlap_house<1e-8
+ contact=road.buffer(.002).intersection(old.boundary).intersection(Point(raw['roads']['7678982']['vertices'][0]).buffer(8)).length
+ assert contact>5, contact
+ cells={};bounds={}
+ def grow(k,x,z):
+  a=bounds.get(k,[x,z,x,z]);bounds[k]=[min(a[0],x),min(a[1],z),max(a[2],x),max(a[3],z)]
+ for e in range(floor(window.bounds[0]/96),floor(window.bounds[2]/96)+1):
+  for n in range(floor(window.bounds[1]/96),floor(window.bounds[3]/96)+1):
+   k=f'x{e}-z{n}';chunk=box(e*96,n*96,(e+1)*96,(n+1)*96)
+   for label,geom in [('road',road),('walk',walk),('green',green)]:
+    ts=list(triangles(geom.intersection(chunk),1000))
+    if not ts:continue
+    cells.setdefault(k,{})[label]=ts
+    for t in ts:
+     for e0,n0 in t:grow(k,e0/1000,n0/1000)
+ for d in measured.values():
+  e,n,E,N=d['bounds'];grow(d['cell'],e,n);grow(d['cell'],E,N)
+ out=dict(cells=cells,bounds=bounds,houses=measured,metrics=dict(sourceRoadM=round(sum(x.length for x in roadAxes.values()),4),
+  sourceWalkM=round(sum(a.length for k,a in axes.items() if k not in roadAxes),4),roadM2=round(road.area,4),
+  walkM2=round(walk.area,4),greenM2=round(green.area,4),garageOrHouseGroups=len(measured),parts=len(mask),
+  seamMeters=seams,southernContactM=round(contact,4),gapsM=gaps,previousSurfaceOverlapM2=round(overlap_old,9),houseOverlapM2=round(overlap_house,9)))
+ data=(json.dumps(out,sort_keys=True,separators=(',',':'),ensure_ascii=False)+'\n').encode()
+ if '--check' in sys.argv:
+  assert (P/'generated.json').read_bytes()==data,'north fork changed'
+ else:(P/'generated.json').write_bytes(data)
+ print(out['metrics'],list(bounds))
+if __name__=='__main__':main()

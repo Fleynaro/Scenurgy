@@ -1,4 +1,5 @@
 import {drawEastResidentialHouses} from "../../15-21493-9900/northeast-mulyanka-east-residential";
+import {drawYablokovaNorthForkHouses} from "../../15-21492-9899/northeast-yablokova-north-fork";
 import {drawNorthBoundaryArchiveHouses,drawNorthCorridorHouses} from "../northeast-mulyanka-boundary-extension";
 import type {Survey} from "../../../../../construction/observed-model";
 import {drawSourceBeds,mulyankaOuterCellBounds} from "./geometry";
@@ -162,5 +163,5 @@ export function drawNortheastMulyankaOuter(s:Survey,cell?:string,showArchiveShel
  drawSourceBeds(s,cell);
  const eastCount=drawEastResidentialHouses(s,cell,showArchiveShells);
  if(!showArchiveShells)return eastCount;
- return owners.reduce((n,b)=>n+Number(b(s,cell)),drawNorthBoundaryArchiveHouses(s,cell)+drawNorthCorridorHouses(s,cell)+eastCount);
+ return owners.reduce((n,b)=>n+Number(b(s,cell)),drawNorthBoundaryArchiveHouses(s,cell)+drawNorthCorridorHouses(s,cell)+drawYablokovaNorthForkHouses(s,cell)+eastCount);
 }
