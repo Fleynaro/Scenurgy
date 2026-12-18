@@ -14,6 +14,7 @@ const mix=(p:XZ,q:XZ,t:number):XZ=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
 function shape(s:Survey,local=false){
  const mid=mix(a,c,.5),val=(v:XZ,h:number):XYZ=>[v[0]-(local?mid[0]:0),h,v[1]-(local?mid[1]:0)];
  const e=2.39,peak=3,a0=mix(a,d,.5),b0=mix(b,c,.5);
+ s.quad(keys+"concreteFloor","shelterFloor","seamConcrete",val(a,.034),val(b,.034),val(c,.034),val(d,.034),[0,1,0]);
  s.quad(keys+"roofNorth","shelterRoof","weatheredAnthraciteRoof",val(a,e),val(b,e),val(b0,peak),val(a0,peak),[0,1,0]);
  s.quad(keys+"roofSouth","shelterRoof","weatheredAnthraciteRoof",val(a0,peak),val(b0,peak),val(c,e),val(d,e),[0,1,0]);
  if(s.lod==="far"){
@@ -23,7 +24,7 @@ function shape(s:Survey,local=false){
  for(const v of [a,b,c,d])s.rod(keys+"post","shelterPost","zinc",val(v,.021),val(v,e),.047,.047,6);
  const opening=mix(d,c,.51);
  s.rod(keys+"post","shelterPost","zinc",val(opening,.021),val(opening,e),.043,.043,6);
- for(const [j,[m,n]] of [[a,b],[b,c],[c,opening],[d,a]].entries()){
+ for(const [j,[m,n]] of [[a,b],[b,c],[d,opening],[d,a]].entries()){
   const p=m!,q=n!,height=j===2?1.98:2.08;
   const U:XZ=[q[0]-p[0],q[1]-p[1]],l=Math.hypot(...U);const N:XYZ=[-U[1]/l,0,U[0]/l];
   s.quad(keys+"metalScreen."+j,"shelterScreen","shopCharcoal",val(p,.03),val(q,.03),val(q,height),val(p,height),N);
