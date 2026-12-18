@@ -1,6 +1,7 @@
 import type {Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import data from "./generated.json";
+import {drawShkolnayaWestStreetRun,shkolnayaWestStreetRunBounds} from "../observed-shkolnaya-west-street-run";
 import {drawShkolnayaEntranceFrontages} from "./entrance-frontages";
 import {drawYablokovaCourtyard,yablokovaCourtyardBounds} from "../yablokova-observed-courtyard";
 import {drawShkolnayaInnerPassage,shkolnayaInnerPassageBounds} from "../shkolnaya-inner-passage";
@@ -33,7 +34,11 @@ for(const [cell,b] of [...Object.entries(yablokovaCourtyardBounds),...Object.ent
  const p=sharedBounds[cell];
  sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
 }
-export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds & typeof shkolnayaInnerPassageBounds & typeof shkolnayaEastExitBounds & typeof tealCourtBounds & typeof shkolnayaCrossingVergeBounds & typeof public4071072825Bounds & typeof clinicVergeBounds & typeof outdoorArtemyevskayaWalkBounds & typeof shkolnayaCourtConnectorBounds & typeof shkolnayaNorthRowBounds & typeof shkolnayaNorthwestLaneBounds & typeof shkolnayaCourtSpineBounds & typeof yablokovaEastCourtBounds & typeof artemyevskayaInnerCourtBounds>;
+for(const [cell,b] of Object.entries(shkolnayaWestStreetRunBounds)){
+ const p=sharedBounds[cell];
+ sharedBounds[cell]=p?[Math.min(p[0]!,b[0]!),Math.min(p[1]!,b[1]!),Math.max(p[2]!,b[2]!),Math.max(p[3]!,b[3]!)]:b;
+}
+export const shkolnayaObservedGroundBounds=Object.freeze(sharedBounds) as Readonly<typeof data.bounds & typeof yablokovaCourtyardBounds & typeof shkolnayaInnerPassageBounds & typeof shkolnayaEastExitBounds & typeof tealCourtBounds & typeof shkolnayaCrossingVergeBounds & typeof public4071072825Bounds & typeof clinicVergeBounds & typeof outdoorArtemyevskayaWalkBounds & typeof shkolnayaCourtConnectorBounds & typeof shkolnayaNorthRowBounds & typeof shkolnayaNorthwestLaneBounds & typeof shkolnayaCourtSpineBounds & typeof yablokovaEastCourtBounds & typeof artemyevskayaInnerCourtBounds & typeof shkolnayaWestStreetRunBounds>;
 export const shkolnayaObservedGroundMetrics=data.metrics;
 export const shkolnayaObservedGroundEvidence=source.observations;
 type Props={tag:string;kind:string;at:readonly number[];cell:string;height?:number;radius?:number;ends?:readonly (readonly number[])[]};
@@ -74,6 +79,7 @@ function light(s:Survey,key:string,x:number,z:number,h:number){
 /** Fixed source lawn outlines and small panorama-supported categories with
  * explicitly coarse placement. Far keeps lawful ground polygons only. */
 export function drawShkolnayaObservedGround(s:Survey,cell?:string){
+ drawShkolnayaWestStreetRun(s,cell);
  let triangles=0,items=0;
  for(const [id,parts] of Object.entries(cells)){
   if(cell!==undefined&&cell!==id)continue;
