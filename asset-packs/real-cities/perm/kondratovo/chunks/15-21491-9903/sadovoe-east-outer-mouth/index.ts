@@ -1,5 +1,5 @@
 import type {Survey,XYZ,XZ,Ink} from "../../../../../construction/observed-model";
-import {deciduousCrown} from "../../../../../construction/multi-stem-deciduous";
+import {deciduousCrown,multiStemDeciduous} from "../../../../../construction/multi-stem-deciduous";
 import source from "./source.json";
 import geometry from "./surface.generated.json";
 
@@ -35,11 +35,18 @@ function foliage(s:Survey,row:readonly number[],k:number,north:boolean){
   }
   return;
  }
- const N=s.lod==="near"?8:s.lod==="mid"?5:3;
+ if(h>=2.4){
+  // Keep the photographed tall shrub visibly grounded in its island.
+  multiStemDeciduous(s,id,{at:[x,z],spread:[r*.80,r*.73],height:h,crownBase:.39,stems:3+(k%2),
+   phase:.89*k,seed:104+k*17,drift:[Math.cos(k)*.11,Math.sin(k)*.09]});
+  return;
+ }
+ const N=s.lod==="near"?7:s.lod==="mid"?5:3;
+ deciduousCrown(s,id,[x,h*.46,z],[r*.71,h*.40,r*.66],k,"canopyOlive");
  for(let j=0;j<N;j++){
   const a=2.39996*j+.81*k,d=.17+r*.17*(j%3),xx=x+Math.sin(a)*d,zz=z+Math.cos(a)*d*.84,y=h*(.36+.10*(j%6));
-  if(j<4)s.rod(id+".stem","streetfrontShrubStem","bark",[x,.012,z],[xx,y,zz],.018,.009,s.lod==="near"?5:4);
-  deciduousCrown(s,id,[xx,y,zz],[r*(.39+(j%3)*.035),h*.35,r*.44],a,j%5===3?"canopyFadedOchre":j%3===0?"canopyCool":"canopyOlive",true);
+  s.rod(id+".stem","streetfrontShrubStem","bark",[x,.012,z],[xx,y,zz],.018,.009,s.lod==="near"?5:4);
+  deciduousCrown(s,id,[xx,y,zz],[r*(.46+(j%3)*.040),h*.24,r*.47],a,j%5===3?"canopyFadedOchre":j%3===0?"canopyCool":"canopyOlive",true);
  }
 }
 export function drawSadovoeEastOuterMouth(s:Survey,activeGameCell?:string){
