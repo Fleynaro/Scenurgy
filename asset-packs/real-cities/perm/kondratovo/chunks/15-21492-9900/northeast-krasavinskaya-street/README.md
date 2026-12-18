@@ -1,0 +1,4 @@
+# Красавинская — Нифантова: обустройство подхода к переходу
+The crossing, roadway, paths and three lawn positions remain in the MapToGame ENU layout at 1:1. This add-on follows selected lawn-border segments with concrete curbs (including the rounded corners), short irregular procedural grass, two road signs from the shared pack, two simple zinc streetlights and two observed closed bins. No road axis, asphalt, zebra or routing is rewritten.
+
+The dated source views show no fence across these public corners. Nothing is inferred beyond the visible verges. Object anchors, heights, surface colour and small details are first-pass measurements by sight, not survey-grade and not a claim about a future street state. The original source frames and data are not included. Mid omits fine construction accents, Far omits grass blades and bins. One game cell; does not need the static overview.
