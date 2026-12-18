@@ -41,7 +41,7 @@ function groveCluster(s:Survey,p:typeof data.grove[number],i:number){
  const [x,z]=p.at as unknown as XZ,h=p.height,r=p.radius;
  const key="kondratovo.vstrechnayaNorthForest.grove"+i;
  s.rod(key+".trunk","firstPassGroveTrunk","bark",[x,.008,z],[x+.09,h*.66,z-.06],.08,.033,s.lod==="near"?6:4);
- const n=s.lod==="near"?4:s.lod==="mid"?3:1;
+ const n=s.wholeDistrictPreview&&s.baseFacadeLod!=="near"?1:s.lod==="near"?4:s.lod==="mid"?3:1;
  for(let j=0;j<n;j++){
   const a=i*.97+j*2.39,k=(j===0?.12:.49)*r,y=h*(j===0?.73:.61);
   deciduousCrown(s,key+".leaf"+j,[x+Math.cos(a)*k,y,z+Math.sin(a)*k],
