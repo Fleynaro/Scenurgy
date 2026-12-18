@@ -41,12 +41,22 @@ export function drawEasternPocketPark(s:Survey,cell?:string):void{
   const angles=fine?[0,1.75,3.8]:[0,2.1],h=p.height;
   for(const [k,o] of angles.entries()){
    const x=e+Math.cos(o)*(.09+k*.105),z=n+Math.sin(o)*(.09+k*.105),r=.22+k*.046;
-   const node=(t:number):XYZ=>[x+Math.cos(t)*r,.18+h*.39,z+Math.sin(t)*r];
-   const peak:XYZ=[x,h*(.78+k*.09),z],base:XYZ=[x,.05,z];
+   const rings:readonly (readonly [number,number])[]=far?[[.18,.72],[.48,1],[.73,.63]]:
+    [[.11,.6],[.34,1],[.65,.91],[.83,.55]];
+   const cap:XYZ=[x,h*(.9+k*.05),z];
+   const pt=(j:number,t:number):XYZ=>{
+    const [rise,gain]=rings[j]!,perturb=1+.09*Math.sin(t*3+i*1.7+k*2.7+j*.8);
+    return [x+Math.cos(t)*r*gain*perturb,h*rise,z+Math.sin(t)*r*gain*perturb];
+   };
    for(let j=0;j<sides;j++){
-    const a=2*Math.PI*j/sides,b=2*Math.PI*(j+1)/sides,ink:Ink=k%2?"canopyOlive":"canopyCool";
-    s.tri(key,"observedLowPlantClump",ink,node(a),node(b),peak);
-    if(!far)s.tri(key,"observedLowPlantClump",ink,node(b),node(a),base);
+    const a=2*Math.PI*j/sides,b=2*Math.PI*(j+1)/sides,m=(a+b)/2;
+    const dx=Math.cos(m),dz=Math.sin(m);
+    for(let row=1;row<rings.length;row++){
+     const ink:Ink=(j+k+row)%5===0?"canopyOlive":"leaf2";
+     s.quad(key,"observedLowPlantClump",ink,pt(row-1,a),pt(row-1,b),pt(row,b),pt(row,a),[dx,.2,dz]);
+    }
+    const last=rings.length-1,ink:Ink=j%4===0?"canopyLeafTip":"canopyOlive";
+    s.tri(key,"observedLowPlantClump",ink,pt(last,a),pt(last,b),cap,[dx*.35,1,dz*.35]);
    }
   }
  }
