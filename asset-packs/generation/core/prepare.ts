@@ -18,7 +18,7 @@ import { completionReach, extendRoad, macroFeatures, ruralContinuations } from "
 import { continueRivers } from "./river-continuation";
 import { continueRoads, type RuralReceiver } from "./road-continuation";
 import { authoredTownExits } from "./authored-town-exits";
-import { publicTownPorts, ruralPort } from "./road-ports";
+import { publicTownPorts, ruralBridge, ruralPort } from "./road-ports";
 import { caveReservations, surfaceFor } from "../terrain";
 import {
   compareId,
@@ -555,6 +555,10 @@ export function prepareMap(input: unknown): {
       ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
     ],arms ? { id: town.id, socket: arms, ...(collector && { collector }) } : town.id),
     (town,facing,exact)=>publicTownPorts(town,bounds=>streetSurvey(bounds,visualSources(bounds)),facing,exact),
+    (road,span,others)=>ruralBridge(road,span,bounds=>streetSurvey(bounds,[
+      ...visualSources(bounds), road,
+      ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ])),
   );
   const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   function featuresFor(bounds: Bounds): VectorMap {

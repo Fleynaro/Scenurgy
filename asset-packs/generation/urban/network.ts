@@ -23,6 +23,7 @@ import { turnHeadClaims } from "./turn-head";
 import { closeInterruptedStreets } from "./local-reconnect";
 import { fitAnnularJunctions } from "./roundabout-sites";
 import { fitChannelizedJunctions } from "./channelized-sites";
+import { stockRoadSpan } from "./bridge-datum";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
@@ -37,7 +38,7 @@ function shore(
   length: number,
   at: (s: number) => XZ,
   surface: Surface,
-  toe = 15.5,
+  toe: number = stockRoadSpan.bankToe,
 ) {
   // Marine profiles have a longer, gentler sand shelf than inland water.
   // Only pay for the additional shore survey near a marine crossing.
@@ -172,7 +173,7 @@ function runsFor(
   // and identifier survive a remote crossing being culled from the map.
   // Keep the bearing rhythm of a bounded single river span independent of
   // arbitrary course cuts. Each dry ramp and the deck remain separate assets.
-  const unit = turnBay || run.overRiver || upper - lower < 6 ? length + 1 : 108;
+  const unit = turnBay || run.overRiver || upper - lower < 6 ? length + 1 : stockRoadSpan.interval;
   const pos = relative(base.a, yaw, interpolate(area.min, area.max, 0.5)).z;
   const reach = distance(area.min, area.max) / 2 + run.radius + 5;
   const lo = Math.max(Math.floor(lower / unit), Math.floor((pos - reach) / unit));
@@ -186,7 +187,7 @@ function runsFor(
     if (right <= left || !hits(area, sweep(at(left), at(right), run.radius + 0.5))) continue;
     const intervals =
       run.hard || run.overRiver
-        ? shore(left, right, length, at, surface, run.overRiver ? 20 : 15.5)
+        ? shore(left, right, length, at, surface, run.overRiver ? 20 : stockRoadSpan.bankToe)
         : [{ start: left, end: right, wet: false }];
     for (const span of intervals) {
       const metres = span.end - span.start;

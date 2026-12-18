@@ -1,5 +1,6 @@
 import type { Area, Bounds, Feature, Line, VectorMap, XZ } from "../contracts";
 import { LandSurface, Landscape } from "../terrain/fields";
+import { ruralRiverSpan, type RuralRiverSpan } from "./rural-river";
 import { boundsOf, dice, LIMITS, pointInPolygon, segmentDistance } from "./geometry";
 import { compareId, expand, featureBounds, featureWidth, spatialIndex, touches, type Entry } from "./spatial";
 
@@ -186,7 +187,7 @@ type Local = ReturnType<typeof publicReservations>;
  * width + clearance (not a point query at the centre), guarded against
  * both water and an implausibly deep cut into otherwise ungraded land. */
 function accepts(points: readonly XZ[], width: number, survey: LandSurface, land: Local,
-  before?: Line, first?: Span, destination?: Destination, endpointsOwn = false) {
+  before?: Line, first?: Span, destination?: Destination, endpointsOwn = false, bridge?: RuralRiverSpan) {
   const radius = width / 2;
   for (const [i, a] of points.entries()) {
     const b = points[i + 1];
@@ -225,6 +226,8 @@ function accepts(points: readonly XZ[], width: number, survey: LandSurface, land
     const n = Math.ceil(len / 4);
     for (let j = 0; j <= n; j++) {
       const p = lerp(a,b,j/n);
+      const station = (len*j)/n;
+      if (bridge?.chord === i && station >= bridge.allowance[0] && station <= bridge.allowance[1]) continue;
       // Four metres is the native ground support grid. The extra dry
       // shoulder allowance exceeds both the triangle diagonal and the
       // possible crossing between neighbouring course samples.
@@ -346,6 +349,24 @@ export function fitRuralCorridor(
   map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[],
   towns?: readonly [origin: Area, destination?: Area],
 ) {
+  return fitCorridor(map, a, b, id, near, towns);
+}
+
+/** Only the mutually selected authored pair may ask for this fallback.
+ * Required river/water geometry and existing reserves remain unchanged. */
+export function fitRuralRiverCorridor(
+  map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[],
+  towns: readonly [Area, Area],
+  native: (road: Line, span: RuralRiverSpan) => boolean,
+) {
+  return fitCorridor(map, a, b, id, near, towns, native);
+}
+
+function fitCorridor(
+  map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[],
+  towns?: readonly [origin: Area, destination?: Area],
+  bridge?: (road: Line, span: RuralRiverSpan) => boolean,
+): Line | undefined {
   const distance = m(a,b);
   if (distance < (towns ? 220 : 1180) || distance > 2420) return;
   const width = 6.8 + Math.floor(dice(map.seed,id+":width") * 1.15 * 5) / 5;
@@ -363,8 +384,11 @@ export function fitRuralCorridor(
       const shift=choice*Math.sin(Math.PI*t)**2;
       return {x:mm(p.x-shift*cz),z:mm(p.z+shift*cx)};
     }),b];
-    if (accepts(points,width,ground,rights,undefined,undefined,undefined,true))
-      return { id, kind:"line", role:"road", width, points } satisfies Line;
+    const permit = bridge ? ruralRiverSpan(points, width, ground, near) : undefined;
+    if (bridge && !permit) continue;
+    if (!accepts(points,width,ground,rights,undefined,undefined,undefined,true,permit)) continue;
+    const road = { id, kind:"line", role:"road", width, points } satisfies Line;
+    if (!permit || bridge?.(road,permit)) return road;
   }
   return undefined;
 }

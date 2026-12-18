@@ -1,5 +1,6 @@
 import type { Area, Bounds, Line, XZ } from "../contracts";
-import { owner, pageBounds, pointInPolygon } from "./geometry";
+import { boundsOf, owner, pageBounds, pointInPolygon } from "./geometry";
+import { type RuralRiverSpan } from "./rural-river";
 import { expand, featureBounds, pointBounds } from "./spatial";
 import type { SurveyInput } from "../urban/district";
 import type { Surface } from "../contracts";
@@ -134,6 +135,39 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
   } catch(error) {
     // A discretionary country link may not consume the remaining space
     // of an already-complex authorial hub. Leave inability to fit optional.
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+/** The production graph must project exactly one normal deck, plus a
+ * contiguous usable approach at both abutments. No wet road fragment or
+ * same-river neighbour can act as a stand-in for this span. */
+export function ruralBridge(road: Line, span: RuralRiverSpan, survey: (bounds: Bounds) => Survey) {
+  const point = (at: XZ) => survey(pageBounds(owner(at)));
+  const scope = survey(expand(boundsOf(span.abutment), 126));
+  try {
+    const graph = streets({ ...scope, surveyAt: point, transitAt: survey }, scope.surface);
+    if (graph.issues.some(i => i.source === road.id)) return false;
+    const decks = graph.pieces.filter(p => p.classId === "bridge");
+    const spans = decks.filter(p => p.source === road.id);
+    const deck = spans[0], link = deck?.route.links[0];
+    if (spans.length !== 1 || !deck || deck.route.links.length !== 1 || !link?.deck ||
+        !(Number(link.deck.piers) > 0) || link.use || link.transitOnly ||
+        decks.some(p => p.source !== road.id && distance(deck.at,p.at) < 112))
+      return false;
+    let a = worldPort(deck,link.from), b = worldPort(deck,link.to);
+    const [left,right] = span.abutment;
+    if (distance(a,right)<distance(a,left)) [a,b] = [b,a];
+    if (distance(a,left) > .04 || distance(b,right) > .04) return false;
+    const approached = (p:XZ) => graph.pieces.some(leg =>
+      leg.source === road.id && leg.classId === "road" && leg.route.links.some(l => {
+        if (l.deck || l.use || l.transitOnly || l.width < link.width - .001) return false;
+        const i = worldPort(leg,l.from), j = worldPort(leg,l.to);
+        return distance(i,j) >= 4 && (station(p) === station(i) || station(p) === station(j));
+      }));
+    return approached(a) && approached(b);
+  } catch(error) {
     if (error instanceof RangeError) return false;
     throw error;
   }

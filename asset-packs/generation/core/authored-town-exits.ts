@@ -2,11 +2,13 @@ import type { Area, Bounds, Feature, Line, VectorMap, XZ } from "../contracts";
 import { boundsOf, pointInPolygon, segmentDistance } from "./geometry";
 import { compareId, expand, featureBounds, featureWidth, spatialIndex, touches } from "./spatial";
 import { within } from "../urban/metric";
-import { fitRuralCorridor, ruralCorridorsOverlap, townRoadContact } from "./road-continuation";
+import { fitRuralCorridor, fitRuralRiverCorridor, ruralCorridorsOverlap, townRoadContact } from "./road-continuation";
+import type { RuralRiverSpan } from "./rural-river";
 
 type Survey = (bounds: Bounds) => readonly Feature[];
 type Contact = (road: Line, end: XZ, envelope: readonly Line[], town: Area,
   arms?: readonly XZ[], collector?: string) => boolean;
+type Bridge = (road: Line, span: RuralRiverSpan, envelope: readonly Line[]) => boolean;
 type Port = Readonly<{at:XZ; approaches:readonly XZ[]}>;
 type NativePorts = (town: Area, facing?: XZ, exact?: true) => readonly Port[];
 
@@ -97,6 +99,7 @@ function enclosedCollector(town: Area, line: Line) {
 export function authoredTownExits(
   map: VectorMap, authority: Survey, seeded: Survey,
   established: (bounds: Bounds) => readonly Line[], native: Contact, nativePorts: NativePorts,
+  bridge: Bridge,
 ) {
   const possible = map.features.filter((f): f is Area => urban(f) &&
     !f.id.startsWith("~auto:") && !f.enclosure && !f.required?.length &&
@@ -227,18 +230,35 @@ export function authoredTownExits(
       ((f.id !== left && townRoadContact(source, f)) ||
         (f.id !== right && townRoadContact(target, f))))) return;
     const id = "~auto:rural-road:town-pair:" + JSON.stringify([source.id, target.id]);
-    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [1, 2], [2, 1], [2, 2]] as const) {
-      const start = starts[u], end = ends[v];
-      const outgoing = exactPorts(source).find(({ at }) => at === start)?.approaches,
-        receiving = exactPorts(target).find(({ at }) => at === end)?.approaches;
-      if (!start || !end || !outgoing?.length || !receiving?.length) continue;
-      const fitted = fitRuralCorridor(map, start, end, id, known, [source, target]);
-      // These are real receiving street arms after fitting—not merely
-      // coordinates within a town. Reject when either mouth loses its route.
-      if (fitted && ruralSpace(fitted.points, source, target) &&
+    const candidates = ([[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [1, 2], [2, 1], [2, 2]] as const)
+      .flatMap(([u, v]) => {
+        const start = starts[u], end = ends[v];
+        const outgoing = exactPorts(source).find(({ at }) => at === start)?.approaches,
+          receiving = exactPorts(target).find(({ at }) => at === end)?.approaches;
+        if (!start || !end || !outgoing?.length || !receiving?.length) return [];
+        const joins = (fitted: Line) => ruralSpace(fitted.points, source, target) &&
           native(fitted, start, inherited, source, outgoing, left) &&
-          native(fitted, end, inherited, target, receiving, right))
-        return fitted;
+          native(fitted, end, inherited, target, receiving, right);
+        return [{start, end, joins}];
+      });
+    // Exhaust the old dry alternatives before considering any bridge, not
+    // merely the first proposed pair of streets. The same original two
+    // sockets still have to survive on the final connected native layout.
+    let dryOpportunity = false;
+    for (const {start, end, joins} of candidates) {
+      const fitted = fitRuralCorridor(map, start, end, id, known, [source, target]);
+      if (fitted) {
+        dryOpportunity = true;
+        if (joins(fitted)) return fitted;
+      }
+    }
+    if (dryOpportunity || !known.some(f => f.role === "river" && !f.id.startsWith("~auto:"))) return;
+    let audits = 0;
+    for (const {start, end, joins} of candidates) {
+      const fitted = fitRuralRiverCorridor(map, start, end, id, known, [source, target],
+        (road, span) => ++audits <= 8 && bridge(road, span, inherited) && joins(road));
+      if (fitted) return fitted;
+      if (audits >= 8) return;
     }
     return undefined;
   });
