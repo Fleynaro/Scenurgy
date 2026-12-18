@@ -86,6 +86,8 @@ describe("renewed Kondratovo house frontages",()=>{
    expect(ids(crossroads.group).some(s=>s.includes(".streetLoggia."))).toBe(true);
    expect(ids(three.group).some(s=>s.includes(".gableLoggia."))).toBe(true);
    expect(ids(four.group).some(s=>s.includes(".longLoggia."))).toBe(true);
+   expect(ids(three.group).some(s=>s.includes(".eastStackBack"))).toBe(true);
+   expect(ids(four.group).some(s=>s.includes(".northStackBack"))).toBe(true);
    expect(ids(redBase.group).some(s=>s.includes(".higherRedPiers"))).toBe(true);
    expect(ids(terraces.group).some(s=>s.includes(".continuousGallery."))).toBe(true);
    for(const p of [crossroads,painted,terraces]){

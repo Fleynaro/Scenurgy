@@ -28,3 +28,9 @@ At this snapshot, group **1580618124** (№2А) had only neutral archive geometr
 context, not a photographed façade. The candidates for its higher volumes were
 far/oblique or crossed other building views, so no registry card was inferred.
 After additional photos were saved, two parts of №2А were reviewed separately in [northern silhouettes](northern-silhouettes-review.md). Repeated numbers remain different address groups in the asset browser.
+
+The shared street view of №3/№4 was checked in Babylon against the public
+station `1408444317_649020606_23_1759224366` (same 230° heading/78° lens).
+The wider, off-centre end stacks and continuous physical backing reflect the
+registered photo. Across the foreground, vegetation and street furnishing
+coverage are still partial; there is no inferred route through the gap.

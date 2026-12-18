@@ -9,11 +9,18 @@ function frontage(w:ReviewedWall):number|undefined {
     // From opposite ends the same real building presents different lengths of
     // dark brown, white plastic and earthy red apartment enclosures.
     field(w,"tanBrickGable","warmBrick",0,w.length,w.plinth,w.h);
+    // Matching the combined street station (46.55° is not this street;
+    // use −130°/78°) shows the north stack running up to the outer corner.
+    // A shallow continuous backing ties its stepped window frames together.
+    if(w.edgeIndex===0){
+      if(w.lod==="far")field(w,"northStackBack","warmBand",5.05,11.46,1.30,14.14,.046);
+      else w.box("northStackBack","continuousLoggiaStack","warmBand",8.26,7.72,6.41,12.84,.29);
+    }
     for(const [r,y] of courses.entries()){
       const north=w.edgeIndex===0;
-      const width=(north?[5.42,5.94,5.77,5.88,5.13]:[5.84,6.05,5.68,5.86,5.71])[r]!;
+      const width=(north?[6.26,6.58,6.76,6.72,6.50]:[5.84,6.05,5.68,5.86,5.71])[r]!;
       const red=(north?[false,false,true,true,true]:[true,true,true,false,true])[r];
-      n+=bank(w,{id:"endLoggia."+r,centre:north?7.30:4.65,width,centreY:y+.10,height:1.28,depth:.56,
+      n+=bank(w,{id:"endLoggia."+r,centre:north?8.27:4.65,width,centreY:y+.10,height:1.28,depth:.56,
         panes:north?[7,7,8,5,7][r]!:[7,7,6,7,7][r]!,apron:red?"russet":"chalk",
         surround:red?(r%2?"darkBrick":"umber"):"frame",lowerPanelH:.64});
     }

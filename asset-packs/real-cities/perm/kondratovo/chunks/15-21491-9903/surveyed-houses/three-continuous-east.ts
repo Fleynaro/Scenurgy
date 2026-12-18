@@ -7,9 +7,13 @@ function frontage(w:ReviewedWall):number|undefined{
     // Projecting, full-height terrace stack confirmed on the short east face.
     // Metal/glass replacements differ from one dwelling level to the next.
     field(w,"plainEnd","panelConcrete",0,w.length,w.plinth,w.h);
+    // The verified east end occupies most of the photographed short wall,
+    // not a collection of narrow balcony boxes centered on the wall.
+    if(w.lod==="far")field(w,"eastStackBack","pavement",.28,8.69,1.29,14.10,.047);
+    else w.box("eastStackBack","continuousLoggiaStack","panelConcrete",4.46,7.69,8.24,12.80,.31);
     let count=0;
     for(const [i,y] of Y.entries())
-      count+=bank(w,{id:"gableLoggia."+i,centre:5.85,width:5.56,centreY:y+.13,height:1.36,depth:.65,
+      count+=bank(w,{id:"gableLoggia."+i,centre:4.46,width:[7.79,8.01,8.21,8.36,8.20][i]!,centreY:y+.13,height:1.36,depth:.65,
         panes:i%2===0?8:6,apron:i===0||i===3?"baseGray":"chalk",surround:i===2?"umber":"frame",lowerPanelH:.68});
     return count;
   }
