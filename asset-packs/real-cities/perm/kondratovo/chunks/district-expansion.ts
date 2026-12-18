@@ -29,7 +29,8 @@ for(const [id,b] of [...Object.entries(secondDalnyayaCellBounds),...Object.entri
 }
 export const districtExpansionCellBounds:Readonly<Record<string,Box>>=Object.freeze(bounds);
 
-/** One 1:1 ENU frame, one owner per archived group, independent east/west routes. */
-export function drawDistrictExpansion(s:Survey,id?:string,overview=false){
- return drawNortheastExpansion(s,id,overview)+drawSecondDalnyayaWest(s,id,overview).groups+drawKirovaTaezhnaya(s,id,overview).groups+drawTaezhnayaRaduzhnaya(s,id,overview).groups+drawRaduzhnayaNorthwest(s,id,overview).groups+drawPoputnayaLesnaya(s,id,overview).groups+drawLesnayaNorthBlock(s,id,overview).groups+drawLesnayaWestBlock(s,id,overview).groups+drawLesnayaSouthBlock(s,id,overview).groups;
+/** One ENU frame and one owner per original group. Infrastructure stays
+ * visible independently of the unreviewed archive-shell display flag. */
+export function drawDistrictExpansion(s:Survey,id?:string,overview=false,showArchiveShells=true){
+ return drawNortheastExpansion(s,id,overview,showArchiveShells)+drawSecondDalnyayaWest(s,id,overview,showArchiveShells).groups+drawKirovaTaezhnaya(s,id,overview,showArchiveShells).groups+drawTaezhnayaRaduzhnaya(s,id,overview,showArchiveShells).groups+drawRaduzhnayaNorthwest(s,id,overview,showArchiveShells).groups+drawPoputnayaLesnaya(s,id,overview,showArchiveShells).groups+drawLesnayaNorthBlock(s,id,overview,showArchiveShells).groups+drawLesnayaWestBlock(s,id,overview,showArchiveShells).groups+drawLesnayaSouthBlock(s,id,overview,showArchiveShells).groups;
 }

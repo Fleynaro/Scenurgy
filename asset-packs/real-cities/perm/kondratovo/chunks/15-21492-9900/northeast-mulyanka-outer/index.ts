@@ -156,7 +156,8 @@ const owners=[
  block6992602150,
  block6992602170
 ] as const;
-export function drawNortheastMulyankaOuter(s:Survey,cell?:string):number{
+export function drawNortheastMulyankaOuter(s:Survey,cell?:string,showArchiveShells=true):number{
  drawSourceBeds(s,cell);
+ if(!showArchiveShells)return 0;
  return owners.reduce((n,b)=>n+Number(b(s,cell)),0);
 }

@@ -54,8 +54,9 @@ export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.free
 /** Top-down city diagram only: retain exact footprint topology and road graph,
  * but not walls, parallel pedestrian surfaces, or grass meshes at this height.
  * Per-cell Far keeps complete 3D source owners and public paths. */
-export function drawMulyankaOuterOverview(s:Survey){
+export function drawMulyankaOuterOverview(s:Survey,showArchiveShells=true){
  drawSourceBeds(s,undefined,true);
+ if(!showArchiveShells)return;
  for(const [id,parts] of Object.entries(source.groups))for(const p of parts)
   for(const t of p.roof)s.tri("overview-mulyanka."+id+"."+p.src.partId,"sourceFootprint","roof",
    link(t[0]!,.042),link(t[1]!,.042),link(t[2]!,.042),up);

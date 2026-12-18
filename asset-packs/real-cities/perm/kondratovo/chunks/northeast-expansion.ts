@@ -59,7 +59,7 @@ for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...O
 export const northeastExpansionCellBounds:Readonly<Record<string,Box>>=Object.freeze(bounds);
 
 /** Identical authorship for the overview, full preview and individually loaded 96m tiles. */
-export function drawNortheastExpansion(s:Survey,id?:string,overview=false){
+export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showArchiveShells=true){
  drawKondratovoYablokovaApproach(s,id);
  drawYablokovaFirstPublicBlock(s,id);
  drawKondratovoYablokovaPublicAdvance(s,id);
@@ -82,7 +82,16 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false){
  drawNorthMulyankaSurface(s,id);
  drawKrasavinskayaWest(s,id);
  drawWestMulyankaLoopCompletion(s,id);
- if(overview){drawMulyankaOuterOverview(s);drawNorthwestHousingOverview(s);}
- return Number(!!drawKondratovoYablokovaFour(s,id))+Number(!!drawKondratovoYablokovaSix(s,id))+drawYablokovaHousingStrip(s,id)
-  +Number(!!drawArtemyevskayaPublicShell(s,id))+drawNorthwestResidentialRow(s,id)+drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id)+(overview?0:drawNortheastMulyankaOuter(s,id)+drawNorthwestHousing(s,id));
+ if(overview){
+  drawMulyankaOuterOverview(s,showArchiveShells);
+  if(showArchiveShells)drawNorthwestHousingOverview(s);
+ }
+ const surveyed=Number(!!drawKondratovoYablokovaFour(s,id))+Number(!!drawKondratovoYablokovaSix(s,id));
+ if(!showArchiveShells){
+  drawNortheastMulyankaFirstBlock(s,id,false);
+  if(!overview)drawNortheastMulyankaOuter(s,id,false);
+  return surveyed;
+ }
+ return surveyed+drawYablokovaHousingStrip(s,id)+Number(!!drawArtemyevskayaPublicShell(s,id))+drawNorthwestResidentialRow(s,id)
+  +drawNortheastMulyankaFirstBlock(s,id)+drawEastMidDistrict(s,id)+(overview?0:drawNortheastMulyankaOuter(s,id)+drawNorthwestHousing(s,id));
 }

@@ -10,9 +10,9 @@ const pt=(p:number[]):XYZ=>[p[0]!/1000,.025,p[1]!/1000];
 /** All three LODs retain the source silhouettes. No overlays or procedural facades.
  * Geometry is in the existing east/up/north frame, exactly as with the historic Model.
  * A complete house belongs to one game cell. Road patches are cut on game boundaries. */
-export function drawSecondDalnyayaWest(s:Survey,activeGameCell?:string,overview=false){
+export function drawSecondDalnyayaWest(s:Survey,activeGameCell?:string,overview=false,showArchiveShells=true){
  let groups=0,sourceHeights=0,footprints=0,roadTriangles=0;
- for(const item of source.owners){if(activeGameCell&&item.cell!==activeGameCell)continue;
+ if(showArchiveShells)for(const item of source.owners){if(activeGameCell&&item.cell!==activeGameCell)continue;
   const owner=localHouse(item.id); const r=overview?owner.placeOverview(s):owner.place(s,"archive");groups++;sourceHeights+=r.sourceHeights;footprints+=r.footprintsOnly;
  }
  for(const [cell,tris] of Object.entries(roads)){
