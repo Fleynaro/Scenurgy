@@ -29,7 +29,7 @@ export const open:GallerySpatialProvider["open"]=async (v)=>{
  const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=board();
  const camera=fixedStreetCamera(v.view)??districtOverview(support);
  return {plan,model:{...nativeModel({meshes:[support]}),facts:{"Игровые ячейки":cells.length,"Размер ячейки, м":plan.gridMetres,"Исходных чанков":area.tiles.length,
- "Зданий / групп по карте":area.tiles.reduce((n,t)=>n+t.groups,0),"Групп с отдельными фасадами":coverage.reviewed,"Частично сверенные группы, отдельно":coverage.partiallyReviewed,"Учтено в площади":"В пределах первого согласованного участка. Обзор — облегчённая схема; рядом с камерой настоящая сборка."},
+ "Зданий / групп по карте":area.tiles.reduce((n,t)=>n+t.groups,0),"Отдельные фасады (исходный набор)":coverage.reviewed,"Частично сверено (исходный набор)":coverage.partiallyReviewed,"Учтено в площади":"В пределах первого согласованного участка. Обзор — облегчённая схема; рядом с камерой настоящая сборка."},
  stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,cameraNear:v.view==="overview"||v.view==="frontages"?2:.55,
  atmosphere:{phase:.03,visibility:v.view==="overview"?13000:3200,cloudCover:v.view==="overview"?.28:.97},camera}}};
 };
