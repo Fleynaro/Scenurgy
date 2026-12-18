@@ -1,0 +1,152 @@
+{
+  "5170196486": {
+    "bboxCm": [
+      124965,
+      90831,
+      135662,
+      101278
+    ],
+    "ownerCell": "x13-z10",
+    "partCount": 1,
+    "heightM": 12,
+    "kinds": [
+      "urban-edu"
+    ],
+    "fragments": [
+      {
+        "index": 1336,
+        "part": "5170196486",
+        "layer": "building",
+        "kind": "urban-edu",
+        "h": 12,
+        "minH": 0,
+        "geometrySha256": "c8dac7bd85a385cde2530451635310874628a4c5f0fc86d71263f9dd827a6b5e"
+      }
+    ]
+  },
+  "6793837554": {
+    "bboxCm": [
+      104519,
+      97586,
+      105218,
+      98284
+    ],
+    "ownerCell": "x10-z10",
+    "partCount": 1,
+    "heightM": 3,
+    "kinds": [
+      "urban-structure"
+    ],
+    "fragments": [
+      {
+        "index": 1276,
+        "part": "6793837554",
+        "layer": "building",
+        "kind": "urban-structure",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "b18302ea06ef8df77c541edf7587cd3bb44b38bea6f6e325070e52d0819b33a8"
+      }
+    ]
+  },
+  "6799066504": {
+    "bboxCm": [
+      126770,
+      104197,
+      127659,
+      105022
+    ],
+    "ownerCell": "x13-z10",
+    "partCount": 1,
+    "heightM": 6,
+    "kinds": [
+      "urban-structure"
+    ],
+    "fragments": [
+      {
+        "index": 1338,
+        "part": "6799066504",
+        "layer": "building",
+        "kind": "urban-structure",
+        "h": 6,
+        "minH": 0,
+        "geometrySha256": "8a26f27a64fb7bf981be5c875f512e8b7760885ae2f5d5c84f10ff4ebd2d2ba9"
+      }
+    ]
+  },
+  "6799068504": {
+    "bboxCm": [
+      103507,
+      86760,
+      103919,
+      87173
+    ],
+    "ownerCell": "x10-z9",
+    "partCount": 1,
+    "heightM": 3,
+    "kinds": [
+      "urban-structure"
+    ],
+    "fragments": [
+      {
+        "index": 1264,
+        "part": "6799068504",
+        "layer": "building",
+        "kind": "urban-structure",
+        "h": 3,
+        "minH": 0,
+        "geometrySha256": "49bbc30754b8bf1ef82ee62d32f9fbedc69a649ec2c48526cb3c845abc6a91c0"
+      }
+    ]
+  },
+  "6986103190": {
+    "bboxCm": [
+      104073,
+      107808,
+      104485,
+      108125
+    ],
+    "ownerCell": "x10-z11",
+    "partCount": 1,
+    "heightM": 2,
+    "kinds": [
+      "urban-structure"
+    ],
+    "fragments": [
+      {
+        "index": 1290,
+        "part": "6986103190",
+        "layer": "building",
+        "kind": "urban-structure",
+        "h": 2,
+        "minH": 0,
+        "geometrySha256": "ac272e1f406d820dac8ae91d684196ae419735e5bc6d0b3904e48c5b6fe5bc55"
+      }
+    ]
+  },
+  "7075335830": {
+    "bboxCm": [
+      122842,
+      81940,
+      129061,
+      87750
+    ],
+    "ownerCell": "x13-z8",
+    "partCount": 1,
+    "heightM": null,
+    "kinds": [
+      "urban-edu"
+    ],
+    "fragments": [
+      {
+        "index": 1340,
+        "part": "7075335830",
+        "layer": "building",
+        "kind": "urban-edu",
+        "h": null,
+        "minH": 0,
+        "geometrySha256": "3e5fe18f8a80d81d1e56f2f3ab52c7ff34214398ee075faaf7de18138982b103"
+      }
+    ]
+  }
+}
