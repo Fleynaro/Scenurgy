@@ -14,11 +14,11 @@ for(const [id,entry] of Object.entries(survey.owners)){
 export const bulkDistrictCellBounds=Object.freeze(boxes);
 
 
-/** Load full original geometry only for requested cells; one explicit opt-out
+/** Load source-backed full shells only for requested cells; one explicit opt-out
  * when assembling the complete desktop preview results in an all-owner pass. */
-export async function drawBulkDistrictOwners(s:Survey,cell?:string):Promise<number>{
+export async function drawBulkDistrictOwners(s:Survey,cell?:string,mode:"archive"|"panorama"="panorama"):Promise<number>{
  const ids=cell===undefined?Object.keys(southwestMidLoads):southwestMidOwnerCells[cell]??[];
- for(const place of await Promise.all(ids.map(id=>southwestMidLoads[id]!())))place(s,"archive");
+ for(const place of await Promise.all(ids.map(id=>southwestMidLoads[id]!())))place(s,mode);
  return ids.length;
 }
 export const drawBulkDistrictOverview=drawSouthwestMidOverview;

@@ -1,5 +1,8 @@
 import {Survey,observedCard,type XYZ} from "../../../../../construction/observed-model";
 
+import {roughOwner,type RoughFootprint} from "../../../construction/rough-owner";
+import {southwestBaseProfile} from "./panorama-baseline";
+
 interface Source {id:string;parts:{id:string;h:number|null;polys:{rings:number[][][];roof:number[];extra?:number[][]}[]}[]}
 
 /** The footprint, top and openings in the cap come from the source plan. The
@@ -30,6 +33,7 @@ export function archiveOwner(src:Source){
   }
   return {sourceGroup:src.id,sourcePartCount:src.parts.length,maxHeightM:Math.max(0,...src.parts.map(p=>p.h??0)),missingHeightParts:src.parts.filter(p=>p.h===null).length,sourceFrame:"perm-kondratovo-enu-v1"};
  }
+ const base=roughOwner(src as unknown as RoughFootprint,southwestBaseProfile(src.id),"15/21491/9901");
  const card=observedCard("perm-kondratovo-archive-"+src.id,"Кондратово · "+src.id,"Пермь / Кондратово / Дома","Исходные оболочки MapToGame. Если высоты нет в архиве, показан плоский контур.",lod=>{const s=new Survey(lod);return s.model(draw(s,true));});
- return {place:(s:Survey)=>draw(s),card};
+ return {place:(s:Survey,mode:"archive"|"panorama"="archive")=>mode==="panorama"?base.placeBase(s):draw(s),placeBase:base.placeBase,card:{...base.card,id:card.id,name:card.name}};
 }
