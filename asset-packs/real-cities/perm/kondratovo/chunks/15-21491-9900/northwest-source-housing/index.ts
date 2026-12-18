@@ -1,3 +1,4 @@
+import {drawKamskayaNorthPair,kamskayaNorthPairEvidence} from "../kamskaya-north-pair";
 import {kamskayaWestCourtEvidence} from "../kamskaya-2292009-west-approach";
 import {drawKamskayaBrickWalkUp} from "../kamskaya-2292009-west-approach/housing-105866823";
 import {drawKamskayaSouthFrontage} from "../kamskaya-south-frontages/index";
@@ -54,10 +55,10 @@ interface Envelope {
  source:readonly (readonly [string,number,string,number])[];
 }
 /** One immutable descriptor per source building. Existing detailed buildings are excluded. */
-export const northwestHousing=({...generated.groups,...krasavinskayaNorthParcelGroups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups,...polevayaEastLinkEvidence.groups,...polevayaWestLoopEvidence.groups,...polevayaLowerWestLoopEvidence.groups,...polevayaSouthwestLoopEvidence.groups,...vodoprovodnayaSouthBranchEvidence.groups,...vodoprovodnayaSouthwestLoopEvidence.groups,...sirenevayaNarodnayaLinkEvidence.groups,...zemlyanichnayaSourceLinkEvidence.groups,...zelyonayaSourceContinuationEvidence.groups,...vesenniySourceLaneEvidence.groups,...izumrudnayaSourceLaneEvidence.groups,...garazhnayaKamskayaEvidence.groups,...westKamskayaContinuationEvidence.groups,...vetvistayaPublicLoopEvidence.groups,...kamskayaEasternPublicMouthEvidence.groups,...kamskayaKirovaEvidence.groups,...kamskayaSouthGapEvidence.groups,...kamskayaWestCourtEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
+export const northwestHousing=({...generated.groups,...krasavinskayaNorthParcelGroups,...westDetstvaLoopEvidence.groups,...detstvaBerezLinkEvidence.groups,...polevayaEastLinkEvidence.groups,...polevayaWestLoopEvidence.groups,...polevayaLowerWestLoopEvidence.groups,...polevayaSouthwestLoopEvidence.groups,...vodoprovodnayaSouthBranchEvidence.groups,...vodoprovodnayaSouthwestLoopEvidence.groups,...sirenevayaNarodnayaLinkEvidence.groups,...zemlyanichnayaSourceLinkEvidence.groups,...zelyonayaSourceContinuationEvidence.groups,...vesenniySourceLaneEvidence.groups,...izumrudnayaSourceLaneEvidence.groups,...garazhnayaKamskayaEvidence.groups,...westKamskayaContinuationEvidence.groups,...vetvistayaPublicLoopEvidence.groups,...kamskayaEasternPublicMouthEvidence.groups,...kamskayaKirovaEvidence.groups,...kamskayaSouthGapEvidence.groups,...kamskayaWestCourtEvidence.groups,...kamskayaNorthPairEvidence.groups}) as unknown as Readonly<Record<string,Envelope>>;
 export const northwestHousingStitches=generated.stitchM2;
 const houses=Object.entries(northwestHousing);
-const archiveOnlyExpansion=new Set([...Object.keys(krasavinskayaNorthParcelGroups),...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups),...Object.keys(polevayaEastLinkEvidence.groups),...Object.keys(polevayaWestLoopEvidence.groups),...Object.keys(polevayaLowerWestLoopEvidence.groups),...Object.keys(polevayaSouthwestLoopEvidence.groups),...Object.keys(vodoprovodnayaSouthBranchEvidence.groups),...Object.keys(vodoprovodnayaSouthwestLoopEvidence.groups),...Object.keys(sirenevayaNarodnayaLinkEvidence.groups),...Object.keys(zemlyanichnayaSourceLinkEvidence.groups),...Object.keys(zelyonayaSourceContinuationEvidence.groups),...Object.keys(vesenniySourceLaneEvidence.groups),...Object.keys(izumrudnayaSourceLaneEvidence.groups),...Object.keys(garazhnayaKamskayaEvidence.groups),...Object.keys(westKamskayaContinuationEvidence.groups),...Object.keys(vetvistayaPublicLoopEvidence.groups),...Object.keys(kamskayaEasternPublicMouthEvidence.groups),...Object.keys(kamskayaKirovaEvidence.groups),...Object.keys(kamskayaSouthGapEvidence.groups),...Object.keys(kamskayaWestCourtEvidence.groups)]);
+const archiveOnlyExpansion=new Set([...Object.keys(krasavinskayaNorthParcelGroups),...Object.keys(westDetstvaLoopEvidence.groups),...Object.keys(detstvaBerezLinkEvidence.groups),...Object.keys(polevayaEastLinkEvidence.groups),...Object.keys(polevayaWestLoopEvidence.groups),...Object.keys(polevayaLowerWestLoopEvidence.groups),...Object.keys(polevayaSouthwestLoopEvidence.groups),...Object.keys(vodoprovodnayaSouthBranchEvidence.groups),...Object.keys(vodoprovodnayaSouthwestLoopEvidence.groups),...Object.keys(sirenevayaNarodnayaLinkEvidence.groups),...Object.keys(zemlyanichnayaSourceLinkEvidence.groups),...Object.keys(zelyonayaSourceContinuationEvidence.groups),...Object.keys(vesenniySourceLaneEvidence.groups),...Object.keys(izumrudnayaSourceLaneEvidence.groups),...Object.keys(garazhnayaKamskayaEvidence.groups),...Object.keys(westKamskayaContinuationEvidence.groups),...Object.keys(vetvistayaPublicLoopEvidence.groups),...Object.keys(kamskayaEasternPublicMouthEvidence.groups),...Object.keys(kamskayaKirovaEvidence.groups),...Object.keys(kamskayaSouthGapEvidence.groups),...Object.keys(kamskayaWestCourtEvidence.groups),...Object.keys(kamskayaNorthPairEvidence.groups)]);
 const byCell=new Map<string,(typeof houses)[number][]>();
 const boxes:Record<string,Box>={};
 for(const entry of houses){
@@ -74,6 +75,7 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
  if(!planOnly&&drawKrasavinskayaWhitePavilion(d,id,envelope.walls as [number,number,number,number,number,number][],origin))return;
+ if(!planOnly&&drawKamskayaNorthPair(d,id,envelope,origin))return;
  if(!planOnly&&drawKamskayaBrickWalkUp(d,id,envelope,origin))return;
  if(!planOnly&&drawKamskayaSouthFrontage(d,id,envelope,origin))return;
  if(!planOnly&&drawKirovaOrangeCorner(d,id,envelope,origin))return;
@@ -124,7 +126,8 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
 /** Factory is fixed to each archive ID's data; it is not a selectable shape preset. */
 export const northwestHousingCards=houses.map(([id,g])=>{
  const [x,z,X,Z]=g.bounds;
- return observedCard("perm-kondratovo-archive-"+id,"���������� � "+id,"����� / ���������� / �������� ���������","��������� �������� ��������� ��� ��������� ������",lod=>{
+ const known=(kamskayaNorthPairEvidence.groups as Readonly<Partial<Record<string,{address:string}>>>)[id];
+ return observedCard("perm-kondratovo-archive-"+id,known?"Камская, "+known.address:"���������� � "+id,"����� / ���������� / �������� ���������","��������� �������� ��������� ��� ��������� ������",lod=>{
   const d=new Survey(lod);draw(d,id,g,[(x+X)/2,(z+Z)/2],false);return d.model();
  });
 });
