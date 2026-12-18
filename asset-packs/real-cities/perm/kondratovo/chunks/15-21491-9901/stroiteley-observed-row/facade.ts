@@ -1,4 +1,5 @@
 import {observedCard,Survey,type Ink,type XYZ,type XZ} from "../../../../../construction/observed-model";
+import {drawVerifiedPorch,type VerifiedPorch} from "./porch";
 import {drawShell,type Shell} from "../northwest-residential-row/shell";
 
 /** Distinct per-home observation; face indices refer to frozen signed wall slices. */
@@ -7,6 +8,7 @@ export interface Observation {
  readonly walls:readonly (readonly [index:number,profile:"panels"|"glazed"|"open"|"mural"])[];
  readonly entrance?:readonly [source:string,east:number,north:number];
  readonly muralShift?:number;
+ readonly porch?:VerifiedPorch;
 }
 type Wall=readonly [number,number,number,number,number,number];
 function isWall(x:number[]|undefined):x is Wall & number[]{return x?.length===6;}
@@ -43,7 +45,12 @@ function faceFinish(d:Survey,key:string,f:ReturnType<typeof face>,profile:Observ
   for(let i=0;i<columns;i++){
    const a=i*span/columns,b=(i+1)*span/columns,w=b-a;
    if(open){
-    rect("loggiaRecess","shutterJoint",a+.08,b-.08,y+.20,y+2.86,.044);
+    rect("loggiaRecess","yablokovaMuralOlive",a+.08,b-.08,y+.20,y+2.86,.044);
+    const mid=(a+b)/2;
+    rect("balconyDoorCasing","chalk",mid-.55,mid+.55,y+.24,y+2.52,.053);
+    rect("balconyDoorGlass","skyGlass",mid-.47,mid+.47,y+.36,y+2.41,.066);
+    if(d.lod!=="far")rect("balconyDoorRail","frame",mid-.48,mid+.48,y+.89,y+.939,.071);
+    if(d.lod==="near")rect("balconyDoorMullion","frame",mid-.025,mid+.025,y+.36,y+2.41,.076);
     rect("loggiaRailing","yablokovaMuralOutline",a+.09,b-.09,y+.20,y+.70,.17);
     if(d.lod!=="far")d.quad(key+".balconySlab","concreteShelf","sill",v(a+.02,y+.20,.015),v(b-.02,y+.20,.015),v(b-.02,y+.20,.185),v(a+.02,y+.20,.185),[0,1,0]);
     if(d.lod==="near"){
@@ -85,17 +92,27 @@ export function observedStroiteleyHouse(data:Shell,study:Observation){
  const [x,z,X,Z]=data.bounds as [number,number,number,number],center:XZ=[(x+X)/2,(z+Z)/2];
  const cell="x"+Math.floor(center[0]/96)+"-z"+Math.floor(center[1]/96),id="kondratovo.stroiteley.b"+data.id;
  function build(d:Survey,offset:XZ){
-  drawShell(d,data,offset);
+  const porch=study.porch;
+  drawShell(d,porch?{...data,walls:data.walls.filter((_,i)=>i!==porch.frontWall)}:data,offset);
+  if(porch){
+   const front=data.walls[porch.frontWall],back=data.walls[porch.backWall];
+   if(!isWall(front)||!isWall(back)||front[0]!==0||front[1]!==3||back[0]!==3)throw Error("Observed porch needs exact lower wall and upper support");
+   const f=face(d,id,front,offset);
+   const recess=(front[2]-back[2])*f.n[0]+(front[3]-back[3])*f.n[2];
+   if(recess<2.5||recess>3.9)throw Error("Recovered porch must remain under existing slab");
+   drawVerifiedPorch(d,id,f,recess,porch);
+  }
   for(const [i,profile] of study.walls){
    const key=id+".face"+i,wall=data.walls[i];
    if(!isWall(wall))throw Error("Invalid signed facade wall "+key);
    faceFinish(d,key,face(d,key,wall,offset),profile,study.muralShift??0);
   }
+  if(porch)return 1;
   return study.entrance?entrance(d,id,data,study.entrance,offset):0;
  }
  return {id:data.id,cell,bounds:[x-.65,z-.65,X+.65,Z+.65] as const,study,
   place:(d:Survey)=>build(d,[0,0]),
-  card:observedCard("perm-kondratovo-stroiteley-"+data.id,"ÐšÐ¾Ð½Ð´Ñ€Ð°Ñ‚Ð¾Ð²Ð¾ Â· Ð¡Ñ‚Ñ€Ð¾Ð¸Ñ‚ÐµÐ»ÐµÐ¹ Â· "+data.id,"ÐŸÐµÑ€Ð¼ÑŒ / ÐšÐ¾Ð½Ð´Ñ€Ð°Ñ‚Ð¾Ð²Ð¾ / Ð–Ð¸Ð»Ñ‹Ðµ Ð´Ð¾Ð¼Ð°","Ð’Ð¸Ð´Ð¸Ð¼Ñ‹Ðµ Ð¿Ð°Ð½ÐµÐ»Ð¸, Ð¾ÐºÐ½Ð° Ð¸ Ð»Ð¾Ð´Ð¶Ð¸Ð¸ Ð¿Ð¾ Ð°Ñ€Ñ…Ð¸Ð²Ð½Ñ‹Ð¼ Ð¼ÐµÑÑ‚Ð½Ñ‹Ð¼ Ð¿Ð°Ð½Ð¾Ñ€Ð°Ð¼Ð°Ð¼",lod=>{
+  card:observedCard("perm-kondratovo-stroiteley-"+data.id,"Êîíäðàòîâî · Ñòðîèòåëåé · "+data.id,"Ïåðìü / Êîíäðàòîâî / Æèëûå äîìà","Âèäèìûå ïàíåëè, îêíà è ëîäæèè ïî àðõèâíûì ìåñòíûì ïàíîðàìàì",lod=>{
    const d=new Survey(lod),sourceEntrances=build(d,center);return d.model({sourceGroup:data.id,panoramaReferences:study.stationSuffixes.length,sourceEntrances});
   })};
 }

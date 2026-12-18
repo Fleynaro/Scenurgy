@@ -22,4 +22,15 @@ describe("Observed Stroiteley apartment row",()=>{
   expect(counts[0]).toBeGreaterThan(counts[1]!);
   expect(counts[1]).toBeGreaterThan(counts[2]!);
  });
+ it("opens only the two photographed under-canopy faces and attaches actual entry hardware",()=>{
+  const models=observedStroiteleyHouses.filter(b=>b.study.porch);
+  expect(models.map(b=>b.id)).toEqual(["2125322701","2125322781"]);
+  for(const b of models){
+   const d=new Survey("near");b.place(d);
+   const ranges=d.model().meshes.flatMap(m=>m.surfaces??[]).map(r=>String(r.partType));
+   for(const name of ["entryRamp","canopyFascia","canopySoffit","mainDoorGlazing","entranceRailing","serviceDoor"]){
+    expect(ranges.some(r=>r.endsWith(":"+name))).toBe(true);
+   }
+  }
+ });
 });
