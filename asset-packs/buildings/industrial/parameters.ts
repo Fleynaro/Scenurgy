@@ -174,7 +174,7 @@ export const industrialFields: readonly GalleryField[] = Object.entries({
   Surfaces: surfaces,
   Colours: colours,
 }).flatMap(([group, controls]) =>
-  Object.entries<(typeof schema)[keyof Industrial]>(controls).map(([key, definition]) => {
+  Object.entries<(typeof schema)[keyof typeof schema] | typeof staffEntryControl>(controls).map(([key, definition]) => {
     const { initial, ...field } = definition;
     return {
       ...field,
