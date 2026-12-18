@@ -1,0 +1,7 @@
+# Lower Slobodskaya photographed residential frontages
+
+* **No. 17 — 1580383034**: archive parts `6986052310` (3 m auxiliary shell), `1580395284` (6 m source main walls), 9902 indices 909, 916. The two strong public views `1408457435` and `1408456803` show sandy brick, a pale horizontal sill course and a dark hipped roof including a narrow cross-gable. The roof peak is about 10.1 m in the project frame, not a measured altitude. Hidden wing retains the original cap.
+* **No. 16 — 1580384164**: source parts `6986052480`, `1580395304` (main, 6 m), `6986052610`, `6986052540`, same page. Repeated public views `1408458037` and `1408457435` identify the darker, steep roof with a two-window street gable. Its maximum visually estimated ~10.35 m does not change archive heights or layout. Low sections stay individual.
+* Thin source fence polygon #642 (page `15/21491/9902`): reprojection against the two public views supports ~6.3 m of solid yellow brick and ~9.1 m of wrought look with a low brick base. Only those two cut spans along the exactly sourced boundary are emitted. The gap, surrounding driveway, invisible lateral fence and private access remain unmodelled. No new street/sidewalk and no third-party imagery in the asset package.
+
+Windows, under-eaves surfaces, fence stock and hipped surface clip use procedural metre-space materials. The classification of the two estates and current gate access are not established.
