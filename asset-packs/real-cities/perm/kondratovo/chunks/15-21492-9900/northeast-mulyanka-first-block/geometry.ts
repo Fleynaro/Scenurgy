@@ -1,5 +1,6 @@
 import {baseFacadeStyle,paintBaseFacade,type BaseFacadeEvidence} from "../../../construction/base-facade";
 import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-model";
+import {drawMulyankaSoutheastFace} from "./observed-mulyanka-southeast";
 import {drawObservedNifantovaWall,drawNifantovaObservedPaths,nifantovaObservedWalkBounds} from "./observed-nifantova";
 import {drawEasternPocketPark,easternPocketBounds} from "./eastern-park";
 import source from "./source.json";
@@ -36,7 +37,8 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
     const out:XYZ=[winding*dz/n,0,-winding*dx/n];
     const a=link(p,0),b=link(q,0),face=key+".facade."+i;
     if(detail){
-     if(!drawObservedNifantovaWall(d,id,part.src.partId,face,{p:[a[0],a[2]],q:[b[0],b[2]],n:[out[0],out[2]],top:part.h},style))
+     const wall={p:[a[0],a[2]] as XZ,q:[b[0],b[2]] as XZ,n:[out[0],out[2]] as XZ,top:part.h};
+     if(!drawMulyankaSoutheastFace(d,id,part.src.index,i,face,wall)&&!drawObservedNifantovaWall(d,id,part.src.partId,face,wall,style))
       paintBaseFacade(d,{id:face,a:[a[0],a[2]],b:[b[0],b[2]],outward:[out[0],out[2]],top:part.h,blank:part.h<3.2},style);
     }
     else d.quad(face,"sourceWall",body,a,b,link(q,part.h),link(p,part.h),out);
