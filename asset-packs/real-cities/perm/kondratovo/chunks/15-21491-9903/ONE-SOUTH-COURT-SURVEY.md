@@ -1,0 +1,7 @@
+# South court play pockets (Kondratovo, east number one)
+
+The fixed source layout is kept. Two dated courtyard panorama sequences show a blue A-frame, slide tower and stair, a seesaw, a small timber playhouse, a colored sand enclosure, and two spruces. Their ground anchors are multiview estimates, not cadastral points. The existing walking and road surfaces remain drawn by the base importer; no parked vehicles, duplicated path slabs, inferred parking spaces, buildings or people are added here.
+
+The first pocket lies between source walks 5921515 and 18385726; the second is just east of the latter. The archive has no separate earth outline for these pockets, so the authored bed polygons cover only the visibly bare inner ground and use a thin procedural grass fringe. The original source road graph, parking markers, house positions, heights and entry pins are unchanged. The bench visible in the older view is intentionally deferred where the photographic placement overlaps the map's walk projection by more than can be resolved from these stations.
+
+The whole view and 96 m cell views emit identical contributions. Earthen surfaces are clipped at E=384 m; the discrete object owning the site anchor is not repeated in its neighbour. Near/Mid keep steel returns and support details; Far retains the identity of each item without small foliage/framing details. Source photographs stay in the local archive only.
