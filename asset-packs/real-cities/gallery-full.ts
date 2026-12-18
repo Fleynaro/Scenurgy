@@ -28,7 +28,8 @@ import {vodoprovodnayaFrontageCards} from "./perm/kondratovo/chunks/15-21491-990
 import {vodoprovodnayaBrickFrontCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-brick-front";
 import {lowerVodoprovodnayaCourtCards} from "./perm/kondratovo/chunks/15-21491-9902/lower-vodoprovodnaya-court";
 import {vodoprovodnayaEndFrontCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-end-front";
-const vodoprovodnayaCards:GalleryBuilder[]=([...vodoprovodnayaFrontageCards,...vodoprovodnayaBrickFrontCards,...vodoprovodnayaEndFrontCards,...lowerVodoprovodnayaCourtCards]).map(card=>({...card,build:async values=>nativeModel(await card.build(values))}));
+import {lowerVodoprovodnayaServiceFrontCards} from "./perm/kondratovo/chunks/15-21491-9902/lower-vodoprovodnaya-service-front";
+const vodoprovodnayaCards:GalleryBuilder[]=([...vodoprovodnayaFrontageCards,...vodoprovodnayaBrickFrontCards,...vodoprovodnayaEndFrontCards,...lowerVodoprovodnayaCourtCards,...lowerVodoprovodnayaServiceFrontCards]).map(card=>({...card,build:async values=>nativeModel(await card.build(values))}));
 import {industrialFrontageCards} from "./perm/kondratovo/chunks/15-21491-9901/vodoprovodnaya-industrial";
 const industrialCards:GalleryBuilder[]=industrialFrontageCards.map(card=>({...card,build:async values=>nativeModel(await card.build(values))}));
 const northwestArchiveCards:GalleryBuilder[]=northwestHousingCards.map(card=>({...card,build:async v=>nativeModel(await card.build(v))}));
