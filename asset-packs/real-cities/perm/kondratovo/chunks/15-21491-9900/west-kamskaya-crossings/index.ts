@@ -27,7 +27,10 @@ export function drawWestKamskayaCrossings(d:Survey,cell?:string):number{
   if(cell!==undefined&&cell!==s.owner)continue;
   const [x,z]=s.at as [number,number],k="kondratovo.west-kamskaya.crossing."+s.crossing+".pole."+s.side,a=s.yaw*Math.PI/180;
   roadSign(d,k+".front","crossing",x,z,s.yaw,true,s.estimatedHeightM);
-  roadSign(d,k+".reverse","crossing",x-.06*Math.sin(a),z-.06*Math.cos(a),s.yaw+180,false,s.estimatedHeightM);
+  // The return plate clears the single post cylinder and sleeve. At .06m
+  // the cylinder reaches through the back artwork at street level.
+  const rear=.090;
+  roadSign(d,k+".reverse","crossing",x-rear*Math.sin(a),z-rear*Math.cos(a),s.yaw+180,false,s.estimatedHeightM);
   owners++;
  }
  return owners;

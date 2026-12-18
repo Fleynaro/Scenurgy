@@ -57,4 +57,16 @@ describe("two accurately located zebras on southwest Kamskaya",()=>{
    expect(total).toBe(4);
   }
  });
+ it("keeps every reverse sign icon outside its physical pole cylinder",()=>{
+  const s=new Survey("near");drawWestKamskayaCrossings(s);
+  for(const sign of ev.signs){
+   const base="kondratovo.west-kamskaya.crossing."+sign.crossing+".pole."+sign.side;
+   const yaw=sign.yaw*Math.PI/180,nx=Math.sin(yaw),nz=Math.cos(yaw);
+   const coords=(suffix:string)=>s.model().meshes.flatMap(m=>m.surfaces?.filter(r=>r.part===base+suffix).flatMap(r=>
+    Array.from(m.indices.slice(r.firstIndex,r.firstIndex+r.indexCount),i=>nx*m.positions[i*3]!+nz*m.positions[i*3+2]!))??[]);
+   const reverse=coords(".reverse.field"),post=coords(".front.post");
+   expect(reverse.length).toBeGreaterThan(0);expect(post.length).toBeGreaterThan(0);
+   expect(Math.min(...post)-Math.max(...reverse)).toBeGreaterThan(.015);
+  }
+ });
 });
