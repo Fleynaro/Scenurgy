@@ -2,19 +2,25 @@ import type { Area, Bounds, Feature, Line, VectorMap, XZ } from "../contracts";
 import { boundsOf, pointInPolygon, segmentDistance } from "./geometry";
 import { compareId, expand, featureBounds, featureWidth, spatialIndex, touches } from "./spatial";
 import { within } from "../urban/metric";
-import { fitRuralCorridor, fitRuralRiverCorridor, ruralCorridorsOverlap, townRoadContact } from "./road-continuation";
+import { fitRuralCorridor, fitRuralFeederCorridor, fitRuralRiverCorridor, ruralCorridorsOverlap, townRoadContact } from "./road-continuation";
 import type { RuralRiverSpan } from "./rural-river";
 
 type Survey = (bounds: Bounds) => readonly Feature[];
 type Contact = (road: Line, end: XZ, envelope: readonly Line[], town: Area,
   arms?: readonly XZ[], collector?: string) => boolean;
 type Bridge = (road: Line, span: RuralRiverSpan, envelope: readonly Line[]) => boolean;
+type FeederTee = (road: Line, at: XZ, envelope: readonly Line[],
+  parent: Line, arms: readonly [XZ, XZ]) => boolean;
 type Port = Readonly<{at:XZ; approaches:readonly XZ[]}>;
 type NativePorts = (town: Area, facing?: XZ, exact?: true) => readonly Port[];
 
 const reach = 1660;
 const envelope = reach + 175;
 const view = 384;
+// These distances bound local countryside work; they are not a world
+// graph, a placement grid or promises to extend arbitrary missing routes.
+const feederReach = 820, maxParent = 1060;
+const feederWindow = feederReach + maxParent + 250;
 const dist = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
 const middle = (b: Bounds): XZ => ({
   x: (b.min.x + b.max.x) * .5, z: (b.min.z + b.max.z) * .5,
@@ -99,7 +105,7 @@ function enclosedCollector(town: Area, line: Line) {
 export function authoredTownExits(
   map: VectorMap, authority: Survey, seeded: Survey,
   established: (bounds: Bounds) => readonly Line[], native: Contact, nativePorts: NativePorts,
-  bridge: Bridge,
+  bridge: Bridge, tee: FeederTee,
 ) {
   const possible = map.features.filter((f): f is Area => urban(f) &&
     !f.id.startsWith("~auto:") && !f.enclosure && !f.required?.length &&
@@ -296,54 +302,134 @@ export function authoredTownExits(
     return undefined;
   }
 
+  interface Corridor { road: Line; ends: readonly [Area, Area]; }
+  const accepted = remember((source): Corridor | undefined => {
+    const historic = pair(source), mixed = historic ? undefined : mixedPair(source);
+    const road = historic ?? mixed;
+    if (!road) return;
+    const target = historic ? nearest(source) : mixedNeighbour(source);
+    if (!target) return;
+    const local = byArea(expand(featureBounds(road), envelope));
+    // Same elections as before: all primary lanes win; a same-kind pair
+    // beats mixed work independent of its ID or which page published it.
+    if (local.some(other => {
+      const primary = plan(other)?.road;
+      if (primary && ruralCorridorsOverlap(road, primary)) return true;
+      const previous = (!historic || compareId(other, source) < 0) && pair(other);
+      if (previous && ruralCorridorsOverlap(road, previous)) return true;
+      const next = mixed && compareId(other, source) < 0 && mixedPair(other);
+      return !!next && ruralCorridorsOverlap(road, next);
+    })) return;
+    return { road, ends: [source,target] };
+  });
+  const acceptedPrimary = remember((source): Line | undefined => {
+    const road = plan(source)?.road;
+    if (!road) return;
+    const contenders = byArea(expand(featureBounds(road),envelope));
+    if (!contenders.some(other => {
+      const earlier = compareId(other,source)<0 && plan(other)?.road;
+      return !!earlier && ruralCorridorsOverlap(road,earlier);
+    })) return road;
+    return;
+  });
+  function allocated(source: Area) {
+    if (accepted(source)) return true;
+    const historical = nearest(source);
+    if (historical && accepted(historical)?.ends.includes(source)) return true;
+    const peer = mixedNeighbour(source);
+    return !!peer && !!accepted(peer)?.ends.includes(source);
+  }
+  interface Feeder { road: Line; spine: string; metres: number; }
+  const proposedFeeder = remember((source): Feeder | undefined => {
+    if (possible.length < 3 || !compact(source) || !pairContext(source) || allocated(source)) return;
+    const center = middle(featureBounds(source));
+    const ports = exactPorts(source);
+    if (!ports.length) return;
+    const around = byArea(expand(featureBounds(source), feederWindow));
+    const installedPairs = around.flatMap(other => {
+      const old = accepted(other);
+      return old ? [old] : [];
+    });
+    const corridors = installedPairs.filter(old =>
+      !old.ends.includes(source) &&
+      old.road.points.slice(1).reduce((length,b,i)=>length+dist(b,old.road.points[i]!),0) <= maxParent);
+    const primaryRoads = around.flatMap(other => {
+      const kept = acceptedPrimary(other);
+      return kept ? [kept] : [];
+    });
+    // Pick existing straight, interior stations. A synthetic cut through
+    // the parent's authored centreline would change its phase and identity.
+    const choices = corridors.flatMap(({road,ends}) => road.points.flatMap((at,i) => {
+      const l = road.points[i-1], r = road.points[i+1], to = dist(center,at);
+      if (!l || !r || to > feederReach || to < 310 || ends.some(city => {
+        const box=featureBounds(city);
+        return touches(box,expand(boundsOf([at]),40));
+      })) return [];
+      if (Math.min(dist(l,at),dist(r,at)) < 28) return [];
+      const cosine=((l.x-at.x)*(r.x-at.x)+(l.z-at.z)*(r.z-at.z))/(dist(l,at)*dist(r,at));
+      if (cosine>-.96) return [];
+      return [{road,at,arms:[l,r] as const,to}];
+    })).sort((a,b)=>a.to-b.to || compareId(a.road,b.road) || a.at.x-b.at.x || a.at.z-b.at.z).slice(0,6);
+    const collector=pairContext(source)?.collector;
+    let audits = 0;
+    for (const into of choices) {
+      const starts = compatible(ports,source,into.at).slice(0,3);
+      if (!starts.length) continue;
+      const search=expand(boundsOf([...source.points,into.at]),260);
+      const inherited=established(search);
+      const installed=[
+        ...new Map([...inherited,
+          ...installedPairs.map(o=>o.road),...primaryRoads]
+          .filter(o=>touches(expand(search,384),featureBounds(o)))
+          .map(o=>[o.id,o])).values(),
+      ];
+      const known=[...new Map([...authority(search),...seeded(search),...installed]
+        .map(f=>[f.id,f])).values()].sort(compareId);
+      if (known.some(f=>road(f)&&f.id!==collector&&townRoadContact(source,f))) return;
+      const id="~auto:rural-road:town-feeder:"+JSON.stringify([source.id,into.road.id]);
+      for(const start of starts) {
+        const exit=ports.find(p=>p.at===start);
+        if (!exit?.approaches.length) continue;
+        const fitted=fitRuralFeederCorridor(map,start,into.at,id,known,source,into.road);
+        if(!fitted)continue;
+        if(++audits>7) return;
+        if(!tee(fitted,into.at,installed,into.road,into.arms)||
+           !native(fitted,start,installed,source,exit.approaches,collector)) continue;
+        return {road:fitted,spine:into.road.id,metres:fitted.points.slice(1)
+          .reduce((length,b,i)=>length+dist(b,fitted.points[i]!),0)};
+      }
+    }
+    return;
+  });
+
   return (bounds: Bounds) => {
     const demand = expand(bounds,view);
     const out: Line[] = [];
     const local = byArea(expand(demand, envelope)).sort(compareId);
+    for(const source of local){
+      const placed = acceptedPrimary(source);
+      if(placed && touches(demand,featureBounds(placed))) out.push(placed);
+    }
     for (const source of local) {
-      const candidate = plan(source);
+      const placed = accepted(source)?.road;
+      if (placed && touches(demand,featureBounds(placed))) out.push(placed);
+    }
+    for (const source of local) {
+      const candidate = proposedFeeder(source);
       if (!candidate || !touches(demand,featureBounds(candidate.road))) continue;
-      // Overlapping optional approaches yield to a deterministic neighbour.
-      // Compare independent proposals, not the set this viewer happened to load.
-      const conflicts = byArea(expand(featureBounds(candidate.road),envelope))
-        .filter(other=>compareId(other,source)<0)
-        .some(other=>{
-          const earlier = plan(other);
-          return !!earlier && ruralCorridorsOverlap(candidate.road, earlier.road);
-        });
-      if (!conflicts) out.push(candidate.road);
-    }
-    for (const source of local) {
-      const candidate = pair(source);
-      if (!candidate || !touches(demand, featureBounds(candidate))) continue;
-      const nearby = byArea(expand(featureBounds(candidate), envelope));
-      // The original town-to-seeded planner always wins. In the rare
-      // case of crossing optional pairs, the earlier canonical pair wins
-      // even when its source is outside this camera's visible area.
-      if (nearby.some((other) => {
-        const primary = plan(other)?.road;
-        if (primary && ruralCorridorsOverlap(candidate, primary)) return true;
-        const previous = compareId(other, source) < 0 && pair(other);
-        return !!previous && ruralCorridorsOverlap(candidate, previous);
+      // The shortest independently supported spur wins a given older
+      // corridor. A second camera must see the same election, even if the
+      // other town itself is outside its loaded navigation tiles.
+      const rivals = byArea(expand(featureBounds(candidate.road),feederWindow));
+      if (rivals.some(other=>{
+        if(other===source)return false;
+        const earlier=proposedFeeder(other);
+        return !!earlier &&
+          (earlier.metres<candidate.metres ||
+            (earlier.metres===candidate.metres&&compareId(other,source)<0)) &&
+          (earlier.spine===candidate.spine||ruralCorridorsOverlap(candidate.road,earlier.road));
       })) continue;
-      out.push(candidate);
-    }
-    for (const source of local) {
-      const candidate = mixedPair(source);
-      if (!candidate || !touches(demand, featureBounds(candidate))) continue;
-      const nearby = byArea(expand(featureBounds(candidate), envelope));
-      // A mixed pair loses to every older corridor, not just a smaller
-      // source ID. This pass neither steals a town nor puts asphalt into
-      // another pair's crossing, including owners outside this window.
-      if (nearby.some(other => {
-        const primary = plan(other)?.road;
-        if (primary && ruralCorridorsOverlap(candidate, primary)) return true;
-        const previous = pair(other);
-        if (previous && ruralCorridorsOverlap(candidate, previous)) return true;
-        const earlierMixed = compareId(other, source) < 0 && mixedPair(other);
-        return !!earlierMixed && ruralCorridorsOverlap(candidate, earlierMixed);
-      })) continue;
-      out.push(candidate);
+      out.push(candidate.road);
     }
     return out.sort(compareId);
   };

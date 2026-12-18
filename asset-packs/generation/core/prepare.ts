@@ -559,6 +559,10 @@ export function prepareMap(input: unknown): {
       ...visualSources(bounds), road,
       ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
     ])),
+    (road,at,others,parent,arms)=>native(road,at,bounds=>[
+      ...visualSources(bounds),
+      ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ], { id: parent.id, socket: arms, ruralTee: true }),
   );
   const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   function featuresFor(bounds: Bounds): VectorMap {

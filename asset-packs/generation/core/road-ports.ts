@@ -75,6 +75,12 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
     const socket = receiver && typeof receiver !== "string" && "socket" in receiver ? receiver : undefined;
     const mates = socket && directTownMouth(graph.pieces, terminal, which.id, socket.id, socket.socket);
     if (socket && !mates) return false;
+    if (socket?.ruralTee && (!graph.pieces.some(p =>
+      p.classId === "junction" && station(p.at) === station(terminal) &&
+      p.route.links.length === 3 && p.route.links.every(l => !l.deck && !l.use && !l.transitOnly)) ||
+      graph.pieces.some(p => p.source === socket.id && p.classId === "bridge" &&
+        distance(p.at, terminal) < 85)))
+      return false;
     if (socket && !socket.collector) return true;
     // A local street socket is not a proof of inter-town access to the
     // author's collector. Trace the surviving motor component from the

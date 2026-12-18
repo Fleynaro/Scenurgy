@@ -15,7 +15,7 @@ type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score:
  * be reachable from the new mouth without leaving the old local network. */
 export type RuralReceiver = string
   | Readonly<{ id: string; chord: readonly [XZ, XZ] }>
-  | Readonly<{ id: string; socket: readonly XZ[]; collector?: string }>;
+  | Readonly<{ id: string; socket: readonly XZ[]; collector?: string; ruralTee?: true }>;
 const maxReach = 780;
 const apron = 5;
 const m = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -362,14 +362,26 @@ export function fitRuralRiverCorridor(
   return fitCorridor(map, a, b, id, near, towns, native);
 }
 
+/** A subordinate arm stays two-lane but never widens its existing
+ * receiving road. It uses the same dry clearance as ordinary pairs. */
+export function fitRuralFeederCorridor(
+  map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[],
+  source: Area, parent: Line,
+) {
+  const width = Math.floor((featureWidth(parent) - .4) * 5 + 1e-6) / 5;
+  if (width < 6.2) return;
+  return fitCorridor(map, a, b, id, near, [source], undefined, width);
+}
+
 function fitCorridor(
   map: VectorMap, a: XZ, b: XZ, id: string, near: readonly Feature[],
   towns?: readonly [origin: Area, destination?: Area],
   bridge?: (road: Line, span: RuralRiverSpan) => boolean,
+  widthLimit = Infinity,
 ): Line | undefined {
   const distance = m(a,b);
   if (distance < (towns ? 220 : 1180) || distance > 2420) return;
-  const width = 6.8 + Math.floor(dice(map.seed,id+":width") * 1.15 * 5) / 5;
+  const width = Math.min(widthLimit,6.8 + Math.floor(dice(map.seed,id+":width") * 1.15 * 5) / 5);
   const ground = new LandSurface(new Landscape({ ...map, features: near }));
   // A public mouth permits entering only its own town envelope. Keep
   // both areas in the terrain survey so their actual grades stay intact.
