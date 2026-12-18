@@ -16,7 +16,7 @@ describe("Public Shkolnaya apartment and retail elevations",()=>{
   for(const [i,a] of wrappers.entries()){
    const archive=new Survey("near"),detailed=new Survey("near"),far=new Survey("far");
    const u=a.place(archive)!,v=a.placeBase(detailed)!,f=a.placeBase(far)!;
-   expect(v.maxM).toBe(u.maxM);expect(v.observedWalls).toBe(i===0?5:1);expect(f.observedWalls).toBe(0);
+   expect(v.maxM).toBe(u.maxM);expect(v.observedWalls).toBe(i<2?5:1);expect(f.observedWalls).toBe(0);
    expect(extents(detailed)).toEqual(extents(archive));
    expect(keys(detailed).some(k=>k.includes(".observed."))).toBe(true);
    expect(keys(far).some(k=>k.includes(".observed."))).toBe(false);

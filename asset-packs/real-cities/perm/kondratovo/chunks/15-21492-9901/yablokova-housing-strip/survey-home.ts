@@ -4,6 +4,7 @@ import {observedCard,Survey,type XYZ,type XZ} from "../../../../../construction/
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {shkolnayaCoarsePanorama} from "./coarse-panorama";
 import {drawObservedShkolnayaFacade} from "./shkolnaya-observed-facades";
+import {drawKrasavinskayaEastHouse} from "../observed-krasavinskaya-east-house";
 import {drawObservedArtemyevskayaTower} from "./artemyevskaya-observed-towers";
 
 type Geometry = readonly (readonly number[])[];
@@ -56,7 +57,7 @@ export function surveyHome(source:HomeSource){
       return away<.95&&at>.65&&at<l-.65?[at]:[];
      });
      const wall={key:source.id+".p"+pi+".f"+fi+"."+j+"."+k,id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],floor,height:h,entries:matches} as const;
-     const cut=observed?drawObservedShkolnayaFacade(s,wall)??drawObservedArtemyevskayaTower(s,wall):undefined;
+     const cut=observed?drawObservedShkolnayaFacade(s,wall)??drawObservedArtemyevskayaTower(s,wall)??drawKrasavinskayaEastHouse(s,wall):undefined;
      if(cut){observedWalls+=cut.observed;windows+=cut.windows;modeledEntrances+=cut.entrances;continue;}
      const painted=paintBaseFacade(s,{id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],bottom:floor,top:h,entriesAt:matches},style);
      windows+=painted.windowCount;modeledEntrances+=painted.schematicEntrances;
