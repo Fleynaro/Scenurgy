@@ -94,6 +94,7 @@ import { institutionApproach } from "./institution-approach";
 import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
 import { workdayFront } from "./workday-frontage";
+import { neighbourhoodErrands } from "./neighbourhood-errands";
 import { groceryOffer } from "./grocery-frontage";
 import { dualFrontageBounds, dualFrontageReach, dualFrontageStockFits,
   dualFrontGrocery, mayHaveDualFrontage, mayHavePrivateRearCourt, privateRearCourt } from "./dual-front-grocery";
@@ -992,6 +993,11 @@ export async function infill(
       const front=attributedSite(lot,input);
       const support=await workdayFront(front,input,survey,slots,(s,o,c)=>stockRequest(input,front,s,o,c));
       if(support){slots=[...support.slots];certifiedStock=support.stock;}
+    }
+    if (local && !certifiedStock && slots[0]?.options[0]?.params?.purpose === "shop") {
+      const address=attributedSite(lot,input);
+      const errands=await neighbourhoodErrands(address,input,survey,slots,(s,o,c)=>stockRequest(input,address,s,o,c));
+      if(errands){slots=[...errands.slots];certifiedStock=errands.stock;}
     }
     const nursery = slots[0]?.id === lot.id + ":nursery:wing";
     if (local && (nursery || slots[0]?.id === lot.id + ":civic-square:hall")) {

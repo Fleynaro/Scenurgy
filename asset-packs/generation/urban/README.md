@@ -1603,3 +1603,9 @@ or inferred routes and unfit local layouts keep their original sections. A local
 records the exact reservation signatures from the full city catchment, not just the camera tile.
 Native World tests verify wheel contact in both directions, including 2↔4 transitions on two
 unmodified city seeds whose selected corridors cross different signed page boundaries.
+
+## Grocery collection and café terraces on a genuine local street
+
+[Neighbourhood errands](neighbourhood-errands.md) divides oversized plain
+forecourts into purpose-built arrival and activity space in established
+residential catchments. The original storefront and road remain intact.
