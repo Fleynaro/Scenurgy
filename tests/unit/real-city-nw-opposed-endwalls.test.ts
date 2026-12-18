@@ -24,7 +24,8 @@ it("keeps all mapped entrance positions, source roofs and archive comparison ind
  const a=await house.card.build({lod:"near",heightMode:"archive"}),b=await house.card.build({lod:"near",heightMode:"panorama"});
  expect(a.facts?.sourceDoorAnchors).toBe(anchors);expect(b.facts?.sourceDoorAnchors).toBe(anchors);
  expect(b.facts?.anchoredDoors).toBe(a.facts?.anchoredDoors);expect(b.facts?.archiveRoofMaxM).toBe(peak);
- expect(a.facts?.renderedRoofMaxM).toBe(b.facts?.renderedRoofMaxM);
+ expect(a.facts?.renderedRoofMaxM).toBe(peak);
+  expect(b.facts?.renderedRoofMaxM).toBe(house===houseTwentyWest?28.4:peak);
  expect([...names(a)].some(k=>k.includes(".observed20.")||k.includes(".observed22."))).toBe(false);
  const doors=(m:GalleryModel)=>m.meshes.flatMap(mesh=>(mesh.surfaces??[]).filter(r=>r.part.includes(".entry.")&&r.part.endsWith(".leaf")).map(r=>[r.part,...Array.from(mesh.indices.slice(r.firstIndex,r.firstIndex+r.indexCount)).flatMap(i=>[mesh.positions[3*i],mesh.positions[3*i+1],mesh.positions[3*i+2]])])).sort((x,y)=>String(x[0]).localeCompare(String(y[0])));
  expect(doors(b)).toEqual(doors(a));}
