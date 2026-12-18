@@ -1,0 +1,59 @@
+import {Survey,observedCard,type XZ} from "../../../../../construction/observed-model";
+import generated from "./housing.generated.json";
+
+type Box=readonly [number,number,number,number];
+interface Envelope {
+ bounds:Box;owner:string;walls:number[][];tops:number[][];plans:number[][];
+ source:readonly (readonly [string,number,string,number])[];
+}
+/** One immutable descriptor per source building. Existing detailed buildings are excluded. */
+export const northwestHousing=generated.groups as unknown as Readonly<Record<string,Envelope>>;
+export const northwestHousingStitches=generated.stitchM2;
+const houses=Object.entries(northwestHousing);
+const byCell=new Map<string,(typeof houses)[number][]>();
+const boxes:Record<string,Box>={};
+for(const entry of houses){
+ const owner=entry[1].owner,[x,z,X,Z]=entry[1].bounds,b=boxes[owner];
+ boxes[owner]=b?[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],X),Math.max(b[3],Z)]:[x,z,X,Z];
+ const batch=byCell.get(owner);if(batch)batch.push(entry);else byCell.set(owner,[entry]);
+}
+/** Game-cell index holds complete united shell bounds for culling, even when crossing a grid edge. */
+export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(boxes);
+/** Draw one immutable original owner. Unknown height is a ground-plan marker without vertical faces.
+ * @param d destination Survey. @param id stable source group. @param envelope signed shell.
+ * @param origin optional local origin for a standalone catalog builder.
+ * @param planOnly show top projection on the overview plane rather than full extents. */
+function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
+ const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
+ if(!planOnly)for(const [lo,hi,x,z,X,Z] of envelope.walls as [number,number,number,number,number,number][]){
+  d.quad(k+".wall","archivedBuildingWall","stone",[x-ox,lo,z-oz],[X-ox,lo,Z-oz],[X-ox,hi,Z-oz],[x-ox,hi,z-oz],[Z-z,0,x-X]);
+ }
+ for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
+  const y=planOnly?.034:h;
+  d.tri(k+".roof","archivedBuildingCap","roof",[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
+ }
+ for(const [x,z,X,Z,u,v] of envelope.plans as [number,number,number,number,number,number][]){
+  d.tri(k+".plan","archivedUnknownHeightFootprint","seamConcrete",[x-ox,.017,z-oz],[X-ox,.017,Z-oz],[u-ox,.017,v-oz],[0,1,0]);
+ }
+}
+/** Factory is fixed to each archive ID's data; it is not a selectable shape preset. */
+export const northwestHousingCards=houses.map(([id,g])=>{
+ const [x,z,X,Z]=g.bounds;
+ return observedCard("perm-kondratovo-archive-"+id,"Кондратово · "+id,"Пермь / Кондратово / Архивная застройка","Отдельная исходная геометрия без уточнения фасада",lod=>{
+  const d=new Survey(lod);draw(d,id,g,[(x+X)/2,(z+Z)/2],false);return d.model();
+ });
+});
+/** Draw the complete shell inventory or an individual streamed owner. All LODs preserve exact volumes.
+ * @param d destination Survey. @param cell omitted for all 208 owners. @returns Number of groups drawn. */
+export function drawNorthwestHousing(d:Survey,cell?:string):number{
+ const entries=cell===undefined?houses:byCell.get(cell)??[];
+ for(const [id,g] of entries)draw(d,id,g,[0,0],false);
+ return entries.length;
+}
+/** Draw only surfaces already present in the archive, projected onto one overview plane.
+ * No walls or 3D details are uploaded.
+ * @param d destination Survey. @returns Number of plan-only groups. */
+export function drawNorthwestHousingOverview(d:Survey):number{
+ for(const [id,g] of houses)draw(d,id,g,[0,0],true);
+ return houses.length;
+}

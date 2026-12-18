@@ -1,0 +1,7 @@
+# Northwest source housing inventory
+
+First import of 208 individual archive groups (248 signed native fragments, 41 gameplay cells) in the assigned northwestern part of Kondratovo. Phase one intentionally leaves facades, ground grading, landscape and materials for later reference review. Existing 2125322-series buildings are explicitly excluded.
+
+Ownership is by the centre of each complete group's ENU outer bounding box in the half-open regional assignment; only the assigned owner's game cell emits the entire object. Sources are the local MapToGame HTTP responses for native pages 15/21491–21492 × 9900–9901. Use the existing district origin, metres and archive heights. A finite source-part height defines its horizontal top, not an unsurveyed roof volume; 13 entirely unknown heights stay at grade with no walls. Nine matching, same-part native page cut pairs receive narrow joins derived from the corresponding cap overlaps (4.31 m² total); no façade positions were introduced. Builder cards are separate immutable assets, one per source group.
+
+`drawNorthwestHousing` emits the same source envelope at every 3D LOD. `northwestHousingBounds` is the stream's bounds index. `drawNorthwestHousingOverview` emits only 781 projected roof-plan triangles, avoiding all vertical faces. No raw photos, DB, or remotely fetched data are used by the runtime. Compile with `python compile-housing.py <local folder of four HTTP responses named 21491-9900.json etc.>` using Shapely 2.1, then run `tests/integration/real-cities-northwest-source-housing.test.ts`.
