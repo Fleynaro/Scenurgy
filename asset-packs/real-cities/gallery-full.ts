@@ -33,6 +33,8 @@ const yablokovaSixCard:GalleryBuilder={...yablokovaSix.card,build:v=>{
  return nativeModel({...model,facts:{...model.facts,sourceGroup:yablokovaSixSource.id}});
 }};
 import {artemyevskayaPublicShell} from "./perm/kondratovo/chunks/15-21492-9901/artemyevskaya-public-shell";
+import {artemyevskayaClinic} from "./perm/kondratovo/chunks/15-21492-9901/artemyevskaya-clinic";
+const artemyevskayaClinicCard:GalleryBuilder={...artemyevskayaClinic.card,build:async v=>nativeModel(await artemyevskayaClinic.card.build(v))};
 const artemyevskayaShellCard:GalleryBuilder={...artemyevskayaPublicShell.card,build:async v=>nativeModel(await artemyevskayaPublicShell.card.build(v))};
 const yablokovaFourCard:GalleryBuilder={...yablokovaFour.card,build:v=>nativeModel(yablokovaFour.card.build(v))};
 const westernCourtCard=observedCard("perm-kondratovo-sportground-1478183","Кондратово: площадка Садового кольца","Пермь / Кондратово / Спортивные площадки","Исходный контур, низкое ограждение, наблюдавшийся щит и сохранившаяся разметка.",lod=>{
@@ -114,5 +116,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   }
   throw Error("Full district still exceeds the Gallery geometry budget at schematic Far; enable game chunks.");
 }};
-export default stagedGallery([districtCard,...cards,artemyevskayaShellCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
+export default stagedGallery([districtCard,...cards,artemyevskayaShellCard,artemyevskayaClinicCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
   {profile:"landscape",floor:"none",sky:"day"});
