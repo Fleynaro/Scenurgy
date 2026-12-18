@@ -29,6 +29,9 @@ export function triangulate(samples:readonly Sight[]){
     lineResidualM:Math.max(...rays.map(r=>Math.abs(x*r.nx+z*r.nz-r.offset)))};
 }
 export const fixedPoints={
+  // Public art on the pedestrian flowerbed; three street views, low residual
+  // after registering the red open heart (not the adjacent sign or building).
+  plazaHeart:triangulate([["D",252,277,480,67],["B",223,248,480,67],["E",267,247,480,67]]),
   crossingWest:triangulate([["B",0,26],["D",0,154],["A",180,309]]),
   crossingEast:triangulate([["B",45,410],["D",45,189],["A",180,206]]),
   noStopping:triangulate([["B",0,337],["B",45,138],["D",45,104],["D",0,306]]),

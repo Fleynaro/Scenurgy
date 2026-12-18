@@ -1,4 +1,5 @@
 import { Survey, observedCard, type Ink, type XZ, type XYZ } from "../../../../construction/observed-model";
+import { plazaArtCard, placePlaza } from "./public-plaza";
 import { roadSign } from "../../../../signs/public-street-signs";
 import { fixedPoints as points, groundEstimate, parkingSlots, publicGuardrail, shrubs, triangulate } from "./street-observations";
 /** The real lamp is a narrow black pole with a short raked arm, an extended angled head and a collar,
@@ -54,7 +55,7 @@ function bush(d:Survey,id:string,x:number,z:number,size:number){
    if(d.lod!=="far")d.rod(id+".stem."+i,"shrubStem","bark",[x,.04,z],[cx,cy,cz],.019,.008);
    crown(d,id+".crown."+i,i%3===0?"leaf2":"leaf",[cx,cy,cz],size*.34,size*.40,size*.34,i+9);}
 }
-export const furnitureCards=[
+export const furnitureCards=[plazaArtCard,
  observedCard("karl-marx-streetlight","Светильник с наклонным оголовком","Пермь / Кондратово / Улица","Один тип светильника, опора привязана по панорамам.",lod=>{const d=new Survey(lod);lamp(d,"lamp",0,0);return d.model();}),
  observedCard("karl-marx-x-rail","Секция дорожного ограждения","Пермь / Кондратово / Улица","Модуль уличного ограждения с Х-образными раскосами.",lod=>{const d=new Survey(lod);rail(d,[-1.25,0],[1.25,0]);return d.model();}),
  observedCard("karl-marx-leafy-tree","Лиственное дерево","Пермь / Кондратово / Озеленение","Положение по панорамам; порода и отдельные ветви реконструированы.",lod=>{const d=new Survey(lod);tree(d,"tree",0,0,5.8,2.1,7);return d.model();}),
@@ -64,6 +65,7 @@ export const furnitureCards=[
  * campus entrance. One lamp observed from several angles != several lamps. Camera bearings and
  * the archive semantics remain data, not game spawn rules. */
 export function drawFixtures(d:Survey){
+ placePlaza(d);
  for(const [id,p] of [["west",points.crossingWest],["east",points.crossingEast]] as const){
     const ang=id==="west"?2:182;
     roadSign(d,"crossing."+id+".front","crossing",p.x,p.z,ang);
@@ -81,7 +83,7 @@ export function drawFixtures(d:Survey){
  tree(d,"streetTree",points.streetTree.x,points.streetTree.z,5.8,2.18,7);
  tree(d,"yardTree",points.yardTree.x,points.yardTree.z,3.8,1.45,3);
  for(const [i,p] of shrubs.entries())bush(d,"facadeShrub."+i,p[0],p[1],i===0?1.63:1.88);
- return {signedCrossingPosts:2,treesFromPanoramas:2,shrubsFromPanoramas:2,virtualParkingPoses:parkingSlots.length,
+ return {publicFlowerbeds:1,observedSculptures:1,signedCrossingPosts:2,treesFromPanoramas:2,shrubsFromPanoramas:2,virtualParkingPoses:parkingSlots.length,
   parkingOrientation:"degrees clockwise from north; slots are metadata only",unconfirmedTrafficLights:0};
 }
 

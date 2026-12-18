@@ -23,7 +23,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
     const raw=absolute[pi]!,rings=raw.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
     const root=arch.key+"."+part.id, H=part.height, floors=arch.levels(part), step=(H-.5)/floors;
     const community=arch.style==="mixed6";
-    const painted:Ink=community?(H>=29?"umber":"warmBrick"):arch.style==="ochre"?(H>=24?"umber":"honey"):"pale";
+    const painted:Ink=community?(H>=29?"umber":"warmBrick"):arch.style==="ochre"?(H>=29.9?"deepBrick":"honey"):"pale";
     // Adjacent wings have recorded heights. Do not populate interior shared
     // walls with windows; test each window centre at its own storey height.
     const hidden=(p:XZ,y:number)=>s.parts.some((other,i)=>i!==pi&&other.height>y+.05&&
@@ -53,8 +53,9 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
         const middle:Ink=H<=3.2&&arch.style==="ochre"?"rust":painted;
         rect(face+".wall","brickWall",middle,len/2,(H+plinth)/2,len,H-plinth,0);
         if(arch.style==="ochre"&&H>3.2){
-          const height=Math.min(3.35,H);
-          rect(face+".basecourse","basecourse","rust",len/2,(height+plinth)/2,len,height-plinth,.01);
+          const height=Math.min(part.id==="1580524314"?9.6:4.65,H);
+          rect(face+".basecourse","basecourse","deepBrick",len/2,(height+plinth)/2,len,height-plinth,.013);
+          if(H>18)for(const y of [height+.14,height+2.55])rect(face+".band"+Math.round(y*10),"brickCourse","warmBand",len/2,y,len,.21,.019);
         }
         // Matched public E267/D272 views: the tall residential faces of №6 are
         // yellow clay brick above a broad cocoa lower field. Narrow light courses
@@ -68,9 +69,9 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
             // The dark vertical return borders the tall central gap near the inner
             // corners. Slice against the original wall chain; no widening or moving.
             if(H>=24){
-              const tracks=[0,len,...[-149.1,-110.1].map(z=>(z-oz-a[1])/t[1]).filter(x=>x>0&&x<len)].sort((l,r)=>l-r);
+              const tracks=[0,len,...[-144.5,-109.4].map(z=>(z-oz-a[1])/t[1]).filter(x=>x>0&&x<len)].sort((l,r)=>l-r);
               for(let j=1;j<tracks.length;j++){const lo=tracks[j-1]!,hi=tracks[j]!,u=(lo+hi)/2,z=at(u,0)[2]+oz;
-                if(z>-149.1&&z< -110.1 && (n[0]>.24||Math.abs(n[1])>.72))
+                if(z>-144.5&&z< -109.4 && (n[0]>.24||Math.abs(n[1])>.72))
                   rect(face+".towerReturn"+j,"recessBrick","darkBrick",u,H/2,hi-lo,H,.026);}
             }
           }else{
@@ -92,6 +93,51 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
         }
         if(draw.lod!=="far" && !hidden([at(len/2,H,.09)[0],at(len/2,H,.09)[2]],H-.02))
           box(face+".cap","parapet","sill",len/2,H-.075,.025,len,.15,.11);
+        // One independent composition per observed tower, not a row of equally-sized bays
+        // repeated all the way across both facades. On E267 the southern yellow field
+        // contains one narrow light and one short gallery; the north tower has two
+        // differently wide sets. Coordinates below are FRACTIONS OF THE ORIGINAL
+        // front range, so no wall or roof is displaced to fit the panorama.
+        const towerEast=community && (part.id==="105897675"||part.id==="1580517614") && n[0]>.62&&Math.abs(t[1])>.6;
+        const lowPublicEast=community && part.id==="1580518574" && H>=5.6 && len>10 && n[0]>.75;
+        const archiveGlass=["smokeGlass","skyGlass","glass2","skyGlass","curtain","glass","smokeGlass"] as const;
+        if(towerEast){
+          const south=part.id==="105897675",z0=south?-162.60:-116.90,span=south?25.00:26.70;
+          // centre / width of group / number of white-framed lights; on the
+          // dark return there is just one modest paired window, not a wide strip.
+          const clusters=south?[[.296,.035,1],[.548,.236,5],[.850,.066,2]]:[[.208,.067,2],[.549,.292,6],[.817,.175,4]];
+          const zAt0=a[1]+oz,fromZ=(z:number)=>(z-zAt0)/t[1];
+          const clip=(za:number,zb:number)=>{const a0=fromZ(za),a1=fromZ(zb);
+            return [Math.max(0,Math.min(a0,a1)),Math.min(len,Math.max(a0,a1))] as const;};
+          for(const [gi,g] of clusters.entries()){const [fc,fw,panes]=g as [number,number,number];
+            const za=z0+span*(fc-fw/2),zb=za+span*fw,[lo,hi]=clip(za,zb);if(hi-lo<.08)continue;
+            for(let fl=0;fl<floors;fl++){
+              const cy=.55+(fl+.52)*step,h=1.36,u=(lo+hi)/2,pt=at(u,cy,.16);
+              if(hidden([pt[0],pt[2]],cy))continue;
+              const id=face+".observedGroup."+gi+"."+fl,w=hi-lo;
+              rect(id+".frame","windowFrame","frame",u,cy,w,h,.050);
+              for(let k=0;k<panes;k++){const a1=za+.065+(zb-za-.13)*k/panes,b1=za-.020+(zb-za-.13)*(k+1)/panes;
+                const [l,hz]=clip(a1,b1);if(hz-l<.035)continue;
+                rect(id+".pane."+k,"windowPane",archiveGlass[(k+3*gi+5*fl+pi)%archiveGlass.length]!,
+                  (l+hz)/2,cy,hz-l,h-.12,.060);}
+              if(draw.lod==="near"){
+                rect(id+".head","windowReveal","sill",u,cy+h/2+.033,w,.061,.061);
+                box(id+".sill","windowSill","sill",u,cy-h/2-.025,.082,w+.032,.076,.16);
+              }
+              windows++;
+            }
+          }
+        }
+        if(lowPublicEast){
+          const groups=[[.18,.15,2],[.49,.22,3],[.80,.15,2]] as const;
+          for(const [idx,[u0,f,panes]] of groups.entries()){const u=len*u0,w=len*f;
+            for(const upper of [false,true]){const cy=upper?4.11:1.55,h=upper?1.38:1.55,id=face+".pavilion."+idx+"."+Number(upper);
+              rect(id+".surround","windowFrame","frame",u,cy,w,h,.05);
+              for(let k=0;k<panes;k++)rect(id+".light."+k,"windowPane",archiveGlass[(k+idx+Number(upper))%archiveGlass.length]!,
+                u-w/2+(k+.5)*w/panes,cy,w/panes-.085,h-.13,.06);
+              if(upper)rect(id+".sill","windowSill","sill",u,cy-h/2-.023,w+.08,.067,.067);
+              windows++;}}
+        }
         if(len<2.1)continue;
         const nearestDoors=s.doors.filter(d=>d.part===part.id&&ri===0&&d.edge===i).map(d=>{
           const p=position(s,d.point),u=(p[0]-ox-a[0])*t[0]+(p[1]-oz-a[1])*t[1];
@@ -116,11 +162,12 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           const ribbon=arch.style==="ochre"&&painted==="honey"&&len>10&&(Math.abs(n[0])>.72||Math.abs(n[1])>.72)
           || community && easting && (H>6.2?(physicalZ > -156.7 && physicalZ < -100.2):H>=5.5);
           for(let fl=0;fl<floors;fl++){
+            if(towerEast||lowPublicEast)continue;
             const lower=.48+fl*step,wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+step*.52;
             const sp=at(u,cy,.16);if(hidden([sp[0],sp[2]],cy))continue;
             if(fl===0&&nearestDoors.some(e=>Math.abs(u-e.u)<1.9))continue;
             if(isBlankEnd && fl>0)continue;
-            const id=face+".bay."+bay+"."+fl, dark:Ink=(i*17+bay*5+fl*3)%11<3?"glass2":(i+bay*3+fl*11)%7===0?"glass3":"glass";
+            const id=face+".bay."+bay+"."+fl, dark:Ink=archiveGlass[(i*17+bay*5+fl*3)%archiveGlass.length]!;
             if(fl===0&&shopfront){
               const z=at(u,0)[2]+oz,shopWidth=Math.min(spacing*.79,2.7),g=1.48;
               const shop=id+".retail";
@@ -144,7 +191,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
                     for(let col=0;col<=5;col++){const lit=col<5&&(bits&(1<<(4-col)))!==0;
                       if(lit&&run<0)run=col;
                       if(!lit&&run>=0){const count=col-run;
-                        rect(shop+".letter."+ci,"signLetter","white",u+((ci*6+run+count/2)-17.5)*cell*(t[0]*-n[1]+t[1]*n[0])*(centered?-1:1),2.76+(2-row)*cell,
+                        rect(shop+".letter."+ci,"signLetter","white",u+((ci*6+run+count/2)-17.5)*cell*(t[0]*-n[1]+t[1]*n[0]),2.76+(2-row)*cell,
                           count*cell,cell*.96,.152);run=-1;}}}
                 }
               }
