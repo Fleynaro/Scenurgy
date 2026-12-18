@@ -9,8 +9,8 @@ function frontage(w:ReviewedWall):number|undefined {
     // From opposite ends the same real building presents different lengths of
     // dark brown, white plastic and earthy red apartment enclosures.
     field(w,"tanBrickGable","warmBrick",0,w.length,w.plinth,w.h);
-    // Matching the combined street station (46.55° is not this street;
-    // use −130°/78°) shows the north stack running up to the outer corner.
+    // The common street station (230°/78°) shows the north stack
+    // running up to the outer corner.
     // A shallow continuous backing ties its stepped window frames together.
     if(w.edgeIndex===0){
       if(w.lod==="far")field(w,"northStackBack","warmBand",5.05,11.46,1.30,14.14,.046);

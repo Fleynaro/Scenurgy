@@ -9,6 +9,8 @@ export interface GableRoof {
   readonly approximateRangeM:readonly [number,number];
   readonly across:XZ;
   readonly material:Ink;
+  /** Observed four-plane lower roof with a short upper triangular end. */
+  readonly dutchHip?:{readonly runM:number;readonly upperBreakM:number;readonly at:"northward"|"southward"};
   readonly stationIds:readonly string[];
 }
 const mix=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];

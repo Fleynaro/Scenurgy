@@ -78,6 +78,8 @@ const owners=[
  ['2003425807','two-two-blue-tower',true,true],['3908350720','two-four-stepped'],
  ['772956065','three-north-tower'],['1580485474','eleven-low-gable',true,false,true],
  ['1580618124','two-a-brick-loggias'],
+ ['1580487354','seventeen-low-hip',true],['1580487994','eleven-one-brick',true],
+ ['1580484764','four-south-dormers',true,false,true],['5621080727','forty-six-light-roof',true],
 ];
 const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);

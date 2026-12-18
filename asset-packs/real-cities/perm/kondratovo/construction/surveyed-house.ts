@@ -1,5 +1,6 @@
 import type {GalleryBuilder,GalleryValues} from "@scenurgy/asset-sdk";
 import {gableProfile, type GableRoof} from "./gable-roof";
+import {dutchHipProfile} from "./dutch-hip-roof";
 import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../construction/observed-model";
 import {sourcePoint} from "../coords";
 import {displayHeightM,readRoof,type HeightSurvey} from "../chunks/15-21490-9903/houses/vertical-survey";
@@ -41,6 +42,8 @@ export interface HouseReview {
   readonly streetPlinth?:Ink;
   /** Owner-specific photographic ridge, only where independently observed. */
   readonly photographedRoof?:Readonly<Record<string,GableRoof>>;
+  /** Material can be observed even where a roof profile cannot be reconciled. */
+  readonly flatRoofPigments?:Readonly<Record<string,Ink>>;
   readonly limitedFrontage?:boolean;
   /** Exact directional detail is optional and belongs to a single frozen house.
    * Returning undefined requests the general compatible unobserved treatment. */
@@ -83,7 +86,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
     const h=roof?.eaveM??flatTop[p]!,ground=base[p]!,id="kondratovo."+s.group+"."+part.id;
     renderedRoofMaxM=Math.max(renderedRoofMaxM,roof?.ridgeM??h);
     const rings=pos[p]!.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
-    const gable=roof?gableProfile(roof,verts,id,d):undefined;
+    const gable=roof?(roof.dutchHip?dutchHipProfile(roof,verts,id,d):gableProfile(roof,verts,id,d)):undefined;
     const floors=design.floors?.(part)??Math.max(1,Math.round(h/3));
     const plinth=ground+Math.min((h-ground)*.27,ground===0?1.06:.19), step=(h-ground-.70)/floors,roofMargin=Math.min(.5,step*.15);
     const covered=(v:XYZ)=>pos.some((other,j)=>j!==p&&top[j]!>v[1]+.04&&base[j]!<=v[1]&&
@@ -91,7 +94,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
     for(let idx=0;idx<part.roof.length;idx+=3){
       const a=verts[part.roof[idx]!]!,b=verts[part.roof[idx+1]!]!,c=verts[part.roof[idx+2]!]!;
       if(gable)gable.slope([a,b,c]);
-      else d.tri(id+".roof","flatRoof","roof",[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],[0,1,0]);
+      else d.tri(id+".roof","flatRoof",design.flatRoofPigments?.[part.id]??"roof",[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],[0,1,0]);
       if(ground===0)d.tri(id+".base","foundation","stone",[a[0],0,a[1]],[b[0],0,b[1]],[c[0],0,c[1]],[0,-1,0]);
     }
     for(const [ri,r] of rings.entries()){
