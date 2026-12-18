@@ -27,10 +27,11 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
   const loU=Math.min(...outline.map(u)),hiU=Math.max(...outline.map(u));
   const loV=Math.min(...outline.map(v)),hiV=Math.max(...outline.map(v));
   const halfU=(hiU-loU)*.5,halfV=(hiV-loV)*.5;
-  const run=Math.min(hip.runM,halfV*.94),rise=profile.ridgeM-profile.eaveM;
-  if(halfU<.2||run<.2||hip.upperBreakM<.2||hip.upperBreakM>=run)throw Error("Invalid hip roof span");
+  const run=Math.min(hip.runM,halfV*.94),rise=profile.ridgeM-profile.eaveM,br=hip.upperBreakM;
+  const form=br===undefined?"hipRoof":"dutchHipRoof";
+  if(halfU<.2||run<.2||br!==undefined&&(br<.2||br>=run))throw Error("Invalid hip roof span");
   const wallEnd=hip.at==="northward";
-  const ridgeSplit=(p:XZ)=>(wallEnd?hiV-v(p):v(p)-loV)-hip.upperBreakM;
+  const ridgeSplit=(p:XZ)=>br===undefined?-1:(wallEnd?hiV-v(p):v(p)-loV)-br;
   const left=(p:XZ)=>(u(p)-loU)/halfU, right=(p:XZ)=>(hiU-u(p))/halfU;
   const rear=(p:XZ)=>(wallEnd?v(p)-loV:hiV-v(p))/run;
   const front=(p:XZ)=>(wallEnd?hiV-v(p):v(p)-loV)/run;
@@ -43,7 +44,7 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
       let face=poly;
       for(const [k,other] of planes.entries())if(k!==j)face=clip(face,p=>other(p)-plane(p));
       const v=face.map(p=>point(p,h(plane(p))));
-      for(let i=2;i<v.length;i++)draw.tri(id+".roof","dutchHipRoof",profile.material,v[0]!,v[i-1]!,v[i]!,[0,1,0]);
+      for(let i=2;i<v.length;i++)draw.tri(id+".roof",form,profile.material,v[0]!,v[i-1]!,v[i]!,[0,1,0]);
     }
   }
   function breakpoints(a:XZ,b:XZ,planes:readonly Plane[]){
@@ -55,6 +56,7 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
     return out.sort((x,y)=>x-y).filter((x,i,ts)=>i===0||x-ts[i-1]!>eps);
   }
   function slope(tri:readonly XZ[]){
+    if(br===undefined){section(tri,full);return;}
     section(clip(tri,p=>-ridgeSplit(p)),full);
     section(clip(tri,ridgeSplit),upper);
     // The upper gable is the closure of the real step at the break line.

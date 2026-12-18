@@ -80,10 +80,18 @@ const owners=[
  ['1580618124','two-a-brick-loggias'],
  ['1580487354','seventeen-low-hip',true],['1580487994','eleven-one-brick',true],
  ['1580484764','four-south-dormers',true,false,true],['5621080727','forty-six-light-roof',true],
+ ['1580620164','shop-blue-two-four',true,true],['105881347','shop-five-one-hip',true,true],
+ ['105883540','shop-five-a-grocer',true,true],['1580620244','shop-three-b-wood',true,true],
+ ['105879489','shop-three-a-green',true,true],['6546942802','shop-low-grey-kiosk',true,true],
+ ['5065282076','shop-brown-display',true,true],['4164977929','shop-brown-corner-kiosk',true,true],
 ];
 const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
- if(!b||b.boundary!=='confidently-inside'||!b.addresses.length)throw Error('Owner is not a confirmed address in area: '+id);
+ // Permit only a verified public shop to retain its exact stable ID when the
+ // source itself supplies no street number. Do not derive fake address labels.
+ const anonymousShop=exteriorOnly&&allowShopping&&b?.buildingTypes.length===1&&b.buildingTypes[0]==='urban-shopping';
+ if(!b||b.boundary!=='confidently-inside'||(!b.addresses.length&&!anonymousShop))
+   throw Error('Owner is not a confirmed address or public shop in area: '+id);
  const parts=[];
  for(const p of b.parts){
   if(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1||
@@ -101,8 +109,8 @@ const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,inclu
       source:refs.map(r=>[r.tile,r.index,r.partId])});
   }
  }
- const {number,source}=b.addresses[0];return {
-   file,exteriorOnly,id:'kondratovo-building-'+id,group:id,label:source.id,number,ownerTile:b.ownerTile,anchorTile,units:N,parts,doors:[],
+ const number=b.addresses[0]?.number??'без номера',sourceLabel=b.addresses[0]?.source.id??id;return {
+   file,exteriorOnly,id:'kondratovo-building-'+id,group:id,label:sourceLabel,number,ownerTile:b.ownerTile,anchorTile,units:N,parts,doors:[],
  };
 });
 // Assign each documented residential point to its nearest distinct exterior in

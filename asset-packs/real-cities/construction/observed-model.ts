@@ -16,6 +16,7 @@ export const swatches = {
   smokeGlass:[0x65706e,"glass",.32,.19,"glass"], skyGlass:[0x8d9996,"glass",.29,.19,"glass"],
   curtain:[0xaab0a6,"glass",.35,.16,"glass"],
   warmBrick:[0xc3a574,"brick",.83,0,"masonry"], goldBrick:[0xd0ae70,"brick",.81,0,"masonry"],
+  storefrontGreen:[0x538546,"enamel",.63,.19,"metal"], storeOrange:[0xcc772c,"enamel",.65,.19,"metal"],
   mustardPanel:[0xcaa251,"plaster",.87,0,"concrete"], salmonPanel:[0x9f6e5f,"plaster",.88,0,"concrete"],
   warmBand:[0xab865e,"brick",.83,0,"masonry"], deepBrick:[0x715249,"brick",.84,0,"masonry"],
   darkBrick:[0x664a43,"brick",.84,0,"masonry"], terra:[0x9b491f,"metal",.72,.38,"metal"],
