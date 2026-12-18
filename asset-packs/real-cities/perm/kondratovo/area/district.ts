@@ -10,6 +10,7 @@ import {buildNorthwestYardPlay} from "../chunks/15-21490-9902/northwest-playgrou
 import {drawEastRingCrossing,eastRingCrossingId} from "../chunks/15-21491-9903/east-ring-crossing";
 import {drawNortheastPublicEdges,northeastUnpaintedReviewedAxes} from "../chunks/northeast-public-edges";
 import {drawSadovoeConnector} from "../chunks/15-21490-9903/streets/sadovoe-connector";
+import {buildNorthwestMixedDrive} from "../chunks/15-21490-9903/streets/northwest-mixed-drive";
 import {drawSadovoeWestApproach} from "../chunks/15-21490-9903/streets/sadovoe-west";
 import {drawSadovoeCourt} from "../chunks/15-21490-9903/streets/sadovoe-court";
 import {drawSadovoeResidentialLandscape} from "../chunks/15-21490-9903/streets/sadovoe-residential-landscape";
@@ -84,6 +85,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const streetExtras=new Survey(plants.lod);
  const sportgrounds=v.heightMode!=="archive"?buildNorthwestSportgrounds(plants.lod).meshes:[];
+ const mixedDrive=v.heightMode!=="archive"?buildNorthwestMixedDrive(plants.lod,"x-3-z-1").meshes:[];
  const playyards=v.heightMode!=="archive"?["x-1-z-1","x-2-z-1"].flatMap(id=>buildNorthwestYardPlay(plants.lod,id).meshes):[];
  const southwestBay=drawSadovoeFrontage(streetExtras,areaTiles),northeastPosts=drawNortheastTowerTrafficPost(streetExtras);
  drawSouthCentralStreets(streetExtras);drawSouthCentralCourt(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
@@ -95,7 +97,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
  const busStopSurvey=new Survey(plants.lod),busStop=drawSadovoeBusStop(busStopSurvey,areaTiles);
  const markedParking=new Survey(plants.lod),reserved=drawMarketForecourt(markedParking,areaTiles),mouth=drawMarketPavedMouth(markedParking,areaTiles),alongStore=drawBrickSideParking(markedParking,areaTiles);
- return {...region,meshes:[...region.meshes,...sportgrounds,...playyards,...streetExtras.model().meshes.map(m=>({...m,part:"owned/six-sector-streets/"+m.part})),...busStopSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-bus-stop/"+m.part})),...westPlanting.model().meshes.map(m=>({...m,part:"owned/karl-marx-8-verge/"+m.part})),...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part})),...northFront.model().meshes.map(m=>({...m,part:"owned/karl-marx-4-north/"+m.part}))],facts:{...region.facts,...southwestBay,northeastPosts,...island,...marketCanopy,...eightVerge,...fourNorthWalk,...reserved,...mouth,...alongStore,...crossingFacts,...busStop,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
+ return {...region,meshes:[...region.meshes,...sportgrounds,...playyards,...mixedDrive,...streetExtras.model().meshes.map(m=>({...m,part:"owned/six-sector-streets/"+m.part})),...busStopSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-bus-stop/"+m.part})),...westPlanting.model().meshes.map(m=>({...m,part:"owned/karl-marx-8-verge/"+m.part})),...markedParking.model().meshes.map(m=>({...m,part:"owned/kama-marked-bays/"+m.part})),...crossingSurvey.model().meshes.map(m=>({...m,part:"owned/sadovoe-crossings/"+m.part})),...plants.model().meshes.map(m=>({...m,part:"owned/kama-planting/"+m.part})),...northFront.model().meshes.map(m=>({...m,part:"owned/karl-marx-4-north/"+m.part}))],facts:{...region.facts,...southwestBay,northeastPosts,...island,...marketCanopy,...eightVerge,...fourNorthWalk,...reserved,...mouth,...alongStore,...crossingFacts,...busStop,marketSignalSites,publicFlowerBed:patch>0?"Mapped green area; observed low planting (not individually surveyed trees)":"not present","Исходных чанков":areaTiles.filter(t=>t.available).length,
  "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Отдельные фасады (исходный набор)":promotedAddressGroups.size,"Частично сверено (исходный набор)":partialAddressIds.length,"Отдельно проработанных уличных объектов из слоя зданий":1,
  "Площадь контура, км²":+(meta.extentM2/1e6).toFixed(3),
  "Граница выбранной области":"По пользовательской схеме, погрешность границы около "+meta.borderUncertaintyM+" м; положения домов взяты из геометрии.",

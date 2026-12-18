@@ -41,7 +41,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => "autoPlace" in p && p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells,...nwPlayCells,...eightWestCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...bankCells,...neEdgeCells,...scLaneCells,...landscapeCells,...fourCourtCells,...scWestCells,...nwPlayCells,...eightWestCells,"x-3-z-1"].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -82,6 +82,16 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(paintParts.every(p=>p.length>0)).toBe(true);
     expect([...new Set(paintParts.flat())].sort()).toEqual(parts(full,"nw.speedTable3495268."));
     expect(parts(archive,"nw.speedTable3495268.")).toEqual([]);
+    const nwDrive=await card.spatial!.cell(values,"x-3-z-1","mid");
+    const nwDriveParts=parts(full,"nw.drive19391052.");
+    expect(nwDriveParts.length).toBeGreaterThan(0);
+    expect(parts(nwDrive,"nw.drive19391052.")).toEqual(nwDriveParts);
+    expect(parts(archive,"nw.drive19391052.")).toEqual([]);
+    const nwDriveDebug=await card.spatial!.cell({...values,view:"parking"},"x-3-z-1","mid");
+    const nwDriveSlots=streetParking.slots.filter(slot=>slot.id.startsWith("kondratovo-nw-mixed-drive-"));
+    expect(nwDriveSlots).toHaveLength(2);
+    expect(nwDriveSlots.every(slot=>"autoPlace" in slot&&slot.autoPlace===false)).toBe(true);
+    expect(nwDriveDebug.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-nw-mixed-drive-"))).toHaveLength(2);
     const verge = await Promise.all(vergeCells.map(key => card.spatial!.cell(values, key, "mid")));
     const vergeParts = verge.map(m=>parts(m,"nw.checkerStreet."));
     expect(vergeParts.filter(p=>p.length>0).length).toBeGreaterThan(1);
