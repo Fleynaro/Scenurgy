@@ -4,6 +4,7 @@ import {observedCard,Survey,type XYZ,type XZ} from "../../../../../construction/
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {shkolnayaCoarsePanorama} from "./coarse-panorama";
 import {drawObservedShkolnayaFacade} from "./shkolnaya-observed-facades";
+import {drawObservedArtemyevskayaTower} from "./artemyevskaya-observed-towers";
 
 type Geometry = readonly (readonly number[])[];
 type Polygon = {ring:Geometry;top:Geometry;};
@@ -28,6 +29,7 @@ export function surveyHome(source:HomeSource){
  const prefix="kondratovo."+source.id,evidence=shkolnayaCoarsePanorama[source.id];
  const signed:Readonly<Record<string,readonly XZ[]>>={
   "1562720968":[[879.3931,1131.7066],[912.444,1089.1529],[900.688,1155.5105],[895.62079,1111.08416]],
+  "4556209091":[[1001.3462,1044.1136],[1025.4792,981.883]], // Signed source 2918320 and 2918318.
   "1562720972":[[975.0007,1073.3013],[995.623,1089.49],[1020.6867,1109.2102]],
  };
  const entries=signed[source.id]??[];
@@ -53,7 +55,8 @@ export function surveyHome(source:HomeSource){
       const ex=x-a[0]!,ez=z-a[1]!,at=(ex*dx+ez*dz)/l,away=Math.abs(ex*n[0]+ez*n[2]);
       return away<.95&&at>.65&&at<l-.65?[at]:[];
      });
-     const cut=observed?drawObservedShkolnayaFacade(s,{key:source.id+".p"+pi+".f"+fi+"."+j+"."+k,id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],floor,height:h,entries:matches}):undefined;
+     const wall={key:source.id+".p"+pi+".f"+fi+"."+j+"."+k,id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],floor,height:h,entries:matches} as const;
+     const cut=observed?drawObservedShkolnayaFacade(s,wall)??drawObservedArtemyevskayaTower(s,wall):undefined;
      if(cut){observedWalls+=cut.observed;windows+=cut.windows;modeledEntrances+=cut.entrances;continue;}
      const painted=paintBaseFacade(s,{id:tag+".w"+j+"."+k,a:[pa[0],pa[2]],b:[pb[0],pb[2]],outward:[n[0],n[2]],bottom:floor,top:h,entriesAt:matches},style);
      windows+=painted.windowCount;modeledEntrances+=painted.schematicEntrances;
