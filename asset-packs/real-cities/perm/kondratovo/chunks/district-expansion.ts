@@ -40,8 +40,9 @@ import {drawLowerSlobodskayaStreet,lowerSlobodskayaStreetBounds} from "./15-2149
 
 import {drawSlobodyNikolskayaPerimeter,slobodyNikolskayaPerimeterBounds} from "./15-21491-9903/sportivnaya-nikolskaya/slobody-corner-perimeters";
 
-import {drawSuvorovaFrontage,suvorovaFrontageCellBounds} from "./15-21491-9903/suvorova-frontage";
-import {drawSuvorovaFieldJunction,suvorovaFieldJunctionBounds} from "./15-21491-9903/suvorova-field-junction";
+import {suvorovaFrontageCellBounds} from "./15-21491-9903/suvorova-frontage";
+import {suvorovaFieldJunctionBounds} from "./15-21491-9903/suvorova-field-junction";
+import {drawSuvorovaFrontagesWithCrossing} from "./15-21491-9903/suvorova-retail-crossing";
 import {drawCentralTownhouseApproach,centralTownhouseApproachBounds} from "./15-21491-9903/central-townhouse-approach";
 import {drawCentralGardenWalk,centralGardenWalkBounds} from "./15-21491-9903/central-garden-walk";
 
@@ -62,9 +63,8 @@ export function drawDistrictExpansion(s:Survey,id?:string,overview=false,showArc
  drawCentralPublicVerges(s,id,overview);
  drawLowerSlobodskayaStreet(s,id,overview);
  drawSlobodyNikolskayaPerimeter(s,id,overview);
- drawSuvorovaFrontage(s,id,overview);
+ drawSuvorovaFrontagesWithCrossing(s,id,overview);
  if(!overview){drawSadovoeEastOuterMouth(s,id);drawSadovoeRetailApproach(s,id);drawSadovoeRetailForecourt(s,id);}
- drawSuvorovaFieldJunction(s,id,overview);
  drawCentralTownhouseApproach(s,id,overview);
  drawCentralGardenWalk(s,id,overview);
  drawVodJunctionWalk(s,id,overview);
