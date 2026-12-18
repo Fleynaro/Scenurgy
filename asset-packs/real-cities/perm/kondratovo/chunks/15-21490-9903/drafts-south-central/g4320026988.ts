@@ -1,0 +1,3 @@
+// Independent geographic source owner: 4320026988; dimensions in ENU centimetres.
+import {southCentralDraft} from "./draw";
+export const owner=southCentralDraft({"group":{"id":"4320026988","refs":["15/21490/9903"],"parts":[{"id":"4320026988","h":3.0,"polys":[{"rings":[[[19591,-34048],[19560,-34302],[19464,-34270],[19401,-34651],[18893,-34619],[18956,-34143],[19083,-34175],[19083,-34016]]],"roof":[0,1,2,6,3,4,4,5,6,2,7,0,3,6,2,7,2,6]}]}]},"number":"","parts":[{"id":"4320026988","use":"structure","wall":"panelConcrete","roof":"fadedZincRoof","profile":"mono"}],"doors":[],"evidence":"Archive-controlled massing and part heights. Exterior finishes and any secondary facade features are provisional, not verified by a panorama.","stationIds":[]});

@@ -1,0 +1,3 @@
+// Independent geographic source owner: 105867394; dimensions in ENU centimetres.
+import {southCentralDraft} from "./draw";
+export const owner=southCentralDraft({"group":{"id":"105867394","refs":["15/21490/9903"],"parts":[{"id":"105867394","h":9.0,"polys":[{"rings":[[[12036,-26426],[16321,-26426],[16322,-32619],[12036,-32620]]],"roof":[0,1,2,2,3,0]}]}]},"number":"10","parts":[{"id":"105867394","use":"education","wall":"pale","roof":"roof","profile":"flat"}],"doors":[],"evidence":"Archive-controlled massing and part heights. Exterior finishes and any secondary facade features are provisional, not verified by a panorama.","stationIds":[]});
