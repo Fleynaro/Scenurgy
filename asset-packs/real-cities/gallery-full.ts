@@ -26,6 +26,8 @@ import {eastMidDistrictCards} from "./perm/kondratovo/chunks/15-21492-9901/east-
 import {northwestHousingCards} from "./perm/kondratovo/chunks/15-21491-9900/northwest-source-housing";
 import {vodoprovodnayaFrontageCards} from "./perm/kondratovo/chunks/15-21491-9902/vodoprovodnaya-frontage";
 const vodoprovodnayaCards:GalleryBuilder[]=vodoprovodnayaFrontageCards.map(card=>({...card,build:async values=>nativeModel(await card.build(values))}));
+import {industrialFrontageCards} from "./perm/kondratovo/chunks/15-21491-9901/vodoprovodnaya-industrial";
+const industrialCards:GalleryBuilder[]=industrialFrontageCards.map(card=>({...card,build:async values=>nativeModel(await card.build(values))}));
 const northwestArchiveCards:GalleryBuilder[]=northwestHousingCards.map(card=>({...card,build:async v=>nativeModel(await card.build(v))}));
 const eastMidShellCards:GalleryBuilder[]=eastMidDistrictCards.map(card=>({...card,build:async v=>nativeModel(await card.build(v))}));
 const northwesternShellCards:GalleryBuilder[]=northwestRowHomes.map(({card})=>({...card,build:async v=>nativeModel(await card.build(v))}));
@@ -146,5 +148,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
  return result.model;
 }};
 
-export default stagedGallery([districtCard,...cards,artemyevskayaShellCard,artemyevskayaClinicCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...vodoprovodnayaCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
+export default stagedGallery([districtCard,...cards,artemyevskayaShellCard,artemyevskayaClinicCard,yablokovaFourCard,yablokovaSixCard,...yablokovaShellCards,...vodoprovodnayaCards,...industrialCards,...northwesternShellCards,...eastMidShellCards,...northwestArchiveCards,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
   {profile:"landscape",floor:"none",sky:"day"});
