@@ -1,0 +1,7 @@
+# Northern Krasavinskaya links and grass strips
+
+- The exact 149.44 m vehicle approach `15275246` connects the already displayed Krasavinskaya deck (`20180145`) and Yablokova (`7678982`). The original 6.4 cm line-end offset at the former falls inside the connected real deck; no digitized centerline is extrapolated.
+- The second connection joins Šosseynaya (`3497149`) to Yablokova through 155.46 m `7055675`, 32.96 m **pedestrian-only** `9514239`, and 60.35 m `2799948`. It is not a continuous vehicle shortcut. Separate source-class bed materials are coarse first-pass variations, not a confirmed survey of surface type.
+- The 0.95 m archive mouth `17825728` provides the known park relation to old `858376`. The built park and new drive already physically reach both ends, so the mouth is recorded and tested but not overlaid by a redundant mesh.
+- Eight unique vegetation polygons taken from both native pages fill the physical grass strips after clipping to rendered right-of-way, existing lawns/fences and all baseline footprints. In 2025 exterior references the nearer island has grass, curb and separate hard roads; no cars, parking markings, fabricated gates or additional private access. Conditions farther from the visible roadside have not been independently classified. No actors or raw source imagery are included.
+- `python compile.py --check` verifies deterministic derived geometry. 7 real physical joints, original page offset under 40 mm, no positive masked source-axis gaps.
