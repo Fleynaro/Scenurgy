@@ -1,5 +1,6 @@
 import {baseFacadeStyle,paintBaseFacade,type BaseFacadeEvidence} from "../../../construction/base-facade";
 import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-model";
+import {drawShkolnayaEdgeFace,drawShkolnayaEdgeApproaches,shkolnayaEdgeWalkBounds} from "./observed-shkolnaya-edge";
 import source from "./source.json";
 export type Owner=keyof typeof source.groups;
 const up:XYZ=[0,1,0];
@@ -33,7 +34,10 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
     if(n<.001)continue;
     const sign=ringIndex===0?winding:-winding,out:XYZ=[sign*dz/n,0,-sign*dx/n];
     const a=link(p,0),b=link(q,0),face=key+".facade."+i;
-    if(detail)paintBaseFacade(d,{id:face,a:[a[0],a[2]],b:[b[0],b[2]],outward:[out[0],out[2]],top:part.h,blank:part.h<3.2},style);
+    if(detail){
+     if(!drawShkolnayaEdgeFace(d,id,part.src.partId,face,{a:[a[0],a[2]],b:[b[0],b[2]],n:[out[0],out[2]],h:part.h}))
+      paintBaseFacade(d,{id:face,a:[a[0],a[2]],b:[b[0],b[2]],outward:[out[0],out[2]],top:part.h,blank:part.h<3.2},style);
+    }
     else d.quad(face,"sourceWall",body,a,b,link(q,part.h),link(p,part.h),out);
    }
   }
@@ -43,6 +47,7 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
 export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
+ if(!roadsOnly)drawShkolnayaEdgeApproaches(d,cell);
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];
@@ -58,6 +63,7 @@ const bounds:Record<string,Bounds>={};
 const extend=(cell:string,p:readonly number[])=>{const [x,z]=p as XZ,v=bounds[cell];bounds[cell]=v?[Math.min(v[0],x),Math.min(v[1],z),Math.max(v[2],x),Math.max(v[3],z)]:[x,z,x,z];};
 for(const [c,b] of Object.entries(source.cells))for(const ts of Object.values(b))for(const triangle of ts)for(const p of triangle)extend(c,p);
 for(const id of Object.keys(source.groups) as Owner[]){const c=ownerCell(id);for(const q of source.groups[id])for(const ring of q.rings)for(const p of ring)extend(c,p);}
+for(const [id,b] of Object.entries(shkolnayaEdgeWalkBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Top-down city diagram only: retain exact footprint topology and road graph,

@@ -1,0 +1,5 @@
+# Нифантова → восточный подход к Школьной
+
+Three separate source owners keep their MapToGame roof elevations, contours and part ownership. The 48 m wing has dark open-landings and pale-grey panels; the opposite 27 m wing has ochre strips and narrow metal handrails; the third has turquoise vestibules and yellow polygon artwork. Photos from two seasons show the visible sides. Exact recorded entrance points anchor these nine porch locations; side returns and ramps are exterior, first-pass approximations, not measured accessibility certification. Lower panes and doors are different semantic components. No new opening is asserted where the archived entrance is missing. Unseen elevations retain their source/schematic material. Roofs are not altered.
+
+Nine modest pavement legs join the original walks 10008861, 1773914 and 5912672. They reuse the existing public approach graph and do not invent a main road connection. No panorama images, cars, residents, or unreadable labels are reproduced. Near draws the fine construction parts; the lightweight full preview still keeps the visible entrance positions and picture motifs at ordinary manual Near.
