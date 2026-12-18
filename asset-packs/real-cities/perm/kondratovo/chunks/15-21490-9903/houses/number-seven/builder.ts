@@ -3,21 +3,34 @@ import { geoPoint } from "../../../../coords";
 import { Survey, observedCard, type Ink, type LOD, type XYZ, type XZ } from "../../../../../../construction/observed-model";
 import { selectedHeightMode, type HeightMode } from "../vertical-survey";
 
+import {gableProfile,type GableRoof} from "../../../../construction/gable-roof";
+import {drawSevenStreetFace,sevenStreetMaterial} from "./public-faces";
+
 const partId="105887807";
 const key="kondratovo.numberSeven";
 
-/** The roof proposal uses repeatable visible eaves rather than mistaking a
- * chimney, tree or a foreground flag for the ridge. South 2023 and northwest
- * 2025 controls bound the cornice; the unobstructed north quarter fixes the
- * metal pitch. It does not change the source plan. */
+/** Opposite 2023/2025 public side peaks register the east-west ridge.
+ * Eave and ridge readings are relative visual estimates, not an altitude
+ * edit. The west and east apex rays differ by about 1.4 m, so use a rounded
+ * corroborated roof range rather than claiming survey-level precision. */
 export const sevenRoofEvidence={
-  archiveTopM:12, visualEaveM:16.4, visualRidgeM:18.7, eaveWorkingRangeM:[15.8,17.8],
-  captures:[
-    {station:"1408414646_649010074_23_1759224153",apparentEaveM:16.82},
-    {station:"1408413626_649018697_23_1759224290",apparentEaveM:17.42},
-    {station:"1408415452_649019921_23_1691909055",apparentEaveM:16.42},
-  ],
+ archiveTopM:12, visualEaveM:16.4, visualRidgeM:21.6, eaveWorkingRangeM:[15.8,17.8],
+ approximateRidgeM:[20.0,22.9] as const,
+ captures:[
+   {station:"1408420385_649009479_23_1691910880",apparentPeakM:22.50},
+   {station:"1408411395_649009804_23_1759224159",apparentPeakM:21.08},
+   {station:"1408413626_649018697_23_1759224290",apparentEaveM:16.36},
+ ],
 } as const;
+
+// Along the west/east ends, positive toward the north side. The gable
+// builder clips each original footprint triangle on the perpendicular ridge.
+const widthAxis:XZ=[Math.sin(.0723),Math.cos(.0723)];
+const publicRoof:GableRoof={
+ sourceHeightM:sevenRoofEvidence.archiveTopM,eaveM:sevenRoofEvidence.visualEaveM,
+ ridgeM:sevenRoofEvidence.visualRidgeM,approximateRangeM:sevenRoofEvidence.approximateRidgeM,
+ across:widthAxis,material:"zinc",atticLights:false,stationIds:sevenRoofEvidence.captures.map(p=>p.station),
+};
 
 const dirOf=(e:XZ):"north"|"south"|"west"|"east"=>
  Math.abs(e[0])>Math.abs(e[1])?(e[0]<0?"west":"east"):(e[1]<0?"south":"north");
@@ -46,11 +59,22 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
   const rodN:XYZ=[x0,high,z0+ridgeSpan],rodS:XYZ=[x0,high,z0-ridgeSpan];
   const [ex,ez]=geoPoint(data.entrance.point[0]!,data.entrance.point[1]!);
   const doorPt:XZ=[ex-ref[0]!,ez-ref[1]!];
+  const newRoof=mode==="panorama"?gableProfile(publicRoof,points,key+".surveyed",model):undefined;
+  const across=(p:XZ)=>p[0]*widthAxis[0]+p[1]*widthAxis[1];
+  const offsets=points.map(across),lo=Math.min(...offsets),hi=Math.max(...offsets),mid=(lo+hi)/2;
+  const fittedY=(p:XZ)=>eave+rise*(1-Math.abs(across(p)-mid)/((hi-lo)/2));
   let windows=0,balconies=0,doorCount=0,roofFacets=0;
   for(let i=0;i<data.foundation.length;i+=3){
     const tri=data.foundation.slice(i,i+3).map(index=>points[index]!);
     const flat=(p:XZ):XYZ=>[p[0],0,p[1]];
     model.tri(key+".base","foundation","stone",flat(tri[0]!),flat(tri[1]!),flat(tri[2]!),[0,-1,0]);
+    if(newRoof){
+      newRoof.slope(tri);
+      // A triangle cut by the ridge yields one quadrilateral and one
+      // triangle. In the ordinary source, no original vertex hits the ridge.
+      const vals=tri.map(across);
+      roofFacets+=Math.min(...vals)<mid&&Math.max(...vals)>mid?3:1;
+    }
   }
   for(const [i,a] of points.entries()){
     const b=points[(i+1)%points.length]!, w=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -66,13 +90,33 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
       model.box(tag+"."+id,k,c,at(x,y,offset),u,n,width,height,depth);
     // Red end walls are visible in three matched views. Only the western wing
     // has contrasting pale plaster confirmed behind the glazed corner strips.
-    const wall:Ink=red?"rust":"chalk";
+    const fallback:Ink=red?"rust":"chalk";
+    const wall=newRoof?sevenStreetMaterial(i,fallback):fallback;
     rect("base","plinth","russet",w/2,.43,w,.86,0);
     rect("wall","brickWall",wall,w/2,(.86+eave)/2,w,eave-.86,0);
     rect("gutter","roofEdge","sill",w/2,eave-.08,w,.16,.025);
     const e0=at(0,eave),e1=at(w,eave);
     const sideA=a[1]>b[1]?rodN:rodS,sideB=a[1]>b[1]?rodS:rodN;
-    if(face==="north"||face==="south"){
+    if(newRoof){
+      newRoof.wall(tag+".gableClosure",a,b,wall,normal);
+      if(i===4||i===6){
+        // Public east and west silhouettes show a dark metal edge that
+        // covers the eaves. Extend the roof stock only, not the wall or
+        // the source polygon. Follow the exact peak and both roof slopes.
+        const va=across(a)-mid,vb=across(b)-mid;
+        const cuts=va*vb<0?[0,w*va/(va-vb),w]:[0,w],reach=.36;
+        const on=(t:number,depth:number,delta:number):XYZ=>{
+          const p:XZ=[a[0]+u[0]*t+n[0]*depth,a[1]+u[1]*t+n[1]*depth];
+          return [p[0],fittedY(p)+delta,p[1]];
+        };
+        for(let j=1;j<cuts.length;j++){
+          const x=cuts[j-1]!,z=cuts[j]!;
+          model.quad(tag+".zincVerge","gableMetalEdge","zinc",on(x,-.027,.023),on(z,-.027,.023),on(z,reach,.023),on(x,reach,.023),[0,1,0]);
+          model.quad(tag+".vergeReturn","gableRoofFascia","shopCharcoal",on(x,reach,-.114),on(z,reach,-.114),on(z,reach,.023),on(x,reach,.023),normal);
+          model.quad(tag+".vergeSoffit","gableRoofSoffit","baseGray",on(x,0,-.114),on(z,0,-.114),on(z,reach,-.114),on(x,reach,-.114),[0,-1,0]);
+        }
+      }
+    }else if(face==="north"||face==="south"){
       const ridge=face==="north"?rodN:rodS;
       model.tri(tag+".hip","pitchedMetalRoof","zinc",e0,e1,ridge,[0,1,0]); roofFacets++;
     }else{
@@ -100,6 +144,10 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
         box("entry.cap","entryCanopy","sill",doorU,2.43,1.84,.12,.455,1.02);
       }
       doorCount++;
+    }
+    if(newRoof){
+      const surveyed=drawSevenStreetFace({edge:i,length:w,lod:model.lod,rect,box});
+      if(surveyed){windows+=surveyed.windows;balconies+=surveyed.balconies;continue;}
     }
     if(w<2.75)continue;
     const sideFlat=face==="west"||face==="east";
@@ -140,16 +188,25 @@ export function placeSeven(model:Survey,mode:HeightMode="panorama",centered=fals
     }
   }
   if(doorCount!==1)throw Error("Ordinary residential entrance disconnected from №7 original shell.");
-  // Three simple above-roof chimneys appear in the north street frame. Their
-  // roots intersect the fitted roof so the silhouettes cannot float at any LOD.
-  const pos:readonly XZ[]=[[.70,-2.32],[-.52,1.13],[.88,3.08]];
+  // Three visible masonry outlets on the northern roof slope. Anchor
+  // their bases to that actual slope and keep the old model unchanged when
+  // showing the independent archive height option.
+  const pos:readonly XZ[]=newRoof?[[-4.12,3.2],[.60,3.19],[4.86,3.22]]:[[.70,-2.32],[-.52,1.13],[.88,3.08]];
   for(const [i,[x,z]] of pos.entries()){
-    model.box(key+".vent."+i,"roofVent","sill",[x0+x,high+.29-rise*.10,z0+z],[1,0],[0,1],.56,1.08,.64);
-    if(model.lod==="near")model.box(key+".ventCap."+i,"roofVentCap","roof",[x0+x,high+.86-rise*.10,z0+z],[1,0],[0,1],.72,.10,.78);
+    if(newRoof){
+      const plan:XZ=[x0+x,z0+z];
+      const base=fittedY(plan)-.36,height=.98+i*.08;
+      model.box(key+".vent."+i,"roofVent","sill",[plan[0],base+height*.50,plan[1]],[1,0],[0,1],.62,height,.75);
+      if(model.lod==="near")model.box(key+".ventCap."+i,"roofVentCap","roof",
+        [plan[0],base+height,plan[1]],[1,0],[0,1],.75,.10,.86);
+    }else{
+      model.box(key+".vent."+i,"roofVent","sill",[x0+x,high+.29-rise*.10,z0+z],[1,0],[0,1],.56,1.08,.64);
+      if(model.lod==="near")model.box(key+".ventCap."+i,"roofVentCap","roof",[x0+x,high+.86-rise*.10,z0+z],[1,0],[0,1],.72,.10,.78);
+    }
   }
   return {sourceGroup:partId,address:"7",heightMode:mode,sourceRoofMaxM:data.archiveHeightM,
     renderedRoofMaxM:high,renderedEaveM:eave,sourceOutlineVertices:data.ring.length,windows,balconies,doorCount,roofFacets,
-    roofEvidence:"separate photo eave readings; approximate metal ridge"};
+    roofEvidence:newRoof?"opposing photo gable peaks and south eave; east-west zinc ridge":"separate photo eave readings; approximate metal ridge"};
 }
 
 /** Gallery card stays separate from archive proxies and other real buildings. */

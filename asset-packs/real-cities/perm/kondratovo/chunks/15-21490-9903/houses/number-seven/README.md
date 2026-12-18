@@ -1,9 +1,34 @@
-# Residence №7: Kondratovo part `105887807`
+# Residence No. 7: Kondratovo part `105887807`
 
-One independently surveyed house, not a generated clone of №8. The ordinary residential outline is the unchanged eight-node exterior `15/21490/9903` building identified by `105887807`. Interior address-label alias `57228039` reports number 7; the snapshot alone does not establish the official street name. Its one north residential entrance has a 0.01 m verified wall offset. This asset is an exterior only.
+One independently surveyed house near the memorial, not the separate No. 7
+in the southeast sector. Its eight-node exterior from `15/21490/9903`, the
+interior number-7 label and sole mapped exterior entry remain unchanged.
+The source snapshot alone does not establish the official street name.
 
-North/NE and SW 2025 views plus one clearer southern 2023 view show red-painted end fields, pale wall faces, a narrow balcony stack and a sloping silver metal roof. Branches mask much of its east face. The partial east finish and exact ridge are reconstructed rather than claimed as surveyed. Ignore trees, people, signs, parked vehicles, and street/event dressing in the photographs. Photo display uses an eave about 16.4 m and an estimated 18.7 m ridge; archive mode keeps 12 m as the roof cap. Neither option changes the genuine outline or an address/entrance record.
+Separate east and west public views show light masonry gables, not hipped
+ends. The resulting roughly east-west zinc ridge was fitted at about
+21.6 m, with working range 20.0–22.9 m, over roughly 16.4 m southern eaves.
+The range reflects viewpoint, base height and limited overhang evidence.
+No new land survey is claimed. Roof planes clip the original foundation
+triangles, so the recessed northern edge and the whole footprint remain
+exact. The shallow east and west metal overhang is roof trim only, not a
+plan extension. Three visible rooftop silhouettes sit on the roof surface itself.
+The comparative archive model still shows its original 12 m cap and
+historical hip approximation; the archive recipe and entrance did not
+change.
 
-The Babylon roof has hip facets meeting an internal north-south ridge, supported roof vents, an exposed eave and real side balcony volumes. Near displays metal seams, soffit details, glass subpanes and sill edges. Mid removes thin detail; Far retains the whole roof and the balcony silhouettes with compact glazing. `placeSeven` appends directly in the shared local ENU coordinate frame; `houseSeven` recenters only its catalogue preview.
+The 2025 south station shows the broad red plane and one reliable five-window
+column. Dark, light and mottled glaze follow the local rows rather than a
+new repeated grid. The southwest corner has four physically supported
+balcony boxes. Three shallow northern glazing bands and the pale eastern
+window cheek are positive but partial evidence. Any unseen vegetation,
+mirrored openings, interiors, people, vehicles and building access details
+are outside this builder’s scope. No source images are packaged.
 
-Run `npx vitest run tests/unit/real-city-number-seven.test.ts` for archive invariance, entrance association, visual heights, material slots and triangle budgets. The archive shapes and owned source IDs are in `source.json`; private source images are never packaged.
+`placeSeven` uses the project's local ENU metres; `houseSeven` recentres only
+its catalogue card. Near keeps mullions, small edge hardware and frames;
+Mid uses the same geometry silhouette with less detail; Far collapses
+subpanes without removing the gable infills or supported balcony units.
+Run `npx vitest run tests/unit/real-city-number-seven.test.ts` for the
+roof plan, comparative archive height, exact entry, positive facade
+ranges, material semantics and landed vent checks.
