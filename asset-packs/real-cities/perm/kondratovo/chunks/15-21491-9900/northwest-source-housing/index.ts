@@ -36,6 +36,7 @@ import {paintShkolnayaCorner} from "./shkolnaya-corner-frontages";
 import {paintKrasavinskayaCourtFace} from "./krasavinskaya-court-facades";
 import {paintKrasavinskayaMintFront} from "./krasavinskaya-mint-front";
 import {drawKrasavinskayaTurquoiseRoof,paintKrasavinskayaTurquoiseWall} from "../../15-21492-9900/observed-krasavinskaya-turquoise-houses/index";
+import {paintKrasavinskayaCourtReturn} from "../../15-21492-9900/observed-krasavinskaya-court-returns/index";
 import {paintKrasavinskayaConstructionFront} from "../../15-21492-9900/observed-krasavinskaya-construction-front/facades";
 
 type Box=readonly [number,number,number,number];
@@ -80,6 +81,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(paintStroiteleyBranchFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaTurquoiseWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintKrasavinskayaCourtReturn(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaConstructionFront(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaMintFront(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintKrasavinskayaCourtFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;

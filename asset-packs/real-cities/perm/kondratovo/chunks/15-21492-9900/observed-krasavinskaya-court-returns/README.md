@@ -1,0 +1,5 @@
+# Krasavinskaya: signed returns on three residential blocks
+
+A separate visual pass on existing owners 3445054035 (21 m), 3512143415 (27/48 m) and 3549781745 (27/36/48 m), mapped to the signed walls in index.ts. The courtyard side of the slab is witnessed from one saved 2026 station; only broad loggia/casement structure and olive panels are modeled. The tall western block has a low orange/ochre geometric arrangement with a distinct narrow upper part and long elevated window ribbon. The eastern return has two photographed recessed orange tiers beside wider silver-grey glazing. The 2025 and 2026 sources corroborate the tower returns, not every accessory or exact paint edge.
+
+No imported photos, geometry re-extrusion, new entrances, fences, pavement or hidden objects. No roof or world-position changes. Existing pickup point/entrance geometry remains owned and built by its previous modules. Far uses the same recognizable material layout with cheaper glazing and balcony surfaces.
