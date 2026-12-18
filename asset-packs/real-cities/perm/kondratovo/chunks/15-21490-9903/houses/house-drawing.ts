@@ -1,0 +1,133 @@
+import { Survey, observedCard, type Ink, type LOD, type XZ, type XYZ } from "../../../../../construction/observed-model";
+import { sourcePoint } from "../../../coords";
+/** The calibrated dimensions and source part IDs belong to this edition of the archive.
+ * Local integer coordinates are tile fractions (1/16384), not metres or game chunks. */
+export interface HouseSource {
+  id:string;group:string;label:string;number:string;anchorTile:number[];units:number;
+  parts:{id:string;height:number;rings:number[][][];roof:number[];source:(string|number)[][]}[];
+  doors:{source:(string|number)[];no:string;point:number[];part:string;edge:number}[];
+}
+interface Arch { key:string; style:"silicate"|"ochre"; levels:(part:HouseSource["parts"][number])=>number; }
+const position=(s:HouseSource,p:number[]):XZ=>sourcePoint(s.anchorTile[1]!,p[0]!/s.units,p[1]!/s.units,s.anchorTile[0]!);
+const mag=(a:XZ,b:XZ)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const area=(p:readonly XZ[])=>p.reduce((v,a,i)=>{const b=p[(i+1)%p.length]!;return v+a[0]*b[1]-a[1]*b[0]},0)/2;
+function inside(p:XZ,r:readonly XZ[]){let odd=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i]!,b=r[j]!;if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])odd=!odd;}return odd;}
+/** Draw facade/roof in the exact same space as the street. Only the standalone card
+ * is recentered for an easy orbit; survey points, entrance anchors and HUD coordinates do not change. */
+export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
+  const absolute=s.parts.map(p=>p.rings.map(r=>r.map(v=>position(s,v))));
+  const all=absolute.flat(2);const xs=all.map(p=>p[0]),zs=all.map(p=>p[1]);
+  const ox=centered?(Math.min(...xs)+Math.max(...xs))/2:0,oz=centered?(Math.min(...zs)+Math.max(...zs))/2:0;
+  let windows=0,loggias=0,doors=0;
+  for(const [pi,part] of s.parts.entries()){
+    const raw=absolute[pi]!,rings=raw.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
+    const root=arch.key+"."+part.id, H=part.height, floors=arch.levels(part), step=(H-.5)/floors;
+    const painted:Ink=arch.style==="ochre"?(H>=24?"umber":"honey"):"pale";
+    // Adjacent wings have recorded heights. Do not populate interior shared
+    // walls with windows; test each window centre at its own storey height.
+    const hidden=(p:XZ,y:number)=>s.parts.some((other,i)=>i!==pi&&other.height>y+.05&&
+      inside([p[0]+ox,p[1]+oz],absolute[i]![0]!)&&!absolute[i]!.slice(1).some(r=>inside([p[0]+ox,p[1]+oz],r)));
+    for(let i=0;i<part.roof.length;i+=3){
+      const ps=part.roof.slice(i,i+3).map(j=>{const [x,z]=verts[j]!;return [x,H,z] as XYZ});
+      draw.tri(root+".roof","flatRoof","roof",ps[0]!,ps[1]!,ps[2]!,[0,1,0]);
+      const base=ps.map(([x,,z])=>[x,0,z] as XYZ);
+      draw.tri(root+".foundation","foundation","stone",base[0]!,base[1]!,base[2]!,[0,-1,0]);
+    }
+    for(const [ri,ring] of rings.entries()){
+      const winding=Math.sign(area(ring))*(ri===0?1:-1);
+      for(const [i,a] of ring.entries()){
+        const next=ring[(i+1)%ring.length]!,len=mag(a,next);if(len<.002)continue;
+        const t:XZ=[(next[0]-a[0])/len,(next[1]-a[1])/len],n:XZ=[t[1]*winding,-t[0]*winding], normal:XYZ=[n[0],0,n[1]];
+        const at=(u:number,y:number,d=0):XYZ=>[a[0]+t[0]*u+n[0]*d,y,a[1]+t[1]*u+n[1]*d];
+        const face=root+".facade."+ri+"."+i;
+        const rect=(id:string,kind:string,ink:Ink,u:number,y:number,w:number,h:number,d:number)=>{
+          if(w<=.001||h<=.001)return;
+          draw.quad(id,kind,ink,at(u-w/2,y-h/2,d),at(u+w/2,y-h/2,d),at(u+w/2,y+h/2,d),at(u-w/2,y+h/2,d),normal);};
+        const box=(id:string,kind:string,ink:Ink,u:number,y:number,d:number,w:number,h:number,gauge:number)=>
+          draw.box(id,kind,ink,at(u,y,d),t,n,w,h,gauge);
+        const plinth=arch.style==="silicate"?.86:Math.min(1.0,H*.2);
+        // A continuous surface at actual height. Its base and field are physically different
+        // stocks; we never sample panoramic shadows or people for either material.
+        rect(face+".plinth","plinth","stone",len/2,plinth/2,len,plinth,0);
+        const middle:Ink=H<=3.2&&arch.style==="ochre"?"rust":painted;
+        rect(face+".wall","brickWall",middle,len/2,(H+plinth)/2,len,H-plinth,0);
+        if(arch.style==="ochre"&&H>3.2){
+          const height=Math.min(3.35,H);
+          rect(face+".basecourse","basecourse","rust",len/2,(height+plinth)/2,len,height-plinth,.01);
+        }
+        if(draw.lod!=="far" && !hidden([at(len/2,H,.09)[0],at(len/2,H,.09)[2]],H-.02))
+          box(face+".cap","parapet","sill",len/2,H-.075,.025,len,.15,.11);
+        if(len<2.1)continue;
+        const nearestDoors=s.doors.filter(d=>d.part===part.id&&ri===0&&d.edge===i).map(d=>{
+          const p=position(s,d.point),u=(p[0]-ox-a[0])*t[0]+(p[1]-oz-a[1])*t[1];
+          const dn=(p[0]-ox-a[0])*n[0]+(p[1]-oz-a[1])*n[1];
+          return {d,u,dn};});
+        const isBlankEnd=arch.style==="silicate"&&n[0]<-.87&&len>8&&len<15;
+        const pitch=arch.style==="silicate"?3.46:3.26;
+        const bays=isBlankEnd?1:Math.max(1,Math.floor((len-.4)/pitch+.38));
+        const spacing=len/bays;
+        for(let bay=0;bay<bays;bay++){
+          const u=(bay+.5)*spacing;
+          // The street front of №4 has repeated enclosed *projecting* balconies,
+          // not paint polygons. Stay off short stair returns. The opposite house
+          // instead uses longer, continuous enclosed glazing on the ochre slabs.
+          const projects=arch.style==="silicate"&&len>=9&&!isBlankEnd&&((bay===1||bay===bays-2)&&bays>=4 || bays===3&&bay===1)&&
+            (n[0]<-.7||n[1]<-.65||n[1]>.6);
+          const ribbon=arch.style==="ochre"&&painted==="honey"&&len>10&&(Math.abs(n[0])>.72||Math.abs(n[1])>.72);
+          for(let fl=0;fl<floors;fl++){
+            const lower=.48+fl*step,wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+step*.52;
+            const sp=at(u,cy,.16);if(hidden([sp[0],sp[2]],cy))continue;
+            if(fl===0&&nearestDoors.some(e=>Math.abs(u-e.u)<1.9))continue;
+            if(isBlankEnd && fl>0 && fl%2===0)continue;
+            const id=face+".bay."+bay+"."+fl, dark:Ink=(i*17+bay*5+fl*3)%11<3?"glass2":(i+bay*3+fl*11)%7===0?"glass3":"glass";
+            if(projects&&fl>0){
+              const w=Math.min(spacing*.88,3.55),d=.84,h=Math.min(1.47,step*.54),l=lower+.85;
+              const k=arch.style==="silicate"?"rust":middle;loggias++;
+              // Separate masonry front and end returns expose genuine depth at glancing angles.
+              box(id+".sillblock","balconyParapet",k,u,lower+.44,d/2,w,.96,d);
+              box(id+".ceiling","balconySlab","sill",u,lower+step-.1,d/2,w+.08,.16,d+.08);
+              box(id+".loggia","enclosedBalconyFrame","frame",u,l+h/2,d/2,w,h,d);
+              for(const side of [-1,1]){
+                const gap=.055, x=u+side*(w/2+.006);
+                const pts=[at(x,l+gap,gap),at(x,l+gap,d-gap),at(x,l+h-gap,d-gap),at(x,l+h-gap,gap)];
+                draw.quad(id+".return."+String(side+1),"glazingReturn",dark,pts[0]!,pts[1]!,pts[2]!,pts[3]!,[side*t[0],0,side*t[1]]);
+              }
+              const panes=draw.lod==="far"?1:Math.max(3,Math.round(w/.78));
+              for(let c=0;c<panes;c++)rect(id+".light."+c,"balconyPane",dark,u-w/2+(c+.5)*w/panes,l+h/2,w/panes-.065,h-.11,d+.009);
+            }else{
+              const w=ribbon?Math.min(spacing*.94,wid+.45):wid,h=Math.min(1.57,step*.55);
+              if(draw.lod==="far"){rect(id+".pane","windowPane",dark,u,cy,w,h,.03);windows++;continue;}
+              rect(id+".frame","windowFrame","frame",u,cy,w,h,.028);
+              const lights=ribbon?3:2;
+              for(let c=0;c<lights;c++)rect(id+".light."+c,"windowPane",dark,u-w/2+(c+.5)*w/lights,cy,w/lights-.088,h-.12,.039);
+              if(draw.lod==="near"){
+                box(id+".sill","windowSill","sill",u,cy-h/2-.022,.08,w+.13,.075,.19);
+                if(ribbon)rect(id+".transom","windowFrame","frame",u,cy+h*.21,w,.045,.045);
+              }
+              windows++;
+            }
+          }
+        }
+        for(const {d,u,dn} of nearestDoors){
+          // Keep the address marker position untouched. A narrow reveal bridges
+          // the small vector-survey-to-facade offset without moving that anchor.
+          const id=root+".entrance."+d.source[2];doors++;const out=Math.max(.035,dn+.025);
+          box(id+".reveal","entranceRecess","stone",u,1.25,out*.5,1.72,2.50,.095+out);
+          rect(id+".leaf","entranceDoor","door",u,1.16,1.10,2.21,out+.061);
+          if(draw.lod!=="far"){
+            box(id+".canopy","entranceCanopy","sill",u,2.58,.59,2.22,.13,1.28);
+            box(id+".landing","entranceLanding","stone",u,.105,.51,1.96,.21,1.09);
+            if(draw.lod==="near"){rect(id+".transom","doorLight","glass2",u,2.25,1.08,.22,out+.065);
+              box(id+".handle","doorHandle","zinc",u+.38,1.08,out+.083,.037,.24,.048);}
+          }
+        }
+      }
+    }
+  }
+  return {windows,loggias,doors,sourceParts:s.parts.length,sourceOutlineVertices:s.parts.reduce((n,p)=>n+p.rings.reduce((m,r)=>m+r.length,0),0)};
+}
+export function residenceCard(source:HouseSource,design:Arch,description:string){
+  return observedCard(source.id,"ул. Карла Маркса, "+source.number,"Пермь / Кондратово / Дома",description,
+    (lod:LOD)=>{const d=new Survey(lod),f=drawHouse(d,source,design,true);return d.model({...f,address:source.number,sourceGroup:source.group,facadeEvidence:"street and yard; individual unobserved bays reconstructed"});});
+}
+
