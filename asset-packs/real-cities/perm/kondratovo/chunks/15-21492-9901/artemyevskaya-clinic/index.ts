@@ -18,6 +18,17 @@ const profile={
  "5650943597.3":{bays:5,accent:[0,2,4],ref:"2026-09-15:1408513200_648910907_23_1788417878"},
  "5650943597.16":{bays:5,accent:[1,3],ref:"2026-09-15:1408507710_648914294_23_1788418030"},
 } as const;
+const streetFace={
+ "5650943597.3":{columns:[.06,.185,.485,.627,.782,.940],piers:[[.237,.444]],windowHalf:.039},
+ "5650943597.1":{columns:[.15,.388,.642,.877],piers:[],windowHalf:.080},
+ "5650943597.16":{columns:[.103,.242,.383,.523,.936],piers:[[.575,.787]],windowHalf:.036},
+} as const;
+export const artemyevskayaClinicStreetEvidence={
+ walls:Object.keys(streetFace),basis:"projected broad exterior pattern, not precise facade survey",
+ dates:["2025-09-15","2026-09-15"],
+ stations:["1408509810_648908413_23_1758788974","1408507514_648907270_23_1788418860","1408507435_648910266_23_1758788978"],
+};
+
 export const artemyevskayaClinicEvidence=profile;
 export const artemyevskayaClinicSource=source;
 
@@ -56,6 +67,52 @@ function site(ag:Survey,local=false,detailed=true){
     ag.quad(id+"."+kind+"."+count++,kind,ink,pv(low,y0),pv(high,y0),pv(high,y1),pv(low,y1),outward);
    };
    sourceWalls++;
+   const street=streetFace[(o.id+"."+i) as keyof typeof streetFace];
+   if(detailed&&street){
+    paintedWalls++;
+    // Two independent public views establish the larger white pilasters,
+    // interrupted dark glass stacks and two full-height ochre masonry bays.
+    // These are flat exterior materials in the original plane, not openings or a new access route.
+    const panels:readonly [number,number,"glazing"|"pier"][]=[
+     ...street.columns.map(u=>[Math.max(0,u-street.windowHalf),Math.min(1,u+street.windowHalf),"glazing"] as [number,number,"glazing"]),
+     ...street.piers.map(([a,b])=>[a,b,"pier"] as [number,number,"pier"])
+    ].sort((a,b)=>a[0]-b[0]);
+    rect(0,len,0,.29,"shopCharcoal","clinicPlinth");
+    const eave=hi-.24,step=(eave-.29)/3;
+    let cursor=0;
+    for(const [a,b,type] of panels){
+     const u=Math.max(cursor,a*len),v=b*len;if(v<=u)continue;
+     rect(cursor,u,.29,eave,"chalk","streetClinicWhitePilaster");
+     if(type==="pier"){
+      rect(u,v,.29,eave,"mustardPanel","streetClinicOchrePier");
+     }else{
+      for(let f=0;f<3;f++){
+       const y=.29+f*step,lower=y+step*.09,upper=y+step*.67;
+       rect(u,v,y,lower,"shopCharcoal","verticalClinicShadow");
+       rect(u,v,upper,y+step,"honey","verticalClinicWarmApron");
+       if(ag.lod==="far")rect(u,v,lower,upper,"glass2","streetClinicGlazing");
+       else{
+        const frame=ag.lod==="near"?.071:.081,cap=ag.lod==="near"?.067:.037;
+        rect(u,v,lower,lower+cap,"shopCharcoal","streetClinicMullion");
+        rect(u,v,upper-cap,upper,"shopCharcoal","streetClinicMullion");
+        rect(u,u+frame,lower+cap,upper-cap,"shopCharcoal","streetClinicMullion");
+        rect(v-frame,v,lower+cap,upper-cap,"shopCharcoal","streetClinicMullion");
+        const mid=(u+v)/2;
+        if(ag.lod==="near"){
+         rect(u+frame,mid-.028,lower+cap,upper-cap,f===1?"glass3":"glass2","streetClinicGlazing");
+         rect(mid-.028,mid+.028,lower+cap,upper-cap,"shopCharcoal","streetClinicMullion");
+         rect(mid+.028,v-frame,lower+cap,upper-cap,f===1?"glass3":"glass2","streetClinicGlazing");
+        }else rect(u+frame,v-frame,lower+cap,upper-cap,"glass2","streetClinicGlazing");
+       }
+       if(upper>lo)panes++;
+      }
+     }
+     cursor=v;
+    }
+    rect(cursor,len,.29,eave,"chalk","streetClinicWhitePilaster");
+    rect(0,len,eave,hi,"chalk","clinicCap");
+    continue;
+   }
    if(!detailed||!row){
     rect(0,len,lo,hi,detailed?"chalk":"baseGray","clinicArchiveWall");continue;
    }

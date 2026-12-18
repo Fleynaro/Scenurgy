@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
-import {artemyevskayaClinic as clinic,artemyevskayaClinicEvidence,artemyevskayaClinicSource as source} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/artemyevskaya-clinic";
+import {artemyevskayaClinic as clinic,artemyevskayaClinicEvidence,artemyevskayaClinicStreetEvidence,artemyevskayaClinicSource as source} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/artemyevskaya-clinic";
 import {artemyevskayaPublicCellBounds,drawArtemyevskayaPublicShell} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21492-9901/artemyevskaya-public-shell";
 
 const triangles=(s:Survey)=>s.model().meshes.reduce((n,m)=>n+m.indices.length/3,0);
@@ -19,9 +19,11 @@ describe("Artemyevskaya number 8 archive exterior",()=>{
   drawArtemyevskayaPublicShell(all,undefined,true);
   expect(triangles(all)).toBeGreaterThan(triangles(own));
  });
- it("keeps the original XZ footprint and three observed elevations, with cheaper Mid/Far",()=>{
+ it("keeps the original XZ footprint and four observed wall sections, with cheaper Mid/Far",()=>{
   const surveys=["near","mid","far"].map(lod=>new Survey(lod as "near"|"mid"|"far"));
   expect(Object.keys(artemyevskayaClinicEvidence)).toHaveLength(3);
+  expect(artemyevskayaClinicStreetEvidence.walls.sort()).toEqual(["5650943597.1","5650943597.16","5650943597.3"]);
+  expect(artemyevskayaClinicStreetEvidence.dates).toHaveLength(2);
   const a=surveys.map(s=>clinic.place(s,clinic.cell)!);
   const box=(s:Survey)=>{
    const vertices=s.model().meshes.flatMap(m=>Array.from(m.positions));
@@ -30,7 +32,7 @@ describe("Artemyevskaya number 8 archive exterior",()=>{
   const arc=new Survey("near");clinic.place(arc,clinic.cell,false);
   for(const [i,s] of surveys.entries()){
    expect(a[i]!.archiveEntrances).toBe(0);
-   expect(a[i]!.paintedWalls).toBe(3);expect(a[i]!.panes).toBe(45);
+   expect(a[i]!.paintedWalls).toBe(4);expect(a[i]!.panes).toBe(56);
    expect(box(s)).toEqual(box(arc));
    expect(s.model().meshes.some(m=>m.material==="real-cities:honey")).toBe(true);
    const nearby=s.model().meshes.flatMap(m=>m.surfaces??[]);
