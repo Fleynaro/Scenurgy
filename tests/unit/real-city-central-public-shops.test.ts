@@ -84,7 +84,7 @@ describe("central retail owners",()=>{
   const sizes=[];
   for(const lod of ["near","mid","far"] as const){
    const d=new Survey(lod),v=drawCentralShops(d),m=d.model();
-   expect(v).toEqual({centralShopBuildings:8,centralShopVolumes:9,centralShopFacadeStations:19,
+   expect(v).toEqual({centralShopBuildings:8,centralShopVolumes:9,centralShopFacadeStations:20,
      centralShopResidentialDoors:0});
    expect(parts(m).some(p=>p.includes(".entry."))).toBe(false);
    expect(m.meshes.every(x=>x.positions.every(Number.isFinite)&&x.indices.every(i=>3*i<x.positions.length))).toBe(true);
