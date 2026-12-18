@@ -15,12 +15,21 @@ city=here.parents[2]
 lib=runpy.run_path(str(city/'area/capture-area.py'))
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('source_page',type=Path)
-p.add_argument('--corridor',choices=('central-slobodskaya','slobodskaya-svetlaya'),default='central-slobodskaya')
+p.add_argument('--corridor',choices=('central-slobodskaya','slobodskaya-svetlaya','sportivnaya-nikolskaya'),default='central-slobodskaya')
+p.add_argument('--south-page',type=Path)
+p.add_argument('--east-page',type=Path)
 args=p.parse_args()
 out=here.parent/args.corridor
 out.mkdir(exist_ok=True)
 page=json.loads(args.source_page.read_text(encoding='utf-8-sig'))
 assert page['tile']=='15/21491/9903' and page['frame']['id']=='perm-kondratovo-enu-v1'
+pages=[page]
+if args.corridor=='sportivnaya-nikolskaya':
+    for path,tile in [(args.south_page,'15/21491/9904'),(args.east_page,'15/21492/9903')]:
+        assert path is not None, 'Supply both adjacent HTTP source pages'
+        adjacent=json.loads(path.read_text(encoding='utf-8-sig'))
+        assert adjacent['tile']==tile and adjacent['frame']['id']==page['frame']['id']
+        pages.append(adjacent)
 old=json.loads((here.parent/'archive-inventory.json').read_text(encoding='utf-8'))
 legacy=set(json.loads((city/'area/owners.json').read_text(encoding='utf-8')))
 bulk=city/'chunks/15-21491-9901/southwest-mid-archive/survey.json'
@@ -28,8 +37,12 @@ if bulk.exists():
     legacy.update(json.loads(bulk.read_text(encoding='utf-8'))['owners'])
 
 previous=None
-if args.corridor=='slobodskaya-svetlaya':
+if args.corridor in ('slobodskaya-svetlaya','sportivnaya-nikolskaya'):
     previous=json.loads((here/'source.json').read_text(encoding='utf-8'))
+    legacy.update(o['id'] for o in previous['owners'])
+
+if args.corridor=='sportivnaya-nikolskaya':
+    previous=json.loads((here.parent/'slobodskaya-svetlaya/source.json').read_text(encoding='utf-8'))
     legacy.update(o['id'] for o in previous['owners'])
 
 def write(name,value):
@@ -38,19 +51,19 @@ def write(name,value):
 def compact(value):
     return json.dumps(value,ensure_ascii=False,allow_nan=False,separators=(',',':'))
 
-def get(id,layer='road'):
-    return next(f for f in page['features'] if f['source']['id']==id and f['source']['layer']==layer)
+def get(id,layer='road',doc=page):
+    return next(f for f in doc['features'] if f['source']['id']==id and f['source']['layer']==layer)
 
 def geometry(f):
     g=transform(lib['enu'],shape(f['geometry']))
     return g if g.is_valid else make_valid(g)
 
-def road(id,label=None):
-    f=get(id)
+def road(id,label=None,doc=page):
+    f=get(id,doc=doc)
     assert f['properties']['fc']==7 and f['properties']['z_level']==0
     g=geometry(f)
     if label is not None:
-        assert g.equals(geometry(get(label,'road_label')))
+        assert g.equals(geometry(get(label,'road_label',doc)))
     return g
 
 def joint(a,b):
@@ -69,6 +82,9 @@ def cap(p,peer,half):
     scale=half/math.hypot(dx,dz)
     return [(p[0]+sign*dz*scale,p[1]-sign*dx*scale) for sign in (-1,1)]
 
+source_links=[]
+join_gaps=[]
+extra_junctions=[]
 if previous is None:
     central=road('3495707','7155')
     slobod=road('16017385','7148')
@@ -94,7 +110,7 @@ if previous is None:
     export_prefix='centralSlobodskaya'
     incoming=new_central
     old_asphalt=LineString(old_line).buffer(width/2,cap_style='flat',join_style='bevel')
-else:
+elif args.corridor=='slobodskaya-svetlaya':
     slobod=road('16017385','7148')
     svetlaya=road('12000279','7152')
     sport=road('16164372','7151')
@@ -117,18 +133,52 @@ else:
     old_asphalt=unary_union([Polygon([(x/1000,z/1000) for x,z in tri])
         for tris in previous['triangles'].values() for tri in tris])
 
+else:
+    slobod=road('16017385','7148')
+    sport=road('16164372','7151')
+    nik_id='20325004'
+    niko=road(nik_id,'7150')
+    nik_s=road(nik_id,'7150',pages[1])
+    nik_e=road(nik_id,'7150',pages[2])
+    turn=joint(slobod,sport)
+    second=joint(slobod,niko)
+    extra_junctions=[second]
+    prev=previous['segments'][0]
+    assert prev['id']=='16017385'
+    old_line=prev['points']
+    entry=Point(old_line[-1])
+    residual=entry.distance(turn)
+    assert residual<.001
+    extension=substring(slobod,slobod.project(turn),slobod.project(second))
+    incoming=LineString([entry.coords[0],*list(extension.coords)[1:]])
+    width=previous['roadWidthM']
+    specs=[('16017385',incoming),('16164372',sport),(nik_id,niko),(nik_id,nik_s),(nik_id,nik_e)]
+    axes=[g for _,g in specs]
+    features=['16017385','16164372',nik_id]
+    connection=dict(connectionM=old_line[-1])
+    export_prefix='sportivnayaNikolskaya'
+    old_asphalt=unary_union([Polygon([(x/1000,z/1000) for x,z in tri])
+        for tris in previous['triangles'].values() for tri in tris])
+    source_links=[(nik_s,niko),(niko,nik_e)]
+    for left,right in source_links:
+        d=Point(left.coords[-1]).distance(Point(right.coords[0]))
+        assert 0<d<.06, 'Do not invent a link between branches'
+        join_gaps.append(round(d,5))
+
 axis=unary_union(axes)
 # Merge only the displayed ribbons, neither source polyline is rerouted.
 # Preserve the old quantized cap exactly and do not render coplanar asphalt in that old cap.
 a,b=cap(old_line[-1],old_line[-2],width/2),cap(incoming.coords[0],incoming.coords[1],width/2)
 asphalt=unary_union([*(g.buffer(width/2,cap_style='flat',join_style='round') for g in axes),
-    MultiPoint(a+b).convex_hull,turn.buffer(width/2)])
+    MultiPoint(a+b).convex_hull,turn.buffer(width/2),*(j.buffer(width/2) for j in extra_junctions),
+    *(MultiPoint(cap(a.coords[-1],a.coords[-2],width/2)+cap(b.coords[0],b.coords[1],width/2)).convex_hull
+      for a,b in source_links)])
 asphalt=asphalt.difference(old_asphalt)
 clearance=.06
 nearby=defaultdict(list)
 protected=[]
 checks=[]
-for f in page['features']:
+for f in (f for doc in pages for f in doc['features']):
     s=f['source']
     if s['layer']!='building' or not f.get('geometry'):
         continue
@@ -152,6 +202,7 @@ assert asphalt.distance(old_asphalt)<.001
 assert asphalt.union(old_asphalt).buffer(.002).covers(axis)
 
 owners=[]
+imports={}
 bounds={}
 patches={}
 
@@ -187,9 +238,14 @@ for gid,group in sorted(nearby.items()):
     kinds=sorted({p.get('ft_type_name','unknown') for _,p,_ in group})
     kind='urban-residential' if 'urban-residential' in kinds else kinds[0]
     doc=dict(id=gid,parts=parts)
-    write(f'g{gid}.ts','import {roughOwner} from "../../../construction/rough-owner";\n'
+    geo_owner=max(group,key=lambda fragment:fragment[2].area)[0]['tile']
+    dest=here.parent.parent / geo_owner.replace('/','-') / args.corridor / f'g{gid}.ts'
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    spec=('./' if dest.parent==out else f"../../{geo_owner.replace('/','-')}/{args.corridor}/")
+    imports[gid]=spec+'g'+gid
+    dest.write_text('import {roughOwner} from "../../../construction/rough-owner";\n'
           f'export const g{gid}=roughOwner({compact(doc)} as const,'
-          f'{{type:{compact(kind)},suppressBays:true}}, "{page["tile"]}");\n')
+          f'{{type:{compact(kind)},suppressBays:true}}, "{geo_owner}");\n',encoding='utf-8',newline='\n')
     owners.append(dict(id=gid,cell=cid,fragments=fragments,heights=[p['h'] for p in parts],kind=kind))
     bound(cid,bb)
 
@@ -215,9 +271,11 @@ write('source.json',compact(dict(frame=page['frame']['id'],page=page['tile'],dig
     features={id:get(id)['source']['index'] for id in features},
     roadWidthM=width,roadLengthM=round(sum(g.length for g in axes),3),segments=segments,
     **connection,sourceResidualM=round(residual,5),clearanceM=clearance,
-    clearanceChecks=checks,owners=owners,bounds=bounds,triangles=patches))+'\n')
-imports=''.join('import {g'+v['id']+'} from "./g'+v['id']+'";\n' for v in owners)
-write('houses.ts',imports+f'export const {export_prefix}Houses={{'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
+    clearanceChecks=checks,owners=owners,bounds=bounds,triangles=patches,
+    **(dict(joinGapsM=join_gaps,sourcePages=[[doc['tile'],get('20325004',doc=doc)['source']['index'],doc['source']['vectorSha256']]
+         for doc in pages]) if source_links else {})))+'\n')
+entries=''.join('import {g'+v['id']+'} from "'+imports[v['id']]+'";\n' for v in owners)
+write('houses.ts',entries+f'export const {export_prefix}Houses={{'+','.join('"'+v['id']+'":g'+v['id'] for v in owners)+'};\n')
 print([(seg['id'],seg['lengthM'],seg['points'][0],seg['points'][-1]) for seg in segments])
 print(sum(g.length for g in axes),len(owners),sum(r['kind']=='urban-residential' for r in owners),
       sum(h is not None for r in owners for h in r['heights']),sum(h is None for r in owners for h in r['heights']),
