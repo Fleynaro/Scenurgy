@@ -86,8 +86,49 @@ function fixtures(s:Survey,only:typeof source.fixtures[number]){
   }
  }
 }
+const rand=(k:number)=>{const a=Math.sin(k*57.5805+23.217)*28259.588;return a-Math.floor(a)};
+const mix=(a:XYZ,b:XYZ,u:number):XYZ=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u];
+/** Near foliage shows real branches and open sky between sprays, instead of
+ * solid dark lobes where the public view crosses very close to the railing. */
+function nearTree(s:Survey,f:typeof source.trees[number],i:number){
+ const [e,n]=to(f.at),brush=f.form==="brush",h=f.h,w=f.w,salt=29+i*613;
+ const stemAt=(u:number):XYZ=>[e+w*.12*u*u,.015+(h*.83-.015)*u,n+w*.078*u];
+ for(let k=1;k<=5;k++){
+  const j=k/5,pre=(k-1)/5,r=f.stem;
+  s.rod(stem+"t"+i+".trunk","witnessedYardPlantStem","bark",stemAt(pre),stemAt(j),r*(1-.79*pre),r*(1-.79*j),7);
+ }
+ for(let k=0;k<(brush?15:19);k++){
+  const j=(k+.65)/(brush?15:19),k0=salt+k*41,ang=2.39996323*k+.30*i,
+   at=stemAt(brush?.06+.78*j:.26+.69*j);
+  const reach=w*(.46+.47*rand(k0))*Math.sin(Math.PI*(.17+.77*j))+.15*w;
+  const tip:XYZ=[at[0]+Math.cos(ang)*reach,Math.min(h*.94,at[1]+h*(.15+.09*rand(k0+1))),at[2]+Math.sin(ang)*reach];
+  s.rod(stem+"t"+i+".limb","yardDeciduousLimb","bark",at,tip,f.stem*.27,f.stem*.064,5);
+  for(let m=0;m<8;m++){
+   const k1=k0+m*137,p=mix(at,tip,.24+.73*(m+.2*rand(k1))/8),az=ang+((-1)**m)*(.46+1.12*rand(k1+6)),
+    d=w*(.21+.18*rand(k1+7)),q:XYZ=[p[0]+d*Math.cos(az),
+      Math.min(h-.11,p[1]+h*(.036+.071*rand(k1+8))),p[2]+d*Math.sin(az)];
+   s.rod(stem+"t"+i+".twig","yardDeciduousTwig","bark",p,q,.007,.0022,3);
+   for(let leaf=1;leaf<=8;leaf++){
+    const k2=k1+leaf*8,a=mix(p,q,(leaf-.42)/8);
+    for(const dir of [-1,1]){
+     const psi=az+dir*(.60+.77*rand(k2+dir)),dx=Math.cos(psi),dz=Math.sin(psi),
+      length=.088+rand(k2+dir*11)*.082+w*.044,side=.038+.020*rand(k2+7),
+      tilt=.068*(rand(k2+18)-.19),v:XYZ=[a[0]+dx*length,a[1]+tilt,a[2]+dz*length],
+      l:XYZ=[a[0]+dx*length*.53-dz*side,a[1]+tilt*.27+.009,a[2]+dz*length*.53+dx*side],
+      r:XYZ=[a[0]+dx*length*.52+dz*side,a[1]+tilt*.73-.011,a[2]+dz*length*.52-dx*side];
+     const col:Ink=rand(k2+93)>.49?"canopyOlive":rand(k2+3)>.32?"canopyLeafTip":"canopyFadedOchre";
+     // Each blade is real sparse geometry, not an alpha photocard or a
+     // baked blob shadow. Tilt gives the radial sprays different normals.
+     s.tri(stem+"t"+i+".leaf","yardDeciduousLeaf",col,a,l,v,[.1,1,.08]);
+     s.tri(stem+"t"+i+".leaf","yardDeciduousLeaf",col,a,v,r,[.1,1,.08]);
+    }
+   }
+  }
+ }
+}
 function tree(s:Survey,f:typeof source.trees[number],i:number){
  const [e,n]=to(f.at),b=f.form==="brush",h=f.h,w=f.w,k="crown."+i;
+ if(s.lod==="near"){nearTree(s,f,i);return;}
  rod(s,k+".trunk","witnessedYardPlantStem",[e,.011,n],[e+w*.06,h*.75,n+w*.055],f.stem,"bark");
  const l=b?.07:h*.25;
  measuredFoliage(s,stem+k,[[e-w*.82,n-.14,w*.21,h*.72,l],[e-w*.53,n+.12,w*.57,h*.88,l],
