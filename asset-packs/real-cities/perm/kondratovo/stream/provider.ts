@@ -7,9 +7,10 @@ import {Survey} from "../../../construction/observed-model";
 import {detailedCrossingAxes,southCrossingCells,kamskayaApproachCells,southRoadsideCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
 import {reviewedRingSeam,reviewedRingSeamCell} from "../chunks/reviewed-source-seams";
 import {archiveDistrict} from "../area/draw";import type {AreaTile} from "../area/types";
-import {neutralPreviewGround} from "../preview-ground";import {nativeModel} from "../native-frame";
-import {districtOverview} from "../area/overview";import {fixedStreetCamera} from "../camera-catalog";
-import area from "../area/manifest.json";import receipt from "../stream-data/receipt.json";import {addressLoads} from "./owners.generated";
+import {districtFramingBoard,districtFramingCamera,unionDistrictBounds} from "../area/district-frame";
+import {nativeModel} from "../native-frame";
+import {fixedStreetCamera} from "../camera-catalog";
+import area from "../area/manifest.json";import {addressLoads} from "./owners.generated";
 interface Row {id:string;box:readonly[number,number,number,number];owners?:readonly string[]}
 interface Data {tiles:AreaTile[];homes:string[]}
 const indexes=import.meta.glob<{default:Row[]}>("../stream-data/manifest.json");
@@ -18,25 +19,25 @@ const pieces=import.meta.glob<string>("../stream-data/cells/*.json",{query:"?url
 const distant=import.meta.glob<{default:AreaTile[]}>("../stream-data/overview.json");
 const getIndex=async()=>{const f=Object.values(indexes)[0];if(!f)throw Error("Game-cell manifest is not installed.");return (await f()).default;};
 const archiveOnly=new Set(Object.keys(addressLoads)),none=new Set<string>(),coverage=exteriorCoverage(archiveOnly);
-const board=(box:Row["box"])=>{const [e0,n0,e1,n1]=box;const ref={positions:new Float32Array([e0!,0,n0!,e1!,0,n1!])} as GalleryMesh;return neutralPreviewGround([ref]);};
+
 const southSlot="x0-z-2",northSlot="x0-z-1";
-const sourceArea:(b:Row["box"],ref:Row["box"])=>Row["box"]=(b,r)=>[Math.min(b[0],r[0]),Math.min(b[1],r[1]),Math.max(b[2],r[2]),Math.max(b[3],r[3])];
-const originalBox:Row["box"]=[receipt.sceneBox[0]!,receipt.sceneBox[1]!,receipt.sceneBox[2]!,receipt.sceneBox[3]!];
-const expandedBox=Object.values(northeastExpansionCellBounds).reduce(sourceArea,originalBox);
+
+
+
 export const open:GallerySpatialProvider["open"]=async (v)=>{
  const expand=v.heightMode!=="archive",legacy=await getIndex(),legacyIds=new Set(legacy.map(r=>r.id));
  const rows=expand?[...legacy,...Object.entries(northeastExpansionCellBounds).filter(([id])=>!legacyIds.has(id)).map(([id,box])=>({id,box}))]:legacy,checked=new Set<string>();const cells=rows.map(({id,box})=>{
   if(checked.has(id)||!/^x-?\d+-z-?\d+$/u.test(id)||box.length!==4||!box.every(Number.isFinite))throw Error("Invalid cell ownership");checked.add(id);
-  const b=id===northSlot?sourceArea(box,[-32,-62,32,12]):id===southSlot?sourceArea(box,[-42,-178,70,-61]):box;
-  const extra=expand?northeastExpansionCellBounds[id]:undefined,world=extra?sourceArea(b,extra):b;
+  const b=id===northSlot?unionDistrictBounds(box,[-32,-62,32,12]):id===southSlot?unionDistrictBounds(box,[-42,-178,70,-61]):box;
+  const extra=expand?northeastExpansionCellBounds[id]:undefined,world=extra?unionDistrictBounds(b,extra):b;
   return {id,box:[world[0],-world[3],world[2],-world[1]] as const};
  });
- const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=board(expand?expandedBox:originalBox);
- const camera=fixedStreetCamera(v.view)??districtOverview(board(originalBox));
+ const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=districtFramingBoard(expand);
+ const camera=fixedStreetCamera(v.view)??districtFramingCamera(v);
  return {plan,model:{...nativeModel({meshes:[support]}),facts:{"Игровые ячейки":cells.length,"Размер ячейки, м":plan.gridMetres,"Исходных чанков":area.tiles.length,
  "Зданий / групп по карте":area.tiles.reduce((n,t)=>n+t.groups,0),"Отдельные фасады (исходный набор)":coverage.reviewed,"Частично сверено (исходный набор)":coverage.partiallyReviewed,"Учтено в площади":"В пределах первого согласованного участка. Обзор — облегчённая схема; рядом с камерой настоящая сборка."},
- stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,cameraNear:v.view==="overview"||v.view==="frontages"?2:.55,
- atmosphere:{phase:.03,visibility:v.view==="overview"?13000:3200,cloudCover:v.view==="overview"?.28:.97},camera}}};
+ stage:{profile:"landscape",floor:"none",sky:"day",intensity:.95,cameraNear:(v.view==="overview"||v.view==="expandedOverview")||v.view==="frontages"?2:.55,
+ atmosphere:{phase:.03,visibility:(v.view==="overview"||v.view==="expandedOverview")?13000:3200,cloudCover:(v.view==="overview"||v.view==="expandedOverview")?.28:.97},camera}}};
 };
 export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const expand=v.heightMode!=="archive";

@@ -58,3 +58,13 @@ it("streams the Yablokova approach from the same geometry as the full map withou
   expect(local).toEqual(section(nativeModel(buildRegionalContext({...v,lod:"far"}))));
   await expect(card.spatial!.cell({...v,heightMode:"archive"}, "x9-z8", "far")).rejects.toThrow("Unknown game cell");
 });
+it("frames the same legacy and extended views with or without streaming", async () => {
+  const overview = (await card.spatial!.open(v)).model.stage?.camera;
+  const expanded = { ...v, view:"expandedOverview", heightMode:"panorama", lod:"far" };
+  const expected = (await card.spatial!.open(expanded)).model.stage?.camera;
+  const full = await card.build(expanded);
+  expect(expected).toHaveLength(7);
+  expect(expected).not.toEqual(overview);
+  expect(full.stage?.camera).toEqual(expected);
+  expect((await card.spatial!.open({...expanded,heightMode:"archive"})).model.stage?.camera).toEqual(overview);
+});
