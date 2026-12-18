@@ -8,7 +8,7 @@ const tri=(m:ReturnType<Survey["model"]>)=>m.meshes.reduce((n,d)=>n+d.indices.le
 const roofs=(m:ReturnType<Survey["model"]>)=>m.meshes.flatMap(x=>x.surfaces?.filter(s=>s.part.endsWith(".roof")).map(s=>s.part)??[]);
 
 describe("southeast Kondratovo surveyed residential assets",()=>{
- it("admits precisely four independent owner IDs, each with a corroborated nominal roof",async()=>{
+ it("admits precisely four independent owner IDs, each with independently recorded archive and display heights",async()=>{
   expect(eastHousingSourceIds).toEqual(["105867642","105898418","105904287","105875239"]);
   const models=await Promise.all(eastHousingCards.map(b=>b.build({lod:"near"})));
   expect(new Set(eastHousingCards.map(b=>b.id)).size).toBe(4);
@@ -16,7 +16,7 @@ describe("southeast Kondratovo surveyed residential assets",()=>{
    expect(m.facts?.sourceGroup).toBe(eastHousingSourceIds[i]);
    expect(m.facts?.sourceOwner).toBe("15/21491/9903");
    expect(m.facts?.archiveRoofMaxM).toBe(15);
-   expect(m.facts?.renderedRoofMaxM).toBe(15);
+   expect(m.facts?.renderedRoofMaxM).toBe(i===1?19.3:15);
    expect(m.facts?.facadeObservations).toBe(i===0?4:3);
    expect(roofs(m).length).toBeGreaterThan(0);
   }

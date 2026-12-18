@@ -1,20 +1,42 @@
 import source from "./east-three-a.json";
+import {type LOD,Survey} from "../../../../../construction/observed-model";
 import type {HouseReview} from "../../../construction/surveyed-house";
 import {eastResidence} from "./east-lod";
+import {drawThreeAObservedWall} from "./east-three-a-observed";
+import {drawThreeACourtyard} from "./east-three-a-front";
 
-/** Source group 105898418. A short pale panel block with off-white projecting bays and occasional brown glazing. The two distinct obliques show verified details on the north and east returns.
- * Facade trim is assembled procedurally; reference pixels are never a material. */
+/** Source group 105898418. Compare the panel block and its independently
+ * drawn public porch junctions without changing the address or street axes. */
 const profile:HouseReview={
-  description:"Дом №3А: светлые плиты, более тёмные оконные ограждения и сгруппированные застеклённые лоджии. Вид со двора подтверждает пятиэтажный ритм.",
-  unobserved:{family:"plain",bayM:3.52,wall:"pale",detail:"stone"},
-  fronts:{
-    north:{family:"ochre-columns",bayM:4.5,wall:"pale",detail:"chalk"},
-    east:{family:"cocoa-gallery",bayM:4.9,wall:"pale",detail:"umber"},
-  },
-  streetPlinth:"russet",
+  description:"Дом №3А: пять этажей из светлых панелей, три раздельные остеклённые галереи, два крытых подъезда и узкий цветник со стороны двора. Высоту фасада сверили по панорамам; архивная отметка сохранена отдельно.",
+  unobserved:{family:"plain",bayM:3.64,wall:"chalk",detail:"sill"},
+  fronts:{},
+  streetPlinth:"salmonPanel",
   floors:()=>5,
-  sightings:["1408441711_649041478_23_1691909422","1408446095_649042376_23_1691909440","1408441806_649039861_23_1691909418"],
+  sightings:["1408441740_649040344_23_1691909419","1408441758_649042028_23_1691909424","1408445534_649042578_23_1691909438"],
+  facadeEvidence:"North court and east public corner registered to actual walls; occluded rear elevation remains provisional",
+  calibratedFlat:{"105898418":{
+    evidence:"multi-panorama-silhouette",sourceHeightM:15,visualHeightM:19.3,workingRangeM:[18.9,19.7],
+    compared:[
+      {station:"1408441740_649040344_23_1691909419",roofM:19.34},
+      {station:"1408441806_649039861_23_1691909418",roofM:19.27},
+      {station:"1408445534_649042578_23_1691909438",roofM:19.27},
+    ],
+  }},
+  buildObservedWall:drawThreeAObservedWall,
 };
-
-/** This fixed address owns one external mesh builder, independent of neighbors. */
-export const houseEastThreeA=eastResidence(source,profile);
+const building=eastResidence(source,profile);
+export const houseEastThreeA={
+  card:{...building.card,async build(v:Parameters<typeof building.card.build>[0]){
+    const body=await building.card.build(v);
+    if(v.heightMode==="archive")return body;
+    const lod:LOD=v.lod==="far"?"far":v.lod==="mid"?"mid":"near",d=new Survey(lod);
+    drawThreeACourtyard(d,true);
+    return {...body,meshes:[...body.meshes,...d.model().meshes]};
+  }},
+  place(d:Survey,mode:Parameters<typeof building.place>[1]="panorama"){
+    const f=building.place(d,mode);
+    if(mode==="panorama")drawThreeACourtyard(d);
+    return f;
+  },
+};
