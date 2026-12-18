@@ -1,0 +1,7 @@
+# Northwest | western public edge of Karl Marx Street No. 22
+
+Original NW archive page `15/21490/9902`; 56.7 metres in game cell `x-3-z-1`. Two public carriageways (`3495268`/ `6492848`), pedestrian link `6378654` and its stub `14683355` already exist. This owner adds **no replacement road or second sidewalk**. It fills only the missed outer pavement edge, low curb and planted separator; it leaves the archived transverse walk open. The opposite curb of the service lane stays unpainted.
+
+Three September 2025 / three August 2023 street perspectives were examined from both sides. The dated station IDs and sample pixels are in `survey.ts`. Three distinct stations triangulate the pictured **5.20 blue speed-table sign** (not a zebra or a red advance warning): one independently placed solid symbol, reused from the pack. Nothing presumes a measured vertical bump or traffic rule from merely spotting the sign. Fence height and post pitch are approximate. Its welded grid has real air holes, not an opaque backdrop; Far retains the structure without subpixel mesh. At the north end two distinguishable crown masses and exposed trunks are retained. Individual species, distant signs and hidden plantings are not inventoried. Vehicles and people in the panoramas are not models. No original photos are stored here.
+
+`drawWesternDivider(survey, tiles, activeGameCell?)` draws a referenced public feature exactly once. It requires the four corresponding archive source records. Aggregate/stream registration belongs to the district owner.
