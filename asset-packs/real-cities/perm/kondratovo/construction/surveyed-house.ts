@@ -63,6 +63,9 @@ export interface HouseReview {
   readonly raisedRoofParts?:Readonly<Record<string,string>>;
   /** Separate source volumes with confirmed identical outer wall planes. */
   readonly overlappingExteriorParts?:boolean;
+  /** A verified upper volume continues on precisely the same exterior plane. Do not invent a
+   * metal eave or raised-volume plinth halfway up that wall. Absent by default. */
+  readonly continuousWallAt?:(partId:string,edgeIndex:number)=>"rises-above"|"rises-from-below"|undefined;
 }
 const roundedGlass=["smokeGlass","skyGlass","glass2","curtain","glass","glass3"] as const;
 const outlineArea=(points:readonly XZ[])=>points.reduce((sum,a,i)=>{const n=points[(i+1)%points.length]!;return sum+a[0]*n[1]-a[1]*n[0];},0)/2;
@@ -157,10 +160,11 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         const baseStyle=design.streetPlinth??"stone";
         // Shape follows the archivable wall plane. Thin architectural stock is an
         // overlay, with separated intervals where practical instead of image decals.
-        rect("foot",ground===0?"plinth":"roofCapFlashing",baseStyle,0,length,ground,plinth);
-        rect("field","brickWall",palette.wall,0,length,plinth,h);
+        const join=design.continuousWallAt?.(part.id,i);
+        if(join!=="rises-from-below")rect("foot",ground===0?"plinth":"roofCapFlashing",baseStyle,0,length,ground,plinth);
+        rect("field","brickWall",palette.wall,0,length,join==="rises-from-below"?ground:plinth,h);
         if(gable)gable.wall(face+".atticWall",a,b,palette.wall,normal);
-        if(!gable&&d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
+        if(!gable&&join!=="rises-above"&&d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
           box("eave","metalRainEdge","roof",length/2,h-.07,length,.12,.12);
         const doors=s.doors.filter(x=>ri===0&&x.part===part.id&&x.edge===i).map(door=>{
           const [x,z]=asPoint(s,door.point),dx=x-ox-a[0],dz=z-oz-a[1];
