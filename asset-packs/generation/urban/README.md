@@ -5,6 +5,9 @@ frontage geometry. It is not a World installer, a semantic solver or a source
 of vehicle content. The author draws points, paths and regions, never provider
 recipes or references from one asset to another.
 
+[Workday frontages](workday-frontage.md) covers supply shops and shift cafés
+on retained industrial-district walking banks.
+
 [Suburban fringe and detached frontage](suburbs.md) documents how reach,
 site admission and the authored no-development veto preserve graded edges.
 See the [Urban Worlds review gates](../../../docs/URBAN_WORLDS_PLAN.md)

@@ -93,6 +93,7 @@ import { civicSquare, civicStockFits } from "./civic-square";
 import { institutionApproach } from "./institution-approach";
 import { retreatStock, squareRetreat } from "./square-retreat";
 import { siteUse } from "./worksites";
+import { workdayFront } from "./workday-frontage";
 import { groceryOffer } from "./grocery-frontage";
 import { dualFrontageBounds, dualFrontageReach, dualFrontageStockFits,
   dualFrontGrocery, mayHaveDualFrontage, mayHavePrivateRearCourt, privateRearCourt } from "./dual-front-grocery";
@@ -987,6 +988,11 @@ export async function infill(
       } else slots = divide(lot, input, survey, false, true);
     }
     if (lot.industrialCorner && !slots.length) continue;
+    if (local && !certifiedStock) {
+      const front=attributedSite(lot,input);
+      const support=await workdayFront(front,input,survey,slots,(s,o,c)=>stockRequest(input,front,s,o,c));
+      if(support){slots=[...support.slots];certifiedStock=support.stock;}
+    }
     const nursery = slots[0]?.id === lot.id + ":nursery:wing";
     if (local && (nursery || slots[0]?.id === lot.id + ":civic-square:hall")) {
       const resolved = new Map<string, Asset>();
