@@ -101,9 +101,15 @@ export function drawSadovoeWestApproach(s:Survey,tiles:readonly AreaTile[],cell?
  const walk=tile.streets.find(x=>x.kind==="walk"&&x.id===state.path);
  const lawn=tile.streets.find(x=>x.kind==="green"&&x.id===state.lawn);
  const close=([x,z]:CM,a:number,b:number)=>Math.hypot(x-a,z-b)<4;
- const long=walk?.lines?.flatMap(l=>l.slice(1).map((q,i)=>[l[i]!,q] as const)).find(([p,q])=>
-  (close(p,-22802,-16422)&&close(q,-19691,-19946))||(close(q,-22802,-16422)&&close(p,-19691,-19946)));
- const ends=long&&long[0][0]>long[1][0]?[long[1],long[0]] as const:long;
+ // The raised part ends before the 192 m seam. The clipped source payload
+ // retains only the northwest end and the exact boundary cut, not the
+ // original southeast endpoint. Keep global stationing for the same mesh.
+ const isNorth=(p:CM)=>close(p,-22802,-16422);
+ const isSouth=(p:CM)=>close(p,-19691,-19946)||(cell===sadovoeWestApproachCell&&close(p,-20350,-19200));
+ const witnessed=walk?.lines?.some(l=>l.slice(1).some((q,i)=>{
+  const p=l[i]!;return (isNorth(p)&&isSouth(q))||(isNorth(q)&&isSouth(p));
+ }));
+ const ends=witnessed?[[-22802,-16422],[-19691,-19946]] as const:undefined;
  const turf=lawn?.polys?.[0]?.rings[0];
  const paved=ends?raisedWalk(s,metres(ends[0]),metres(ends[1])):0;
  const rim=turf?exposedLawnCurb(s,turf):0;

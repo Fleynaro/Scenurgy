@@ -11,10 +11,12 @@ const cases = [
   ["x2-z-3", "kondratovo.numberEight.gardenDome."],
   ["x-2-z-2", "sadovoe.eastParking."],
   ["x0-z-3", "sc.bay645728.gravel"],
+  ["x-3-z-2", "sadovoe.west."],
 ] as const;
 const streetSeam = ["x0-z0", "x0-z1"] as const;
 const paintSeam = ["x-3-z0", "x-3-z1"] as const;
 const vergeCells = [...paintSeam,"x-2-z0","x-2-z1"] as const;
+const eastCrossingCells = ["x4-z-4","x4-z-5"] as const;
 const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
   .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
 
@@ -27,7 +29,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...eastCrossingCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -49,6 +51,14 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(vergeParts.filter(p=>p.length>0).length).toBeGreaterThan(1);
     expect([...new Set(vergeParts.flat())].sort()).toEqual(parts(full,"nw.checkerStreet."));
     expect(parts(archive,"nw.checkerStreet.")).toEqual([]);
+    const eastern = await Promise.all(eastCrossingCells.map(key=>card.spatial!.cell(values,key,"mid")));
+    const eastParts = eastern.map(m=>parts(m,"sadovoe.east9072552."));
+    expect(eastParts.every(p=>p.length>0)).toBe(true);
+    expect([...new Set(eastParts.flat())].sort()).toEqual(parts(full,"sadovoe.east9072552."));
+    expect(parts(archive,"sadovoe.east9072552.")).toEqual([]);
+    const axis = (m:GalleryModel) => m.meshes.flatMap(x=>x.surfaces??[]).some(s=>s.part.includes(".f9072552.crossing."));
+    expect(eastern.every(m=>!axis(m))).toBe(true);
+    expect(axis(archive)).toBe(true);
     const diagnostics = await Promise.all(["x0-z-3","x-2-z-2"].map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
     expect(diagnostics[0]!.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-unmarked-645728-"))).toHaveLength(2);
     expect(diagnostics[1]!.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/sadovoe-east-observed-"))).toHaveLength(8);
