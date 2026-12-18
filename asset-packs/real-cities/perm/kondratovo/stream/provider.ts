@@ -1,3 +1,4 @@
+import {withoutKamskayaSouthDetailAxis} from "../chunks/15-21491-9900/kamskaya-south-crossings/archive-axes";
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
 import {drawBulkDistrictOwners,drawBulkDistrictOverview} from "../chunks/district-bulk-expansion";
 import {drawDistrictExpansion,districtExpansionCellBounds} from "../chunks/district-expansion";
@@ -89,7 +90,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const courtThree=v.heightMode!=="archive"&&id==="x4-z-5"?await import("../chunks/15-21491-9903/sadovoe-three-east-court"):undefined;
  const gardenTiles=gardenOne?gardenOne.sadovoeOneNorthGardenTiles(gravelTiles):gravelTiles;
  const courtTiles=courtThree?courtThree.sadovoeThreeEastCourtTiles(gardenTiles):gardenTiles;
- const arc=archiveDistrict(civic?civic.withoutVodCivicFlatFootway(courtTiles,id):courtTiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
+ const arc=archiveDistrict(v.heightMode!=="archive"&&id==="x2-z2"?withoutKamskayaSouthDetailAxis(civic?civic.withoutVodCivicFlatFootway(courtTiles,id):courtTiles):(civic?civic.withoutVodCivicFlatFootway(courtTiles,id):courtTiles),excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  const expansionOwnerDraws=extension?drawDistrictExpansion(s,id,false,v.archiveBuildings!=="off")
   +(v.archiveBuildings!=="off"?await drawBulkDistrictOwners(s,id):0):0;
  await drawDraftJobs(jobs,drafts,"panorama");

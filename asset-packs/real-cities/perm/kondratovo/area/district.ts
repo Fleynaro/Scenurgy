@@ -1,3 +1,4 @@
+import {withoutKamskayaSouthDetailAxis} from "../chunks/15-21491-9900/kamskaya-south-crossings/archive-axes";
 import {drawNortheastRecordedCrossings,northeastCrossingAxisIds} from "../chunks/northeast-kamskaya-crossings";
 import {drawNortheastKamskayaSchoolFront} from "../chunks/15-21491-9902/northeast-kamskaya-school-front";
 import {drawNortheastKamskayaHump} from "../chunks/15-21490-9902/northeast-kamskaya-hump";
@@ -111,7 +112,7 @@ export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRo
 export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressIds,kioskSource]);
 export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>=new Set(),baseFacadeLod?:Survey["lod"]):GalleryModel {
  const nativeCrossingAxes=v.heightMode==="archive"?detailedCrossingAxes:new Set([...detailedCrossingAxes,...northeastCrossingAxisIds,kamaWestWalkEvidence.axis,eastRingCrossingId,...northeastUnpaintedReviewedAxes,...eightWestCrossingIds,krasavinskyCrossingAxis]);
- const region=archiveDistrict(v.heightMode==="archive"?areaTiles:withoutVodCivicFlatFootway(sadovoeThreeEastCourtTiles(sadovoeOneNorthGardenTiles(sadovoeInnerGravelCourtTiles(sadovoeFourWestSideTiles(sadovoeSixCourtWalkTiles(westMouthDetailTiles(areaTiles))))))),new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,reviewedRingSeam);
+ const region=archiveDistrict(v.heightMode==="archive"?areaTiles:withoutKamskayaSouthDetailAxis(withoutVodCivicFlatFootway(sadovoeThreeEastCourtTiles(sadovoeOneNorthGardenTiles(sadovoeInnerGravelCourtTiles(sadovoeFourWestSideTiles(sadovoeSixCourtWalkTiles(westMouthDetailTiles(areaTiles)))))))),new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,reviewedRingSeam);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const streetExtras=new Survey(plants.lod);
  const sportgrounds=v.heightMode!=="archive"?buildNorthwestSportgrounds(plants.lod).meshes:[];
