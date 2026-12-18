@@ -38,6 +38,8 @@ export type QualifyPrecinct = (site: Readonly<{
   venue: Pick<Asset, "meshes"> & { at: XYZ; yaw: number };
   /** District parks are leased only after both more detailed lips resolve. */
   parkDeck?: (lod:0|1)=>Promise<ReturnType<typeof placedSlab>|undefined>;
+  /** Industrial gates require their own paved receiving edge at every LOD. */
+  industryDeck?: (lod:0|1)=>Promise<(Pick<Asset,"meshes"> & { at: XYZ; yaw: number })|undefined>;
   /** Measured new district programme, before other land uses are reconsidered. */
   parkGrounds?: readonly XZ[];
   reservations: readonly Reservation[];
@@ -294,7 +296,7 @@ export async function placeRequired(
         "Request one named amusement court per mixed district, not multiple copies."));
       continue;
     }
-    const nativeApproach = !!(o.approach?.precinct || o.approach?.sports || districtFair);
+    const nativeApproach = !!(o.approach?.precinct || o.approach?.sports || o.approach?.industrialStreet || districtFair);
     const params = exactParameters(compiled, o);
     if (params.issue) {
       failures.push({ obligation: o, issue: params.issue });
@@ -480,6 +482,13 @@ export async function placeRequired(
         const stub = approach;
         const loop = stub.precinct || stub.amusement ? precinctBoundary(stub) :
           streetCorners(stub.at, stub.yaw, stub.width, stub.depth);
+        if (stub.industrialStreet) {
+          const throat=streetCorners(stub.at,stub.yaw,stub.width,stub.depth-.16);
+          if (!o.area || !contained(loop,o.area.points) ||
+              compiled.protectedLand?.(loop) ||
+              compiled.landUseOverlap?.(loop,["residential","service","mixed"]) ||
+              firstOverlap(boundsOf(throat),blocked,placements,throat)) continue;
+        }
         if(stub.amusement) {
           const throat=streetCorners(stub.at,stub.yaw,stub.width,stub.depth-.42);
           if (!districtFair || !contained(loop,districtFair.points) ||
@@ -502,6 +511,11 @@ export async function placeRequired(
             approach: stub, surface, bounds: reserve.bounds, ground: y.max,
             venue,
             ...(stub.amusement && large && {parkGrounds:corners}),
+            ...(stub.industrialStreet && {industryDeck: async (lod:0|1) => {
+              const detail = await resolveSite({...request, providerId:asset.providerId, lod,
+                ...(signal && {signal})}, resolve);
+              return detail.asset && "meshes" in detail.asset ? {at,yaw,meshes:detail.asset.meshes} : undefined;
+            }}),
             ...(stub.amusement && {parkDeck: async (lod:0|1) => {
               if (large && result.slab) {
                 // Rebuild the signed exterior path at the requested detail,
@@ -578,7 +592,8 @@ export async function projectRequired(
   resolve: Resolve,
   signal?: AbortSignal,
   entrance?: Readonly<{ ground: Surface; road: VenueStreet; admit: (walk: readonly XZ[]) => boolean;
-    admitAmusement: (walk:readonly XZ[])=>boolean }>,
+    admitAmusement: (walk:readonly XZ[])=>boolean;
+    admitIndustry: (walk:readonly XZ[])=>boolean }>,
 ) {
   const instances: Instance[] = [];
   const dependencies = new Map<string, XZ>();
@@ -655,12 +670,14 @@ export async function projectRequired(
       const { at, yaw, width, depth } = approach;
       const connectedStock = approach.sports ? asset.providerId === courtProviderId :
         p.obligation.optional && asset.providerId === "buildings.stadium";
-      const venue = entrance && approach.stadiumStreet && connectedStock &&
-        p.obligation.streetPriority === "before-local-layout" && russianVenue(p.request.context)
+      const industrial = !!approach.industrialStreet;
+      const venue = entrance && p.obligation.streetPriority === "before-local-layout" &&
+        (industrial || (approach.stadiumStreet && connectedStock && russianVenue(p.request.context)))
         ? await entrance.road(approach, lod) : undefined;
       const fitted = venue && entrance && stadiumEntry(
         approach, { at: p.at, yaw: p.yaw, meshes: asset.meshes }, venue,
-        entrance.ground, reserve.bounds, ground, entrance.admit,
+        entrance.ground, reserve.bounds, ground, industrial ? entrance.admitIndustry : entrance.admit,
+        industrial ? "industry" : undefined,
       );
       if (fitted) instances.push({
         id: reserve.id, source: p.obligation.source,
@@ -668,13 +685,14 @@ export async function projectRequired(
         at: { ...at, y: ground }, yaw, meshes: fitted.meshes,
         params: { width, depth, rise: fitted.rise, fittedVenue: true,
           ...(approach.precinct && { publicMouth: approach.precinct.mouth }),
-          ...(approach.sports && { sportsApproach: true }) },
+          ...(approach.sports && { sportsApproach: true }),
+          ...(industrial && { industrialApproach: true }) },
       });
       else {
         // A broad civic site has no detached or optimistic mesh fallback.
         // If a later saved projection cannot certify the same two lips, do
         // not present an isolated arena as an accessible civic precinct.
-        if (approach.precinct || approach.sports) {
+        if (approach.precinct || approach.sports || industrial) {
           if (approach.sports) issues.push({ code: "conflict", source: p.obligation.source,
             message: "The native sports-court walkway is no longer supported at this detail." });
           continue;

@@ -112,7 +112,9 @@ export function yard(d: Draft, plan: Plan, p: Thermal) {
       radians: (-sign * Math.PI) / 2,
     };
   });
-  bookGate(d, ["yard", "gate"], "Yard entrance", 0, leaves);
+  // Gallery presets keep their original defaults. A surveyed world
+  // approach can instead mount the leaves in their actual open position.
+  bookGate(d, ["yard", "gate"], "Yard entrance", p.gateOpen ? 1 : 0, leaves);
 }
 
 /** @param d - One site. @param plan - Reserved rear lane.

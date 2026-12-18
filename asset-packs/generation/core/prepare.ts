@@ -52,6 +52,8 @@ export type Obligation = Readonly<{
     amusement?: true;
     /** Original authored corridor for native venue fitting. */
     stadiumStreet?: Readonly<{ id: string; width: number }>;
+    /** Authored industrial gate street; only a measured lowered kerb can host it. */
+    industrialStreet?: Readonly<{ id: string; width: number }>;
   }>;
 }>;
 
@@ -576,7 +578,11 @@ export function prepareMap(input: unknown): {
       ...(protectedLand && { protectedLand }),
       ...(nonHistoricLand && { nonHistoricLand }),
       obligations,
-      authoredRoads: (obligations.some(o=>o.area && o.need.classId==="amusement-court") || canonical.features.some(f => f.kind === "area" && f.role === "district" && f.context?.landUse === "mixed" && f.context.urbanDetail !== 0))
+      authoredRoads: (obligations.some(o=>o.area && o.need.classId==="amusement-court") ||
+        canonical.features.some(f => f.kind === "area" && (
+          (f.role === "district" && f.context?.landUse === "mixed" && f.context.urbanDetail !== 0) ||
+          ((f.role === "context" || (f.role === "district" && f.context?.landUse === "industrial")) &&
+            (f.context?.industry ?? 0) >= 0.45))))
         ? canonical.features.filter((f):f is Line => f.kind === "line" && f.role === "road").sort(compareId) : [],
       zoningIssues: (bounds) => zoning.issues.filter((i) => !i.bounds || touches(i.bounds, bounds)),
     },

@@ -8,6 +8,7 @@ import {
 import { industrialObligations } from "@scenurgy/generation-pack/urban";
 import { readPacket } from "../../../apps/client/generation/packet";
 import { describe, expect, it } from "vitest";
+import { prepareMap } from "../../../asset-packs/generation/core/prepare";
 
 const quad = (x: number, z: number, w: number, d: number) => [
   { x, z },
@@ -48,15 +49,12 @@ const map = (
   context: { era: "modern", region: "russia", density: 0.65 },
   features,
 });
-const witness = (m: VectorMap) =>
-  industrialObligations({
-    map: m,
-    contextAt: () => ({ ...m.context, industry: 0.92 }),
-    forPage: () => m,
-    featuresFor: () => m,
-    obligations: [],
-    zoningIssues: () => [],
-  });
+const witness = (m: VectorMap) => {
+  const {prepared,issues}=prepareMap(m);
+  expect(issues).toEqual([]);
+  if(!prepared)throw Error("Invalid authored industry document");
+  return industrialObligations(prepared);
+};
 
 describe("Compound stock and automatic industrial leases", () => {
   it("uses a size-eligible marked lease without making presence mandatory", () => {

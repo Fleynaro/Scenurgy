@@ -15,6 +15,7 @@ const halls = {
   firstWing: choice("First workshop", "east", "west"),
   lane: range("Gate and lane width", 8, 6, 14, 0.5, "m"),
   fence: toggle("Perimeter panels", true),
+  gateOpen: toggle("Gate starts open", false),
   services: range("Equipment bay coverage", 0.84),
   pipework: range("Ground pipework", 0.86),
   racks: range("Overhead runs", 3, 0, 5, 1),

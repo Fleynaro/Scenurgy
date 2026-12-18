@@ -20,3 +20,30 @@ cabinet refusal. Queries sample actual indexed ramp, slab, pipe supports and sta
 without replacing parts with bounding-box proxies.
 
 References: [Kamsky Cable galleries](https://kamkabel.ru/media-center/gallery/), [a historical overview with a production-hall and yard view](https://www.aluminas.ru/upload/documents/Kniga_90_let_aluminievoy_otrasli.pdf#page=37), [Perm CHP exterior](https://commons.wikimedia.org/wiki/File:Perm_CHP-6.jpg), and [Samara polytechnic archive industrial panorama](https://samgtu.ru/uploads/gazeta-file/2016_1-d2a4b0694c.pdf#page=6) (architecture and allocation reference only).
+
+## Thermal stations and refinery compounds
+
+These larger fictional sites remain separate from the street-facing factory stock.
+Draw an **Industrial** district with positive industry intensity, or paint suitable
+industry context beside a physically level authored street. The signed city footprint
+is a population proxy, not a row of houses: a work district inside it may qualify only
+when its full separation band belongs to industrial ground. The two programmes retain
+different capacity, access and community-clearance thresholds, and seed variation can
+leave a valid district without a compound. No fallback occupies a different district.
+
+The site and entry own a single release: a blocked pin, wet throat, protected smaller
+plot or unsupported road leaves neither the complex nor a dangling kerb cut. Once the
+exact native compound is approved, an indexed approach ties its wearing course to
+the signed outer sidewalk lip, and one 3.8 m vehicle slot lowers the existing curb
+on that bank. The receiving road and the complete plant may have different signed
+owners. The asphalt course is not a broad new street, does not move the source line,
+and uses the same lowering geometry as established local workyard drives.
+The thermal gate's procedural leaves start open for these committed layouts; Models
+retains its default closed pose. Separate employee portals and operating traffic are
+not part of this compound entrance.
+
+Run `npx vitest run tests/integration/vector/industry-gates.test.ts tests/integration/vector/industry-compounds.test.ts`
+for both native sites on three LODs, the geometrically clear leaves, tyre-height
+continuity, street-first owner dependency, inland work district, and rejection
+cases for a pin, water, service strip, and an explicit zero. This scope checks
+yard support and smoke outlets; it does not simulate truck schedules or plant operation.

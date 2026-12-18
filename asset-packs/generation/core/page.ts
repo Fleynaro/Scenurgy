@@ -39,7 +39,7 @@ import { publicWay } from "../urban/sidewalk";
 import { streetGrade } from "../urban/street-lift";
 import { parkContext, publicParkWalk } from "../urban/amusement/siting";
 import { parkCover } from "../urban/amusement/ground-pockets";
-import { russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
+import { industrialDriveway, russianVenue, stadiumEntry, venueStreetPiece, type VenueStreet } from "../urban/venue-access";
 import { portraits } from "../resolver/vegetation";
 import { horizon } from "./horizon";
 import { inlandGround } from "./inland-ground";
@@ -282,7 +282,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
   function ingress(reservations: readonly Reservation[], signal?: AbortSignal): VenueStreet {
     const drawing = prepared;
     return async (apron, lod) => {
-      const host = apron.stadiumStreet;
+      const host = apron.industrialStreet ?? apron.stadiumStreet;
       if (!drawing || !host || signal?.aborted) return;
       const contextAt = drawing.contextAt;
       function inspect(point: XZ) {
@@ -305,13 +305,19 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
       if (!piece || read.id !== piece.id || JSON.stringify(read.route) !== JSON.stringify(piece.route) ||
           read.yaw !== piece.yaw || read.at.y !== piece.at.y) return;
       const context = (protection.streetContextAt ?? drawing.contextAt)(piece.at);
-      if (apron.amusement ? !parkContext(context) : !russianVenue(context)) return;
+      if (apron.amusement ? !parkContext(context) : apron.industrialStreet
+        ? (context.era !== undefined && context.era !== "modern") || !!context.urbanRelief
+        : !russianVenue(context)) return;
+      const cut = industrialDriveway(apron, piece);
+      if (apron.industrialStreet && !cut) return;
+      const route = cut ? {...piece.route, drives:[cut]} : piece.route;
       const road = await resolve({
-        id: piece.id, classId: "road", seed: drawing.map.seed, route: piece.route, context, lod,
+        id: piece.id, classId: "road", seed: drawing.map.seed, route, context, lod,
         ...(context.roadWear || context.wetness ? { routeTransform: { x: piece.at.x, z: piece.at.z, yaw: piece.yaw } } : {}),
         ...(signal && { signal }),
       });
-      if (road.asset?.providerId === "routes:network")
+      if (road.asset?.providerId === "routes:network" &&
+          (!cut || road.asset.meshes.some(m=>m.surfaces?.some(r=>r.part.endsWith(".drive-ramp")))))
         return { at: piece.at, yaw: piece.yaw, meshes: road.asset.meshes };
       return undefined;
     };
@@ -320,6 +326,12 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
    * @returns Whether this optional modern precinct preserves local land-use intent. */
   function admitsVenue(walk: readonly XZ[]) {
     return walk.every(p => russianVenue(prepared?.contextAt(p))) && !prepared?.protectedLand?.(walk);
+  }
+  /** @param walk - Actual exterior industrial connector contours in metres.
+   * @returns Whether they avoid authored homes, mixed frontage and service plots. */
+  function admitsIndustry(walk:readonly XZ[]) {
+    return !!prepared && !prepared.protectedLand?.(walk) &&
+      !prepared.landUseOverlap?.(walk,["residential","service","mixed"]);
   }
   function admitsAmusement(walk:readonly XZ[]) {
     return !!prepared && publicParkWalk(prepared,walk);
@@ -393,22 +405,24 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
         .some(parcel => touches(parcel.bounds,body) || touches(parcel.bounds,mouth));
     }
     const work = placeRequired(prepared, siteFor, resolve, signal, defaults,
-      async ({ approach, surface, bounds, ground, venue, parkDeck, parkGrounds, reservations }) => {
+      async ({ approach, surface, bounds, ground, venue, parkDeck, industryDeck, parkGrounds, reservations }) => {
         if (parkGrounds && !publicGroundFree(parkGrounds, bounds, reservations.slice(0,-2))) return false;
         const signed=ingress(reservations,signal);
         const host=await signed(approach,2);
-        const fit=host&&stadiumEntry(approach,venue,host,surface,bounds,ground,
-          parkDeck ? admitsAmusement : admitsVenue, parkDeck ? "amusement" : undefined);
+        const admit=parkDeck ? admitsAmusement : industryDeck ? admitsIndustry : admitsVenue;
+        const receiver=parkDeck ? "amusement" : industryDeck ? "industry" : undefined;
+        const fit=host&&stadiumEntry(approach,venue,host,surface,bounds,ground,admit,receiver);
         if(!fit)return false;
-        if(!parkDeck)return true;
+        const deck=parkDeck ?? industryDeck;
+        if(!deck)return true;
         // The pad has a different genuine rim and the streets a different
         // physical course at each LOD. Reject a bad site before reserving
         // it, rather than letting an already visited park disappear nearby.
         for(const lod of [1,0] as const){
           const street=await signed(approach,lod);
           if(!street)return false;
-          const slab=await parkDeck(lod);
-          if(!slab||!stadiumEntry(approach,slab,street,surface,bounds,ground,admitsAmusement,"amusement"))return false;
+          const slab=await deck(lod);
+          if(!slab||!stadiumEntry(approach,slab,street,surface,bounds,ground,admit,receiver))return false;
         }
         return true;
       });
@@ -574,7 +588,7 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           signal,
           defaults ? {
             ground: surface, road: venueRoad,
-            admit: admitsVenue, admitAmusement: admitsAmusement,
+            admit: admitsVenue, admitAmusement: admitsAmusement, admitIndustry: admitsIndustry,
           } : undefined,
         );
         if (signal?.aborted) return stop();
@@ -606,7 +620,9 @@ export function openVectorGeneration(map: unknown, options: PageOptions = {}): P
           map.features.some(
             (f) => (f.role === "road" || f.role === "tram") && !f.id.startsWith("~auto:"),
           )
-            ? await buildUrban({ ...input, surveyAt, transitAt }, surface)
+            ? await buildUrban({ ...input, surveyAt, transitAt }, surface,
+                committedPlan.placements.flatMap(({obligation}) =>
+                  obligation.approach?.industrialStreet ? [obligation.approach] : []))
             : { instances: [], dependencies: [], reservations: [], issues: [] };
         if (signal?.aborted) return stop();
         const actualGround = presentedGround(surface, signal);

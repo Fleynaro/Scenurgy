@@ -28,6 +28,7 @@ import { corners, heading, offset } from "./metric";
 
 const lotLimit = 18;
 const surveyLimit = 6;
+const housingClearance = {thermal:26, refinery:80} as const;
 
 function area(a: Area) {
   let value = 0;
@@ -63,34 +64,32 @@ function access(road: Line, p: XZ) {
   });
 }
 
-/** Optional leases are nominated only on positively painted context areas
- * near a real authored access road. The ordinary required-placement pass
- * still surveys every complete native footprint/terrain/support against all
- * real roads, water, caves and source pins. No mesh is built on unrequested
- * legacy maps; no missed optional nomination becomes a layout error. */
+/** @param prepared - One normalized, signed vector drawing and its context queries.
+ * @returns Bounded optional plants on painted industry or an explicit work
+ * district. The required pass still surveys each building, terrain, and road
+ * receiver against caves, wet land, old fabric and pins. Omission is normal. */
 export function industrialObligations(prepared: Prepared): Obligation[] {
   const { map, contextAt } = prepared;
   if (map.mode !== "exterior") return [];
   const zones = map.features.filter(
     (f): f is Area =>
       f.kind === "area" &&
-      f.role === "context" &&
+      (f.role === "context" ||
+        (f.role === "district" && f.context?.landUse === "industrial")) &&
       (f.context?.industry ?? 0) >= 0.45,
   );
   if (!zones.length) return [];
-  const roads = spatialIndex(
-    map.features.flatMap((f) =>
-      f.kind === "line" &&
-      f.role === "road" &&
-      !f.id.startsWith("~auto:") &&
-      featureWidth(f) >= 8
-        ? [{ value: f, bounds: featureBounds(f) }]
-        : [],
-    ),
-  );
+  // An extended terminus can disappear when a different editor map or
+  // page halo opens. Only the original submitted street can sign this gate.
+  const roads = spatialIndex(prepared.authoredRoads.flatMap((road) =>
+    featureWidth(road) >= 8 ? [{value:road,bounds:featureBounds(road)}] : []));
   const dwellings = map.features.filter(
     (f): f is Area =>
-      f.kind === "area" && (f.role === "city" || f.role === "settlement"),
+      f.kind === "area" &&
+      (f.role === "city" || f.role === "settlement") &&
+      !f.id.startsWith("~auto:") &&
+      f.context?.landUse !== "industrial" &&
+      f.context?.landUse !== "service",
   );
   const result: Obligation[] = [];
   zones.sort(compareId);
@@ -108,6 +107,9 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
       .sort((a, b) => a.reach - b.reach || compareId(a.road, b.road));
     for (const join of joins.slice(0, surveyLimit)) {
       const c = contextAt(centre);
+      // A city outline is a population proxy, not a row of houses. Any
+      // waived centre distance on a drawn work district is replaced below
+      // by exclusive coverage of the actual buffered footprint.
       const programme = chooseIndustry(
         {
           id: zone.id,
@@ -125,7 +127,7 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
           use: "industrial",
           industry: c.industry ?? 0,
           settlementArea,
-          distanceFromHomes: Math.min(
+          distanceFromHomes: zone.role === "district" ? housingClearance.refinery : Math.min(
             ...neighbours.map((a) => separation(centre, a)),
           ),
         },
@@ -142,7 +144,7 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
         );
       const style = c.region === "russia" ? "russia" : "american";
       const cost = c.cost ?? 0.5;
-      const h = thermalPins(seed, style, cost);
+      const h = decodeThermal({...thermalPins(seed, style, cost), gateOpen:true});
       const r = refineryPins(seed, style, cost);
       const fit: { width: number; depth: number; params: Values }[] = refinery
         ? [1, 0.84, 0.68].map((scale) => {
@@ -174,9 +176,13 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
             }),
           ].map((params) => {
             const { width, depth } = thermalPlan(params);
-            return { width, depth, params };
+            // A generated plant has no viewer representation. The thermal
+            // decoder also fills the Gallery-only roof cutaway, and the world
+            // resolver rejects that field even when its value is zero.
+            const { cutaway: _galleryOnly, ...physical } = params;
+            return { width, depth, params: physical };
           });
-      const clearHomes = refinery ? 80 : 26;
+      const clearHomes = housingClearance[programme];
       let chosen: Obligation | undefined;
       for (const { width, depth, params } of fit) {
         // Local +Z is the actual access gate. Keep its kerb setback short,
@@ -189,14 +195,18 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
         );
         const footprint = corners(at, join.normal, width + 12, depth + 12);
         if (!footprint.every((p) => pointInPolygon(p, zone.points))) continue;
+        if (prepared.landUseOverlap?.(footprint, ["residential", "mixed", "service"]))
+          continue;
         if (footprint.some((p) => (contextAt(p).industry ?? 0) < 0.45))
           continue;
-        if (
-          footprint.some((p) =>
-            neighbours.some((a) => separation(p, a) < clearHomes),
-          )
-        )
-          continue;
+        if (footprint.some((p) => neighbours.some((a) => separation(p, a) < clearHomes))) {
+          // A drawn work district may sit inside a city outline. Its entire
+          // spacing band must be positively owned by industrial land, not
+          // just four points on a park, home or adjoining mixed plot.
+          const buffer = corners(at, join.normal, width + 12 + 2 * clearHomes,
+            depth + 12 + 2 * clearHomes);
+          if (zone.role !== "district" || !prepared.landUseCovers?.(buffer, ["industrial"])) continue;
+        }
         const gate = refinery
           ? refineryPlan(decodeRefinery(params)).gate.width
           : thermalPlan(decodeThermal(params)).gate.width;
@@ -205,6 +215,7 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
           width: gate,
           depth: 4.5,
           yaw: join.normal,
+          industrialStreet: { id: join.road.id, width: featureWidth(join.road) },
         };
         chosen = {
           id,
@@ -219,6 +230,7 @@ export function industrialObligations(prepared: Prepared): Obligation[] {
           points: [at],
           area: zone,
           optional: true,
+          streetPriority: "before-local-layout",
           approach,
         };
         break;

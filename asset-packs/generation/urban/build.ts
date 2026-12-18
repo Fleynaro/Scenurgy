@@ -18,11 +18,14 @@ import { fittedGarageThreshold, unopposedGarageThresholds, type GarageThreshold 
 import { directTraffic, realizeTraffic } from "./traffic";
 import { planUtilities, realizeUtilities } from "./utilities";
 import { LandSurface } from "../terrain/fields";
+import type { Obligation } from "../core/prepare";
+import { industrialDriveway } from "./venue-access";
 import { snowDrifts, type SnowRoad } from "../terrain/snowdrift";
 
 /**
  * @param input - Immutable worker request, owning rectangle and registry.
  * @param surface - Global signed shore and graded ground.
+ * @param industrial - Gate mouths already certified against the native road and compound at all LODs.
  * @returns Owner-only indexed geometry plus the non-recursive ghost demand.
  * A requested page can intersect both of a route's far ends without ever
  * owning its centre; it reads the same demand, not a second private copy.
@@ -30,6 +33,7 @@ import { snowDrifts, type SnowRoad } from "../terrain/snowdrift";
 export async function buildUrban(
   input: PageInput & SurveyInput,
   surface: Surface,
+  industrial: readonly NonNullable<Obligation["approach"]>[] = [],
 ): Promise<Parts> {
   input.signal?.throwIfAborted();
   const plan = streets(input, surface);
@@ -42,6 +46,17 @@ export async function buildUrban(
   // Lease crossings first. A rendered road on a neighbour's page cannot
   // guess at a garage mouth from the local visible building instances.
   const drives = new Map<string, CourtGate["cut"][]>();
+  // The cut belongs to the exact authored street owner. It does not depend
+  // on the separate page that owns the industrial site's building mesh.
+  for (const mouth of industrial) for (const piece of pieces) {
+    if (piece.source !== mouth.industrialStreet?.id) continue;
+    const cut = industrialDriveway(mouth, piece);
+    if (cut) {
+      const current = drives.get(piece.id) ?? [];
+      current.push(cut);
+      drives.set(piece.id,current);
+    }
+  }
   const district = await infill(layout, surface, plan, drives);
   // Certify optional waiting points only after ordinary access and yards.
   // Its extra survey must not influence the local layout or driveway leases.

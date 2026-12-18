@@ -12,7 +12,7 @@ A plan at (0,0) faces +Z in metres. +Y is up; positive yaw turns +Z towards +X. 
 
 | Group      | Pins and meaning                                                                                                                                                                                                                                                          |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Parcel     | `hallSpan`, `hallDepth` (metres), `floors`, `pitch` (metres/storey), `roof` for the main hall, `wings`, `firstWing` for inward-facing side halls; `lane` determines the gate and clearance, `fence` installs the live entrance, `racks` selects overhead service runs.    |
+| Parcel     | `hallSpan`, `hallDepth` (metres), `floors`, `pitch` (metres/storey), `roof` for the main hall, `wings`, `firstWing` for inward-facing side halls; `lane` determines the gate and clearance, `fence` installs the live entrance, `gateOpen` chooses the initial pose of its native leaves, `racks` selects overhead service runs.    |
 | Skyline    | `stacks`, `variation` (height scatter), `towers`, `doubleRow`, `diameter`, `height`, `waist`, `neck` and `flare` compose the cooling bank. The two arcs share a tangent at the throat. `steam` selects pale vapour independently of chimney smoke.                        |
 | Stack      | `stackHeight`, `stackRadius`, `stackTaper`, `stackPattern`, `stackBands`, `stackStart`, `stackColour`, `stackPale`, `stackRim`, `platforms`, `ladder` and `beacons` specify individual forms. `annex` installs an adjacent service building on the standalone asset only. |
 | Appearance | `soviet`, `modern` and `victorian` mix details; `cladding`, `abandonment`, `glazing`, `glassOpacity` describe service buildings. `interior` enables actual rooms at Near, `cutaway` lifts hall roofs for inspection, `seed` selects deterministic variation.              |
@@ -39,3 +39,7 @@ The original Industrial survey supplies halls, windows, doors, service rooms and
 Near adds bracing, ladders, rails and a two-sided tower skin. Mid keeps the volume and aperture, reducing tower sections and fit-out. Far drops the projecting walkways, most trim and individual legs, preserving active mouth centres, silhouette and access. High/Ultra refine the close-range angular sampling and stock joinery. The existing renderer supplies Eco, Standard, HD and Ultra HD stock responses independently; red and white stack bands both cut as concrete. Components share a material batch rather than allocating a draw per panel.
 
 Reproduce with `npx vitest run tests/integration/assets/thermal.test.ts --minWorkers=1 --maxWorkers=1`. Tests cover all presets at three distances, co-located lip geometry, placement extents, cold plan overlap, activity, damage and controls.
+
+[World generation](../../generation/urban/production-works.md#thermal-stations-and-refinery-compounds)
+opens the native gate leaves only for positively admitted compounds with an exact
+public curb connection. The Models default remains a closed gate that can be opened.
