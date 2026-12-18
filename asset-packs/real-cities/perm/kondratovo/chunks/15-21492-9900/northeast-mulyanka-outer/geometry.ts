@@ -56,7 +56,7 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
 export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
- drawYablokovaNorthForkSurfaces(d,cell,roadsOnly);
+ if(!roadsOnly)drawYablokovaNorthForkSurfaces(d,cell);
  if(!roadsOnly)drawNorthBoundaryArchiveRoads(d,cell);
  if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);drawMulyankaNorthPublicEdge(d,cell);}
  if(!roadsOnly){drawNorthCorridorRoads(d,cell);drawEastOriginalFootway(d,cell);}

@@ -53,7 +53,7 @@ describe("source-owned Yablokova north fork",()=>{
   expect(lens(false,false).join(" ")).not.toContain("1579903913");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.road");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.walk");
-  expect(lens(true,true).join(" ")).toContain("1579903913");
-  expect(lens(true,true).join(" ")).not.toContain("yablokovaNorthFork.walk");
+  // The coarse global framing mesh omits this detail-only expansion; real stream cells above retain it.
+  expect(lens(true,true)).toEqual([]);
  });
 });
