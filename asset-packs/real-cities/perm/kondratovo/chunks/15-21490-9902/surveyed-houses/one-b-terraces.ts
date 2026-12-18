@@ -1,3 +1,4 @@
+import {oneBEastWitnesses,reviewOneBEastWall} from "./one-b-east-front";
 import source from "./one-b-terraces.json";
 import {surveyedHouse,type HouseReview,type ReviewedWall} from "../../../construction/surveyed-house";
 import {bank,field} from "../../../construction/registered-openings";
@@ -17,8 +18,10 @@ function frontage(w:ReviewedWall):number|undefined {
     w.rect("roofTrim","roofCapTrim","fadedZincRoof",.04,L-.04,w.h-.21,w.h-.053,.055);
     return 0;
   }
+  const east=reviewOneBEastWall(w);
+  if(east!==undefined)return east;
   if(w.partId===SHOP){
-    // Archive verifies the attached low mass only. Its access and exact
+    // Archive verifies the other faces of the low mass. Its access and exact
     // storefront pattern are not asserted by the selected public photos.
     field(w,"uncertainShopMasonry","warmBand",0,L,w.plinth,w.h);
     return 0;
@@ -53,7 +56,8 @@ const design:HouseReview={
  description:"Дом №1Б: длинный уступчатый корпус с охристыми полосами, светлым кирпичом и длинными секциями остекления. Ступени крыши берутся из отдельных архивных объёмов. Противоположная сторона и витрины не проверены.",
  unobserved:{family:"plain",wall:"pale",detail:"pavement",bayM:3.47},
  fronts:{east:{family:"pale-panel",wall:"pale",detail:"baseGray",bayM:3.59}},
- sightings:["1408428307_648998307_23_1759224023","1408431176_649002596_23_1691910996","1408430591_648995679_23_1691911018"],
+ sightings:["1408428307_648998307_23_1759224023","1408431176_649002596_23_1691910996","1408430591_648995679_23_1691911018",...oneBEastWitnesses],
+ facadeEvidence:"West / south and long Kamskaya east street-facing wall fields; exact hidden bays and interior access not verified",
  limitedFrontage:true, streetPlinth:"baseGray", raisedRoofParts:capBase,buildObservedWall:frontage,
 };
 export const houseOneBTerraces=surveyedHouse(source,design);
