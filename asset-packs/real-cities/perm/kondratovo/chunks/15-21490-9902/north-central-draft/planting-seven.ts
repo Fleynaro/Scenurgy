@@ -40,4 +40,3 @@ export function drawSevenStreetBeds(s:Survey,at:(u:number,v:number)=>XZ,gameCell
   });
  });
 }
-
