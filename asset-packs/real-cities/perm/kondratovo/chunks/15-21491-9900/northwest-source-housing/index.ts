@@ -8,6 +8,7 @@ import {paintNorthStroiteleyFace} from "../../15-21492-9900/north-stroiteley-str
 import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade";
 import {Survey,observedCard,type XZ} from "../../../../../construction/observed-model";
 import generated from "./housing.generated.json";
+import {paintShkolnayaCorner} from "./shkolnaya-corner-frontages";
 
 type Box=readonly [number,number,number,number];
 interface Envelope {
@@ -43,6 +44,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(paintShosseynayaFoldedFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaCottageFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintShkolnayaCorner(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3},style);
  }
  const observedCream=!planOnly&&paintShosseynayaCreamGable(d,id,origin);
