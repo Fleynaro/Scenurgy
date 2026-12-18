@@ -17,10 +17,11 @@ describe("Kondratovo southeast first pass: atlas ownership, true envelopes and v
    const corners=src.parts.flatMap(p=>p.polys.flatMap(q=>q.rings.flat())).map(p=>[p[0]!/100,p[1]!/100]);
    for(const mode of ["panorama","archive"] as const){const s=new Survey(lod),f=owner.place(s,mode); const mesh=s.model().meshes;
     expect(f.archivedParts).toBe(src.parts.length);expect(f.displayedRoofMaxM).toBe(Math.max(...src.parts.map(p=>p.h??0)));
-    const bounds=[Infinity,-Infinity,Infinity,-Infinity];for(const m of mesh){
+    let highest=-Infinity;const bounds=[Infinity,-Infinity,Infinity,-Infinity];for(const m of mesh){
      expect(m.indices.length%3).toBe(0);expect(m.positions.every(Number.isFinite)).toBe(true);expect(m.normals?.every(Number.isFinite)).toBe(true);
-     for(let i=0;i<m.positions.length;i+=3){const x=m.positions[i]!,z=m.positions[i+2]!;bounds[0]=Math.min(bounds[0]!,x);bounds[1]=Math.max(bounds[1]!,x);bounds[2]=Math.min(bounds[2]!,z);bounds[3]=Math.max(bounds[3]!,z);}
+     for(let i=0;i<m.positions.length;i+=3){const x=m.positions[i]!,z=m.positions[i+2]!;highest=Math.max(highest,m.positions[i+1]!);bounds[0]=Math.min(bounds[0]!,x);bounds[1]=Math.max(bounds[1]!,x);bounds[2]=Math.min(bounds[2]!,z);bounds[3]=Math.max(bounds[3]!,z);}
     }
+    expect(highest).toBeCloseTo(f.displayedRoofMaxM,4);
     const original=[Math.min(...corners.map(p=>p[0]!)),Math.max(...corners.map(p=>p[0]!)),Math.min(...corners.map(p=>p[1]!)),Math.max(...corners.map(p=>p[1]!))];
     for(let i=0;i<4;i++)expect(Math.abs(original[i]!-bounds[i]!)).toBeLessThan(.25);
    }
@@ -32,5 +33,11 @@ describe("Kondratovo southeast first pass: atlas ownership, true envelopes and v
    const item=evidence.find(f=>f.id===owner.id)!;expect(new Set(item.reviewedStations).size).toBe(2);
    if(item.kind==="archive-only"){expect(item.witnesses).toHaveLength(0);expect(surfaces.some(s=>String(s.part).includes("glazing"))).toBe(false);}
   }
+ });
+ it("keeps the two witnessed loggia stacks and public porch in their own measured facade bays",()=>{
+  const owner=southeastDraftOwners.find(o=>o.id==="105861557")!,s=new Survey("mid");owner.place(s);const meshes=s.model().meshes,ids=meshes.flatMap(m=>(m.surfaces??[]).map(r=>String(r.part)));
+  const walls=meshes.find(m=>(m.surfaces??[]).some(r=>String(r.part).endsWith(".wall")));expect(walls?.stock).toBe("plaster");
+  for(const e of [73,79])expect(ids.filter(x=>x.includes(".edge0."+e+".observedLoggiaApron"))).toHaveLength(4);
+  expect(ids.filter(x=>x.endsWith(".observedPorchCap"))).toHaveLength(2);
  });
 });
