@@ -333,3 +333,34 @@ admitted high perpendicular junction retains its full
 crossing apron and unaffected outlets. This does not change the tram deck,
 setback, gauge, alignment or an independently authored public road, and
 does not install vehicle routing or obstacle proxies.
+
+### Crossing an ascending or descending tram approach
+
+A signed raised guideway can cross an ordinary road before its level
+section, but only once both layers physically fit. A full outer cut
+includes customer-free length alongside the two motor bands. Do not
+reject a bridge merely because its rail datum is lower out there.
+
+On a single straight modern tram alignment with certified motor bands,
+the [native aperture survey](projection.ts) takes the extrema of the
+actual clipped road and footway sockets. These bound the non-reflex
+four-arm fan. The span between the inner and outer cuts retains two
+physically clear driving bands **beside** the raised track. The
+[rail check](transit.ts) evaluates the same piecewise-linear deck
+panels used by the projector at the fan's two limiting stations,
+keeping the existing **5.55 m rail-datum** requirement. The riser,
+piers and lower pavement are not moved; the hub span has no support
+column in the traffic box. An ordinary public road never acquires a
+drive lane through the guideway itself.
+
+Neither competing services, superimposed lines, terrain post-fit,
+shore structures, protected land nor an unpartitioned bend use this
+secondary test. A genuinely low crossing still reports the original
+conflict and retains the lower road rather than filling the box with a
+low tram girder. There is no moving-vehicle or timetable logic.
+
+The [native clearance regressions](../../../tests/integration/vector/raised-tram-clearance.test.ts)
+use a near-orthogonal civic collector and an oblique four-lane road in
+different signed worlds. They follow tyre contacts under the installed
+mesh and verify all four running heads at both approach seams in Near
+and Horizon; a low placement retains its refusal.

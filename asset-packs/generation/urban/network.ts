@@ -11,14 +11,14 @@ import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
 import { inBounds } from "../core";
 import { expand, touches } from "../core/spatial";
 import { districts, roadY, type Run, type District, type SurveyInput } from "./district";
-import { address, distance, heading, hits, interpolate, offset, relative, sweep } from "./metric";
+import { address, corners, distance, heading, hits, interpolate, offset, relative, sweep } from "./metric";
 import { station, stitch, strokes, subdivide } from "./strokes";
 import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
 
 import { tramPlan, spanCourse, hubCourses } from "./transit";
 import { localJunctionRadiusLimit, shareStaggeredThroat, trim, type Junction } from "./junction";
 import { fitAcuteAprons } from "./acute-apron";
-import { allocate } from "./projection";
+import { allocate, raisedCrossingAperture } from "./projection";
 import { turnHeadClaims } from "./turn-head";
 import { closeInterruptedStreets } from "./local-reconnect";
 import { fitAnnularJunctions } from "./roundabout-sites";
@@ -226,12 +226,14 @@ function runsFor(
 
 /** @param point - Local hub. @param surface - Hydrology profile.
  * @param plan - Transit membership. @param issues - Insufficient clearance.
+ * @param input - Optional authoritative survey for a possibly raised crossing.
  * @returns The actual native road mouth geometry between the cut intervals. */
 function hub(
   point: Junction,
   surface: Surface,
   plan: ReturnType<typeof tramPlan>["plan"],
   issues: Issue[],
+  input?: SurveyInput,
 ): RoadPiece {
   const { p, radius, arms } = point;
   const first = arms[0];
@@ -251,7 +253,21 @@ function hub(
       ...(point.leftTurnPocket===links.length && {pocketApproach:true as const}) });
     nodes.push({ ...v, y: 0 });
   }
-  const tram = hubCourses(plan, arms, nodes.slice(1), p, issues);
+  const tram = hubCourses(plan, arms, nodes.slice(1), p, issues, input && (course => {
+    const owner = input.surveyAt?.(p);
+    const land = owner?.surface ?? surface;
+    const map = owner?.map ?? input.map;
+    const protectedLand = owner?.protectedLand ?? input.protectedLand;
+    const full = radius * 2 + 8;
+    // One stable owner surveys both landings. Relief would be sampled at
+    // different vertices by the deck and roadway; a shoreline may need
+    // shared bridge stock. Neither case gets the flat apron clearance.
+    if (map.context?.urbanRelief || map.features.some(f => f.context?.urbanRelief) ||
+        land.wetDistance(p) <= Math.SQRT2 * full / 2 ||
+        protectedLand?.(corners(p, yaw, full, full))) return;
+    return raisedCrossingAperture({ nodes, links, tram: [course] },
+      input.contextAt?.(p) ?? map.context ?? {}, course);
+  }));
   return {
     source: first.run.source,
     id: address("hub", station(p)),
@@ -477,7 +493,7 @@ function projectGraph(
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < localJunctionRadiusLimit &&
         inBounds(expand(area, n.radius + 15), n.p)) {
-      pieces.push(hub(n, surface, tram, issues));
+      pieces.push(hub(n, surface, tram, issues, input));
     }
   }
   // Do not infer parcel access from a route name, a raw diagonal or a

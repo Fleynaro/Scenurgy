@@ -3,7 +3,7 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Lod, XYZ } from "../contracts";
 import type { TramCourse } from "./types";
-import { tramFrame } from "./transit";
+import { tramFrame, tramHubBays } from "./transit";
 import { curbStopStock, tramGantryStock, type CurbStop } from "./tram-stop-access";
 
 type Frame = ReturnType<typeof tramFrame>;
@@ -134,7 +134,7 @@ export function projectTram(
     const name = "tram." + String(k) + ".";
     const length = Math.hypot(track.a.x - track.b.x, track.a.z - track.b.z);
     const frame = (t: number) => tramFrame(track, t);
-    const spans = track.bend ? 8 : track.height ? Math.ceil(length / 5) : 1;
+    const spans = track.bend ? tramHubBays : track.height ? Math.ceil(length / 5) : 1;
     const raised = track.height > 0;
     for (let i = 0; i < spans; i++) {
       const a = frame(i / spans),

@@ -15,7 +15,7 @@ import {
   type RoadSurfaceLook,
 } from "@scenurgy/routes-pack/roadway";
 import type { Context, Lod, ResolveRequest } from "../contracts";
-import type { RouteSpec, StreetLink } from "./types";
+import type { RouteSpec, StreetLink, TramCourse } from "./types";
 
 type RoadSectionEdit = NonNullable<RoadLink["section"]>;
 // Unlike an authored section override, every allocation fills these five
@@ -266,6 +266,59 @@ export function finish(context: Context, route?: RouteSpec, seed = 0): RoadEdits
         jointPitch: 0,
       }),
   };
+}
+
+/** @param route - The complete, unmodified native four-arm junction.
+ * @param context - Its public street finish and section. @param rail -
+ * A straight raised service across two of the surveyed mouths.
+ * @returns Fractional rail interval over the entire internal motor/footway
+ * fan. The outer lengths along the raised alignment carry only certified
+ * motor bands beside the guideway. No curved, historic, overlapping or
+ * unpartitioned stock is accepted in this secondary clearance test. */
+export function raisedCrossingAperture(
+  route: RouteSpec, context: Context, rail: TramCourse,
+): readonly [number, number] | undefined {
+  if ((context.era ?? "modern") !== "modern" || route.links.length !== 4 ||
+      route.nodes.length !== 5 || route.nodes.some(n => n.y || n.supportY !== undefined ||
+        n.setback !== undefined || n.roundaboutRadius !== undefined) ||
+      route.links.some(l => l.from !== 0 || l.use || l.deck || l.walks || l.bend ||
+        l.transitOnly || l.pocketApproach)) return;
+  const length = Math.hypot(rail.b.x - rail.a.x, rail.b.z - rail.a.z);
+  if (length < 2 || Math.hypot(rail.a.x + rail.b.x, rail.a.z + rail.b.z) > 1e-6) return;
+  const x = (rail.b.x - rail.a.x) / length, z = (rail.b.z - rail.a.z) / length;
+  const side = route.links.flatMap(link => link.raisedTramRoadBands ? [] : [route.nodes[link.to]]);
+  const [a, b] = side;
+  if (side.length !== 2 || !a || !b || Math.hypot(a.x + b.x, a.z + b.z) > 1e-6 ||
+      Math.abs(a.x * x + a.z * z) > Math.hypot(a.x, a.z) * .42) return;
+  // The non-reflex central fan is formed from the actual clipped road
+  // and sidewalk socket edges, not the outer visibility setback.
+  // Each fan face is triangular, so its axial extrema are these corners
+  // or the hub origin. Any protruding rail over a side lane would also
+  // invalidate the very same native motor partition used at projection.
+  const { spans } = planNetwork(graph(route, context), roadSettings(finish(context, route)));
+  let first = .5, last = .5, trackArms = 0;
+  for (const [i, span] of spans.entries()) {
+    if (route.links[i]?.raisedTramRoadBands) {
+      const n = route.nodes[route.links[i].to];
+      if (!n || Math.min(Math.hypot(n.x - rail.a.x, n.z - rail.a.z),
+        Math.hypot(n.x - rail.b.x, n.z - rail.b.z)) > 1e-6 ||
+        !raisedRailMotorPartition(span.p.lanes, span.p.laneWidth)) return;
+      trackArms++;
+    }
+    const mouths = span.ports.filter(port => port.id === "start" || port.id.startsWith("start."));
+    if (!mouths.some(port => port.surface === "road")) return;
+    for (const port of mouths) for (const side of [-1, 1]) {
+      const d = side * port.width / 2;
+      const t = ((port.center[0] + port.right[0] * d - rail.a.x) * x +
+        (port.center[2] + port.right[2] * d - rail.a.z) * z) / length;
+      first = Math.min(first, t);
+      last = Math.max(last, t);
+    }
+  }
+  // A separate cross arm projecting outside the fan into either slab
+  // socket removes the proof; do not extrapolate beyond this assembly.
+  if (trackArms === 2 && first > 0 && last < 1) return [first, last];
+  return;
 }
 
 /** Share the roadway builder's measured setup, not a second approximate

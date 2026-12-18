@@ -252,9 +252,25 @@ export function tramHeight(track: Pick<TramCourse, "length" | "height">, s: numb
   return track.height * t * t * (3 - 2 * t);
 }
 
+/** Hub slopes and deck panels have the same sampling stations. */
+export const tramHubBays = 8;
+
+/** @param track - An open rising or falling tram course over a live road.
+ * @param t - Fraction of the actual straight centreline. @returns The
+ * installed rail datum; a native deck panel interpolates between precisely
+ * these two samples, not the underlying cubic gradient between panels. */
+function installedTramHeight(track: TramCourse, t: number) {
+  const k = Math.min(tramHubBays - 1, Math.floor(t * tramHubBays));
+  const first = tramHeight(track, track.start + (track.end - track.start) * k / tramHubBays);
+  const next = tramHeight(track, track.start + (track.end - track.start) * (k + 1) / tramHubBays);
+  return first + (next - first) * (t * tramHubBays - k);
+}
+
 /** @param plan - Transit membership. @param arms - Surveyed radial legs.
  * @param mouths - Their trimmed endpoints relative to the hub, in arm order.
  * @param p - World centre of the road intersection. @param issues - Invalid crossings.
+ * @param aperture - Optional flat-road survey of the native drivable
+ * fan; never a request to move either source course or lower its limit.
  * @returns The same track gauge and terminal tangents as the approach spans.
  * A quadratic from trimmed socket to trimmed socket bends through the
  * junction; the radial origin controls its tangent but isn't a hard kink. */
@@ -264,6 +280,7 @@ export function hubCourses(
   mouths: readonly XZ[],
   p: XZ,
   issues: Issue[],
+  aperture?: (course: TramCourse) => readonly [number, number] | undefined,
 ) {
   const pairs = new Map<
     string,
@@ -303,23 +320,7 @@ export function hubCourses(
       });
       continue;
     }
-    if (arms.length > 2 && track.height > 0) {
-      const low = Math.min(tramHeight(track, start), tramHeight(track, end));
-      const high = Math.max(tramHeight(track, start), tramHeight(track, end));
-      // The lower street can carry overhead wires. Their full messenger
-      // envelope must fit, not just the height of an ordinary road vehicle.
-      const clearance = [...pairs.keys()].some((other) => other !== track.id) ? 6.4 : 5.55;
-      if (high > 0 && low < clearance) {
-        issues.push({
-          code: "conflict",
-          source: track.id,
-          message:
-            "Tram climb obstructs cross-street headroom; move the junction to the level section.",
-        });
-        continue;
-      }
-    }
-    result.push({
+    const course: TramCourse = {
       id: track.id,
       width: track.width,
       height: track.height,
@@ -330,7 +331,37 @@ export function hubCourses(
       end,
       hub: true,
       bend: true,
-    });
+    };
+    if (arms.length > 2 && track.height > 0) {
+      const low = Math.min(tramHeight(track, start), tramHeight(track, end));
+      const high = Math.max(tramHeight(track, start), tramHeight(track, end));
+      // The lower street can carry overhead wires. Their full messenger
+      // envelope must fit, not just the height of an ordinary road vehicle.
+      const clearance = [...pairs.keys()].some((other) => other !== track.id) ? 6.4 : 5.55;
+      if (high > 0 && low < clearance) {
+        // A branch containing a wire, a branch without separated bands, or
+        // a steep/ambiguous site still needs the older whole-hub clearance.
+        // Only an ordinary signed road gets the smaller, measured aperture.
+        const window = !track.automatic && pairs.size === 1 && group.length === 2 &&
+          start >= 0 && end <= track.length && end > start &&
+          arms.every(({ run }) => run.hard && !run.socket && !run.overRiver) &&
+          group.every(({ track: leg }) => leg.roadBands)
+          ? aperture?.(course) : undefined;
+        // The open authored profile rises to a plateau, then falls. Its
+        // sampled linear stock has no interior minimum below both edges.
+        if (!window || Math.min(installedTramHeight(course, window[0]),
+          installedTramHeight(course, window[1])) < clearance + 1e-5) {
+          issues.push({
+            code: "conflict",
+            source: track.id,
+            message:
+              "Tram climb obstructs cross-street headroom; move the junction to the level section.",
+          });
+          continue;
+        }
+      }
+    }
+    result.push(course);
   }
   if (result.filter((track) => track.height > 0).length > 1)
     issues.push({
