@@ -1,4 +1,5 @@
 import {rail} from "../../../../construction/street-rail";
+import {placeSixAPublicFixtures} from "./streets/six-a-continuity/landing";
 import {crown,bush} from "../../../../construction/street-plants";
 import { Survey, observedCard, type XZ, type XYZ } from "../../../../construction/observed-model";
 import { plazaArtCard, placePlaza } from "./public-plaza";
@@ -60,7 +61,7 @@ export function drawFixtures(d:Survey){
  tree(d,"streetTree",points.streetTree.x,points.streetTree.z,5.8,2.18,7);
  tree(d,"yardTree",points.yardTree.x,points.yardTree.z,3.8,1.45,3);
  for(const [i,p] of shrubs.entries())bush(d,"facadeShrub."+i,p[0],p[1],i===0?1.63:1.88);
- return {publicFlowerbeds:1,observedSculptures:1,signedCrossingPosts:2,treesFromPanoramas:2,shrubsFromPanoramas:2,virtualParkingPoses:parkingSlots.length,
+ return {...placeSixAPublicFixtures(d),publicFlowerbeds:1,observedSculptures:1,signedCrossingPosts:2,treesFromPanoramas:2,shrubsFromPanoramas:2,virtualParkingPoses:parkingSlots.length,
   parkingOrientation:"degrees clockwise from north; slots are metadata only",unconfirmedTrafficLights:0};
 }
 

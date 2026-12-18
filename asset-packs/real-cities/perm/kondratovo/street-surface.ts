@@ -5,6 +5,7 @@ import { vergeCurb } from "./chunks/15-21490-9903/streets/curb-observations";
 import { parkingBayOutline } from "./chunks/15-21490-9903/streets/parking-bay";
 import { crossingFinish } from "./chunks/15-21490-9903/streets/finishes";
 import { vergeBlades } from "./verge-detail";
+import {drawSixAPublicApproach,ownsSixAPublicLip,sourceWalkKeeps} from "./chunks/15-21490-9903/streets/six-a-continuity/landing";
 /** Geometry is in local metres. Paths are [one open line] or polygon outer+hole rings. */
 export interface StreetFeature {
  readonly key:string; readonly id:string; readonly layer:string; readonly sourceIndex:number;
@@ -150,6 +151,7 @@ export function buildNorthernApron(objects:readonly StreetFeature[]):GalleryMesh
 }
 export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", lod:StreetLod="near"):GalleryModel{
  const meshes:GalleryMesh[]=[];const crossings=survey.objects.filter(f=>f.kind==="crossing");let constrained=0;
+ let sixAApproach:GalleryModel["facts"];
  // A single neutral display support is added outside this source builder; there is no stacked
  // rectangle at the crop boundary competing with it for sub-centimetre depth precision.
  const bay=survey.tile.y===9903&&category!=="green"?parkingBayOutline(survey.objects):undefined;
@@ -160,6 +162,19 @@ export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", l
  for(const f of survey.objects){
   if(category==="green"&&f.kind!=="lawn"||category==="streets"&&f.kind==="lawn")continue;
   const path=f.paths[0];if(!path||path.length<2)continue;
+  if(ownsSixAPublicLip(survey,f)){
+   // Keep semantically named archive strips to either side. Only the short
+   // unphysical raised portion on the real driveway is replaced.
+   const x=new Triangles();
+   for(const segment of sourceWalkKeeps){
+    const a=ribbon(segment,1.75,.081,true),next=x.positions.length/3;
+    x.positions.push(...a.positions);x.normals.push(...a.normals);x.indices.push(...a.indices.map(i=>i+next));
+   }
+   meshes.push(x.mesh("perm/kondratovo/"+f.key,"footway",palette.walk,"paving"));
+   const detailed=drawSixAPublicApproach(lod,survey.objects.some(r=>r.id==="1667471"&&r.kind==="lawn"));
+   meshes.push(...detailed.meshes);sixAApproach=detailed.facts;
+   continue;
+  }
   const profile=f.kind==="carriageway"?roadWidth(f,crossings):{width:0,count:0};if(northPreview&&f.id==="11852634")profile.width=anchorLaneWidth(survey.objects)??profile.width;if(profile.count)constrained++;
   const original=northPreview&&f.id===anchorPaint.sourceId;
   const marking=northPreview?(original?{extent:anchorPaint.extent,yellow:true}:undefined):crossingFinish[f.id];
@@ -187,5 +202,5 @@ export function buildSurfaces(survey:StreetSurvey,category?:"streets"|"green", l
    if(vergeCurb[f.id]||(northPreview&&f.id==="1850470")){const kerb=vergeEdge(f,survey.bounds,lod);if(kerb.indices.length)meshes.push(kerb.mesh("perm/kondratovo/"+f.key+"/kerb","observed-verge-kerb",[.606,.601,.565],"concrete"));}
   }
  }
- return {meshes,facts:{"Map source tile":survey.tile.z+"/"+survey.tile.x+"/"+survey.tile.y,"Named source features":survey.objects.length,"Roads with crossing-span evidence":constrained,"Road width":"mapped transverse crossing spans where available, class estimates otherwise; no measured curb polygons","Ground height":"local datum, no claimed terrain survey","Parking":"semantic evidence, no vehicle meshes"}};
+ return {meshes,facts:{...sixAApproach,"Map source tile":survey.tile.z+"/"+survey.tile.x+"/"+survey.tile.y,"Named source features":survey.objects.length,"Roads with crossing-span evidence":constrained,"Road width":"mapped transverse crossing spans where available, class estimates otherwise; no measured curb polygons","Ground height":"local datum, no claimed terrain survey","Parking":"semantic evidence, no vehicle meshes"}};
 }
