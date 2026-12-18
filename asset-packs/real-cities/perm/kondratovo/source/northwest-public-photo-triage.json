@@ -1,0 +1,236 @@
+{
+  "recordedAt": "2026-12-18T13:55:48.777Z",
+  "scope": "NW visual triage: local image availability is not exhaustive survey coverage",
+  "lookupWindow": {
+    "west": 56.096,
+    "east": 56.103,
+    "south": 57.9759,
+    "north": 57.9805
+  },
+  "downloaded": 110,
+  "knownCandidatesWithoutImage": 0,
+  "seenDiscoveryJobs": 27,
+  "datesInWindow": [
+    "2023-08",
+    "2025-09"
+  ],
+  "coarseOwnerCount": 53,
+  "positiveOwners": [
+    "1580456644",
+    "1580473564",
+    "1580474764",
+    "1580474964",
+    "1580475834",
+    "1580607134",
+    "3115918087",
+    "3115924457",
+    "3904384920",
+    "57228563",
+    "772955985"
+  ],
+  "unresolvedWithPairedAngleReview": [
+    {
+      "sourceGroup": "1580431774",
+      "reason": "one-oblique-sighting-second-view-in-foliage",
+      "reviewedPublicStations": [
+        "1408397448_648978454_23_1759223495",
+        "1408394710_648979409_23_1759223498"
+      ]
+    },
+    {
+      "sourceGroup": "1580456574",
+      "reason": "mixed-neighbour-roofs",
+      "reviewedPublicStations": [
+        "1408403277_648976366_23_1759223487",
+        "1408406307_648975243_23_1759223483"
+      ]
+    },
+    {
+      "sourceGroup": "1580456674",
+      "reason": "upper-edges-hidden-by-mature-trees",
+      "reviewedPublicStations": [
+        "1408400342_648977455_23_1759223491",
+        "1408397448_648978454_23_1759223495"
+      ]
+    },
+    {
+      "sourceGroup": "1580473234",
+      "reason": "other-owners-1580473564-and-1580473604-dominate",
+      "reviewedPublicStations": [
+        "1408392038_648981026_23_1759223503",
+        "1408390404_648983653_23_1759223508"
+      ]
+    },
+    {
+      "sourceGroup": "1580473684",
+      "reason": "one-possible-surface-other-angles-blocked-by-foliage-or-neighbour",
+      "reviewedPublicStations": [
+        "1408387421_648988785_23_1759223517",
+        "1408387588_648995219_23_1691910163"
+      ]
+    },
+    {
+      "sourceGroup": "3904442340",
+      "reason": "canopy-fragments-obscured-identity-unresolved",
+      "reviewedPublicStations": [
+        "1408410214_648983698_23_1759223867",
+        "1408411210_648989604_23_1691910478"
+      ]
+    },
+    {
+      "sourceGroup": "3904449850",
+      "reason": "green-canopy-silhouette-broader-than-source-need-matched-endpoints",
+      "reviewedPublicStations": [
+        "1408410017_648986932_23_1759223872",
+        "1408410214_648983698_23_1759223867"
+      ]
+    },
+    {
+      "sourceGroup": "3904511510",
+      "reason": "branches-and-fence-in-both-directions",
+      "reviewedPublicStations": [
+        "1408386753_648991963_23_1759223522",
+        "1408387421_648988785_23_1759223517"
+      ]
+    },
+    {
+      "sourceGroup": "3905340820",
+      "reason": "several-low-volumes-behind-trees",
+      "reviewedPublicStations": [
+        "1408400342_648977455_23_1759223491",
+        "1408397448_648978454_23_1759223495"
+      ]
+    },
+    {
+      "sourceGroup": "4178872803",
+      "reason": "foreground-overlap-no-distinct-envelope",
+      "reviewedPublicStations": [
+        "1408400342_648977455_23_1759223491",
+        "1408403277_648976366_23_1759223487"
+      ]
+    },
+    {
+      "sourceGroup": "4346301886",
+      "reason": "red-gable-belongs-to-higher-owner-1580456644",
+      "reviewedPublicStations": [
+        "1408403277_648976366_23_1759223487",
+        "1408406307_648975243_23_1759223483"
+      ]
+    },
+    {
+      "sourceGroup": "6798526304",
+      "reason": "foliage-and-preexisting-neighbour-ambiguity",
+      "reviewedPublicStations": [
+        "1408400342_648977455_23_1759223491",
+        "1408403277_648976366_23_1759223487"
+      ]
+    },
+    {
+      "sourceGroup": "6798527104",
+      "reason": "nearer-screening-of-confirmed-house-1580456644",
+      "reviewedPublicStations": [
+        "1408400342_648977455_23_1759223491",
+        "1408397448_648978454_23_1759223495"
+      ]
+    },
+    {
+      "sourceGroup": "6798531424",
+      "reason": "nearer-confirmed-porch-1580474764",
+      "reviewedPublicStations": [
+        "1408386753_648991963_23_1759223522",
+        "1408387421_648988785_23_1759223517"
+      ]
+    },
+    {
+      "sourceGroup": "6799072804",
+      "reason": "several-overlapping-roofs-without-an-independent-match",
+      "reviewedPublicStations": [
+        "1408388829_648986236_23_1759223512",
+        "1408392038_648981026_23_1759223503"
+      ]
+    },
+    {
+      "sourceGroup": "6799072814",
+      "reason": "shared-angular-sector-of-adjoining-low-volumes",
+      "reviewedPublicStations": [
+        "1408394710_648979409_23_1759223498",
+        "1408397448_648978454_23_1759223495"
+      ]
+    },
+    {
+      "sourceGroup": "6799072824",
+      "reason": "shared-angular-sector-of-adjoining-low-volumes",
+      "reviewedPublicStations": [
+        "1408394710_648979409_23_1759223498",
+        "1408397448_648978454_23_1759223495"
+      ]
+    },
+    {
+      "sourceGroup": "6992499770",
+      "reason": "foreground-tree-and-no-positive-wall-parallax",
+      "reviewedPublicStations": [
+        "1408403277_648976366_23_1759223487",
+        "1408406307_648975243_23_1759223483"
+      ]
+    },
+    {
+      "sourceGroup": "6992599420",
+      "reason": "barely-visible-roof-segment-among-trees",
+      "reviewedPublicStations": [
+        "1408397448_648978454_23_1759223495",
+        "1408400342_648977455_23_1759223491"
+      ]
+    },
+    {
+      "sourceGroup": "6992608950",
+      "reason": "single-red-roof-gap-second-direction-obstructed",
+      "reviewedPublicStations": [
+        "1408387463_648996364_23_1691910168",
+        "1408386467_648994927_23_1759223527"
+      ]
+    },
+    {
+      "sourceGroup": "6992609000",
+      "reason": "only-distant-roof-glimpses-among-foreground-trees",
+      "reviewedPublicStations": [
+        "1408392038_648981026_23_1759223503",
+        "1408400342_648977455_23_1759223491"
+      ]
+    }
+  ],
+  "otherDrafts": "No second eligible 3-D screen direction in this bounded local pass; this is not evidence that a better street view cannot exist. Source geometry remains independently available.",
+  "reviewThreshold": "At least four of nine centre/boundary 3-D test lines not behind another archived building, a second station >15 m away, angular size >5.4 degrees, distance to footprint under 98 m. This filter does not detect foliage or certify any facade.",
+  "upgradeTargets": [
+    "1408394710_648979409_23_1759223498",
+    "1408406307_648975243_23_1759223483",
+    "1408387421_648988785_23_1759223517"
+  ],
+  "upgradeTargetsCurrentPixels": [
+    1920,
+    737
+  ],
+  "operatorNote": "Originals are held by mapToGame; no photo is embedded. A higher-resolution repeat may resolve some visible edges; it cannot reveal a hidden facade or establish ownership by proximity.",
+  "remainingDraftGroupsNotInPairQueue": [
+    "1580457044",
+    "3786344570",
+    "3905202270",
+    "4178858983",
+    "4346350376",
+    "4346372696",
+    "6798527004",
+    "6798527014",
+    "6798527074",
+    "6798527094",
+    "6798531404",
+    "6798531464",
+    "6798556134",
+    "6798906564",
+    "6987491450",
+    "6987491640",
+    "6992599430",
+    "6992608930",
+    "6992608940",
+    "6992608980",
+    "6992609010"
+  ]
+}
