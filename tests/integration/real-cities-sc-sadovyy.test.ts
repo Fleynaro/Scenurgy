@@ -20,6 +20,9 @@ describe("Sadovyy Lane | independent surveyed street draft",()=>{
   for(const tri of d.shoulders){const a=tri.reduce((n,p)=>n+p[0]!,0)/3,b=tri.reduce((n,p)=>n+p[1]!,0)/3;expect(pointLine(a,b)).toBeGreaterThan(3.24);}
   const s=new Survey("near");drawSouthCentralStreets(s);const meshes=s.model().meshes;
   expect(meshes.every(m=>Array.from(m.positions).every(Number.isFinite))).toBe(true);
+  const apron=meshes.find(m=>m.surfaces?.some(r=>r.part.endsWith(".wear")))!;
+  // Same real-city paving palette as the existing archive road (RGB within 1/255), same stock strength.
+  expect(apron.stockStrength).toBe(.37);const base=[.423,.416,.398];expect(apron.color.every((ch,i)=>Math.abs(ch-base[i]!)<.004)).toBe(true);
   expect(meshes.flatMap(m=>m.surfaces??[]).some(a=>a.part.includes("parking")||a.part.includes("paint"))).toBe(false);
   expect(Math.hypot(d.east.at(-1)![0]!-d.west.at(-1)![0]!,d.east.at(-1)![1]!-d.west.at(-1)![1]!)).toBeGreaterThan(7.5);
  });
