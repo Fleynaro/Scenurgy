@@ -1,14 +1,14 @@
 
 import type {Survey,XYZ,XZ} from "../../../../../construction/observed-model";
 
-/** Four visible boundaries of the red rubber pad, two empty seating benches,
+/** Conservative swing-side rectangle of the red rubber pad, two empty seating benches,
  * bin and single swing bay. Panorama 1408527723_648883983_23_1788415087,
  * ground-ray interpretation 2.2m above a local flat datum, nominal tolerances
  * roughly 0.6–2m. No reference photograph is shipped or used for lighting.
  */
 export const eastCourt={
   cell:"x12-z11", source:"1408527723_648883983_23_1788415087",
-  pad:[[1161.098,1134.311],[1181.700,1123.287],[1174.456,1117.206],[1170.286,1122.131]],
+  pad:[[1177.530,1128.212],[1181.700,1123.287],[1174.456,1117.206],[1170.286,1122.131]],
   swing:[[1175.669,1122.669],[1177.259,1120.500]],
   seating:[[[1160.940,1121.342],[1162.669,1122.939]],[[1157.001,1124.427],[1159.298,1125.692]]],
   bin:[1160.003,1126.772],
