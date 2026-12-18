@@ -1,0 +1,739 @@
+{
+  "sector": "NW",
+  "redSelection": 69,
+  "alreadyAuthored": [
+    "105867266",
+    "1580457014",
+    "1580473324",
+    "1580473604",
+    "1580473654",
+    "1580474634",
+    "1580474854",
+    "1580516314",
+    "2048267090",
+    "2048267340",
+    "2048267370",
+    "3904205980",
+    "4346531936",
+    "57228228",
+    "57228419",
+    "6799072834"
+  ],
+  "drafts": [
+    {
+      "id": "1580431774",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": "6",
+      "x": -147.02,
+      "z": 232.26,
+      "parts": 2,
+      "sourceHeights": [
+        null,
+        6
+      ],
+      "provisionalHeightM": 3,
+      "comparisonOwners": [
+        "3904205980",
+        "6799072234",
+        "4155247226",
+        "6985991040",
+        "4178889603"
+      ]
+    },
+    {
+      "id": "1580456574",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": null,
+      "x": -65.09,
+      "z": 257.19,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 6,
+      "comparisonOwners": [
+        "1580488574",
+        "1580487994",
+        "1580487394",
+        "1580487194",
+        "1580488664"
+      ]
+    },
+    {
+      "id": "1580456644",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "4",
+      "x": -101,
+      "z": 248.76,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 6,
+      "comparisonOwners": [
+        "3530479445",
+        "1580480124",
+        "1580484914",
+        "1580479574",
+        "1580481104"
+      ]
+    },
+    {
+      "id": "1580456674",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "5",
+      "x": -118.61,
+      "z": 242.09,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 6,
+      "comparisonOwners": [
+        "1580486774",
+        "6798526304",
+        "4346372696",
+        "3530479445",
+        "1580480124"
+      ]
+    },
+    {
+      "id": "1580457044",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -218.79,
+      "z": 231.63,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "1580473234",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "13",
+      "x": -259.76,
+      "z": 152.08,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 6,
+      "comparisonOwners": [
+        "1580479574",
+        "1580481104",
+        "1580484914",
+        "2048267370",
+        "7114210149"
+      ]
+    },
+    {
+      "id": "1580473564",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "15",
+      "x": -243.08,
+      "z": 131.13,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 9,
+      "comparisonOwners": [
+        "772956065",
+        "1580618124",
+        "1580486064",
+        "105869731",
+        "105887807"
+      ]
+    },
+    {
+      "id": "1580473684",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "16",
+      "x": -256.57,
+      "z": 99.71,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 6,
+      "comparisonOwners": [
+        "3530479445",
+        "1580480124",
+        "1580486774",
+        "1580484914",
+        "1580479574"
+      ]
+    },
+    {
+      "id": "1580474764",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -251.5,
+      "z": 43.97,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "1580474964",
+      "tile": "15-21490-9903",
+      "type": "urban-residential",
+      "number": "37/3",
+      "x": -268.98,
+      "z": -71.65,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 6,
+      "comparisonOwners": [
+        "7114210149",
+        "1580479504",
+        "1580480364",
+        "2048267370",
+        "1580390954"
+      ]
+    },
+    {
+      "id": "1580475834",
+      "tile": "15-21490-9903",
+      "type": "urban-residential",
+      "number": "35",
+      "x": -272.31,
+      "z": -116.29,
+      "parts": 1,
+      "sourceHeights": [
+        null
+      ],
+      "provisionalHeightM": 8,
+      "comparisonOwners": [
+        "1580480064",
+        "5621080727",
+        "1580390514",
+        "1580390594",
+        "1580390644"
+      ]
+    },
+    {
+      "id": "1580607134",
+      "tile": "15-21490-9902",
+      "type": "urban-sport",
+      "number": "1В",
+      "x": -154.03,
+      "z": 73.19,
+      "parts": 3,
+      "sourceHeights": [
+        9,
+        3,
+        3
+      ]
+    },
+    {
+      "id": "3115918087",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -83.52,
+      "z": 164.77,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "3115924457",
+      "tile": "15-21490-9902",
+      "type": "urban-sport",
+      "number": "1Б",
+      "x": -80.51,
+      "z": 104.14,
+      "parts": 2,
+      "sourceHeights": [
+        6,
+        3
+      ]
+    },
+    {
+      "id": "3786344570",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "6",
+      "x": -220.06,
+      "z": 206.56,
+      "parts": 1,
+      "sourceHeights": [
+        5
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
+    },
+    {
+      "id": "3904384920",
+      "tile": "15-21490-9903",
+      "type": "urban-structure",
+      "number": null,
+      "x": -259.13,
+      "z": -104.69,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "3904442340",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -44.15,
+      "z": 123.19,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "3904449850",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -37.8,
+      "z": 104.78,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "3904511510",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -252.77,
+      "z": 65.08,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "3905202270",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -249.59,
+      "z": 160.18,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "3905340820",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -91.48,
+      "z": 144.62,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "4178858983",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -267.69,
+      "z": 114.95,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "4178872803",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -66.36,
+      "z": 157.31,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "4346301886",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -84.63,
+      "z": 242.41,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "4346350376",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -256.56,
+      "z": 182.28,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "4346372696",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": null,
+      "x": -262.13,
+      "z": 222.43,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "57228563",
+      "tile": "15-21490-9902",
+      "type": "urban-edu",
+      "number": null,
+      "x": -68.61,
+      "z": 53.34,
+      "parts": 2,
+      "sourceHeights": [
+        9,
+        3
+      ]
+    },
+    {
+      "id": "6798526304",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": null,
+      "x": -91.95,
+      "z": 221.31,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ],
+      "unresolved": "documented foreground/roof ambiguity; do not copy the neighbouring facade"
+    },
+    {
+      "id": "6798527004",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -260.69,
+      "z": 166.37,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798527014",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -241.01,
+      "z": 149.22,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798527074",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -167.34,
+      "z": 232.1,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798527094",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -134.16,
+      "z": 234.96,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798527104",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -110.05,
+      "z": 238.28,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798531404",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": null,
+      "x": -265,
+      "z": 164.3,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798531424",
+      "tile": "15-21490-9902",
+      "type": "urban-residential",
+      "number": "18А",
+      "x": -271.35,
+      "z": 45.4,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798531464",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -269.76,
+      "z": 181.48,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798556134",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -265.47,
+      "z": 233.22,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6798906564",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -270.07,
+      "z": 161.13,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6799072804",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -224.67,
+      "z": 146.53,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6799072814",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -160.83,
+      "z": 224.8,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6799072824",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -157.5,
+      "z": 218.3,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6987491450",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -204.51,
+      "z": 186.56,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "6987491640",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -195.15,
+      "z": 192.27,
+      "parts": 1,
+      "sourceHeights": [
+        3
+      ]
+    },
+    {
+      "id": "6992499770",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -54.46,
+      "z": 221.63,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992599420",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -96.08,
+      "z": 228.45,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992599430",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -69.38,
+      "z": 181.47,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992608930",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -241.81,
+      "z": 160.5,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992608940",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -272.17,
+      "z": 97.49,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992608950",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -268.18,
+      "z": 21.12,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992608980",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -201.34,
+      "z": 216.23,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992609000",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -185.63,
+      "z": 199.56,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "6992609010",
+      "tile": "15-21490-9902",
+      "type": "urban-structure",
+      "number": null,
+      "x": -208.32,
+      "z": 122.25,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    },
+    {
+      "id": "772955985",
+      "tile": "15-21490-9902",
+      "type": "urban-edu",
+      "number": null,
+      "x": -35.42,
+      "z": 156.22,
+      "parts": 1,
+      "sourceHeights": [
+        6
+      ]
+    }
+  ]
+}
