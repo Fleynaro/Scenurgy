@@ -19,7 +19,7 @@ def main():
     limits=Polygon(s["corners"]).buffer(-.001)
     busy=[]
     for name in ("yablokova-school-link/school-link.generated.json","artemyevskaya-source-link/generated.json",
-                 "shkolnaya-public-footway-infill/generated.json","observed-shkolnaya-court-connector/generated.json"):
+                 "shkolnaya-public-footway-infill/generated.json","observed-shkolnaya-court-connector/generated.json","observed-shkolnaya-north-row/generated.json"):
         for cell in read(HERE.parent/name)["cells"].values():
             busy.extend(Polygon([(x/1000,z/1000) for x,z in t]) for ts in cell.values() for t in ts)
     for f in [*(HERE.parent/"yablokova-housing-strip").glob("*.source.json"),HERE.parent/"artemyevskaya-public-shell"/"source.json"]:
