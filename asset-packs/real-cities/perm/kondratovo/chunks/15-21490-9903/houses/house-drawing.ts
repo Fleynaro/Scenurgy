@@ -1,4 +1,5 @@
 import { sixAEastFront } from "./six-a-east";
+import {isSixASouthShop,sixASouthShop} from "./six-a-south-shop";
 import {fourNorthGlazing,fourNorthPlinthM,isFourNorthWall} from "./four-north-brick";
 import { facadeKey, facadePointCovered, sharedFacadeCovers, visibleWallRects } from "../../../construction/shared-facade-ownership";
 import { displayHeightM, readRoof, selectedHeightMode, type HeightMode, type HeightSurvey } from "./vertical-survey";
@@ -82,6 +83,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         const at=(u:number,y:number,d=0):XYZ=>[a[0]+t[0]*u+n[0]*d,y,a[1]+t[1]*u+n[1]*d];
         const face=root+".facade."+ri+"."+i;
         const reviewedNorth=mode==="panorama"&&arch.key==="karlmarx4"&&isFourNorthWall(part.id,ri,i);
+        const southRetail=mode==="panorama"&&arch.key==="karlmarx6a"&&isSixASouthShop(part.id,ri,i);
         const covers=shared?.get(facadeKey(part.id,ri,i))??[];
         const faceHidden=(p:XZ,y:number)=>hidden(p,y)||facadePointCovered(covers,(p[0]-a[0])*t[0]+(p[1]-a[1])*t[1],y);
         const midWorldX=(a[0]+next[0])/2+ox;
@@ -119,9 +121,9 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         const plinth=reviewedNorth?fourNorthPlinthM:photoFour?3.39:arch.style==="silicate"?.86:Math.min(1.0,H*.2);
         // A continuous surface at actual height. Its base and field are physically different
         // stocks; we never sample panoramic shadows or people for either material.
-        rect(face+".plinth","plinth",photoFour?"baseGray":"stone",len/2,plinth/2,len,plinth,0);
+        rect(face+".plinth","plinth",(photoFour||southRetail)?"baseGray":"stone",len/2,plinth/2,len,plinth,0);
         if(photoFour)rect(face+".baseSill","cornice",reviewedNorth?"sill":"zinc",len/2,plinth+.024,len,.075,.018);
-        const middle:Ink=H<=3.2&&arch.style==="ochre"?"rust":painted;
+        const middle:Ink=southRetail?"warmBrick":H<=3.2&&arch.style==="ochre"?"rust":painted;
         rect(face+".wall","brickWall",middle,len/2,(H+plinth)/2,len,H-plinth,0);
         if(arch.style==="ochre"&&H>3.2){
           const height=Math.min(part.id==="1580524314"?9.6:4.65,H);
@@ -174,7 +176,9 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
         const archiveGlass=["smokeGlass","skyGlass","glass2","skyGlass","curtain","glass","smokeGlass"] as const;
         const street6a=arch.style==="ochre"&&n[0]>.67&&midWorldX>-51&&Math.abs(t[1])>.65;
         const observed6aGlass=street6a&&H>12;
-        if(street6a)windows+=sixAEastFront({face,originZ:a[1]+oz,tangentZ:t[1],height:H,plinth,step,floors,length:len,lod:draw.lod,rect,box,point:at,hidden:faceHidden,liftUpperFloor});
+        if(street6a&&!southRetail)windows+=sixAEastFront({face,originZ:a[1]+oz,tangentZ:t[1],height:H,plinth,step,floors,length:len,lod:draw.lod,rect,box,point:at,hidden:faceHidden,liftUpperFloor});
+        if(southRetail)windows+=sixASouthShop({face,edge:i,height:H,plinth,length:len,originZ:a[1]+oz,tangentZ:t[1],
+          reverse:t[0]*-n[1]+t[1]*n[0]<0,lod:draw.lod,rect,box});
         if(towerEast){
           const south=part.id==="105897675",z0=south?-162.60:-116.90,span=south?25.00:26.70;
           // centre / width of group / number of white-framed lights; on the
@@ -283,7 +287,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
           const ribbon=arch.style==="ochre"&&painted==="honey"&&len>10&&(Math.abs(n[0])>.72||Math.abs(n[1])>.72)
           || community && easting && (H>6.2?(physicalZ > -156.7 && physicalZ < -100.2):H>=5.5);
           for(let fl=0;fl<floors;fl++){
-            if(towerEast||lowPublicEast||observed6aGlass)continue;
+            if(towerEast||lowPublicEast||observed6aGlass||southRetail)continue;
             const lower=lowerFloor(fl),wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+(photoFour&&fl>0?1.49:step*.52);
             if(arc&&u>arc.lo-1&&u<arc.hi+1&&cy<arc.top+.11)continue;
             if(northLight&&fl<northLight.rows&&u+wid*.53>northLight.left&&u-wid*.53<northLight.right)continue;

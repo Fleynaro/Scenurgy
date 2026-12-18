@@ -47,3 +47,14 @@ Private station receipts: `1408412898_648996847_23_1759223982`,
 `1408415857_648996869_23_1759223991`,
 `1408419037_648997487_23_1759224001` and
 `1408422049_648997756_23_1759224008`. No source pictures are included.
+
+## Two distinct street finishes on the 6A low wing
+
+Public September 2025 views W3 and W4 of source volume `1580524954` agree on
+the south return and faces 3–5: an ochre overhang, a grey base, a largely solid
+brick field with one squat light, and a much shorter framed retail window
+group. W1 and W2 show that the adjacent north faces really are red/cocoa, so
+they keep their previous finish. Signs are small native geometry, not image
+decals. The source roof stays 3 m in both modes: the coloured eave stripe is
+not sufficient to survey a new roof datum for the entire low volume. Its
+projection and window sizes are visual estimates on the unchanged wall.

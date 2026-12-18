@@ -139,7 +139,7 @@ const glyphs:Readonly<Record<string,readonly number[]>>={
  "Н":[17,17,17,31,17,17,17],"Р":[30,17,17,30,16,16,16],"С":[15,16,16,16,16,16,15],
  "Т":[31,4,4,4,4,4,4],"Ы":[17,17,17,29,21,21,29]
 };
-export function sign(w:FrontWall,tag:string,text:string,u:number,y:number,width:number,height:number,ink:Ink,depth=.114){
+export function sign(w:Pick<FrontWall,"lod"|"reverse"|"wall">,tag:string,text:string,u:number,y:number,width:number,height:number,ink:Ink,depth=.114){
  // Excessive fascia projection can hide raised letters. Callers with a deep
  // eave place the glyph plane in front of it without changing the wall.
  const sy=height/7,sc=Math.min(width/(text.length*6-1),sy*1.72);if(!Number.isFinite(sc)||sc<.021)return;

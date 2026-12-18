@@ -16,6 +16,8 @@ const fourOutsidePorches={
 // Captured from 5a8668a3 before editing the northern architectural ranges.
 // Preserve the preceding porch work, roofs and every ordinary non-north wall.
 const fourOutsideNorth=["011a3c9946ca7eb0577d","b9011f249e1a5a29f61f","22f1b95a4ccd53f2aab4"] as const;
+// Baseline 8927bcb6 excludes only the precisely surveyed south wing faces.
+const sixAOutsideSouthRetail=["0ecfe2b5e00a9ab4a916","a9ab9daa6e7dbc84b1c2","07938f37cf3b211544d6"] as const;
 describe("separate archived-address builders are immutable across additions",()=>{
  const owners=[
   // Only the six photographed porches and raised exterior thresholds
@@ -27,9 +29,10 @@ describe("separate archived-address builders are immutable across additions",()=
   {card:houseSix, archive:["c528f0be4b362a9795f2","41a49ad62544e60c4990","daa5f8bd37b9a4463840"],
     panorama:["5feeec0d8e3bfc5460bd","bcb5f70a4e66197ac35c","618733ceb7ac78c80de9"]},
   // Intentional 6A receipt change: the shared-shell test proves only the
-  // duplicated surface and its redundant trim are clipped.
+  // duplicated surface and its redundant trim are clipped. The separate
+  // photo correction of the three south shop faces preserves that proof.
   {card:houseSixA, archive:["8795af2856adad218e7e","1b8660a59333ac8afefe","ae6cc5f36f3f052c3f89"],
-    panorama:["27d9cf5ac2a15718b165","17988d793b097802da22","98b85017029fd4dfd58b"]},
+    panorama:["7e0e07119da25af30052","5d7010e8d113dc1b68d2","ea9172d89feb179099e0"]},
  ] as const;
  for(const owner of owners)for(const heightMode of ["archive","panorama"] as const)
   for(const [idx,lod] of (["near","mid","far"] as const).entries())
@@ -40,6 +43,16 @@ describe("separate archived-address builders are immutable across additions",()=
      for(const r of m.surfaces??[])h.update(r.part+";"+r.firstIndex+";"+r.indexCount+"\n");
     }
     expect(h.digest("hex").slice(0,20)).toBe(owner[heightMode][idx]);
+    if(owner.card===houseSixA&&heightMode==="panorama"){
+     const rows:string[]=[];
+     for(const m of model.meshes)for(const r of m.surfaces??[]){
+      if(/^karlmarx6a\.1580524954\.facade\.0\.[345]\./.test(r.part))continue;
+      const v=Array.from(m.indices.slice(r.firstIndex,r.firstIndex+r.indexCount),i=>
+       [...m.positions.slice(i*3,i*3+3),...m.normals!.slice(i*3,i*3+3)]);
+      rows.push(JSON.stringify([r.part,r.partType,m.material,m.color,m.stock,m.roughness,m.metallic,v]));
+     }
+     expect(createHash("sha256").update(rows.sort().join("\n")).digest("hex").slice(0,20)).toBe(sixAOutsideSouthRetail[idx]);
+    }
     if(owner.card===houseFour){
      // Compare against the exact pre-porch geometry. Material buffers may
      // be repacked, so preserve ordered real triangles, not buffer offsets.
