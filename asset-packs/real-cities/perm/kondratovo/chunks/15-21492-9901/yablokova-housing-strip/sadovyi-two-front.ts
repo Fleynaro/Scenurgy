@@ -16,11 +16,12 @@ type K="standalone"|"world";
  * Split the eighty-five-metre source plane; no shell extrusion or fake entrance. */
 export function observedSadovyiTwo(source:HomeSource){
  const archive=surveyHome(source);
+ const prior=archive as typeof archive & {place:(s:Survey,cell?:string,detail?:boolean)=>ReturnType<typeof archive.place>;placeBase?:(s:Survey,cell?:string)=>ReturnType<typeof archive.place>};
  if(source.id!=="6013127916")throw Error("This frontage is source-specific");
  const [xmin,zmin,xmax,zmax]=archive.bounds, cx=(xmin+xmax)/2,cz=(zmin+zmax)/2;
  const tag="kondratovo."+source.id;
  function emit(s:Survey,view:K){
-  if(s.lod==="far"&&view==="world")return archive.place(s,undefined,true)!;
+  if(s.lod==="far"&&view==="world")return (prior.placeBase?.(s)??prior.place(s,undefined,true))!;
   const ox=view==="standalone"?cx:0,oz=view==="standalone"?cz:0;
   let doorCount=0,frontFacets=0;
   for(const [partI,part] of source.parts.entries())for(const [fragI,f] of part.fragments.entries()){
@@ -99,6 +100,8 @@ export function observedSadovyiTwo(source:HomeSource){
     if(v.lod==="far")return archive.card.build(v);
     const s=new Survey(v.lod==="mid"?"mid":"near");return s.model(emit(s,"standalone"));
    }},
-  place:(s:Survey,gameCell?:string,detail=true)=>gameCell!==undefined&&gameCell!==archive.cell?undefined:
-   !detail||s.lod==="far"?archive.place(s,gameCell,detail):emit(s,"world")};
+  place:(s:Survey,gameCell?:string,detail=false)=>gameCell!==undefined&&gameCell!==archive.cell?undefined:
+   !detail?prior.place(s,gameCell,false):s.lod==="far"?(prior.placeBase?.(s,gameCell)??prior.place(s,gameCell,true)):emit(s,"world"),
+  placeBase:(s:Survey,gameCell?:string)=>gameCell!==undefined&&gameCell!==archive.cell?undefined:
+   s.lod==="far"?(prior.placeBase?.(s,gameCell)??prior.place(s,gameCell,true)):emit(s,"world")};
 }
