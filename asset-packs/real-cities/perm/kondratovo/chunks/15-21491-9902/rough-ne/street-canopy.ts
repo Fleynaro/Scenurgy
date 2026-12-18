@@ -44,7 +44,7 @@ export function streetCanopy(sourceCell:unknown,recipe:StreetCanopyRecipe){
   heading:recipe.title,category:"Дома",
   description:"Видимые панели, стойки и просвет под односкатной кровлей. Скрытые цвета условны. Просвет под крышей виден насквозь с двух уличных направлений; интерьер и доступ не добавлены.",
   witnesses:recipe.witnesses,mainInk:"panelConcrete",base:"stone",roof:recipe.roof,gableInk:"panelConcrete",
-  openSide:()=>true,
+  partNamespace:"kondratovo.ne",openSide:()=>true,
   draw(w,mode){
    if(mode!=="panorama")return;
    const seen=side(w.edge),f=seen??{boards:["panelConcrete"] as const,plinth:"baseGray" as const,screenTop:1.72};

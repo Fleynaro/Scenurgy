@@ -19,6 +19,8 @@ export interface FacadeDesign {
  readonly heading:string;readonly category:"Дома"|"Магазины";
  readonly description:string;readonly witnesses:readonly string[];
  readonly mainInk:Ink;readonly base:Ink;readonly roof:Ink;readonly gableInk?:Ink;
+ /** Keep established owner prefixes when a draft builder gains a surveyed frontage. */
+ readonly partNamespace?:string;
  readonly openSide?:(part:string,edge:number)=>boolean;
  readonly noRoof?:(part:string)=>boolean;
  readonly renderHeight?:(part:string,source:number,mode:StudyHeightMode)=>number;
@@ -28,6 +30,7 @@ function area(p:readonly XZ[]){return p.reduce((sum,v,i)=>{const q=p[(i+1)%p.len
 /** Deterministic stock for a real frontage, not a gallery card with free layout parameters.
  * Draw the archive boundary verbatim. Facade rules and roof treatment belong to the individual address. */
 export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
+ const ownerKey=(design.partNamespace??"kondratovo")+"."+source.id+".";
  function place(scene:Survey,mode:StudyHeightMode="panorama",center=false){
   const original=source.parts.flatMap(p=>p.polys.flatMap(q=>q.rings.flat()));
   const tx=original.map(p=>p[0]/100),tz=original.map(p=>p[1]/100);
@@ -44,7 +47,7 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
     // photograph refinement when the caller asks to compare archive mode.
     for(const [pi,q] of p.polys.entries()){
      const v=[...geo(q).flat(),...(q.extra??[]).map(([x,z])=>[x/100,z/100] as XZ)];
-     for(let j=0;j<q.roof.length;j+=3)scene.tri("kondratovo."+source.id+"."+p.id+".outline"+pi+".footprint","sourceFootprint","stone",
+     for(let j=0;j<q.roof.length;j+=3)scene.tri(ownerKey+p.id+".outline"+pi+".footprint","sourceFootprint","stone",
       orient(...v[q.roof[j]!]!,.013),orient(...v[q.roof[j+1]!]!,.013),orient(...v[q.roof[j+2]!]!,.013),[0,1,0]);
     }
     continue;
@@ -56,7 +59,7 @@ export function observedFrontage(source:VerifiedSource,design:FacadeDesign){
    const openPlan=mode==="panorama";
    top=Math.max(top,tall,roofTop);
    for(const [pi,q] of p.polys.entries()){
-    const id="kondratovo."+source.id+"."+p.id+".outline"+pi, rings=geo(q);
+    const id=ownerKey+p.id+".outline"+pi, rings=geo(q);
     const v=[...rings.flat(),...(q.extra??[]).map(([x,z])=>[x/100,z/100] as XZ)];
     for(let j=0;j<q.roof.length;j+=3){
      const a=v[q.roof[j]!]!,b=v[q.roof[j+1]!]!,c=v[q.roof[j+2]!]!;
