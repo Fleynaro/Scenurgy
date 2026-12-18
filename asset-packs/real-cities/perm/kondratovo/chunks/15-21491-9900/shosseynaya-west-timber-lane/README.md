@@ -1,0 +1,5 @@
+# Four Cottages West of Shosseynaya
+
+Owner group IDs and mapped archive rows: 2001222137 (#385, plus lower #379/380), 1580110894 (#738 and adjacent low wing #745), 1580367234 (#822), 1580109614 (#823 and existing measured wing #825). All four were matched across two available saved public road views; stable station suffixes are shown in source. Distinct dark timber with a closed garage, a brown gambrel, a pale long cottage and a yellow gable are not interchangeable. The two missing source elevations were given documented image-based heights only in the detailed preview. For the other two, eave and ridge are modeled on the unchanged archival cap contour rather than assuming a flat 6 m roof was accurate. Each focused roof projects to exactly its archived footprint in all LODs.
+
+The closest photographed street fence corresponds to signed row 222. A 20 m slice of that archive fence conflicts with the existing approximate 6.7 m road ribbon; no fence segment, gate or unsafe traffic obstruction was emitted. No road axis, plot edges, private interiors, vehicles, or raw image data were changed or exported.

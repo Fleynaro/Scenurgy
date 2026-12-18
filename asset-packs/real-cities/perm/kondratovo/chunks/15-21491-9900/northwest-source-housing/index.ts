@@ -1,3 +1,4 @@
+import {drawWestTimberRoofs,drawWestTimberPlanOwners,paintWestTimberMeasured} from "../shosseynaya-west-timber-lane/index";
 import {drawEastStoreWall} from "../stroiteley-observed-storefronts/east-1662998421";
 import {drawWestStoreRoof,drawWestStoreWall} from "../stroiteley-observed-storefronts/west-3908399380";
 import {drawShosseynayaSpruce,drawShosseynayaGambrel,paintShosseynayaCreamGable,paintShosseynayaFoldedFace} from "../shosseynaya-folded-roofs/index";
@@ -35,6 +36,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  if(!planOnly&&drawShosseynayaGambrel(d,id,origin))return;
  const style=baseFacadeStyle(id,Math.max(3,...envelope.tops.map(t=>t[0]!)),Math.max(envelope.bounds[2]-envelope.bounds[0],envelope.bounds[3]-envelope.bounds[1]));
  if(!planOnly)for(const [i,[lo,hi,x,z,X,Z]] of (envelope.walls as [number,number,number,number,number,number][]).entries()){
+  if(paintWestTimberMeasured(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(drawWestStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin)||drawEastStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaFoldedFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaCottageFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
@@ -43,12 +45,14 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  }
  const observedCream=!planOnly&&paintShosseynayaCreamGable(d,id,origin);
  const observedWestStore=!planOnly&&drawWestStoreRoof(d,id,origin);
+ const observedWestTimber=!planOnly&&drawWestTimberRoofs(d,id,envelope.tops,origin);
  const observedHip=!planOnly&&paintShosseynayaCladHip(d,id,origin);
  for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
-  if((observedHip&&h===6)||(observedCream&&h===3)||(observedWestStore&&h===5))continue;
+  if((observedHip&&h===6)||(observedCream&&h===3)||(observedWestStore&&h===5)||(observedWestTimber&&h===6))continue;
   const y=planOnly?.034:h;
   d.tri(k+".roof","archivedBuildingCap",planOnly?"roof":style.roof,[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);
  }
+ if(!planOnly&&drawWestTimberPlanOwners(d,id,envelope.plans,origin))return;
  for(const [x,z,X,Z,u,v] of envelope.plans as [number,number,number,number,number,number][]){
   d.tri(k+".plan","archivedUnknownHeightFootprint","seamConcrete",[x-ox,.017,z-oz],[X-ox,.017,Z-oz],[u-ox,.017,v-oz],[0,1,0]);
  }
