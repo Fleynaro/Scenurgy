@@ -19,5 +19,6 @@ above the plan offsets and concealed trim are not centimetre measurements.
 Some lower middle panels remain behind tree crowns; they use neutral material.
 On archive height mode, the neutral fallback stays available. In comparison
 mode, Far preserves the sparse-vs-paired rhythm and the isolated yellow panel
-while dropping fine joints and individual pane frames. Original road, lawn and
+while dropping seams, the thin conduit and individual pane frames. The archival
+roof/ground mesh and entry mapping remain independent of LOD. Original road, lawn and
 other owner meshes are unchanged. No source raw media is stored or committed.

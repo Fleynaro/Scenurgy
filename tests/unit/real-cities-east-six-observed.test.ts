@@ -72,6 +72,11 @@ describe("Observed No. 6 precast elevations",()=>{
       expect(Math.max(...offsets)).toBeGreaterThan(.30);
       expect(Math.max(...offsets)).toBeLessThan(.45);
     }
+    expect(counts(near.tags,".sixCourtJoinedGlass.")).toBe(0);
+    expect(counts(far.tags,".sixCourtJoinedGlass.")).toBe(28);
+    expect(counts(far.tags,".sixCourtMetalService")).toBe(0);
+    expect(counts(far.tags,".sixPanelBed.")).toBe(0);
+    expect(far.triangles).toBeLessThan(1400);
     expect(near.triangles).toBeGreaterThan(mid.triangles);
     expect(mid.triangles).toBeGreaterThan(far.triangles);
     expect(far.triangles).toBeLessThan(near.triangles*.40);

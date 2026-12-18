@@ -58,7 +58,7 @@ function light(w:ReviewedWall,id:string,u:number,y:number,width:number,height=1.
   w.rect(id+".pane.0","windowPane","glass",l,r,y-height/2,y+height/2,.055);
   return 1;
 }
-function loggia(w:ReviewedWall,id:string,u:number,width:number,row:number,apron:Ink,frame:Ink,depth:number,open=false){
+function loggia(w:ReviewedWall,id:string,u:number,width:number,row:number,apron:Ink,frame:Ink,depth:number,open=false,joinedFar=false){
   const y=levels[row+1]!,height=1.33,foot=y-height/2,ap=.72;
   if(open){
     if(w.lod==="far")w.rect(id+".apron","loggiaApron",apron,u-width/2,u+width/2,foot-ap,foot,.081);
@@ -68,7 +68,7 @@ function loggia(w:ReviewedWall,id:string,u:number,width:number,row:number,apron:
   }
   if(w.lod==="far"){
     w.rect(id+".apron","loggiaApron",apron,u-width/2,u+width/2,foot-ap,foot,.085);
-    w.rect(id+".pane.0","windowPane","glass",u-width/2,u+width/2,foot+.03,y+height/2,.073);
+    if(!joinedFar)w.rect(id+".pane.0","windowPane","glass",u-width/2,u+width/2,foot+.03,y+height/2,.073);
     return 1;
   }
   return bank(w,{id,centre:u,centreY:y,width,height,panes:w.lod==="near"?4:3,depth,apron,
@@ -76,13 +76,12 @@ function loggia(w:ReviewedWall,id:string,u:number,width:number,row:number,apron:
 }
 
 function joints(w:ReviewedWall,stations:readonly number[],north:boolean){
-  if(w.lod==="far"&&!north)return;
+  if(w.lod==="far")return; // Thin mortar lines are below the far facade detail budget.
   // Raked precast joints are expressed in the facing, not as false masonry
   // relief. North seals are substantially wider than the weathered south seals.
   const dark=north?"seamConcrete":"stone",half=north?.061:.027,eps=.014;
   for(const [i,y] of floorJoints.entries())
     w.rect("sixPanelBed."+i,"precastPanelSeam",dark,.012,w.length-.012,y-half,y+half,eps);
-  if(w.lod==="far")return;
   for(const [i,u] of stations.entries()){
     if(u<.28||u>w.length-.28)continue;
     w.rect("sixPanelJoint."+i,"precastPanelSeam",dark,u-half,u+half,w.plinth,w.h-.11,eps*1.21);
@@ -100,7 +99,7 @@ function normalRows(w:ReviewedWall,id:string,stations:readonly number[]){
 function hasCourtConduit(e:number){return e<=6||e>=43;}
 function conduit(w:ReviewedWall){
   const k=w.edgeIndex,depth=.084;
-  if(!hasCourtConduit(k))return;
+  if(w.lod==="far"||!hasCourtConduit(k))return;
   const n=ringPoints.length;
   const turn=(i:number)=>{
     const a=ringPoints[(i+n-1)%n]!,b=ringPoints[i%n]!,c=ringPoints[(i+1)%n]!;
@@ -135,7 +134,13 @@ export function drawSixObservedWall(w:ReviewedWall,mode:StudyHeightMode){
       for(const [col,rows] of pair.entries())for(const [r,ink] of rows.entries()){
         const dark=(e===45&&r>1)||(e===49&&r===1&&col===0)||(e===53&&r===2&&col===1);
         n+=loggia(w,"sixCourtLoggia."+col+"."+r,c+(col===0?-half:half),w.length*.424,r,ink,
-          dark?"umber":r===2&&col===1?"zinc":"frame",e===45||col===0?.37:.30);
+          dark?"umber":r===2&&col===1?"zinc":"frame",e===45||col===0?.37:.30,false,true);
+      }
+      // A sub-resolution separation between two panes is not a second
+      // polygon at distance. Keep both opaque aprons and their colors.
+      if(w.lod==="far")for(let r=1;r<levels.length;r++){
+        const y=levels[r]!,extent=half+w.length*.212;
+        w.rect("sixCourtJoinedGlass."+r,"windowPane","glass",c-extent,c+extent,y-.635,y+.665,.073);
       }
     }
     return n;
