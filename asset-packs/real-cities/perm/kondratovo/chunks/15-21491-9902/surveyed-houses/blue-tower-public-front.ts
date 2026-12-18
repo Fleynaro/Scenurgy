@@ -36,27 +36,94 @@ export const blueTowerRegisteredNorth=[9,10,11,12,13] as const;
 export const blueTowerRegisteredWest=[14,16,18,20,22,25,27] as const;
 export const blueTowerRetailFaces=[8,9,11,13,14] as const;
 const brightGlass=["skyGlass","glass2","curtain","smokeGlass"] as const;
+type InlayRect=readonly [from:number,to:number,bottom:number,top:number];
+type Inlay={tag:string;kind:string;ink:Ink;rect:InlayRect};
+
+function coveredPieces(piece:InlayRect,cover:InlayRect):readonly InlayRect[]{
+ const [a,b,y,z]=piece,lo=Math.max(a,cover[0]),hi=Math.min(b,cover[1]),
+  foot=Math.max(y,cover[2]),top=Math.min(z,cover[3]);
+ if(hi-lo<1e-7||top-foot<1e-7)return [piece];
+ return ([[a,lo,y,z],[hi,b,y,z],[lo,hi,y,foot],[lo,hi,top,z]] as const).filter(r=>r[1]-r[0]>1e-7&&r[3]-r[2]>1e-7);
+}
+/** The photographed colours, close-coupled trims and flush windows are a
+ * single face, not another stack of decals. At ordinary Models depth
+ * precision 11 mm of physical offset between two painted quads still
+ * causes striped tiles at long view. Cut the actual visible patches, use
+ * one face plane and preserve the opening boundaries rather than pushing
+ * the surfaces out into space or changing the camera. */
+function insetSheet(w:ReviewedWall,depth:number){
+ const layers:Inlay[]=[];
+ function put(tag:string,kind:string,ink:Ink,from:number,to:number,bottom:number,top:number){
+  const a=Math.max(.008,from),b=Math.min(to,w.length-.008),
+   y=Math.max(w.plinth,bottom),t=Math.min(top,w.h-.045);
+  if(b-a>.002&&t-y>.002)layers.push({tag,kind,ink,rect:[a,b,y,t]});
+ }
+ function cut(){
+  for(const [i,l] of layers.entries()){
+   let visible:readonly InlayRect[]=[l.rect];
+   for(let j=i+1;j<layers.length&&visible.length;j++)visible=visible.flatMap(r=>coveredPieces(r,layers[j]!.rect));
+   for(const v of visible)w.rect(l.tag,l.kind,l.ink,...v,depth);
+  }
+ }
+ return {put,cut};
+}
+type Sheet=ReturnType<typeof insetSheet>;
+
+function northLight(w:ReviewedWall,sheet:Sheet,name:string,centre:number,y:number,width:number,
+ height:number,count:number,projection=0,apron?:Ink):number {
+ const a=Math.max(.035,centre-width/2),b=Math.min(w.length-.035,centre+width/2),
+  mid=(a+b)*.5,span=b-a,foot=Math.max(w.plinth+.02,y-height/2),top=Math.min(w.h-.16,y+height/2);
+ if(span<.41||top-foot<.34||!w.showAt(mid,(foot+top)*.5))return 0;
+ const elevated=projection>0&&w.lod!=="far";
+ let face=sheet;
+ if(elevated){
+  // The pane front is one cut sheet at the observed depth. Its metal
+  // side returns meet that plane; a recessed solid substrate supports
+  // the glass without drawing a second face directly behind every pane.
+  const side=.035,lip=.06,inside=span-2*side,high=top-foot;
+  w.box(name+".substrate","glazedLoggia","frame",mid,(foot+top)*.5,span,high,projection-.060);
+  w.box(name+".returnL","glazedLoggia","frame",a+side*.5,(foot+top)*.5,side,high,projection);
+  w.box(name+".returnR","glazedLoggia","frame",b-side*.5,(foot+top)*.5,side,high,projection);
+  w.box(name+".head","glazedLoggia","frame",mid,top-lip*.5,inside,lip,projection);
+  w.box(name+".sole","glazedLoggia","frame",mid,foot+lip*.5,inside,lip,projection);
+  if(w.lod==="near")w.box(name+".drip","windowSill","sill",mid,foot-.030,span+.034,.055,projection+.063);
+  face=insetSheet(w,projection);
+  face.put(name+".casing","glazedLoggia","frame",a+side,b-side,foot+lip,top-lip);
+ }else face.put(name+".casing",projection>0?"glazedLoggia":"windowFrame","frame",a,b,foot,top);
+ if(apron&&foot-.50>=w.plinth){
+  if(elevated)w.box(name+".apron","loggiaApron",apron,mid,foot-.25,span,.50,projection+.012);
+  else face.put(name+".apron","loggiaApron",apron,a,b,foot-.50,foot);
+ }
+ const panes=Math.max(1,Math.min(w.lod==="far"?Math.min(2,count):count,Math.floor(span/.235)));
+ const seed=Math.round(3*mid+4*top);
+ for(let k=0;k<panes;k++)face.put(name+".pane."+k,"windowPane",brightGlass[(seed+k*2)%brightGlass.length]!,
+  a+k*span/panes+.035,a+(k+1)*span/panes-.037,foot+.071,top-.062);
+ if(elevated)face.cut();
+ return 1;
+}
 function endWall(w:ReviewedWall):number{
  const L=w.length,e=w.edgeIndex,stacked=e===11,front=e===9,rings=tiles[e]!;
- field(w,"kamaBlueEnd","darkBlue",0,L,w.plinth,w.h-.38,.027);
- field(w,"kamaBlueEndEave","pale",0,L,w.h-.57,w.h,.034);
+ const sheet=insetSheet(w,.043),f=(name:string,ink:Ink,a:number,b:number,y:number,h:number)=>
+  sheet.put(name,"observedFinishField",ink,a,b,y,h);
+ f("kamaBlueEnd","darkBlue",0,L,w.plinth,w.h-.57);
+ f("kamaBlueEndEave","pale",0,L,w.h-.57,w.h);
  for(const [row,g] of rings.entries())for(let i=0;i<g.length;i++){
   const color=stripes[g[i] as keyof typeof stripes];if(!color||color==="darkBlue")continue;
   const start=(i+.02)*L/g.length,end=(i+.98)*L/g.length,y=32.78+row*2.39;
-  field(w,"kamaBlueColourPanel."+row+"."+i,color,start,end,y,y+2.35,.038);
+  f("kamaBlueColourPanel."+row+"."+i,color,start,end,y,y+2.35);
  }
  let n=0;
  for(const [row,y] of levels.entries()){
-  if(stacked&&row>0)n+=bank(w,{id:"kamaEndLoggia."+row,centre:L*.52,centreY:y,width:L*.88,height:1.55,
-   panes:5,depth:.46,apron:row===7?"pale":"warmBand",lowerPanelH:.50,glass:brightGlass});
+  if(stacked&&row>0)n+=northLight(w,sheet,"kamaEndLoggia."+row,L*.52,y,L*.88,1.55,5,.46,row===7?"pale":"warmBand");
   if(front)for(const [k,p] of [.26,.62].entries()){
-   const u=L*p;n+=bank(w,{id:"kamaEndSingle."+k+"."+row,centre:u,centreY:y,width:1.37,height:1.40,panes:2,
-    glass:brightGlass});
+   const u=L*p;
    if(row<12&&w.lod!=="far"&&(row===2||row===6||k===1&&row===8))
-    field(w,"kamaEndWindowSkirt."+k+"."+row,"pale",u-.68,u+.68,y-1.42,y-.75,.044);
+    f("kamaEndWindowSkirt."+k+"."+row,"pale",u-.68,u+.68,y-1.42,y-.75);
+   n+=northLight(w,sheet,"kamaEndSingle."+k+"."+row,u,y,1.37,1.40,2);
   }
-  if(e===10&&row>0)field(w,"kamaFoldLightReturn."+row,"frame",L*.07,L*.72,y-.66,y+.65,.041);
+  if(e===10&&row>0)f("kamaFoldLightReturn."+row,"frame",L*.07,L*.72,y-.66,y+.65);
  }
+ sheet.cut();
  return n;
 }
 function longWall(w:ReviewedWall):number{

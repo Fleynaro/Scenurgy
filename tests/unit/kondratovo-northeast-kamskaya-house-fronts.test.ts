@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {Survey,type LOD} from "../../asset-packs/real-cities/construction/observed-model";
-import {blueTowerPublicWitnesses,blueTowerRegisteredNorth,blueTowerRegisteredWest,blueTowerRetailFaces} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/surveyed-houses/blue-tower-public-front";
+import {blueTowerPublicWitnesses,blueTowerRegisteredNorth,blueTowerRegisteredWest,blueTowerRetailFaces,reviewBlueTowerPublicFront} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/surveyed-houses/blue-tower-public-front";
 import {steppedWestFrontEdges,steppedWestStreetWitnesses} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/surveyed-houses/stepped-west-front";
 import {houseTwoTwoBlueTower as tower} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/surveyed-houses/two-two-blue-tower";
 import {houseTwoFourStepped as stepped} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9902/surveyed-houses/two-four-stepped";
@@ -86,6 +86,37 @@ describe("photograph-backed house fronts on Kamskaya",()=>{
    expect(regionalTriangles(mid)).toBeGreaterThan(regionalTriangles(far)*1.5);
    expect(regionalTriangles(far)).toBeGreaterThan(0);
    expect(near.model.meshes.every(m=>!m.emission&&!m.surfaceMap&&m.positions.every(Number.isFinite))).toBe(true);
+  }
+ });
+});
+
+describe("non-overlapping painted and glazed passes on the blue end",()=>{
+ it("covers the mosaic, reveals and loggia glass with one visible face per plane",()=>{
+  type Face=readonly [tag:string,x:number,z:number,y:number,h:number,depth:number];
+  for(const lod of ["near","mid","far"] as const)for(const e of blueTowerRegisteredNorth){
+   const uncut:Face[]=[];
+   const width=e===9?9.13:e===11?3.14:2.22;
+   const hit=reviewBlueTowerPublicFront({
+    partId:mains.tower,length:width,h:48,archiveHeight:48,plinth:.46,lod,edgeIndex:e,base:0,
+    outward:[0,1],tangent:[1,0],northFrom:0,showAt:()=>true,box:()=>{},
+    rect:(tag,_kind,_ink,x,z,y,h,depth=0)=>uncut.push([tag,x,z,y,h,depth]),
+   });
+   expect(hit).toBeDefined();
+   const base=uncut.filter(l=>l[5]===.043);
+   expect(base.length).toBeGreaterThan(0);
+   expect(base.reduce((sum,r)=>sum+(r[2]-r[1])*(r[4]-r[3]),0)).toBeCloseTo((width-.016)*(48-.045-.46),5);
+   let maxOverlap=0;
+   for(const [i,a] of uncut.entries())for(let j=i+1;j<uncut.length;j++){
+    const b=uncut[j]!;
+    if(a[5]!==b[5])continue;
+    maxOverlap=Math.max(maxOverlap,Math.max(0,Math.min(a[2],b[2])-Math.max(a[1],b[1]))*
+      Math.max(0,Math.min(a[4],b[4])-Math.max(a[3],b[3])));
+   }
+   expect(maxOverlap).toBeLessThan(1e-8);
+   if(e===9)expect(base.some(x=>x[0].includes("kamaEndSingle.0.15.pane."))).toBe(true);
+   if(e===10)expect(base.some(x=>x[0].includes("kamaFoldLightReturn.15"))).toBe(true);
+   if(e===11)expect(uncut.some(x=>x[0].includes("kamaEndLoggia.15.pane.")&&
+     x[5]===(lod==="far"?.043:.46))).toBe(true);
   }
  });
 });
