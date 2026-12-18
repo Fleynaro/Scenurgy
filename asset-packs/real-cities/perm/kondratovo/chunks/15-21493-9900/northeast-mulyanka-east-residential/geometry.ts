@@ -2,6 +2,7 @@ import {Survey,observedCard,type Ink,type XYZ} from "../../../../../construction
 import source from "./source.json";
 import baked from "./generated.json";
 import {drawObservedPublicCourt} from "./observed-court";
+import {drawKufoninaPublicLawnPlants,drawKufoninaLawnSapling} from "./observed-park-lawn";
 
 const up:XYZ=[0,1,0];
 export type EastResidentialId=keyof typeof source.building;
@@ -148,19 +149,21 @@ export function makeEastResidentialOwner(id:EastResidentialId){
 }
 
 export function drawEastResidentialGround(s:Survey,cell?:string):void{
- const colors={rubber:["eastCourtRubber",.026],site:["seamConcrete",-.04],green:["roadsideTurf",.018],walk:["footwayLinkPaving",.032],road:["roadWingTarmac",.029]} as const;
+ const colors={observedLawn:["roadsideTurf",.018],rubber:["eastCourtRubber",.026],site:["seamConcrete",-.04],green:["roadsideTurf",.018],walk:["footwayLinkPaving",.032],road:["roadWingTarmac",.029]} as const;
  for(const [id,block] of Object.entries(baked.cells)){
   if(cell!==undefined&&cell!==id)continue;
   for(const [kind,ts] of Object.entries(block)){
    const [ink,h]=colors[kind as keyof typeof colors],p=(a:readonly number[]):XYZ=>[a[0]!/1000,h,a[1]!/1000];
    for(const [a,b,c] of ts)s.tri("kondratovo.mulyanka.eastResidential."+id+"."+kind,
-    kind==="site"?"neutralPreviewGround":kind==="rubber"?"observedPublicRubber":"archivePublic"+kind,ink,p(a!),p(b!),p(c!),up);
+    kind==="site"?"neutralPreviewGround":kind==="rubber"?"observedPublicRubber":kind==="observedLawn"?"observedPublicLawn":"archivePublic"+kind,ink,p(a!),p(b!),p(c!),up);
   }
  }
  drawObservedPublicCourt(s,cell);
+ drawKufoninaPublicLawnPlants(s,cell);
  for(const [i,t] of baked.trees.entries()){
   if(cell!==undefined&&cell!==t.cell)continue;
   const {e,n}=t,v=.88+(i*3%5)*.11,k="kondratovo.mulyanka.eastResidential.schematicTree."+i,ring=s.lod==="near"?8:5;
+  if(drawKufoninaLawnSapling(s,k,t.ref,e,n))continue;
   s.rod(k+".trunk","schematicTreeTrunk","bark",[e,.02,n],[e,2.4*v,n],.12,.06,ring);
   s.rod(k+".lower","schematicTreeCanopy","canopyOlive",[e,1.9*v,n],[e,3.54*v,n],.34,1.69*v,ring);
   s.rod(k+".upper","schematicTreeCanopy","canopyLeafTip",[e,3.52*v,n],[e,5.2*v,n],1.69*v,.13,ring);

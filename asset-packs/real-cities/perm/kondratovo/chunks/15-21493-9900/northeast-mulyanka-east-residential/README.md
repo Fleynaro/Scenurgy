@@ -69,3 +69,12 @@ specified by the separate source evidence, not attributed to the geometry
 archive. The bake excludes the surveyed paths and buildings and verifies that
 each fixture fits on the 480.120 m² retained surface. No people, vehicles,
 embedded panorama texture or utility installations are modelled.
+
+The follow-up public lawn pass adds 498.730 m² only in the blank preview
+patches beside the same public park. The three photos establish the open
+grass and spaced reddish vegetation around the paths, not a surveyed outer
+lawn boundary or surveyed position of any plant. The independent lawn mask
+leaves archival grass, pedestrian corridors, existing court and building
+rings intact. Ten small schematic bush groups stay wholly inside the
+retained lawn/green union; three old oversized tree samples are represented
+as young branched saplings in the same archive vegetation pockets.

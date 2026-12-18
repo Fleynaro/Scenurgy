@@ -74,9 +74,19 @@ def bake(raw):
   w,h=fixture["half"];x,y=fixture["at"]
   footprint=translate(rotate(box(-w,-h,w,h),fixture["bearing"],origin=(0,0)),x,y)
   assert rubber.covers(footprint), (fixture["id"],float(footprint.difference(rubber).area))
+ lawn_evidence=read(P/"observed-park-lawn.json")
+ # Only fill photo-supported blank patches: keep archived lawn, property
+ # boundaries, park fixtures, and public pavement all in their previous slots.
+ lawn=Polygon(lawn_evidence["nominalLawnRing"]).intersection(window).difference(unary_union([building,road,walk,rubber,green]))
+ assert lawn.is_valid and lawn.area>280
+ assert max(lawn.intersection(g).area for g in (building,road,walk,rubber,green))<1e-8
+ lawns=unary_union([green,lawn])
+ for g in lawn_evidence["observedShrubMasses"]:
+  footprint=Point(g["at"]).buffer(g["r"]+.025)
+  assert lawns.covers(footprint), (g["at"],round(footprint.difference(lawns).area,6))
  # Let the viewer retain a modest untextured base for this disconnected preview
  # region. This is like the other neutral outer pads, not reconstructed terrain.
- layers={"road":road,"walk":walk,"green":green,"rubber":rubber,"site":window}
+ layers={"road":road,"walk":walk,"green":green,"rubber":rubber,"observedLawn":lawn,"site":window}
  owner={};cells={};bounds={}
  def grow(k,x,z):
   a=bounds.get(k,[x,z,x,z]);bounds[k]=[min(a[0],x),min(a[1],z),max(a[2],x),max(a[3],z)]
@@ -102,7 +112,7 @@ def bake(raw):
   t=q.representative_point();x,z=round(t.x,3),round(t.y,3)
   k=f"x{floor(x/96)}-z{floor(z/96)}"
   tree.append(dict(ref=i,cell=k,e=x,n=z))
- metrics=dict(courtRubberM2=round(rubber.area,3),courtApparatus=len(court["fixtures"]),groups=len(owner),reviewedFaces=sum(len(q["face"]) for q in raw["facade"].values()),
+ metrics=dict(photoLawnM2=round(lawn.area,3),photoShrubMasses=len(lawn_evidence["observedShrubMasses"]),courtRubberM2=round(rubber.area,3),courtApparatus=len(court["fixtures"]),groups=len(owner),reviewedFaces=sum(len(q["face"]) for q in raw["facade"].values()),
   roadM2=round(road.area,3),walkM2=round(walk.area,3),greenM2=round(green.area,3),junctions=len(raw["junctions"]),
   hiddenSeamM=round(seam.length,4),arcadeM2=round(arcade.area,4),arcadeAxisM=round(passage_axis.length,3),archiveOverlapM2=round(houses[a].intersection(houses[b]).area,7))
  return dict(bounds=bounds,cells=cells,owners=owner,trees=tree,metrics=metrics)
