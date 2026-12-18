@@ -1,0 +1,7 @@
+# Krasavinskaya external construction frontage
+
+Original section `6181375029` keeps both MapToGame heights, 20 m and 24 m, all exterior rings, silhouette and roof triangles. Four visible planes include both their lower and upper source wall tiles. Dated public 2025 street views show exposed gray panels, a pale blue bay, white casements and dark unfinished-looking openings. Openings are visual shade planes, not accessible interiors. Balcony caps and returns are approximate procedural detail attached to the original exterior; no new entry anchors or hidden-side finish.
+
+The two smaller archive groups are the same original 3 m volumes. `6065137229` shows dark brown exterior sheet and light sheeting on a second side; `5742912957` shows two red exterior faces with pale central panels. Functions, letters, advertisements, doors and access are not inferred. No photographic pixels, private archive dump, people or parked vehicles are in this package.
+
+The public-facing southern galvanized sheet strip is reconstructed from the survey polygon `15/21492/9900#484` as it appears in the dated references. Its placement derives from the signed flank midpoint pairs. The northern part intersects the existing nominal road deck; leave that conflict unmodelled rather than shift the road, fence, or create a claimed gate. The modeled southern centerline has at least 18 cm clearance to the earlier deck; the 9.2 cm foundation is inside that margin. No neighboring perimeter is joined speculatively.

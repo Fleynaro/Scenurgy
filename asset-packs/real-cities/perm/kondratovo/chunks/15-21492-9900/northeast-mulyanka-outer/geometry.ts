@@ -10,6 +10,7 @@ import {drawMulyankaWestWall,drawMulyankaWestObservedGround,mulyankaWestObserved
 import {drawMulyankaNorthPublicEdge,mulyankaNorthVergeBounds,roofInkAtNorthVerge} from "./observed-mulyanka-north-verge";
 import {drawNorthBoundaryArchiveRoads,northBoundaryArchiveBounds} from "../northeast-mulyanka-boundary-extension";
 import source from "./source.json";
+import {drawKrasavinskayaConstructionFence,krasavinskayaConstructionFenceBounds} from "../observed-krasavinskaya-construction-front/fence";
 import {drawKrasavinskayaNorthParcelPaths,krasavinskayaNorthParcelPathBounds} from "../observed-krasavinskaya-north-parcels";
 export type Owner=keyof typeof source.groups;
 const up:XYZ=[0,1,0];
@@ -63,6 +64,7 @@ export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly){drawNorthCorridorRoads(d,cell);drawEastOriginalFootway(d,cell);}
  if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);}
  if(!roadsOnly)drawKrasavinskayaNorthParcelPaths(d,cell);
+ if(!roadsOnly)drawKrasavinskayaConstructionFence(d,cell);
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
   const block=(source.cells as Record<string,Partial<Record<Key,number[][][]>>>)[c];
@@ -88,6 +90,7 @@ for(const [id,b] of Object.entries(eastResidentialBounds)){extend(id,b.slice(0,2
 for(const [id,b] of Object.entries(kufoninaWoodlandBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(yablokovaNorthForkBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(krasavinskayaNorthParcelPathBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(krasavinskayaConstructionFenceBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Top-down city diagram only: retain exact footprint topology and road graph,
