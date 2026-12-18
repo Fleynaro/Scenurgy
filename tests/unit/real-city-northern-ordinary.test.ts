@@ -29,7 +29,7 @@ describe("north-central ordinary exterior shell owners",()=>{
    }
  });
  it("respects archived outer vertices, closed seam and floor height",()=>{
-   const d=new Survey("mid");drawNorthernOrdinary(d);const m=d.model();
+   const d=new Survey("mid");drawNorthernOrdinary(d,"archive");const m=d.model();
    for(const source of [garages,hall,ochre]) for(const p of source.parts){
      const key="kondratovo."+source.group+"."+p.id+".roof",out=positions(m,key);
      const known=p.rings.flat().map(([u,v])=>sourcePoint(source.anchorTile[1]!,u!/source.units,v!/source.units,source.anchorTile[0]!));

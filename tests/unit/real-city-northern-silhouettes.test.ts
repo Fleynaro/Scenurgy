@@ -112,5 +112,6 @@ describe("northern silhouette extensions",()=>{
    expect(look.every(s=>s.includes(".772955885.")||s.includes(".3303110995."))).toBe(true);
    expect(m.facts?.anchoredDoors).toBe(1);
    expect(build(north.group,"near","archive").facts?.renderedRoofMaxM).toBe(27);
+   expect(build(north.group,"near","panorama").facts?.renderedRoofMaxM).toBe(32.1);
  });
 });
