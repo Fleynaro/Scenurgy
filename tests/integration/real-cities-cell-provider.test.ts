@@ -164,14 +164,14 @@ it("registers the five coarse Yablokova sources individually and streams each ex
 });
 it("streams a source-height southwest bulk building only through its owner cell",async()=>{
   const vals={...v,lod:"far",heightMode:"panorama"};
-  const loader=card.spatial!,parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith("archiveSouthwestMid.1580110684.")));
+  const loader=card.spatial!,parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith("archiveSouthwestMid.1580110684.")||p.startsWith("rough1580110684.")));
   const c=await loader.cell(vals,"x5-z11","far");
-  expect(parts(c).some(p=>p.includes(".wall"))).toBe(true);
+  expect(parts(c).some(p=>p.includes(".base.baseWall."))).toBe(true);
   expect(parts(await loader.cell(vals,"x4-z11","far"))).toEqual([]);
   const overview=parts(await loader.cell(vals,"overview","far"));
   expect(overview.length).toBeGreaterThan(0);
-  expect(overview.every(p=>!p.includes(".wall"))).toBe(true);
+  expect(overview.every(p=>!p.includes(".wall")&&!p.includes(".base."))).toBe(true);
   const full=await card.build(vals);
-  expect(parts(full)).toEqual(parts(c));
+  expect(parts(full).sort()).toEqual(parts(c).sort());
   expect(full.facts?.bulkExpansionSourceOwners).toBe(120);
 });
