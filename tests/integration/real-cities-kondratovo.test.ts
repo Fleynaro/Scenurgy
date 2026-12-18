@@ -22,8 +22,11 @@ describe("Kondratovo survey in the native Models pack",()=>{
   const model=await card.build(card.presets[0]!.values),board=model.meshes.find(m=>m.part==="preview/unsurveyed-support")!;
   const x=Array.from(board.positions).filter((_,i)=>i%3===0),z=Array.from(board.positions).filter((_,i)=>i%3===2);
   expect(x.length).toBeGreaterThan(0);
+  // The preview rectangle does not change per vertex. Compute bounds once while retaining
+  // the strict four-edge containment check on every actual geometry position.
+  const xmin=Math.min(...x),xmax=Math.max(...x),zmin=Math.min(...z),zmax=Math.max(...z);
   for(const mesh of model.meshes.filter(m=>m!==board))for(let i=0;i<mesh.positions.length;i+=3){
-    if(mesh.positions[i]!<=Math.min(...x)||mesh.positions[i]!>=Math.max(...x)||mesh.positions[i+2]!<=Math.min(...z)||mesh.positions[i+2]!>=Math.max(...z))throw Error("Uncovered "+mesh.part);
+    if(mesh.positions[i]!<=xmin||mesh.positions[i]!>=xmax||mesh.positions[i+2]!<=zmin||mesh.positions[i+2]!>=zmax)throw Error("Uncovered "+mesh.part);
   }
   expect(model.facts?.["Outside surveyed strip"]).toContain("Neutral");
  });
