@@ -48,25 +48,35 @@ function drawFixture(s:Survey,f:Fixture){
  * crowns are silhouette approximations, not named centimetre-placed plants. */
 function hedge(s:Survey){
  const [a,b]=source.publicFrontage.hedge.endpoints;
- const count=s.lod==="near"?15:s.lod==="mid"?10:7,sides=s.lod==="far"?6:8;
+ const count=s.lod==="near"?16:s.lod==="mid"?11:7,sides=s.lod==="near"?10:s.lod==="mid"?8:6;
+ const rings=s.lod==="near"?[[-.90,.43],[-.50,.86],[-.08,1],[.40,.91],[.76,.64]]:
+  s.lod==="mid"?[[-.90,.43],[-.24,.96],[.41,.91],[.77,.62]]:[[-.90,.43],[-.15,1],[.62,.76]];
+ const dx=b![0]!-a![0]!,dz=b![1]!-a![1]!,width=Math.hypot(dx,dz),tx=dx/width,tz=dz/width;
  for(let k=0;k<count;k++){
-  const t=(k+.5)/count, dx=b![0]!-a![0]!,dz=b![1]!-a![1]!,norm=Math.hypot(dx,dz);
-  const sway=.13*Math.sin(k*2.7),x=a![0]!+dx*t-dz/norm*sway,z=a![1]!+dz*t+dx/norm*sway,h=.91+.24*(1+Math.sin(k*1.52)),
-   r=norm/count*.66+.15*Math.sin(k*2.3), key=roadPublic+".hedge."+k;
-  const radius=(j:number)=>r*(1+.11*Math.sin(k*1.6+j*2.3));
+  const t=(k+.5)/count,sway=.1*Math.sin(k*2.7);
+  const x=a![0]!+dx*t-tz*sway,z=a![1]!+dz*t+tx*sway,h=.97+.22*(1+Math.sin(k*1.52)),
+   span=width/count*.70+.13*Math.sin(k*2.3),side=.73,cy=h*.49,ry=h*.51,key=roadPublic+".hedge."+k;
+  const leaf="observedHedgeFoliage",ink:Ink=k%5===2?"canopyCool":"canopyOlive";
   const ring=(j:number,y:number,scale:number):XYZ=>{
-   const psi=(j%sides)*Math.PI*2/sides,rr=radius(j%sides)*scale;
-   // Lower LODs stretch along the photo-confirmed hedge, not into the road;
-   // perpendicular width stays bounded by the baked one-metre guard.
-   const along=rr*Math.cos(psi),across=.71*Math.sin(psi)*(1+.11*Math.sin(k*1.6+j*2.3));
-   return [x+(dx*along-dz*across)/norm,y,z+(dz*along+dx*across)/norm];
+   const i=j%sides,psi=(i+.18*(k%3))*Math.PI*2/sides,noise=1+.07*Math.sin(k*1.6+i*2.3);
+   const along=span*Math.cos(psi)*scale*noise,across=side*Math.sin(psi)*scale*noise;
+   return [x+tx*along-tz*across,Math.max(.025,cy+ry*y),z+tz*along+tx*across];
   };
-  const top:XYZ=[x+.09*Math.sin(k),h,z-.09*Math.cos(k)];
+  const smooth=(p:XYZ):XYZ=>{
+   const shiftedX=p[0]-x,shiftedZ=p[2]-z,
+    along=(shiftedX*tx+shiftedZ*tz)/(span*span),across=(-shiftedX*tz+shiftedZ*tx)/(side*side);
+   return [tx*along-tz*across,(p[1]-cy)/(ry*ry),tz*along+tx*across];
+  };
+  const top:XYZ=[x+.08*Math.sin(k),h,z-.07*Math.cos(k)];
   for(let j=0;j<sides;j++){
-   const l=ring(j,.04,.65),m=ring(j+1,.04,.65),u=ring(j,h*.60,1),v=ring(j+1,h*.60,1),
-    out:XYZ=[u[0]-x,.4,u[2]-z],ink:Ink=(k+j)%4===0?"canopyOlive":"leaf2";
-   s.quad(key,"observedHedgeFoliage",ink,l,m,v,u,out);
-   s.tri(key,"observedHedgeFoliage",ink,u,v,top,out);
+   for(let layer=1;layer<rings.length;layer++){
+    const [y0,w0]=rings[layer-1]!,[y1,w1]=rings[layer]!,
+     a0=ring(j,y0!,w0!),b0=ring(j+1,y0!,w0!),c0=ring(j+1,y1!,w1!),d0=ring(j,y1!,w1!);
+    const na=smooth(a0),nb=smooth(b0),nc=smooth(c0),nd=smooth(d0);
+    s.tri(key,leaf,ink,a0,b0,c0,na,[na,nb,nc]);s.tri(key,leaf,ink,a0,c0,d0,na,[na,nc,nd]);
+   }
+   const [y0,w0]=rings.at(-1)!,a0=ring(j,y0!,w0!),b0=ring(j+1,y0!,w0!),na=smooth(a0),nb=smooth(b0);
+   s.tri(key,leaf,ink,a0,b0,top,[0,1,0],[na,nb,[0,1,0]]);
   }
  }
 }
