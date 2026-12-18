@@ -26,7 +26,7 @@ the northern approach beyond the second shared point is not inferred. Road
 widths are the existing class-based preview widths, not surveyed kerb lines.
 The conflicting short line 15358300 is not brought across building 4123372412.
 
-Twenty separately owned catalogue groups preserve 21 complete measured parts
+The initial twenty separately owned catalogue groups preserve 21 complete measured parts
 from 15/21492/9900 (including both original parts of 4126255292). They remain
 archive envelopes, with heights 3–6 m. No facade, terrain survey, access rights,
 unseen objects, photographs or car/people data are asserted. The roofs are exact
@@ -38,3 +38,17 @@ surveyed streets.
 Recompile the deterministic, millimetre-scale ground bake with
 `python compile-corridor.py --check`. The output checks centerline continuity,
 old-boundary contact, duplicate coverage, and zero footprint/road overlap.
+
+## Western branch at the same native junction
+
+The entire 73.538 m original axis 6598895 branches from 10721896 at their shared
+vertex (1124.6189 E / 1784.1302 N), continuing to both its own source endpoints.
+Source road width is approximate; pavement at the shared node is a single
+union, not two coincident overlapping surfaces. The under-surveyed continuation
+of 7678982 and the nearby 12052608 both run out of map page 15/21492/9900.
+No data was present in 15/21492/9899 and they are not connected by conjecture.
+
+Ten additional original groups / ten parts contribute 685.6767 m² of original
+footprints with archived 3 m / 6 m shell heights; no layout or facade is
+inferred. The nearby source footprint 4803899396 has no elevation and was
+left out of the 3D archive. The archive switch hides shells only.
