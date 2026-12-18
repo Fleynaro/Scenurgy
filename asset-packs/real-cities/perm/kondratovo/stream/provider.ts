@@ -98,6 +98,10 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(v.heightMode!=="archive"&&(id==="x0-z-3"||id==="x1-z-3")){const p=await import("../chunks/15-21490-9903/drafts-south-central/streets/lane2293416-verge");p.drawSouthCentralLane(s,id);}
  if(eastRing)eastRing.drawEastRingCrossing(s,src.tiles,id);
  if(neEdges)neEdges.drawNortheastPublicEdges(s,id);
+ if(v.heightMode!=="archive"&&id==="x2-z0"){
+  const {drawNortheastKamskayaSchoolFront}=await import("../chunks/15-21491-9902/northeast-kamskaya-school-front");
+  drawNortheastKamskayaSchoolFront(s,id);
+ }
  if(v.heightMode!=="archive"&&(id==="x2-z1"||id==="x3-z1"||id==="x3-z2")){const branch=await import("../chunks/15-21491-9902/northeast-kamskaya-branch-walk");branch.drawNortheastKamskayaBranchWalk(s,id);}
  if(neEdges&&id==="x2-z1"){const p=await import("../chunks/15-21491-9902/northeast-kamskaya-frontage");p.drawNortheastKamskayaFrontage(s,id);}
  if(v.heightMode!=="archive"&&id==="x-3-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-west");p.drawSadovoeWestApproach(s,src.tiles,id);const connector=await import("../chunks/15-21490-9903/streets/sadovoe-connector");connector.drawSadovoeConnector(s,src.tiles,id);}

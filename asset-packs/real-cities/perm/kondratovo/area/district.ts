@@ -1,4 +1,5 @@
 import {drawNortheastRecordedCrossings,northeastCrossingAxisIds} from "../chunks/northeast-kamskaya-crossings";
+import {drawNortheastKamskayaSchoolFront} from "../chunks/15-21491-9902/northeast-kamskaya-school-front";
 import {drawNortheastKamskayaHump} from "../chunks/15-21490-9902/northeast-kamskaya-hump";
 import {drawNortheastKamskayaVerges} from "../chunks/15-21491-9902/northeast-kamskaya-verges";
 import {drawNortheastKamskayaFrontage} from "../chunks/15-21491-9902/northeast-kamskaya-frontage";
@@ -104,6 +105,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
   drawNortheastExpansion(extension);
   drawSixANorthVerge(streetExtras,areaTiles);
   drawNorthCentralHallStreet(streetExtras,areaTiles);
+  drawNortheastKamskayaSchoolFront(streetExtras);
  }
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);

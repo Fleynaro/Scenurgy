@@ -68,6 +68,7 @@ export const surveyViews={
  grocery:cameraFromSurvey(...groceryCamera),
  twoA:cameraFromSurvey(278.4039859203,2.2,-132.8633570865,46.5520144,40.2369506,101,784/480),
  eastBlock:cameraFromSurvey(east,2.2,north,230,5,77,1.62),
+ kamskayaSchoolFront:[263.3,3.6,-45.4,260,1,-70.2,.91] as const,
  yablokovaCrossing:[814.32,2.4,-710.85,830,1.35,-714,1.18] as const,
  yablokovaApproach:[546,315,-150,619,0,-528,.85] as const,
  frontages:cameraFromSurvey(-165,145,-225,42,-37,75,1.55),
