@@ -1,4 +1,5 @@
 import {GallerySurfaceMapBudget,rigBuffers,type GalleryModel,type GalleryValues} from "@scenurgy/asset-sdk";
+import {compactFullCity} from "./construction/compact-full-city";
 import {groundStudyCard} from "./perm/kondratovo/terrain/two-shops-study";
 import {scMemorialCard} from "./perm/kondratovo/chunks/15-21490-9903/drafts-south-central/streets/public-memorial";
 import {northwestSportgroundCard} from "./perm/kondratovo/chunks/15-21490-9902/northwest-sportgrounds";
@@ -94,11 +95,20 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
      return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,schematicBaseGroups:jobs.filter(job=>job.owner.base).length,bulkExpansionSourceOwners:bulkOwners}};
    });
    const model=await withDraft.build(values);
-   const bytes=fullGeometryBytes(model);attempts.push({lod:schematic,bytes});
+   const rawBytes=fullGeometryBytes(model);
+   // Preserve the established schematic-tier policy. Compact only the chosen
+   // payload, or use exact indexing to rescue the unavoidable final Far tier.
+   // Redundant rejected Near/Mid batches are never scanned a second time.
+   const optimize=(rawBytes<=fullGeometryLimit && rawBytes>=48*1024*1024) ||
+     (rawBytes>fullGeometryLimit && schematic==="far");
+   const delivery=optimize?compactFullCity(model):model;
+   const bytes=delivery===model?rawBytes:fullGeometryBytes(delivery);
+   attempts.push({lod:schematic,bytes});
    if(bytes<=fullGeometryLimit){
     rememberFullPreviewTier(key,schematic);
-    return {...model,facts:{...model.facts,"Schematic facade detail":schematic,
-     "Full preview bytes":bytes,"Full preview budget trials":attempts.map(v=>v.lod+":"+v.bytes).join(", ")}};
+    return {...delivery,facts:{...delivery.facts,"Schematic facade detail":schematic,
+     "Full preview bytes":bytes,"Full preview unindexed bytes":rawBytes,
+     "Full preview budget trials":attempts.map(v=>v.lod+":"+v.bytes).join(", ")}};
    }
    if(schematic===remembered&&key!==undefined)fullPreviewTiers.delete(key);
   }
