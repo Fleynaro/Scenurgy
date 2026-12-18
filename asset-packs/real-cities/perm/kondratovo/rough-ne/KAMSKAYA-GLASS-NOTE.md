@@ -1,0 +1,7 @@
+# Kamskaya: what makes the display glass look matte?
+
+A native Babylon Windows/RTX 3080 Near/HD A/B probe kept the camera, shader stock, tint, viewing exposure and 83,593 triangles unchanged and only reduced the tested, street-facing panes' roughness from .32 to .115. Their mean per-pixel maximum-channel change was about 0.14 on an 8-bit 0–255 scale; 95% of the samples changed by no more than 2. Pixels on the nearby masonry and other windows stayed identical in the control patch. This is not a perceptual fix and the variant was not kept.
+
+The viewer's current landscape environment uses a 32-pixel analytic radiance cube: it contains an angular sky gradient plus broad artificial lights, not the surrounding world geometry. Changing the phase updates the daylight sky and direct lights, while the probe is still keyed by stage profile. Reducing roughness cannot reveal an adjacent building the probe never captured.
+
+If a future visual pass prioritizes street glazing, first measure whether one shared reflected environment for the street cell (reused by all nearby panes, with a fallback to the current analytic cube) improves moving views. Do not allocate a capture per window or replace the neutral stock globally. Test the same geometry and exposure, side grazing angle plus daytime/late sun, HD and a lower-tier fallback, and confirm the reflection updates when the camera or scene changes. Avoid baking images into the window finish. This note does not require changing the renderer for the current district pass.

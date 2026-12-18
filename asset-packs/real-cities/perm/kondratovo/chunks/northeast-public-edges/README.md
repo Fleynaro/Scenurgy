@@ -1,0 +1,7 @@
+# Three public edges in northeast Kondratovo
+
+The same saved public panoramas show the wide, rounded turn out of Kamskaya onto road 7678982, the shallower paved mouth along road 6518897, and the worn apron by the pale-blue street pavilion. The two curved walking strips follow the actual outer curb, not a square placed at the junction. The curb positions and local heights are approximate, distinct from the stable archived centrelines; the apron by the pavilion makes no claim about parking places.
+
+This independently registered scenery low layer follows existing source roads 13565979, 7678982, 6518897 and 10667615, leaving routing, traffic, closure, crossings and all other surfaces unchanged. No source body or photographic pixel is added to the asset. Building geometry, cell ownership, interiors, fence/gate layout and unseen approaches are all unchanged. The painted north and south pedestrian crossings are independently owned and not reused for these surfaces. The kiosk apron is clipped across the 96 m world seam; it is not duplicated as a full patch per cell.
+
+In the detailed comparison, the bare road should not show the old proxy line 734605 as if it were paint. It was checked from two public directions; neither shows a painted zebra at that bearing. Keep its geometrical source axis and draw it normally in archive comparison. The apron can otherwise be shown without deleting or rerouting any source feature.
