@@ -9,6 +9,8 @@ type Finish = readonly [rgb:number, stock:GalleryStock, roughness:number, metall
 /** Physical pigment only, no lighting/photo in textures. The runtime samples the metre-space
  * stock procedurally at the selected material-quality tier independently of geometrical LOD. */
 export const swatches = {
+  courtyardPaver:[0xaa9f8a,"paving",.89,0,"concrete"], blankDrum:[0xdedede,"enamel",.77,.05,"metal"],
+  shutterBuff:[0xb5ac91,"enamel",.74,.12,"metal"], shutterJoint:[0xa49e8b,"enamel",.75,.18,"metal"],
   russet:[0x925c4e,"brick",.85,0,"masonry"],
   balconyBrick:[0x956854,"brick",.86,0,"masonry"], pavement:[0x807d72,"asphalt",.91,0,"concrete"],
   smokeGlass:[0x65706e,"glass",.32,.19,"glass"], skyGlass:[0x8d9996,"glass",.29,.19,"glass"],

@@ -650,7 +650,9 @@ export function createViewer(
       // full-asset orbit clamp would move us back through the nearest wall.
       camera.lowerRadiusLimit = Math.min(distance * 0.1, 0.01);
       camera.upperRadiusLimit = Math.max(distance * 12, box.span * 18);
-      camera.minZ = Math.max(0.00001, Math.min(distance * 0.002, 0.035), distance * 0.0004);
+      // Opt-in geographic stages retain identical eye/target/lens. A defensible near
+      // plane allocates enough depth bits to separate facade layers a few cm apart.
+      camera.minZ = sceneHint.cameraNear ?? Math.max(0.00001, Math.min(distance * 0.002, 0.035), distance * 0.0004);
       camera.maxZ = Math.max(distance * 20, box.span * 30);
       camera.fov = fov;
       camera.setTarget(new Vector3(a, b, c));

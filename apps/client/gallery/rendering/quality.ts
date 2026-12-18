@@ -142,12 +142,14 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
       (air.cloudCover !== undefined && (!Number.isFinite(air.cloudCover) || air.cloudCover < 0 || air.cloudCover > 1)))
   )
     return;
+  if(source.cameraNear!==undefined&&(!camera||!Number.isFinite(source.cameraNear)||source.cameraNear<.001||source.cameraNear>20))return;
   if (camera !== undefined) {
     if (!coordinates(camera, 7)) return;
     const [x, y, z, a, b, c, fov] = camera;
     // ArcRotate uses a vertical axis: directly overhead is allowed but a
     // zero-length ray leaves the orbit undefined. Reject implausible lenses.
-    if (Math.hypot(x - a, y - b, z - c) < 1e-5 || fov < 0.02 || fov > 2.75) return;
+    const eyeDistance=Math.hypot(x-a,y-b,z-c);
+    if (eyeDistance < 1e-5 || fov < 0.02 || fov > 2.75 || (source.cameraNear!==undefined&&source.cameraNear>=eyeDistance*.5)) return;
   }
   if (lights !== undefined) {
     if (!array(lights) || lights.length > 2) return;
@@ -195,6 +197,7 @@ export function admittedStage(source?: GalleryStage): GalleryStage | undefined {
     ...(floor && { floor }),
     ...(intensity !== undefined && { intensity }),
     ...(camera && { camera: [...camera] }),
+    ...(source.cameraNear!==undefined&&{cameraNear:source.cameraNear}),
     ...(lights && {
       lights: lights.map(({ id, at, color, range, intensity, beam }) => ({
         ...(id && { id }),

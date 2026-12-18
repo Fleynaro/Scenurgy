@@ -328,6 +328,13 @@ describe("opt-in metric atmosphere and lights", () => {
       scene.getEngine().dispose();
     }
   });
+  it("preserves optional positive near plane only for a valid explicit camera, never shifting the view",()=>{
+    const stage={profile:"landscape" as const,camera:[0,2,0,0,2,20,.9] as const};
+    expect(admittedStage(stage)).toEqual(stage);
+    expect(admittedStage({...stage,cameraNear:.55})).toEqual({...stage,cameraNear:.55});
+    for(const n of [0,-1,NaN,21,10])expect(admittedStage({...stage,cameraNear:n})).toBeUndefined();
+    expect(admittedStage({profile:"orbit",cameraNear:.2})).toBeUndefined();
+  });
   it("masks only self-light, not coverage, even at zero power", () => {
     const stock = (alpha: number): GallerySurfaceMap => ({
       width: 1,

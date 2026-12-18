@@ -350,6 +350,10 @@ export interface GalleryStage {
   /** Initial eye XYZ, target XYZ, vertical field of view in radians. If absent,
    * fit the indexed subject. Re-evaluate from the same dimensions as the build. */
   readonly camera?: readonly [number, number, number, number, number, number, number];
+  /** Optional metric depth near plane for an explicit camera, useful when metre-scale
+   * street and district views need millimetre facade detail hundreds of metres away.
+   * Never moves the eye; do not request on a micro-asset or when it could clip the subject. */
+  readonly cameraNear?: number;
   /** Initial fitted elevation in radians above the horizontal [-1.45,1.45].
    * Negative for overhead fittings. An explicit camera takes precedence. */
   readonly elevation?: number;
