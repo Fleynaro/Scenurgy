@@ -1,5 +1,6 @@
 import type {Survey,XYZ,XZ} from "../../../../../construction/observed-model";
 import type {AreaTile} from "../../../area/types";
+import {drawSadovoePlanting,drawSadovoeLawn} from "./sadovoe-frontage-planting";
 const tile="15/21490/9903",road="10663828";
 const witness=[
  "1408393076_649020763_23_1759223640",
@@ -78,6 +79,7 @@ function drawVerifiedLamp(s:Survey){
 /** Adds only the missing parking surface to the west of the existing source
  * ribbon. No centreline override, source walk replacement, cars or people. */
 export function drawSadovoeFrontage(s:Survey,tiles:readonly AreaTile[],cell?:string){
+ if(cell==="x-3-z-3"&&tiles.some(t=>t.available&&t.key===tile&&t.streets.some(f=>f.id==="3495268"&&f.kind==="road"))){drawSadovoeLawn(s,cell);return {sadovoePaint:0,sadovoeParkingPoses:0};}
  if((cell!==undefined&&cell!==sadovoeFrontageCell)||!tiles.some(t=>t.available&&t.key===tile&&t.streets.some(f=>f.id===road&&f.kind==="road"&&f.cls==="8"))){
   return {sadovoePaint:0,sadovoeParkingPoses:0};
  }
@@ -90,6 +92,6 @@ export function drawSadovoeFrontage(s:Survey,tiles:readonly AreaTile[],cell?:str
   const at=(v:XZ,k:number):XYZ=>[v[0]-dz*half*k,yPaint,v[1]+dx*half*k];
   s.quad("sadovoe.parking.paint."+i,"parkingPaint","roadPaintFadedWhite",at(p,1),at(q,1),at(q,-1),at(p,-1),[0,1,0]);
  }
- drawVerifiedLamp(s);
+ drawVerifiedLamp(s);drawSadovoePlanting(s);drawSadovoeLawn(s,cell);
  return {sadovoePaint:row.paint.length,sadovoeParkingPoses:sadovoeFrontageParkingSlots.length};
 }
