@@ -4,6 +4,7 @@ import {roughOwner,type RoughFootprint,type RoughProfile} from "./rough-owner";
 import type {CM} from "../area/types";
 type Mode="archive"|"panorama";
 const source:Record<string,{ids:readonly string[];note:string}>={
+ "1580456644":{ids:["1408403277_648976366_23_1759223487","1408397448_648978454_23_1759223495","1408406307_648975243_23_1759223483"],note:"Дом №4: три уличных ракурса позволяют отделить тёмно-красную скатную кровлю, деревянный фронтон и светлое верхнее окно от стоящей рядом низкой постройки. Высота 7,5 м и скрытые скаты оценочные. Нижний фасад за деревьями не уточнён."},
  "1580474964":{ids:["1408385906_649004134_23_1759223601","1408386067_649000912_23_1759223539"],note:"№37/3: высокая тёмная двускатная кровля с низким скатом и древесиной фронтона; светлая нижняя часть. Дворовая сторона не обследована."},
  "1580474764":{ids:["1408386753_648991963_23_1759223522"],note:"С улицы видна лишь часть светлой горизонтальной обшивки с секционным окном. Сильное перекрытие деревьями; форма кровли не подтверждена."},
  "3115924457":{ids:["1408410017_648986932_23_1759223872","1408403277_648976366_23_1759223487","1408400342_648977455_23_1759223491"],note:"Спортивный корпус 1Б: на двух уличных проекциях различимы охристая верхняя стена и длинный плоский край кровли. Высота главного объёма около 8,6 м оценена; низкая пристройка и закрытые деревьями фасады не уточнялись."},
@@ -101,11 +102,45 @@ function partialGable(s:Survey,key:string,r:readonly CM[]){
  if(s.lod!=="far")s.rod(key+".gableRidge","roof","fadedZincRoof",v(0,.58,9.21),v(1,.58,9.21),.06,.06,5);
 }
 
+
+/** Three separate street views place this red gable at №4, not on the low
+ * neighbour to its east. The front ridge is off the centre of the archived
+ * south wall; its unobserved far end stays inside the original four corners.
+ * Ground-floor openings are not recoverable through the trees. */
+function redPublicGable(s:Survey,key:string,r:readonly CM[]){
+ const a=r[1]!,b=r[2]!,c=r[3]!,d=r[0]!,eave=3.12,ridge=7.5,t=.42;
+ const v=(p:CM,q:CM,f:number,h:number):XYZ=>[(p[0]+(q[0]-p[0])*f)*.01,h,(p[1]+(q[1]-p[1])*f)*.01];
+ const A=point(a,eave),B=point(b,eave),C=point(c,eave),D=point(d,eave),F=v(a,b,t,ridge),R=v(d,c,t,ridge);
+ s.quad(key+".russetRoofSlope","roof","terra",A,D,R,F,[0,1,0]);
+ s.quad(key+".russetRoofSlope","roof","terra",B,F,R,C,[0,1,0]);
+ const front=publicWall(s,key,r,1),back=publicWall(s,key,r,3);
+ s.tri(key+".publicTimberGable","wall","shopWalnut",A,B,F,front.normal);
+ s.tri(key+".inferredRearClosure","wall","umber",C,D,R,back.normal);
+ const u=front.L*t,w=1.84;
+ front.rect("gablePaleFrame","sill",u-w/2,u+w/2,4.35,5.93,.038);
+ front.rect("upperPublicGlass","smokeGlass",u-w/2+.08,u+w/2-.08,4.45,5.84,.051);
+ if(s.lod!=="far"){
+   // Only the divided attic casement is actually seen front-on. The lower
+   // storey is screened and not filled with a conjectural row of windows.
+   for(const f of [-1,1])front.rect("gableDivider","frame",u+f*w/6-.035,u+f*w/6+.035,4.45,5.84,.063);
+   s.rod(key+".weatheredRidge","roof","brownSlateRoof",F,R,.043,.043,5);
+ }
+ if(s.lod==="near"){
+   for(let j=1;j<15;j++){
+     const v=j/15,rr:XYZ=[F[0]+(R[0]-F[0])*v,F[1]+.012,F[2]+(R[2]-F[2])*v];
+     const aa:XYZ=[A[0]+(D[0]-A[0])*v,eave+.011,A[2]+(D[2]-A[2])*v],bb:XYZ=[B[0]+(C[0]-B[0])*v,eave+.011,B[2]+(C[2]-B[2])*v];
+     s.rod(key+".roofStandingSeam","roof","terra",aa,rr,.014,.014,4);
+     s.rod(key+".roofStandingSeam","roof","terra",bb,rr,.014,.014,4);
+   }
+ }
+}
+
 function finish(s:Survey,g:RoughFootprint){
  const house=g.id==="1580475834",garage=g.id==="3904384920",gym=g.id==="1580607134",school=g.id==="57228563";
  for(const part of g.parts)for(const poly of part.polys){const r=poly.rings[0]!;const key="public"+g.id+".p"+part.id;
 
 
+  if(g.id==="1580456644"&&r.length===4){redPublicGable(s,key,r);continue;}
   if(g.id==="3115924457"){
    if(part.id!=="1580611384")continue; // Do not raise or colour the separately recorded 3m annex.
    for(let i=0;i<r.length;i++){const w=publicWall(s,key,r,i);if(w.L<.7||!(w.nx>.88||w.nz>.88))continue;
@@ -221,8 +256,8 @@ if(w.nx<.84||!house)continue;
 export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:string){
  const src=source[g.id];if(!src)throw new Error("Missing exterior selection "+g.id);
  const house=g.id==="1580475834",garage=g.id==="3904384920";
- const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:g.id==="1580474964"?{provisionalHeightM:3.15}:{}),
-   wall:house||garage?"russet":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.note},tile);
+ const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:g.id==="1580456644"?{provisionalHeightM:3.12}:g.id==="1580474964"?{provisionalHeightM:3.15}:{}),
+   wall:house||garage?"russet":g.id==="1580456644"?"umber":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.note},tile);
  const pts=g.parts.flatMap(p=>p.polys.flatMap(s=>s.rings.flat())),cx=(Math.max(...pts.map(p=>p[0]))+Math.min(...pts.map(p=>p[0])))*.005,cz=(Math.max(...pts.map(p=>p[1]))+Math.min(...pts.map(p=>p[1])))*.005;
  // The red-area archive remains an independent comparison surface. Replace the roof-wall
  // heights only in the working owner, rather than drawing a second interior cap at six metres.
@@ -231,7 +266,7 @@ export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:
  const working=g.id==="3115924457"?roughOwner({...g,parts:g.parts.map(p=>p.id==="1580611384"?{...p,h:8.6}:p)},
    {...profile,inferBays:false,wall:"goldBrick",cap:"roof",description:src.note},tile):rough;
  const place=(s:Survey,mode:Mode="panorama")=>{const facts=(mode==="panorama"?working:rough).place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
-   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
+   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
  return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
 }
