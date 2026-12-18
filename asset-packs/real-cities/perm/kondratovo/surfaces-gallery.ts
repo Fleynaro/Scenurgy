@@ -1,5 +1,6 @@
 import type { GalleryBuilder,GalleryField,GalleryModel,GalleryValues } from "@scenurgy/asset-sdk";
 import {parkingPoseGuides} from "./parking-guides";
+import {ownedNorthernStreet} from "./chunks/15-21490-9902/reviewed-corridor";
 import {ownedNorthernApron} from "./chunks/15-21490-9902/public-parking-apron";
 import {districtOverview} from "./area/overview";
 import {fixedStreetCamera} from "./camera-catalog";
@@ -12,7 +13,7 @@ import { nativeModel,obliqueCamera } from "./native-frame";
 const field:GalleryField={key:"lod",kind:"select",label:"Detail",group:"Representation",options:[
  {value:"near",label:"Near"},{value:"mid",label:"Mid"},{value:"far",label:"Far"}]};
 const fields:readonly GalleryField[]=[field,{key:"archiveBuildings",kind:"select",label:"Непроработанные дома по карте",group:"Район",options:[{value:"on",label:"Показать серые объёмы"},{value:"off",label:"Только проработанные дома"}]},{key:"heightMode",kind:"select",label:"Высоты зданий",group:"Съёмка",options:[{value:"panorama",label:"Уточнено по панорамам"},{value:"archive",label:"Высоты карты (сравнение)"}]},{key:"view",kind:"select",label:"Camera",group:"View",options:[
- {value:"parkingSite",label:"Карман у дома 6А"},{value:"parking",label:"Парковка · проверка меток"},{value:"grocery",label:"Магазин 1Г · с улицы"},{value:"twoA",label:"Дом №2А · угловой фасад"},{value:"eastBlock",label:"Восточная улица · дома №3 и №4"},{value:"kiosk",label:"Карла Маркса · уличная тумба"},{value:"frontages",label:"Линия проработанных домов"},{value:"overview",label:"Весь отмеченный район"},{value:"street",label:"Public panorama: along Karl Marx"},
+ {value:"kamaShops",label:"Камская · три фасада у перекрёстка"},{value:"kamaMarket",label:"Камская · павильоны"},{value:"roof17",label:"Южный квартал · крыша №17"},{value:"parkingSite",label:"Карман у дома 6А"},{value:"parking",label:"Парковка · проверка меток"},{value:"grocery",label:"Магазин 1Г · с улицы"},{value:"twoA",label:"Дом №2А · угловой фасад"},{value:"eastBlock",label:"Восточная улица · дома №3 и №4"},{value:"kiosk",label:"Карла Маркса · уличная тумба"},{value:"frontages",label:"Линия проработанных домов"},{value:"overview",label:"Весь отмеченный район"},{value:"street",label:"Public panorama: along Karl Marx"},
  {value:"school",label:"Public panorama: arts school and residential wings"},{value:"original",label:"Исходный снимок пользователя"}]},
  {key:"northContext",kind:"select",label:"Уличная реконструкция исходной панорамы",group:"View",options:[{value:"off",label:"Обычные покрытия карты"},{value:"on",label:"Добавить уличную съёмку"}]}];
 export const sourceCards:readonly GalleryBuilder[] = [
@@ -32,10 +33,10 @@ export const sourceCards:readonly GalleryBuilder[] = [
 export function streetCard(furniture?:(lod:StreetLod,mode?:"panorama"|"archive")=>GalleryModel,regional?:(v:GalleryValues)=>GalleryModel):GalleryBuilder{
  function build(v:GalleryValues):GalleryModel{
   const lod=v.lod==="near"||v.lod==="far"?v.lod:"mid",road=buildSurfaces(survey,undefined,lod),extras=furniture?.(lod,v.heightMode==="archive"?"archive":"panorama");
-  const ref=v.northContext==="on"?originalContext(lod,!regional):undefined;
+  const ref=v.northContext==="on"?originalContext(lod,!regional,!regional):undefined;
   const apron=regional?ownedNorthernApron():undefined;
   const area=regional?.(v);
-  const pieces=[...(v.view==="parking"?parkingPoseGuides():[]),...(apron?[apron]:[]),...road.meshes,...(extras?.meshes??[]),...(ref?.meshes??[]),...(area?.meshes??[])],support=neutralPreviewGround(pieces);
+  const pieces=[...(regional?ownedNorthernStreet(lod).meshes:[]),...(v.view==="parking"?parkingPoseGuides():[]),...(apron?[apron]:[]),...road.meshes,...(extras?.meshes??[]),...(ref?.meshes??[]),...(area?.meshes??[])],support=neutralPreviewGround(pieces);
   return {...nativeModel({meshes:[support,...pieces]}),facts:{...road.facts,...extras?.facts,...ref?.facts,...area?.facts,
    "Height display":v.heightMode==="archive"?"Archived source extrusions":"Panorama-refined elevations only where independently corroborated; archive retained",
    "Outside surveyed strip":regional?"Neutral presentation support under the public mapped geography of four source chunks; the support itself is not surveyed.":"Neutral presentation support only, not mapped street or vegetation",
@@ -48,6 +49,9 @@ export function streetCard(furniture?:(lod:StreetLod,mode?:"panorama"|"archive")
  category:"Пермь / Кондратово",tags:["Perm","Пермь","Карла Маркса","Кондратово","real street"],featured:true,fields,previousSettings:[{fields:fields.filter(f=>f.key!=="archiveBuildings"),additions:{archiveBuildings:"on"}}],
  presets:[{name:"Весь Кондратовский участок",description:"Красный контур целиком в одной сцене: серые объёмы по карте и отдельно проработанные здания.",values:{lod:"near",view:"overview",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Застройка Карла Маркса",description:"Обзор непрерывной застройки у подробного участка, на фоне всего района, без подмены исходных координат.",values:{lod:"near",view:"frontages",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
+ {name:"Камская · три фасада у перекрёстка",description:"Три самостоятельных адреса с широкой исходной уличной позиции, без переноса зданий к камере.",values:{lod:"near",view:"kamaShops",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
+ {name:"Камская · павильоны",description:"Ряд магазинов и отдельных павильонов с соседней реальной уличной станции; версия 2025 года.",values:{lod:"near",view:"kamaMarket",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
+ {name:"Южный квартал · крыша №17",description:"Два ската и вальма у фронтона проверены по трём уличным проекциям; этот угол снят из западной станции.",values:{lod:"near",view:"roof17",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Карман у дома 6А",description:"Обычный вид, без машин и диагностической разметки, с той же камеры, что и проверка меток.",values:{lod:"near",view:"parkingSite",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Парковка · проверка меток",description:"Только проверочный ракурс. Бирюзовые стрелки показывают положение и оценку поворота, оранжевая требует проверки. Это не дорожная разметка; в обычном виде метки скрыты.",values:{lod:"near",view:"parking",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},
  {name:"Магазин 1Г · с улицы",description:"Юго-восточный фасад общественного магазина. Положение, направление и фокус взяты из публичной архивной станции 15 сентября 2025 года.",values:{lod:"near",view:"grocery",northContext:"off",heightMode:"panorama",archiveBuildings:"on"}},

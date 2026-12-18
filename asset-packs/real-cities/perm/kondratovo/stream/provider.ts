@@ -38,7 +38,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  }
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load)throw Error("Unknown game cell.");
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
- const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off"),s=new Survey(lod);
+ const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true),s=new Survey(lod);
  const mode=v.heightMode==="archive"?"archive":"panorama",owners=src.homes.filter(g=>addressLoads[g]);
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];
@@ -48,6 +48,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  }
  if(v.view==="parking"&&(id==="x-1-z-1"||id==="x-1-z-2")){const {parkingPoseGuides}=await import("../parking-guides");detail.push(...parkingPoseGuides(id));}
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
- if(north&&id===northSlot){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false).meshes);}
+ if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
+  if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}
  return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length,lod}});
 };

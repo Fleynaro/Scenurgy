@@ -1,16 +1,17 @@
 import type {GalleryModel} from "@scenurgy/asset-sdk";
 import type {PlanPoint} from "../coords";
 import {buildSurfaces,northernApronPart,type StreetFeature,type StreetLod} from "../street-surface";
+import {reviewedAnchorMesh} from "../chunks/15-21490-9902/reviewed-corridor-ids";
 import {survey} from "./survey-north";
 import {referenceFurniture} from "./reference-furniture";
 /** Comparison frame only. This file is NOT installed as a world chunk or an object
  * builder. These named source roads/lawns provide a neutral, removable foreground
  * between the original camera and the authored tile. No new authored buildings,
  * people or vehicles are authored by this reference layer; separately authorized northern street objects keep their own owners. */
-export function originalContext(lod:StreetLod,includeApron=true):GalleryModel{
+export function originalContext(lod:StreetLod,includeApron=true,includeReviewed=true):GalleryModel{
  if(survey.usage!=="read-only-reference")throw Error("Non-context survey in reference preview");
  const layers=buildSurfaces(survey,undefined,lod);
- const projected:GalleryModel["meshes"][number][]=[...layers.meshes.filter(m=>includeApron||m.part!==northernApronPart),...referenceFurniture(lod).meshes].map(m=>({...m,part:"preview/reference/"+m.part}));
+ const projected:GalleryModel["meshes"][number][]=[...layers.meshes.filter(m=>(includeApron||m.part!==northernApronPart)&&(includeReviewed||!reviewedAnchorMesh(m.part))),...(includeReviewed?referenceFurniture(lod).meshes:[])].map(m=>({...m,part:"preview/reference/"+m.part}));
  // Photo-visible unmapped grass band: its west boundary is the actual east sidewalk;
  // its south end is the actual driveway to the residential arch, not an arbitrary park.
  // Only the defensible foreground portion seen on the reference is classified. The far

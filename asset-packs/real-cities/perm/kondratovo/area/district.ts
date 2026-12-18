@@ -1,3 +1,5 @@
+import {lowSouthRoofIds} from "../chunks/area-low-south-roofs";
+import {kamaFrontageSourceIds} from "../chunks/area-kama-frontages";
 import {northernSilhouetteIds} from "../chunks/area-northern-silhouettes";
 import {observedStreetIds} from "../chunks/area-observed-street-buildings";
 import {renewedHousingSourceIds} from "../chunks/area-renewed-housing";
@@ -14,10 +16,10 @@ import {areaTiles} from "./catalog.generated";
 import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
-export const promotedAddressGroups=new Set([...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
+export const promotedAddressGroups=new Set([...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,kioskSource]);
 export function buildRegionalContext(v:GalleryValues):GalleryModel {
- const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off");
+ const region=archiveDistrict(areaTiles,promotedGroups,v.northContext==="on",undefined,v.archiveBuildings!=="off",true);
  return {...region,facts:{...region.facts,"Исходных чанков":areaTiles.filter(t=>t.available).length,
  "Зданий / групп по карте":areaTiles.reduce((s,t)=>s+t.buildings.length,0),"Групп с отдельными фасадами":promotedAddressGroups.size,"Отдельно проработанных уличных объектов из слоя зданий":1,
  "Площадь контура, км²":+(meta.extentM2/1e6).toFixed(3),

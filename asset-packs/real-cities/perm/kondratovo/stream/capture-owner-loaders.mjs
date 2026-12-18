@@ -11,12 +11,12 @@ for(const name of fs.readdirSync(path.join(base,"chunks")).sort()){
   const json=JSON.parse(fs.readFileSync(path.join(d,f.replace(".ts",".json")),"utf8"));add(json.group,"../chunks/"+name+"/surveyed-houses/"+f.slice(0,-3),"m."+exp+".place");
  }}
 // Independent shops and houses with photographed non-parametric fronts use a separate ownership family.
-for(const name of fs.readdirSync(path.join(base,"chunks")).sort()){
- const d=path.join(base,"chunks",name,"observed-frontages");if(!fs.existsSync(d))continue;
+for(const name of fs.readdirSync(path.join(base,"chunks")).sort())for(const family of ["observed-frontages","kama-frontages"]){
+ const d=path.join(base,"chunks",name,family);if(!fs.existsSync(d))continue;
  for(const f of fs.readdirSync(d).filter(f=>f.endsWith(".ts")).sort()){
   const src=fs.readFileSync(path.join(d,f),"utf8"),exp=src.match(/export const (\w+)\s*=\s*observedFrontage\(/u)?.[1];if(!exp)continue;
   const json=JSON.parse(fs.readFileSync(path.join(d,f.replace(".ts",".source.json")),"utf8"));
-  add(json.id,"../chunks/"+name+"/observed-frontages/"+f.slice(0,-3),"m."+exp+".place");
+  add(json.id,"../chunks/"+name+"/"+family+"/"+f.slice(0,-3),"m."+exp+".place");
  }}
 const south="../chunks/15-21490-9903/",north="../chunks/15-21490-9902/";
 add("105887111",south+"houses/number-four","m.placeFour");add("57228419",south+"houses/number-six-a","m.placeSixA");add("57228191",south+"houses/number-six","m.placeSix");
