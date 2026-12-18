@@ -50,9 +50,11 @@ import {drawArtemyevskayaPublicShell,artemyevskayaPublicCellBounds} from "./15-2
 import {drawObservedStroiteley,observedStroiteleyBounds} from "./15-21491-9901/stroiteley-observed-row";
 import {drawSouthwestMidStreetDetails,southwestMidStreetDetailBounds} from "./15-21491-9901/southwest-mid-streets/street-detail";
 
+import {drawShkolnayaObservedGround,shkolnayaObservedGroundBounds} from "./15-21492-9901/shkolnaya-observed-ground";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds),...Object.entries(northeastKrasavinskayaNetworkCellBounds),...Object.entries(northwestPublicBranchesBounds),...Object.entries(shkolnayaFootwaysBounds),...Object.entries(southwestMidStreetBounds),...Object.entries(northMulyankaSurfaceBounds),...Object.entries(krasavinskayaWestBounds),...Object.entries(westMulyankaLoopBounds),...Object.entries(artemyevskayaPublicCellBounds),...Object.entries(observedStroiteleyBounds),...Object.entries(southwestMidStreetDetailBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds),...Object.entries(northeastKrasavinskayaNetworkCellBounds),...Object.entries(northwestPublicBranchesBounds),...Object.entries(shkolnayaFootwaysBounds),...Object.entries(southwestMidStreetBounds),...Object.entries(northMulyankaSurfaceBounds),...Object.entries(krasavinskayaWestBounds),...Object.entries(westMulyankaLoopBounds),...Object.entries(artemyevskayaPublicCellBounds),...Object.entries(observedStroiteleyBounds),...Object.entries(southwestMidStreetDetailBounds),...Object.entries(shkolnayaObservedGroundBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -82,7 +84,10 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false,showAr
  drawNorthwestPublicBranches(s,id);
  drawShkolnayaFootways(s,id);
  drawSouthwestMidStreets(s,id);
- if(!overview)drawSouthwestMidStreetDetails(s,id);
+ if(!overview){
+  drawSouthwestMidStreetDetails(s,id);
+  drawShkolnayaObservedGround(s,id);
+ }
  drawNorthMulyankaSurface(s,id);
  drawKrasavinskayaWest(s,id);
  drawWestMulyankaLoopCompletion(s,id);
