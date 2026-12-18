@@ -56,7 +56,7 @@ export interface HouseReview {
   readonly facadeEvidence?:string;
   /** Exact directional detail is optional and belongs to a single frozen house.
    * Returning undefined requests the general compatible unobserved treatment. */
-  readonly buildObservedWall?:(wall:ReviewedWall)=>number|undefined;
+  readonly buildObservedWall?:(wall:ReviewedWall,mode:StudyHeightMode)=>number|undefined;
   readonly calibratedFlat?:HeightSurvey;
   /** Extra roof volumes inside a lower footprint; their facade starts only at
    * the supporting roof to avoid drawing a second wall over the same brick. */
@@ -180,7 +180,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         }
         const exactFront=ri===0?design.buildObservedWall?.({partId:part.id,length,h,archiveHeight:part.height,
           plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,edgeIndex:i,base:ground,
-          showAt:(u,y)=>!facadePointCovered(covers,u,y)&&!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,bowedCourse}):undefined;
+          showAt:(u,y)=>!facadePointCovered(covers,u,y)&&!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,bowedCourse},mode):undefined;
         if(exactFront!==undefined){windowGroups+=exactFront;drawDoors();continue;}
         if(ground>0)continue; // Raised roof volumes have their own observed cap styling, not new living floors.
         const crossEnd=side==="north"||side==="south";

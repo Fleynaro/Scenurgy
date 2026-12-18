@@ -1,8 +1,10 @@
 import source from "./two-a-brick-loggias.json";
-import {surveyedHouse,type HouseReview,type ReviewedWall} from "../../../construction/surveyed-house";
+import {surveyedHouse,type HouseReview,type ReviewedWall,type StudyHeightMode} from "../../../construction/surveyed-house";
+import {twoASouthFront,twoASouthStations} from "./two-a-south-front";
 import {bank,field} from "../../../construction/registered-openings";
 const tall="772955885", lower="3303110995";
-function facade(w:ReviewedWall):number|undefined{
+function facade(w:ReviewedWall,mode:StudyHeightMode):number|undefined{
+  if(mode==="panorama"&&w.partId===tall&&w.edgeIndex===5)return twoASouthFront(w);
   const L=w.length,e=w.edgeIndex,first=w.partId===tall;
   if(!(first&&(e===2||e===1)||w.partId===lower&&e===3))return;
   if(L<2.4)return;
@@ -36,7 +38,9 @@ const design:HouseReview={
   sightings:[
     "1408437726_649008962_23_1691909833","1408437738_649008446_23_1691909834",
     "1408437744_649006863_23_1691909838","1408437684_649010186_23_1691909829",
+    ...twoASouthStations,
   ],
   limitedFrontage:true,streetPlinth:"baseGray",buildObservedWall:facade,
+  facadeEvidence:"Observed pale return, west loggias and Kultura-facing south galleries; concealed elevations remain approximate.",
 };
 export const houseTwoABrickLoggias=surveyedHouse(source,design);
