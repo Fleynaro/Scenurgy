@@ -11,6 +11,7 @@ import {drawMulyankaWestWall,drawMulyankaWestObservedGround,mulyankaWestObserved
 import {drawMulyankaNorthPublicEdge,mulyankaNorthVergeBounds,roofInkAtNorthVerge} from "./observed-mulyanka-north-verge";
 import {drawNorthBoundaryArchiveRoads,northBoundaryArchiveBounds} from "../northeast-mulyanka-boundary-extension";
 import source from "./source.json";
+import {drawKrasavinskayaInnerCourt,krasavinskayaInnerCourtBounds} from "../observed-krasavinskaya-inner-court";
 import {drawKrasavinskayaWalkLawn,krasavinskayaWalkLawnBounds} from "../observed-krasavinskaya-walk-lawn";
 import {drawKrasavinskayaConstructionFence,krasavinskayaConstructionFenceBounds} from "../observed-krasavinskaya-construction-front/fence";
 import {drawKrasavinskayaNorthParcelPaths,krasavinskayaNorthParcelPathBounds} from "../observed-krasavinskaya-north-parcels";
@@ -67,6 +68,7 @@ export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly){drawNorthCorridorRoads(d,cell);drawEastOriginalFootway(d,cell);}
  if(!roadsOnly){drawEastResidentialGround(d,cell);drawKufoninaWoodland(d,cell);}
  if(!roadsOnly)drawKrasavinskayaNorthParcelPaths(d,cell);
+ if(!roadsOnly)drawKrasavinskayaInnerCourt(d,cell);
  if(!roadsOnly)drawKrasavinskayaWalkLawn(d,cell);
  if(!roadsOnly)drawKrasavinskayaConstructionFence(d,cell);
  const keys=cell===undefined?sourceCells:[cell];
@@ -94,6 +96,7 @@ for(const [id,b] of Object.entries(eastResidentialBounds)){extend(id,b.slice(0,2
 for(const [id,b] of Object.entries(kufoninaWoodlandBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(yablokovaNorthForkBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(krasavinskayaNorthParcelPathBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(krasavinskayaInnerCourtBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(krasavinskayaWalkLawnBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(krasavinskayaConstructionFenceBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(northPhotoFieldBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
