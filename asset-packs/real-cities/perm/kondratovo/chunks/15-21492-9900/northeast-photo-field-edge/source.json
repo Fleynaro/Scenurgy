@@ -1,0 +1,180 @@
+{
+ "frame": "WGS84 ellipsoidal ENU [56.103061,57.977484], m, Kondratovo",
+ "sourceRoad": "7678982",
+ "start": [
+  1112.2485,
+  1772.705
+ ],
+ "stop": [
+  1161.1223,
+  1860.9591
+ ],
+ "stations": [
+  "1408521454",
+  "1408523237",
+  "1408525075",
+  "1408526476"
+ ],
+ "upperFront": {
+  "owner": "6457485892",
+  "part": "6457485892",
+  "frontEdge": 3,
+  "ridgeHeightM": 6,
+  "riseEstimateM": 0.93,
+  "stations": [
+   "1408523237",
+   "1408525075"
+  ]
+ },
+ "bands": [
+  {
+   "type": "gravel",
+   "side": 1,
+   "dist": [
+    0.5,
+    12,
+    24,
+    40,
+    58,
+    77,
+    92,
+    101
+   ],
+   "outer": [
+    3.6,
+    4,
+    3.8,
+    4.13,
+    3.66,
+    3.82,
+    3.62,
+    3.46
+   ]
+  },
+  {
+   "type": "gravel",
+   "side": -1,
+   "dist": [
+    3,
+    17,
+    28,
+    47,
+    63,
+    79,
+    91,
+    100
+   ],
+   "outer": [
+    3.42,
+    3.9,
+    4.04,
+    3.67,
+    4.01,
+    3.86,
+    3.65,
+    3.42
+   ]
+  },
+  {
+   "type": "green",
+   "side": 1,
+   "dist": [
+    3,
+    15,
+    34,
+    48,
+    66,
+    79,
+    92,
+    101
+   ],
+   "outer": [
+    4.1,
+    5.3,
+    5.6,
+    5,
+    5.6,
+    5.3,
+    5.4,
+    4.8
+   ]
+  },
+  {
+   "type": "green",
+   "side": -1,
+   "dist": [
+    31,
+    48,
+    64,
+    78,
+    91,
+    99
+   ],
+   "outer": [
+    4.15,
+    5.31,
+    5.6,
+    5.5,
+    5.1,
+    4.67
+   ]
+  }
+ ],
+ "growth": [
+  {
+   "side": 1,
+   "dist": 19,
+   "offset": 5.35,
+   "radius": 0.68
+  },
+  {
+   "side": 1,
+   "dist": 43,
+   "offset": 5.35,
+   "radius": 0.81
+  },
+  {
+   "side": 1,
+   "dist": 59,
+   "offset": 5.8,
+   "radius": 0.92
+  },
+  {
+   "side": 1,
+   "dist": 70,
+   "offset": 5.85,
+   "radius": 1.04
+  },
+  {
+   "side": 1,
+   "dist": 83,
+   "offset": 5.82,
+   "radius": 1.03
+  },
+  {
+   "side": 1,
+   "dist": 93,
+   "offset": 5.8,
+   "radius": 0.81
+  },
+  {
+   "side": -1,
+   "dist": 53,
+   "offset": 5.65,
+   "radius": 0.61
+  },
+  {
+   "side": -1,
+   "dist": 76,
+   "offset": 5.8,
+   "radius": 0.92
+  },
+  {
+   "side": -1,
+   "dist": 89,
+   "offset": 5.8,
+   "radius": 0.94
+  }
+ ],
+ "evidence": "Asphalt axis and footprints stay unchanged. Photo verges are approximate relative widths. Some private tracks and foliage obscure buildings; no further access, wires, or utilities are added."
+}

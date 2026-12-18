@@ -55,9 +55,10 @@ describe("north Mulyanka source corridor",()=>{
    drawNorthCorridorRoads(s);
    return measure(s.model({})).triangles;
   });
-  expect(new Set(counts).size).toBe(1);
+  expect(counts[0]).toBe(counts[1]);
+  expect(counts[0]!-counts[2]!).toBe(2); // Near/Mid retain the photographed attic trim.
   expect(counts[0]).toBeLessThan(1100);
-  console.info("Northern source-only corridor triangles at all LODs:",counts[0]);
+  console.info("Northern corridor triangles including the observed upper gable:",counts[0]);
  });
  it("streams both sides of each owned cell and only hides archive houses",()=>{
   for(const [k,b] of Object.entries(northCorridorBounds)){

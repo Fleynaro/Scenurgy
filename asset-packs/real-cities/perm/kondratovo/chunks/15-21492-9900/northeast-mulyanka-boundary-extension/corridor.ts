@@ -1,4 +1,5 @@
 import {Survey,observedCard,type XYZ} from "../../../../../construction/observed-model";
+import {drawNorthFieldRoof,northPhotoFieldEvidence} from "../northeast-photo-field-edge";
 import source from "./corridor.source.json";
 import baked from "./corridor.generated.json";
 
@@ -21,7 +22,9 @@ export function makeNorthCorridorOwner(id:NorthCorridorId){
   const xyz=(p:readonly number[],h:number):XYZ=>[p[0]!-cx,h,p[1]!-cz];
   for(const [partIndex,part] of raw.entries()){
    const name=key+"."+part.ref.partId,y=overview?.041:part.height;
-   for(const [a,b,c] of g.roofs[partIndex]!)
+   const shaped=overview?undefined:drawNorthFieldRoof(s,name,id,
+    part.rings[0]!.slice(0,-1).map(p=>[p[0]!-cx,p[1]!-cz] as const),y);
+   if(shaped===undefined)for(const [a,b,c] of g.roofs[partIndex]!)
     s.tri(name+".roof","archiveMeasuredRoof","fadedZincRoof",xyz(a!,y),xyz(b!,y),xyz(c!,y),up);
    if(overview)continue;
    for(const [i,ring] of part.rings.entries()){
@@ -32,7 +35,7 @@ export function makeNorthCorridorOwner(id:NorthCorridorId){
      const b=points[(k+1)%points.length]!,e=b[0]!-a[0]!,n=b[1]!-a[1]!,len=Math.hypot(e,n);
      if(len<.0001)continue;
      s.quad(name+".wall."+i+"."+k,"archiveMeasuredWall","baseGray",
-      xyz(a,0),xyz(b,0),xyz(b,y),xyz(a,y),[sign*n/len,0,-sign*e/len]);
+      xyz(a,0),xyz(b,0),xyz(b,shaped??y),xyz(a,shaped??y),[sign*n/len,0,-sign*e/len]);
     }
    }
   }
@@ -43,7 +46,9 @@ export function makeNorthCorridorOwner(id:NorthCorridorId){
   "Полные исходные контуры и измеренные высоты. Фасады пока не сверены.",
   lod=>{const s=new Survey(lod);draw(s,undefined,false,true);
    return s.model({sourceGroup:id,sourcePartCount:raw.length,maxHeightM:Math.max(...raw.map(p=>p.height)),
-    sourceFrame:source.frame,evidence:"Original archive shell only"});})};
+    sourceFrame:source.frame,evidence:id===northPhotoFieldEvidence.upperFront.owner?
+     "Original footprint and maximum height; roof and visible pale upper gable checked against two panorama directions, other walls neutral":
+     "Original archive shell only"});})};
 }
 
 export function drawNorthCorridorRoads(s:Survey,cell?:string):void{

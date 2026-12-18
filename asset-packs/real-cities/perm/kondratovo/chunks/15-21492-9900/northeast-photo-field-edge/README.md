@@ -1,0 +1,4 @@
+# Northern local bend: visible gable and public verge
+Only the recognizable pale upper gable and single attic opening of original owner 6457485892 are reproduced. The original surveyed plan and 6 m height maximum are held. The ridge form and 0.93 m visual rise are estimates from two public panorama directions; the other walls and unseen rear gable remain neutral, not a reconstruction of private façades.
+
+The olive vegetation and gravel borders belong to a filmed 7678982 roadway section, using the existing road axis and levels without repaving, widening or adding an access route. Public-facing margins and small shrub masses are approximations, not survey of individual vegetation, shrubs or ownership. Existing road and house surfaces are excluded. The neighbouring fenced property, private tracks, utility infrastructure and the hidden 1614431589 façade are out of scope. Use `python compile.py --check` to validate the generated receipt.
