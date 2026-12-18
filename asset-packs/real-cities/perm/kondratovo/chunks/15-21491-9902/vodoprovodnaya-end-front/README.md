@@ -1,0 +1,7 @@
+# South-west end of the Vodoprovodnaya footway
+
+* **No. 3**, archive building `105894263`, page `15/21491/9902#867`, 9 m. The 2025 view by station `1408449865_648967304_23_1758789078` shows two lines of portrait windows in dark masonry, a pale lower mass, and two service leaves under a short architectural pediment. 2023 shots `1408442731` and `1408442271` confirm the upper silhouette and side, but the screened return is plain. The decorative overhang is approximate. No public entrance or driving route into fenced property is shown.
+* **No. 3/1**, archive building `6763971994`, page `15/21491/9902#882`, 6 m. Three 2025 stations (`1408452669`, `1408451905`, `1408453981`) show the low neutral sheet-metal building, a line of small white-framed lower openings, and a pale edge. Tree occlusion masks the rear and base, which remain unembellished. No temporary construction or parked cars, no photo textures.
+* Last 108 m of the same original public centreline `1681789` (source layer road, index 191), from `[429.953,320.077]` to the next existing cap `[502.664,399.789]`; width same nominal 1.55 m as the previous patch, not a survey. Does not extend an invented walk through a closed plot.
+
+The source heights and plan are held in all LODs; the ornamental sheet nose, glazing trim and brickwork are procedural. The nearby industrial utility pipe, observed fences and vegetation are not located accurately enough to promote here.
