@@ -4,9 +4,11 @@ import {drawYablokovaFirstPublicBlock,yablokovaFirstPublicBlockCellBounds} from 
 
 import {drawKondratovoYablokovaFour,yablokovaFourCellBounds} from "./15-21491-9901/northeast-expansion/yablokova-four";
 
+import {drawKondratovoYablokovaPublicAdvance,yablokovaPublicAdvanceCellBounds} from "./15-21492-9901/yablokova-public-advance/public-advance";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -19,5 +21,6 @@ export const northeastExpansionCellBounds:Readonly<Record<string,Box>>=Object.fr
 export function drawNortheastExpansion(s:Survey,id?:string){
  drawKondratovoYablokovaApproach(s,id);
  drawYablokovaFirstPublicBlock(s,id);
+ drawKondratovoYablokovaPublicAdvance(s,id);
  return drawKondratovoYablokovaFour(s,id)?1:0;
 }

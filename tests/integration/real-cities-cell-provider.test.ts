@@ -19,7 +19,9 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   const archive = await card.spatial!.open({ ...v, heightMode: "archive" });
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
-  expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...yablokovaApproachCells])]);
+  const expandedIds=Object.keys(northeastExpansionCellBounds);
+  expect(expandedIds).toEqual([...new Set([...yablokovaApproachCells,"x10-z8","x10-z9"])]);
+  expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
   expect(Math.min(...xs)).toBeCloseTo(-293.01, 2);
