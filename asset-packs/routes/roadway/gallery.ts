@@ -1,6 +1,6 @@
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
-import { buildInterchange, buildRoadway, diamond, market, orbital, readNetwork } from "./index";
+import { buildInterchange, buildRoadway, diamond, market, orbital, readNetwork, roundabout } from "./index";
 import { decodeStrictJson } from "@scenurgy/contracts";
 import { courses, roadFields, roadSettings } from "./section";
 import type { RoadEdits } from "./section";
@@ -288,6 +288,12 @@ const documents = [
       metallic: 0.3,
     },
   ],
+  [
+    "Four-arm annular roundabout",
+    "Curving outer kerbs and deflected mouths, with one circulating lane, a planted island and four lowered pedestrian crossings.",
+    roundabout,
+    { lanes: 2, laneWidth: 3.45, shoulder: 0.25, walkLeft: 1.85, walkRight: 1.85, lineColor: 0xeee9dd },
+  ],
 ] as const;
 const networkFields: GalleryField[] = [
   detail,
@@ -295,7 +301,7 @@ const networkFields: GalleryField[] = [
     kind: "json",
     key: "graph",
     maxBytes: 32768,
-    label: "Nodes, road links and bridge spans",
+    label: "Nodes, roundabout radii, road links and bridge spans",
     group: "Director graph",
   },
   ...sectionFields,

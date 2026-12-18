@@ -28,6 +28,8 @@ export interface Junction {
   radius: number;
   /** Verified inner native cut; the outer trim still owns the public sockets. */
   nativeSetback?: number;
+  /** The larger, publicly reserved annular roadway; never the mini overlay. */
+  annularApron?: number;
 }
 
 /** @param runs - Street graph. @returns Required radial cuts. Compute the

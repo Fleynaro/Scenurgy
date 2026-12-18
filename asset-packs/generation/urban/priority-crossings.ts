@@ -52,7 +52,7 @@ export function priorityCrossings(
   const explicit = new Set(input.map.features.flatMap(f=>
     f.kind==="line" && (f.role==="road" || f.role==="tram") ? [f.id] : []));
   const candidates=pieces.filter(h=>h.classId==="junction" && h.route.links.length===3 &&
-    h.route.links.some(l=>l.width===8.8) &&
+    h.route.nodes[0]?.roundaboutRadius === undefined && h.route.links.some(l=>l.width===8.8) &&
     h.route.links.filter(l=>l.width===collectorWidth).length===2 &&
     inBounds(input.bounds,h.at) && localUse(input.contextAt(h.at)));
   if(!candidates.length) return [];

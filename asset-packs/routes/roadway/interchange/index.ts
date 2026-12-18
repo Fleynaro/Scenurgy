@@ -13,8 +13,9 @@ import { exposurePalette, roadExposure, type RoadSurfaceLook } from "../exposure
 import { markings } from "../markings";
 import { planNetwork } from "./plan";
 import type { RoadNetwork } from "./plan";
-import { addHub, hubPavedFootprint } from "./hub";
+import { addHub, hubPavedFootprint, surveyedRoundaboutRadius } from "./hub";
 import type { Mouth } from "./hub";
+import { roundaboutPalette } from "./roundabout";
 import { measuredWidth, shaftCell, verifyOverpasses } from "./verify";
 import type { Cell } from "./verify";
 import { guidewayCutters, motorPorts, raisedRailMotorPartition } from "./motor-bands";
@@ -28,11 +29,12 @@ export { measuredWidth } from "./verify";
 export function junctionPavedFootprint(graph: RoadNetwork, edits: RoadEdits = {}) {
   const plan = planNetwork(graph, roadSettings(edits));
   const mouths = new Map<string, Mouth[]>();
-  for (const { edge, from, to, ports } of plan.spans) {
+  for (const { edge, from, to, ports, p } of plan.spans) {
     for (const [end, node] of [["start", from], ["end", to]] as const) {
       if (!node.radius) continue;
       const list = mouths.get(node.id) ?? [];
-      list.push({ edge: edge.id, strips: ports.filter((p) => p.id === end || p.id.startsWith(end + ".")) });
+      list.push({ edge: edge.id, strips: ports.filter((p) => p.id === end || p.id.startsWith(end + ".")),
+        ...(node.roundaboutAnnular && { roundaboutSection: p }) });
       mouths.set(node.id, list);
     }
   }
@@ -40,6 +42,31 @@ export function junctionPavedFootprint(graph: RoadNetwork, edits: RoadEdits = {}
     const outlets = mouths.get(node.id);
     return outlets ? hubPavedFootprint(node, outlets) : [];
   });
+}
+
+/** Radius a compact at-grade city junction can take entirely inside the
+ * unchanged pavement. Never increases the socket setback or claims new land.
+ * Explicit authored graphs set roundaboutRadius and receive a useful error;
+ * the generator calls this optional offer and simply keeps its old hub if none. */
+export function offerRoundabout(graph: RoadNetwork, edits: RoadEdits = {}) {
+  const common = roadSettings(edits);
+  const plan = planNetwork(graph, common);
+  const hubs = plan.nodes.filter(n => n.radius > 0);
+  const node = hubs[0];
+  if (!node || hubs.length !== 1 || plan.spans.length < 3 || plan.spans.length > 4 ||
+      node.roundaboutRadius !== undefined && !node.roundaboutAnnular) return;
+  const mouths: Mouth[] = [];
+  for (const { edge, from, to, p, path, ports } of plan.spans) {
+    // At least 2.85 m between the certified hub cut and existing public
+    // socket for a 1.50 m zebra and both returns, even on a cropped page.
+    if (edge.bridge || edge.oneWay || path.bend || path.rise || path.length < 2.84 ||
+        Math.min(p.walkLeft, p.walkRight) < 1.25) return;
+    const end = from.id === node.id ? "start" : to.id === node.id ? "end" : undefined;
+    if (!end) return;
+    mouths.push({ edge: edge.id, roundaboutSection: p,
+      strips: ports.filter(port => port.id === end || port.id.startsWith(end + ".")) });
+  }
+  return surveyedRoundaboutRadius(node, mouths, common);
 }
 
 /**
@@ -71,6 +98,11 @@ function assemble(
     footway.road <= 0 || footway.road > 0.25 || footway.garden <= 0 || footway.garden > 0.15
   )) throw new RangeError("Footway edge widths outside the section envelope");
   const plan = planNetwork(graph, common);
+  if (plan.spans.some(({ from, to, p, edge }) =>
+    (from.roundaboutRadius !== undefined || to.roundaboutRadius !== undefined) &&
+    (edge.bridge || edge.oneWay || separated?.has(edge.id) || p.opposing !== 0.5 ||
+      Math.abs(from.at[1] - to.at[1]) > 0.05 * Math.hypot(to.at[0] - from.at[0], to.at[2] - from.at[2]))))
+    throw new RangeError("A roundabout needs at-grade two-way approaches without a segregated guideway");
   let curve: ReturnType<typeof guidewayCutters>;
   if (surveyedTurn) {
     const [a, b] = plan.spans;
@@ -123,6 +155,7 @@ function assemble(
   const skin = new RouteSkin("network", lod, {
     ...exposurePalette(roadPalette(common), style),
     ...bridgePalette(),
+    ...(plan.nodes.some(n => n.roundaboutRadius !== undefined) && roundaboutPalette),
     ...(separated?.size && {
       guideway: { color: 0x79776f, substance: "concrete", roughness: 0.94 },
     }),
@@ -178,6 +211,7 @@ function assemble(
         !(p.crossing & (end === "start" ? 1 : 2)) &&
         Math.round(p.opposing * p.lanes) * 2 === p.lanes;
       list.push({ edge: edge.id, strips, ...(through && { through: p }),
+        ...(node.roundaboutRadius !== undefined && { roundaboutSection: p }),
         ...(band && envelope && { envelope }) });
       openings.set(node.id, list);
     }
@@ -299,7 +333,9 @@ export async function buildInterchange(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
 ) {
-  const { skin, ports, joins, gaps, plan, common } = assemble(graph, edits, lod, signal);
+  const footway = graph.nodes.some(n => n.roundaboutRadius !== undefined) ? { road: 0.17, garden: 0.08 } : undefined;
+  const { skin, ports, joins, gaps, plan, common } =
+    assemble(graph, edits, lod, signal, undefined, undefined, undefined, footway);
   const built = await skin.build(ports, { graph, common }, signal);
   return { ...built, ports, joins, gaps, plan };
 }

@@ -26,6 +26,10 @@ export interface RouteSpec {
     readonly supportY?: number;
     /** Solver-certified interior junction cut in metres; never a Director override. */
     readonly setback?: number;
+    /** Compact circular apron permitted inside the same old road reservation. */
+    readonly roundaboutRadius?: number;
+    /** Signed curved outside kerb and real tangent flares. */
+    readonly roundaboutAnnular?: true;
   })[];
   /** Direction fixes driving orientation, signed curvature and paint station. */
   readonly links: readonly StreetLink[];

@@ -118,3 +118,21 @@ export const orbital: RoadNetwork = {
     { id: "outlet", from: "w", to: "exit", section: { crossing: 1 } },
   ],
 };
+
+/** Four real approaches with different lengths. The radius is a geometric
+ * design input; oversized islands produce an explicit admission error. */
+export const roundabout: RoadNetwork = {
+  nodes: [
+    { id: "circle", at: [0, 0, 0], setback: 13.5, roundaboutRadius: 5.2, roundaboutAnnular: true },
+    { id: "north", at: [0, 0, 50] },
+    { id: "east", at: [44, 0, 0] },
+    { id: "south", at: [0, 0, -55] },
+    { id: "west", at: [-42, 0, 0] },
+  ],
+  edges: [
+    { id: "north", from: "circle", to: "north", section: { crossing: 1 } },
+    { id: "east", from: "east", to: "circle", section: { crossing: 3 } },
+    { id: "south", from: "circle", to: "south", section: { crossing: 1 } },
+    { id: "west", from: "west", to: "circle", section: { crossing: 3 } },
+  ],
+};

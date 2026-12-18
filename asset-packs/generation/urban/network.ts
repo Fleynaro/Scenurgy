@@ -19,6 +19,7 @@ import { fitAcuteAprons } from "./acute-apron";
 import { allocate } from "./projection";
 import { turnHeadClaims } from "./turn-head";
 import { closeInterruptedStreets } from "./local-reconnect";
+import { fitAnnularJunctions } from "./roundabout-sites";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
@@ -233,7 +234,9 @@ function hub(
   const water = surface.wetDistance(p) < 0;
   const nodes: RouteSpec["nodes"][number][] = [
     { x: 0, y: 0, z: 0, ...(water && { supportY: -16 }),
-      ...(point.nativeSetback !== undefined && { setback: point.nativeSetback }) },
+      ...(point.nativeSetback !== undefined && { setback: point.nativeSetback }),
+      ...(point.annularApron !== undefined &&
+        { roundaboutRadius:point.annularApron, roundaboutAnnular:true as const }) },
   ];
   const links: StreetLink[] = [];
   for (const { angle, run, toward } of arms) {
@@ -257,6 +260,12 @@ function hub(
  * error to each radius conservatively covers the true outer edge. */
 export function intervals(piece: RoadPiece): Sweep[] {
   const result: Sweep[] = [];
+  const circle=piece.route.nodes[0];
+  if (circle?.roundaboutAnnular && circle.roundaboutRadius!==undefined) {
+    // Radial arms alone don't cover a circular road between them. Include
+    // the central physical lease so yards and foundations cannot overlap it.
+    result.push(sweep(piece.at,piece.at,circle.roundaboutRadius+7.35));
+  }
   for (const edge of piece.route.links) {
     const a = piece.route.nodes[edge.from],
       b = piece.route.nodes[edge.to];
@@ -449,11 +458,15 @@ function projectGraph(
   });
   fitAcuteAprons(input, surface, nodes, edges, (run) => tram.has(run),
     (node) => hub(node, surface, tram, []), issues);
+  fitAnnularJunctions(nodes, edges, input, surface, r=>tram.has(r),
+    [...exchanges.flatMap(intervals), ...depots.map(d=>depotFootprint(d).run)],
+    n=>hub(n,surface,tram,[]));
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
     if (n.radius > 0 && n.radius < localJunctionRadiusLimit &&
-        inBounds(expand(area, n.radius + 15), n.p))
+        inBounds(expand(area, n.radius + 15), n.p)) {
       pieces.push(hub(n, surface, tram, issues));
+    }
   }
   // Do not infer parcel access from a route name, a raw diagonal or a
   // missing grid edge. Only a surviving at-grade length can serve a door.

@@ -67,6 +67,11 @@ export const routeProviders: readonly Provider[] = [
               ),
             }),
             joins,
+            ...(route.nodes.some(n => n.roundaboutRadius !== undefined) && {
+              junctionKind: "roundabout",
+              ...(route.nodes.some(n=>n.roundaboutAnnular)&&{roundaboutStyle:"annular"}),
+              circulationLanes: 1,
+            }),
             // An outlet is still one arm; the two proven single-lane
             // sockets count separately only for the raised tram audit.
             exits: new Set(ports.filter((e) => e.surface === "road")

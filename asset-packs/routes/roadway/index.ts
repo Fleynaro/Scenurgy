@@ -93,6 +93,7 @@ export async function buildRoadway(
 export {
   buildInterchange,
   projectInterchange,
+  offerRoundabout,
   junctionPavedFootprint,
   planNetwork,
   readNetwork,
@@ -101,5 +102,5 @@ export {
 export type { RoadNetwork, RoadNode, RoadLink } from "./interchange";
 export { raisedRailMotorPartition, raisedRailRoadEnvelope } from "./interchange/motor-bands";
 export type { RaisedRailMotorPartition } from "./interchange/motor-bands";
-export { diamond, market, orbital } from "./interchange/examples";
+export { diamond, market, orbital, roundabout } from "./interchange/examples";
 export { turningRings, turnHeadEnd, turnHeadLateralMax, type TurnEnd, type TurnHead } from "./turn-head";

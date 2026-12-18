@@ -102,6 +102,23 @@ export function directTraffic(
     if (!node) throw Error("Missing junction approach");
     return { angle: heading(hub, node), distance: Math.hypot(node.x, node.z), width: l.width };
   });
+  if (hub.roundaboutRadius !== undefined) {
+    // One sign on the inbound driver's right kerb; ordinary traffic priorities
+    // and lights cannot coexist with the circular priority at these sockets.
+    const posts = links.map((link, i): Post => {
+      const a = arms[i]!, yaw = piece.yaw + a.angle;
+      const pin = offset(at, yaw, -(a.width / 2 - 0.20), a.distance - 0.32);
+      return {
+        id: address(piece.id, "indication", link.to),
+        at: { ...pin, y: at.y + 0.15 + (grade?.at(pin) ?? 0) },
+        yaw,
+        classId: "traffic-sign",
+        params: { symbol: "yield" },
+      };
+    });
+    return { posts, route: { ...route, pairedLandings: true,
+      links: links.map(link => ({ ...link, crossing: true as const })) } };
+  }
   // Identify a through pair by measured bearings; do not infer direction
   // from insertion order. A skew fork is deliberately left uncontrolled.
   const opposing = arms.map((a) => arms.findIndex((b) => Math.cos(a.angle - b.angle) < -0.9));

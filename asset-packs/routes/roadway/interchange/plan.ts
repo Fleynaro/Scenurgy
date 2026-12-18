@@ -50,6 +50,10 @@ export interface RoadNode {
   /** Stable address. */ readonly id: string;
   /** Centre XYZ metres, independent of upstream terrain. */ readonly at: Point;
   /** Optional centre-line setback (m), otherwise calculated from local angles. */ readonly setback?: number;
+  /** Outer radius of the mountable roundabout apron (m); absent for ordinary crossings. */
+  readonly roundaboutRadius?: number;
+  /** Curved outer kerbs with tapered radial entrances, not a mini retaining the fan envelope. */
+  readonly roundaboutAnnular?: true;
   /** If set, add a central shaft down to this Y. */ readonly footY?: number;
 }
 /** Each directed link owns precisely one circular plan arc and cubic elevation transition. */
@@ -126,7 +130,7 @@ export function readNetwork(data: unknown): RoadNetwork {
     throw new RangeError("Invalid crossing clearance");
   const names = new Set<string>();
   for (const n of graph.nodes as readonly RoadNode[]) {
-    fields(n, ["id", "at", "setback", "footY"]);
+    fields(n, ["id", "at", "setback", "footY", "roundaboutRadius", "roundaboutAnnular"]);
     const position: readonly number[] = n.at;
     if (
       !token(n.id) ||
@@ -143,6 +147,11 @@ export function readNetwork(data: unknown): RoadNetwork {
       throw new RangeError("Invalid node setback");
     if (n.footY !== undefined && (!Number.isFinite(n.footY) || n.footY > n.at[1] - 1))
       throw new RangeError("Invalid node footing");
+    if (n.roundaboutRadius !== undefined && (!Number.isFinite(n.roundaboutRadius) ||
+        n.roundaboutRadius < 1.80 || n.roundaboutRadius > 30 || n.footY !== undefined))
+      throw new RangeError("Invalid roundabout radius or footing at " + n.id);
+    if (n.roundaboutAnnular !== undefined && (n.roundaboutAnnular !== true || n.roundaboutRadius === undefined))
+      throw new RangeError("An annular junction needs a declared roundabout radius at " + n.id);
     names.add(n.id);
   }
   const ids = new Set<string>();
@@ -208,11 +217,13 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
   for (const { node, arms } of nodes.values()) {
     if (!arms.length) throw new RangeError("Isolated anchor " + node.id);
     if (arms.length === 1) {
-      if (node.setback !== undefined || node.footY !== undefined)
+      if (node.setback !== undefined || node.footY !== undefined || node.roundaboutRadius !== undefined)
         throw new RangeError("Terminal is not a supported hub");
       hubs.set(node.id, { ...node, radius: 0 });
       continue;
     }
+    if (node.roundaboutRadius !== undefined && (arms.length < 3 || arms.length > 4))
+      throw new RangeError("Roundabout needs three or four road approaches at " + node.id);
     if (arms.length > 16) throw new RangeError("Split high-degree junctions before building");
     const angles = arms.map((a) => ((a.heading % tau) + tau) % tau).sort((a, b) => a - b);
     let smallest = Math.PI / 2;

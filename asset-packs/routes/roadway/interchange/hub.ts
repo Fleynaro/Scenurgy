@@ -9,11 +9,15 @@ import { measuredWidth, shaftCell } from "./verify";
 import type { Cell } from "./verify";
 import { curbReturn } from "./curb-return";
 import { channelSector, type guidewayCutters } from "./motor-bands";
+import { addRoundabout, fitRoundabout, roundaboutLane } from "./roundabout";
+import { roundaboutFillet } from "./roundabout-fillet";
 
 const tau = 2 * Math.PI;
 const up: Point = [0, 1, 0];
 /** A real clipped opening. All strips have separate addresses and surveyed widths. */
 export interface Mouth {
+  /** Surveyed section for the physical ring. Independent of old straight-through paint. */
+  readonly roundaboutSection?: RoadSettings;
   /** A centred divider actually reaching this mouth. */ readonly through?: RoadSettings;
   /** Stable source edge. */ readonly edge: string;
   /** All incident strips in a common frame. */ readonly strips: readonly RoutePort[];
@@ -88,6 +92,9 @@ const orderedMouths = (node: PlannedNode, mouths: readonly Mouth[]) =>
 /** Native perimeter fan, before adding any render-only kerb detail. */
 function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMouths>, rounded = false) {
   const c = node.at;
+  const outerRadius = node.roundaboutAnnular && node.roundaboutRadius !== undefined
+    ? node.roundaboutRadius + roundaboutLane(arms.map(a => a.source.roundaboutSection)) + .085
+    : undefined;
   for (const [i, a] of arms.entries()) {
     const b = arms[(i + 1) % arms.length];
     if (!b) throw new RangeError("Missing adjacent mouth");
@@ -97,6 +104,18 @@ function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMout
     const trimB = angle(b.heading, bearing(sub(b.left.outer, c)));
     if (turn - trimA + trimB < 0.001)
       throw new RangeError("Overlapping clipped mouths: enlarge setback at " + node.id);
+    if (outerRadius !== undefined) {
+      const curved = roundaboutFillet(c,
+        { mouth: a.core, side: 1, corner: a.right },
+        { mouth: b.core, side: -1, corner: b.left }, a.heading, b.heading, outerRadius);
+      if (!curved) throw new RangeError("No nonoverlapping tangent fillet at " + node.id + " along " + a.source.edge);
+      let prior = a.right;
+      for (const [j, next] of curved.entries()) {
+        yield { tag: a.source.edge + ".r" + String(j), a: prior, b: next, opening: false };
+        prior = next;
+      }
+      continue;
+    }
     const curved = rounded && turn < Math.PI - 0.01 ? curbReturn(c,
       { cut: a.right, forward: a.core.forward, lanes: a.core.profile?.lanes ?? 0 },
       { cut: b.left, forward: b.core.forward, lanes: b.core.profile?.lanes ?? 0 },
@@ -132,6 +151,17 @@ function* junctionSectors(node: PlannedNode, arms: ReturnType<typeof orderedMout
   }
 }
 
+/** Read the real trimmed Roadway mouths before changing the occurrence.
+ * This is the same fit/width check the visual builder repeats at all LODs. */
+export function surveyedRoundaboutRadius(node: PlannedNode, mouths: readonly Mouth[], common: RoadSettings) {
+  const arms = orderedMouths(node, mouths);
+  const sectors = [...junctionSectors(node, arms)];
+  return fitRoundabout(node, sectors,
+    arms.map(({ core, source }) => ({ core, edge: source.edge, section: source.roundaboutSection })),
+    common, node.roundaboutRadius,
+  )?.apronRadius;
+}
+
 /** @returns The same physical ground sectors emitted by the hub,
  * including the pavement between otherwise disconnected radial strips. */
 export function hubPavedFootprint(node: PlannedNode, mouths: readonly Mouth[]) {
@@ -164,7 +194,15 @@ export function addHub(
   const arms = orderedMouths(node, mouths);
   const bend = continuous(arms);
   const id = "hub." + node.id;
+  const sectors = [...junctionSectors(node, arms, rounded && !curve && node.roundaboutRadius === undefined)];
+  const roundabout = node.roundaboutRadius === undefined ? undefined : !curve && fitRoundabout(
+    node, sectors, arms.map(({ core, source }) => ({ core, edge: source.edge, section: source.roundaboutSection })),
+    p, node.roundaboutRadius,
+  );
+  if (node.roundaboutRadius !== undefined && !roundabout)
+    throw new RangeError("No surveyed space for roundabout circulation and splitter lanes at " + node.id);
   const first = skin.contact.length;
+  if (roundabout) addRoundabout(skin, id, node.at, roundabout, sectors, p);
   const c = node.at;
   const down = (v: Point) => shift(v, up, -p.thickness);
   const high = (v: Point) => shift(v, up, p.curb);
@@ -182,7 +220,7 @@ export function addHub(
   const fill = (tag: string, a: Corner, b: Corner, opening: boolean) => {
     cell(a.outer, b.outer);
     if (curve) channelSector(skin, id, [c, a.inner, b.inner], curve);
-    else skin.tri(id + ".apron", "road", c, a.inner, b.inner, true);
+    else if (!roundabout) skin.tri(id + ".apron", "road", c, a.inner, b.inner, true);
     skin.tri(id + ".floor", "base", down(c), down(b.outer), down(a.outer), true);
     if (opening) return;
     const hasWalk = a.width > 0 || b.width > 0;
@@ -222,7 +260,7 @@ export function addHub(
       );
     }
   };
-  for (const { tag, a, b, opening } of junctionSectors(node, arms, rounded && !curve)) fill(tag, a, b, opening);
+  for (const { tag, a, b, opening } of sectors) fill(tag, a, b, opening);
   if (bend) {
     // A and B face out of the hub. Along A→B the lateral axes are
     // therefore -A.right and +B.right. Their offset lines intersect at

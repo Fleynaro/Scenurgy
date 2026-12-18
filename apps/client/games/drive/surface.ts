@@ -43,7 +43,8 @@ function layer(item: Instance, mesh: ProjectedMesh): Kind | undefined {
   if ((item.classId === "sports-court" || item.classId === "fitness-ground") &&
     mesh.material === "sports-floor") return "walk";
   if (mesh.material === "routes:road" || mesh.material === "routes:verge") return "road";
-  if (mesh.material === "routes:walk") return "walk";
+  if (mesh.material === "routes:walk" || mesh.material === "routes:roundapron" ||
+      mesh.material === "routes:roundisland") return "walk";
   // An inlaid top has three adjacent strips; the two stone rims are
   // physical walking stock too. Legacy optical stripes must never become
   // a 2 mm step. The face filter below excludes the vertical kerb walls.

@@ -2,6 +2,7 @@ import { regionalAsphalt, streetFinish, streetPaint } from "./street-finish";
 import { hubOutlets, railDeck } from "./rail-deck";
 import {
   planNetwork,
+  offerRoundabout,
   projectInterchange,
   junctionPavedFootprint,
   raisedRailMotorPartition,
@@ -159,11 +160,13 @@ function graph(route: RouteSpec, context: Context): RoadNetwork {
     return regional ? { ...shape, ...streetPaint(context, span, shape) } : shape;
   };
   return {
-    nodes: route.nodes.map(({ x, y, z, supportY, setback }, i) => ({
+    nodes: route.nodes.map(({ x, y, z, supportY, setback, roundaboutRadius, roundaboutAnnular }, i) => ({
       id: "n" + String(i),
       at: [x, y, z],
       ...(supportY !== undefined && { footY: supportY }),
       ...(setback !== undefined && { setback }),
+      ...(roundaboutRadius !== undefined && { roundaboutRadius }),
+      ...(roundaboutAnnular && { roundaboutAnnular }),
     })),
     edges: route.links.map((span, i) => ({
       id: "e" + String(i),
@@ -260,6 +263,12 @@ export function finish(context: Context, route?: RouteSpec, seed = 0): RoadEdits
         jointPitch: 0,
       }),
   };
+}
+
+/** Share the roadway builder's measured setup, not a second approximate
+ * ring diameter. A candidate may never disable an otherwise valid junction. */
+export function streetRoundaboutRadius(route: RouteSpec, context: Context) {
+  return offerRoundabout(graph(route, context), { ...finish(context, route), crossDepth: 1.5 });
 }
 
 /** The world owner passes an already admitted pose, never an object control
