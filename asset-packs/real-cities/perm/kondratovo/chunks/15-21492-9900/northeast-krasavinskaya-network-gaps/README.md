@@ -1,0 +1,7 @@
+# Missing links near Krasavinskaya
+
+Two spans (88.79 and 93.76 m on the signed polyline) close the gaps in local drive 6514213 caused by switching between the first and outer northeast work packages. The endpoints at the inner clip are [1310,1278.43294], [1291.78794,1365], [1242.88414,1365], and [1150,1363.17465], in the existing metre coordinate frame. The project already rendered the true northern bend connecting the two repaired spans; no new parallel road or routing geometry is inferred.
+
+The 24.59 m sidewalk gap is on 10008861, the public sidewalk leading to the surveyed crossing 13257965. The patch stops at the original edges of the gap, [1150,1249.47707] and [1165.06166,1230]. The archived road-page ends [1158.52671,1238.47606] and [1158.52673,1238.43639] differ by 0.03966 m and are joined at the nominal sidewalk width. The original signed centreline remains in the receipt. Public panoramas from the outer lane record the visible streets and footprint, not vehicle access permissions to enclosed parcels; no roads through fences have been inferred.
+
+Previous lane, parking, footway and Nifantova receipts mask already-covered pavement. No intersection with signed building footprints. Source derived from MapToGame HTTP 15/21492/9900 rows 182 and 202, and 15/21492/9901 row 440. Neither original street widths nor door/gate semantics are measured. No water, unconfirmed stairs or construction branch, new crossings, vehicles, or photos.
