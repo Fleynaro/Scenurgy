@@ -1,0 +1,36 @@
+# South-central Kondratovo: source coverage and next passes
+
+This is a handoff for a specific archive snapshot, not an availability guarantee. The 52 separately loadable draft owners model original outlines, grouped building parts and heights. They do **not** mean 52 photographically checked facades. Sixteen preexisting owners in this sector were left intact. The approved shell stays available in archive comparison mode.
+
+## Already resolved from public imagery
+
+- **No. 2, group 1580484734:** street-facing roof tiers were measured against the public views. Neither a source roofline on one side nor material partly visible through leaves establishes unseen walls.
+- **No. 8, group 57227805:** the east residential facade is identifiable in four dated stations, with six sawtooth segments and 29 recessed loggias. The rear and lower attached nonresidential volume have archive geometry only. The mapped residential entrance is unchanged.
+- **Public space:** the yard, two verified street plantings beside No. 8, Sadovyy approach, the memorial, its two benches and the paved square have identifiable evidence. Existing source paths remain first-class objects. No vehicles, people or original panorama pixels are shipped.
+
+## Eleven other residential candidates
+
+Read-only MapToGame SceneArchive / localStatus snapshot: 2026-12-18T14:02:19.437Z. Distances below are ground distances to the building anchor, not distances to every face. Counts overlap across houses. A camera near a house is not an unobstructed view of that house. The geometry probe in inventory.json can hit foreground buildings. Trees, vehicle/foliage occlusion and street-side image resolution are not resolved by a first-hit ID.
+
+| Owner | Source house number | Downloaded within 60 m | Downloaded within 110 m | Discovery at 60 m |
+|---|---|---:|---:|---|
+| 1580483544 | 38 | 0 | 1 | no completed negative survey recorded |
+| 1580484774 | 6 | 0 | 2 | point-probe blocked after 1 attempt |
+| 1580484854 | 6А | 0 | 0 | no completed negative survey recorded |
+| 1580484904 | 5 | 0 | 2 | point-probe blocked after 1 attempt |
+| 1580484914 | 3 | 0 | 5 | point-probe blocked after 1 attempt |
+| 1580485514 | 11/2 | 0 | 15 | no completed negative survey recorded |
+| 1580486064 | 9/1 | 10 | 51 | downloaded stations present |
+| 1580487394 | 37 | 0 | 4 | no completed negative survey recorded |
+| 1580488574 | 9/2 | 4 | 40 | downloaded stations present |
+| 1580488664 | 9 | 12 | 60 | downloaded stations present |
+| 3725826546 | 9/3 | 0 | 14 | no completed negative survey recorded |
+
+The 130 m-padded bounding box held 116 unique markers: 116 downloaded, zero known pending downloads. None of the eleven 60 m checks was a proven permanent negative or index-limited. Three blocked discovery probes are **not** active downloads. Do not retry the download queue merely because a house lacks a clear view.
+
+## Next useful independent work
+
+1. Inspect other approach angles and survey dates for No. 9 first, then 9/1 and 9/2. Test camera direction, near footprint hit and occlusion; require two independent useful viewpoints for fit/height. If the opposite side is behind a building or trees, retain the archive shell and mark that side as unverified. Nearby camera count must not justify fabricated windows or parking.
+2. For the other eight candidates, seek new lawful public-street discovery coverage or owner-supplied public reference images. Where discovery is blocked, diagnose the search stage rather than treating it as a tile download failure. Do not infer permanent gaps or search closed premises.
+3. Parking source polygons 645726 and 645728 are independent follow-up candidates only. Compare public views across the polygon, distinguish an actual bay from a driveway, and check lane/curb/wall clearance before recording any individual pose. Capacity cannot be deduced reliably from area alone.
+4. Preserve six original street centerlines (10813997, 14976221, 20324980, 2293599, 7084717, 7830579) and mapped surfacing across selection and streaming-cell boundaries. Source gallery cards are separate inspections, not an instruction to place their surfaces a second time. Compare loaded gameplay cells to full-scene inspection views.
