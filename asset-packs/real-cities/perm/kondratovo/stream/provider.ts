@@ -82,7 +82,9 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const tiles=westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles;
  const courtFour=v.heightMode!=="archive"&&(id==="x3-z-3"||id==="x3-z-4")?await import("../chunks/15-21491-9903/sadovoe-four-west-side"):undefined;
  const sixTiles=courtSix?courtSix.sadovoeSixCourtWalkTiles(tiles):tiles;
- const courtTiles=courtFour?courtFour.sadovoeFourWestSideTiles(sixTiles):sixTiles;
+ const gravel=v.heightMode!=="archive"&&["x2-z-4","x3-z-3","x3-z-4"].includes(id)?await import("../chunks/15-21491-9903/sadovoe-inner-gravel-court"):undefined;
+ const fourTiles=courtFour?courtFour.sadovoeFourWestSideTiles(sixTiles):sixTiles;
+ const courtTiles=gravel?gravel.sadovoeInnerGravelCourtTiles(fourTiles):fourTiles;
  const arc=archiveDistrict(civic?civic.withoutVodCivicFlatFootway(courtTiles,id):courtTiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  const expansionOwnerDraws=extension?drawDistrictExpansion(s,id,false,v.archiveBuildings!=="off")
   +(v.archiveBuildings!=="off"?await drawBulkDistrictOwners(s,id):0):0;
@@ -121,6 +123,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(westMouth)westMouth.drawNortheastKamskayaWestMouth(s,id);
  if(courtSix)courtSix.drawSadovoeSixCourtWalk(s,id);
  if(courtFour)courtFour.drawSadovoeFourWestSide(s,id);
+ if(gravel)gravel.drawSadovoeInnerGravelCourt(s,id);
  if(civic)civic.drawVodCivicStairs(s,id);
  if(v.heightMode!=="archive"&&["x2-z1","x2-z2","x3-z2"].includes(id)){const {drawVodStorefront}=await import("../chunks/15-21491-9902/kamskaya-vodoprovodnaya-storefront");drawVodStorefront(s,id);}
  if(eightWest)eightWest.drawEightWestCrossings(s,src.tiles,id);
