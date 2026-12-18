@@ -32,7 +32,7 @@ export const draftCards:readonly GalleryBuilder[]=draftJobs(areaTiles,draftOwner
     build:async v=>{
       const lod=v.lod==="near"||v.lod==="far"?v.lod:"mid",s=new Survey(lod);
       await drawDraftJobs([job],s,"panorama");
-      const model=s.model({sourceGroup:id,coverage:"provisional",sourceParts:job.source.parts.length});
+      const model=s.model({sourceGroup:id,coverage:"provisional",draftAppearance:job.owner.base?"schematic-base":"retained-draft",sourceParts:job.source.parts.length});
       return nativeModel({...model,meshes:centered(model.meshes)});
     }};
 });

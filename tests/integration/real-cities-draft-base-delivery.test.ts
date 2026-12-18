@@ -1,0 +1,40 @@
+import {describe,expect,it} from "vitest";
+import {measure} from "../../apps/client/gallery/catalog";
+import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
+import {areaTiles} from "../../asset-packs/real-cities/perm/kondratovo/area/catalog.generated";
+import {draftJobs,drawDraftJobs} from "../../asset-packs/real-cities/perm/kondratovo/area/draft-jobs";
+import {draftOwners} from "../../asset-packs/real-cities/perm/kondratovo/area/draft-owners";
+import {promotedGroups} from "../../asset-packs/real-cities/perm/kondratovo/area/district";
+import gallery from "../../asset-packs/real-cities/gallery-full";
+const tags=(s:Survey)=>s.model().meshes.flatMap(m=>(m.surfaces??[]).map(r=>r.part));
+const jobs=draftJobs(areaTiles,draftOwners,promotedGroups);
+const old=jobs.map(({source,owner:{base:_,...owner}})=>({source,owner}));
+describe("base pass in the original Kondratovo draft registry",()=>{
+ it("selects schematic work only for untouched jobs and keeps the archive comparison untouched",async()=>{
+  expect(jobs).toHaveLength(246);
+  const a=jobs.find(j=>j.source.id==="1580389184")!,b=jobs.find(j=>j.source.id==="1580384364")!,c=jobs.find(j=>j.source.id==="1580484774")!;
+  expect(a.owner.base).toBeDefined();expect(b.owner.base).toBeUndefined();expect(c.owner.base).toBeDefined();
+  const base=new Survey("near"),retained=new Survey("near"),compared=new Survey("near");
+  await drawDraftJobs([a,c],base,"panorama");
+  await drawDraftJobs([b],retained,"panorama");
+  await drawDraftJobs([a,c],compared,"archive");
+  expect(tags(base).some(p=>p.includes(".base.schematicWindow."))).toBe(true);
+  expect(tags(compared).some(p=>p.includes(".base."))).toBe(false);
+  expect(tags(retained).some(p=>p.includes("frontGlazing"))).toBe(true);
+ });
+ it("measures full district payload and the legacy before/after for each actual displayed LOD",async()=>{
+  const district=gallery.find(g=>g.id==="perm-kondratovo-karl-marx")!;
+  let previous=Infinity;
+  for(const lod of ["near","mid","far"] as const){
+   const t0=performance.now();
+   const baseline=new Survey(lod),detail=new Survey(lod);
+   await drawDraftJobs(old,baseline,"panorama");const t1=performance.now();
+   await drawDraftJobs(jobs,detail,"panorama");const t2=performance.now();
+   const a=measure(baseline.model()),d=measure(detail.model());
+   const start=performance.now(),full=await district.build({...district.presets[0]!.values,lod}),m=measure(full),t3=performance.now();
+   console.log("draft-metrics",JSON.stringify({lod,original:a,base:d,full:m,legacyBuildMs:Math.round(t1-t0),baseBuildMs:Math.round(t2-t1),fullBuildMs:Math.round(t3-start),schematicOwners:full.facts?.schematicBaseGroups}));
+   expect(full.facts?.schematicBaseGroups).toBeGreaterThan(205);
+   expect(m.triangles).toBeLessThan(previous);previous=m.triangles;
+  }
+ },60000);
+});

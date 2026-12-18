@@ -55,7 +55,7 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   const excluded=new Set(jobs.map(x=>x.source.id));
   const withDraft=streetCard(buildDistrictDressing,v=>{
     const region=buildRegionalContext(v,excluded);
-    return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,bulkExpansionSourceOwners:bulkOwners}};
+    return {...region,meshes:[...region.meshes,...draft.model().meshes,...bulk.model().meshes],facts:{...region.facts,provisionalBuildingGroups:jobs.length,schematicBaseGroups:jobs.filter(job=>job.owner.base).length,bulkExpansionSourceOwners:bulkOwners}};
   });
   return withDraft.build(values);
 }};

@@ -69,7 +69,7 @@ export function roughOwner(g:RoughFootprint,profile:RoughProfile={},tile=""){
    for(let pidx=0;pidx<g.parts.length;pidx++){
      const part=g.parts[pidx]!,has=part.h!=null&&Number.isFinite(part.h)&&part.h>0;
      const h=has?part.h!:mode==="panorama"&&profile.provisionalHeightM!=null&&profile.provisionalHeightM>0?profile.provisionalHeightM:.013;
-     const beauty=mode==="base"&&has?baseFacadeStyle(g.id,h,Math.max(F.east-F.west,F.north-F.south)/100,kind,profile.baseFacade):undefined;
+     const beauty=mode==="base"&&has?baseFacadeStyle(g.id,h,Math.max(F.east-F.west,F.north-F.south)/100,kind,{...(profile.wall?{wall:profile.wall}:{}),...(profile.cap?{roof:profile.cap}:{}),...profile.baseFacade}):undefined;
      if(beauty&&s.lod!=="far"&&!scanned){chosen=facing(g);scanned=true;}
      if(has)sourceHeights++;else if(h>.014)inferredHeights++;else footprintsOnly++;
      maxY=Math.max(h,maxY);

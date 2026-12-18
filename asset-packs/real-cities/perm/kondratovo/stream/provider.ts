@@ -179,5 +179,5 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
  if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
   if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}
- return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...drafts.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length+expansionOwnerDraws,draftOwnerDraws:jobs.length,lod}});
+ return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...drafts.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length+expansionOwnerDraws,draftOwnerDraws:jobs.length,draftSchematicOwners:jobs.filter(job=>job.owner.base).length,lod}});
 };
