@@ -1,3 +1,4 @@
+import {paintKrasavinskayaMarketSlab} from "../observed-krasavinskaya-market-slab";
 import type {Ink,Survey,XYZ,XZ} from "../../../../../construction/observed-model";
 
 /** Existing archive faces only. Reference names document the pano bearings,
@@ -22,6 +23,7 @@ type Span=readonly [number,number,Ink,string];
  * change; the original footprint, absolute floor levels, normal and roof
  * triangles stay untouched through all LODs. */
 export function paintShkolnayaCorner(s:Survey,id:string,index:number,w:Wall,origin:XZ=[0,0]){
+ if(paintKrasavinskayaMarketSlab(s,id,index,w,origin))return true;
  const profile=shkolnayaCornerEvidence[id+"."+index];if(!profile||s.lod==="far")return false;
  const [lo,hi,x,z,X,Z]=w,[ox,oz]=origin,dx=X-x,dz=Z-z,l=Math.hypot(dx,dz),h=hi-lo;
  if(l<3||h<5)return false;
