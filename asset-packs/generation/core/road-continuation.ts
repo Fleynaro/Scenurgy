@@ -9,10 +9,12 @@ type Town = Area & Readonly<{ role: "city" | "settlement" }>;
 type Right = Readonly<{ feature: Feature; edges: readonly Span[]; pad: number }>;
 type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score: number }>;
 /** A through receiver certifies both original halves of a signed chord.
- * A town socket certifies one direct shared junction with existing streets. */
+ * A town socket certifies one direct shared junction with existing streets.
+ * If it names an existing signed collector, that street must also still
+ * be reachable from the new mouth without leaving the old local network. */
 export type RuralReceiver = string
   | Readonly<{ id: string; chord: readonly [XZ, XZ] }>
-  | Readonly<{ id: string; socket: readonly XZ[] }>;
+  | Readonly<{ id: string; socket: readonly XZ[]; collector?: string }>;
 const maxReach = 780;
 const apron = 5;
 const m = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z);

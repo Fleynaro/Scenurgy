@@ -41,3 +41,32 @@ Regression: `editor-paired-town-outlets.test.ts` exercises seeds 149 and
 contexts, both receiving junctions, both directions of tyre contact and
 reversed feature/owner order. Drawing a serving road, reserving a corridor,
 adding a lake, or setting one town's density to zero prevents the extra road.
+
+### When both towns already have an internal collector
+
+An internal drawn street is not an existing exit. Two mutually nearest
+compact towns can receive a separate country road when each has exactly
+one signed public collector that is entirely internal, at least 9.60 m
+wide and at least 72 m long. Verify the full swept margin within each
+town; a chord across a concave boundary is not internal. This is an
+addition between the old networks, never an extension of the user's
+polyline. Authored continuations, actual exits and established or seeded
+connections take precedence. Do not pair an unmatched town (one drawn
+collector and one roadless city) or infer a route through protected land.
+
+[Outlet selection](authored-town-exits.ts) retains the original
+roadless pairing order and searches bounded native mouths for this
+separate case. After the existing direct-contact test proves the
+trimmed aperture and preserves the original arms, [the port
+survey](road-ports.ts) starts at their actual wearing sockets. It
+follows the surviving local motor graph and must reach an installed
+segment of the named signed collector on **each** side. It cannot use
+the proposed country road as a shortcut or accept an unrelated private
+cul-de-sac that happens to meet the town outline.
+
+[Exact owner regressions](../../../tests/integration/vector/editor-collector-town-outlets.test.ts)
+exercise two separately sketched cases (both Russian, then a mixed
+Russian/American pair), both collectors and tyre contact across the
+country road. They preserve the signed drawing, reject a disconnected
+local mouth, and test an authored external route and an unmatched
+town. The existing roadless cases and reserve vetoes are unchanged.

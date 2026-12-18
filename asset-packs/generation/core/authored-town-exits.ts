@@ -1,10 +1,12 @@
 import type { Area, Bounds, Feature, Line, VectorMap, XZ } from "../contracts";
 import { boundsOf, pointInPolygon, segmentDistance } from "./geometry";
-import { compareId, expand, featureBounds, spatialIndex, touches } from "./spatial";
+import { compareId, expand, featureBounds, featureWidth, spatialIndex, touches } from "./spatial";
+import { within } from "../urban/metric";
 import { fitRuralCorridor, ruralCorridorsOverlap, townRoadContact } from "./road-continuation";
 
 type Survey = (bounds: Bounds) => readonly Feature[];
-type Contact = (road: Line, end: XZ, envelope: readonly Line[], town: Area, arms?: readonly XZ[]) => boolean;
+type Contact = (road: Line, end: XZ, envelope: readonly Line[], town: Area,
+  arms?: readonly XZ[], collector?: string) => boolean;
 type Port = Readonly<{at:XZ; approaches:readonly XZ[]}>;
 type NativePorts = (town: Area, facing?: XZ, exact?: true) => readonly Port[];
 
@@ -67,6 +69,25 @@ function remember<T>(read: (source: Area) => T) {
 function compact(area: Area) {
   const { min, max } = featureBounds(area);
   return Math.max(max.x - min.x, max.z - min.z) <= 680;
+}
+
+/** @param town - Original approved land area. @param line - Only the
+ * signed street which already serves it. @returns Its identity if the
+ * whole collector, including its public shoulders, stays inside town.
+ * An exit, auto road, explicit continuation or a short/narrow local lane
+ * may express a different intent; do not infer a new intercity pair. */
+function enclosedCollector(town: Area, line: Line) {
+  const width = featureWidth(line);
+  if (line.id.startsWith("~auto:") || line.continuation || width < 9.6) return;
+  let length = 0;
+  for (const [i, a] of line.points.entries()) {
+    const b = line.points[i + 1];
+    if (!b) continue;
+    if (!within(town.points, a, b, width / 2 + 2)) return;
+    length += dist(a, b);
+  }
+  if (length >= 72) return line.id;
+  return;
 }
 
 /** At most one optional centred public outlet for a roadless authored town.
@@ -144,14 +165,24 @@ export function authoredTownExits(
     return null;
   }
 
-  /** No fallback may consume a port already served by a signed, seeded
-   * or established country route, or in use by the preferred old outlet. */
-  const unserved = remember((source) => {
-    if (plan(source)) return false;
+  /** @param source - A compact signed town.
+   * @returns A roadless town, or precisely one enclosed public collector;
+   * any external approach or ambiguous case is already served. A collector
+   * pair is separate, not a retroactive change to the original priority. */
+  const pairContext = remember((source): { collector?: string } | undefined => {
+    if (plan(source)) return;
     const area = expand(featureBounds(source), view);
-    return ![...authority(area), ...seeded(area), ...established(area)].some(
-      (f) => road(f) && townRoadContact(source, f),
+    const contacts = new Map(
+      [...authority(area), ...seeded(area), ...established(area)]
+        .filter((f): f is Line => road(f) && townRoadContact(source, f))
+        .map(f => [f.id, f]),
     );
+    if (!contacts.size) return {};
+    if (contacts.size !== 1) return;
+    const line = contacts.values().next().value;
+    const collector = line && enclosedCollector(source, line);
+    if (collector) return { collector };
+    return;
   });
   const nearest = remember((source): Area | undefined => {
     if (!compact(source)) return;
@@ -164,10 +195,13 @@ export function authoredTownExits(
       .filter(({ distance }) => distance > 380 && distance < reach)
       .sort((a, b) => a.distance - b.distance || compareId(a.target, b.target))
       .slice(0, 4);
-    // No road graph when there isn't a nearby compact pair. An early signed
-    // connection or the old seeded outlet wins before any pair receives land.
-    return nearby.length && unserved(source) ?
-      nearby.find(({ target }) => unserved(target))?.target : undefined;
+    // Keep the original roadless pairing precedence. A town with an
+    // enclosed collector competes only with another of the same kind.
+    const kind = nearby.length ? pairContext(source) : undefined;
+    return kind ? nearby.find(({ target }) => {
+      const context = pairContext(target);
+      return context && !!context.collector === !!kind.collector;
+    })?.target : undefined;
   });
 
   const exactPorts = remember((source) => nativePorts(source, undefined, true));
@@ -185,8 +219,13 @@ export function authoredTownExits(
     const inherited = established(search);
     const known = [...new Map([...authority(search), ...seeded(search), ...inherited]
       .map((f) => [f.id, f])).values()].sort(compareId);
-    // Recheck with the entire corridor in view, not only the two port halos.
-    if (known.some((f) => road(f) && (townRoadContact(source, f) || townRoadContact(target, f)))) return;
+    // Recheck with the whole corridor in view. The two enclosed signed
+    // collectors remain protected roads in the fitter, never endpoints
+    // which an automatic process is allowed to extend or reposition.
+    const left = pairContext(source)?.collector, right = pairContext(target)?.collector;
+    if (known.some(f => road(f) &&
+      ((f.id !== left && townRoadContact(source, f)) ||
+        (f.id !== right && townRoadContact(target, f))))) return;
     const id = "~auto:rural-road:town-pair:" + JSON.stringify([source.id, target.id]);
     for (const [u, v] of [[0, 0], [1, 0], [0, 1], [2, 0], [1, 1], [0, 2], [1, 2], [2, 1], [2, 2]] as const) {
       const start = starts[u], end = ends[v];
@@ -197,8 +236,8 @@ export function authoredTownExits(
       // These are real receiving street arms after fitting—not merely
       // coordinates within a town. Reject when either mouth loses its route.
       if (fitted && ruralSpace(fitted.points, source, target) &&
-          native(fitted, start, inherited, source, outgoing) &&
-          native(fitted, end, inherited, target, receiving))
+          native(fitted, start, inherited, source, outgoing, left) &&
+          native(fitted, end, inherited, target, receiving, right))
         return fitted;
     }
     return undefined;

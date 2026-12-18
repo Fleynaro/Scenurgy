@@ -550,10 +550,10 @@ export function prepareMap(input: unknown): {
   const authoredExitsAt = ruralAt && authoredTownExits(map,
     (bounds)=>[...index(bounds), ...(continued?.(bounds) ?? [])],
     macroAt, ruralAt,
-    (road,at,others,town,arms)=>native(road,at,bounds=>[
+    (road,at,others,town,arms,collector)=>native(road,at,bounds=>[
       ...visualSources(bounds),
       ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
-    ],arms ? { id: town.id, socket: arms } : town.id),
+    ],arms ? { id: town.id, socket: arms, ...(collector && { collector }) } : town.id),
     (town,facing,exact)=>publicTownPorts(town,bounds=>streetSurvey(bounds,visualSources(bounds)),facing,exact),
   );
   const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;

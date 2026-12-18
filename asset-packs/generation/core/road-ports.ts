@@ -22,14 +22,14 @@ function worldPort(piece: RoadPiece, index: number) {
  * @param terminal - Exact original town street station, world metres.
  * @param rural - Candidate country road identity. @param town - Existing town source.
  * @param arms - Outgoing points on every original projected urban arm, in metres.
- * @returns Whether dry carriageways meet the same trimmed junction without
- * erasing any preexisting arm. A newly stitched access or nearby junction
- * does not count as a working pair of ports. */
+ * @returns The actual retained local sockets if both roads meet the same
+ * trimmed junction without erasing any arm. A nearby or newly stitched
+ * approach cannot impersonate the proposed country mouth. */
 function directTownMouth(
   pieces: readonly RoadPiece[], terminal: XZ, rural: string, town: string, arms: readonly XZ[],
 ) {
   const hub = pieces.find((p) => p.classId === "junction" && station(p.at) === station(terminal));
-  if (!hub) return false;
+  if (!hub) return;
   const tips = new Set(hub.route.links.flatMap((leg) =>
     leg.transitOnly || leg.deck || leg.use ? [] : [station(worldPort(hub, leg.to))],
   ));
@@ -47,7 +47,7 @@ function directTownMouth(
     }
   }
   const approach = attached.values().next().value;
-  if (!approach || attached.size !== 1 || existing.size < arms.length) return false;
+  if (!approach || attached.size !== 1 || existing.size < arms.length) return;
   const dot = (a: XZ, b: XZ) =>
     ((a.x-terminal.x)*(b.x-terminal.x)+(a.z-terminal.z)*(b.z-terminal.z)) /
       (distance(a, terminal)*distance(b, terminal));
@@ -55,8 +55,9 @@ function directTownMouth(
   // household's street. Also require at least one turn of 90° or less from
   // the new lane; a severe only exit isn't suitable for a country road.
   const continuing = [...existing.values()];
-  return arms.every((a) => continuing.some((b) => dot(a,b) > .998)) &&
-    continuing.some((p) => dot(approach,p) <= 1e-5);
+  if (arms.every((a) => continuing.some((b) => dot(a,b) > .998)) &&
+      continuing.some((p) => dot(approach,p) <= 1e-5)) return continuing;
+  return;
 }
 
 /** Verify the very same native graph that will trim and render the mouth.
@@ -70,14 +71,21 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
     const graph = streets({ ...local, surveyAt: point, transitAt: survey }, local.surface);
     if (graph.issues.some(i => i.source === which.id)) return false;
     const links=new Map<string,{ to:string, rural:boolean, real:number }[]>();
-    const target=typeof receiver==="string"?receiver:receiver?.id;
-    if (receiver && typeof receiver !== "string" && "socket" in receiver)
-      return directTownMouth(graph.pieces, terminal, which.id, receiver.id, receiver.socket);
-    const chord=receiver && typeof receiver !== "string" ? receiver.chord : undefined;
+    const socket = receiver && typeof receiver !== "string" && "socket" in receiver ? receiver : undefined;
+    const mates = socket && directTownMouth(graph.pieces, terminal, which.id, socket.id, socket.socket);
+    if (socket && !mates) return false;
+    if (socket && !socket.collector) return true;
+    // A local street socket is not a proof of inter-town access to the
+    // author's collector. Trace the surviving motor component from the
+    // new mouth without using the new country link as a shortcut.
+    const target = socket?.collector ?? (typeof receiver === "string" ? receiver : receiver?.id);
+    const chord = receiver && typeof receiver !== "string" && "chord" in receiver
+      ? receiver.chord : undefined;
     if(chord&&!graph.pieces.some(p=>p.classId==="junction"&&station(p.at)===station(terminal)&&
       p.route.links.filter(l=>!l.transitOnly).length===3))return false;
     function sides(a:XZ,b:XZ,dry:boolean,source:string) {
       if(target&&source!==target)return 0;
+      if(socket?.collector && !dry) return 0;
       if(!chord)return 3;
       if(!dry)return 0;
       const [l,r]=chord, dx=r.x-l.x,dz=r.z-l.z, length=Math.hypot(dx,dz);
@@ -93,7 +101,7 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
     }
     for (const { route, at, yaw, source, classId } of graph.pieces)
       for (const leg of route.links) {
-        if (leg.transitOnly) continue;
+        if (leg.transitOnly || (socket?.collector && (leg.use || leg.deck))) continue;
         const node = (i:number) => {
           const q=route.nodes[i]!;
           return offset(at,yaw,q.x,q.z);
@@ -107,13 +115,19 @@ export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) =>
           links.set(from,list);
         }
       }
-    const first=station(terminal), seen=new Set([first]), work=[first];
+    // The shared hub may be attributed to the new street even on its
+    // old drive arms. Start at the proven original carriageway sockets,
+    // then follow only the retained local motor graph from them.
+    const work = socket?.collector && mates ? mates.map(station) : [station(terminal)];
+    const seen = new Set(work);
     let rural=false, existing=0;
     for(let i=0;i<work.length;i++)
       for(const edge of links.get(work[i]!)??[]){
-        if(edge.rural)rural=true;
-        else existing|=edge.real;
-        if(rural&&existing===3)return true;
+        if(edge.rural){
+          if(socket?.collector) continue;
+          rural=true;
+        }else existing|=edge.real;
+        if((rural || socket?.collector) && existing===3)return true;
         if(!seen.has(edge.to)){seen.add(edge.to);work.push(edge.to);}
       }
     return false;
