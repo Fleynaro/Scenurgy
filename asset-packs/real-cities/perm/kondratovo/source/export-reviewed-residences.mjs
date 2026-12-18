@@ -84,18 +84,30 @@ const owners=[
  ['105883540','shop-five-a-grocer',true,true],['1580620244','shop-three-b-wood',true,true],
  ['105879489','shop-three-a-green',true,true],['6546942802','shop-low-grey-kiosk',true,true],
  ['5065282076','shop-brown-display',true,true],['4164977929','shop-brown-corner-kiosk',true,true],
+ ['3695014464','north-nineteen-garages',true,false,false,true],
+ ['1580613074','north-long-service-shell',true,false,false,true],
+ ['1580615934','north-grey-low-brick',true,false,false,true],
+ ['1580615994','north-banded-red-brick',true,false,false,true],
+ ['57228590','north-one-a-public-hall',true,false,false,true],
+ ['3319951865','north-blue-small-pavilion',true,false,false,true],
+ ['105867266','north-blind-ochre-block',true,false,false,true],
 ];
-const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false])=>{
+const verifiedPublicAncillaryTypes=new Set(['urban-structure','urban-public','urban-business-center']);
+const selected=owners.map(([id,file,exteriorOnly=false,allowShopping=false,includeMappedOutbuildings=false,publicAncillary=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
  // Permit only a verified public shop to retain its exact stable ID when the
  // source itself supplies no street number. Do not derive fake address labels.
  const anonymousShop=exteriorOnly&&allowShopping&&b?.buildingTypes.length===1&&b.buildingTypes[0]==='urban-shopping';
- if(!b||b.boundary!=='confidently-inside'||(!b.addresses.length&&!anonymousShop))
+ // Only the explicitly reviewed ordinary shapes in the roster, never a
+ // civic/sensitive substitute, overnight service controls, or approach metadata.
+ const authorizedAncillary=publicAncillary&&exteriorOnly&&b?.buildingTypes.length&&
+   b.buildingTypes.every(k=>verifiedPublicAncillaryTypes.has(k));
+ if(!b||b.boundary!=='confidently-inside'||(!b.addresses.length&&!anonymousShop&&!authorizedAncillary))
    throw Error('Owner is not a confirmed address or public shop in area: '+id);
  const parts=[];
  for(const p of b.parts){
   if(!(p.sourceHeightM>0)||p.sourceHeightCandidatesM.length!==1||
-    !(p.observedTypes.includes('urban-residential')||allowShopping&&p.observedTypes.includes('urban-shopping')||exteriorOnly&&includeMappedOutbuildings&&p.observedTypes.includes('urban-structure')))
+    !(p.observedTypes.includes('urban-residential')||allowShopping&&p.observedTypes.includes('urban-shopping')||exteriorOnly&&includeMappedOutbuildings&&p.observedTypes.includes('urban-structure')||authorizedAncillary&&p.observedTypes.every(k=>verifiedPublicAncillaryTypes.has(k))))
     throw Error('Conflicting source height or building role for '+b.id+'/'+p.partId);
   const refs=p.fragments.map(x=>x.source), rings=closedRings(refs,b.id,p.partId), domains=[];
   for(const ring of rings){const d=domains.find(candidate=>inside(ring[0],candidate[0]));if(d)d.push(ring);else domains.push([ring]);}
