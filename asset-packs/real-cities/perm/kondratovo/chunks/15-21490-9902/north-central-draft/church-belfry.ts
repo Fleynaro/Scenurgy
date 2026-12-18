@@ -58,7 +58,15 @@ export function addSevenAUpper(s:Survey,shift:XZ){
    for(let j=0;j<sides;j++){const a=j*Math.PI*2/sides,b=(j+1)*Math.PI*2/sides;
     const pos=(theta:number,y:number,r:number):XYZ=>[cx[0]+Math.cos(theta)*r,y,cx[1]+Math.sin(theta)*r],
     norm:XYZ=[Math.cos((a+b)*.5),0,Math.sin((a+b)*.5)];
-    s.quad("nc7a."+tag+".band."+i,"visibleLantern",ink,pos(a,lastY,lastR),pos(b,lastY,lastR),pos(b,y,r),pos(a,y,r),norm);}
+    const id="nc7a."+tag+".band."+i,A=pos(a,lastY,lastR),B=pos(b,lastY,lastR),C=pos(b,y,r),E=pos(a,y,r);
+    if(tag==="large.onion"||(tag==="small.roof"&&y>11.5)){
+     // Real smooth copper/gilding, not a series of flat polygonal rings. Keep the deliberate
+     // hard crease on architectural cornices; average meridian tangents only on the domes.
+     const vertex=(theta:number,k:number):XYZ=>{const before=rows[Math.max(0,k-1)]!,after=rows[Math.min(rows.length-1,k+1)]!;
+      const dy=after[0]-before[0],dr=after[1]-before[1];return [Math.cos(theta)*dy,-dr,Math.sin(theta)*dy];};
+     const n0=vertex(a,i-1),n1=vertex(b,i-1),n2=vertex(b,i),n3=vertex(a,i);
+     s.tri(id,"visibleLantern",ink,A,B,C,norm,[n0,n1,n2]);s.tri(id,"visibleLantern",ink,A,C,E,norm,[n0,n2,n3]);
+    }else s.quad(id,"visibleLantern",ink,A,B,C,E,norm);}
   }
  }
  const c=plan(0,center),gold:Ink="gildedCopper",copper:Ink="patinatedCopperRoof",quality=s.lod==="near"?20:s.lod==="mid"?14:10;
@@ -73,7 +81,7 @@ export function addSevenAUpper(s:Survey,shift:XZ){
  // The second, smaller finial was isolated on two northern oblique views; its two
  // bearings intersect the middle roof. It is not a copy of the large gallery.
  const small:XZ=[190.3-shift[0],170.9-shift[1]];
- lathe("small.roof",small,[[8.0,1.62,copper],[9.20,1.68,"chalk"],[9.45,1.9,copper],[10.07,1.06,copper],[10.23,1.14,copper],
+ lathe("small.roof",small,[[6.0,1.62,"chalk"],[9.20,1.68,"chalk"],[9.45,1.9,copper],[10.07,1.06,copper],[10.23,1.14,copper],
   [10.5,.65,copper],[10.70,.57,"chalk"],[11.35,.54,"chalk"],[11.48,.46,copper],[11.74,.65,copper],[12.10,.77,copper],[12.40,.73,copper],[12.74,.47,copper],[13.00,.24,copper],[13.26,.05,copper]],s.lod==="far"?8:12);
  cross("small.cross",small,13.21,.70);
  return {reviewedStreetCameras:6,northBelfryOpenArches:3,observedUpperLanterns:2,estimatedBelfryDeckM:foot,estimatedRoofTipM:22.72,maxHeightM:22.72,

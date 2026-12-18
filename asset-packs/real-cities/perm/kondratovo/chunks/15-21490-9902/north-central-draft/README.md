@@ -19,3 +19,17 @@ The full area and the gameplay streaming grid must replace the old shell by exac
 
 `parking-seven.ts` records 12 distinct two-camera stationary observations on the opposite public apron, not nominal capacity. Each entry has a native surveyed centre, inferred direction, source IDs, angle and uncertainty. All default to review, not automatic spawning: the photographed kerb/veg line and approximate class-width archive road do not guarantee clearance for a full vehicle. Parallel traffic, ambiguous vacancies and the transverse access were not converted to slots.
 
+
+### Reproducing the cultural landmark exterior review
+The Church #7A upper-profile read used existing local archived public street panoramas, not downloaded geometry or bundled photos. Reproject to a 784 by 480 viewport, 55° horizontal field, geographic clockwise yaw, positive pitch up. Camera registry gives each original place.
+
+| Station | Heading | Pitch |
+| --- | ---: | ---: |
+| 1408421972_648975916_23_1691908640 | 118.03° | +5.85° |
+| 1408423654_648975658_23_1691908636 | 126.55° | +6.94° |
+| 1408425944_648975310_23_1691908630 | 143.96° | +8.66° |
+| 1408428134_648974962_23_1691908624 | 167.72° | +9.68° |
+| 1408429261_648974782_23_1691908621 | 180.97° | +9.55° |
+| 1408430060_648984091_23_1691911054 | 348.48° | +10.70° |
+
+The north gallery estimates are about 9.2 m at the lower trim and 13.1 m at the eave. Tip estimates from the three available uncropped views varied roughly from 20–23 m for an assumed 2.2 m camera. The roof mesh is therefore provisional, not survey-grade. Raw archive mode preserves the unchanged 6 m shell.

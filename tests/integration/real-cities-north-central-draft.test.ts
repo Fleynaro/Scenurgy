@@ -43,6 +43,7 @@ describe("Kondratovo north-central draft owners",()=>{
    expect(working.facts?.reviewedStreetCameras).toBe(6);expect(maxY(working)).toBeCloseTo(22.72,2);
    expect(working.facts?.northBelfryOpenArches).toBe(3);expect(working.facts?.observedUpperLanterns).toBe(2);
    const p=working.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);for(let n=0;n<3;n++)expect(p.includes("nc7a.arc.north."+n+".soffit")).toBe(true);
+      const mids=working.meshes.flatMap(m=>(m.surfaces??[]).filter(r=>r.part==="nc7a.small.roof.band.1").map(r=>{let low=Infinity;for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i++)low=Math.min(low,m.positions[m.indices[i]!*3+1]!);return low;}));expect(Math.min(...mids)).toBeCloseTo(6,4);
    const metal=working.meshes.find(m=>m.material==="real-cities:gildedCopper");expect(metal?.stock).toBe("metal");expect(metal?.metallic).toBeGreaterThan(.7);
    expect(raw.meshes.some(m=>m.material==="real-cities:gildedCopper")).toBe(false);
   }
