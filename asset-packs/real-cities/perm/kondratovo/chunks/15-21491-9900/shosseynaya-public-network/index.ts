@@ -3,7 +3,7 @@ import generated from "./network.generated.json";
 
 type Box=readonly [number,number,number,number];
 type Triangle=[number[],number[],number[]];
-const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<"road"|"walk"|"gravel",Triangle[]>>>>;
+const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<"road"|"walk"|"gravel"|"gravelShoulder",Triangle[]>>>>;
 /** Original centerlines, explicit measured source contacts, and clipped provenance. */
 export const shosseynayaNetworkEvidence=generated;
 /** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
@@ -16,10 +16,10 @@ export function drawShosseynayaNetwork(d:Survey,cell?:string):number{
  for(const [id,t] of Object.entries(tiles)){
   if(cell!==undefined&&cell!==id)continue;
   const key="kondratovo.shosseynaya.source-network."+id;
-  for(const kind of ["road","walk","gravel"] as const){
-   const walk=kind==="walk",ink=walk?"footwayLinkPaving":kind==="gravel"?"vergeDirtTread":"roadWingTarmac",y=walk?.029:.027;
+  for(const kind of ["road","walk","gravel","gravelShoulder"] as const){
+   const walk=kind==="walk",ink=walk?"footwayLinkPaving":kind==="gravel"?"vergeDirtTread":kind==="gravelShoulder"?"roadsideTurf":"roadWingTarmac",y=walk?.029:.027;
    for(const [a,b,c] of t[kind]??[]){
-    d.tri(key+"."+kind,walk?"archivedPedestrianLink":kind==="gravel"?"observedGravelCarriageway":"archivedCarriageway",ink,[a[0]!,y,a[1]!],[b[0]!,y,b[1]!],[c[0]!,y,c[1]!],[0,1,0]);
+    d.tri(key+"."+kind,walk?"archivedPedestrianLink":kind==="gravel"?"observedGravelCarriageway":kind==="gravelShoulder"?"observedGravelShoulder":"archivedCarriageway",ink,[a[0]!,y,a[1]!],[b[0]!,y,b[1]!],[c[0]!,y,c[1]!],[0,1,0]);
     n++;
    }
   }

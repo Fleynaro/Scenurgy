@@ -6,4 +6,4 @@ Only native MapToGame HTTP page features inside the red-sector bounds are used (
 
 Use `drawShosseynayaNetwork` and `shosseynayaNetworkBounds` to compose the full model or independent exact-owner cells. Compile with `python compile-network.py <directory of the four original named HTTP responses>` using Shapely 2.1. Tests: `tests/integration/real-cities-shosseynaya-source-network.test.ts`.
 
-The observed gravel subsection of 3497149 is limited to the caller’s two station projections, 1758789410 and 1758789416. It is the same archived carriageway, width, elevation and road axis, with neutral vs. gravel materials partitioned before triangulation. No layered texture geometry, dark tyre strips, dust or invented continuation.
+The observed gravel interval is bracketed by downloaded station suffixes 1758789389 and 1758789416 (five views used). The wet/loose brown tread and green shoulder are material partitions of the unchanged original 6.7 m ribbon, using visually estimated tread widths. The older rough subsection joins at the exact same axis with no separate layered surface. The two outer limits are confirmation limits, not a claim about pavement beyond them.

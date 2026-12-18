@@ -9,12 +9,12 @@ describe("Shosseynaya public graph",()=>{
   expect(d.links.filter(e=>e.b==="20180145")).toEqual([{a:"5921273",b:"20180145",gapM:0}]);
   expect(d.paths.reduce((n,x)=>n+x.lengthM,0)).toBeCloseTo(1266.49,2);
  });
- it("keeps all 174 triangles in exactly 17 streamed cells with no double area",()=>{
+ it("keeps all 208 triangles in exactly 17 streamed cells with no double area",()=>{
   const keys=Object.keys(shosseynayaNetworkBounds);
   expect(keys).toHaveLength(17);
   let emitted=0,area=0;
   const full=new Survey("far");
-  expect(drawShosseynayaNetwork(full)).toBe(174);
+  expect(drawShosseynayaNetwork(full)).toBe(208);
   for(const key of keys){
    const cell=new Survey("near");emitted+=drawShosseynayaNetwork(cell,key);
    const [e0,n0,e1,n1]=shosseynayaNetworkBounds[key]!;
@@ -32,16 +32,24 @@ describe("Shosseynaya public graph",()=>{
     }
    }
   }
-  expect(emitted).toBe(174);
+  expect(emitted).toBe(208);
   expect(Math.abs(area-d.roadAreaM2-d.walkAreaM2)).toBeLessThan(.45);
  });
  it("assigns the co-observed northwest gravel interval without double pavement",()=>{
   expect(d.gravelEvidence.axis).toBe("3497149");
-  expect(d.gravelEvidence.spanM).toBeCloseTo(30.546,3);
-  expect(Object.entries(d.cells).filter(([,p])=>"gravel" in p).map(([id])=>id)).toEqual(["x7-z13"]);
+  expect(d.gravelEvidence.spanM).toBeCloseTo(123.684,3);
+  expect(d.gravelEvidence.stationAlongM).toEqual([166.917,197.894,229.147,260.056,290.601]);
+  expect(d.gravelEvidence.shoulderM2).toBeCloseTo(200.160,3);
+  expect(d.roadAreaM2).toBeCloseTo(6753.143,3);
+  expect(d.walkAreaM2).toBeCloseTo(382.801,3);
+  expect(d.paths.find(v=>v.id==="3497149")?.widthM).toBe(6.7);
+  expect(Object.entries(d.cells).filter(([,p])=>"gravel" in p).map(([id])=>id)).toEqual(["x6-z12","x6-z13","x7-z13"]);
   const s=new Survey("near");drawShosseynayaNetwork(s);
   const gravel=s.model().meshes.find(m=>m.part==="realcity.vergeDirtTread");
   expect(String(gravel?.surfaces?.[0]?.partType)).toContain("observedGravelCarriageway");
   for(let i=1;i<gravel!.positions.length;i+=3)expect(gravel!.positions[i]).toBeCloseTo(.027,6);
+  const shoulder=s.model().meshes.find(m=>m.part==="realcity.roadsideTurf");
+  expect(String(shoulder?.surfaces?.[0]?.partType)).toContain("observedGravelShoulder");
+  for(let i=1;i<shoulder!.positions.length;i+=3)expect(shoulder!.positions[i]).toBeCloseTo(.027,6);
  });
 });
