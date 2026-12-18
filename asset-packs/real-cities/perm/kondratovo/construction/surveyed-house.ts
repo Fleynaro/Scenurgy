@@ -2,6 +2,7 @@ import type {GalleryBuilder,GalleryValues} from "@scenurgy/asset-sdk";
 import {gableProfile, type GableRoof} from "./gable-roof";
 import {dutchHipProfile} from "./dutch-hip-roof";
 import {crossroadsRoof} from "./cross-gable-roof";
+import {facadeKey,facadePointCovered,sharedFacadeCovers,visibleWallRects} from "./shared-facade-ownership";
 import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../construction/observed-model";
 import {sourcePoint} from "../coords";
 import {displayHeightM,readRoof,type HeightSurvey} from "../chunks/15-21490-9903/houses/vertical-survey";
@@ -60,6 +61,8 @@ export interface HouseReview {
   /** Extra roof volumes inside a lower footprint; their facade starts only at
    * the supporting roof to avoid drawing a second wall over the same brick. */
   readonly raisedRoofParts?:Readonly<Record<string,string>>;
+  /** Separate source volumes with confirmed identical outer wall planes. */
+  readonly overlappingExteriorParts?:boolean;
 }
 const roundedGlass=["smokeGlass","skyGlass","glass2","curtain","glass","glass3"] as const;
 const outlineArea=(points:readonly XZ[])=>points.reduce((sum,a,i)=>{const n=points[(i+1)%points.length]!;return sum+a[0]*n[1]-a[1]*n[0];},0)/2;
@@ -85,6 +88,11 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
     if(i<0||top[i]!>=part.height)throw Error("Invalid roof support: "+part.id);
     return top[i]!;
   });
+  // Only full-height flat-walled parts can mask a wall. Raised caps and gables
+  // have their own lower/profile geometry and must not mask an unseen volume.
+  const shared=design.overlappingExteriorParts?sharedFacadeCovers(s.parts.flatMap((part,i)=>
+    base[i]===0&&!(mode==="panorama"&&design.photographedRoof?.[part.id])&&!part.archiveHeightUnavailable?
+    [{id:part.id,rings:pos[i]!,height:flatTop[i]!}]:[])):undefined;
   const flat=pos.flat(2), along=flat.map(p=>p[0]), north=flat.map(p=>p[1]);
   const ox=centered?(Math.min(...along)+Math.max(...along))/2:0,oz=centered?(Math.min(...north)+Math.max(...north))/2:0;
   let windowGroups=0,anchoredDoors=0,renderedRoofMaxM=0;
@@ -120,13 +128,21 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         const t:XZ=[(b[0]-a[0])/length,(b[1]-a[1])/length],n:XZ=[sign*t[1],-sign*t[0]],normal:XYZ=[n[0],0,n[1]];
         const at=(u:number,y:number,depth=0):XYZ=>[a[0]+t[0]*u+n[0]*depth,y,a[1]+t[1]*u+n[1]*depth];
         const face=id+".wall."+ri+"."+i;
+        const covers=shared?.get(facadeKey(part.id,ri,i))??[];
         const side:EdgeSide=Math.abs(n[0])>=Math.abs(n[1])?(n[0]>0?"east":"west"):(n[1]>0?"north":"south");
         const palette=(!ri&&design.fronts[side])||design.unobserved,type=palette.family;
-        const box=(tag:string,kind:string,ink:Ink,u:number,y:number,w:number,dy:number,dep:number)=>
-          d.box(face+"."+tag,kind,ink,at(u,y,dep/2),t,n,w,dy,dep);
+        const box=(tag:string,kind:string,ink:Ink,u:number,y:number,w:number,dy:number,dep:number)=>{
+          if(!covers.length||tag.startsWith("entry.")){d.box(face+"."+tag,kind,ink,at(u,y,dep/2),t,n,w,dy,dep);return;}
+          for(const [left,right,bottom,top] of visibleWallRects([u-w/2,u+w/2,y-dy/2,y+dy/2],covers)){
+            d.box(face+"."+tag,kind,ink,at((left+right)/2,(bottom+top)/2,dep/2),t,n,right-left,top-bottom,dep);
+          }
+        };
         function rect(tag:string,kind:string,ink:Ink,xa:number,xb:number,lo:number,hi:number,depth=0){
           if(xb-xa<.002||hi-lo<.002)return;
-          d.quad(face+"."+tag,kind,ink,at(xa,lo,depth),at(xb,lo,depth),at(xb,hi,depth),at(xa,hi,depth),normal);
+          const emit=(l:number,r:number,bottom:number,top:number)=>
+            d.quad(face+"."+tag,kind,ink,at(l,bottom,depth),at(r,bottom,depth),at(r,top,depth),at(l,top,depth),normal);
+          if(!covers.length||tag.startsWith("entry.")){emit(xa,xb,lo,hi);return;}
+          for(const a of visibleWallRects([xa,xb,lo,hi],covers))emit(...a);
         }
         function bowedCourse(tag:string,kind:string,ink:Ink,from:number,to:number,mid:number,diameter:number,bulge:number){
           if(to-from<.04||diameter<=0||bulge<=0)return;
@@ -164,7 +180,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         }
         const exactFront=ri===0?design.buildObservedWall?.({partId:part.id,length,h,archiveHeight:part.height,
           plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,edgeIndex:i,base:ground,
-          showAt:(u,y)=>!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,bowedCourse}):undefined;
+          showAt:(u,y)=>!facadePointCovered(covers,u,y)&&!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,bowedCourse}):undefined;
         if(exactFront!==undefined){windowGroups+=exactFront;drawDoors();continue;}
         if(ground>0)continue; // Raised roof volumes have their own observed cap styling, not new living floors.
         const crossEnd=side==="north"||side==="south";
@@ -220,7 +236,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
             }
           }
           for(let f=0;f<floors;f++){
-            const y=.41+(f+.57)*step;if(y>roofH-.45||covered(at(u,y,.14)))continue;
+            const y=.41+(f+.57)*step;if(y>roofH-.45||facadePointCovered(covers,u,y)||covered(at(u,y,.14)))continue;
             // Retain visible photograph-derived rhythm (full-depth red loggias,
             // or widely separated multi-pane groups) even in the Far model.
             const floorIsGallery=broad&&f>=1&&wide>1.58;

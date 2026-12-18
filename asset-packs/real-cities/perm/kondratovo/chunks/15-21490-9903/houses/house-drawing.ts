@@ -1,5 +1,5 @@
 import { sixAEastFront } from "./six-a-east";
-import { facadeKey, facadePointCovered, sharedFacadeCovers, visibleWallRects } from "./shared-facade-ownership";
+import { facadeKey, facadePointCovered, sharedFacadeCovers, visibleWallRects } from "../../../construction/shared-facade-ownership";
 import { displayHeightM, readRoof, selectedHeightMode, type HeightMode, type HeightSurvey } from "./vertical-survey";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Survey, observedCard, type Ink, type LOD, type XZ, type XYZ } from "../../../../../construction/observed-model";

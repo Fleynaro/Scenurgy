@@ -2,6 +2,7 @@ import source from "./twenty-two.json";
 import {surveyedHouse,type HouseReview} from "../../../construction/surveyed-house";
 /** №22: pale ochre body, broad cocoa-glazed gallery blocks on its west, mixed muted-clay patches on the observed return. */
 const façade:HouseReview={
+  overlappingExteriorParts:true, // The archive puts two elevations on the same north wall up to 24 m.
   description:"Дом 22: семь исходных объёмов, широкое остекление на тёмных полях и отдельная пёстрая кирпичная секция. Высоты из карты.",
   unobserved:{family:"plain",bayM:3.9,wall:"warmBrick",detail:"umber"},
   fronts:{west:{family:"cocoa-gallery",bayM:5.35,wall:"warmBrick",detail:"darkBrick"},

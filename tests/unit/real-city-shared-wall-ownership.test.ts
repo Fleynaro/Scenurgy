@@ -5,7 +5,10 @@ import source from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-2149
 import {drawHouse} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/house-drawing";
 import {placeSixA} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/number-six-a";
 import {sixARoofSurvey} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/vertical-survey";
-import {visibleWallRects} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/houses/shared-facade-ownership";
+import {visibleWallRects} from "../../asset-packs/real-cities/perm/kondratovo/construction/shared-facade-ownership";
+import house22Source from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/surveyed-houses/twenty-two.json";
+import {houseTwentyTwo} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/surveyed-houses/twenty-two";
+import {houseOneBTerraces} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9902/surveyed-houses/one-b-terraces";
 type Model=ReturnType<Survey["model"]>;
 const prefix="karlmarx6a.";
 const lods=["near","mid","far"] as const,modes=["archive","panorama"] as const;
@@ -58,5 +61,57 @@ describe("Kondratovo 6А shared survey walls have one exterior surface at every 
  it("keeps an exposed adjoining segment and the top, never a slab across the visible gap",()=>{
   expect(visibleWallRects([0,12,0,8],[{lo:2,hi:5,top:3},{lo:7,hi:10,top:8}])).toEqual(
     [[0,2,0,8],[2,5,3,8],[5,7,0,8],[10,12,0,8]]);
+ });
+});
+
+
+
+describe("surveyed-house fixtures with shared source wall edges",()=>{
+ const base="kondratovo.1580516314.",stem=(id:string,i:number)=>base+id+".wall.0."+i+".";
+ const main=stem("105897835",25),cap=stem("6984291770",2);
+ const metre=(p:number[])=>sourcePoint(house22Source.anchorTile[1]!,p[0]!/house22Source.units,p[1]!/house22Source.units,house22Source.anchorTile[0]!);
+ const sourceWall=(p:string,i:number)=>{
+  const ring=house22Source.parts.find(q=>q.id===p)!.rings[0]!,a=metre(ring[i]!),b=metre(ring[(i+1)%ring.length]!);
+  return [a,b] as const;
+ };
+ const skin=(m:Model,f:string)=>subset(m,id=>id===f+"foot"||id===f+"field").flatMap(q=>q.vertices);
+ for(const mode of modes)for(const lod of lods)it("22 "+mode+" / "+lod+" retains the real 3-metre upper wall and six entrance poses",()=>{
+   const d=new Survey(lod),info=houseTwentyTwo.place(d,mode),model=d.model(),[a,b]=sourceWall("105897835",25);
+   const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   expect(physicalArea(skin(model,main))).toBeCloseTo(length*24,2);
+   expect(physicalArea(skin(model,cap))).toBeCloseTo(length*3,2);
+   const exposed=subset(model,id=>id.startsWith(cap)).flatMap(q=>q.vertices);
+   expect(Math.min(...exposed.map(v=>v[1]))).toBeCloseTo(24,5);
+   expect(Math.max(...exposed.map(v=>v[1]))).toBeCloseTo(27,5);
+   expect(info).toMatchObject({anchoredDoors:6,sourceDoorAnchors:6,renderedRoofMaxM:27,sourceVolumes:7});
+   for(const entry of house22Source.doors){
+     const [a,b]=sourceWall(entry.part,entry.edge),p=metre(entry.point),dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),
+      t=[dx/l,dz/l] as const,r=house22Source.parts.find(q=>q.id===entry.part)!.rings[0]!.map(metre),
+      winding=Math.sign(r.reduce((s,q,i)=>{const k=r[(i+1)%r.length]!;return s+q[0]*k[1]-q[1]*k[0]},0)),
+      n=[winding*t[1],-winding*t[0]] as const,u=(p[0]-a[0])*t[0]+(p[1]-a[1])*t[1],
+      offset=Math.max(.04,(p[0]-a[0])*n[0]+(p[1]-a[1])*n[1])+.035;
+     const f=subset(model,id=>id===stem(entry.part,entry.edge)+"entry."+entry.source[2]+".leaf").flatMap(q=>q.vertices);
+     expect(f).toHaveLength(6);
+     expect(f.reduce((s,v)=>s+v[0],0)/6).toBeCloseTo(a[0]+u*t[0]+offset*n[0],4);
+     expect(f.reduce((s,v)=>s+v[2],0)/6).toBeCloseTo(a[1]+u*t[1]+offset*n[1],4);
+   }
+   // The repaired wall does not alter the archive geometry of any roof/its support.
+   for(const part of house22Source.parts){
+     const roof=subset(model,id=>id===base+part.id+".roof").flatMap(q=>q.vertices);
+     const sourceVertices=part.rings.flat().map(metre);
+     expect(roof).toHaveLength(part.roof.length);
+     expect(roof.every(v=>v[1]===part.height&&sourceVertices.some(w=>Math.hypot(w[0]-v[0],w[1]-v[2])<.00003))).toBe(true);
+   }
+ });
+ it("1Б's five matching plan edges are not doubled walls: all five attic caps start at 30 m",()=>{
+  for(const lod of lods){
+   const d=new Survey(lod);houseOneBTerraces.place(d,"panorama");const model=d.model();
+   for(const [part,edge] of [["6988127050",0],["6988125740",1],["6988126900",0],["6988127130",1],["6988125900",1]] as const){
+    const mesh=skin(model,"kondratovo.57228551."+part+".wall.0."+edge+".");
+    expect(mesh.length).toBeGreaterThan(0); // a real exposed volume, not an erased cap
+    expect(Math.min(...mesh.map(v=>v[1]))).toBeCloseTo(30,5);
+    expect(Math.max(...mesh.map(v=>v[1]))).toBeCloseTo(33,5);
+   }
+  }
  });
 });

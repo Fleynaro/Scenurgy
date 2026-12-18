@@ -1,4 +1,4 @@
-import type {XZ} from "../../../../../construction/observed-model";
+import type {XZ} from "../../../construction/observed-model";
 
 export type WallRect=readonly [left:number,right:number,bottom:number,top:number];
 export type FacadeCover=Readonly<{lo:number;hi:number;top:number}>;
