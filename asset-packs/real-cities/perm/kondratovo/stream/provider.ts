@@ -68,6 +68,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  // Source geometry remains in the archive layer; each observed addition owns just one physical cell.
  if(id==="x-3-z1"){const roadside=await import("../chunks/15-21490-9902/northwest-public-roadside");roadside.drawNorthwestPairedSign(s,id);}
  if(v.heightMode!=="archive"&&(id==="x-3-z0"||id==="x-3-z1")){const p=await import("../chunks/15-21490-9902/northwest-checker-approach");p.drawNorthwestCheckerApproach(s,id);}
+ if(v.heightMode!=="archive"&&["x-3-z0","x-3-z1","x-2-z0","x-2-z1"].includes(id)){const p=await import("../chunks/15-21490-9902/northwest-checker-verges");p.drawNorthwestCheckerVerges(s,id);}
  if(id==="x-2-z-3"||id==="x-3-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
  if(id==="x4-z-5"||id==="x3-z-4"){const gardens=await import("../chunks/15-21491-9903/southeast-approach-planting");gardens.drawSoutheastGreenEdges(s,src.tiles,id);}
  if(id==="x0-z-3"||id==="x0-z-4"){const court=await import("../chunks/15-21490-9903/drafts-south-central/streets/public-playground");court.drawSouthCentralCourt(s,id);}

@@ -8,12 +8,13 @@ import {sadovoeEastParkingSlots} from "./chunks/15-21490-9903/streets/sadovoe-ea
 import {scCourtParkingSlots} from "./chunks/15-21490-9903/drafts-south-central/streets/public-court-parking";
 import {scShoulderParkingSlots} from "./chunks/15-21490-9903/drafts-south-central/streets/public-shoulder-parking";
 import {northCentralParkingSlots} from "./chunks/15-21490-9902/north-central-draft/parking-seven";
+import {northCentralEightParkingSlots} from "./chunks/15-21490-9902/north-central-draft/parking-eight";
 import {northwestPublicParkingSlots} from "./chunks/15-21490-9902/parking-public-verge-nw";
 import {nativeHeading,nativePoint} from "./native-frame";
 /** The survey DTO stays in east/up/north and clockwise geographic degrees.
  * Renderer/game consumers use the separately named, right-handed pose. Neither
  * emits a vehicle mesh. Area-only labels cannot be promoted to individual stalls. */
 export const streetParking = {
- slots:[...parkingSlots,...northParkingSlots,...marketForecourtSlots,...brickSideParkingSlots,...sadovoeFrontageParkingSlots,...sadovoeEastParkingSlots,...northCentralParkingSlots,...scCourtParkingSlots,...scShoulderParkingSlots,...northwestPublicParkingSlots.map(p=>({...p,autoPlace:false as const}))].map(s=>({...s,rendererPosition:nativePoint(s.position),rendererForward:nativeHeading(s.yawDegrees)})),
+ slots:[...parkingSlots,...northParkingSlots,...marketForecourtSlots,...brickSideParkingSlots,...sadovoeFrontageParkingSlots,...sadovoeEastParkingSlots,...northCentralParkingSlots,...northCentralEightParkingSlots,...scCourtParkingSlots,...scShoulderParkingSlots,...northwestPublicParkingSlots.map(p=>({...p,autoPlace:false as const}))].map(s=>({...s,rendererPosition:nativePoint(s.position),rendererForward:nativeHeading(s.yawDegrees)})),
  areas:parkingAreas.map(a=>({...a,rendererPosition:nativePoint(a.position)})),
 };
