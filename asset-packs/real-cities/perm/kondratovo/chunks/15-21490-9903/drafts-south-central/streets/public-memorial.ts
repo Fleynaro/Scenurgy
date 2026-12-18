@@ -1,3 +1,4 @@
+import {drawScSquareGround} from "./public-memorial-ground";
 import {observedCard,Survey,type Ink,type XYZ,type XZ} from "../../../../../../construction/observed-model";
 import {nativeModel,cameraFromSurvey} from "../../../../native-frame";
 
@@ -60,6 +61,7 @@ function flowerSprig(s:Survey,u:number,n:number,seed:number){
 }
 export function drawSouthCentralMemorial(s:Survey,cell?:string) {
  if(cell&&cell!==scMemorialEvidence.cell)return;
+ drawScSquareGround(s);
  // White shallow sloped flower slab at the front mapped point. The dark
  // central shaft belongs over the rear point rather than over that slab.
  plinth(s,"slopeFoot","sill",0,3.48,0,.19,6.12,2.55,6.03,2.50);
