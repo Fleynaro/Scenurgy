@@ -11,6 +11,7 @@ import {drawEastRingCrossing,eastRingCrossingId} from "../chunks/15-21491-9903/e
 import {drawNortheastPublicEdges,northeastUnpaintedReviewedAxes} from "../chunks/northeast-public-edges";
 import {drawSadovoeSouthBend} from "../chunks/15-21490-9903/streets/sadovoe-south-bend";
 import {drawSadovoeConnector} from "../chunks/15-21490-9903/streets/sadovoe-connector";
+import {buildNorthwestEastApron} from "../chunks/15-21490-9903/streets/northwest-east-apron";
 import {buildNorthwestMixedDrive} from "../chunks/15-21490-9903/streets/northwest-mixed-drive";
 import {drawSadovoeWestApproach} from "../chunks/15-21490-9903/streets/sadovoe-west";
 import {drawSadovoeCourt} from "../chunks/15-21490-9903/streets/sadovoe-court";
@@ -87,7 +88,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const streetExtras=new Survey(plants.lod);
  const sportgrounds=v.heightMode!=="archive"?buildNorthwestSportgrounds(plants.lod).meshes:[];
- const mixedDrive=v.heightMode!=="archive"?buildNorthwestMixedDrive(plants.lod,"x-3-z-1").meshes:[];
+ const mixedDrive=v.heightMode!=="archive"?[...buildNorthwestMixedDrive(plants.lod,"x-3-z-1").meshes,...buildNorthwestEastApron(plants.lod,"x-2-z-1").meshes]:[];
  const playyards=v.heightMode!=="archive"?["x-1-z-1","x-2-z-1"].flatMap(id=>buildNorthwestYardPlay(plants.lod,id).meshes):[];
  const southwestBay=drawSadovoeFrontage(streetExtras,areaTiles),northeastPosts=drawNortheastTowerTrafficPost(streetExtras);
  drawSouthCentralStreets(streetExtras);drawSouthCentralCourt(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);

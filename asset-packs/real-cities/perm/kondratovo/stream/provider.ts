@@ -105,6 +105,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const mode=v.heightMode==="archive"?"archive":"panorama",owners=src.homes.filter(g=>addressLoads[g]);
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];
+ if(v.heightMode!=="archive"&&id==="x-2-z-1"){const apron=await import("../chunks/15-21490-9903/streets/northwest-east-apron");detail.push(...apron.buildNorthwestEastApron(lod,id).meshes);}
  if(v.heightMode!=="archive"&&id==="x-3-z-1"){const drive=await import("../chunks/15-21490-9903/streets/northwest-mixed-drive");detail.push(...drive.buildNorthwestMixedDrive(lod,id).meshes);}
  if(v.heightMode!=="archive"&&(id==="x-1-z-1"||id==="x-2-z-1")){const yards=await import("../chunks/15-21490-9902/northwest-playgrounds");detail.push(...yards.buildNorthwestYardPlay(lod,id).meshes);}
  if(v.heightMode!=="archive"&&id==="x-2-z1"){const sports=await import("../chunks/15-21490-9902/northwest-sportgrounds");detail.push(...sports.buildNorthwestSportgrounds(lod,id).meshes);}

@@ -94,6 +94,13 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     expect(nwDriveSlots).toHaveLength(2);
     expect(nwDriveSlots.every(slot=>"autoPlace" in slot&&slot.autoPlace===false)).toBe(true);
     expect(nwDriveDebug.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-nw-mixed-drive-"))).toHaveLength(2);
+    const eastApron=await card.spatial!.cell(values,"x-2-z-1","mid");
+    const eastApronParts=parts(full,"nw.eastApron19391052.");
+    expect(eastApronParts.length).toBeGreaterThan(0);
+    expect(parts(eastApron,"nw.eastApron19391052.")).toEqual(eastApronParts);
+    expect(parts(archive,"nw.eastApron19391052.")).toEqual([]);
+    const apronDebug=await card.spatial!.cell({...values,view:"parking"},"x-2-z-1","mid");
+    expect(apronDebug.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-nw-east-apron-"))).toHaveLength(4);
     const verge = await Promise.all(vergeCells.map(key => card.spatial!.cell(values, key, "mid")));
     const vergeParts = verge.map(m=>parts(m,"nw.checkerStreet."));
     expect(vergeParts.filter(p=>p.length>0).length).toBeGreaterThan(1);
