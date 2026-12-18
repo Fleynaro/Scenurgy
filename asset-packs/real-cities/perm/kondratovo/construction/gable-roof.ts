@@ -1,0 +1,64 @@
+import type {Ink,Survey,XZ,XYZ} from "../../../construction/observed-model";
+
+/** Local architectural reading, not a datum correction. same archive footing,
+ * shallow eaves at its real boundary and a visible ridge above them. */
+export interface GableRoof {
+  readonly sourceHeightM:number;
+  readonly eaveM:number;
+  readonly ridgeM:number;
+  readonly approximateRangeM:readonly [number,number];
+  readonly across:XZ;
+  readonly material:Ink;
+  readonly stationIds:readonly string[];
+}
+const mix=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+export function gableProfile(profile:GableRoof,shape:readonly XZ[],id:string,draw:Survey){
+  if(new Set(profile.stationIds).size<2||profile.ridgeM<=profile.eaveM)throw Error("Unconfirmed roof geometry "+id);
+  const direction=profile.across,magnitude=Math.hypot(...direction);
+  if(magnitude<.999||magnitude>1.001)throw Error("Roof ridge normal must use unit metres");
+  const axis=(p:XZ)=>p[0]*direction[0]+p[1]*direction[1];
+  const vals=shape.map(axis),lo=Math.min(...vals),hi=Math.max(...vals),peak=(lo+hi)/2;
+  const offset=(p:XZ)=>axis(p)-peak, half=(hi-lo)/2;
+  if(half<.2)throw Error("Missing roof span "+id);
+  const raise=(p:XZ):XYZ=>[p[0],profile.ridgeM-Math.abs(offset(p))/half*(profile.ridgeM-profile.eaveM),p[1]];
+  function split(poly:readonly XZ[],side:number){
+    const out:XZ[]=[];
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i]!,b=poly[(i+1)%poly.length]!,x=offset(a)*side,y=offset(b)*side;
+      if(x>=-.0001)out.push(a);
+      if(x*y<0)out.push(mix(a,b,x/(x-y)));
+    }return out;
+  }
+  /** The old triangulation covers the exact source boundary incl. any recess.
+   * Split its triangles on the ridge before setting Y; straight interpolation
+   * across the peak would otherwise remove whole areas of the gable roof. */
+  function slope(points:readonly XZ[]){
+    for(const side of [-1,1]){
+      const v=split(points,side).map(raise);
+      for(let i=2;i<v.length;i++)
+        draw.tri(id+".roof","gableRoof",profile.material,v[0]!,v[i-1]!,v[i]!,[0,1,0]);
+    }
+  }
+  function wall(name:string,a:XZ,b:XZ,ink:Ink,normal:XYZ){
+    const u=offset(a),v=offset(b),splitAt=u*v<0?u/(u-v):undefined;
+    const points=splitAt===undefined?[a,b]:[a,mix(a,b,splitAt),b];
+    for(let i=1;i<points.length;i++){
+      const q=points[i-1]!,r=points[i]!;
+      draw.quad(name,"gableWall",ink,[q[0],profile.eaveM,q[1]],[r[0],profile.eaveM,r[1]],
+        raise(r),raise(q),normal);
+    }
+    // The two plain attic lights on the photographed gable are part of its
+    // silhouette reading. Do not copy the adjacent fence or any identifying items.
+    const edgeLen=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(splitAt!==undefined&&edgeLen>5.5&&Math.abs(normal[2])>.7){
+      for(const [i,t] of [.35,.64].entries()){
+        const f=mix(a,b,t),y=Math.min(profile.eaveM+1.45,raise(f)[1]-.57);
+        if(y<profile.eaveM+.45)continue;
+        const dx=(b[0]-a[0])*.24/edgeLen,dz=(b[1]-a[1])*.24/edgeLen,x=f[0]+normal[0]*.041,z=f[1]+normal[2]*.041;
+        draw.quad(name+".light."+i,"atticWindow","glass3",[x-dx,y-.41,z-dz],[x+dx,y-.41,z+dz],
+          [x+dx,y+.41,z+dz],[x-dx,y+.41,z-dz],normal);
+      }
+    }
+  }
+  return {slope,wall};
+}

@@ -67,8 +67,9 @@ function closedRings(refs,group,part){
 const owners=[
  ['105880591','eight-a'],['105900457','eight-b'],['1580516314','twenty-two'],
  ['57228219','eight-west'],['57228228','twenty-west'],
+ ['57227895','sixteen-west'],['57228042','eighteen-west'],['1580477284','thirty-five-a'],['1580478404','fifty-four',true],
 ];
-const selected=owners.map(([id,file])=>{
+const selected=owners.map(([id,file,exteriorOnly=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);
  if(!b||b.boundary!=='confidently-inside'||!b.addresses.length)throw Error('Owner is not a confirmed address in area: '+id);
  const parts=[];
@@ -88,7 +89,7 @@ const selected=owners.map(([id,file])=>{
   }
  }
  const {number,source}=b.addresses[0];return {
-   file,id:'kondratovo-building-'+id,group:id,label:source.id,number,ownerTile:b.ownerTile,anchorTile,units:N,parts,doors:[],
+   file,exteriorOnly,id:'kondratovo-building-'+id,group:id,label:source.id,number,ownerTile:b.ownerTile,anchorTile,units:N,parts,doors:[],
  };
 });
 // Assign each documented residential point to its nearest distinct exterior in
@@ -97,13 +98,13 @@ const selected=owners.map(([id,file])=>{
 for(const [tk,{doc,unit}] of chunks)for(const [index,f] of doc.features.entries()){
   if(f.sourceLayer!=='entrance'||f.properties.bld_ft_type_name!=='urban-residential'||f.geometry.type!=='Point')continue;
   const p=unit(f.geometry.coordinates);
-  const near=selected.flatMap(b=>b.parts.flatMap(part=>part.rings[0].map((a,i,r)=>[distance(p,a,r[(i+1)%r.length]),b,part.id,i])))
+  const near=selected.filter(b=>!b.exteriorOnly).flatMap(b=>b.parts.flatMap(part=>part.rings[0].map((a,i,r)=>[distance(p,a,r[(i+1)%r.length]),b,part.id,i])))
     .sort((a,b)=>a[0]-b[0]);
   const best=near[0];if(!best||best[0]*650.0607673622305/N>=.55)continue;
   if(near.some(r=>r[1]!==best[1]&&r[0]-best[0]<2))continue;
   best[1].doors.push({source:[tk,index,String(f.id)],point:p,part:best[2],edge:best[3]});
 }
-for(const {file,...record} of selected){
+for(const {file,exteriorOnly:_,...record} of selected){
   const name=record.ownerTile.replaceAll('/','-'), dest=fileURLToPath(new URL('../chunks/'+name+'/surveyed-houses/'+file+'.json',import.meta.url));
   fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,JSON.stringify(record)+'\n','utf8');
   console.log(record.group,record.number,name,record.parts.length,'volumes;',record.doors.length,'residential points');
