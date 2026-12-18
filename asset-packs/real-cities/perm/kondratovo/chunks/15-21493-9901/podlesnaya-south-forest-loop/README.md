@@ -1,0 +1,5 @@
+# South forest loop from Podlesnaya
+
+Original public cycle and walking axes from vector pages 15/21493/9900 and 15/21493/9901. No buildings added. The spine 8907574 → 357944 → 4753734 meets the earlier north corridor at the actual endpoint. The published contours join equal source IDs across the 9900/9901 border only; under 2.1 cm movement per rendered endpoint compensates for coordinate quantization. Source axis evidence retains both ends unchanged.
+
+The two side loops reuse documented routes only. Where separate centre lines do not actually intersect, no edge is added to the source network. Surface finish, fallback widths and individual planting are schematic; the route location and woodland extent follow the archive. Woodland is shown only in a corridor beside the paths. The southern route tails have exact handoff metadata for the verified same IDs in 9902, without painting beyond the current review scope. East-edge paths stop at the available map extent. No turn-off or connection is inferred from proximity.
