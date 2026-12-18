@@ -265,3 +265,24 @@ it("streams a source-height southwest bulk building only through its owner cell"
   expect(parts(full).sort()).toEqual(parts(c).sort());
   expect(full.facts?.bulkExpansionSourceOwners).toBe(120);
 });
+it("streams the surveyed brick-border roofs without a second schematic owner", async () => {
+  const values = {...v, lod: "near", heightMode: "panorama"};
+  const originalFetch = globalThis.fetch;
+  const cells = await (async () => {
+    try {
+      globalThis.fetch = async input => {
+        const match = String(input).match(/\/stream-data\/cells\/(x-?\d+-z-?\d+\.json)\?/);
+        if (!match?.[1]) throw new Error("Unexpected request from the cell provider: " + String(input));
+        return new Response(readFileSync(resolve("asset-packs/real-cities/perm/kondratovo/stream-data/cells", match[1]), "utf8"));
+      };
+      return await Promise.all(["x3-z2", "x4-z2"].map(id => card.spatial!.cell(values, id, "near")));
+    } finally { globalThis.fetch = originalFetch; }
+  })();
+  const faces = cells.flatMap(cell => cell.meshes.flatMap(mesh => mesh.surfaces ?? []));
+  expect(faces.some(face => face.part.startsWith("kondratovo.vodBrickBorder."))).toBe(true);
+  for (const id of ["4155247406", "3904604730"]) {
+    const owner = faces.filter(face => face.part.includes(id));
+    expect(owner.some(face => face.partType?.includes("partialPhotoRoof"))).toBe(true);
+    expect(owner.some(face => face.part.startsWith("rough" + id + "."))).toBe(false);
+  }
+});

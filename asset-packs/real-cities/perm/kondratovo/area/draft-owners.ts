@@ -14,7 +14,7 @@ const owners = new Map<string, DraftOwner>();
  * the complete building. In particular do not replace even one visible
  * authored wall with generated windows and do not estimate unknown heights. */
 const northSurveyed=new Set(["105867818","105870552","772956005"]);
-const neSurveyed=new Set<string>([...northeastPartialFacadeIds,"3905079350","6984138200"]);
+const neSurveyed=new Set<string>([...northeastPartialFacadeIds,"3905079350","6984138200","4155247406","3904604730"]);
 const swSurveyed=new Set(["1580486774","1580487334","1580511594","6984260190"]);
 const nwSurveyed=new Set([
  "1580456644","1580473564","1580474764","1580607134","3115918087","3115924457",

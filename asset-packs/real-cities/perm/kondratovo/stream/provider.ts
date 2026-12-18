@@ -147,6 +147,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   drawNortheastKamskayaSchoolFront(s,id);
  }
  if(v.heightMode!=="archive"&&(id==="x2-z1"||id==="x3-z1"||id==="x3-z2")){const branch=await import("../chunks/15-21491-9902/northeast-kamskaya-branch-walk");branch.drawNortheastKamskayaBranchWalk(s,id);}
+ if(v.heightMode!=="archive"&&(id==="x3-z2"||id==="x4-z2")){const {drawVodBrickBorder}=await import("../chunks/15-21491-9902/northeast-vodoprovodnaya-brick-border");drawVodBrickBorder(s,id);}
  if(neEdges&&id==="x2-z1"){const p=await import("../chunks/15-21491-9902/northeast-kamskaya-frontage");p.drawNortheastKamskayaFrontage(s,id);}
  if(v.heightMode!=="archive"&&id==="x-3-z-2"){const p=await import("../chunks/15-21490-9903/streets/sadovoe-west");p.drawSadovoeWestApproach(s,src.tiles,id);const connector=await import("../chunks/15-21490-9903/streets/sadovoe-connector");connector.drawSadovoeConnector(s,src.tiles,id);}
  if(v.heightMode!=="archive"&&(id==="x0-z0"||id==="x0-z1")){const p=await import("../chunks/15-21490-9902/north-central-draft/eight-a-street");p.drawNorthCentralEightAStreet(s,src.tiles,id);}
