@@ -1,10 +1,16 @@
 import type {Survey,XYZ} from "../../../../../construction/observed-model";
+import {drawEastCivicApproach,eastCivicApproachBounds} from "../east-mid-supplement/school-approach";
 import source from "./neighborhood.source.json";
 import baked from "./neighborhood.generated.json";
 
 type Patches=Readonly<Record<string,Readonly<Partial<Record<"road"|"walk",readonly number[][][]>>>>>;
 const geometry:Patches=baked.cells;
-export const westMulyankaNeighborhoodCellBounds=baked.bounds;
+const neighborhoodBounds:Record<string,number[]>={...baked.bounds};
+for(const [id,b] of Object.entries(eastCivicApproachBounds)){
+ const old=neighborhoodBounds[id];
+ neighborhoodBounds[id]=old?[Math.min(old[0]!,b[0]!),Math.min(old[1]!,b[1]!),Math.max(old[2]!,b[2]!),Math.max(old[3]!,b[3]!)]:b;
+}
+export const westMulyankaNeighborhoodCellBounds=Object.freeze(neighborhoodBounds);
 export const westMulyankaNeighborhoodSource=source;
 export const westMulyankaNeighborhoodMetrics=baked.metrics;
 
@@ -14,6 +20,7 @@ export const westMulyankaNeighborhoodMetrics=baked.metrics;
  * @param gameCell Optional dedicated 96-m game cell owner.
  * @returns Number of submitted triangles. */
 export function drawWestMulyankaNeighborhood(d:Survey,gameCell?:string):number{
+ drawEastCivicApproach(d,gameCell);
  let count=0;
  for(const [id,p] of Object.entries(geometry)){
   if(gameCell!==undefined&&gameCell!==id)continue;
