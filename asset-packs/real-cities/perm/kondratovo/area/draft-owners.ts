@@ -30,10 +30,9 @@ const swResidential=new Set([
  "1580480954","1580481104","1580483374","1580483444","1580486774","1580487194",
  "1580487264","1580487334","7114210149",
 ]);
-// Written first-pass material hints are not a photographic claim. Marking
-// a door schematic is intentionally limited to source-classified residences.
+// Retain the old coarse colour hints, without treating them as photographic evidence.
 const scProfile=(id:string):RoughProfile=>scResidential.has(id)
- ? {type:"urban-residential",schematicEntrances:true,baseFacade:{wall:"chalk",roof:"fadedZincRoof"}}
+ ? {type:"urban-residential",baseFacade:{wall:"chalk",roof:"fadedZincRoof"}}
  : {type:"urban-structure",baseFacade:id==="105867394"?{wall:"pale",roof:"roof"}:{wall:"panelConcrete",roof:"fadedZincRoof"}};
 const ncPalette:Readonly<Record<string,RoughProfile>>={
  "1580456504":{type:"urban-residential",baseFacade:{wall:"rust",roof:"brownSlateRoof"}},
@@ -64,6 +63,6 @@ for (const [id, load] of Object.entries(northwestRoughOwners)) {
 }
 for (const [id, draw] of Object.entries(swDraftOwners)) {
   if (owners.has(id)) throw new Error("Duplicate Kondratovo sector owner: " + id);
-  owners.set(id,swSurveyed.has(id)?{draw}:{draw,base:{profile:swResidential.has(id)?{type:"urban-residential",schematicEntrances:true}:{type:"urban-structure"}}});
+  owners.set(id,swSurveyed.has(id)?{draw}:{draw,base:{profile:swResidential.has(id)?{type:"urban-residential"}:{type:"urban-structure"}}});
 }
 export const draftOwners: ReadonlyMap<string, DraftOwner> = owners;
