@@ -42,6 +42,14 @@ describe("Kondratovo north-central draft owners",()=>{
   }
   for(const lod of ["near","mid","far"] as const){const s=new Survey(lod);b.place(s,"panorama");const m=s.model();expect(m.meshes.some(b=>b.surfaces?.some(r=>r.part==="nc1a.chimney.cap"))).toBe(true);}
  });
+ it("maps the two independent low green street roofs, not the tall building behind them",async()=>{
+   for(const [id,prefix,ridge] of [["3904506790","nc390s",3.38],["4178825723","nc417s",3.31]] as const){
+    for(const lod of ["near","mid","far"]){const owner=by[id],w=await owner.card.build({lod,heightMode:"panorama"}),raw=await owner.card.build({lod,heightMode:"archive"});
+     expect(w.facts?.reviewedStreetCameras).toBe(2);expect(w.facts?.estimatedRidgeM).toBe(ridge);expect(raw.facts?.maxHeightM).toBe(3);
+     const parts=w.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);expect(parts).toContain(prefix+".sheet.front");
+     expect(parts.includes(prefix+".seam.front.3")).toBe(lod==="near");expect(raw.meshes.some(m=>m.surfaces?.some(r=>r.part.startsWith(prefix)))).toBe(false);}
+   }
+ });
  it("retains four mapped residential doorway stations and eight visible loggias across LODs",async()=>{
    for(const lod of ["near","mid","far"]){const m=await by["105870552"].card.build({lod});const parts=m.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);
     expect(m.facts?.roundedLoggiaStacks).toBe(8);expect(m.facts?.observedStoreys).toBe(5);
