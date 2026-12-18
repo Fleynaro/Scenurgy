@@ -46,7 +46,12 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
- if(id==="x4-z-3"){const {drawMarketForecourt}=await import("../chunks/15-21491-9903/market-forecourt");drawMarketForecourt(s,src.tiles,id);const {drawMarketPavedMouth}=await import("../chunks/15-21491-9903/market-forecourt-seam");drawMarketPavedMouth(s,src.tiles,id);}
+ if(id==="x4-z-3"){
+  const [{drawSadovoeBusStop},{drawMarketForecourt},{drawMarketPavedMouth}]=await Promise.all([
+   import("../chunks/15-21491-9903/sadovoe-bus-stop"),import("../chunks/15-21491-9903/market-forecourt"),import("../chunks/15-21491-9903/market-forecourt-seam"),
+  ]);
+  drawSadovoeBusStop(s,src.tiles,id);drawMarketForecourt(s,src.tiles,id);drawMarketPavedMouth(s,src.tiles,id);
+ }
  if(id==="x3-z-3"){const {drawBrickSideParking}=await import("../chunks/15-21491-9903/brick-side-parking");drawBrickSideParking(s,src.tiles,id);}
  const mode=v.heightMode==="archive"?"archive":"panorama",owners=src.homes.filter(g=>addressLoads[g]);
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
