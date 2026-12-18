@@ -1,3 +1,4 @@
+import {drawPodlesnayaNorthPanels} from "../../15-21493-9899/podlesnaya-north-paired-panels";
 import {drawKufoninaNorthCrossPageHomes} from "../../15-21493-9899/kufonina-north-crosspage-homes";
 import {drawEastResidentialHouses} from "../../15-21493-9900/northeast-mulyanka-east-residential";
 import {drawYablokovaNorthForkHouses} from "../../15-21492-9899/northeast-yablokova-north-fork";
@@ -162,7 +163,7 @@ const owners=[
 ] as const;
 export function drawNortheastMulyankaOuter(s:Survey,cell?:string,showArchiveShells=true):number{
  drawSourceBeds(s,cell);
- const eastCount=drawEastResidentialHouses(s,cell,showArchiveShells)+drawKufoninaNorthCrossPageHomes(s,cell);
+ const eastCount=drawEastResidentialHouses(s,cell,showArchiveShells)+drawKufoninaNorthCrossPageHomes(s,cell)+drawPodlesnayaNorthPanels(s,cell);
  if(!showArchiveShells)return eastCount+drawYablokovaNorthForkHouses(s,cell,false,false);
  return owners.reduce((n,b)=>n+Number(b(s,cell)),drawNorthBoundaryArchiveHouses(s,cell)+drawNorthCorridorHouses(s,cell)+drawYablokovaNorthForkHouses(s,cell)+eastCount);
 }
