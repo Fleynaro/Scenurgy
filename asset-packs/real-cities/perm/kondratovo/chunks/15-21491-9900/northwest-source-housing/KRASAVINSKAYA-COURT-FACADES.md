@@ -1,0 +1,5 @@
+# Krasavinskaya court: two exterior owners
+
+- Apartment group `1562720969`, MapToGame `15/21492/9901#1300`, original 27 m, owner `x10-z12`. The northwest court wall and short northeast return use the visible silver glazed loggias, ordinary window bays, high green panel paint and two turquoise ground-floor accents. Bay divisions and dimensions are visual approximations from station views; no access metadata, canopy geometry, interior, signage, or hidden-wall change.
+- Utility archive group `4186446703`, MapToGame `15/21491/9901#829`, original 3 m, owner `x9-z12`. The southeast face visibly has two blue doors, grey concrete and a dark coping. Other walls and the archived outline/roof stay unchanged; no inferred access or function.
+- Both replacements tile existing signed wall planes. Original wall limits, NW registry, owner transforms, roof triangles and all road/pedestrian surfaces remain unchanged. No raw photos, people, cars or parking were added. Detailed mullions use Near/Mid only; the low-cost Far variant retains paint and dominant window bands.

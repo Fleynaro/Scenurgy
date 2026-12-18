@@ -27,6 +27,7 @@ import {baseFacadeStyle,paintBaseFacade} from "../../../construction/base-facade
 import {Survey,observedCard,type XZ} from "../../../../../construction/observed-model";
 import generated from "./housing.generated.json";
 import {paintShkolnayaCorner} from "./shkolnaya-corner-frontages";
+import {paintKrasavinskayaCourtFace} from "./krasavinskaya-court-facades";
 
 type Box=readonly [number,number,number,number];
 interface Envelope {
@@ -67,6 +68,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(paintUpperStroiteleyFrontage(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintStroiteleyBranchFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintKrasavinskayaCourtFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShkolnayaCorner(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3||archiveOnlyExpansion.has(id)},style);
  }
