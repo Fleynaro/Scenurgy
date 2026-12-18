@@ -1,0 +1,7 @@
+# Two photographed neighbors on Vodoprovodnaya
+
+- Tile 15/21491/9902#833, group 6798536654: original 3 m volume with painted blue sides of the visible panel and two matte grille panels, confirmed by both the 2025 and 2026 public street views. The colormap and grilles are procedural. The state of the rear and whether the vertical panels are working doors are not asserted.
+- Tile 15/21491/9902#849, group 1562720929: original 6 m shell with a warm masonry wall and darker eave, visible from two 2025 public stations. Lower openings are screened and not reconstructed. Both owner receipts include the exact visible segment, its actual outward normal, and paired projected station coordinates. The compiler verifies their rays against every archived building in the page; the TS regression also verifies the target wall does not self-occlude.
+- Source parking surface 210717, 419.807 m², appears as gray paved ground in the 2026 view. Only its original polygon is modeled. The parcel is not labeled for use by a particular driver and no right of access is asserted. Existing street and walk remain independent with their original offsets. No guessed driveway, painted temporary works, cars, people, photo textures or doors.
+
+Integration: `drawVodVisibleNeighbors(s,cell?,overview=false,panorama=true)`, `vodVisibleNeighborsCellBounds`, `vodVisibleNeighborsOwners`, `vodVisibleNeighborsCards`.
