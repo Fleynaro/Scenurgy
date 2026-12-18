@@ -34,7 +34,20 @@ export function crossPageHome(id:CrossPageHomeId,name:string){
     s.quad(part+"."+tag+"."+q++,tag,ink,F(x,y,d),F(X,y,d),F(X,Y,d),F(x,Y,d),normal);
    };
    const h=meas.wallHeightM;
-   if(!f){put("archiveNeutralWall","baseGray",0,len,0,h);continue;}
+   if(!f){
+    // Technical tile weld only. Carry the adjacent photographed paint across
+    // this 39.66 mm face, rather than drawing a dark vertical false crack.
+    // Ordinary returns and anything with an undocumented neighbor stay gray.
+    const prev=faces[(edge+ring.length-1)%ring.length],next=faces[(edge+1)%ring.length];
+    const atBridge=(p:readonly number[])=>meas.bridge.some(q=>p[0]===q[0]&&p[1]===q[1]);
+    if(len<.049&&atBridge(a)&&atBridge(b)&&prev&&next&&prev.style===next.style){
+     const isPeach=prev.style==="peach";
+     put("observedSeamPlinth",isPeach?"rust":"civicFoundation",0,len,0,.62);
+     put("observedTechnicalSeamPaint",isPeach?"kondratovoFivePeach":"chalk",0,len,.62,h-.3);
+     put("observedSeamCornice",isPeach?"civicCream":"rust",0,len,h-.3,h);
+    }else put("archiveNeutralWall","baseGray",0,len,0,h);
+    continue;
+   }
    const painted=f.style==="peach";
    put("observedPlinth",painted?"rust":"civicFoundation",0,len,0,.62);
    if(f.style==="red-white-gable"){

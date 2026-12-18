@@ -24,6 +24,8 @@ describe("complete north Kufonina archive ownership",()=>{
   const counts=["near","mid","far"].map(l=>{
    const s=new Survey(l as "near"|"mid"|"far");
    expect(drawKufoninaNorthCrossPageHomes(s)).toBe(2);drawKufoninaNorthCrossPageStreet(s);
+   const weld=visible(s).filter(k=>k.includes("observedTechnicalSeamPaint"));
+   expect(weld.length).toBeGreaterThanOrEqual(2);
    const models=s.model({}).meshes;
    expect(Math.max(...models.flatMap(m=>Array.from(m.positions).filter((_,i)=>i%3===1)))).toBe(30);
    return models.reduce((q,m)=>q+m.indices.length/3,0);
