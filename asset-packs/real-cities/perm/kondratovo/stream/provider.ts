@@ -81,9 +81,19 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const {drawWesternDivider}=await import("../chunks/15-21490-9902/northwest-western-divider");
   drawWesternDivider(s,src.tiles,id);
  }
+ if(v.heightMode!=="archive"&&(id==="x1-z-4"||id==="x2-z-4")){
+  const {drawSadovoeWestPublicLink}=await import("../chunks/15-21490-9903/drafts-south-central/streets/sadovoe-west-public-link");
+  drawSadovoeWestPublicLink(s,src.tiles,id);
+ }
+ if(v.heightMode!=="archive"&&id==="x3-z2"){
+  const {drawNortheastKamskayaEarthEdge}=await import("../chunks/15-21491-9902/northeast-kamskaya-earth-edge");
+  drawNortheastKamskayaEarthEdge(s,id);
+ }
  if(v.heightMode!=="archive"&&id==="x-1-z-4"){
   const {drawSadovoeSouthServiceLane}=await import("../chunks/15-21490-9903/streets/sadovoe-south-service-lane");
   drawSadovoeSouthServiceLane(s,src.tiles,id);
+  const {drawSadovoeSouthVerge}=await import("../chunks/15-21490-9903/streets/sadovoe-south-verge");
+  drawSadovoeSouthVerge(s,src.tiles,id);
  }
  if(v.heightMode!=="archive"&&(id==="x3-z-5"||id==="x4-z-5")){
   const {drawOneSouthCourt}=await import("../chunks/15-21491-9903/one-south-court-play");

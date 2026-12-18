@@ -17,6 +17,11 @@ import {observedCard,Survey} from "./construction/observed-model";
 import { nativeModel } from "./perm/kondratovo/native-frame";
 import {drawSadovoeCourt} from "./perm/kondratovo/chunks/15-21490-9903/streets/sadovoe-court";
 import {yablokovaFour} from "./perm/kondratovo/chunks/15-21491-9901/northeast-expansion/yablokova-four";
+import {yablokovaSix,yablokovaSixSource} from "./perm/kondratovo/chunks/15-21492-9901/northeast-expansion/yablokova-six";
+const yablokovaSixCard:GalleryBuilder={...yablokovaSix.card,build:v=>{
+ const model=yablokovaSix.card.build(v);
+ return nativeModel({...model,facts:{...model.facts,sourceGroup:yablokovaSixSource.id}});
+}};
 const yablokovaFourCard:GalleryBuilder={...yablokovaFour.card,build:v=>nativeModel(yablokovaFour.card.build(v))};
 const westernCourtCard=observedCard("perm-kondratovo-sportground-1478183","Кондратово: площадка Садового кольца","Пермь / Кондратово / Спортивные площадки","Исходный контур, низкое ограждение, наблюдавшийся щит и сохранившаяся разметка.",lod=>{
  const s=new Survey(lod),facts=drawSadovoeCourt(s,areaTiles),model=s.model(facts);
@@ -41,5 +46,5 @@ const districtCard:GalleryBuilder={...baseStreet,build:async values=>{
   });
   return withDraft.build(values);
 }};
-export default stagedGallery([districtCard,...cards,yablokovaFourCard,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
+export default stagedGallery([districtCard,...cards,yablokovaFourCard,yablokovaSixCard,...sourceCards,...draftCards,...roadInspectionCards,...southCentralRoadCards,kamaVergeSpanCard,groundStudyCard,scMemorialCard,northwestSportgroundCard("477258"),northwestSportgroundCard("477260"),northwestSportgroundCard("464340"),westernCourtCard,northwestPlaygroundCard("209585"),northwestPlaygroundCard("209586")],
   {profile:"landscape",floor:"none",sky:"day"});

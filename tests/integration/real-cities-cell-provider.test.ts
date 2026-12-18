@@ -20,7 +20,7 @@ it("offers streaming only to the composite; opens 10 framing triangles without a
   expect(archive.plan.cells).toHaveLength(71);
   const oldIds = new Set(archive.plan.cells.map(c=>c.id));
   const expandedIds=Object.keys(northeastExpansionCellBounds);
-  expect(expandedIds).toEqual([...new Set([...yablokovaApproachCells,"x10-z8","x10-z9"])]);
+  expect(expandedIds).toEqual([...new Set([...yablokovaApproachCells,"x10-z8","x10-z9","x10-z7"])]);
   expect(plan.cells.map(c=>c.id)).toEqual([...new Set([...oldIds,...expandedIds])]);
   expect([plan.near, plan.mid, plan.far]).toEqual([66, 144, 236]);
   const xs = Array.from(archive.model.meshes[0]!.positions).filter((_, i) => i % 3 === 0);
@@ -84,4 +84,20 @@ it("has one Yablokova 4 owner, the same full and streamed facade, and an indepen
   const standalone=catalog.find(c=>c.id==="perm-kondratovo-yablokova-4")!;
   expect(standalone.spatial).toBeUndefined();
   expect((await standalone.build(mode)).facts?.sourceGroup).toBe("5733085417");
+});
+it("loads Yablokova 6 once using bounds covering its real cross-cell footprint", async()=>{
+  const vals={...v,lod:"far",heightMode:"panorama"}, provider=card.spatial!;
+  const id="x10-z7", prefix="kondratovo.6013131836.";
+  const parts=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).map(s=>s.part).filter(p=>p.startsWith(prefix))).sort();
+  const owner=await provider.cell(vals,id,"far");
+  expect(owner.facts?.nativeOwnerDraws).toBe(1);
+  expect(parts(owner).length).toBeGreaterThan(0);
+  expect(parts(owner)).toEqual(parts(await card.build(vals)));
+  expect(parts(owner)).toEqual(parts(await provider.cell(vals,"overview","far")));
+  expect(parts(await provider.cell(vals,"x9-z7","far"))).toEqual([]);
+  const bounds=(await provider.open(vals)).plan.cells.find(c=>c.id===id)!.box;
+  expect(bounds[0]).toBeLessThan(960);
+  expect(bounds[3]).toBeGreaterThan(-672);
+  const standalone=catalog.find(c=>c.id==="perm-kondratovo-yablokova-6")!;
+  expect((await standalone.build(vals)).facts?.sourceGroup).toBe("6013131836");
 });
