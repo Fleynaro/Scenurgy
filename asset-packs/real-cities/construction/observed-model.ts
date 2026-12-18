@@ -10,6 +10,8 @@ type Finish = readonly [rgb:number, stock:GalleryStock, roughness:number, metall
  * stock procedurally at the selected material-quality tier independently of geometrical LOD. */
 export const swatches = {
   // Warm metal and oxidized copper for photographed roof finials; no baked shine.
+  // Neutral thin sheet glass, chosen only by the two-date open transit shelter.
+  transitClearGlazing:[0xbdcbc9,"glass",.25,.04,"glass"],
   gildedCopper:[0xc69b4c,"metal",.31,.84,"metal"], patinatedCopperRoof:[0x53756b,"metal",.70,.47,"metal"],
   courtyardPaver:[0xaa9f8a,"paving",.89,0,"concrete"], blankDrum:[0xdedede,"enamel",.77,.05,"metal"],
   shutterBuff:[0xb5ac91,"enamel",.74,.12,"metal"], shutterJoint:[0xa49e8b,"enamel",.75,.18,"metal"],
@@ -129,6 +131,7 @@ export class Survey {
   model(facts:Record<string,string|number>={}):GalleryModel{
     return {meshes:[...this.buckets].map(([ink,q]):GalleryMesh=>{const [rgb,stock,roughness,metallic]=swatches[ink];
       return {part:"realcity."+ink,material:"real-cities:"+ink,stock,stockStrength:ink==="roadsideTurf"?.77:stock==="broadleaf"?.91:ink==="roadWingTarmac"||ink==="footwayLinkPaving"?.37:stock==="brick"?.6:.32,roughness,metallic,
+        ...(ink==="transitClearGlazing"?{opacity:.24}:{}),
         color:[((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255],positions:new Float32Array(q.positions),
         normals:new Float32Array(q.normals),indices:q.positions.length/3>65535?new Uint32Array(q.indices):new Uint16Array(q.indices),surfaces:q.surfaces};
     }),facts};

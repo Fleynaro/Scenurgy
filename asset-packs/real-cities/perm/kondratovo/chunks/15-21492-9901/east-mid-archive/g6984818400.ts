@@ -1,5 +1,14 @@
 import source from "./g6984818400.json";
 import {archiveOwner} from "./source-shell";
-
-/** This building keeps its own parts, cap indices and ID; no facade claims in this pass. */
-export const owner=archiveOwner(source);
+import {drawEastSmallPublic} from "./observed-east-small-public";
+import {Survey} from "../../../../../construction/observed-model";
+const archive=archiveOwner(source);
+export const owner={
+ ...archive,
+ place:(s:Survey,mode:"panorama"|"archive"="panorama",detail=true)=>
+  !detail||mode==="archive"?archive.place(s,mode,detail):drawEastSmallPublic(s,source,"shelter"),
+ card:{...archive.card,build:(v:Parameters<typeof archive.card.build>[0])=>{
+  const s=new Survey(v.lod==="far"?"far":v.lod==="mid"?"mid":"near");
+  return s.model(drawEastSmallPublic(s,source,"shelter",true));
+ }},
+};
