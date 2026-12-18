@@ -139,14 +139,16 @@ const glyphs:Readonly<Record<string,readonly number[]>>={
  "Н":[17,17,17,31,17,17,17],"Р":[30,17,17,30,16,16,16],"С":[15,16,16,16,16,16,15],
  "Т":[31,4,4,4,4,4,4],"Ы":[17,17,17,29,21,21,29]
 };
-export function sign(w:FrontWall,tag:string,text:string,u:number,y:number,width:number,height:number,ink:Ink){
+export function sign(w:FrontWall,tag:string,text:string,u:number,y:number,width:number,height:number,ink:Ink,depth=.114){
+ // Excessive fascia projection can hide raised letters. Callers with a deep
+ // eave place the glyph plane in front of it without changing the wall.
  const sy=height/7,sc=Math.min(width/(text.length*6-1),sy*1.72);if(!Number.isFinite(sc)||sc<.021)return;
- if(w.lod==="far"){w.wall(tag,"signBand",ink,u-width*.34,u+width*.34,y+height*.30,y+height*.62,.108);return;}
+ if(w.lod==="far"){w.wall(tag,"signBand",ink,u-width*.34,u+width*.34,y+height*.30,y+height*.62,depth-.006);return;}
  const dir=w.reverse?-1:1,off=(text.length*6-1)*sc*.5;
  for(const [i,c] of [...text].entries())for(const [row,bits] of (glyphs[c]??[]).entries()){
   for(let x=0;x<5;){if(!(bits&(1<<(4-x)))){x++;continue;}let q=x+1;while(q<5&&(bits&(1<<(4-q))))q++;
    const a=u+dir*((i*6+x)*sc-off),b=u+dir*((i*6+q)*sc-off);
-   w.wall(tag+".glyph"+i+"."+row+"."+x,"raisedSign",ink,Math.min(a,b),Math.max(a,b),y+(6-row)*sy,y+(7-row)*sy,.114);x=q;
+   w.wall(tag+".glyph"+i+"."+row+"."+x,"raisedSign",ink,Math.min(a,b),Math.max(a,b),y+(6-row)*sy,y+(7-row)*sy,depth);x=q;
   }
  }
 }

@@ -21,10 +21,11 @@ export const cultureTwoBTwo=observedFrontage(source as unknown as VerifiedSource
     const u=l*(.325+i*.0125);
     w.solid("creamRaisedLouver"+i,"slat","shutterBuff",u,1.43,.034,2.61,.077);
    }
-   w.wall("redCaptionPanel","publicSignBacking","rust",l*.09,l*.29,2.58,2.95,.10);
-   sign(w,"foodCaption","КАФЕ",l*.19,2.66,l*.17,.21,"white");
+   w.wall("glazedWideTransom","shopWindowCrossbar","shopCharcoal",l*.46,l*.94,1.79,1.845,.080);
+   w.wall("redCaptionPanel","publicSignBacking","rust",l*.09,l*.29,2.61,2.95,.203);
+   sign(w,"foodCaption","КАФЕ",l*.19,2.66,l*.17,.21,"white",.220);
   }else if(w.edge===1||w.edge===2){
-   w.wall("closedPanel","brownSiding","umber",l*.12,l*.86,.50,2.42,.016);
+   w.wall("closedPanel","brownSiding","shopWalnut",l*.12,l*.86,.50,2.42,.016);
    if(w.lod==="near")for(let i=0;i<6;i++){
     const u=l*(i+1)/8;w.wall("smallPanelLap"+i,"metalSeam","shopCharcoal",u,u+.020,.58,2.40,.027);
    }

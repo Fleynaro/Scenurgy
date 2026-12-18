@@ -17,13 +17,16 @@ export const cultureTwoBOne=observedFrontage(source as unknown as VerifiedSource
    windows(w,f?"westDisplay":"southPublicFront",l*(f?.18:.11),l*(f?.87:.91),.22,2.46,f?3:2,"smokeGlass","shopCharcoal");
    const u=l*(f?.14:.86);
    w.wall("creamVerticalStrip","facadePilaster","creamSlat",u-.12,u+.12,.16,2.65,.083);
+   w.wall("displayTransom","shopWindowCrossbar","shopCharcoal",l*.18,l*.86,1.92,1.98,.078);
    if(f){
     w.wall("coffeePaint","publicSignBacking","faceGreen",l*.06,l*.23,.82,1.96,.10);
-    sign(w,"coffeeCaption","КОФЕ",l*.47,2.73,l*.56,.20,"white");
+    if(w.lod!=="far")for(const [i,c] of [..."КОФЕ"].entries())
+     sign(w,"coffeePaintLetter"+i,c,l*.144,1.70-i*.214,.19,.18,"white",.128);
+    sign(w,"coffeeCaption","КОФЕ",l*.47,2.73,l*.56,.20,"white",.173);
    }
   }
   if(w.lod==="near"&&w.edge===1)for(let i=0;i<9;i++){
-   const u=l*(i+.6)/10;w.wall("standingSeam"+i,"brownSidingSeam","umber",u,u+.021,.45,2.55,.018);
+   const u=l*(i+.6)/10;w.wall("standingSeam"+i,"brownSidingSeam","weatheredGreenRoof",u,u+.021,.45,2.55,.018);
   }
  }
 });

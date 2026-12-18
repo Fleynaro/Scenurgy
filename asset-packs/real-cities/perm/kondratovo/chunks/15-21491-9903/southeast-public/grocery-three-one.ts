@@ -12,7 +12,7 @@ export const southGroceryThreeOne=observedFrontage(source as unknown as Verified
  draw(w,mode){
   if(mode==="archive")return;
   const l=w.length;
-  w.solid("rainEdge","flatMetalRoofEdge","chalk",l*.5,2.81,l-.022,.23,.20);
+  w.solid("rainEdge","flatMetalRoofEdge","chalk",l*.5,2.89,l-.022,.16,.20);
   if(w.edge===0){
    w.wall("sunFadedPanel","opaqueFacadePanel","shutterBuff",l*.047,l*.64,.79,2.54,.045);
    w.wall("lowSheeting","horizontalCladding","chalk",l*.04,l*.67,.12,.80,.055);
@@ -22,10 +22,17 @@ export const southGroceryThreeOne=observedFrontage(source as unknown as Verified
   }else if(w.edge===3){
    // The wide pair is the only observed public opening; neighboring
    // advertising and private access are not represented by facade cutouts.
-   windows(w,"publicShopFront",l*.43,l*.93,.16,2.35,4,"glass2","frame");
-   w.wall("paleClosedPanel","opaqueWindowPanel","chalk",l*.12,l*.38,.36,2.30,.058);
-   w.wall("storeRedPanel","signBacking","pale",l*.14,l*.90,2.49,2.80,.087);
-   sign(w,"groceryLetters","МАГАЗИН",l*.52,2.52,l*.65,.25,"rust");
+   // This source edge runs west-to-east. Seen from the archive station
+   // in front, world-east is to the left of the photo: blank closed panel
+   // on the near corner, glazing beyond it (lower arc-coordinate u).
+   windows(w,"publicShopFront",l*.073,l*.565,.16,2.35,4,"glass2","frame");
+   w.wall("shopGlassTransom","paintedDisplayFrame","frame",l*.075,l*.561,1.88,1.934,.080);
+   w.wall("publicGlazedDoubleLeaf","shopDoorMullion","frame",l*.295,l*.312,.17,1.88,.086);
+   if(w.lod==="near")for(const [i,u] of [.254,.353].entries())
+    w.wall("pairedPublicHandle"+i,"glazedDoorPull","chalk",l*u-.06,l*u+.06,1.04,1.074,.094);
+   w.wall("paleClosedPanel","opaqueWindowPanel","chalk",l*.591,l*.883,.36,2.30,.058);
+   w.wall("storeRedPanel","signBacking","chalk",l*.14,l*.90,2.47,2.80,.087);
+   sign(w,"groceryLetters","МАГАЗИН",l*.48,2.51,l*.66,.25,"rust",.157);
   }
  }
 });

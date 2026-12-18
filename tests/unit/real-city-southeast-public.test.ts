@@ -53,3 +53,26 @@ it("keeps all material triangles finite, identified and progressively lighter un
  expect(tris.mid).toBeGreaterThan(tris.far);
  expect(tris.far).toBeLessThan(450);
 });
+it("keeps the archived east corner closed and no longer hides the raised grocery caption with flashing",()=>{
+ const s=new Survey("near");
+ const target=southeastPublic.find(x=>x.id==="105890290")!;
+ target.place(s);
+ const src=Object.values(inputs).find(a=>a.default.id===target.id)!.default.parts[0]!;
+ const ring=src.polys[0]!.rings[0]!,a=ring[3]!,b=ring[0]!;
+ const l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ const east=(b[0]-a[0])/l,north=(b[1]-a[1])/l;
+ const gather=(needle:string)=>s.model().meshes.flatMap(m=>(m.surfaces??[]).flatMap(p=>{
+  if(!p.part.includes(".edge0.3.")||!p.part.includes(needle))return [];
+  return Array.from(m.indices.slice(p.firstIndex,p.firstIndex+p.indexCount),i=>[m.positions[3*i]!,m.positions[3*i+1]!,m.positions[3*i+2]!] as const);
+ }));
+ const projection=([x,,z]:readonly[number,number,number])=>east*(x-a[0]/100)+north*(z-a[1]/100);
+ const g=gather("publicShopFront.glass"),w=gather("paleClosedPanel");
+ expect(g.length).toBeGreaterThan(0);
+ expect(w.length).toBeGreaterThan(0);
+ // Increasing U along this clockwise edge is toward the camera-left east
+ // corner. All glazing must be farther west than the pale closed panel.
+ expect(Math.max(...g.map(projection))).toBeLessThan(Math.min(...w.map(projection)));
+ const flashing=gather(".rainEdge"),letters=gather(".groceryLetters.");
+ expect(letters.length).toBeGreaterThan(45);
+ expect(Math.max(...letters.map(v=>v[1]))).toBeLessThan(Math.min(...flashing.map(v=>v[1])));
+});
