@@ -15,14 +15,15 @@ city = here.parents[2]
 lib = runpy.run_path(str(city / 'area/capture-area.py'))
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('source_page', type=Path)
-p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya','raduzhnaya-northwest'), default='kirova-taezhnaya')
+p.add_argument('--corridor', choices=('kirova-taezhnaya','taezhnaya-raduzhnaya','raduzhnaya-northwest','poputnaya-lesnaya'), default='kirova-taezhnaya')
 p.add_argument('--north-page',type=Path)
 p.add_argument('--west-page',type=Path)
 args = p.parse_args()
-destination = here.parent / args.corridor
-destination.mkdir(exist_ok=True)
 page = json.loads(args.source_page.read_text(encoding='utf-8-sig'))
-assert page['tile'] == '15/21489/9902' and page['frame']['id'] == 'perm-kondratovo-enu-v1'
+expected_tile='15/21488/9901' if args.corridor=='poputnaya-lesnaya' else '15/21489/9902'
+assert page['tile']==expected_tile and page['frame']['id']=='perm-kondratovo-enu-v1'
+destination = here.parent.parent / expected_tile.replace('/','-') / args.corridor
+destination.mkdir(parents=True,exist_ok=True)
 pages = [page]
 if args.corridor == 'raduzhnaya-northwest':
     for path,tile in [(args.north_page,'15/21489/9901'),(args.west_page,'15/21488/9901')]:
@@ -37,8 +38,11 @@ previous = dalnyaya_page
 if args.corridor != 'kirova-taezhnaya':
     previous = json.loads((here / 'source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
-if args.corridor == 'raduzhnaya-northwest':
+if args.corridor in ('raduzhnaya-northwest','poputnaya-lesnaya'):
     previous = json.loads((here.parent / 'taezhnaya-raduzhnaya/source.json').read_text(encoding='utf-8'))
+    existing.update(r['id'] for r in previous['owners'])
+if args.corridor=='poputnaya-lesnaya':
+    previous = json.loads((here.parent / 'raduzhnaya-northwest/source.json').read_text(encoding='utf-8'))
     existing.update(r['id'] for r in previous['owners'])
 
 def write(name, text):
@@ -114,7 +118,7 @@ elif args.corridor == 'taezhnaya-raduzhnaya':
     junctions = [dict(road=road,label=label,name=source(label,'road_label')['properties']['name'],
         point=[round(v,5) for v in pt.coords[0]]) for (road,label),pt in zip(junction_ids,joints)]
     export_prefix = 'taezhnayaRaduzhnaya'
-else:
+elif args.corridor=='raduzhnaya-northwest':
     road_id='11852078'
     first,mid,last=[line(road_id,doc=doc) for doc in pages]
     entry=node(first,line('12000256','3006439'))
@@ -136,6 +140,27 @@ else:
     junctions=[dict(road=id,point=[round(v,5) for v in node.coords[0]]) for id,node in
         [('12000256',entry),('3642972',local_turn),('3642954',end)]]
     export_prefix='raduzhnayaNorthwest'
+else:
+    outer=line('11852078')
+    branch=line('11982577')
+    # The label has an extra point 1.08 cm off the original road chord.
+    assert branch.buffer(.012).covers(local(source('2922203','road_label')))
+    entry=node(outer,line('3642954'))
+    turn=node(outer,branch)
+    # The first named 10th Lesnaya vertex on this approach is an original vertex
+    # inside the connector, not a junction guessed from the image or street label.
+    end=Point(local(source('2922203','road_label')).coords[-1])
+    assert end.coords[0] in branch.coords
+    assert entry.distance(Point(previous['segments'][-1]['points'][-1])) < .001
+    a=substring(outer,outer.project(entry),outer.project(turn))
+    b=substring(branch,branch.project(turn),branch.project(end))
+    assert Point(a.coords[-1]).distance(Point(b.coords[0])) < 1e-8
+    axis=LineString([*a.coords,*list(b.coords)[1:]])
+    pieces=[('11852078',a),('11982577',b)]
+    feature_ids=['11852078','3642954','11982577']
+    label_defs=[('3642954',None,entry),('11982577','2887325',turn),('11982577','2922203',end)]
+    junctions=[dict(road=id,label=label,point=[round(v,5) for v in node.coords[0]]) for id,label,node in label_defs]
+    export_prefix='poputnayaLesnaya'
 # Same surveyed-road class width as its predecessor. Use a union across the bend;
 # at the precise previous cap, subtract already placed geometry to avoid coplanar faces.
 # The predecessor overlapping pieces use the exact triangulated runtime coordinates.
