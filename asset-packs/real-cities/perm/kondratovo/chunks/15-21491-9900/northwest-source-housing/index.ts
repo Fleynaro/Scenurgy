@@ -1,3 +1,4 @@
+import {drawKamskayaSouthFrontage} from "../kamskaya-south-frontages/index";
 import {kamskayaSouthGapEvidence} from "../kamskaya-south-gap/index";
 import {drawKirovaOrangeCorner} from "../kirova-orange-corner/index";
 import {kamskayaKirovaEvidence} from "../kamskaya-kirova-mouth/index";
@@ -71,6 +72,7 @@ export const northwestHousingBounds:Readonly<Record<string,Box>>=Object.freeze(b
 function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const [ox,oz]=origin,k="kondratovo.archive.northwest.b"+id;
  if(!planOnly&&drawKrasavinskayaWhitePavilion(d,id,envelope.walls as [number,number,number,number,number,number][],origin))return;
+ if(!planOnly&&drawKamskayaSouthFrontage(d,id,envelope,origin))return;
  if(!planOnly&&drawKirovaOrangeCorner(d,id,envelope,origin))return;
  if(!planOnly&&drawSouthKamskayaMarket(d,id,envelope,origin))return;
  if(!planOnly&&drawWestKamskayaObservedFrontage(d,id,envelope,origin))return;
