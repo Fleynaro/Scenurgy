@@ -3,7 +3,7 @@ import type {Survey, XZ, XYZ, Ink} from "../../../../../construction/observed-mo
 import {drawShkolnayaEdgeFace,drawShkolnayaEdgeApproaches,shkolnayaEdgeWalkBounds} from "./observed-shkolnaya-edge";
 import {drawMulyankaWestWall,drawMulyankaWestObservedGround,mulyankaWestObservedBounds} from "./observed-mulyanka-west";
 import {drawMulyankaNorthPublicEdge,mulyankaNorthVergeBounds,roofInkAtNorthVerge} from "./observed-mulyanka-north-verge";
-import {drawNorthBoundaryArchiveRoads,drawNorthBoundaryArchiveHouses,northBoundaryArchiveBounds} from "../northeast-mulyanka-boundary-extension";
+import {drawNorthBoundaryArchiveRoads,northBoundaryArchiveBounds} from "../northeast-mulyanka-boundary-extension";
 import source from "./source.json";
 export type Owner=keyof typeof source.groups;
 const up:XYZ=[0,1,0];
@@ -51,7 +51,7 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
 export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
- drawNorthBoundaryArchiveRoads(d,cell);
+ if(!roadsOnly)drawNorthBoundaryArchiveRoads(d,cell);
  if(!roadsOnly){drawShkolnayaEdgeApproaches(d,cell);drawMulyankaWestObservedGround(d,cell);drawMulyankaNorthPublicEdge(d,cell);}
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){
@@ -80,7 +80,6 @@ export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.free
 export function drawMulyankaOuterOverview(s:Survey,showArchiveShells=true){
  drawSourceBeds(s,undefined,true);
  if(!showArchiveShells)return;
- drawNorthBoundaryArchiveHouses(s,undefined,true);
  for(const [id,parts] of Object.entries(source.groups))for(const p of parts)
   for(const t of p.roof)s.tri("overview-mulyanka."+id+"."+p.src.partId,"sourceFootprint","roof",
    link(t[0]!,.042),link(t[1]!,.042),link(t[2]!,.042),up);
