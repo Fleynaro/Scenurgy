@@ -4,7 +4,7 @@ import {observedCard,Survey,type Ink,type LOD,type XZ,type XYZ} from "../../../c
 import {sourcePoint} from "../coords";
 
 type EdgeSide="east"|"west"|"north"|"south";
-type Family="russet-loggia"|"red-rhythm"|"cocoa-gallery"|"ochre-columns"|"warm-patchwork"|"brick-pier"|"plain";
+type Family="russet-loggia"|"red-rhythm"|"cocoa-gallery"|"ochre-columns"|"warm-patchwork"|"brick-pier"|"pale-panel"|"two-tone"|"open-balcony"|"plain";
 export type StudyHeightMode="archive"|"panorama";
 type Part={id:string;height:number;rings:number[][][];roof:number[];source:(number|string)[][]};
 export interface SurveyedHouse {
@@ -29,6 +29,7 @@ export interface HouseReview {
   readonly streetPlinth?:Ink;
   /** Owner-specific photographic ridge, only where independently observed. */
   readonly photographedRoof?:Readonly<Record<string,GableRoof>>;
+  readonly limitedFrontage?:boolean;
 }
 const roundedGlass=["smokeGlass","skyGlass","glass2","curtain","glass","glass3"] as const;
 const outlineArea=(points:readonly XZ[])=>points.reduce((sum,a,i)=>{const n=points[(i+1)%points.length]!;return sum+a[0]*n[1]-a[1]*n[0];},0)/2;
@@ -89,6 +90,12 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         if(!gable&&d.lod!=="far"&&!covered(at(length/2,h-.10,.08)))
           box("eave","metalRainEdge","roof",length/2,h-.07,length,.12,.12);
         const crossEnd=side==="north"||side==="south";
+        if(type==="pale-panel")for(let j=1;j<floors;j++){
+          const y=.36+j*step;rect("panelSeam."+j,"precastPanelSeam","seamConcrete",0,length,y,y+.032,.027);}
+        if(type==="two-tone")for(let k=0,n=Math.max(1,Math.round(length/palette.bayM));k<n;k++){
+          const w=length/n;if(k%3!==1)
+            rect("whiteStuccoPier."+k,"contrastingPlaster","chalk",w*k+.05,w*(k+1)-.05,plinth,h-.09,.029);
+        }
         if(type==="russet-loggia"&&crossEnd){
           for(let k=1;k<floors;k++){
             const y=step*k+.53;rect("plainStripe."+k,"brickBelt","chalk",0,length,y,y+.19,.014);}
@@ -109,7 +116,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         for(let k=0;k<bays;k++){
           const u=(k+.5)*wBay;
           const r1=palette.family==="russet-loggia"&&!crossEnd&&k%3!==1;
-          const r2=palette.family==="red-rhythm"&&!crossEnd&&k%3!==2;
+          const r2=(type==="red-rhythm"&&!crossEnd&&k%3!==2)||(type==="two-tone"&&k%3===1);
           const r3=type==="cocoa-gallery"&&k%4!==2;
           const r4=type==="ochre-columns"&&k%3!==2;
           const broad=r1||r2||r3||r4;
@@ -142,16 +149,30 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
             // Retain visible photograph-derived rhythm (full-depth red loggias,
             // or widely separated multi-pane groups) even in the Far model.
             const floorIsGallery=broad&&f>=1&&wide>1.58;
+            const openPlatform=type==="open-balcony"&&f>0&&k%4===1&&d.lod!=="far"&&wBay>=2.55;
             if(f===0&&doors.some(v=>Math.abs(v.u-u)<1.64))continue;
             const name="bay."+k+"."+f;
             const paneHeight=Math.min(floorIsGallery?1.47:1.37,step*.55);
             const wp=floorIsGallery?wide:Math.min(crossEnd&&type==="russet-loggia"?1.12:1.57,wBay*.67);
             const x0=u-wp/2,x1=u+wp/2;
+            if(openPlatform){
+              // This particular five-storey building has open landings, not
+              // enclosed oriels. Build the physical slab and its porous guardrail.
+              const pw=Math.min(2.0,wBay*.83),bottom=y-.95,front=.69,cap=.63;
+              box(name+".openSlab","balconySlab","sill",u,bottom,pw,.18,front+0.04);
+              const y0=bottom+.08, y1=bottom+.80;
+              d.rod(face+"."+name+".openGuardTop","metalBalconyGuard","zinc",at(u-pw*.48,y1,cap),at(u+pw*.48,y1,cap),.02,.02,5);
+              for(const [j,x] of [u-pw*.48,u+pw*.48].entries())
+                d.rod(face+"."+name+".openGuardSide."+j,"metalBalconyGuard","zinc",at(x,y1,.04),at(x,y1,cap),.018,.018,5);
+              const bars=d.lod==="near"?7:4;
+              for(let i=0;i<bars;i++){const x=u+pw*.94*(i/(bars-1)-.5);
+                d.rod(face+"."+name+".openVertical."+i,"metalBalconyGuard","zinc",at(x,y0,cap),at(x,y1,cap),.011,.011,5);}
+            }
             if(d.lod!=="far"&&floorIsGallery){
               const dep=projection;
               const low=y-paneHeight/2-.4, baseH=r1?.74:.40;
               box(name+".spandrel","balconyParapet",r1||r2?"russet":palette.detail,u,low,wp,baseH,dep+.039);
-              box(name+".returns","glazedBay","frame",u,y,wp,paneHeight,dep+.024);
+              box(name+".returns","glazedBay",type==="two-tone"?"warmBand":"frame",u,y,wp,paneHeight,dep+.024);
               if(d.lod==="near")box(name+".sill","windowSill","sill",u,y-paneHeight/2-.025,wp+.07,.076,dep+.092);
             }else rect(name+".frame","windowFrame","frame",x0,x1,y-paneHeight/2,y+paneHeight/2,.06);
             const dep=d.lod!=="far"&&floorIsGallery?projection+.037:.074;
@@ -185,7 +206,7 @@ export function surveyedHouse(source:SurveyedHouse,design:HouseReview){
   const build=(lod:LOD,mode:StudyHeightMode="panorama")=>{
     const d=new Survey(lod);const facts=drawSurveyedHouse(d,source,design,true,mode);
     return d.model({...facts,sourceGroup:source.group,sourceOwner:source.ownerTile,address:source.number,
-      facadeEvidence:"visible finishes and rhythm from street panoramas; hidden elevations inferred",
+      facadeEvidence:design.limitedFrontage?"one clear public face; other elevations provisional":"visible finishes and rhythm from street panoramas; hidden elevations inferred",
       elevationEvidence:design.photographedRoof&&mode==="panorama"?"visible relative roof profile; elevation estimated":"archive nominal; no survey-to-roof correction"});
   };
   const card=observedCard(source.id,"Кондратово, дом "+source.number,"Пермь / Кондратово / Дома",design.description,build);

@@ -68,6 +68,7 @@ const owners=[
  ['105880591','eight-a'],['105900457','eight-b'],['1580516314','twenty-two'],
  ['57228219','eight-west'],['57228228','twenty-west'],
  ['57227895','sixteen-west'],['57228042','eighteen-west'],['1580477284','thirty-five-a'],['1580478404','fifty-four',true],
+ ['3303596845','two-one'],['105891198','four-east'],['105869731','nine-south'],['105867342','five-south'],['105902963','two-south'],
 ];
 const selected=owners.map(([id,file,exteriorOnly=false])=>{
  const b=atlas.buildings.find(x=>x.id===id);

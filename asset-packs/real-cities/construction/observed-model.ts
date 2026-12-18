@@ -22,6 +22,8 @@ export const swatches = {
   pale: [0xbdb9ad, "brick", .82, 0,"masonry"], honey:[0xd2ad73,"brick",.81,0,"masonry"],
   rust:[0xaa5841,"brick",.83,0,"masonry"], umber:[0x735b52,"brick",.82,0,"masonry"],
   baseGray:[0x9a9fa6,"plaster",.88,0,"masonry"], weatheredGreenRoof:[0x486863,"metal",.61,.30,"metal"],
+  panelConcrete:[0x9c9986,"concrete",.91,0,"concrete"], fadedZincRoof:[0x777d7d,"metal",.63,.39,"metal"],
+  seamConcrete:[0x7b786e,"concrete",.96,0,"concrete"],
   stone:[0x92908a,"concrete",.88,0,"concrete"], roof:[0x66696b,"asphalt",.91,0,"roofing"],
   sill:[0xc3bdb0,"concrete",.77,0,"concrete"], frame:[0xe6e1d4,"polymer",.48,0,"pvc"],
   glass:[0x637a84,"glass",.25,.25,"glass"], glass2:[0x465964,"glass",.29,.21,"glass"],
