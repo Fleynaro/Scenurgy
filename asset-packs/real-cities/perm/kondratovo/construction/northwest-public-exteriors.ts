@@ -2,20 +2,11 @@ import type {GalleryValues} from "@scenurgy/asset-sdk";
 import {Survey,type Ink,type LOD,type XYZ} from "../../../construction/observed-model";
 import {roughOwner,type RoughFootprint,type RoughProfile} from "./rough-owner";
 import type {CM} from "../area/types";
+import exteriorReceipts from "../source/northwest-exterior-receipts.json";
+const source:Readonly<Record<string,{stationIds:readonly string[];notes:string}>>=exteriorReceipts;
 type Mode="archive"|"panorama";
-const source:Record<string,{ids:readonly string[];note:string}>={
- "1580473564":{ids:["1408387421_648988785_23_1759223517","1408386753_648991963_23_1759223522","1408392038_648981026_23_1759223503","1408394710_648979409_23_1759223498"],note:"№15: четыре вида с улицы. В юго-восточной части контура различимы охристая стена, тёмно-серая скатная крыша и два мансардных окна. Западная часть не раскрыта. Бежевый балкон впереди принадлежит другому дому."},
- "1580456644":{ids:["1408403277_648976366_23_1759223487","1408397448_648978454_23_1759223495","1408406307_648975243_23_1759223483"],note:"Дом №4: три уличных ракурса позволяют отделить тёмно-красную скатную кровлю, деревянный фронтон и светлое верхнее окно от стоящей рядом низкой постройки. Высота 7,5 м и скрытые скаты оценочные. Нижний фасад за деревьями не уточнён."},
- "1580474964":{ids:["1408385906_649004134_23_1759223601","1408386067_649000912_23_1759223539"],note:"№37/3: высокая тёмная двускатная кровля с низким скатом и древесиной фронтона; светлая нижняя часть. Дворовая сторона не обследована."},
- "1580474764":{ids:["1408386753_648991963_23_1759223522"],note:"С улицы видна лишь часть светлой горизонтальной обшивки с секционным окном. Сильное перекрытие деревьями; форма кровли не подтверждена."},
- "3115924457":{ids:["1408410017_648986932_23_1759223872","1408403277_648976366_23_1759223487","1408400342_648977455_23_1759223491"],note:"Спортивный корпус 1Б: на двух уличных проекциях различимы охристая верхняя стена и длинный плоский край кровли. Высота главного объёма около 8,6 м оценена; низкая пристройка и закрытые деревьями фасады не уточнялись."},
- "772955985":{ids:["1408410214_648983698_23_1759223867","1408410399_648980599_23_1759223863"],note:"Два этажа охристого кирпича с ритмом парных и одиночных светлых окон на восточном уличном фасаде. Кроны скрывают часть нижнего яруса."},
- "3115918087":{ids:["1408400342_648977455_23_1759223491","1408397448_648978454_23_1759223495"],note:"Невысокий серый корпус; уличный торец с цветовым пятном настенной росписи, сбоку приглушённо-синие панели. Рисунок передан обобщённо."},
- "1580475834":{ids:["1408385721_649007503_23_1759223609","1408385637_649010602_23_1759223615","1408386932_649012196_23_1691911527"],note:"Красный кирпич, высокий зелёно-серый вальмовый верх, три арочных окна верхнего этажа. Противоположная стена не обследована."},
- "3904384920":{ids:["1408385721_649007503_23_1759223609","1408385906_649004134_23_1759223601"],note:"Отдельный невысокий краснокирпичный корпус: видна зелёная вальмовая крыша. Не часть соседнего дома №35."},
- "1580607134":{ids:["1408388829_648986236_23_1759223512","1408387421_648988785_23_1759223517","1408392605_648995208_23_1691910149"],note:"Дворец спорта «Красава»: красный многогранный центральный объём, сине-белые панели и ленты остекления."},
- "57228563":{ids:["1408401499_648996319_23_1759223912","1408404476_648996533_23_1759223903"],note:"Светлые панели и три яруса группового остекления со стороны улицы. Другие стороны остаются схематичными."},
-};
+// The visual owner and any offline coverage audit consume the very same small,
+// data-only receipts. Importing the JSON never imports address geometry or photos.
 const point=(p:CM,y:number):XYZ=>[p[0]/100,y,p[1]/100];
 function publicWall(s:Survey,key:string,ring:readonly CM[],idx:number){
  const a=ring[idx]!,b=ring[(idx+1)%ring.length]!,dx=(b[0]-a[0])*.01,dz=(b[1]-a[1])*.01,L=Math.hypot(dx,dz),tx=dx/L,tz=dz/L;
@@ -291,16 +282,16 @@ export function northwestPublicOwner(g:RoughFootprint,profile:RoughProfile,tile:
  const src=source[g.id];if(!src)throw new Error("Missing exterior selection "+g.id);
  const house=g.id==="1580475834",garage=g.id==="3904384920";
  const rough=roughOwner(g,{...profile,inferBays:false,...(house?{provisionalHeightM:7.3}:g.id==="1580473564"?{provisionalHeightM:4.25}:g.id==="1580456644"?{provisionalHeightM:3.12}:g.id==="1580474964"?{provisionalHeightM:3.15}:{}),
-   wall:house||garage?"russet":g.id==="1580473564"?"warmBand":g.id==="1580456644"?"umber":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.note},tile);
+   wall:house||garage?"russet":g.id==="1580473564"?"warmBand":g.id==="1580456644"?"umber":"chalk",cap:house||garage?"weatheredGreenRoof":"roof",description:src.notes},tile);
  const pts=g.parts.flatMap(p=>p.polys.flatMap(s=>s.rings.flat())),cx=(Math.max(...pts.map(p=>p[0]))+Math.min(...pts.map(p=>p[0])))*.005,cz=(Math.max(...pts.map(p=>p[1]))+Math.min(...pts.map(p=>p[1])))*.005;
  // The red-area archive remains an independent comparison surface. Replace the roof-wall
  // heights only in the working owner, rather than drawing a second interior cap at six metres.
  // A continuous ochre masonry finish is a low-risk extrapolation below the screened band;
  // a white backdrop would falsely read as an observed stripe. No unseen doors/windows are invented.
  const working=g.id==="3115924457"?roughOwner({...g,parts:g.parts.map(p=>p.id==="1580611384"?{...p,h:8.6}:p)},
-   {...profile,inferBays:false,wall:"goldBrick",cap:"roof",description:src.note},tile):rough;
+   {...profile,inferBays:false,wall:"goldBrick",cap:"roof",description:src.notes},tile):rough;
  const place=(s:Survey,mode:Mode="panorama")=>{const facts=(mode==="panorama"?working:rough).place(s,mode);if(mode==="panorama")finish(s,g);return {...facts,
-   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:mode==="panorama"&&g.id==="1580473564"?7.8:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.note:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.ids.length:0};};
+   maxHeightM:mode==="panorama"&&house?13:mode==="panorama"&&garage?5.35:mode==="panorama"&&g.id==="1580474964"?9.20:mode==="panorama"&&g.id==="1580456644"?7.5:mode==="panorama"&&g.id==="1580473564"?7.8:facts.maxHeightM,facadeEvidence:mode==="panorama"?src.notes:"Archive comparison only",photoWitnessCount:mode==="panorama"?src.stationIds.length:0};};
  const build=(lod:LOD,mode:Mode)=>{const s=new Survey(lod),m=s.model(place(s,mode));return {...m,meshes:m.meshes.map(mesh=>({...mesh,positions:mesh.positions.map((v,i)=>i%3===0?v-cx:i%3===2?v-cz:v)}))};};
  return {place,card:{...rough.card,build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",v.heightMode==="archive"?"archive":"panorama")}};
 }
