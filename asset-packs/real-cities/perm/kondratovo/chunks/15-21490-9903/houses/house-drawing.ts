@@ -1,4 +1,6 @@
 import { sixAEastFront } from "./six-a-east";
+import { displayHeightM, readRoof, selectedHeightMode, type HeightMode, type HeightSurvey } from "./vertical-survey";
+import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Survey, observedCard, type Ink, type LOD, type XZ, type XYZ } from "../../../../../construction/observed-model";
 import { sourcePoint } from "../../../coords";
 /** The calibrated dimensions and source part IDs belong to this edition of the archive.
@@ -8,14 +10,32 @@ export interface HouseSource {
   parts:{id:string;height:number;rings:number[][][];roof:number[];source:(string|number)[][]}[];
   doors:{source:(string|number)[];no:string;point:number[];part:string;edge:number}[];
 }
-interface Arch { key:string; style:"silicate"|"ochre"|"mixed6"; levels:(part:HouseSource["parts"][number])=>number; }
+interface Arch {
+  key:string;
+  style:"silicate"|"ochre"|"mixed6";
+  levels:(part:HouseSource["parts"][number])=>number;
+  roofSurvey?:HeightSurvey;
+}
+/** №4 only, independently observed from the west: retail/plaster at grade,
+ * an ordinary window row above it, then four red enclosed balconies. The
+ * same observed window scale is retained; these are not scaled archive meshes.
+ * Five upper rows from two near-normal street views; elevations rounded to
+ * useful modelling precision. Away from the street, house style is inferred. */
+const fourCourseBottomM=[.48,3.46,6.37,9.30,12.23,15.16] as const;
+const fourPlainGlazing=[
+  [-31.75,-27.45,3,6], // western reveal above the photographed road arch
+  [-63.35,-53.95,1,11], // west storefront, multiple white sashes in one recessed corridor
+  [-91.10,-85.40,1,7], // next corridor down the same street, visibly narrower
+] as const;
 const position=(s:HouseSource,p:number[]):XZ=>sourcePoint(s.anchorTile[1]!,p[0]!/s.units,p[1]!/s.units,s.anchorTile[0]!);
 const mag=(a:XZ,b:XZ)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const area=(p:readonly XZ[])=>p.reduce((v,a,i)=>{const b=p[(i+1)%p.length]!;return v+a[0]*b[1]-a[1]*b[0]},0)/2;
 function inside(p:XZ,r:readonly XZ[]){let odd=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i]!,b=r[j]!;if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])odd=!odd;}return odd;}
 /** Draw facade/roof in the exact same space as the street. Only the standalone card
  * is recentered for an easy orbit; survey points, entrance anchors and HUD coordinates do not change. */
-export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
+export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mode:HeightMode="panorama"){
+  const roofReadings=s.parts.map(part=>readRoof(part,arch.roofSurvey));
+  const displayHeights=roofReadings.map(roof=>displayHeightM(roof,mode));
   const absolute=s.parts.map(p=>p.rings.map(r=>r.map(v=>position(s,v))));
   const all=absolute.flat(2);const xs=all.map(p=>p[0]),zs=all.map(p=>p[1]);
   const ox=centered?(Math.min(...xs)+Math.max(...xs))/2:0,oz=centered?(Math.min(...zs)+Math.max(...zs))/2:0;
@@ -27,12 +47,20 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
     [-38.85,-34.35],[-25.95,-22.05],[-18.0,-13.05]] as const;
   for(const [pi,part] of s.parts.entries()){
     const raw=absolute[pi]!,rings=raw.map(r=>r.map(([x,z])=>[x-ox,z-oz] as XZ)),verts=rings.flat();
-    const root=arch.key+"."+part.id, H=part.height, floors=arch.levels(part), step=(H-.5)/floors;
+    const root=arch.key+"."+part.id,H=displayHeights[pi]!,archiveH=part.height;
+    const photoFour=arch.key==="karlmarx4"&&H!==archiveH;
+    const floors=photoFour?fourCourseBottomM.length:arch.levels(part), step=(archiveH-.5)/arch.levels(part);
+    // For the larger towers, archive establishes plausible storey count, not
+    // their visual extent. Only the upper bays absorb the audited roof delta.
+    // Street-level entrances, three-metre storefronts, architectural base
+    // courses, and the bottom two window levels stay as drawn.
+    const liftUpperFloor=(fl:number)=>(H-archiveH)*Math.max(0,fl-1)/Math.max(1,floors-1);
+    const lowerFloor=(fl:number)=>photoFour?fourCourseBottomM[fl]!:.48+fl*step+liftUpperFloor(fl);
     const community=arch.style==="mixed6";
-    const painted:Ink=community?(H>=29?"umber":"warmBrick"):arch.style==="ochre"?(H>=29.9?"deepBrick":"honey"):"pale";
+    const painted:Ink=community?(archiveH>=29?"umber":"warmBrick"):arch.style==="ochre"?(archiveH>=29.9?"deepBrick":"honey"):"pale";
     // Adjacent wings have recorded heights. Do not populate interior shared
     // walls with windows; test each window centre at its own storey height.
-    const hidden=(p:XZ,y:number)=>s.parts.some((other,i)=>i!==pi&&other.height>y+.05&&
+    const hidden=(p:XZ,y:number)=>s.parts.some((_,i)=>i!==pi&&displayHeights[i]!>y+.05&&
       inside([p[0]+ox,p[1]+oz],absolute[i]![0]!)&&!absolute[i]!.slice(1).some(r=>inside([p[0]+ox,p[1]+oz],r)));
     for(let i=0;i<part.roof.length;i+=3){
       const ps=part.roof.slice(i,i+3).map(j=>{const [x,z]=verts[j]!;return [x,H,z] as XYZ});
@@ -69,10 +97,11 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
         };
         const box=(id:string,kind:string,ink:Ink,u:number,y:number,d:number,w:number,h:number,gauge:number)=>
           draw.box(id,kind,ink,at(u,y,d),t,n,w,h,gauge);
-        const plinth=arch.style==="silicate"?.86:Math.min(1.0,H*.2);
+        const plinth=photoFour?3.39:arch.style==="silicate"?.86:Math.min(1.0,H*.2);
         // A continuous surface at actual height. Its base and field are physically different
         // stocks; we never sample panoramic shadows or people for either material.
-        rect(face+".plinth","plinth","stone",len/2,plinth/2,len,plinth,0);
+        rect(face+".plinth","plinth",photoFour?"baseGray":"stone",len/2,plinth/2,len,plinth,0);
+        if(photoFour)rect(face+".baseSill","cornice","zinc",len/2,plinth+.024,len,.075,.018);
         const middle:Ink=H<=3.2&&arch.style==="ochre"?"rust":painted;
         rect(face+".wall","brickWall",middle,len/2,(H+plinth)/2,len,H-plinth,0);
         if(arch.style==="ochre"&&H>3.2){
@@ -114,8 +143,8 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           for(let j=1;j<cuts.length;j++){const lo=cuts[j-1]!,hi=cuts[j]!,u=(lo+hi)/2,z=at(u,0)[2]+oz;
             rect(face+".storePaint."+j,"paintedShopfront",z>=-83&&z<=-64?"mint":"chalk",u,1.53,hi-lo,2.77,.018);}
         }
-        if(draw.lod!=="far" && !hidden([at(len/2,H,.09)[0],at(len/2,H,.09)[2]],H-.02))
-          box(face+".cap","parapet","sill",len/2,H-.075,.025,len,.15,.11);
+        if((draw.lod!=="far"||photoFour) && !hidden([at(len/2,H,.09)[0],at(len/2,H,.09)[2]],H-.02))
+          box(face+".cap","parapet",photoFour?"roof":"sill",len/2,H-.075,.025,len,.15,photoFour?.18:.11);
         // One independent composition per observed tower, not a row of equally-sized bays
         // repeated all the way across both facades. On E267 the southern yellow field
         // contains one narrow light and one short gallery; the north tower has two
@@ -126,7 +155,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
         const archiveGlass=["smokeGlass","skyGlass","glass2","skyGlass","curtain","glass","smokeGlass"] as const;
         const street6a=arch.style==="ochre"&&n[0]>.67&&midWorldX>-51&&Math.abs(t[1])>.65;
         const observed6aGlass=street6a&&H>12;
-        if(street6a)windows+=sixAEastFront({face,originZ:a[1]+oz,tangentZ:t[1],height:H,plinth,step,floors,length:len,lod:draw.lod,rect,box,point:at,hidden});
+        if(street6a)windows+=sixAEastFront({face,originZ:a[1]+oz,tangentZ:t[1],height:H,plinth,step,floors,length:len,lod:draw.lod,rect,box,point:at,hidden,liftUpperFloor});
         if(towerEast){
           const south=part.id==="105897675",z0=south?-162.60:-116.90,span=south?25.00:26.70;
           // centre / width of group / number of white-framed lights; on the
@@ -138,7 +167,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           for(const [gi,g] of clusters.entries()){const [fc,fw,panes]=g as [number,number,number];
             const za=z0+span*(fc-fw/2),zb=za+span*fw,[lo,hi]=clip(za,zb);if(hi-lo<.08)continue;
             for(let fl=0;fl<floors;fl++){
-              const cy=.55+(fl+.52)*step,h=1.36,u=(lo+hi)/2,pt=at(u,cy,.16);
+              const cy=.55+(fl+.52)*step+liftUpperFloor(fl),h=1.36,u=(lo+hi)/2,pt=at(u,cy,.16);
               if(hidden([pt[0],pt[2]],cy))continue;
               const id=face+".observedGroup."+gi+"."+fl,w=hi-lo;
               rect(id+".frame","windowFrame","frame",u,cy,w,h,.050);
@@ -164,6 +193,29 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
               if(upper)rect(id+".sill","windowSill","sill",u,cy-h/2-.023,w+.08,.067,.067);
               windows++;}}
         }
+        if(photoFour&&observedWest){
+          // Clip the flush glazing to the true wall edges. In particular the
+          // N-facing view above the road shows three distinct bands with solid
+          // masonry between them, not a featureless blank above the arch.
+          const clip=(za:number,zb:number)=>{
+            const x=(za-a[1]-oz)/t[1],y=(zb-a[1]-oz)/t[1];
+            return [Math.max(0,Math.min(x,y)),Math.min(len,Math.max(x,y))] as const;};
+          for(const [gi,[za,zb,first,count]] of fourPlainGlazing.entries()){
+            const [lo,hi]=clip(za,zb),w=hi-lo;if(w<.10)continue;
+            for(let fl=first;fl<floors;fl++){
+              const y=lowerFloor(fl)+1.49,u=(lo+hi)/2,h=1.40,id=face+".streetInfill."+gi+"."+fl;
+              const pt=at(u,y,.13);if(hidden([pt[0],pt[2]],y))continue;
+              rect(id+".frame","windowFrame","frame",u,y,w,h,.042);
+              const lights=draw.lod==="far"?Math.max(2,Math.ceil(count/2)):count;
+              for(let k=0;k<lights;k++){
+                const [l,r]=clip(za+.06+(zb-za-.1)*k/lights,za-.025+(zb-za-.1)*(k+1)/lights);
+                if(r-l>.035)rect(id+".light."+k,"windowPane",archiveGlass[(gi+fl+2*k)%archiveGlass.length]!,
+                  (l+r)/2,y,r-l,h-.107,.053);}
+              if(draw.lod==="near")box(id+".sill","windowSill","sill",u,y-h/2-.028,.077,w,.065,.16);
+              windows++;
+            }
+          }
+        }
         if(observedWest){
           // Measured positions and widths replace the procedural guesses. Use the
           // nearest true wall chain and orient the side glass perpendicular to it.
@@ -171,9 +223,9 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
            const u=((z1+z2)/2-a[1]-oz)/t[1];if(u<=0||u>=len)continue;
            const w=Math.min((z2-z1)/Math.abs(t[1]),2*Math.min(u,len-u)-.09);if(w<1.38)continue;
            const d=1.03,paneH=1.46,lights=draw.lod==="far"?2:Math.max(3,Math.round(w/.78));
-           for(let fl=1;fl<floors;fl++){const y=.48+fl*step,id=face+".measuredLoggia."+index+"."+fl,base=y+.87;
+           for(let fl=photoFour?2:1;fl<floors;fl++){const y=lowerFloor(fl),id=face+".measuredLoggia."+index+"."+fl,base=y+.87;
              box(id+".masonry","balconyParapet","balconyBrick",u,y+.43,d/2,w,.91,d);
-             box(id+".slab","balconySlab","sill",u,y+step-.1,d/2,w+.08,.14,d+.08);
+             box(id+".slab","balconySlab","sill",u,y+(photoFour?2.44:step-.1),d/2,w+.08,.14,d+.08);
              box(id+".cage","enclosedBalconyFrame","frame",u,base+paneH/2,d/2,w,paneH,d);
              for(let k=0;k<lights;k++)rect(id+".glass."+k,"balconyPane",archiveGlass[(k+index*3+fl*2)%archiveGlass.length]!,
                u-w/2+(k+.5)*w/lights,base+paneH/2,w/lights-.060,paneH-.12,d+.007);
@@ -211,9 +263,10 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
           || community && easting && (H>6.2?(physicalZ > -156.7 && physicalZ < -100.2):H>=5.5);
           for(let fl=0;fl<floors;fl++){
             if(towerEast||lowPublicEast||observed6aGlass)continue;
-            const lower=.48+fl*step,wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+step*.52;
+            const lower=lowerFloor(fl),wid=Math.min(spacing*.79,ribbon?3.35:1.55),cy=lower+(photoFour&&fl>0?1.49:step*.52);
             if(arc&&u>arc.lo-1&&u<arc.hi+1&&cy<arc.top+.11)continue;
-            if(observedWest&&fl>0&&westBalconyExtents.some(([a,b])=>physicalZ>=a-.53&&physicalZ<=b+.53))continue;
+            if(observedWest&&fl>=(photoFour?2:1)&&westBalconyExtents.some(([a,b])=>physicalZ>=a-.53&&physicalZ<=b+.53))continue;
+            if(photoFour&&observedWest&&fourPlainGlazing.some(([z1,z2,first])=>fl>=first&&physicalZ>=z1-.27&&physicalZ<=z2+.27))continue;
             const sp=at(u,cy,.16);if(hidden([sp[0],sp[2]],cy))continue;
             if(fl===0&&nearestDoors.some(e=>Math.abs(u-e.u)<1.9))continue;
             if(isBlankEnd && fl>0)continue;
@@ -247,7 +300,7 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
               }
               windows++;continue;
             }
-            if(projects&&fl>0){
+            if(projects&&fl>=(photoFour?2:1)){
               const w=Math.min(spacing*.88,3.55),d=.84,h=Math.min(1.47,step*.54),l=lower+.85;
               const k=arch.style==="silicate"?"rust":middle;loggias++;
               // Separate masonry front and end returns expose genuine depth at glancing angles.
@@ -308,10 +361,28 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false){
       verifiedPublicArches++;
     }
   }
-  return {windows,loggias,doors,verifiedPublicArches,sourceParts:s.parts.length,sourceOutlineVertices:s.parts.reduce((n,p)=>n+p.rings.reduce((m,r)=>m+r.length,0),0)};
+  return {windows,loggias,doors,verifiedPublicArches,sourceParts:s.parts.length,
+    sourceOutlineVertices:s.parts.reduce((n,p)=>n+p.rings.reduce((m,r)=>m+r.length,0),0),
+    heightMode:mode,
+    photoRoofParts:roofReadings.filter(r=>r.evidence==="multi-panorama-silhouette").length,
+    sourceRoofMaxM:Math.max(...roofReadings.map(r=>r.sourceHeightM)),
+    renderedRoofMaxM:Math.max(...displayHeights),
+  };
 }
 export function residenceCard(source:HouseSource,design:Arch,description:string){
-  return observedCard(source.id,"ул. Карла Маркса, "+source.number,"Пермь / Кондратово / Дома",description,
-    (lod:LOD)=>{const d=new Survey(lod),f=drawHouse(d,source,design,true);return d.model({...f,address:source.number,sourceGroup:source.group,facadeEvidence:"street and yard; individual unobserved bays reconstructed"});});
+  const build=(lod:LOD,mode:HeightMode)=>{
+    const d=new Survey(lod),f=drawHouse(d,source,design,true,mode);
+    return d.model({...f,address:source.number,sourceGroup:source.group,facadeEvidence:"street and yard; individual unobserved bays reconstructed"});};
+  const card=observedCard(source.id,"ул. Карла Маркса, "+source.number,"Пермь / Кондратово / Дома",description,
+    (lod:LOD)=>build(lod,"panorama"));
+  return {...card,fields:[...card.fields,{
+    key:"heightMode",label:"Высоты домов",group:"Обмер",kind:"select" as const,
+    help:"Уточнённые по нескольким панорамам либо исходные отметки карты. Контур и положение не меняются.",
+    options:[{value:"panorama",label:"По панорамам"},{value:"archive",label:"Исходные отметки"}],
+  }],presets:[
+    {name:"По панорамам",description,values:{lod:"near",heightMode:"panorama"}},
+    {name:"Исходная карта",description:"Исходные высоты для проверки и сравнения.",values:{lod:"near",heightMode:"archive"}},
+  ],previousSettings:[{fields:card.fields,additions:{heightMode:"archive" as const}}],
+    build:(v:GalleryValues)=>build(v.lod==="far"?"far":v.lod==="mid"?"mid":"near",selectedHeightMode(v.heightMode))};
 }
 

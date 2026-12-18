@@ -4,13 +4,14 @@ interface Front{
   rect:(id:string,kind:string,ink:Ink,u:number,y:number,w:number,h:number,depth:number)=>void;
   box:(id:string,kind:string,ink:Ink,u:number,y:number,offset:number,w:number,h:number,gauge:number)=>void;
   point:(u:number,y:number,depth:number)=>XYZ; hidden:(point:XZ,height:number)=>boolean;
+  liftUpperFloor:(floor:number)=>number;
 }
 const glass=["smokeGlass","skyGlass","glass2","skyGlass","curtain","glass","smokeGlass"] as const;
 /** Four public 360 stations show differently sized groups and distinct, non-repeating
  * vertical brick fields. Longitudinal marks below are metre intervals on this SPECIFIC
  * east front. Reuse across LODs, never as a template for an unrelated address. */
 export function sixAEastFront(f:Front):number{
- const {face,originZ,tangentZ,height:H,plinth,step,floors,length:len,rect,box,point,hidden,lod}=f;
+ const {face,originZ,tangentZ,height:H,plinth,step,floors,length:len,rect,box,point,hidden,lod,liftUpperFloor}=f;
  const across=(za:number,zb:number)=>{const a=(za-originZ)/tangentZ,b=(zb-originZ)/tangentZ;return [Math.max(0,Math.min(a,b)),Math.min(len,Math.max(a,b))] as const;};
  const paint:readonly (readonly [number,number,Ink])[]=[[-77,-68.5,"darkBrick"],[-68.5,-49.2,"warmBrick"],
    [-49.2,-46.0,"russet"],[-46.0,-35.25,"darkBrick"],[-35.25,-11.8,"warmBrick"],[-11.8,-9.6,"deepBrick"]];
@@ -35,7 +36,7 @@ export function sixAEastFront(f:Front):number{
    [-58.1,-56.8,2],[-54.2,-52.9,2],[-48.0,-46.8,1],[-43.1,-41.6,2],[-40.3,-38.7,2],
    [-33.7,-30.7,3],[-29.9,-28.3,2],[-25.2,-23.9,2],[-19.0,-17.4,2],[-14.5,-12.9,2]];
  let count=0;
- for(let fl=0;fl<floors;fl++){const cy=.52+(fl+.52)*step,isUpper=cy>8.0;
+ for(let fl=0;fl<floors;fl++){const cy=.52+(fl+.52)*step+liftUpperFloor(fl),isUpper=cy>8.0;
   for(const [gi,[za,zb,lights]] of (isUpper?upper:lower).entries()){
    const [lo,hi]=across(za,zb),u=(hi+lo)/2,w=hi-lo,pt=point(u,cy,.16);if(w<.09||hidden([pt[0],pt[2]],cy))continue;
    const id=face+".actualBay."+fl+"."+gi,h=isUpper?1.46:1.55,depth=isUpper&&lights>=4?.25:.057;
