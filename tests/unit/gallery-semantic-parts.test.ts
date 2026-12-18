@@ -54,6 +54,10 @@ describe("exact Gallery surface inspection", () => {
     ]);
     expect(parts.at(0, 0)).toEqual({ part: "left.handle", draw: 0, substance });
     expect(parts.at(0, 1)).toEqual({ part: "right.handle", draw: 0, substance });
+    expect(parts.sourceOf({part:"left.handle",draw:1})?.material).toBe("trim");
+    // On eviction a stale draw index may now be occupied by an unrelated material. Rebind by owner.
+    expect(parts.sourceOf({part:"right.handle",draw:1})?.material).toBe("matte");
+    expect(parts.sourceOf({part:"unloaded.other",draw:0})).toBeUndefined();
     expect(parts.at(0, 3)?.part).toBe("left.handle");
     expect(parts.at(1, 0)?.part).toBe("left.handle");
     expect([...parts.byId.keys()]).toEqual(["left.handle", "right.handle"]);

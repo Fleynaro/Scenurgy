@@ -48,3 +48,8 @@ had zero Long Tasks in the continuous route. One pair is not a general FPS or ha
 claim. The streaming mode reduces rendered geometry and overview load, but it does
 not reduce CPU work on this route. A steady-state view may be the same at street level
 even if the whole-city mode has far more geometry loaded beyond the frame.
+ 
+### Resident selection, re-entry and interrupted build
+`node tests/browser/real-city-game-cells-benchmark.cjs route-back sample on flight return-and-switch` flies the identical 568 metres back after proving that the starting house's live mesh was released, then picks exactly the same façade feature and material with a real pointer click. Two separate pending-build races deliberately hold one **completed browser worker reply** during a mode switch and release it into the new session. Counts and actual paints are in the private JSON, not in the source.
+ 
+`node tests/browser/real-city-game-cells-benchmark.cjs natural sample on natural-switch` instead toggles both modes without any artificial holds, while issuing no-op wheel wakes to keep graphics drawing. It separates paint gaps, worker times and long main-thread tasks from wall time; an inactive, sleeping canvas is not an FPS measurement.

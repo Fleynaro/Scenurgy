@@ -29,7 +29,7 @@ export function Details({
 }) {
   const [query, search] = useState("");
   const current = selection && parts.byId.get(selection.part);
-  const finish = selection && model.meshes[selection.draw];
+  const finish = selection && parts.sourceOf(selection);
   const tokens = query.toLowerCase().trim().split(/\s+/);
   const rows = Array.from(parts.byId.values()).filter(({ first, label, materials }) => {
     const text = [first.part, label, ...materials].join(" ").toLowerCase();
@@ -92,7 +92,7 @@ export function Details({
       />
       <div className="part-list">
         {rows.slice(0, 120).map(({ first, label, materials }) => {
-          const color = model.meshes[first.draw]?.color ?? [0, 0, 0];
+          const color = parts.sourceOf(first)?.color ?? [0, 0, 0];
           const active = first.part === selection?.part;
           const key = first.part + " " + materials.join(", ");
           return (

@@ -40,6 +40,8 @@ export interface GalleryPart {
 /** Viewer-local index; no geometry, World authority or interaction state is copied. */
 export interface GalleryParts {
   readonly byId: ReadonlyMap<string, GalleryPart>;
+  /** Resolve against this resident snapshot rather than the empty streaming bootstrap model. A draw slot may change owners when its old game cell unloads. */
+  sourceOf(hit: PartHit): GalleryMesh | undefined;
   /** @param draw - Installed draw index. @param face - Native mesh-global triangle index.
    * @returns The exact visible part and clicked finish, or null for an unbound face. */
   at(draw: number, face: number): PartHit | null;
@@ -159,6 +161,11 @@ export function indexGalleryParts(meshes: readonly GalleryMesh[]): GalleryParts 
   );
   return {
     byId,
+    sourceOf(hit) {
+      const item=byId.get(hit.part);if(!item)return undefined;
+      const legal=item.draws.some(binding=>binding.draw===hit.draw)?hit.draw:item.first.draw;
+      return meshes[legal];
+    },
     at(draw, face) {
       const mesh = meshes[draw];
       if (!mesh || !Number.isSafeInteger(face) || face < 0 || face * 3 >= mesh.indices.length)

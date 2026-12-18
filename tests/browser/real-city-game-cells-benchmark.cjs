@@ -32,6 +32,11 @@ try{
    const W=window.Worker;let names=0;
    window.Worker=class extends W{
      constructor(...a){super(...a); this.qaId=++names;this.qaMode=a[1]?.name??"";this.qaOpen=new Map;
+       // A deterministic test gate, used only by --return-and-switch after its measured flights.
+       // It holds one real completed payload at the browser Worker boundary, not the application geometry.
+       super.addEventListener("message",ev=>{const gate=window.__permGate;
+        if(gate?.armed===ev.data?.kind&&!gate.held){ev.stopImmediatePropagation();gate.armed=null;gate.held=true;gate.worker=this.qaId;
+          const data=ev.data;gate.release=()=>{gate.held=false;this.dispatchEvent(new MessageEvent("message",{data}));};}});
        super.addEventListener("message",({data:d})=>{
          const id=d?.token??d?.requestId??d?.serial;
          const elapsed=this.qaOpen.has(id)?performance.now()-this.qaOpen.get(id):null;
@@ -96,7 +101,8 @@ try{
    k.label=label;k.cdp=Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map(m=>[m.name,m.value]));
    return k;
  }
- const snapshots=[await snap("overview-settled")],operator=[];let flightReport=null;
+ const snapshots=[await snap("overview-settled")],operator=[];let flightReport=null,roundTrip=null,pin=null;
+ const extra=process.argv.includes("return-and-switch")?require("./real-city-return-phase.cjs"):null;
  async function mark(n){operator.push({name:n,at:await p.evaluate(()=>performance.now())});}
  await p.mouse.move(x,y);await mark("wheel-start");
  for(let i=0;i<13;i++){await p.mouse.wheel(0,-450);await p.waitForTimeout(65);}
@@ -125,6 +131,7 @@ try{
  if(process.argv.includes("flight")){
    await go(-7,-42,187);await p.waitForTimeout(1100);
    try{await p.waitForFunction(()=>+(document.querySelector("[data-triangles]").dataset.streamQueued??0)===0&&+(document.querySelector("canvas[aria-label='3D model']").dataset.streamUploadQueued??0)===0,{},{timeout:3000})}catch{}
+   if(extra&&mode==="on"){pin=await extra.startPin(p,canvas,go);await go(-7,-42,187);}
    const route=[[-7,-42],[-9,-124],[18,-207],[112,-259],[207,-277],[299,-305],[372,-371]];
    const duration=6200;
    snapshots.push(await snap("flight-start"));
@@ -168,7 +175,10 @@ try{
     drift:Math.hypot(...t.actual.map((v,j)=>v-t.expected[j])),expected:expected[i],missing:expected[i].filter(id=>!t.on.includes(id))}));
    flightReport={duration,maxDeviationM:Math.max(...scores.map(x=>x.drift)),totalM:scores.at(-1).distance,missingShares:scores.map(x=>x.missing.length/Math.max(x.expected.length,1)),scores};
    if(option==="images")await canvas.screenshot({path:path.join(output,variant+"-flight.png")});
+   if(extra&&pin){roundTrip=await extra.verify(p,canvas,go,pin,route,duration);fs.writeFileSync(path.join(output,variant+"-return.json"),JSON.stringify(roundTrip,null,2));console.log("RETURN_QA",JSON.stringify(roundTrip));}
+
  }
+ if(process.argv.includes("natural-switch")){const a=await require("./real-city-return-phase.cjs").natural(p,go);fs.writeFileSync(path.join(output,variant+"-natural.json"),JSON.stringify(a,null,2));console.log("NATURAL_SWITCH",JSON.stringify(a));}
  const s=await p.evaluate(()=>({...window.__permPerf,navigation:performance.getEntriesByType("navigation").map(v=>v.toJSON())}));
  const q=(v,f)=>v.length?v.sort((a,b)=>a-b)[Math.min(v.length-1,Math.floor(v.length*f))]:null;
  const intervals=[[0,snapshots[0].at],[snapshots[0].at,snapshots[1].at],[snapshots[1].at,snapshots.find(s=>s.label==="after-cruise").at]];
@@ -180,7 +190,7 @@ try{
  const lastFlight=flightReport?snapshots.find(x=>x.label==="flight-end"):undefined;
  const startFlight=flightReport?snapshots.find(x=>x.label==="flight-start"):undefined;
  const ms=(n)=>lastFlight&&startFlight?Math.round((lastFlight.cdp[n]-startFlight.cdp[n])*1000):null;
- const report={variant,mode,url,cameraPath,installed,operator,snapshots,faults,payloadRequests,flightReport,perf:s,summary:{nativeGLPaintGaps:paintGaps,flightCpuTaskMs:ms("TaskDuration"),flightJsMs:ms("ScriptDuration"),firstDraw:s.firstDraw,firstModelDraw:s.firstGalleryDraw,visibleMs:installed.at,firstSettled:snapshots[0].at,longTasks:intervals.map(([a,b])=>s.tasks.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[1])),frameGapP95:intervals.map(([a,b])=>q(s.gaps.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[1]),.95)),webglSubmittedTrisP50:intervals.map(([a,b])=>q(s.frames.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[1]),.5)),webglSubmittedDrawsP50:intervals.map(([a,b])=>q(s.frames.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[2]),.5)),sceneTriangleCounts:snapshots.map(k=>k.triangles),maxOutstanding:s.maxQueue,maxScheduled:Math.max(0,...s.scheduler.map(x=>Number(x.streamQueued??0))),cellRequests:s.worker.filter(x=>x.dir==="request"&&x.kind==="cell").length,flight:flightReport?{maxDeviationM:flightReport.maxDeviationM,totalM:flightReport.totalM,partialNearShareMedian:mode==="on"?q(flightReport.missingShares,.5):null,partialNearShareP95:mode==="on"?q(flightReport.missingShares,.95):null,endQueue:snapshots.at(-1).stageData.streamQueued,endUploadQueue:snapshots.at(-1).queueData.streamUploadQueued,endErrors:snapshots.at(-1).stageData.streamErrors,endLive:snapshots.at(-1).scene.liveCells.length}:null,cellCompletions:s.worker.filter(x=>x.dir==="reply"&&x.kind==="cell").length,repliesMs:s.worker.filter(x=>x.dir==="reply").map(x=>[x.kind,Math.round(x.elapsed??0),Math.round(x.ms??0)]).slice(0,8),stops:snapshots.map(x=>[x.label,x.scene?.eye,x.scene?.activeMeshes,x.scene?.activeTris,x.stageData.streamNear,x.stageData.streamMid,x.stageData.streamFar,x.stageData.streamBuilds,x.stageData.streamQueued])}};
+ const report={roundTrip,variant,mode,url,cameraPath,installed,operator,snapshots,faults,payloadRequests,flightReport,perf:s,summary:{nativeGLPaintGaps:paintGaps,flightCpuTaskMs:ms("TaskDuration"),flightJsMs:ms("ScriptDuration"),firstDraw:s.firstDraw,firstModelDraw:s.firstGalleryDraw,visibleMs:installed.at,firstSettled:snapshots[0].at,longTasks:intervals.map(([a,b])=>s.tasks.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[1])),frameGapP95:intervals.map(([a,b])=>q(s.gaps.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[1]),.95)),webglSubmittedTrisP50:intervals.map(([a,b])=>q(s.frames.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[1]),.5)),webglSubmittedDrawsP50:intervals.map(([a,b])=>q(s.frames.filter(x=>x[0]>=a&&x[0]<=b).map(x=>x[2]),.5)),sceneTriangleCounts:snapshots.map(k=>k.triangles),maxOutstanding:s.maxQueue,maxScheduled:Math.max(0,...s.scheduler.map(x=>Number(x.streamQueued??0))),cellRequests:s.worker.filter(x=>x.dir==="request"&&x.kind==="cell").length,flight:flightReport?{maxDeviationM:flightReport.maxDeviationM,totalM:flightReport.totalM,partialNearShareMedian:mode==="on"?q(flightReport.missingShares,.5):null,partialNearShareP95:mode==="on"?q(flightReport.missingShares,.95):null,endQueue:snapshots.at(-1).stageData.streamQueued,endUploadQueue:snapshots.at(-1).queueData.streamUploadQueued,endErrors:snapshots.at(-1).stageData.streamErrors,endLive:snapshots.at(-1).scene.liveCells.length}:null,cellCompletions:s.worker.filter(x=>x.dir==="reply"&&x.kind==="cell").length,repliesMs:s.worker.filter(x=>x.dir==="reply").map(x=>[x.kind,Math.round(x.elapsed??0),Math.round(x.ms??0)]).slice(0,8),stops:snapshots.map(x=>[x.label,x.scene?.eye,x.scene?.activeMeshes,x.scene?.activeTris,x.stageData.streamNear,x.stageData.streamMid,x.stageData.streamFar,x.stageData.streamBuilds,x.stageData.streamQueued])}};
  fs.writeFileSync(path.join(output,"models-perf-"+variant+".json"),JSON.stringify(report,null,2));console.log(JSON.stringify({output,...report.summary},null,2));
 }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack??e);process.exitCode=1});
