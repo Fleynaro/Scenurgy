@@ -1,14 +1,16 @@
 import {Survey,type Ink,type XYZ,type XZ} from "../../../../../construction/observed-model";
 import type {roughOwner} from "../../../construction/rough-owner";
 import roofMeshes from "./reviewed-roofs.json";
+import {furtherCentralFronts} from "./slobodskaya-front-evidence";
 
-type Kind="5518419477"|"1580381274";
-type Wall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch";porchAt?:number};
+
+export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable";porchAt?:number};
 type Roof={faces:number[][][];closures:number[][][];riseM:number};
-const roofs:Readonly<Record<Kind,Readonly<Record<string,Roof>>>>=roofMeshes;
+const roofs:Readonly<Record<string,Readonly<Record<string,Roof>>>>=roofMeshes;
 /** Key = archive part/polygon/source edge; these are original rail endpoints in ENU metres,
  * never reconstructed placements. The position of individual glazing and canopy panels is an optical estimate. */
-const fronts:Readonly<Record<Kind,readonly Wall[]>>={
+const fronts:Readonly<Record<string,readonly StreetFrontWall[]>>={
+ ...furtherCentralFronts,
  "5518419477":[
   {key:"p0.d0.r0.w7",a:[607.84,-163.86],b:[616.41,-164.82],h:6,wall:"warmBrick",style:"darkRibbon"},
   {key:"p0.d0.r0.w1",a:[616.1,-165.77],b:[626.57,-167.04],h:6,wall:"warmBrick",style:"darkRibbon"},
@@ -29,9 +31,9 @@ const fronts:Readonly<Record<Kind,readonly Wall[]>>={
   {key:"p3.d0.r0.w0",a:[607.52,-138.47],b:[602.76,-137.84],h:3,wall:"honey",style:"porch",porchAt:.49},
  ],
 };
-export const centralReviewedStreetOwners=Object.keys(fronts) as Kind[];
+export const centralReviewedStreetOwners=Object.keys(fronts);
 const to3=(a:number[])=>a as unknown as XYZ;
-function drawFront(s:Survey,id:Kind,w:Wall){
+function drawFront(s:Survey,id:string,w:StreetFrontWall){
  const dx=w.b[0]-w.a[0],dz=w.b[1]-w.a[1],l=Math.hypot(dx,dz),du:XZ=[dx/l,dz/l];
  const dn:XZ=[-du[1],du[0]],n:XYZ=[dn[0],0,dn[1]],prefix=`reviewed${id}.${w.key}`;
  const p=(u:number,y:number,d=0):XYZ=>[w.a[0]+u*du[0]+d*dn[0],y,w.a[1]+u*du[1]+d*dn[1]];
@@ -39,16 +41,17 @@ function drawFront(s:Survey,id:Kind,w:Wall){
   if(x1<=x0||y1<=y0)return;
   s.quad(prefix+"."+tag,tag,ink,p(x0,y0,d),p(x1,y0,d),p(x1,y1,d),p(x0,y1,d),n);
  };
- rect("observedBrick","seamConcrete",0,l,0,.26);
- rect("observedBrick",w.wall,0,l,.26,w.h);
+  const plinth=w.style==="yellowPorch"?.65:.26;
+ rect("observedBrick",w.style==="yellowPorch"?"deepBrick":"seamConcrete",0,l,0,plinth);
+ if(w.style!=="veranda")rect("observedBrick",w.wall,0,l,plinth,w.h);
  let windows=0,entries=0;
- function panes(u:number,width:number,y0:number,y1:number,count:number,frame:Ink="door"){
+ function panes(u:number,width:number,y0:number,y1:number,count:number,frame:Ink="door",depth=.016){
   const a=Math.max(.08,u-width/2),b=Math.min(l-.08,u+width/2);
-  rect("observedWindowFrame",frame,a,b,y0,y1,.016);
+  rect("observedWindowFrame",frame,a,b,y0,y1,depth);
   const w=(b-a)/count,near=s.lod==="near",m=near?.043:.032;
   for(let i=0;i<count;i++){
    const ink=i%3===1?"smokeGlass":i%3===2?"glass":"glass2";
-   rect("observedGlass",ink,a+i*w+m,a+(i+1)*w-m,y0+m,y1-m,.027);
+   rect("observedGlass",ink,a+i*w+m,a+(i+1)*w-m,y0+m,y1-m,depth+.011);
   }
   if(near)rect("observedWindowSill","warmBand",a-.055,b+.055,y0-.035,y0+.009,.064);
   windows++;
@@ -66,7 +69,65 @@ function drawFront(s:Survey,id:Kind,w:Wall){
   s.box(ledge,"observedPorchCanopy","agedBrownRibbedMetal",p((left+right)*.5,2.31,1.06),du,dn,right-left,.078,.069);
   if(s.lod==="near")for(const u0 of [left+.09,right-.09])s.rod(prefix+".canopyBracket","porchSupport","agedBrownRibbedMetal",p(u0,2.00,.024),p(u0,2.31,.86),.026,.018,5);
  }
- if(w.style==="darkRibbon"){
+ function broadGarage(u:number,width:number){
+  const a=Math.max(.12,u-width/2),b=Math.min(l-.12,u+width/2);
+  rect("observedGarageFrame","deepBrick",a-.05,b+.05,.16,2.18,.018);
+  rect("observedGarageDoor","agedBrownRibbedMetal",a,b,.21,2.10,.027);
+  if(s.lod==="near")for(let j=1;j<=4;j++)rect("observedGaragePanelJoint","shopWalnut",a,b,j*.40,j*.40+.015,.030);
+ }
+ function veranda(){
+  const pillar=.24,span=l/3;
+  rect("observedBrick",w.wall,0,l,.26,.56);
+  rect("observedBrick",w.wall,0,l,3.18,w.h);
+  rect("observedCreamCornice","sill",0,l,2.94,3.26,.085);
+  for(let j=0;j<3;j++){
+   const cx=(j+.5)*span,dx=span/2-pillar*.68;
+   rect("observedCreamPillar","sill",j*span,j*span+pillar,.42,3.12,.025);
+   rect("observedBrick",w.wall,j*span+pillar*.55,cx-dx,.56,2.18);
+   rect("observedBrick",w.wall,cx+dx,(j+1)*span,.56,2.18);
+   const steps=s.lod==="near"?9:5;
+   for(let i=0;i<steps;i++){
+    const a=-1+2*i/steps,b=-1+2*(i+1)/steps,u=cx+a*dx,v=cx+b*dx;
+    const y=2.18+.67*Math.sqrt(Math.max(0,1-a*a)),z=2.18+.67*Math.sqrt(Math.max(0,1-b*b));
+    s.quad(prefix+".verandaGlass","observedArchedGlass",i%3===1?"smokeGlass":"glass2",p(u,.56,-.075),p(v,.56,-.075),p(v,z,-.075),p(u,y,-.075),n);
+    s.quad(prefix+".verandaArch","observedCreamVerandaArch","sill",p(u,y,.06),p(v,z,.06),p(v,z+.12,.06),p(u,y+.12,.06),n);
+    s.quad(prefix+".verandaSpandrel","observedBrick",w.wall,p(u,y+.12),p(v,z+.12),p(v,3.18),p(u,3.18),n);
+   }
+   for(const du of [-.54,0,.54])rect("observedVerandaMullion","frame",cx+du*dx-.033,cx+du*dx+.033,.58,2.31,-.064);
+   panes(cx,span*.52,3.86,5.25,2,"sill");windows++;
+  }
+  rect("observedCreamPillar","sill",l-pillar,l,.42,3.12,.025);
+ }
+ if(w.style==="veranda")veranda();
+ else if(w.style==="quietRedWing")panes(l*.48,Math.min(l*.43,1.51),w.h<4?.96:3.72,w.h<4?2.16:5.19,2,"sill");
+ else if(w.style==="yellowPorch"){
+  if(w.porchAt!==undefined){porch(l*w.porchAt);panes(l*.29,Math.min(l*.40,2.35),1.03,2.33,2,"black");}
+  else{
+   for(const u of (l>9?[.20,.48,.77]:[.30,.72]))panes(u*l,Math.min(1.63,l*.23),w.h>7?5.36:3.39,w.h>7?6.72:4.76,2,"black");
+   if(w.h<7){panes(l*.36,Math.min(l*.40,2.5),1.05,2.5,2,"black");
+    s.box(prefix+".narrowEave","observedUpperSillShade","agedBrownRibbedMetal",p(l*.54,3.09,.26),du,dn,l*.61,.15,.57);}
+  }
+ }else if(w.style==="longGlazedBay"){
+  rect("observedGlazedBayBacking","deepBrick",l*.30,l*.83,4.76,6.53,.031);
+  panes(l*.575,l*.49,4.92,6.34,s.lod==="far"?4:8,"shopWalnut",.046);
+  panes(l*.14,l*.13,3.44,4.68,2,"black");
+  panes(l*.63,l*.31,1.36,2.39,4,"shopWalnut");
+  broadGarage(l*.16,3.02);
+  s.box(prefix+".glazedBaySill","observedGlazedBaySill","agedBrownRibbedMetal",p(l*.575,4.70,.30),du,dn,l*.54,.15,.62);
+ }else if(w.style==="hipFront"){
+  panes(l*.32,l*.18,1.66,2.98,2,"black");panes(l*.73,l*.17,1.70,2.92,2,"black");
+  panes(l*.48,l*.16,3.60,4.99,2,"shopWalnut");
+ }else if(w.style==="garageAnnex")broadGarage(l*.52,l*.72);
+ else if(w.style==="steepGable"){
+  panes(l*.36,l*.19,3.14,4.65,2,"shopWalnut");panes(l*.64,l*.17,3.10,4.47,2,"shopWalnut");
+  const t=l*.508,ay=6.16,by=7.20,hw=.64;
+  const profile:readonly (readonly [number,number])[]=[[t-hw,ay],[t+hw,ay],[t+hw,by-.43],[t+.26,by],[t-.26,by],[t-hw,by-.43]];
+  for(let j=1;j+1<profile.length;j++){
+   const a=profile[0]!,b=profile[j]!,c=profile[j+1]!;
+   s.tri(prefix+".atticWindow","observedGableWindow","glass2",p(a[0],a[1],.035),p(b[0],b[1],.035),p(c[0],c[1],.035),n);
+  }
+  rect("observedAtticMullion","shopWalnut",t-.025,t+.025,ay,by,.045);windows++;
+ }else if(w.style==="darkRibbon"){
   rect("observedUpperDarkPanel","shopCharcoal",l*.116,l*.876,3.55,5.08,.010);
   panes(l*.275,l*.256,3.67,4.93,2,"black");panes(l*.630,l*.266,3.67,4.93,s.lod==="far"?2:3,"black");
   if(w.key.endsWith("w7"))panes(l*.580,l*.206,1.26,2.40,2,"black");
@@ -98,18 +159,20 @@ class ReviewedPublicPlanePass extends Survey {
 }
 
 export function placeReviewedCentralPublicFront(s:Survey,id:string,owner:ReturnType<typeof roughOwner>){
- if(id!=="5518419477"&&id!=="1580381274")return owner.placeBase(s);
- const ids=new Set(fronts[id].map(w=>`rough${id}.${w.key}`));
- for(const key of Object.keys(roofs[id]))ids.add(`rough${id}.${key}.cap`);
+ const houseFronts=fronts[id];
+ if(!houseFronts)return owner.placeBase(s);
+ const houseRoofs=roofs[id]??{};
+ const ids=new Set(houseFronts.map(w=>`rough${id}.${w.key}`));
+ for(const key of Object.keys(houseRoofs))ids.add(`rough${id}.${key}.cap`);
  const core=owner.placeBase(new ReviewedPublicPlanePass(s,ids));
- const material:Ink=id==="5518419477"?"shopCharcoal":"weatheredAnthraciteRoof";
+ const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"?"brownSlateRoof":"weatheredAnthraciteRoof";
  let roofRise=0,windows=0,entries=0;
- for(const [key,r] of Object.entries(roofs[id])){
+ for(const [key,r] of Object.entries(houseRoofs)){
   roofRise=Math.max(roofRise,r.riseM);
   const tag=`reviewed${id}.${key}`;
   for(const p of r.faces)s.tri(tag+".hipOrPitch","observedSlopeRoof",material,to3(p[0]!),to3(p[1]!),to3(p[2]!),[0,1,0]);
-  for(const p of r.closures)s.quad(tag+".gable","observedRoofClosure","warmBrick",to3(p[0]!),to3(p[1]!),to3(p[2]!),to3(p[3]!),to3(p[4]!));
+  for(const p of r.closures)s.quad(tag+".gable","observedRoofClosure",id==="1580396604"?"rust":"warmBrick",to3(p[0]!),to3(p[1]!),to3(p[2]!),to3(p[3]!),to3(p[4]!));
  }
- for(const wall of fronts[id]){const n=drawFront(s,id,wall);windows+=n.windows;entries+=n.entries;}
- return {...core,reviewedFacadeCount:fronts[id].length,reviewedWindows:windows,approximateVisibleEntryCount:entries,photoRoofRiseM:roofRise};
+ for(const wall of houseFronts){const n=drawFront(s,id,wall);windows+=n.windows;entries+=n.entries;}
+ return {...core,reviewedFacadeCount:houseFronts.length,reviewedWindows:windows,approximateVisibleEntryCount:entries,photoRoofRiseM:roofRise};
 }

@@ -46,7 +46,8 @@ fences=[(642,'westEntry','agedBrownRibbedMetal','warmBrick',1.9,[579,-151,590,-1
  (644,'northOchreRow','agedBrownRibbedMetal','warmBrick',1.9,[591,-154,634,-147]),
  (645,'northCorner','agedBrownRibbedMetal','warmBrick',1.9,[643,-156,652,-153]),
  (648,'southCharcoal','shopCharcoal','stone',2.05,[591,-164.2,643.55,-154]),
- (650,'eastNorthPanels','shopCharcoal','warmBrick',1.85,[673,-162,735,-151])]
+ (650,'eastNorthPanels','shopCharcoal','warmBrick',1.85,[673,-162,735,-151]),
+ (650,'eastObservedMaroonPanels','agedBrownRibbedMetal','warmBrick',1.85,[735,-164,747,-157])]
 for i,key,material,post,height,bounds in fences:
  f=source['features'][i]
  assert f['sourceLayer']=='fence_a'

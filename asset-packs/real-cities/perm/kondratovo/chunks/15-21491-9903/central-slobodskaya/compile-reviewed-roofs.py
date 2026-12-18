@@ -4,13 +4,17 @@ import json,math,re
 from shapely import constrained_delaunay_triangles
 from shapely.geometry import LineString,Polygon
 from shapely.geometry.polygon import orient
-from shapely.ops import split
+from shapely.ops import polylabel,split
 
 here=Path(__file__).resolve().parent
 # Rises are photo approximations, not changes to measured archive mode.
 configs={
  '5518419477':{0:('hip',.91),1:('hip',.48),2:('hip',.71)},
  '1580381274':{0:('pitch',1.64),1:('pitch',1.18),2:('pitch',.61),3:('pitch',.56)},
+ '2024640125':{0:('hip',.94),1:('pitch',1.54),2:('hip',.46)},
+ '4165153739':{0:('pitch',2.24)},
+ '1580379904':{0:('pitch',2.03,(.995,-.098)),1:('hip',.48),2:('hip',.50)},
+ '1580396604':{0:('pitch',2.71,(-.41,.91)),1:('hip',.74)},
 }
 
 def unique(g):
@@ -18,13 +22,16 @@ def unique(g):
 def snap(v):return round(v,4)
 def triangle(t,y):return [[snap(x),snap(y(x,z)),snap(z)] for x,z in list(t.exterior.coords)[:3]]
 
-def roof(polygon,height,kind,rise):
+def roof(polygon,height,kind,rise,cross=(.098,.9952)):
  result={'faces':[],'closures':[],'bounds':list(polygon.bounds),'riseM':rise}
  if kind=='hip':
   # Outer eaves and one thin level ridge zone use an exact inner offset; the
   # remaining rings join the ridge zone in facets without changing the outline.
   b=polygon.bounds; inset=polygon.buffer(-min(b[2]-b[0],b[3]-b[1])*.35,join_style='mitre')
-  assert not inset.is_empty
+  if inset.is_empty:
+   deepest=polylabel(polygon,tolerance=.025)
+   inset=polygon.buffer(-polygon.boundary.distance(deepest)*.76,join_style='mitre')
+   assert not inset.is_empty
   for region in [polygon.difference(inset),inset]:
    def yy(x,z):
     from shapely.geometry import Point
@@ -34,7 +41,7 @@ def roof(polygon,height,kind,rise):
  else:
   # Local front-to-back direction, perpendicular to the recorded street wall.
   # Wall-to-ridge lengths can differ at the two sides of the archive footprint.
-  ox,oz=polygon.centroid.coords[0]; ux,uz=.098,.9952
+  ox,oz=polygon.centroid.coords[0]; ux,uz=cross; mag=math.hypot(ux,uz); ux,uz=ux/mag,uz/mag
   def v(x,z):return (x-ox)*ux+(z-oz)*uz
   vs=[v(x,z) for x,z in polygon.exterior.coords]; lo,hi=min(vs),max(vs)
   ridge=(lo+hi)*.5
@@ -62,11 +69,11 @@ target={}
 for id,parts in configs.items():
  t=(here/f'g{id}.ts').read_text(encoding='utf-8-sig');source=json.loads(re.search(r'roughOwner\((.*) as const',t).group(1))
  building={}
- for i,(kind,rise) in parts.items():
+ for i,spec in parts.items():
   part=source['parts'][i]
   for j,profile in enumerate(part['polys']):
    outer,*inners=[[(x/100,z/100) for x,z in ring] for ring in profile['rings']]
    polygon=Polygon(outer,inners);assert polygon.is_valid
-   building[f'p{i}.d{j}']=roof(polygon,part['h'],kind,rise)
+   building[f'p{i}.d{j}']=roof(polygon,part['h'],*spec)
  target[id]=building
 (here/'reviewed-roofs.json').write_text(json.dumps(target,separators=(',',':'),allow_nan=False)+'\n',encoding='utf-8',newline='\n')
