@@ -16,7 +16,7 @@ export function drawCentralSlobodskaya(s:Survey,activeGameCell?:string,overview=
  if(showArchiveBuildings)for(const item of source.owners){
   if(activeGameCell&&item.cell!==activeGameCell)continue;
   const house=localHouse(item.id);
-  const r=overview?house.placeOverview(s):house.place(s,"archive");
+  const r=overview?house.placeOverview(s):house.placeBase(s);
   groups++;sourceHeights+=r.sourceHeights;footprints+=r.footprintsOnly;
  }
  for(const [cell,tris] of Object.entries(roads)){

@@ -21,6 +21,8 @@ p.add_argument('--east-page',type=Path)
 args=p.parse_args()
 out=here.parent/args.corridor
 out.mkdir(exist_ok=True)
+evidence_file=out/'facade-evidence.json'
+facades=json.loads(evidence_file.read_text(encoding='utf-8-sig')) if evidence_file.exists() else {}
 page=json.loads(args.source_page.read_text(encoding='utf-8-sig'))
 assert page['tile']=='15/21491/9903' and page['frame']['id']=='perm-kondratovo-enu-v1'
 pages=[page]
@@ -243,9 +245,13 @@ for gid,group in sorted(nearby.items()):
     dest.parent.mkdir(parents=True,exist_ok=True)
     spec=('./' if dest.parent==out else f"../../{geo_owner.replace('/','-')}/{args.corridor}/")
     imports[gid]=spec+'g'+gid
+    profile=f'{{type:{compact(kind)},suppressBays:true'
+    if gid in facades:
+        profile+=",baseFacade:"+compact(facades[gid])
+    profile+='}'
     dest.write_text('import {roughOwner} from "../../../construction/rough-owner";\n'
           f'export const g{gid}=roughOwner({compact(doc)} as const,'
-          f'{{type:{compact(kind)},suppressBays:true}}, "{geo_owner}");\n',encoding='utf-8',newline='\n')
+          f'{profile}, "{geo_owner}");\n',encoding='utf-8',newline='\n')
     owners.append(dict(id=gid,cell=cid,fragments=fragments,heights=[p['h'] for p in parts],kind=kind))
     bound(cid,bb)
 

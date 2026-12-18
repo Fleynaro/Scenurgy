@@ -14,7 +14,7 @@ export function drawRaduzhnayaNorthwest(s:Survey,activeGameCell?:string,overview
  let groups=0,sourceHeights=0,footprints=0,roadTriangles=0;
  if(showArchiveShells)for(const item of source.owners){
   if(activeGameCell&&item.cell!==activeGameCell)continue;
-  const owner=localHouse(item.id); const r=overview?owner.placeOverview(s):owner.place(s,"archive");
+  const owner=localHouse(item.id); const r=overview?owner.placeOverview(s):owner.placeBase(s);
   groups++;sourceHeights+=r.sourceHeights;footprints+=r.footprintsOnly;
  }
  for(const [cell,tris] of Object.entries(roads)){
