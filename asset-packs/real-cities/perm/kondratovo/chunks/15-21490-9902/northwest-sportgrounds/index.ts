@@ -4,6 +4,7 @@ import { observedCard, Survey, type LOD, type Ink, type XYZ, type XZ } from "../
 import { nativeModel } from "../../../native-frame";
 import { sourcePoint } from "../../../coords";
 import records from "./source.json";
+import {drawNorthwestSportFrontage} from "./frontage";
 export type SportId = keyof typeof records.rings;
 type Quad = readonly [XZ,XZ,XZ,XZ];
 /** Native archive order is SE, SW, NW, NE for each of these three bounded
@@ -78,7 +79,7 @@ function materials(m:GalleryMesh):GalleryMesh{if(m.material==="real-cities:russe
  * the stream provider. Only one owner game cell may draw these three asset polygons. */
 export function buildNorthwestSportgrounds(lod:LOD,cell=sportgroundCell):GalleryModel{
  if(cell!==sportgroundCell)return {meshes:[],facts:{archivedSportsSurfaces:0}};
- const s=new Survey(lod);for(const draw of Object.values(northwestSportgroundDraw))draw(s);
+ const s=new Survey(lod);for(const draw of Object.values(northwestSportgroundDraw))draw(s);drawNorthwestSportFrontage(s,cell);
  return {meshes:s.model().meshes.map(materials),facts:{archivedSportsSurfaces:3,visibleExerciseClusters:records.exerciseStations.length}};
 }
 
