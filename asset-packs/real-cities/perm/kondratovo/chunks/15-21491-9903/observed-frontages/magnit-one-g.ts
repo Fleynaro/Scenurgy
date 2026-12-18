@@ -1,6 +1,36 @@
 import source from "./magnit-one-g.source.json";
 import {observedFrontage,sign,windows} from "../../../construction/observed-frontage";
-import type {VerifiedSource} from "../../../construction/observed-frontage";
+import type {FrontWall,VerifiedSource} from "../../../construction/observed-frontage";
+
+import {photoShowcase} from "../kama-frontages/photo-showcase";
+
+/** The side toward the small pavilion was not observed face-on. Its upper
+ * rhythm is visible from the west approach; the northeast station, looking
+ * back along the wall, resolves the long display between the intact brick
+ * piers. Distances are attached to the exact NW-to-NE cadastral edge. */
+function northPavilionFace(w:FrontWall){
+ const windowsSeen=[
+  {u:2.31,bw:1.04,p:1},{u:4.71,bw:1.05,p:1},{u:7.11,bw:1.10,p:1},
+  {u:9.66,bw:1.07,p:1},{u:12.06,bw:1.18,p:2},{u:14.48,bw:1.03,p:1},
+  {u:16.98,bw:1.04,p:1},{u:19.61,bw:1.22,p:2},{u:22.10,bw:1.19,p:2},
+ ] as const;
+ for(const [i,t] of windowsSeen.entries()){
+  const foot=i%3===0?3.29:3.34,head=i>=6?5.02:4.95;
+  windows(w,"northUpperSlot."+i,t.u-t.bw*.5,t.u+t.bw*.5,foot,head,t.p,
+   i%3===0?"smokeGlass":i%3===1?"glass2":"skyGlass","umber");
+ }
+ // The display stops before the corner and above the same brick/plinth
+ // course. It does not duplicate the real entrance on the chamfer.
+ w.wall("northDisplayReturn","deepMasonryReveal","deepBrick",10.88,22.64,.42,2.52,.022);
+ photoShowcase(w,{id:"northDisplayRibbon",left:11.09,right:22.42,bottom:.48,top:2.39,panes:7,
+  frame:"shopWalnut",lights:["glass2","smokeGlass","glass2","skyGlass","glass3"],
+  lower:{height:.70,paints:["shopWalnut","zinc"]},transom:2.096});
+ w.wall("northDisplayLintel","brickLintel","umber",10.91,22.57,2.39,2.54,.065);
+ sign(w,"northShopCaption","МАГНИТ",13.23,5.30,2.89,.34,"white",.115);
+ if(w.lod!=="far") for(const [i,u] of [2.4,5.6,8.35,11.21,14.25,17.1,20.23,22.44].entries()){
+  w.solid("northWallSquare."+i,"unlitExteriorFitting","darkBrick",u,2.831,.102,.136,.047);
+ }
+}
 
 /**
  * Eastern brick grocery photographed in September 2025. Edge 5 is the
@@ -9,10 +39,10 @@ import type {VerifiedSource} from "../../../construction/observed-frontage";
  */
 export const magnitOneG=observedFrontage(source as unknown as VerifiedSource,{
  heading:"Кондратово · Камская 1Г",category:"Магазины",
- description:"Кирпичный двухэтажный магазин. Угловое остекление, витрины на главном фасаде и кирпичная стена вдоль боковой парковки, сверенные с панорамами.",
- witnesses:["1408447485_649020842_23_1759224373","1408444317_649020606_23_1759224366","1408450348_649021133_23_1759224380","1408451410_649018708_23_1759222383","1408449591_649016249_23_1759222386"],
+ description:"Кирпичный двухэтажный магазин. Угловое остекление, кирпичная стена вдоль боковой парковки и отдельная длинная витрина на северной стороне. Над витриной отдельные высокие окна; входы остались на прежних местах.",
+ witnesses:["1408447485_649020842_23_1759224373","1408444317_649020606_23_1759224366","1408450348_649021133_23_1759224380","1408451410_649018708_23_1759222383","1408449591_649016249_23_1759222386","1408445624_649011477_23_1759222393","1408450235_649012971_23_1759224409"],
  mainInk:"darkBrick",base:"stone",roof:"roof",
- draw(w){
+ draw(w,mode){
   const l=w.length,i=w.edge;
   w.wall("parapet","metalRoofEdge","deepBrick",0,l,5.84,6,.033);
   if(i===3){
@@ -57,6 +87,8 @@ export const magnitOneG=observedFrontage(source as unknown as VerifiedSource,{
     for(const [k,u] of [.94,3.24,5.82].entries())w.solid("returnBracket"+k,"exteriorFitting","black",u,3.83,.070,.123,.048);
     w.solid("returnDoorLamp","exteriorFitting","white",9.47,2.9,.447,.061,.082);
    }
+  } else if(i===2&&mode==="panorama"){
+   northPavilionFace(w);
   } else if(i===1||i===2){
    // These unshowy return elevations are distinct from the public display fronts.
    for(const [k,t] of [.20,.73].entries())windows(w,"short"+k,l*t-.39,l*t+.39,3.76,4.83,1,"glass2","black");
