@@ -19,3 +19,43 @@ No original archive photo, geometry database, gate mechanism, bystander or vehic
 part of this pass. The area survey frame and its original road and parcel records are
 unchanged. All proportions called approximate above remain editable without changing
 authored geographic ownership.
+
+## 2025 street elevation review
+
+The east wall of the stepped №2 cascade (`105885168`) changes from a
+flat pale placeholder to a documented sequence of red lower piers, paired
+plain openings and projecting white loggias. Station
+`1408455753_649027152_23_1759222372` resolves the east run; the close
+north return is corroborated by `1408450348_649021133_23_1759224380`.
+The original earlier observations on edges 105/107/111/115/116 remain.
+No course, window or change in footprint is inferred on adjacent blind wings.
+
+The north side of №1 (`105867642`) has pale infill between brick risers,
+not a continuous white glazed face. Station
+`1408449710_649035381_23_1759225438` shows the narrow central risers,
+short paired stairwell openings, separate broad loggias, and a pink gabled
+porch above original entrance `2689872`. Its frontage is a pair of solid
+piers supporting a fascia and roof, with the entrance path beneath kept
+open. The covered steps, reverse elevation and the small dark wall
+hardware were not copied from the photograph. №6's late-season frontage
+remains largely obscured; its current builder was not changed by this pass.
+
+Each facade's measured stations retain ENU metres and source edge order.
+Bays are tied to the nearest visible plane, with widths and course heights
+estimated from that plane rather than exact building specifications. Near
+adds independent window sills, Mid keeps projections without sills and Far
+retains pigment rhythm and visible porch but simplifies glazing/returns.
+The roof and foundation source vertices and all eight + four mapped entry
+positions are unchanged. Independent builders generate 9,180 / 8,460 /
+4,240 triangles for №2 and 8,569 / 7,081 / 1,941 for №1 (Near / Mid / Far).
+Windows native Babylon checks used the same camera before and after the
+changes at Near/HD. Reproduce the registration and triangle budgets
+with `vitest run tests/unit/real-cities-east-street-elevations.test.ts`.
+
+Coverage refresh at 2026-12-18T13:55:57Z within 32 m of each owner:
+`4320688758` has 8 downloaded / 0 discovered-only stations. Two additional
+street sightlines converge on a kiosk approximately ENU (246, -376),
+outside the original footprint (east 247.74–251.23; north −381.74…−379.52 m).
+`6986000330` has 2 downloaded / 0 discovered-only stations, both obstructed.
+This describes the local catalog snapshot, not permanent survey absence;
+no search or downloading was scheduled by this check.
