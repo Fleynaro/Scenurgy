@@ -3,6 +3,7 @@ import {originalCapture,originalCamera} from "../../asset-packs/real-cities/perm
 import {anchorApron,anchorLaneWidth,anchorPaint} from "../../asset-packs/real-cities/perm/kondratovo/reference/north-road-profile";
 import {survey as contextSource} from "../../asset-packs/real-cities/perm/kondratovo/reference/survey-north";
 import {originalContext} from "../../asset-packs/real-cities/perm/kondratovo/reference/north-context";
+import {referenceObjects,photographGround} from "../../asset-packs/real-cities/perm/kondratovo/reference/reference-furniture";
 import {streetCard} from "../../asset-packs/real-cities/perm/kondratovo/surfaces-gallery";
 import {survey as primary} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21490-9903/streets/survey";
 describe("Original photograph A and one owned map tile",()=>{
@@ -25,6 +26,22 @@ describe("Original photograph A and one owned map tile",()=>{
   expect(base.meshes.some(m=>m.part.startsWith("preview/reference/"))).toBe(false);
   expect(comparison.meshes.some(m=>m.part.includes("preview/reference/")&&m.part.includes("road-711474-"))).toBe(true);
   for(const p of card.presets.filter(x=>x.values.view!=="original")) expect(p.values.northContext).toBe("off");
+ });
+ it("routes height choices independently from street/camera and keeps the archived comparison accessible",async()=>{
+  const modes:string[]=[];const card=streetCard((_lod,mode)=>{modes.push(String(mode));return {meshes:[]};});
+  const presets=card.presets.filter(p=>p.values.view==="original");expect(presets).toHaveLength(2);
+  const [photo,archive]=await Promise.all(presets.map(p=>card.build(p.values)));
+  expect(modes).toEqual(["panorama","archive"]);expect(photo!.stage!.camera).toEqual(archive!.stage!.camera);
+  expect(photo!.facts!["Height display"]).not.toEqual(archive!.facts!["Height display"]);
+ });
+ it("places evidence-backed comparison furniture on the expected street sides, not from one generic prop scatter",()=>{
+  expect(referenceObjects.nearCrossing[0]).toBeGreaterThan(0);
+  expect(referenceObjects.streetlight[1]).toBeLessThan(referenceObjects.pairedSigns[1]);
+  expect(referenceObjects.curbRailFar[0]).toBeLessThan(0);
+  expect(()=>photographGround(777,470)).toThrow();
+  const tags=originalContext("mid").meshes.flatMap(m=>m.surfaces?.map(r=>r.part)??[]);
+  expect(tags.some(id=>id.startsWith("referenceA.lowCrossing."))).toBe(true);
+  expect(tags.some(id=>id.startsWith("referenceA.publicVergeRail."))).toBe(true);
  });
  it("marks the visible 15 alternating bands inside the longer measured pedestrian route",()=>{
   const path=contextSource.objects.find(f=>f.id===anchorPaint.sourceId)!.paths[0]!;

@@ -4,22 +4,22 @@ import { roadSign } from "../../../../signs/public-street-signs";
 import { fixedPoints as points, groundEstimate, parkingSlots, publicGuardrail, shrubs, triangulate } from "./street-observations";
 /** The real lamp is a narrow black pole with a short raked arm, an extended angled head and a collar,
  * NOT the twin-head motorway lantern used by a nearby procedural style pack. */
-function lamp(d:Survey,id:string,x:number,z:number){
-  const at=(dx:number,y:number,dz:number):XYZ=>[x+dx,y,z+dz];
+export function lamp(d:Survey,id:string,x:number,z:number,heightScale=1,armScale=1){
+  const at=(dx:number,y:number,dz:number):XYZ=>[x+dx*armScale,y*heightScale,z+dz*armScale];
   d.rod(id+".base","poleFoot","black",at(0,0,0),at(0,.35,0),.098,.089);
   d.rod(id+".mast","lampMast","black",at(0,.12,0),at(0,6.52,0),.079,.047);
   d.rod(id+".arm","lampArm","black",at(0,6.44,0),at(-.63,7.06,.04),.055,.035);
   d.rod(id+".housing","lampShade","black",at(-.56,6.99,.04),at(-1.07,7.18,.06),.099,.071);
   if(d.lod!=="far")d.rod(id+".lens","lampOptic","white",at(-.68,6.96,.044),at(-1.00,7.09,.056),.067,.049);
 }
-function rail(d:Survey,a:XZ,b:XZ){
+export function rail(d:Survey,a:XZ,b:XZ,idPrefix="publicGuardrail"){
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.max(1,Math.round(length/2.5));
  const p=(u:number,y:number):XYZ=>[a[0]+u*(b[0]-a[0]),y,a[1]+u*(b[1]-a[1])];
- for(let i=0;i<=count;i++){const id="publicGuardrail.post."+i;
+ for(let i=0;i<=count;i++){const id=idPrefix+".post."+i;
    d.rod(id,"railPost","zinc",p(i/count,0),p(i/count,.90),.032);if(i===count)break;
-   d.rod("publicGuardrail.top."+i,"guardrail","zinc",p(i/count,.85),p((i+1)/count,.85),.025);
-   d.rod("publicGuardrail.low."+i,"guardrail","zinc",p(i/count,.25),p((i+1)/count,.25),.018);
-   if(d.lod!=="far")for(const sign of [-1,1])d.rod("publicGuardrail.diagonal."+i+"."+String(sign+1),"crossBrace","zinc",p(i/count,sign>0?.27:.82),p((i+1)/count,sign>0?.82:.27),.014);}
+   d.rod(idPrefix+".top."+i,"guardrail","zinc",p(i/count,.85),p((i+1)/count,.85),.025);
+   d.rod(idPrefix+".low."+i,"guardrail","zinc",p(i/count,.25),p((i+1)/count,.25),.018);
+   if(d.lod!=="far")for(const sign of [-1,1])d.rod(idPrefix+".diagonal."+i+"."+String(sign+1),"crossBrace","zinc",p(i/count,sign>0?.27:.82),p((i+1)/count,sign>0?.82:.27),.014);}
 }
 /** Leaf clumps around branches, not uniformly scaled billboards. The irregular ridge changes per whorl.
  * Every visual sample uses the same deterministic seed; reducing LOD removes twig clumps, not trees. */

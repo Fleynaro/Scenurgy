@@ -2,14 +2,15 @@ import type {GalleryModel} from "@scenurgy/asset-sdk";
 import type {PlanPoint} from "../coords";
 import {buildSurfaces,type StreetFeature,type StreetLod} from "../street-surface";
 import {survey} from "./survey-north";
+import {referenceFurniture} from "./reference-furniture";
 /** Comparison frame only. This file is NOT installed as a world chunk or an object
  * builder. These named source roads/lawns provide a neutral, removable foreground
- * between the original camera and the authored tile. No new buildings, fixtures,
+ * between the original camera and the authored tile. No new authored buildings,
  * parking spawn points, people or vehicles are authored in the northern tile. */
 export function originalContext(lod:StreetLod):GalleryModel{
  if(survey.usage!=="read-only-reference")throw Error("Non-context survey in reference preview");
  const layers=buildSurfaces(survey,undefined,lod);
- const projected:GalleryModel["meshes"][number][]=layers.meshes.map(m=>({...m,part:"preview/reference/"+m.part}));
+ const projected:GalleryModel["meshes"][number][]=[...layers.meshes,...referenceFurniture(lod).meshes].map(m=>({...m,part:"preview/reference/"+m.part}));
  // Photo-visible unmapped grass band: its west boundary is the actual east sidewalk;
  // its south end is the actual driveway to the residential arch, not an arbitrary park.
  // Only the defensible foreground portion seen on the reference is classified. The far
@@ -25,5 +26,5 @@ export function originalContext(lod:StreetLod):GalleryModel{
    projected.push({...m,part:"preview/estimated-surface/"+m.part});
  }
  return {meshes:projected,facts:{"Read-only visible source features":survey.objects.length,
-   "North foreground":"public archived surfaces only; eastern residential verge is inferred from photo and the archived sidewalk/driveway. Not an authored chunk."}};
+   "North foreground":"Archived public surfaces. Selected sign posts, streetlight, low parking-side planting rail and east verge inferred from the registered original image. Not an authored chunk."}};
 }
