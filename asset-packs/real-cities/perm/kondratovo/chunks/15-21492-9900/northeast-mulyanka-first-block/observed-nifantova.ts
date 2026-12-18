@@ -1,3 +1,4 @@
+import {drawNifantovaWestFace} from "./observed-nifantova-west";
 import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 import type {BaseFacadeStyle} from "../../../construction/base-facade";
 
@@ -40,6 +41,7 @@ function treatment(owner:string,part:string,w:Elevation):Treatment|undefined{
  * Source wall extents remain unchanged. Decorative pigment is tessellated
  * directly in the wall frame, never a texture sampled from a panorama. */
 export function drawObservedNifantovaWall(d:Survey,owner:string,part:string,faceKey:string,w:Elevation,style:BaseFacadeStyle):boolean{
+ if(drawNifantovaWestFace(d,owner,part,faceKey,w))return true;
  const type=treatment(owner,part,w);
  if(!type)return false;
  const dx=w.q[0]-w.p[0],dz=w.q[1]-w.p[1],L=Math.hypot(dx,dz),tx=dx/L,tz=dz/L;
