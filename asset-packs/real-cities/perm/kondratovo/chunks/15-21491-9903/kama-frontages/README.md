@@ -43,3 +43,15 @@ Independent checks used 1A stations `1408442277 / 1408444037 / 1408445624`;
 The source places each aperture rhythm on one known wall plane. Vertical bands
 are proportions of that photo-observed opening, not surveyed absolute
 elevations derived from an assumed vehicle camera height or local ground datum.
+
+## Public corner continuity
+
+Opposite saved approaches `1408445624`, `1408447664` and `1408450235`
+resolve the red cafe's narrow bays, its adjoining dark florist panel and the
+mostly opaque side. The florist at this corner is an exterior subdivision of
+owner 1956066021; it is not the independent flower owner 1580621614. The closed
+side leaf and cooler are visual only. For the dark part of owner 1580621664,
+front/side stations `1408447664` and `1408449591` distinguish separate glazing
+and the opaque southeast siding. Identifiable advertising imagery is not
+reproduced. Existing outline, roofs, paths, and previously verified pharmacy
+and green storefront geometry are not changed.
