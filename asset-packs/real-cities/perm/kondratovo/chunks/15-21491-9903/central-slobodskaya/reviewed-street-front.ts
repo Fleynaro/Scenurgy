@@ -2,15 +2,17 @@ import {Survey,type Ink,type XYZ,type XZ} from "../../../../../construction/obse
 import type {roughOwner} from "../../../construction/rough-owner";
 import roofMeshes from "./reviewed-roofs.json";
 import {furtherCentralFronts} from "./slobodskaya-front-evidence";
+import {middleSlobodskayaFronts} from "./middle-slobodskaya-evidence";
 
 
-export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable";porchAt?:number};
+export type StreetFrontWall={key:string;a:XZ;b:XZ;h:number;wall:Ink;style:"darkRibbon"|"atticRow"|"porch"|"veranda"|"quietRedWing"|"yellowPorch"|"longGlazedBay"|"hipFront"|"garageAnnex"|"steepGable"|"middleGabledEntry"|"warmGarageHip"|"middleShallowBay"|"middleBayWing"|"middleTallHip";porchAt?:number};
 type Roof={faces:number[][][];closures:number[][][];riseM:number};
 const roofs:Readonly<Record<string,Readonly<Record<string,Roof>>>>=roofMeshes;
 /** Key = archive part/polygon/source edge; these are original rail endpoints in ENU metres,
  * never reconstructed placements. The position of individual glazing and canopy panels is an optical estimate. */
 const fronts:Readonly<Record<string,readonly StreetFrontWall[]>>={
  ...furtherCentralFronts,
+ ...middleSlobodskayaFronts,
  "5518419477":[
   {key:"p0.d0.r0.w7",a:[607.84,-163.86],b:[616.41,-164.82],h:6,wall:"warmBrick",style:"darkRibbon"},
   {key:"p0.d0.r0.w1",a:[616.1,-165.77],b:[626.57,-167.04],h:6,wall:"warmBrick",style:"darkRibbon"},
@@ -98,7 +100,42 @@ function drawFront(s:Survey,id:string,w:StreetFrontWall){
   }
   rect("observedCreamPillar","sill",l-pillar,l,.42,3.12,.025);
  }
- if(w.style==="veranda")veranda();
+ function polyAttic(u:number,y:number,width:number,arch:boolean){
+  const verts:readonly (readonly [number,number])[]=arch?[[u-width*.50,y],[u+width*.50,y],[u+width*.42,y+.48],[u,y+.79],[u-width*.42,y+.48]]:
+   [[u-width*.50,y],[u+width*.50,y],[u,y+.66]];
+  for(let i=1;i+1<verts.length;i++){
+   const a=verts[0]!,b=verts[i]!,c=verts[i+1]!;
+   s.tri(prefix+".observedAtticOpen","observedAtticOpen","glass2",p(a[0],a[1],.035),p(b[0],b[1],.035),p(c[0],c[1],.035),n);
+  }
+  if(arch)rect("observedAtticMullion","shopWalnut",u-.024,u+.024,y,y+.67,.047);
+  windows++;
+ }
+ function porchLanding(u:number,tile:Ink){
+  const a=u-.77,b=u+.77;
+  rect("visibleEntry","door",u-.60,u+.60,.71,2.77,.029);
+  panes(u+.96,.64,1.10,2.56,1,"shopWalnut");entries++;
+  if(s.lod==="far")return;
+  s.box(prefix+".raisedLanding","observedEntryLanding",tile,p(u,.64,.63),du,dn,2.78,.14,1.28);
+  for(let t=0;t<4;t++)s.box(prefix+".raisedStep","observedEntryStair",tile,p(u,(4-t)*.076,1.25+t*.24),du,dn,1.52,(4-t)*.152,.278);
+  s.quad(prefix+".metalPorchCanopy","observedSmallPorchRoof","brownSlateRoof",p(u-1.42,3.21,.015),p(u+1.42,3.21,.015),p(u+1.42,2.91,1.31),p(u-1.42,2.91,1.31),[0,1,0]);
+  for(const u1 of [a,b])s.rod(prefix+".porchHandrail","observedEntryRail","shopWalnut",p(u1,1.45,1.04),p(u1,.79,2.20),.034,.030,5);
+ }
+ if(w.style==="middleGabledEntry"){
+  const u=l*(w.porchAt??.30);porchLanding(u,"warmBand");
+  panes(l*.61,l*.13,3.64,4.96,2,"shopWalnut");panes(l*.81,l*.14,1.16,2.41,2,"shopWalnut");
+  polyAttic(l*.51,6.32,1.07,true);
+ }else if(w.style==="warmGarageHip"){
+  rect("observedWarmRedGarage","terra",l*.65,l*.88,.28,2.39,.03);
+  if(s.lod!=="far")rect("observedGarageSeparator","russet",l*.764-.016,l*.764+.016,.28,2.39,.035);
+  panes(l*.77,l*.177,3.84,5.57,2,"sill");panes(l*.46,l*.172,1.80,3.19,2,"shopWalnut");panes(l*.175,l*.087,1.83,3.18,1,"shopWalnut");
+ }else if(w.style==="middleShallowBay"){
+  panes(l*.30,l*.12,2.98,4.23,2,"shopWalnut");panes(l*.70,l*.15,.96,2.27,2,"shopWalnut");
+  polyAttic(l*.51,6.37,1.00,true);
+ }else if(w.style==="middleBayWing")panes(l*.50,l*.62,1.04,2.52,3,"shopWalnut");
+ else if(w.style==="middleTallHip"){
+  panes(l*.36,l*.143,3.07,5.17,2,"shopWalnut");panes(l*.62,l*.146,3.13,5.18,2,"shopWalnut");
+  s.box(prefix+".visibleLongEave","observedLowEave","brownSlateRoof",p(l*.5,2.80,.25),du,dn,l*.91,.15,.57);
+ }else if(w.style==="veranda")veranda();
  else if(w.style==="quietRedWing")panes(l*.48,Math.min(l*.43,1.51),w.h<4?.96:3.72,w.h<4?2.16:5.19,2,"sill");
  else if(w.style==="yellowPorch"){
   if(w.porchAt!==undefined){porch(l*w.porchAt);panes(l*.29,Math.min(l*.40,2.35),1.03,2.33,2,"black");}
@@ -165,7 +202,7 @@ export function placeReviewedCentralPublicFront(s:Survey,id:string,owner:ReturnT
  const ids=new Set(houseFronts.map(w=>`rough${id}.${w.key}`));
  for(const key of Object.keys(houseRoofs))ids.add(`rough${id}.${key}.cap`);
  const core=owner.placeBase(new ReviewedPublicPlanePass(s,ids));
- const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"?"brownSlateRoof":"weatheredAnthraciteRoof";
+ const material:Ink=id==="5518419477"?"shopCharcoal":id==="1580396604"||id==="1580379904"||middleSlobodskayaFronts[id]!==undefined?"brownSlateRoof":"weatheredAnthraciteRoof";
  let roofRise=0,windows=0,entries=0;
  for(const [key,r] of Object.entries(houseRoofs)){
   roofRise=Math.max(roofRise,r.riseM);
