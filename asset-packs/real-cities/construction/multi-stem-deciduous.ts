@@ -9,7 +9,7 @@ const tau=Math.PI*2;
 const noise=(n:number)=>{const z=Math.sin(n*83.926+17.37)*41797.97;return z-Math.floor(z)};
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 function canopy(d:Survey,id:string,mid:XYZ,size:XYZ,ph:number,ink:Ink,small=false){
- const [rx,ry,rz]=size,near=d.lod==="near",far=d.lod==="far";
+ const [rx,ry,rz]=size,lod=d.wholeDistrictPreview?d.baseFacadeLod:d.lod,near=lod==="near",far=lod==="far";
  const sides=far?5:small?near?6:5:near?9:7,belts=far?3:small?3:near?5:4;
  const move=(a:number,t:number)=>{
   const c=Math.cos(a),s=Math.sin(a),h=Math.sin(t),y=Math.cos(t),w=1+h*(.11*Math.cos(3*a+ph+t)+.08*Math.sin(4*a-.7*ph+1.7*t));
@@ -34,7 +34,7 @@ function canopy(d:Survey,id:string,mid:XYZ,size:XYZ,ph:number,ink:Ink,small=fals
  }
 }
 export function multiStemDeciduous(d:Survey,id:string,p:MultiStemShape){
- const [e,n]=p.at,[rx,rz]=p.spread,h=p.height,low=p.crownBase,near=d.lod==="near",far=d.lod==="far",stems=p.stems,phase=p.phase,seed=p.seed;
+ const [e,n]=p.at,[rx,rz]=p.spread,h=p.height,low=p.crownBase,lod=d.wholeDistrictPreview?d.baseFacadeLod:d.lod,near=lod==="near",far=lod==="far",stems=p.stems,phase=p.phase,seed=p.seed;
  const stemSides=near?8:far?4:6,stemsDrawn=far?Math.max(2,stems-1):stems;
  for(let i=0;i<stemsDrawn;i++){
   const a=phase+i*tau/stems+.35*(noise(i+seed)-.5),dx=Math.cos(a),dz=Math.sin(a),salt=seed+19*i;
