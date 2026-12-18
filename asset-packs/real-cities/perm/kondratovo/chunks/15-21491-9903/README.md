@@ -9,3 +9,5 @@ compiled independently for camera streaming, not additional sources.
 - [Kamaskaya and Kultura frontage](kama-frontages/README.md): seven separately cataloged, street-observed exteriors.
 - [Southeast public frontages](southeast-public/README.md): four more independently identified owners, including two contiguous but distinct kiosks.
 - `surveyed-houses/` has pinned residential exteriors. Where obscured or not reviewed, the archive rendering remains the authoritative fallback.
+
+- [Kamskaya market forecourt](MARKET-FORECOURT.md): independently observed accessible paint and two virtual poses.
