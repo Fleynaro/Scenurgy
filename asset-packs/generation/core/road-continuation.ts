@@ -15,6 +15,7 @@ type Destination = Readonly<{ at: XZ; target: Town | Line; socket?: Span; score:
  * be reachable from the new mouth without leaving the old local network. */
 export type RuralReceiver = string
   | Readonly<{ id: string; shortEnd: XZ; width: number }>
+  | Readonly<{ id: string; dryCourse: Readonly<{ end: XZ; road: string }> }>
   | Readonly<{ id: string; chord: readonly [XZ, XZ] }>
   | Readonly<{ id: string; socket: readonly XZ[]; collector?: string; ruralTee?: true }>;
 const maxReach = 780;
@@ -271,23 +272,10 @@ function closeShortBreaks(
   emitted: Line[],
   native: (road: Line, end: XZ, previous: readonly Line[], receiver?: RuralReceiver) => boolean,
 ) {
-  const ends: ShortEnd[] = [];
-  for (const source of requested) {
-    const width = featureWidth(source);
-    if (source.id.startsWith("~auto:") || (source.height ?? 0) !== 0 || width < 7.2 || width >= 10.6)
-      continue;
-    for (const end of ["start", "end"] as const) {
-      if (source.continuation !== end && source.continuation !== "both") continue;
-      const at = source.points.at(end === "start" ? 0 : -1);
-      const from = source.points.at(end === "start" ? 1 : -2);
-      if (at && from && m(at, from) >= 24) ends.push({ source, end, at, from, width });
-    }
-  }
+  const ends = authorTerminals(requested);
   if (ends.length < 2) return;
   const index = spatialIndex(ends.map((value) => ({ bounds: boundsOf([value.at]), value })));
-  const claimed = new Set(emitted.flatMap((road) =>
-    [endKey(road.points[0]!), endKey(road.points.at(-1)!)],
-  ));
+  const claimed = usedTerminals(emitted);
   const mates = (source: ShortEnd) => index(expand(boundsOf([source.at]), shortReach)).filter((other) => {
     if (other.source === source.source || other.width !== source.width) return false;
     const length = m(source.at, other.at);
@@ -321,6 +309,146 @@ function closeShortBreaks(
     emitted.push(road);
     claimed.add(endKey(one.at));
     claimed.add(endKey(other.at));
+  }
+}
+
+
+function authorTerminals(requested: readonly Line[]) {
+  const ends: ShortEnd[] = [];
+  for (const source of requested) {
+    const width = featureWidth(source);
+    if (source.id.startsWith("~auto:") || (source.height ?? 0) !== 0 || width < 7.2 || width >= 10.6)
+      continue;
+    for (const end of ["start", "end"] as const) {
+      if (source.continuation !== end && source.continuation !== "both") continue;
+      const at = source.points.at(end === "start" ? 0 : -1);
+      const from = source.points.at(end === "start" ? 1 : -2);
+      if (at && from && m(at, from) >= 24) ends.push({ source, end, at, from, width });
+    }
+  }
+  return ends;
+}
+const usedTerminals = (emitted: readonly Line[]) => new Set(emitted.flatMap(road =>
+  [endKey(road.points[0]!), endKey(road.points.at(-1)!)],
+));
+
+
+const lakeReach = 620;
+const minimumTurnCosine = .927; // Keep changes of bearing within 22°, including departure and return.
+
+function singleBlockingLake(a: XZ, b: XZ, width: number, near: readonly Feature[]) {
+  const course = span(a, b);
+  const hits = near.filter(f => {
+    if (f.kind === "point" || (f.role !== "lake" && f.role !== "sea" && f.role !== "river")) return false;
+    const gap = width / 2 + (f.kind === "line" ? featureWidth(f) / 2 : 0);
+    return (f.kind === "area" && f.points.length >= 3 &&
+      [a, b].some(p => pointInPolygon(p, f.points))) ||
+      polyline(f).some(e => separation(course, e) <= gap);
+  });
+  const [lake] = hits;
+  return hits.length === 1 && lake?.kind === "area" && lake.role === "lake" &&
+    !lake.id.startsWith("~auto:") ? lake : undefined;
+}
+
+/** Build either flank from the authored shoreline envelope in the original
+ * road frame. These are dry alternatives, not a river span or an excuse
+ * to resize or fill the lake. Damp ground and acquired rights are surveyed
+ * again on every finished course before spending either socket. */
+function lakeCurves(one: ShortEnd, other: ShortEnd, lake: Area) {
+  const { at: a, width } = one, { at: b } = other, length = m(a, b);
+  const cx = (b.x - a.x) / length, cz = (b.z - a.z) / length;
+  const local = lake.points.map(p => ({
+    along: (p.x - a.x) * cx + (p.z - a.z) * cz,
+    across: (p.z - a.z) * cx - (p.x - a.x) * cz,
+  }));
+  const margin = width / 2 + 14, tangent = 28;
+  const entry = Math.min(...local.map(p => p.along)) - margin - 6;
+  const exit = Math.max(...local.map(p => p.along)) + margin + 6;
+  if (entry <= 83 || length - exit <= 83) return [];
+  const ranks = [
+    Math.min(...local.map(p => p.across)) - margin,
+    Math.max(...local.map(p => p.across)) + margin,
+  ].sort((x, y) => Math.abs(x) - Math.abs(y));
+  const lead = ({ at, from }: ShortEnd) => {
+    const d = tangent / m(at, from);
+    return { x: mm(at.x + (at.x - from.x) * d), z: mm(at.z + (at.z - from.z) * d) };
+  };
+  const stops = [tangent, entry, exit, length - tangent], stations: number[] = [];
+  const ease = (v: number) => v * v * (3 - 2 * v);
+  for (let i = 0; i < 3; i++) {
+    const left = stops[i]!, right = stops[i + 1]!, n = Math.ceil((right - left) / 38);
+    if (n < 1) return [];
+    for (let k = 1; k <= n; k++) {
+      if (i === 2 && k === n) break;
+      stations.push(left + (right - left) * (k / n));
+    }
+  }
+  return ranks.flatMap(side => {
+    // Shed a high-angle diversion that would have to trade a harmless gap
+    // for a new mountain pass or a long loop around the wrong shore.
+    if (Math.abs(side) > Math.min(128, .78 * Math.min(entry - tangent, length - exit - tangent)))
+      return [];
+    const points = [a, lead(one), ...stations.map(s => {
+      const f = s < entry ? ease((s - tangent) / (entry - tangent))
+        : s > exit ? ease((length - tangent - s) / (length - tangent - exit)) : 1;
+      return { x: mm(a.x + s * cx - side * f * cz), z: mm(a.z + s * cz + side * f * cx) };
+    }), lead(other), b];
+    let cost = 0;
+    for (const [i, p] of points.entries()) {
+      const next = points[i + 1], previous = points[i - 1];
+      if (next) cost += m(p, next);
+      if (next && previous && outward(p, previous, next) < minimumTurnCosine) return [];
+    }
+    return cost <= length * 1.25 ? [{ points, cost }] : [];
+  }).sort((x, y) => x.cost - y.cost);
+}
+
+function closeLakeBreaks(
+  draft: VectorMap,
+  requested: readonly Line[],
+  local: (box: Bounds) => readonly Feature[],
+  emitted: Line[],
+  native: (road: Line, end: XZ, previous: readonly Line[], receiver?: RuralReceiver) => boolean,
+) {
+  const ends = authorTerminals(requested);
+  if (ends.length < 2) return;
+  const index = spatialIndex(ends.map(value => ({ bounds: boundsOf([value.at]), value })));
+  const claimed = usedTerminals(emitted);
+  const compatible = (source: ShortEnd) => index(expand(boundsOf([source.at]), lakeReach)).filter(other => {
+    if (source.source === other.source || source.width !== other.width) return false;
+    const length = m(source.at, other.at);
+    return length >= 280 && length <= lakeReach &&
+      outward(source.at, source.from, other.at) >= .996 &&
+      outward(other.at, other.from, source.at) >= .996;
+  });
+  for (const one of ends) {
+    if (claimed.has(endKey(one.at))) continue;
+    const candidates = compatible(one), other = candidates[0];
+    if (candidates.length !== 1 || !other || claimed.has(endKey(other.at))) continue;
+    const matches = compatible(other);
+    if (matches.length !== 1 || matches[0] !== one) continue;
+    const { at: a, width } = one, { at: b } = other;
+    const box = expand(boundsOf([a, b]), 174);
+    const around = [...local(box), ...emitted.filter(r => touches(box, featureBounds(r)))].sort(compareId);
+    const lake = singleBlockingLake(a, b, width, around);
+    if (!lake) continue;
+    const alternatives = lakeCurves(one, other, lake);
+    if (!alternatives.length) continue;
+    const rights = publicReservations(around, false, true);
+    const land = new LandSurface(new Landscape({ ...draft, features: around }));
+    const first = span(a, one.from), destination = { at: b, target: other.source, socket: span(b, other.from), score: 0 };
+    for (const { points } of alternatives) {
+      if (!accepts(points, width, land, rights, one.source, first, destination)) continue;
+      const road = {
+        kind: "line", role: "road", id: tailId(one.source, one.end) + ":lake-bypass", width, points,
+      } satisfies Line;
+      if (!native(road, a, emitted, { id: one.source.id, dryCourse: { end: b, road: other.source.id } }))
+        continue;
+      emitted.push(road);
+      claimed.add(endKey(a));
+      claimed.add(endKey(b));
+      break;
+    }
   }
 }
 
@@ -387,6 +515,7 @@ export function continueRoads(draft: VectorMap, local: (box: Bounds) => readonly
     }
   }
   closeShortBreaks(draft, requested, local, emitted, native);
+  closeLakeBreaks(draft, requested, local, emitted, native);
   return emitted;
 }
 

@@ -133,16 +133,88 @@ function shortMouth(
     Math.abs(one.y - other.y) <= .001 && coherent(one.section, other.section);
 }
 
+
+/** Traverse just the proposed dry road and the physical mouths at its
+ * original tips. Generic town reachability could incorrectly certify two
+ * disconnected halves linked via another publisher's roads. The entire
+ * bypass must be its own connected, ordinary, at-grade motor course. */
+function completeDryCourse(
+  pieces: readonly RoadPiece[],
+  which: Line,
+  start: XZ,
+  receiver: Extract<RuralReceiver, { dryCourse: unknown }>,
+) {
+  const end = receiver.dryCourse.end;
+  const marked = new Set(which.points.map(station));
+  const root = station(start), goal = station(end);
+  if (root === goal || !marked.has(root) || !marked.has(goal)) return false;
+  const course = new Map<string, Set<string>>(), originals = new Map<string, Set<string>>();
+  const owned = new Set<string>(), terminals = new Map<string, Set<string>>();
+  const bind = (map: Map<string, Set<string>>, at: string, to: string) => {
+    const row = map.get(at) ?? new Set();
+    row.add(to);
+    map.set(at, row);
+  };
+  for (const piece of pieces) {
+    const { source, route } = piece, where = station(piece.at);
+    const dryRoad = source === which.id;
+    if (dryRoad && (piece.classId === "bridge" || route.tram?.length ||
+        route.links.some(l => l.deck || l.use || l.transitOnly))) return false;
+    const localHub = piece.classId === "junction" && marked.has(where);
+    if (!dryRoad && !localHub && source !== receiver.id && source !== receiver.dryCourse.road) continue;
+    for (const edge of route.links) {
+      if (edge.deck || edge.use || edge.transitOnly || edge.width !== which.width) continue;
+      const a = station(worldPort(piece, edge.from)), b = station(worldPort(piece, edge.to));
+      const n = route.nodes[edge.from]!, m = route.nodes[edge.to]!;
+      // Keep precise vertical identity at both mouth sockets and at every
+      // middle station; a different level is not a connected passage.
+      const u = a + ":" + Math.round((piece.at.y + n.y) * 1000);
+      const v = b + ":" + Math.round((piece.at.y + m.y) * 1000);
+      if (u === v) continue;
+      if (dryRoad || localHub) {
+        bind(course, u, v); bind(course, v, u);
+        if (dryRoad) { owned.add(u); owned.add(v); }
+        if (a === root || a === goal) bind(terminals, a, u);
+        if (b === root || b === goal) bind(terminals, b, v);
+      } else {
+        bind(originals, source, u); bind(originals, source, v);
+      }
+    }
+  }
+  const reaches = (from: readonly string[]) => {
+    const seen = new Set(from), pending = [...from];
+    for (const p of pending) for (const v of course.get(p) ?? [])
+      if (!seen.has(v)) { seen.add(v); pending.push(v); }
+    return seen;
+  };
+  const first = [...terminals.get(root) ?? []], last = [...terminals.get(goal) ?? []];
+  if (first.length !== 1 || last.length !== 1 || owned.size < 4) return false;
+  // At a mouth, one ordinary existing road shares the exact no-trim
+  // socket (or one port of its two-arm fillet) with this proposal.
+  const mouth = (p: string, address: string, source: string) => {
+    const hub = pieces.find(q => q.classId === "junction" && station(q.at) === address);
+    if (hub && hub.route.links.length !== 2) return false;
+    const socket = originals.get(source);
+    return socket?.has(p) || [...course.get(p) ?? []].some(q => socket?.has(q));
+  };
+  if (!mouth(first[0]!, root, receiver.id) || !mouth(last[0]!, goal, receiver.dryCourse.road)) return false;
+  const reached = reaches(first);
+  return reached.has(last[0]!) && [...owned].every(p => reached.has(p));
+}
+
 /** Verify the very same native graph that will trim and render the mouth.
  * An XZ endpoint inside a settlement polygon is not itself a connection:
  * the real owner must still fit the receiving arms, and both attached
  * materials must survive lane projection. No page is requested here. */
 export function ruralPort(which: Line, terminal: XZ, survey: (bounds: Bounds) => Survey, receiver?: RuralReceiver) {
   const point = (at: XZ) => survey(pageBounds(owner(at)));
-  const local = point(terminal);
+  const plannedCourse = receiver && typeof receiver !== "string" && "dryCourse" in receiver ? receiver : undefined;
+  const local = plannedCourse ? survey(expand(boundsOf(which.points), 112)) : point(terminal);
   try {
     const graph = streets({ ...local, surveyAt: point, transitAt: survey }, local.surface);
-    if (graph.issues.some(i => i.source === which.id)) return false;
+    if (graph.issues.some(i => i.source === which.id ||
+      (plannedCourse && (i.source === plannedCourse.id || i.source === plannedCourse.dryCourse.road)))) return false;
+    if (plannedCourse) return completeDryCourse(graph.pieces, which, terminal, plannedCourse);
     if (receiver && typeof receiver !== "string" && "shortEnd" in receiver)
       return shortMouth(graph.pieces, terminal, which, receiver, local.contextAt);
     const links=new Map<string,{ to:string, rural:boolean, real:number }[]>();
