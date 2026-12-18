@@ -1,0 +1,99 @@
+{
+  "tile": "15/21490/9902",
+  "layer": "landuse_a/urban-sportground",
+  "rings": {
+    "464340": [
+      [
+        0.45526123046875,
+        0.70147705078125
+      ],
+      [
+        0.42791748046875,
+        0.70050048828125
+      ],
+      [
+        0.42938232421875,
+        0.64630126953125
+      ],
+      [
+        0.45672607421875,
+        0.64678955078125
+      ]
+    ],
+    "477258": [
+      [
+        0.42840576171875,
+        0.69561767578125
+      ],
+      [
+        0.40643310546875,
+        0.69512939453125
+      ],
+      [
+        0.40740966796875,
+        0.65362548828125
+      ],
+      [
+        0.42938232421875,
+        0.65460205078125
+      ]
+    ],
+    "477260": [
+      [
+        0.40643310546875,
+        0.69512939453125
+      ],
+      [
+        0.39031982421875,
+        0.69464111328125
+      ],
+      [
+        0.39129638671875,
+        0.66339111328125
+      ],
+      [
+        0.40692138671875,
+        0.66387939453125
+      ]
+    ]
+  },
+  "stations": [
+    "1408394710_648979409_23_1759223498",
+    "1408397448_648978454_23_1759223495",
+    "1408392038_648981026_23_1759223503",
+    "1408390404_648983653_23_1759223508"
+  ],
+  "exerciseStations": [
+    {
+      "x": -143.22,
+      "z": 161.55,
+      "kind": "twinUpright"
+    },
+    {
+      "x": -144.1,
+      "z": 157.99,
+      "kind": "highBars"
+    },
+    {
+      "x": -145.4,
+      "z": 162.17,
+      "kind": "steppers"
+    },
+    {
+      "x": -146.6,
+      "z": 158.8,
+      "kind": "openHandles"
+    },
+    {
+      "x": -147.04,
+      "z": 161.9,
+      "kind": "steppers"
+    },
+    {
+      "x": -148.71,
+      "z": 159.04,
+      "kind": "openHandles"
+    }
+  ],
+  "qualification": "Archive quadrilateral footprint is exact at source precision. Public panoramas establish ground colours, ball-stop frames, one visible basketball assembly and a cluster of blue and silver exercise machines. The exercise court's short local northern pavement extension, equipment layout, frame spacing and heights are approximations, not measured construction plans. No camera image is present in any material. No unobserved far goals, games or markings assumed."
+}
