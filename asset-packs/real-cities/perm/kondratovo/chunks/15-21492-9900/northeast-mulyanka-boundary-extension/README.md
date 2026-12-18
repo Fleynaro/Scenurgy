@@ -15,3 +15,26 @@ old street surface. The two components are not declared joined to each other;
 road widths are nominal and physical routes, traffic or access rights are
 not modelled. No source panoramas or raw archive pages are committed.
 `python compile.py --check` reproduces the partition.
+
+## Northern connector above the first extension
+
+The same MapToGame vector page supplies the remaining 492.996 m surveyed loop
+via source axes 10721896, 7678982 and 3691711. The two interior joins are native
+shared vertices (1122.3975 E / 1785.7159 N and 1162.3905 E / 1864.1321 N), not
+snap estimates or bridges across a gap. The road continues both previous caps;
+the northern approach beyond the second shared point is not inferred. Road
+widths are the existing class-based preview widths, not surveyed kerb lines.
+The conflicting short line 15358300 is not brought across building 4123372412.
+
+Twenty separately owned catalogue groups preserve 21 complete measured parts
+from 15/21492/9900 (including both original parts of 4126255292). They remain
+archive envelopes, with heights 3–6 m. No facade, terrain survey, access rights,
+unseen objects, photographs or car/people data are asserted. The roofs are exact
+triangulations of the source footprints. The original framing is unchanged;
+the north can be viewed when flying there at chunk LODs, or in the full model
+when chunk streaming is disabled. Switching archive buildings off keeps the
+surveyed streets.
+
+Recompile the deterministic, millimetre-scale ground bake with
+`python compile-corridor.py --check`. The output checks centerline continuity,
+old-boundary contact, duplicate coverage, and zero footprint/road overlap.
