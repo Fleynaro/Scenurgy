@@ -1,5 +1,6 @@
 import type { Asset, Values, XZ } from "../contracts";
 import type { Parcel } from "./frontage";
+import { staffWalkHalf } from "./industrial-staff";
 import { workyardPerimeter } from "./industrial-production";
 import { offset, relative } from "./metric";
 import type { Slot } from "./pockets";
@@ -110,6 +111,10 @@ export function fitCompactOutfit(pad:Slot,original:readonly Slot[],extra:readonl
   const outer=depth/2-reach/2, half=(padWidth+1.12)/2;
   const apronFront=Number(raw.bankFront)-reach/2;
   const slabBack=apronFront-Number(raw.padDepth);
+  const staff=typeof raw.staffX==="number"?raw.staffX:undefined;
+  const staffStart=typeof raw.staffStart==="number"?raw.staffStart:Infinity;
+  const crossesStaff=(b:Box)=>staff!==undefined&&b.left<staff+staffWalkHalf&&
+    b.right>staff-staffWalkHalf&&b.front>staffStart-.006;
   const occupied:Box[]=[];
   for(const slot of original){
     const asset=stock.get(slot.id);
@@ -121,10 +126,10 @@ export function fitCompactOutfit(pad:Slot,original:readonly Slot[],extra:readonl
     const b=measured(slot,asset,pad.at,yaw);
     if(b.left< -half+.035||b.right>half-.035||b.rear<outer-depth+.025||b.front>outer-.025)return false;
     if(compactPerimeterId(slot.id)){
-      if(b.front>outer-1&&b.left<3.52&&b.right> -3.52)return false;
+      if(b.front>outer-1&&(b.left<3.52&&b.right> -3.52||crossesStaff(b)))return false;
       continue;
     }
-    if(!(b.right< -6||b.left>6)||b.rear<slabBack+.03||b.front>apronFront-.03||
+    if(crossesStaff(b)||!(b.right< -6||b.left>6)||b.rear<slabBack+.03||b.front>apronFront-.03||
       b.left< -padWidth/2+.03||b.right>padWidth/2-.03)return false;
     if(occupied.some(o=>b.left<o.right+.06&&b.right>o.left-.06&&
       b.rear<o.front+.06&&b.front>o.rear-.06))return false;

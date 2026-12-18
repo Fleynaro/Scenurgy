@@ -31,3 +31,25 @@ The integration fixtures use seeds 1 and 3 with different access streets.
 They check structural programme selections, footprint/LOD stability,
 indexed thresholds and sidewalk contact, explicit zero and optional-stock
 refusal without changing roads or existing industrial uses.
+
+## Separate crew doors in compact workshop courts
+
+A compact industrial court may retain its old goods entrance and gain a
+separate pedestrian gate with a continuous staff walk. The existing van
+crossing and its frontage do not move. The hall's outer door, both gaps of
+the required fence, and the physical walk to the native sidewalk must agree
+before any of the package is published. A warehouse keeps bearing-supported
+loads on the other bank; a workshop keeps the extractor and control cabinet
+there instead. The unchanged centre lane remains available for vehicles.
+
+Use the same certified stock on a suitable inferred work street inside a
+drawn city. Mature trees, unapproved land, an explicit zero industrial
+control, active held frontages and unsuitable geometry do not move. Where
+either the staff/yard link or the complete enclosure fails, keep the
+previous workshop and its own earlier operational stock. There are no
+vehicle spawns and no new street cuts.
+
+[Native contact tests](../../../tests/integration/vector/russian-compact-staff-workyards.test.ts)
+measure the working route, gate triangles, separate materials and the unchanged
+motor approach in both the inferred River Town and Industrial Tram Campus
+examples as Near, Mid and Far detail levels change.

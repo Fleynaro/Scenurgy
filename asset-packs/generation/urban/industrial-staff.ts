@@ -34,11 +34,14 @@ function limits(stock: Asset, part: string) {
  * @param pad - Existing owned apron, its grade and forecourt direction unchanged.
  * @param yaw - Shared street-facing parcel rotation, radians.
  * @param free - Certified that a small new shoulder crosses no protected or pinned land.
+ * @param centred - Explicit side of a one-door, centred compact hall. Every
+ * ordinary multi-bay call still uses its hall's separate outer flank.
  * @returns A staff door and complementary narrow strip as one optional pair.
  * Neither is a right to widen a loading apron or redesign a public street. */
 export function staffApproach(
   hall: Slot, pad: Slot, yaw: number,
   free: (point: XZ, width: number, length: number) => boolean,
+  centred?:StaffEntry,
 ): readonly [Slot, Slot] {
   const shell = hall.options[0], table = pad.options[0];
   const a = shell?.params, b = table?.params;
@@ -53,8 +56,9 @@ export function staffApproach(
       a.enclosure !== "closed" || a.profile !== "rect" || a.floors !== 1 || a.bodies !== 1)
     return keep;
   const local = relative(pad.at, yaw, hall.at);
-  if (Math.abs(local.x) < 0.5) return keep; // No outer flank distinct from a central lane.
-  const side: StaffEntry = local.x < 0 ? "left" : "right";
+  const side: StaffEntry|undefined = Math.abs(local.x)<.5 ? (count===1?centred:undefined)
+    : local.x<0?"left":"right";
+  if(!side)return keep;
   const wing = staffDoorX(w, side);
   const x = local.x + wing;
   // Up to three portals: the outermost secondary interval is approximately

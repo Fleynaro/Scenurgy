@@ -19,6 +19,9 @@ const industrial = ["industrial"] as const, municipal = ["service"] as const;
 const rise = 0.23;
 const workyardApproach = ":workyard:approach", municipalApproach = ":fleet-service:approach";
 const compactApproach = ":compact-workyard:approach";
+// A complete staff-side compound and the original staffed-or-bare
+// frontage are separate offers. No native veto loses existing stock.
+const compactStaffFallback = new WeakMap<Slot,readonly Slot[]>();
 
 /** Both private approaches use the same certified public kerb drop. */
 export const workyardApproachId = (id: string) =>
@@ -154,12 +157,30 @@ export function industrialCourt(lot: Parcel, input: PageInput, survey: FuelSurve
     };
     const offer = [hall, approach(head, compactApproach)];
     if (!offer.every(s => sameOwner(s.at, at))) return;
-    if (inferred || c.industry === 0) return offer;
-    // Keep the original legal workshop and road even if the bounded
-    // operational stock does not fit the remaining side of the local bay.
-    const extra = compactWorkyard(lot, head, padWidth, rise, store, older, basis,
-      point => sameOwner(point, at));
-    return [...offer, ...extra];
+    const prior = inferred || c.industry===0 ? offer : [...offer,
+      ...compactWorkyard(lot,head,padWidth,rise,store,older,basis,p=>sameOwner(p,at))];
+    if(c.industry===0 || (c.urbanDetail??1)<.56 || (c.industry??.42)<.38 ||
+       inferred&&lot.districtBias!=="work")return prior;
+    // A completed staff entrance does not recreate the motor cut. Its
+    // exclusive walk uses the approved apron and touches the original
+    // sidewalk at the existing lip. Survey both sides in stable order.
+    const free=(p:typeof at,w:number,d:number)=>{
+      const ring=corners(offset(offer[1]!.at,yaw,p.x,p.z),yaw,w,d),bounds=boundsOf(ring);
+      return !input.protectedLand?.(ring)&&
+        !input.reservations.some(r=>r.id.startsWith("pin:")&&touches(bounds,r.bounds))&&
+        (inferred?!input.landUseOverlap?.(ring,LAND_USES):!!covers?.(ring,permitted));
+    };
+    const hand=basis("staff-shoulder")<.5?"left":"right";
+    for(const side of [hand,hand==="left"?"right":"left"] as const){
+      const [body,pad]=staffApproach(hall,offer[1]!,yaw,free,side);
+      const staff=pad.options[0]?.params?.staffX;
+      if(typeof staff!=="number")continue;
+      const full=compactWorkyard(lot,head,padWidth,rise,store,older,basis,p=>sameOwner(p,at),staff);
+      if(full.filter(s=>compactEquipment(s.id)).length!==2||!full.some(s=>compactPerimeterId(s.id)))continue;
+      compactStaffFallback.set(body,prior);
+      return [body,pad,...full];
+    }
+    return prior;
   }
   /** Reuse the exact grade and ownership for separate staff access. */
   const fitStaff = (hall: Slot, pad: Slot) => staffApproach(hall, pad, yaw, (p, w, length) => {
@@ -280,6 +301,20 @@ export async function resolveWorkyard(
 ) {
   const hall = preferred.find(s => s.options[0]?.params?.staffEntry !== undefined);
   const apron = preferred.find(s => s.options[0]?.params?.staffX !== undefined);
+  const previous = preferred[0]&&compactStaffFallback.get(preferred[0]);
+  if(previous&&hall&&apron){
+    const whole=new Map<string,Asset>();
+    const ordinary=[hall,apron],extra=preferred.filter(s=>compactOutfitId(s.id));
+    for(const slot of preferred){
+      const option=slot.options[0];if(!option)break;
+      const found=await resolve(slot,option);
+      if(found.issue||!workyardStockFits(slot,found.asset))break;
+      whole.set(slot.id,found.asset);
+    }
+    if(whole.size===preferred.length&&occupiedStaffJoint(whole,hall,apron,yaw)&&
+       fitCompactOutfit(apron,ordinary,extra,whole,yaw))return {slots:[...preferred],stock:whole};
+    return resolveWorkyard(previous,yaw,resolve);
+  }
   const logistics = preferred.find(s=>logisticsApproachId(s.id));
   if (logistics) {
     // A dispatch address is new; unlike an already installed workshop it
