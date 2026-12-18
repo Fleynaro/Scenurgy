@@ -56,8 +56,8 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const extension=expand&&Object.hasOwn(northeastExpansionCellBounds,id);
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load){
   if(!extension)throw Error("Unknown game cell.");
-  const s=new Survey(lod);drawNortheastExpansion(s,id);
-  return nativeModel({meshes:s.model().meshes,facts:{gameCell:id,nativeOwnerDraws:0,draftOwnerDraws:0,lod}});
+  const s=new Survey(lod),nativeOwnerDraws=drawNortheastExpansion(s,id);
+  return nativeModel({meshes:s.model().meshes,facts:{gameCell:id,nativeOwnerDraws,draftOwnerDraws:0,lod}});
  }
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
  // Suppress clipped source-axis fragments also in adjacent game cells, but import the detailed feature once per owner.
@@ -73,7 +73,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[])]):detailedCrossingAxes;
  const westMouth=v.heightMode!=="archive"&&id==="x2-z2"?await import("../chunks/15-21490-9902/northeast-kamskaya-west-mouth"):undefined;
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
- if(extension)drawNortheastExpansion(s,id);
+ const expansionOwnerDraws=extension?drawNortheastExpansion(s,id):0;
  await drawDraftJobs(jobs,drafts,"panorama");
  if(v.heightMode!=="archive"&&id==="x-1-z-1"){
   const {drawSixANorthVerge}=await import("../chunks/15-21490-9902/north-six-a-verge");
@@ -150,5 +150,5 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  if(id==="x-1-z-1"){const {ownedNorthernApron}=await import("../chunks/15-21490-9902/public-parking-apron");const apron=ownedNorthernApron();if(apron)detail.push(apron);}
  if(id===northSlot){const {ownedNorthernStreet}=await import("../chunks/15-21490-9902/reviewed-corridor");detail.push(...ownedNorthernStreet(lod).meshes);
   if(north){const {originalContext}=await import("../reference/north-context");detail.push(...originalContext(lod,false,false).meshes);}}
- return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...drafts.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length,draftOwnerDraws:jobs.length,lod}});
+ return nativeModel({meshes:[...arc.meshes,...s.model().meshes,...drafts.model().meshes,...detail],facts:{gameCell:id,nativeOwnerDraws:owners.length+expansionOwnerDraws,draftOwnerDraws:jobs.length,lod}});
 };

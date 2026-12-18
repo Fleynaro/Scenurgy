@@ -68,3 +68,18 @@ it("frames the same legacy and extended views with or without streaming", async 
   expect(full.stage?.camera).toEqual(expected);
   expect((await card.spatial!.open({...expanded,heightMode:"archive"})).model.stage?.camera).toEqual(overview);
 });
+it("has one Yablokova 4 owner, the same full and streamed facade, and an independent asset card",async()=>{
+  const key="x9-z7",prefix="kondratovo.5733085417.",mode={...v,lod:"far",heightMode:"panorama"};
+  const collect=(m:GalleryModel)=>m.meshes.flatMap(g=>(g.surfaces??[]).filter(s=>s.part.startsWith(prefix)).map(s=>[
+    s.part,Array.from(g.indices.subarray(s.firstIndex,s.firstIndex+s.indexCount)).flatMap(i=>Array.from(g.positions.subarray(i*3,i*3+3))),
+  ]));
+  const owner=await card.spatial!.cell(mode,key,"far");
+  expect(owner.facts?.nativeOwnerDraws).toBe(1);
+  expect(collect(owner).length).toBeGreaterThan(0);
+  expect(collect(owner)).toEqual(collect(await card.build(mode)));
+  expect(collect(owner)).toEqual(collect(await card.spatial!.cell(mode,"overview","far")));
+  expect(collect(await card.spatial!.cell(mode,"x9-z8","far"))).toEqual([]);
+  const standalone=catalog.find(c=>c.id==="perm-kondratovo-yablokova-4")!;
+  expect(standalone.spatial).toBeUndefined();
+  expect((await standalone.build(mode)).facts?.sourceGroup).toBe("5733085417");
+});
