@@ -7,6 +7,7 @@ export const owner=observedFrontage(ref,{
  description:"Обе исходные части 75 и 54 м. Серые панели, светлые вставки и оранжевые лоджии сверены по публичным видам, расположение входов не додумано.",
  witnesses:["1408619055_648833027_23_1727948806","1408616082_648834958_23_1727948837","1408616474_648826991_23_1758367449"],
  mainInk:"baseGray",base:"civicFoundation",roof:"weatheredAnthraciteRoof",gableInk:"baseGray",
+ useFacadeBudget:true,
  partNamespace:"archivePodlesnayaEastTower",
  draw(w,mode){
   const L=w.length,h=w.top,[dx,dz]=w.outward;
@@ -17,6 +18,7 @@ export const owner=observedFrontage(ref,{
   const stripe=(n:number):Ink=>orangeFace&&(n===0||n===4||n===8)?"terra":pastel[(n*5+w.edge*2+(h>60?0:1))%pastel.length]!;
   // Preserve the archive envelope. Light/divider panels are inset material bands, not bent roof or stacked grids.
   for(let n=0;n<count;n++){
+   if(w.lod==="far"&&n%2!==0)continue;
    const k=L*(n+.5)/count,c=L/count,left=k-c*.46,right=k+c*.46;
    if(w.lod!=="far")w.wall("panel"+n,"mutedCladdingPanel",stripe(n),left,right,.48,h-.21,.021);
    for(let f=0;f<floors;f++){
@@ -29,6 +31,7 @@ export const owner=observedFrontage(ref,{
      w.wall(key+".shade","shadowedLoggia","shopCharcoal",left,right,lo+.045,hi,.065);
     }
     w.wall(key+".glass","windowGlazing",(f*7+n*13)%16===0?"glass":"glass2",a,b,lo,hi,.090);
+    if(w.lod==="far")continue;
     const s=.044;
     w.wall(key+".L","windowTrim",ink,a-s,a,lo-s,hi+s,.098);
     w.wall(key+".R","windowTrim",ink,b,b+s,lo-s,hi+s,.098);
