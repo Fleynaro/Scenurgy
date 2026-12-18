@@ -11,4 +11,4 @@ export const artemyevskayaPublicCellBounds={ [shell.cell]:shell.bounds };
 const base=observedCard("perm-kondratovo-artemyevskaya-public-4555975471","Кондратово, общественное строение у Артемьевской",
  "Пермь / Кондратово / Артемьевская","Исходный шестиметровый объём MapToGame. Назначение, входы и фасады не уточнялись.",lod=>shell.card.build({lod}));
 export const artemyevskayaPublicShell={...shell,card:base};
-export function drawArtemyevskayaPublicShell(s:Survey,cell?:string){return shell.place(s,cell);}
+export function drawArtemyevskayaPublicShell(s:Survey,cell?:string,base=false){return base?shell.placeBase(s,cell):shell.place(s,cell); }

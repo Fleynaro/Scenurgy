@@ -16,7 +16,7 @@ export const yablokovaHousingCellBounds=Object.freeze(extents);
 
 /** Emit each whole source group exactly once, in its deterministic owner cell.
  * Combined preview uses the same builders. No road or panorama data is emitted. */
-export function drawYablokovaHousingStrip(s:Survey,cell?:string){
- let count=0;for(const house of yablokovaHousingStrip)if(house.place(s,cell))count++;
+export function drawYablokovaHousingStrip(s:Survey,cell?:string,base=false){
+ let count=0;for(const house of yablokovaHousingStrip)if(base?house.placeBase(s,cell):house.place(s,cell))count++;
  return count;
 }

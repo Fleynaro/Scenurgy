@@ -68,8 +68,8 @@ export function paintBaseFacade(s:Survey,w:BaseFacadeWall,style:BaseFacadeStyle)
  rect("roofLip",style.roof,0,length,h1,w.top);
  if(w.blank||length<2.1||height<2.55||h1-h0<.8){infill(0,length,h0,h1);return {windowCount,schematicEntrances};}
  const nominal=style.floors??Math.max(1,Math.min(15,Math.round(height/style.storeyM)));
- const rows=s.lod==="far"?Math.min(3,nominal):s.lod==="mid"?Math.min(7,Math.ceil(nominal*.64)):Math.min(16,nominal);
- const slots=Math.max(1,Math.min(s.lod==="near"?13:s.lod==="mid"?6:2,Math.round(length/(style.moduleM*(s.lod==="mid"?1.5:1)))));
+ const rows=s.lod==="far"?Math.min(2,Math.ceil(nominal*.38)):s.lod==="mid"?Math.min(7,Math.ceil(nominal*.64)):Math.min(16,nominal);
+ const slots=Math.max(1,Math.min(s.lod==="near"?13:s.lod==="mid"?6:1,Math.round(length/(style.moduleM*(s.lod==="mid"?1.5:1)))));
  for(let j=0;j<rows;j++){
   const y0=h0+(h1-h0)*j/rows,y1=h0+(h1-h0)*(j+1)/rows;
   const glazing=s.lod==="far"?.23:s.lod==="mid"?.40:.51;
@@ -77,11 +77,17 @@ export function paintBaseFacade(s:Survey,w:BaseFacadeWall,style:BaseFacadeStyle)
   const bay=length/slots;
   infill(0,length,y0,ya);
   for(let i=0;i<slots;i++){
-   const from=bay*i,to=bay*(i+1),pad=Math.min(.85,bay*(s.lod==="near"?.18:.12));
+   const from=bay*i,to=bay*(i+1),pad=s.lod==="near"?Math.max((bay-3.85)/2,bay*.18):Math.min(.85,bay*.12);
    const tinted=(i+style.seed%3)%4===1&&(style.accentPattern==="vertical-bays"||(style.accentPattern==="upper-bays"&&j>=Math.floor(rows*.60)));
    const wall=tinted?style.accent:style.wall;
    rect(tinted?"paintedPanel":"baseWall",wall,from,from+pad,ya,yb);
-   rect("schematicWindow",style.glass,from+pad,to-pad,ya,yb);windowCount++;
+   if(s.lod==="near"&&to-from-2*pad>2.05){
+    const c=(to+from)*.5;
+    rect("schematicWindow",style.glass,from+pad,c-.028,ya,yb);
+    rect("windowFrame","sill",c-.028,c+.028,ya,yb);
+    rect("schematicWindow",style.glass,c+.028,to-pad,ya,yb);
+   }else rect("schematicWindow",style.glass,from+pad,to-pad,ya,yb);
+   windowCount++;
    rect(tinted?"paintedPanel":"baseWall",wall,to-pad,to,ya,yb);
    if(tinted)rect("paintedPanel",wall,from,to,yb,y1);else infill(from,to,yb,y1);
   }
