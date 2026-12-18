@@ -27,7 +27,10 @@ describe("Perm survey -> native right-handed Babylon, including the actual B/E c
   expect([...m.indices]).toEqual([0,1,2]);expect(m.positions[2]).toBe(2);
  });
  it("preserves source parking bearings and exposes native positions without inventing stalls for point labels",()=>{
-  expect(streetParking.slots).toHaveLength(31);
+  expect(streetParking.slots).toHaveLength(33);
+  const northwest=streetParking.slots.filter(s=>s.id.startsWith("kondratovo-nw-verge-"));
+  expect(northwest).toHaveLength(2);
+  expect(northwest.every(s=>s.access==="not-surveyed"&&"autoPlace" in s&&s.autoPlace===false)).toBe(true);
   const apron=streetParking.slots.filter(s=>s.id.startsWith("kondratovo-seven-apron-"));
   expect(apron).toHaveLength(12);
   expect(apron.every(s=>s.access==="clearance-review"&&s.autoPlace===false)).toBe(true);
