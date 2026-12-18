@@ -162,6 +162,6 @@ const owners=[
 export function drawNortheastMulyankaOuter(s:Survey,cell?:string,showArchiveShells=true):number{
  drawSourceBeds(s,cell);
  const eastCount=drawEastResidentialHouses(s,cell,showArchiveShells);
- if(!showArchiveShells)return eastCount;
+ if(!showArchiveShells)return eastCount+drawYablokovaNorthForkHouses(s,cell,false,false);
  return owners.reduce((n,b)=>n+Number(b(s,cell)),drawNorthBoundaryArchiveHouses(s,cell)+drawNorthCorridorHouses(s,cell)+drawYablokovaNorthForkHouses(s,cell)+eastCount);
 }

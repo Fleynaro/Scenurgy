@@ -29,26 +29,56 @@ describe("source-owned Yablokova north fork",()=>{
   expect(metrics.houseOverlapM2).toBe(0);
   expect(metrics.previousSurfaceOverlapM2).toBe(0);
  });
- it("keeps all twenty-two original parts of twenty-one independently addressable groups and rejects clipped partial groups",()=>{
-  expect(cards).toHaveLength(21);
-  expect(new Set(cards.map(k=>k.id)).size).toBe(21);
-  expect(metrics.parts).toBe(22);
+ it("keeps all twenty-five original parts of twenty-four independently addressable groups and rejects clipped partial groups",()=>{
+  expect(cards).toHaveLength(24);
+  expect(new Set(cards.map(k=>k.id)).size).toBe(24);
+  expect(metrics.parts).toBe(25);
   expect(Object.keys(evidence.build)).not.toContain("1579941073");
   expect(Object.keys(evidence.build)).not.toContain("1579941013");
   expect(evidence.build["1579903913"].map(p=>p.height).sort()).toEqual([3,6]);
+ });
+ it("joins the photographed western street to both genuine source intersections",()=>{
+  expect(evidence.roads["12096869"].vertices.at(-1)).toEqual([1155.3973,1910.4901]);
+  expect(evidence.roads["3916727"].vertices.at(-1)).toEqual([1118.5386,1970.4811]);
+  expect(evidence.roads["12375440"].vertices).toEqual([[1193.7686,1968.2821],[1174.4066,2000.0018]]);
+  expect(evidence.roads["3916727"].vertices[0]).toEqual([1133.1363,2096.1563]);
+  expect(Object.values(metrics.gapsM).every(n=>n<.015)).toBe(true);
+  expect(metrics.photoVergeM2).toBeGreaterThan(100);
+ });
+ it("retains the three photographed source eaves and continuous gables in all LODs",()=>{
+  const counts=[];
+  for(const lod of ["near","mid","far"] as const){
+   const s=new Survey(lod);
+   expect(drawHouses(s,undefined,false,false)).toBe(3);
+   const model=s.model({});
+   const maxima=[0,0,0];
+   const ids=["1579912453","1579912953","1579913053"];
+   for(const mesh of model.meshes)for(const item of mesh.surfaces??[]){
+    for(const [i,id] of ids.entries())if(item.part.includes(id)){
+     const hs=Array.from(mesh.indices.subarray(item.firstIndex,item.firstIndex+item.indexCount),index=>mesh.positions[index*3+1]!);
+     maxima[i]=Math.max(maxima[i]!,...hs);
+    }
+   }
+   expect(maxima[0]).toBeCloseTo(4.9);
+   expect(maxima[1]).toBeCloseTo(5.35);
+   expect(maxima[2]).toBeCloseTo(5.2);
+   counts.push(model.meshes.reduce((n,m)=>n+m.indices.length/3,0));
+  }
+  expect(counts[0]!).toBeGreaterThan(counts[1]!);
+  expect(counts[1]!).toBeGreaterThan(counts[2]!);
  });
  const triangles=(s:Survey)=>s.model({}).meshes.reduce((n,m)=>n+m.indices.length/3,0);
  it("preserves surveyed shells in all LODs and places every object in exactly one cell",()=>{
   for(const lod of ["near","mid","far"] as const){
    const all=new Survey(lod);
-   drawSurfaces(all);expect(drawHouses(all)).toBe(21);
+   drawSurfaces(all);expect(drawHouses(all)).toBe(24);
    let count=0,total=0;
    for(const [,cell] of Object.keys(bounds).entries()){
     const s=new Survey(lod);
     drawSurfaces(s,cell);count+=drawHouses(s,cell);total+=triangles(s);
     expect(northeastExpansionCellBounds[cell]).toBeDefined();
    }
-   expect(count).toBe(21);
+   expect(count).toBe(24);
    expect(total).toBe(triangles(all));
    expect(total).toBeGreaterThan(200);
   }
@@ -60,6 +90,9 @@ describe("source-owned Yablokova north fork",()=>{
   }
   expect(lens(true,false).join(" ")).toContain("1579903913");
   expect(lens(false,false).join(" ")).not.toContain("1579903913");
+  expect(lens(false,false).join(" ")).toContain("1579912453");
+  expect(lens(false,false).join(" ")).toContain("1579912953");
+  expect(lens(false,true).join(" ")).toContain("1579913053");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.road");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.axis");
   expect(lens(false,false).join(" ")).toContain("yablokovaNorthFork.walk");

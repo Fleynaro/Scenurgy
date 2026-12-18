@@ -95,6 +95,7 @@ export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.free
  * Per-cell Far keeps complete 3D source owners and public paths. */
 export function drawMulyankaOuterOverview(s:Survey,showArchiveShells=true){
  drawSourceBeds(s,undefined,true);
+ drawYablokovaNorthForkHouses(s,undefined,true,showArchiveShells);
  if(!showArchiveShells)return;
  for(const [id,parts] of Object.entries(source.groups))for(const p of parts)
   for(const t of p.roof)s.tri("overview-mulyanka."+id+"."+p.src.partId,"sourceFootprint","roof",
