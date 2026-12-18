@@ -2,6 +2,7 @@
 import type {Ink, Survey, XYZ, XZ} from "../../../../../construction/observed-model";
 import {drawEastCourt} from "./court";
 import {drawFourApproach} from "./four-approach";
+import {drawTransitEdge,transitEdgeBounds} from "./transit";
 import source from "./streetfront.source.json";
 import baked from "./streetfront.generated.json";
 
@@ -13,7 +14,12 @@ type Fixture={readonly id:string;readonly cell:string;readonly height:number}&(
  {readonly kind:"fence";readonly a:readonly number[];readonly b:readonly number[]});
 const patches:Readonly<Record<string,CellPatch>>=baked.cells;
 const fixtures=source.fixtures as readonly Fixture[];
-export const eastStreetfrontBounds=baked.bounds;
+const streetfrontBounds:Record<string,number[]>=structuredClone(baked.bounds);
+for(const [id,b] of Object.entries(transitEdgeBounds)){
+ const old=streetfrontBounds[id];
+ streetfrontBounds[id]=old?[Math.min(old[0]!,b[0]!),Math.min(old[1]!,b[1]!),Math.max(old[2]!,b[2]!),Math.max(old[3]!,b[3]!)]:b;
+}
+export const eastStreetfrontBounds=Object.freeze(streetfrontBounds);
 export const eastStreetfrontSource=source;
 const palette={road:["sourceLocalAccess","roadWingTarmac",.031],walk:["sourcePedestrianPaving","footwayLinkPaving",.047],green:["sourceLawn","roadsideTurf",.015]} as const satisfies Record<Kind,readonly [string,Ink,number]>;
 const owner="kondratovo.expansion.eastStreetfront.";
@@ -22,6 +28,7 @@ const to=(h:number)=>(p:number[]):XYZ=>[p[0]!/1000,h,p[1]!/1000];
 /** The pavement and lawns have archive-owned XY rings. Furniture uses visible
  * panorama footpoints, estimated with a level datum; no lane or building moves. */
 export function drawEastStreetfront(s:Survey,cell?:string):void{
+ drawTransitEdge(s,cell);
  drawEastCourt(s,cell);
  drawFourApproach(s,cell);
  for(const [id,cellPatches] of Object.entries(patches)){
