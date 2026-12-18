@@ -103,7 +103,8 @@ export function drawLowerVodoprovodnayaGreenFront(s:Survey,id?:string,showBuildi
    for(let j=1;j+1<p.length;j++)s.tri("kondratovo.vodoprovodnayaGreen."+key+"."+name,"streetForeground",ink,at(p[0]!),at(p[j]!),at(p[j+1]!),[0,1,0]);
   }
  }
- for(const [i,p] of lowerVodoprovodnayaGreenFrontEvidence.tallTrees.positions.entries())
+ // Whole-city overview uses the verge surface only; detailed cells keep both trees at all LODs.
+ if(detail)for(const [i,p] of lowerVodoprovodnayaGreenFrontEvidence.tallTrees.positions.entries())
   if(id===undefined||id===cell(p.at))narrowPoplar(s,p,i);
  if(!showBuildings||(id!==undefined&&id!=="x5-z4"))return 0;
  silver.place(s,detail?"panorama":"archive");longRoof.place(s,detail?"panorama":"archive");

@@ -12,7 +12,7 @@ for(const m of [...lowerSlobodskayaOwners.map(o=>o.frame.cellBounds),lowerSlobod
  }
 export const lowerSlobodskayaFrontBounds=Object.freeze(boxes);
 export function drawLowerSlobodskayaFront(s:Survey,cell?:string,showArchiveShells=true,detailed=true){
- drawLowerSlobodskayaFence(s,cell);
+ if(detailed)drawLowerSlobodskayaFence(s,cell);
  if(!showArchiveShells)return;
  for(const o of lowerSlobodskayaOwners)o.draw(s,cell,detailed);
 }
