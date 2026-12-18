@@ -17,6 +17,19 @@ it("replaces only the observed schematic crossing axes and keeps the rest of the
  expect([...after].some(k=>k.includes(".f9072552.crossing."))).toBe(true);
  expect([...after].every(k=>before.has(k))).toBe(true);
 });
+it("removes split source-axis fragments in the non-owning game cell without duplicating the observed paint",()=>{
+ for(const [id,owner,neighbour] of [["4939183","x4-z-2","x4-z-3"],["13248060","x3-z-2","x4-z-2"]] as const){
+  for(const key of [owner,neighbour]){
+   const {tiles}=JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/"+key+".json","utf8")) as {tiles:AreaTile[]};
+   const marker=".f"+id+".crossing.";
+   const raw=ranges(archiveDistrict(tiles,new Set(),false,undefined,false,true));
+   expect([...raw].some(p=>p.includes(marker))).toBe(true);
+   expect([...ranges(archiveDistrict(tiles,new Set(),false,undefined,false,true,southCrossingAxisIds))].some(p=>p.includes(marker))).toBe(false);
+   const dressed=new Survey("near");drawSouthCrossings(dressed,tiles,key);
+   expect([...ranges(dressed.model())].some(p=>p.includes("sadovoe.cross"+id+".zebra."))).toBe(key===owner);
+  }
+ }
+});
 it("keeps each observed paint, kerb and pole in exactly one game cell, with the same geometry as full mode",()=>{
  for(const sample of southCrossingEvidence){
   const json=JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/"+sample.gameCell+".json","utf8")) as {tiles:AreaTile[]};

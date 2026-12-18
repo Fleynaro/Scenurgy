@@ -1,5 +1,6 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
 import {Survey} from "../../../construction/observed-model";
+import {detailedCrossingAxes,southCrossingCells,marketCrossingCell} from "../chunks/reviewed-crossing-owners";
 import {archiveDistrict} from "../area/draw";import type {AreaTile} from "../area/types";
 import {neutralPreviewGround} from "../preview-ground";import {nativeModel} from "../native-frame";
 import {districtOverview} from "../area/overview";import {fixedStreetCamera} from "../camera-catalog";
@@ -38,10 +39,11 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  }
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load)throw Error("Unknown game cell.");
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
- // Only the actual two gameplay owners load photography-backed zebra paints. The distant overview stays schematic.
- const crossings=id==="x2-z-4"||id==="x3-z-4"?await import("../chunks/south-pedestrian-crossings"):undefined;
- const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,crossings?.southCrossingAxisIds),s=new Survey(lod);
+ // Suppress clipped source-axis fragments also in adjacent game cells, but import the detailed feature once per owner.
+ const crossings=southCrossingCells.has(id)?await import("../chunks/south-pedestrian-crossings"):undefined;
+ const src:Data=await response.json(), north=v.northContext==="on",arc=archiveDistrict(src.tiles,archiveOnly,north,undefined,v.archiveBuildings!=="off",true,detailedCrossingAxes),s=new Survey(lod);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
+ if(id===marketCrossingCell){const {drawPublicMarketCrossing}=await import("../chunks/15-21491-9903/public-market-signal");drawPublicMarketCrossing(s,src.tiles,id);}
  const mode=v.heightMode==="archive"?"archive":"panorama",owners=src.homes.filter(g=>addressLoads[g]);
  const builders=await Promise.all(owners.map(g=>addressLoads[g]!()));for(const draw of builders)draw(s,mode);
  const detail:GalleryMesh[]=[];

@@ -35,6 +35,8 @@ export const swatches = {
   zinc:[0x9ca5a5,"metal",.46,.65,"metal"], black:[0x383c3a,"enamel",.6,.30,"metal"],
   white:[0xf2eee3,"enamel",.52,.04,"metal"], blue:[0x245d99,"enamel",.46,.08,"metal"],
   yellow:[0xe2eb45,"enamel",.51,.04,"metal"], red:[0xd65344,"enamel",.56,.04,"metal"],
+  // Dedicated optical glass for the observed static traffic phase. No photograph, baked bloom, or live signal controller.
+  signalLampGreen:[0x38d2a1,"glass",.23,.04,"glass"],signalLampRed:[0xe93e40,"glass",.26,.04,"glass"],
   roadWingTarmac:[0x6c6a65,"asphalt",.94,0,"asphalt"],
   roadPaintBrightYellow:[0xd7ae5b,"marking",.85,0,"paint"],
   roadPaintErodedYellow:[0xa89a78,"marking",.92,0,"paint"],
