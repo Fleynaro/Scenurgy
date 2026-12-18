@@ -1,0 +1,5 @@
+# Second Mulyanskaya public corner
+
+Three independent owners and four complete source bodies in page 15/21493/9900. Owner 4046114838 keeps original 60 m and 15 m parts and the shared site geometry. Six street views support pale panel and wine-red balcony stacks on its visible western/southern street facades, and the lighter shop wing. Window subdivisions are approximate. Two detached 3 m volumes are archive-only; photos do not establish which hidden finishes belong to each body.
+
+The original 10637250 transition continues into 10658470, which ends at the exact node of the existing Kufonina approach. Its original 2710196 public side drive and 10615741 footpath are carried without a shortcut. Triangle masks remove prior south/east and Kufonina paving, landscaped and parking overlaps. Triangles remain in actual 96 m cells; full owner portals and routes outside this span are not inferred. Materials and widths are visual first-pass defaults (5.2m matches the cross-section of the existing Kufonina approach).
