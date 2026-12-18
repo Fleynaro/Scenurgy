@@ -59,6 +59,20 @@ describe("Kondratovo north-central draft owners",()=>{
     const parts=w.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);expect(parts.filter(p=>p.startsWith("nc5b.east.hip.")).length).toBe(9);
     expect(parts.some(p=>p.includes("door")||p.includes("entrance"))).toBe(false);expect(parts.includes("nc5b.west.face.glass.upper.7")).toBe(true);}
  });
+ it("keeps the photographed 7A/1 exterior separate from the main church and archive",async()=>{
+   const owner=by["772956005"],src=tile.buildings.find(o=>o.id==="772956005")!,ring=src.parts[0]!.polys[0]!.rings[0]!;
+   const footprintM2=Math.abs(ring.reduce((a,p,i)=>{const n=ring[(i+1)%ring.length]!;return a+p[0]!*n[1]!-p[1]!*n[0]!;},0))/20000;
+   for(const lod of ["near","mid","far"] as const){
+    const raw=await owner.card.build({lod,heightMode:"archive"}),working=await owner.card.build({lod,heightMode:"panorama"});
+    expect(raw.facts?.maxHeightM).toBe(6);expect(working.facts?.estimatedRoofTipM).toBe(12.05);
+    const s=new Survey(lod);owner.place(s,"panorama");const model=s.model();let roofArea=0;
+    for(const mesh of model.meshes)for(const r of mesh.surfaces??[])if(r.part.startsWith("nc7a1.roof."))for(let j=r.firstIndex;j<r.firstIndex+r.indexCount;j+=3){const [a,b,c]=[0,1,2].map(n=>mesh.indices[j+n]!*3) as [number,number,number],P=mesh.positions;
+     roofArea+=Math.abs((P[b]!-P[a]!)*(P[c+2]!-P[a+2]!)-(P[b+2]!-P[a+2]!)*(P[c]!-P[a]!))/2;}
+    const parts=working.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);expect(roofArea).toBeCloseTo(footprintM2,2);
+    expect(parts.includes("nc7a1.stack.cap")).toBe(true);expect(parts.some(v=>v.includes("entrance")||v.includes("door")||v.startsWith("nc7a."))).toBe(false);
+    expect(raw.meshes.some(m=>m.surfaces?.some(r=>r.part.startsWith("nc7a1.")))).toBe(false);
+   }
+ });
  it("retains four mapped residential doorway stations and eight visible loggias across LODs",async()=>{
    for(const lod of ["near","mid","far"]){const m=await by["105870552"].card.build({lod});const parts=m.meshes.flatMap(m=>m.surfaces??[]).map(r=>r.part);
     expect(m.facts?.roundedLoggiaStacks).toBe(8);expect(m.facts?.observedStoreys).toBe(5);
