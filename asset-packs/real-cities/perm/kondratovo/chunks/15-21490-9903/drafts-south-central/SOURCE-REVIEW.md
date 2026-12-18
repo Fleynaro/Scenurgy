@@ -114,3 +114,20 @@ readable yellow concrete bollards. No vehicles, parking assumptions,
 interiors or new gates. Use the same axis ID to suppress the old schematic
 line when registering the visual drawing of the two game cells. Neither
 the reference images nor edited panorama crops ship with the asset.
+
+## Western public sidewalk and junction at Sadovoe Koltso
+
+The E96–201 link predates the already surveyed E223–371 continuation and
+does not extend its source modifications. Four public views support a
+roughly 105 m leg along unchanged street 11852634, with 195.4 m² of new
+north pavement in the gaps. The original south footway 14227920 stays
+where it is. The mouths of 14818774 and 7830579 remain clear; 88.7 m² of
+unnumbered asphalt fills their visible transitions and the narrow margins
+up to the curbs. The locality-wide pedestrian graph is not rebuilt.
+
+Ten street tree bases match the mapped grass, including distinctly pale
+birches to the south. The lower autumn brush and leaf litter retain clear
+sidewalk approaches, not a row of identical planted trees. The public
+road cover is a shallow exterior surface only; no utility layout, gates,
+photographs, cars, people or unknown private-side facades are modelled.
+Vegetation detail and widths are visual fits, not survey measurements.
