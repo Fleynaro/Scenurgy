@@ -1,3 +1,4 @@
+import {drawEightAPlay} from "./play-eight";
 import {multiStemDeciduous,deciduousCrown} from "../../../../../construction/multi-stem-deciduous";
 import type {Survey,Ink,XZ,XYZ} from "../../../../../construction/observed-model";
 import type {AreaTile} from "../../../area/types";
@@ -58,8 +59,16 @@ for(const [id,u0,u1,left0,back0,left1,back1] of pens){
  }}
 // On the last portion the asphalt clearly gives way to dry brown ground and a low
 // edge, not another parking row. Only the visible public-facing strip is modeled.
-band("play-edge.south","publicCourtGround","vergeDirtTread",.055,95.3,101.7,5.1,9.75,4.87,10.06);
-band("play-edge.north","publicCourtGround","vergeDirtTread",.055,101.7,111.3,4.87,10.06,4.55,10.25);
+// Only ground which is actually legible from the street is included: green verge in
+// front of a wire edge and trampled granular ground behind it. The rear court is not surveyed.
+for(const [id,p,q,j,k,outline,width,back,back2] of [
+ ["entry",94.04,95.3,6.54,5.1,7.04,6.39,11.31,13.43],
+ ["south",95.3,101.7,5.1,4.87,6.39,5.88,13.43,14.16],
+ ["north",101.7,111.3,4.87,4.55,5.88,6.00,14.16,13.58],
+ ["end",111.3,114.5,4.55,5.45,6.00,6.31,13.58,12.91],
+] as const){
+ band("play-verge."+id,"publicPlayVerge","roadsideTurf",.055,p,q,j,outline,k,width);
+ band("play-edge."+id,"publicCourtGround","vergeDirtTread",.055,p,q,outline,back,width,back2);}
 for(const [a,b,v,w] of [[95.3,101.7,5.1,4.87],[101.7,111.3,4.87,4.55]] as const){
  band("play-lip","publicCourtKerb","stone",.08,a,b,v,v+.105,w,w+.105);
  kerbs.push({id:"play-lip",a:[a,v],b:[b,w],bottom:.025,top:.08,side:-1});}
@@ -74,7 +83,7 @@ export function drawNorthCentralEightAStreet(s:Survey,tiles:readonly Pick<AreaTi
  const lower=gameCell==="x0-z0",pt=(a:XZ,y:number):XYZ=>[a[0],y,a[1]];
  for(const p of ground){let ring=p.uv.map(([u,v])=>eightStreetAt(u,v));if(gameCell)ring=clipped(ring,lower);
   for(let i=2;i<ring.length;i++)s.tri("nc8street."+p.id,p.kind,p.ink,pt(ring[0]!,p.y),pt(ring[i-1]!,p.y),pt(ring[i]!,p.y),[0,1,0]);}
- if(!gameCell||gameCell==="x0-z1")paintTreeIsland(s);
+ if(!gameCell||gameCell==="x0-z1"){paintTreeIsland(s);drawEightAPlay(s,eightStreetAt);}
  for(const k of kerbs){let a=eightStreetAt(...k.a),b=eightStreetAt(...k.b);
   if(gameCell){const ai=lower?a[1]<=96:a[1]>=96,bi=lower?b[1]<=96:b[1]>=96;if(!ai&&!bi)continue;
    if(ai!==bi){const t=(96-a[1])/(b[1]-a[1]),m:XZ=[lerp(a[0],b[0],t),96];if(ai)b=m;else a=m;}}

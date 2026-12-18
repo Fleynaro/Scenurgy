@@ -51,3 +51,26 @@ describe("Kondratovo 8A paired apron evidence",()=>{
   expect(run("x0-z0").meshes.flatMap(m=>m.surfaces??[]).some(t=>t.part.startsWith("nc8street.plants."))).toBe(false);
  });
 });
+
+describe("street-observed play equipment by number 8A",()=>{
+ it("ties play silhouettes to their independently sampled centimetre-metre bands and keeps the slide open",()=>{
+  const counts:number[]=[];
+  for(const lod of ["near","mid","far"] as const){
+   const ps=new Map<string,number[][]>();let tris=0;const m=run("x0-z1",[tile],lod);
+   for(const h of m.meshes)for(const t of h.surfaces??[]){if(!t.part.startsWith("nc8street.play."))continue;
+    const a=ps.get(t.part)??[];tris+=t.indexCount/3;for(let i=t.firstIndex;i<t.firstIndex+t.indexCount;i++){
+     const ix=h.indices[i]!*3,[u,v]=eightStreetUV([h.positions[ix]!,h.positions[ix+2]!]);a.push([u,v,h.positions[ix+1]!]);}ps.set(t.part,a);}
+   const verts=(prefix:string)=>Array.from(ps).filter(([id])=>id.startsWith("nc8street.play."+prefix)).flatMap(([,vv])=>vv);
+   const max=(a:number[][],i:number)=>Math.max(...a.map(v=>v[i]!)),min=(a:number[][],i:number)=>Math.min(...a.map(v=>v[i]!));
+   const sh=verts("slide.side"),pit=verts("sandpit.edge"),toe=verts("slide.chute"),all=verts("");
+   expect(min(sh,2)).toBeGreaterThan(1.05);expect(max(sh,2)).toBeGreaterThan(1.9);expect(max(sh,2)).toBeLessThan(2.3);
+   expect(min(sh,0)).toBeGreaterThan(106.4);expect(max(sh,0)).toBeLessThan(107.45);
+   expect(max(toe,1)).toBeGreaterThan(10.85);expect(min(toe,2)).toBeGreaterThan(.18);expect(min(toe,2)).toBeLessThan(.32);
+   expect(max(pit,2)).toBeCloseTo(.235,3);expect(min(pit,2)).toBeCloseTo(.055,3);expect(max(verts("sandpit.fill"),2)).toBeLessThan(max(pit,2));
+   expect(min(all,1)).toBeGreaterThan(5.5);expect(min(all,0)).toBeGreaterThan(93.99);
+   expect(verts("south-frame").length).toBeGreaterThan(0);expect(verts("wire.posts").length).toBeGreaterThan(0);counts.push(tris);
+  }
+  expect(counts[0]!).toBeGreaterThan(counts[1]!);expect(counts[1]!).toBeGreaterThan(counts[2]!);
+  expect(run("x0-z0").meshes.flatMap(h=>h.surfaces??[]).some(t=>t.part.startsWith("nc8street.play."))).toBe(false);
+ });
+});
