@@ -17,6 +17,7 @@ const streetSeam = ["x0-z0", "x0-z1"] as const;
 const paintSeam = ["x-3-z0", "x-3-z1"] as const;
 const vergeCells = [...paintSeam,"x-2-z0","x-2-z1"] as const;
 const eastCrossingCells = ["x4-z-4","x4-z-5"] as const;
+const neEdgeCells = ["x2-z1","x2-z2","x3-z-1","x3-z0"] as const;
 const parts = (model: GalleryModel, prefix: string) => [...new Set(model.meshes
   .flatMap(m => m.surfaces ?? []).map(s => s.part).filter(p => p.startsWith(prefix)))].sort();
 
@@ -29,7 +30,7 @@ it("registers the observed streetscape in Models and exactly one game cell per f
   expect(parking.every(p => p.autoPlace === false)).toBe(true);
   vi.stubGlobal("fetch", async (raw: string) => {
     const name = decodeURIComponent(new URL(raw, "http://localhost").pathname).split("/").at(-1)!;
-    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...eastCrossingCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
+    if (![...cases.map(([key])=>key),...streetSeam,...vergeCells,...eastCrossingCells,...neEdgeCells].some(key => key + ".json" === name)) throw Error("Unexpected game cell " + name);
     return Response.json(JSON.parse(readFileSync("asset-packs/real-cities/perm/kondratovo/stream-data/cells/" + name, "utf8")));
   });
   try {
@@ -59,6 +60,15 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const axis = (m:GalleryModel) => m.meshes.flatMap(x=>x.surfaces??[]).some(s=>s.part.includes(".f9072552.crossing."));
     expect(eastern.every(m=>!axis(m))).toBe(true);
     expect(axis(archive)).toBe(true);
+    const neEdges = await Promise.all(neEdgeCells.map(key=>card.spatial!.cell(values,key,"mid")));
+    const edgeParts = neEdges.map(m=>parts(m,"kondratovo.ne.publicEdges."));
+    expect(edgeParts.every(p=>p.length>0)).toBe(true);
+    expect([...new Set(edgeParts.flat())].sort()).toEqual(parts(full,"kondratovo.ne.publicEdges."));
+    const unpaintedAxis = (m:GalleryModel) => m.meshes.flatMap(x=>x.surfaces??[]).some(s=>s.part.includes(".f734605.crossing."));
+    expect(neEdges.every(m=>!unpaintedAxis(m))).toBe(true);
+    expect(unpaintedAxis(archive)).toBe(true);
+    expect(parts(split[1]!,"nc8street.play.").length).toBeGreaterThan(0);
+    expect(parts(split[0]!,"nc8street.play.")).toEqual([]);
     const diagnostics = await Promise.all(["x0-z-3","x-2-z-2"].map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
     expect(diagnostics[0]!.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-unmarked-645728-"))).toHaveLength(2);
     expect(diagnostics[1]!.meshes.filter(m=>m.part.startsWith("diagnostic/virtual-parking/sadovoe-east-observed-"))).toHaveLength(8);

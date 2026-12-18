@@ -5,6 +5,7 @@ import {drawNorthwestPairedSign} from "../chunks/15-21490-9902/northwest-public-
 import {drawNorthwestCheckerApproach} from "../chunks/15-21490-9902/northwest-checker-approach";
 import {drawNorthwestCheckerVerges} from "../chunks/15-21490-9902/northwest-checker-verges";
 import {drawEastRingCrossing,eastRingCrossingId} from "../chunks/15-21491-9903/east-ring-crossing";
+import {drawNortheastPublicEdges,northeastUnpaintedReviewedAxes} from "../chunks/northeast-public-edges";
 import {drawSadovoeWestApproach} from "../chunks/15-21490-9903/streets/sadovoe-west";
 import {drawKamaWestWalkEdge,kamaWestWalkEvidence} from "../chunks/15-21491-9903/kama-west-walk-edge";
 import {drawSoutheastGreenEdges} from "../chunks/15-21491-9903/southeast-approach-planting";
@@ -63,7 +64,7 @@ import meta from "./manifest.json";
 export const promotedAddressGroups=new Set([...acceptedAddressIds,...northwestRoofRevisitIds,...northwestHouseIds,...smallFrontageIds,...outerRoofSurveyIds,...publicSideExteriorIds,...westPhotoHouseIds,...northernOrdinaryIds,...southeastPublicIds,...centralShopSourceIds,...lowSouthRoofIds,...kamaFrontageSourceIds,...observedStreetIds,...northernSilhouetteIds,...renewedHousingSourceIds,"57227979",...southeastHousingSourceIds,...eastHousingSourceIds,...northCentralSourceIds,...southCentralSourceIds,"105887111","57228419","57228191","105861801","1580612844","105887807",...southwestHousingSourceIds,...northHousingSourceIds,...westHousingSourceIds]);
 export const promotedGroups=new Set([...promotedAddressGroups,...partialAddressIds,kioskSource]);
 export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>=new Set()):GalleryModel {
- const nativeCrossingAxes=v.heightMode==="archive"?detailedCrossingAxes:new Set([...detailedCrossingAxes,...northeastCrossingAxisIds,kamaWestWalkEvidence.axis,eastRingCrossingId]);
+ const nativeCrossingAxes=v.heightMode==="archive"?detailedCrossingAxes:new Set([...detailedCrossingAxes,...northeastCrossingAxisIds,kamaWestWalkEvidence.axis,eastRingCrossingId,...northeastUnpaintedReviewedAxes]);
  const region=archiveDistrict(areaTiles,new Set([...promotedGroups,...drafts]),v.northContext==="on",undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,reviewedRingSeam);
  const plants=new Survey(v.lod==="near"||v.lod==="far"?v.lod:"mid"),patch=drawKamaPlanting(plants,areaTiles),island=drawKamaIsland(plants,areaTiles),marketCanopy=drawMarketCanopy(plants,areaTiles);
  const streetExtras=new Survey(plants.lod);
@@ -71,7 +72,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  drawSouthCentralStreets(streetExtras);drawSouthCentralCourt(streetExtras);drawKamaVergeSpan(streetExtras,areaTiles);
  drawNorthwestPairedSign(streetExtras);
  drawNorthCentralPublicStreet(streetExtras,areaTiles);drawSoutheastGreenEdges(streetExtras,areaTiles);
- if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);drawNortheastKamskayaHump(streetExtras);drawSouthCentralMemorial(streetExtras);drawEightLanePlants(streetExtras,areaTiles);drawSadovoeEastParking(streetExtras,areaTiles);drawNorthCentralEightAStreet(streetExtras,areaTiles);drawNorthwestCheckerApproach(streetExtras);drawNorthwestCheckerVerges(streetExtras);drawEastRingCrossing(streetExtras,areaTiles);drawSadovoeWestApproach(streetExtras,areaTiles);}
+ if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);drawNortheastKamskayaHump(streetExtras);drawSouthCentralMemorial(streetExtras);drawEightLanePlants(streetExtras,areaTiles);drawSadovoeEastParking(streetExtras,areaTiles);drawNorthCentralEightAStreet(streetExtras,areaTiles);drawNorthwestCheckerApproach(streetExtras);drawNorthwestCheckerVerges(streetExtras);drawEastRingCrossing(streetExtras,areaTiles);drawSadovoeWestApproach(streetExtras,areaTiles);drawNortheastPublicEdges(streetExtras);}
  const westPlanting=new Survey(plants.lod),eightVerge=drawEightVerge(westPlanting,areaTiles);
  const northFront=new Survey(plants.lod),fourNorthWalk=drawFourNorthWalk(northFront,areaTiles);
  const crossingSurvey=new Survey(plants.lod),crossingFacts=drawSouthCrossings(crossingSurvey,areaTiles),marketSignalSites=drawPublicMarketCrossing(crossingSurvey,areaTiles);
