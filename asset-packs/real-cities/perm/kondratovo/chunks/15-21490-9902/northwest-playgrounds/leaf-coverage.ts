@@ -6,7 +6,9 @@ let atlas:Uint8Array|undefined;
  * envelopes. Previously their opaque outline read as a row of stone lumps near
  * the lens. Pigment and cutout are authored here; no panorama pixels or baked light. */
 export function playgroundLeafInk():Uint8Array{
- if(atlas)return atlas;
+ // One atlas per delivery. The Gallery worker transfers the backing store;
+ // rebuilding another LOD in the same worker must not reuse detached pixels.
+ if(atlas?.byteLength===size*size*4)return atlas;
  const px=new Uint8Array(size*size*4);for(let i=0;i<px.length;i+=4){px[i]=194;px[i+1]=205;px[i+2]=168;}
  let state=0x5ba3671;const next=()=>{state=(Math.imul(state,1664525)+1013904223)|0;return(state>>>0)/4294967296;};
  function blade(x:number,y:number,a:number,len:number,half:number,tone:number,twig=false){
