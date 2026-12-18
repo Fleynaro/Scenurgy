@@ -59,6 +59,21 @@ export function drawObservedNifantovaWall(d:Survey,owner:string,part:string,face
   return Math.abs(off)<.195&&u>.93&&u<L-.93?[{...a,u}]:[];
  }).sort((a,b)=>a.u-b.u);
  const plinth=2.82,roof=.22;
+ const publicLower=type!=="mosaic"&&((owner==="5413011396"&&w.n[0]<-.66)||
+    (owner==="5170197746"&&w.n[0]<-.58));
+ if(publicLower&&!far) {
+  // Ground floor photograph shows glazing, but not every opening is an
+  // entrance. Only the four independently located doors receive handles.
+  const columns=Math.max(2,Math.round(L/4.5));
+  for(let i=0;i<columns;i++){
+   const u=L*(i+.48)/columns;
+   if(ins.some(a=>Math.abs(a.u-u)<2.06))continue;
+   const o=Math.min(.91,L/columns*.28);
+   draw("ground-frame-"+i,"shopWindowFrame","frame",u-o-.05,u+o+.05,.45,2.18,.006);
+   draw("ground-glass-"+i,"observedGroundGlazing","smokeGlass",u-o,u+o,.51,2.13,.010);
+   if(near)draw("ground-divider-"+i,"windowMullion","frame",u-.029,u+.029,.51,2.13,.015);
+  }
+ }
  let start=0;
  for(const a of ins){
   const half=Math.min(1.09,a.u-.04,L-a.u-.04);
@@ -79,6 +94,14 @@ export function drawObservedNifantovaWall(d:Survey,owner:string,part:string,face
    d.box(key+".door-jamb."+sgn,"entranceFrame","white",J(a.u+sgn*(half-.045),1.19,.027),t,v,.067,2.14,.073);
   }
   d.box(key+".divider","entranceFrame","baseGray",J(a.u,1.18,.026),t,v,.068,2.10,.046);
+  if(a.id==="774167"||a.id==="779504"){
+   // Both photographed vestibules have coloured side returns, while the
+   // exterior glass doors and central opening stay visibly distinct.
+   for(const side of [-1,1]){
+    d.box(key+".wing."+side,"observedVestibuleWing",a.accent,J(a.u+side*(half+.10),1.25,.65),t,v,.16,2.41,1.31);
+    if(near)d.box(key+".wing-sill."+side,"entranceTrim","seamConcrete",J(a.u+side*(half+.10),.095,.65),t,v,.178,.14,1.32);
+   }
+  }
   if(near){
    d.box(key+".transom","entranceFrame","sill",J(a.u,2.13,.034),t,v,half*2,.071,.068);
    for(const e of [-.24,.24])d.rod(key+".pull."+e,"entrancePull","zinc",J(a.u+e,.93,.092),J(a.u+e,1.22,.092),.012,.012,5);
