@@ -1,3 +1,4 @@
+import {drawStroiteleyBranchWalk,stroiteleyBranchWalkBounds} from "../stroiteley-branch-facades/walk";
 import {archivedStroiteleyParkWalkBounds,drawArchivedStroiteleyParkWalk} from "../stroiteley-archived-park-walk/index";
 import type {Survey} from "../../../../../construction/observed-model";
 import generated from "./network.generated.json";
@@ -9,7 +10,7 @@ const tiles=generated.cells as unknown as Readonly<Record<string,Partial<Record<
 export const northwestPublicBranchesEvidence=generated;
 /** Bounds for each exactly-once gameplay owner. Dimensions are east/north metres. */
 const bounds:Record<string,Box>={...generated.bounds as unknown as Record<string,Box>};
-for(const [id,b] of Object.entries(archivedStroiteleyParkWalkBounds)){
+for(const [id,b] of [...Object.entries(archivedStroiteleyParkWalkBounds),...Object.entries(stroiteleyBranchWalkBounds)]){
  const a=bounds[id];
  bounds[id]=a?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:b;
 }
@@ -29,5 +30,5 @@ export function drawNorthwestPublicBranches(d:Survey,cell?:string):number{
     n++;
    }
   }
- }return n+drawArchivedStroiteleyParkWalk(d,cell);
+ }return n+drawArchivedStroiteleyParkWalk(d,cell)+drawStroiteleyBranchWalk(d,cell);
 }

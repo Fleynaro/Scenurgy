@@ -1,3 +1,4 @@
+import {paintStroiteleyBranchFace} from "../stroiteley-branch-facades/index";
 import {drawUpperVodoprovodnayaCottage} from "../vodoprovodnaya-upper-cottages/index";
 import {drawBlueShosseynayaPlan,drawTealShosseynayaMainRoof,paintTealObservedMainWall} from "../shosseynaya-blue-and-teal/index";
 import {drawWestTimberRoofs,drawWestTimberPlanOwners,paintWestTimberMeasured} from "../shosseynaya-west-timber-lane/index";
@@ -45,6 +46,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
   if(drawWestStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin)||drawEastStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaFoldedFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShosseynayaCottageFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
+  if(paintStroiteleyBranchFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintNorthStroiteleyFace(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintShkolnayaCorner(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   paintBaseFacade(d,{id:k+".wall."+i,a:[x-ox,z-oz],b:[X-ox,Z-oz],outward:[Z-z,x-X],bottom:lo,top:hi,blank:hi-lo<3},style);
