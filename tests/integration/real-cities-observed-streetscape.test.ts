@@ -134,6 +134,11 @@ it("registers the observed streetscape in Models and exactly one game cell per f
     const eightParts = eightDiagnostics.flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-eight-apron-")).map(m=>m.part);
     expect(eightParts).toHaveLength(19);
     expect(new Set(eightParts).size).toBe(19);
+    const eightWestSlots=streetParking.slots.filter(p=>p.id.startsWith("kondratovo-eight-west-"));
+    expect(eightWestSlots).toHaveLength(17);
+    expect(eightWestSlots.every(p=>"autoPlace" in p&&p.autoPlace===false)).toBe(true);
+    const eightWestGuides=(await Promise.all(eightFrontCells.map(id=>card.spatial!.cell({...values,view:"parking"},id,"mid")))).flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-eight-west-")).map(m=>m.part).sort();
+    expect(eightWestGuides).toEqual(eightWestSlots.map(p=>"diagnostic/virtual-parking/"+p.id).sort());
     const fourSlots = streetParking.slots.filter(p=>p.id.startsWith("kondratovo-four-apron-"));
     const fourDiagnostics = await Promise.all(fourCourtCells.map(key=>card.spatial!.cell({...values,view:"parking"},key,"mid")));
     const fourParts = fourDiagnostics.flatMap(m=>m.meshes).filter(m=>m.part.startsWith("diagnostic/virtual-parking/kondratovo-four-apron-")).map(m=>m.part);
