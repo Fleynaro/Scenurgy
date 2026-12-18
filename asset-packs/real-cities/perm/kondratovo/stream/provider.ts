@@ -53,13 +53,15 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const jobs=v.heightMode!=="archive"&&v.archiveBuildings!=="off"?draftJobs(src.tiles,draftOwners,archiveOnly):[];
  const excluded=new Set([...archiveOnly,...jobs.map(job=>job.source.id)]);
  const newCrossings=v.heightMode!=="archive"&&(id==="x2-z1"||id==="x2-z2")?await import("../chunks/northeast-kamskaya-crossings"):undefined;
- const nativeCrossingAxes=newCrossings?new Set([...detailedCrossingAxes,...newCrossings.northeastCrossingAxisIds]):detailedCrossingAxes;
+ const kamaWest=v.heightMode!=="archive"&&id==="x3-z-2"?await import("../chunks/15-21491-9903/kama-west-walk-edge"):undefined;
+ const nativeCrossingAxes=newCrossings||kamaWest?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[])]):detailedCrossingAxes;
  const arc=archiveDistrict(src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
  await drawDraftJobs(jobs,drafts,"panorama");
  if(newCrossings)newCrossings.drawNortheastRecordedCrossings(s,id);
+ if(kamaWest)kamaWest.drawKamaWestWalkEdge(s,src.tiles,id);
  if(crossings)crossings.drawSouthCrossings(s,src.tiles,id);
  // Source geometry remains in the archive layer; each observed addition owns just one physical cell.
- if(id==="x-2-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
+ if(id==="x-2-z-3"||id==="x-3-z-3"){const area=await import("../chunks/15-21490-9903/streets/sadovoe-frontage");area.drawSadovoeFrontage(s,src.tiles,id);}
  if(id==="x4-z-5"||id==="x3-z-4"){const gardens=await import("../chunks/15-21491-9903/southeast-approach-planting");gardens.drawSoutheastGreenEdges(s,src.tiles,id);}
  if(id==="x0-z-3"||id==="x0-z-4"){const court=await import("../chunks/15-21490-9903/drafts-south-central/streets/public-playground");court.drawSouthCentralCourt(s,id);}
  if(id==="x0-z-4"){const extra=await import("../chunks/15-21490-9903/drafts-south-central/streets/sadovyy-mouth");extra.drawSouthCentralStreets(s);}
