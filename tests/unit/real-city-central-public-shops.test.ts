@@ -29,7 +29,7 @@ describe("central retail owners",()=>{
   expect(centralShopByGroup["4164973759"]).toBeUndefined();
  });
  it("keeps both exact hip roof footprints while allowing the panorama peak",()=>{
-  for(const [shape,peak] of [[hip,7.43],[orange,7.24]] as const){
+  for(const [shape,peak] of [[hip,8.08],[orange,7.24]] as const){
    for(const lod of ["near","mid","far"] as const){
     const key="kondratovo."+shape.group+"."+shape.group+".roof";
     const a=geometry(build(shape.group,lod,"archive"),key),model=build(shape.group,lod),f=geometry(model,key);
@@ -43,12 +43,32 @@ describe("central retail owners",()=>{
  it("keeps physical ribbon strips and thin supports without a hovering post",()=>{
    const m=build(hip.group,"near"),p=parts(m);
    expect(p.some(x=>x.includes(".thinGreenDrip"))).toBe(true);
-   const pil=geometry(m,".entryCanopyUpright.14.95");
+   const pil=geometry(m,".publicHood.post.0.0"),hood=geometry(m,".publicHood.skin");
+   expect(hood.length).toBeGreaterThan(18);
+   expect(Math.max(...hood.map(p=>p[1]))).toBeGreaterThan(2.98);
+   expect(Math.max(...hood.map(p=>p[1]))).toBeLessThan(3.13);
    expect(pil.length).toBeGreaterThan(0);
    expect(Math.min(...pil.map(p=>p[1]))).toBe(0);
    expect(Math.max(...pil.map(p=>p[1]))).toBeGreaterThan(2.51);
    expect(parts(build(orange.group,"near")).some(x=>x.includes(".orangeEaveStrip"))).toBe(true);
    expect(parts(build(green.group,"near")).some(x=>x.includes(".greenBandDisplay"))).toBe(true);
+ });
+ it("matches the teal roof and uneven street sashes without adding another source body",()=>{
+   const owner="kondratovo."+hip.group+"."+hip.group;
+   for(const lod of ["near","mid","far"] as const){
+     const m=build(hip.group,lod),a=build(hip.group,lod,"archive"),s=parts(m);
+     expect(m.facts).toMatchObject({sourceVolumes:1,sourceDoorAnchors:0,anchoredDoors:0});
+     expect(m.meshes.some(b=>b.part==="realcity.weatheredTealRoof"&&b.stock==="metal")).toBe(true);
+     expect(geometry(m,owner+".base")).toEqual(geometry(a,owner+".base"));
+     expect(s.filter(x=>x.startsWith(owner+".wall.0.6.")&&x.includes(".observedStreetSash.")&&x.endsWith(".casing")))
+       .toHaveLength(9);
+     expect(s.filter(x=>x.includes(".observedSideSash.")&&x.endsWith(".casing"))).toHaveLength(3);
+     const seams=geometry(m,owner+".standingSeam");
+     expect(seams.length>0).toBe(lod!=="far");
+     expect(geometry(a,owner+".standingSeam")).toHaveLength(0);
+     expect(geometry(a,".publicHood.skin")).toHaveLength(0);
+     expect(geometry(a,".entryCanopyUpright.14.95").length).toBeGreaterThan(0);
+   }
  });
  it("does not introduce a partition wall on the source tile boundary",()=>{
   for(const group of [green,grey]){

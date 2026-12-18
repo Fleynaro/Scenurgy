@@ -43,7 +43,7 @@ export function dutchHipProfile(profile:GableRoof,outline:readonly XZ[],id:strin
   const cap=(p:XZ,isUpper:boolean):XYZ=>point(p,h(Math.min(...(isUpper?upper:full).map(fn=>fn(p)))));
   const facade=profile.dutchFrontage;
   if(facade&&br===undefined)throw Error("A visible upper gable needs a registered break "+id);
-  const corrugation=facade?.standingSeams;
+  const corrugation=profile.standingSeams??facade?.standingSeams;
   if(corrugation&&!(corrugation.pitchM>.24&&corrugation.halfWidthM>.006&&
        corrugation.halfWidthM<corrugation.pitchM*.11&&corrugation.riseM>.002&&corrugation.riseM<.041))
     throw Error("Invalid standing seam measurements "+id);

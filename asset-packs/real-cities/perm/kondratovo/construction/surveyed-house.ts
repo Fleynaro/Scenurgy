@@ -34,6 +34,10 @@ export interface ReviewedWall {
   showAt(u:number,y:number):boolean;
   rect(tag:string,kind:string,ink:Ink,from:number,to:number,bottom:number,top:number,offset?:number):void;
   box(tag:string,kind:string,ink:Ink,centreU:number,centreY:number,width:number,height:number,depth:number):void;
+  /** Small observed architectural skin in edge-local [u,height,outward]
+   * metres. It does not change the wall line or the archived source. */
+  projectedQuad?(tag:string,kind:string,ink:Ink,points:readonly [XYZ,XYZ,XYZ,XYZ],
+    normal:"in"|"out"|"left"|"right"|"up"|"down"):void;
   /** Rounded, sighted exterior relief on the fixed wall plane, not a
    * second footprint; owners which only use flat surfaces need not use it. */
   bowedCourse?(tag:string,kind:string,ink:Ink,from:number,to:number,mid:number,height:number,bulge:number):void;
@@ -172,6 +176,12 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
             d.quad(face+"."+tag,kind,ink,shape(from,a),shape(to,a),shape(to,b),shape(from,b),normal);
           }
         }
+        const projectedQuad:NonNullable<ReviewedWall["projectedQuad"]>=(key,kind,ink,points,winding)=>{
+          const inward:XYZ=[-n[0],0,-n[1]],l:XYZ=[-t[0],0,-t[1]],r:XYZ=[t[0],0,t[1]];
+          const orient:Record<typeof winding,XYZ>={in:inward,out:normal,left:l,right:r,up:[0,1,0],down:[0,-1,0]};
+          const toWorld=([u,y,q]:XYZ)=>at(u,y,q);
+          d.quad(face+"."+key,kind,ink,toWorld(points[0]),toWorld(points[1]),toWorld(points[2]),toWorld(points[3]),orient[winding]);
+        };
         const roofH=h-roofMargin;
         const baseStyle=design.streetPlinth??"stone";
         // Shape follows the archivable wall plane. Thin architectural stock is an
@@ -230,7 +240,7 @@ export function drawSurveyedHouse(d:Survey,s:SurveyedHouse,design:HouseReview,ce
         }
         const exactFront=ri===0?design.buildObservedWall?.({partId:part.id,length,h,archiveHeight:part.height,
           plinth,lod:d.lod,outward:n,tangent:t,northFrom:a[1]+oz,edgeIndex:i,base:ground,
-          showAt:(u,y)=>!facadePointCovered(covers,u,y)&&!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,bowedCourse},mode):undefined;
+          showAt:(u,y)=>!facadePointCovered(covers,u,y)&&!covered(at(u,y,.14))&&(y>2.6||!doors.some(v=>Math.abs(v.u-u)<1.64)),rect,box,projectedQuad,bowedCourse},mode):undefined;
         if(exactFront!==undefined){windowGroups+=exactFront;drawDoors();continue;}
         if(ground>0)continue; // Raised roof volumes have their own observed cap styling, not new living floors.
         const crossEnd=side==="north"||side==="south";

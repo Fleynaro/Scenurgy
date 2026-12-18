@@ -9,7 +9,7 @@ model. An archived shop group without a number remains unnumbered.
 | Source ID | Type / distinctive exterior | Scope |
 | --- | --- | --- |
 | 1580620164 | 2/4, compact white pavilion and blue upper fascia | Clear south face from two public locations; side finishes neutral |
-| 105881347 | 5/1, long buff-brick row and green hip roof | Three views; approximate four-slope roof height separately switchable |
+| 105881347 | 5/1, long light brick row beneath a broad aged teal hipped roof, separate upper sashes and low curved canopy on the north frontage | Three view-based ridge readings 7.66–8.60 m; visual fit 8.08 m, 3.13 m eaves. The 3 m source and outline remain exact. Side windows verified only in parts; signs, private access and interiors omitted. |
 | 105883540 | 5А, darker hip roof, orange trim, green plinth and irregular glass bands | Three views; approximate roof, no interior |
 | 1580620244 | 3Б, two brown-faced source bodies. Large pavilion: corrugated opaque south and east stock, pale corner strip, and an observed low rising zinc roof. | 3/3 m in the archive; visual main cap 3.37–3.92 m estimated from two nearby street views. The small public display is partial; hidden walls, service access and lettering omitted. |
 | 105879489 | 3А, dark grey stepped retail mass, green frontage and isolated glazed bays | Multi-angle frontage and side panels; joined 9903 archive columns |

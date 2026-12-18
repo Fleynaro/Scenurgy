@@ -16,6 +16,8 @@ export interface GableRoof {
   readonly atticLights?:boolean;
   /** One monotonic, pitched roof driven by the same measured across axis. */
   readonly oneSlope?:{readonly facing:Ink;readonly vergeM:number;readonly fascia:Ink};
+  /** Optional physically attached roof sheet runs, including regular hips. */
+  readonly standingSeams?:{readonly pitchM:number;readonly halfWidthM:number;readonly riseM:number;readonly metal:Ink};
   /** Photographed exterior feature set for the short raised gable only.
    * Values are local metres; no vent or decorative panel is inferred by default. */
   readonly dutchFrontage?:{
