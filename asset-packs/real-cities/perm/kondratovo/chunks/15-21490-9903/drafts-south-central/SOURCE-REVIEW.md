@@ -66,3 +66,17 @@ Source 105902963 is the L-shaped building west of the playground, distinct from 
 Source 105869731 is the red-and-pale residence north of the side street, not the unrelated, largely screened No. 9 farther south. The dated north and south street views show the prominent two-sided gable, red brick side fields, pale rising stair spines and localized balcony stacks on opposite ends. There is one blue apron on the south stack; other light/brown claddings retain their individual visible rhythms. The new windows are modeled, not reprojected textures. Other sides and view-obscured lower details are still provisional.
 
 The reconstructed visual roof is roughly 21.6 m, with approximately 16.2 m eaves and a 20–23 m working range for the ridge across the public observations. This is a relative architectural estimate from matched outer silhouette rays; it is not a survey of ground datum or exact roof overhangs. The archived 12 m cap, original exterior polygon and sole mapped exterior entry remain available separately and were not rewritten.
+
+## Sadovyy public frontage, detached house No. 1
+
+The existing `south-one` owner (1580484964) keeps all three source outlines,
+source heights of 6/3/3 m, and no inferred entrance markers. Paired north
+and northwest archive views show two near timber gables over pale masonry
+and a taller transverse west gable behind the zinc slopes. Matching the
+silhouette rays to the unchanged frontage gives about 5.34 m at the lower
+eaves, 8 m at the twin peaks and 11.1 m at the west ridge. These are relative
+visual fits, not survey heights (plausible higher-ridge range 10-12.5 m).
+The reconstructed roof is a single closed envelope over the archive plan.
+The windows behind north-side vegetation and the unobserved far elevations
+receive no new guessed bays. No new interior, private access, photo or road
+geometry. Regression: `real-cities-sc-no1-gables.test.ts`.
