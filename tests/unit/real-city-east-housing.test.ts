@@ -17,7 +17,7 @@ describe("southeast Kondratovo surveyed residential assets",()=>{
    expect(m.facts?.sourceOwner).toBe("15/21491/9903");
    expect(m.facts?.archiveRoofMaxM).toBe(15);
    expect(m.facts?.renderedRoofMaxM).toBe(i===1?19.3:15);
-   expect(m.facts?.facadeObservations).toBe(i===0?4:3);
+   expect(m.facts?.facadeObservations).toBe(i===0?10:3);
    expect(roofs(m).length).toBeGreaterThan(0);
   }
  });
@@ -25,7 +25,7 @@ describe("southeast Kondratovo surveyed residential assets",()=>{
   const bag=["near","mid","far"] as const;
   const scenes=bag.map(lod=>{const d=new Survey(lod);return {facts:drawEastHousing(d),model:d.model()};});
   expect(new Set(scenes.map(s=>s.facts.eastVolumes)).size).toBe(1);
-  expect(scenes.every(s=>s.facts.eastBuildings===4&&s.facts.eastFacadeStations===13)).toBeTruthy();
+  expect(scenes.every(s=>s.facts.eastBuildings===4&&s.facts.eastFacadeStations===19)).toBeTruthy();
   expect(new Set(scenes.map(s=>s.facts.eastResidentialDoors)).size).toBe(1);
   expect(scenes[0]!.facts.eastResidentialDoors).toBeGreaterThan(1);
   expect(tri(scenes[0]!.model)).toBeGreaterThan(tri(scenes[1]!.model));

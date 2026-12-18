@@ -2,6 +2,7 @@ import source from "./east-one.json";
 import type {HouseReview,ReviewedWall,StudyHeightMode} from "../../../construction/surveyed-house";
 import {bank,field} from "../../../construction/registered-openings";
 import {eastResidence} from "./east-lod";
+import {drawEastOneSouthStock,eastOneSouthWall} from "./east-one-south-gallery";
 import {sourcePoint} from "../../../coords";
 import {Survey,type XZ,type XYZ} from "../../../../../construction/observed-model";
 
@@ -58,9 +59,11 @@ const profile:HouseReview={
     south:{family:"cocoa-gallery",bayM:6.55,wall:"russet",detail:"chalk"},
   },
   streetPlinth:"deepBrick", floors:()=>5,
-  sightings:["1408448129_649036931_23_1691909671","1408447043_649036863_23_1691909665","1408449913_649042488_23_1691909451","1408449710_649035381_23_1759225438"],
-  facadeEvidence:"matched north-side brick and pale fields, asymmetric window banks and the gabled canopy; other sides approximate",
-  buildObservedWall:northWall,
+  sightings:["1408448129_649036931_23_1691909671","1408447043_649036863_23_1691909665","1408449913_649042488_23_1691909451","1408449710_649035381_23_1759225438",
+    "1408441758_649042028_23_1691909424","1408446095_649042376_23_1691909440","1408447640_649042443_23_1691909444",
+    "1408448839_649042511_23_1691909448","1408452078_649042073_23_1691909459","1408453736_649041309_23_1691909485"],
+  facadeEvidence:"street-matched north brick bands and porch, plus four wide, bowed south loggia fields and attached window bays; side treatments remain provisional",
+  buildObservedWall:w=>northWall(w)??eastOneSouthWall(w),
 };
 const point=(p:number[]):XZ=>sourcePoint(source.anchorTile[1]!,p[0]!/source.units,p[1]!/source.units,source.anchorTile[0]!);
 const part=source.parts.find(p=>p.id==="105867642")!;
@@ -108,11 +111,13 @@ export const houseEastOne={
   card:{...residence.card,build:async(values:Parameters<typeof residence.card.build>[0])=>{
     const model=await residence.card.build(values),frame=new Survey(values.lod==="far"?"far":values.lod==="mid"?"mid":"near");
     porch(frame,true);
+    drawEastOneSouthStock(frame,arc.map(point),[mid(0),mid(1)]);
     return {...model,meshes:[...model.meshes,...frame.model().meshes]};
   }},
   place:(draw:Survey,mode:StudyHeightMode="panorama")=>{
     const facts=residence.place(draw,mode);
     porch(draw);
+    drawEastOneSouthStock(draw,arc.map(point),[0,0]);
     return facts;
   },
 };
