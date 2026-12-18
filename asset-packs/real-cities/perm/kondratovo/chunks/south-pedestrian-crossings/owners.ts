@@ -11,3 +11,6 @@ export const southCrossingOwner=Object.freeze({
 export const southCrossingIds=Object.keys(southCrossingOwner) as (keyof typeof southCrossingOwner)[];
 export const southCrossingAxisIds:ReadonlySet<string>=new Set(southCrossingIds);
 export const southCrossingCells:ReadonlySet<string>=new Set(Object.values(southCrossingOwner));
+
+/** Cells whose road slices carry local approach paint or public guard rails. */
+export const kamskayaApproachCells:ReadonlySet<string>=new Set(["x3-z-2","x4-z-2","x4-z-3"]);

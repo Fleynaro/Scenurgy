@@ -39,3 +39,35 @@ source identity, exclusive ownership, supported paint, semantic ranges and LOD:
 
     python -B asset-packs/real-cities/perm/kondratovo/chunks/south-pedestrian-crossings/compile-aprons.py --check
     npx.cmd vitest run tests/unit/real-city-south-crossings.test.ts
+
+
+## Approaches selected from the same September 2025 scene
+
+[Kamskaya approach code](kamskaya-approaches.ts) uses the three stored
+13565979 archive axis vertices as signed chainage and adds only offsets:
+observed solid/dashed and paired white stripes, a short transverse stop
+line, two near turn/straight paint shapes, and a separate farther straight
+arrow. These are photographed passive markings, not a complete intersection
+rule set. All paint remains on existing source or reviewed apron pavement.
+
+Ordinary public footways use three distinct X-panel runs: the roadside lawn
+edge, the commercial shop frontage and the Centralnaya apron. Each has
+actual repeated posts, upper/lower horizontal stock and two metal diagonals.
+Matching approaches end before the crossing rather than enclosing a site.
+Short paired curb/footway shelves around two runs hold the guard physically
+over the visible street surface on the same fixed plate. The visible
+fragments do not assert a continuous fence or exact surveyed panel count.
+The source/fitting receipts stay in [approach-evidence.ts](approach-evidence.ts).
+
+All these details represent 15 September 2025. Nearby August 2023 viewpoints
+do not independently resolve the same markings (their cameras primarily
+show side drives or courtyards). No guessed historical continuation or
+current-day claim is made. Cars, people, their movement, and archival
+photographs are not part of the result.
+
+The strip fragments and fittings have one 96 m game-cell owner based on
+their midpoint. Static area and streamed mode share the same helper, so
+no detail is duplicated in adjacent cells. Run
+`npx.cmd vitest run tests/unit/real-city-kamskaya-approaches.test.ts tests/integration/real-cities-reviewed-crossing-ownership.test.ts`
+to check real triangle support, no crossing intrusions, visible LOD budgets
+and exactly matching full/stream geometry.
