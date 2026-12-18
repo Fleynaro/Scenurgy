@@ -4,6 +4,7 @@ import { displayHeightM, readRoof, selectedHeightMode, type HeightMode, type Hei
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 import { Survey, observedCard, type Ink, type LOD, type XZ, type XYZ } from "../../../../../construction/observed-model";
 import { sourcePoint } from "../../../coords";
+import {getNorthPorch,observedNorthPorch} from "../../15-21490-9902/residential-four-north/porch";
 /** The calibrated dimensions and source part IDs belong to this edition of the archive.
  * Local integer coordinates are tile fractions (1/16384), not metres or game chunks. */
 export interface HouseSource {
@@ -356,13 +357,18 @@ export function drawHouse(draw:Survey,s:HouseSource,arch:Arch,centered=false,mod
           // Keep the address marker position untouched. A narrow reveal bridges
           // the small vector-survey-to-facade offset without moving that anchor.
           const id=root+".entrance."+d.source[2];doors++;const out=Math.max(.035,dn+.025);
-          box(id+".reveal","entranceRecess","stone",u,1.25,out*.5,1.72,2.50,.095+out);
-          rect(id+".leaf","entranceDoor","door",u,1.16,1.10,2.21,out+.061);
-          if(draw.lod!=="far"){
+          const north=getNorthPorch(s.group,String(d.source[2]));
+          const lift=north?north.threshold-.055:0;
+          box(id+".reveal","entranceRecess","stone",u,1.25+lift,out*.5,1.72,2.50,.095+out);
+          rect(id+".leaf","entranceDoor","door",u,1.16+lift,1.10,2.21,out+.061);
+          if(north)observedNorthPorch(draw,id+".measured",north,(x,y,o)=>at(u+x,y,o),t,n);
+          else if(draw.lod!=="far"){
             box(id+".canopy","entranceCanopy","sill",u,2.58,.59,2.22,.13,1.28);
             box(id+".landing","entranceLanding","stone",u,.105,.51,1.96,.21,1.09);
-            if(draw.lod==="near"){rect(id+".transom","doorLight","glass2",u,2.25,1.08,.22,out+.065);
-              box(id+".handle","doorHandle","zinc",u+.38,1.08,out+.083,.037,.24,.048);}
+          }
+          if(draw.lod==="near"){
+            rect(id+".transom","doorLight","glass2",u,2.25+lift,1.08,.22,out+.065);
+            box(id+".handle","doorHandle","zinc",u+.38,1.08+lift,out+.083,.037,.24,.048);
           }
         }
       }
