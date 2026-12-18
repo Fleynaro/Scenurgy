@@ -35,9 +35,11 @@ import {drawNortheastNifantovaConnector,northeastNifantovaCellBounds} from "./15
 import {drawShosseynayaNetwork,shosseynayaNetworkBounds} from "./15-21491-9900/shosseynaya-public-network";
 import {drawWestMulyankaNeighborhood,westMulyankaNeighborhoodCellBounds} from "./15-21492-9901/river-west-neighborhood";
 
+import {drawYablokovaMiddleLink,yablokovaMiddleLinkBounds} from "./15-21492-9901/yablokova-middle-link";
+
 type Box=readonly [number,number,number,number];
 const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
-for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds)]){
+for(const [id,b] of [...Object.entries(yablokovaFirstPublicBlockCellBounds),...Object.entries(yablokovaFourCellBounds),...Object.entries(yablokovaPublicAdvanceCellBounds),...Object.entries(yablokovaSixCellBounds),...Object.entries(yablokovaHousingCellBounds),...Object.entries(westMulyankaTrackCellBounds),...Object.entries(northwestRowBounds),...Object.entries(mulyankaFirstBlockCellBounds),...Object.entries(eastMidDistrictBounds),...Object.entries(yablokovaSchoolLinkCellBounds),...Object.entries(southMulyankaTrackCellBounds),...Object.entries(mulyankaOuterCellBounds),...Object.entries(stroiteleyJunctionBounds),...Object.entries(shkolnayaWestSeamBounds),...Object.entries(mulyankaCrossingCellBounds),...Object.entries(northwestHousingBounds),...Object.entries(mulyankaSurfaceCellBounds),...Object.entries(artemyevskayaCellBounds),...Object.entries(northeastNifantovaCellBounds),...Object.entries(shosseynayaNetworkBounds),...Object.entries(westMulyankaNeighborhoodCellBounds),...Object.entries(yablokovaMiddleLinkBounds)]){
  const [e0,n0,e1,n1]=b;
  if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
   throw Error("Invalid northeast expansion cell bounds: "+id);
@@ -59,6 +61,7 @@ export function drawNortheastExpansion(s:Survey,id?:string,overview=false){
  drawMulyankaRiverSurface(s,id);
  drawArtemyevskayaLink(s,id);
  drawNortheastNifantovaConnector(s,id);
+ drawYablokovaMiddleLink(s,id);
  drawShosseynayaNetwork(s,id);
  drawWestMulyankaNeighborhood(s,id);
  drawNortheastMulyankaCrossing(s,id);
