@@ -1,6 +1,7 @@
 import type {Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import data from "./generated.json";
+import {drawShkolnayaEntranceFrontages} from "./entrance-frontages";
 
 export const shkolnayaObservedGroundBounds=data.bounds;
 export const shkolnayaObservedGroundMetrics=data.metrics;
@@ -59,5 +60,6 @@ export function drawShkolnayaObservedGround(s:Survey,cell?:string){
   else light(s,key,x!,z!,q.height!);
   items++;
  }
- return {triangles,items};
+ const frontage=drawShkolnayaEntranceFrontages(s,cell);
+ return {triangles,items,frontage};
 }
