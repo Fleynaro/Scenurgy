@@ -7,6 +7,7 @@ import { buildRegionalContext, promotedGroups } from "../../asset-packs/real-cit
 import { addressLoads } from "../../asset-packs/real-cities/perm/kondratovo/stream/owners.generated";
 import { nativeModel } from "../../asset-packs/real-cities/perm/kondratovo/native-frame";
 import { yablokovaApproachCells } from "../../asset-packs/real-cities/perm/kondratovo/chunks/yablokova-approach";
+import { northeastExpansionCellBounds } from "../../asset-packs/real-cities/perm/kondratovo/chunks/northeast-expansion";
 import { validSpatialPlan } from "../../apps/client/gallery/spatial-plan";
 const card = catalog.find((c) => c.id === "perm-kondratovo-karl-marx")!,
   v = card.presets[0]!.values!;
@@ -38,16 +39,21 @@ it("its overview is much smaller than the full scene and is not made from detail
 });
 
 it("streams the Yablokova approach from the same geometry as the full map without loading old payloads", async () => {
-  const part = "kondratovo.expansion.road.7678982.x9-z8.";
+  const cellId="x9-z8";
+  const parts=["kondratovo.expansion.road.7678982."+cellId+".", "kondratovo.expansion.yablokovaPublic."];
   const detail = await card.spatial!.cell(v, "x9-z8", "far");
   const overview = await card.spatial!.cell(v, "overview", "far");
-  const section = (model:GalleryModel)=>model.meshes.flatMap(m=>(m.surfaces??[]).filter(s=>s.part.startsWith(part)).map(s=>[
+  const section = (model:GalleryModel)=>model.meshes.flatMap(m=>(m.surfaces??[]).filter(s=>parts.some(p=>s.part.startsWith(p))&&(s.part.startsWith(parts[0]!)||s.part.endsWith("."+cellId))).map(s=>[
     s.part,
     Array.from(m.indices.subarray(s.firstIndex,s.firstIndex+s.indexCount)).flatMap(i=>Array.from(m.positions.subarray(i*3,i*3+3))),
   ]));
   const local=section(detail);
   const global=section(overview);
-  expect(local.length).toBeGreaterThan(0);
+  expect(local.some(r=>String(r[0]).startsWith(parts[0]!))).toBe(true);
+  expect(local.some(r=>String(r[0]).startsWith(parts[1]!))).toBe(true);
+  const {plan}=await card.spatial!.open(v);
+  const b=northeastExpansionCellBounds[cellId]!;
+  expect(plan.cells.find(c=>c.id===cellId)?.box).toEqual([b[0],-b[3],b[2],-b[1]]);
   expect(local).toEqual(global);
   expect(local).toEqual(section(nativeModel(buildRegionalContext({...v,lod:"far"}))));
   await expect(card.spatial!.cell({...v,heightMode:"archive"}, "x9-z8", "far")).rejects.toThrow("Unknown game cell");

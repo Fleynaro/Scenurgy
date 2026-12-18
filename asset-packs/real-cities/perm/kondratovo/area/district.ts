@@ -80,7 +80,7 @@ import {drawNortheastKamskayaGuidance} from "../chunks/northeast-kamskaya-guidan
 import {drawNortheastKamskayaWestMouth,westMouthDetailTiles} from "../chunks/15-21490-9902/northeast-kamskaya-west-mouth";
 import {drawSixANorthVerge} from "../chunks/15-21490-9902/north-six-a-verge";
 import {drawNorthCentralHallStreet} from "../chunks/15-21490-9902/north-central-draft/hall-street";
-import {drawKondratovoYablokovaApproach} from "../chunks/yablokova-approach";
+import {drawNortheastExpansion} from "../chunks/northeast-expansion";
 import {archiveDistrict} from "./draw";
 import meta from "./manifest.json";
 /** These stable archive groups have dedicated address geometry. Never batch gray facades over them. */
@@ -101,7 +101,7 @@ export function buildRegionalContext(v:GalleryValues, drafts:ReadonlySet<string>
  if(v.heightMode!=="archive"){drawNortheastRecordedCrossings(streetExtras);drawKamaWestWalkEdge(streetExtras,areaTiles);drawNortheastKamskayaVerges(streetExtras);drawNortheastKamskayaHump(streetExtras);drawSouthCentralMemorial(streetExtras);drawEightLanePlants(streetExtras,areaTiles);drawSadovoeEastParking(streetExtras,areaTiles);drawNorthCentralEightAStreet(streetExtras,areaTiles);drawEightWestCrossings(streetExtras,areaTiles);drawEightWestFrontage(streetExtras,areaTiles);drawNorthwestCheckerApproach(streetExtras);drawNorthwestCheckerVerges(streetExtras);drawEastRingCrossing(streetExtras,areaTiles);drawSadovoeWestApproach(streetExtras,areaTiles);drawSadovoeConnector(streetExtras,areaTiles);drawSadovoeSouthBend(streetExtras,areaTiles);drawNortheastPublicEdges(streetExtras);drawNortheastKamskayaFrontage(streetExtras);drawNortheastKamskayaBranchWalk(streetExtras);drawSouthCentralLane(streetExtras);drawSadovoeResidentialLandscape(streetExtras,areaTiles);drawSadovoeBankSeam(streetExtras,areaTiles);drawNorthCentralFourCourt(streetExtras,areaTiles);drawSouthCentralWestLink(streetExtras);drawSadovoeCourt(streetExtras,areaTiles);drawSadovoePlayTower(streetExtras,areaTiles);drawSadovoeResidentialDrive(streetExtras,areaTiles);drawNortheastKamskayaWestMouth(streetExtras);drawNortheastKamskayaGuidance(streetExtras);}
  const extension=new Survey(plants.lod);
  if(v.heightMode!=="archive"){
-  drawKondratovoYablokovaApproach(extension);
+  drawNortheastExpansion(extension);
   drawSixANorthVerge(streetExtras,areaTiles);
   drawNorthCentralHallStreet(streetExtras,areaTiles);
  }

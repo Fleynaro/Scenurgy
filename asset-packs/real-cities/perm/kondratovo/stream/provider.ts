@@ -1,5 +1,5 @@
 import type {GallerySpatialProvider,GallerySpatialPlan,GalleryMesh,GalleryModel} from "@scenurgy/asset-sdk";
-import {drawKondratovoYablokovaApproach,yablokovaApproachCellBounds} from "../chunks/yablokova-approach";
+import {drawNortheastExpansion,northeastExpansionCellBounds} from "../chunks/northeast-expansion";
 import {draftOwners} from "../area/draft-owners";
 import {draftJobs,drawDraftJobs} from "../area/draft-jobs";
 import {exteriorCoverage} from "./exterior-coverage";
@@ -22,13 +22,13 @@ const board=(box:Row["box"])=>{const [e0,n0,e1,n1]=box;const ref={positions:new 
 const southSlot="x0-z-2",northSlot="x0-z-1";
 const sourceArea:(b:Row["box"],ref:Row["box"])=>Row["box"]=(b,r)=>[Math.min(b[0],r[0]),Math.min(b[1],r[1]),Math.max(b[2],r[2]),Math.max(b[3],r[3])];
 const originalBox:Row["box"]=[receipt.sceneBox[0]!,receipt.sceneBox[1]!,receipt.sceneBox[2]!,receipt.sceneBox[3]!];
-const expandedBox=Object.values(yablokovaApproachCellBounds).reduce(sourceArea,originalBox);
+const expandedBox=Object.values(northeastExpansionCellBounds).reduce(sourceArea,originalBox);
 export const open:GallerySpatialProvider["open"]=async (v)=>{
  const expand=v.heightMode!=="archive",legacy=await getIndex(),legacyIds=new Set(legacy.map(r=>r.id));
- const rows=expand?[...legacy,...Object.entries(yablokovaApproachCellBounds).filter(([id])=>!legacyIds.has(id)).map(([id,box])=>({id,box}))]:legacy,checked=new Set<string>();const cells=rows.map(({id,box})=>{
+ const rows=expand?[...legacy,...Object.entries(northeastExpansionCellBounds).filter(([id])=>!legacyIds.has(id)).map(([id,box])=>({id,box}))]:legacy,checked=new Set<string>();const cells=rows.map(({id,box})=>{
   if(checked.has(id)||!/^x-?\d+-z-?\d+$/u.test(id)||box.length!==4||!box.every(Number.isFinite))throw Error("Invalid cell ownership");checked.add(id);
   const b=id===northSlot?sourceArea(box,[-32,-62,32,12]):id===southSlot?sourceArea(box,[-42,-178,70,-61]):box;
-  const extra=expand?yablokovaApproachCellBounds[id]:undefined,world=extra?sourceArea(b,extra):b;
+  const extra=expand?northeastExpansionCellBounds[id]:undefined,world=extra?sourceArea(b,extra):b;
   return {id,box:[world[0],-world[3],world[2],-world[1]] as const};
  });
  const plan:GallerySpatialPlan={cells,gridMetres:96,near:66,mid:144,far:236,hysteresis:10,overviewHeight:280},support=board(expand?expandedBox:originalBox);
@@ -49,13 +49,13 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
   const selected=o.map(t=>({...t,streets:[],buildings:t.buildings.filter(b=>archiveOnly.has(b.id))})),hi=archiveDistrict(selected,none,false);
   const inks=hi.meshes.map(m=>({...m,part:"overview-reviewed/"+m.part,material:m.material+"/reviewed",color:(m.part.endsWith("/roofs")?[.54,.43,.36]:[.73,.63,.49]) as readonly[number,number,number]}));
   const draftInks=draftOutline.meshes.map(m=>({...m,part:"overview-draft/"+m.part,material:m.material+"/draft",color:(m.part.endsWith("/roofs")?[.43,.46,.47]:[.63,.65,.59]) as readonly[number,number,number]}));
-  const extension=new Survey("far");if(expand)drawKondratovoYablokovaApproach(extension);
+  const extension=new Survey("far");if(expand)drawNortheastExpansion(extension);
   return nativeModel({meshes:[...plain.meshes,...inks,...draftInks,...extension.model().meshes],facts:{overview:"Lightweight Far diagram; no detailed address models or real game cells loaded"}});
  }
- const extension=expand&&Object.hasOwn(yablokovaApproachCellBounds,id);
+ const extension=expand&&Object.hasOwn(northeastExpansionCellBounds,id);
  const load=pieces["../stream-data/cells/"+id+".json"];if(!load){
   if(!extension)throw Error("Unknown game cell.");
-  const s=new Survey(lod);drawKondratovoYablokovaApproach(s,id);
+  const s=new Survey(lod);drawNortheastExpansion(s,id);
   return nativeModel({meshes:s.model().meshes,facts:{gameCell:id,nativeOwnerDraws:0,draftOwnerDraws:0,lod}});
  }
  const url=await load(),response=await fetch(url,{headers:{Accept:"application/json"}});if(!response.ok)throw Error("Game cell data not available.");
@@ -72,7 +72,7 @@ export const cell:GallerySpatialProvider["cell"]=async(v,id,lod)=>{
  const nativeCrossingAxes=newCrossings||kamaWest||eastRing||neEdges||eightWest?new Set([...detailedCrossingAxes,...(newCrossings?.northeastCrossingAxisIds??[]),...(kamaWest?[kamaWest.kamaWestWalkEvidence.axis]:[]),...(eastRing?[eastRing.eastRingCrossingId]:[]),...(neEdges?.northeastUnpaintedReviewedAxes??[]),...(eightWest?.eightWestCrossingIds??[])]):detailedCrossingAxes;
  const westMouth=v.heightMode!=="archive"&&id==="x2-z2"?await import("../chunks/15-21490-9902/northeast-kamskaya-west-mouth"):undefined;
  const arc=archiveDistrict(westMouth?westMouth.westMouthDetailTiles(src.tiles):src.tiles,excluded,north,undefined,v.archiveBuildings!=="off",true,nativeCrossingAxes,id===reviewedRingSeamCell?reviewedRingSeam:undefined),s=new Survey(lod),drafts=new Survey(lod);
- if(extension)drawKondratovoYablokovaApproach(s,id);
+ if(extension)drawNortheastExpansion(s,id);
  await drawDraftJobs(jobs,drafts,"panorama");
  if(v.heightMode!=="archive"&&id==="x-1-z-1"){
   const {drawSixANorthVerge}=await import("../chunks/15-21490-9902/north-six-a-verge");

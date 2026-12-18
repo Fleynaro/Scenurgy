@@ -1,0 +1,20 @@
+import type {Survey} from "../../../construction/observed-model";
+import {drawKondratovoYablokovaApproach,yablokovaApproachCellBounds} from "./yablokova-approach";
+import {drawYablokovaFirstPublicBlock,yablokovaFirstPublicBlockCellBounds} from "./15-21491-9901/northeast-expansion/first-public-block";
+
+type Box=readonly [number,number,number,number];
+const bounds:Record<string,Box>={...yablokovaApproachCellBounds};
+for(const [id,b] of Object.entries(yablokovaFirstPublicBlockCellBounds)){
+ const [e0,n0,e1,n1]=b;
+ if(e0===undefined||n0===undefined||e1===undefined||n1===undefined||b.length!==4||!b.every(Number.isFinite)||e0>e1||n0>n1)
+  throw Error("Invalid Yablokova public block cell bounds: "+id);
+ const prev=bounds[id];
+ bounds[id]=prev?[Math.min(prev[0],e0),Math.min(prev[1],n0),Math.max(prev[2],e1),Math.max(prev[3],n1)]:[e0,n0,e1,n1];
+}
+export const northeastExpansionCellBounds:Readonly<Record<string,Box>>=Object.freeze(bounds);
+
+/** Identical authorship for the overview, full preview and individually loaded 96m tiles. */
+export function drawNortheastExpansion(s:Survey,id?:string){
+ drawKondratovoYablokovaApproach(s,id);
+ drawYablokovaFirstPublicBlock(s,id);
+}
