@@ -1,0 +1,5 @@
+# Public Vodoprovodnaya walkway and brick street edge
+
+80.7 metres of the observed roadside sidewalk extend the published branch-walk along archive road 7678982. The actual established curb section defines the join; after its small centimetre-rounding seam, the new section follows the existing full source centreline. The 2025 street stations show the X-braced rail, lawn verge, pale brick wall and short gap in the rail with curb flush at the common street-side approach. Do not add a gate, reconstruct an inner/private drive, infer routing, or fill that gap with a rail. Fence polygons 639/658 select only the photographed frontage, leaving all hidden returns absent.
+
+Two matching 3 m source annex shells, 4155247406 and 3904604730, retain their complete original contours. Sloped upper roofs and the visible band of masonry are rough readings of two road views, not measurements of inaccessible building geometry. The hidden facade below the wall and vehicle gets no door or window. Strict source and overview are unchanged. Materials are procedural, no source photos, vehicles, or people.
