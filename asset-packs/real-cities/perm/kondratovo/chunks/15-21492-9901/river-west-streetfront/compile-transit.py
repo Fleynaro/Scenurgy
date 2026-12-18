@@ -45,7 +45,10 @@ def build(s, original, arterial, shelter):
     assert platform.intersection(canopy).area>1.0 and turnaround.intersection(apron).area>15
     curb_platform=curb.buffer(.12,cap_style="flat",join_style="mitre")
     protected_lawn=grass_base.union(island)
-    drive=unary_union([turnaround,apron]).difference(unary_union([protected_lawn,walk_base,artery,platform,canopy])).intersection(window)
+    # Panoramas show asphalt right to the protected island, not a gravel gap.
+    # Clamp the fill to the loop interior formed by the original curved axis.
+    inside=Polygon(axis("13014616").coords)
+    drive=unary_union([turnaround,apron,inside]).difference(unary_union([protected_lawn,walk_base,artery,platform,canopy])).intersection(window)
     platform=platform.difference(unary_union([artery,walk_base])).intersection(window)
     # Keep both existing source paths. Mark their exact crossings over the
     # new pavement and drop the island curb only at those endpoint openings.
@@ -82,9 +85,12 @@ def build(s, original, arterial, shelter):
         x,z=zip(*(p for ts in ps.values() for t in ts for p in t))
         bounds[tag]=[min(x)/1000,min(z)/1000,max(x)/1000,max(z)/1000]
     assert drive.intersection(island).area<1e-7
+    # Published turf triangles are already rounded to one millimetre.
+    island_contact=island.boundary.intersection(drive.buffer(.002)).length
+    assert island_contact>20
     assert {"x11-z10","x12-z10"}<=set(patch)
     return dict(cells=patch,bounds=bounds,metrics=dict(axisM=round(axis("13014616").length,3),
-        stripes=len(stripes),roadIslandOverlapM2=round(drive.intersection(island).area,8),
+        stripes=len(stripes),roadIslandContactM=round(island_contact,3),roadIslandOverlapM2=round(drive.intersection(island).area,8),
         roadParkOverlapM2=round(drive.intersection(protected_lawn).area,4),
         roadArterialOverlapM2=round(drive.intersection(artery).area,8),areas=areas))
 

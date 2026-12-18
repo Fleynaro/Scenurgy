@@ -17,7 +17,8 @@ describe("Kondratovo public Yablokova transit loop",()=>{
   expect(f["731967"].geometry[1]).toEqual(f["6013005"].geometry[0]);
   expect(f["4945797"].geometry[1]).toEqual(f["1793104"].geometry[1]);
   expect(transitMetrics.axisM).toBeCloseTo(58.301,2);
-  expect(transitMetrics.stripes).toBe(15);
+  expect(transitMetrics.stripes).toBe(17);
+  expect(transitMetrics.roadIslandContactM).toBeGreaterThan(20);
   expect(transitMetrics.roadIslandOverlapM2).toBe(0);
   expect(transitMetrics.roadParkOverlapM2).toBe(0);
   expect(transitMetrics.roadArterialOverlapM2).toBe(0);
