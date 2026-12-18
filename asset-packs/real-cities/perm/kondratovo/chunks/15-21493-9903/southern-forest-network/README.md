@@ -1,0 +1,5 @@
+# Southern forest trail network
+
+Fourteen confirmed access/park IDs in vector page 15/21493/9903, including the two different archive components of cycling ID 4753734. Both components are shown where recorded. Their common source point at [1935.965, -192.011] is the actual bicycle fork; no link is invented beyond it or outside this page. The hiking approach 17524857 and the northern bike component continue the exact 9902 IDs and staging cap, correcting only the sub-4.1 cm coordinate quantization at the seam. Thirteen walking axes use the original network and meet the cycling sections only at observed/attached locations in the archive. Close-but-disconnected graph points are retained as evidence, not joined synthetically.
+
+Woodland cover belongs to the source polygon 5945107; individual tree placement and paving widths/materials are schematic. Neither physical grades nor step positions were inferred. The east page 15/21494/9903 was not available at verification. No houses were introduced. Detached 5081760 is not connected under a guess.
