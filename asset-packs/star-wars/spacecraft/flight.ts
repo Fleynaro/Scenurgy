@@ -119,7 +119,12 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   const geometryQuality = options.geometry ?? "standard";
   if (!["eco", "standard", "high", "ultra"].includes(geometryQuality))
     throw RangeError("Invalid flight geometry");
-  const values = settings(card, options, drawing.departure);
+  const requested = settings(card, options, drawing.departure);
+  // A Models-only view may hide a nearby casing while inspecting a bridge
+  // from inside. Flight always needs a complete world-mounted hull drawing.
+  const values = drawing.frame === "hand"
+    ? { ...requested, interiorView: "exterior" as const }
+    : requested;
   const model = await (card.buildGeometry
     ? card.buildGeometry(values, { geometryQuality })
     : card.build(values));
