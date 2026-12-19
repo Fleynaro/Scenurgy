@@ -17,12 +17,12 @@ function streetTree(d:Survey){
  const rn=d.lod==="near"?8:6;
  d.rod(k+".trunk","observedKamskayaTreeTrunk","bark",trunk0,trunk1,t,t*.59,rn);
  d.rod(k+".leader","observedKamskayaTreeBranch","bark",trunk1,trunk2,t*.58,t*.20,rn);
- const tufts=d.lod==="near"?7:d.lod==="mid"?5:3;
+ const tufts=d.lod==="near"?10:d.lod==="mid"?6:3;
  for(let j=0;j<tufts;j++){
-  const q=j/(tufts-1),az=j*2.39+1.23,s=r*(.70-.22*q),spread=.45-.16*q;
-  const center:XYZ=[x+.16+Math.cos(az)*r*spread,h*(.56+.245*q),z-.07+Math.sin(az)*r*spread];
+  const q=j/(tufts-1),az=j*2.39+1.23,s=r*(.67-.29*q),spread=.34-.12*q;
+  const center:XYZ=[x+.16+Math.cos(az)*r*spread,h*(.55+.265*q),z-.07+Math.sin(az)*r*spread];
   if(d.lod!=="far")d.rod(k+".twig"+j,"observedKamskayaTreeBranch","bark",[x+.075,h*(.26+.26*q),z],center,t*(.35-.13*q),t*.065,rn);
-  deciduousCrown(d,k+".tuft"+j,center,[s,h*(.225-.037*q),s*.88],az,j%3===0?"canopyFadedOchre":"canopyOlive",true);
+  deciduousCrown(d,k+".tuft"+j,center,[s,h*(.225-.037*q),s*.88],az,j%4===0?"canopyLeafTip":j%3===0?"canopyCool":"canopyOlive",d.lod==="far");
  }
 }
 
