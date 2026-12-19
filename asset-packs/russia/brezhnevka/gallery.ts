@@ -15,7 +15,7 @@ function example(
   seed: number,
   pins: Partial<Brezhnevka>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeBrezhnevka(pins), seed, lod: "near" } };
+  return { name, description, values: { interior: false, ...decodeBrezhnevka(pins), seed, lod: "near" } };
 }
 const presets = [
   example(
@@ -285,7 +285,7 @@ async function build(values: GalleryValues, damage = false, streetRelief = false
   const [{ surveyBrezhnevka }, { brezhnevkaPalette, brezhnevkaSubstances, pigment }, { project }] =
     await Promise.all([import("./survey"), import("./finishes"), import("../architecture")]);
   const { d } = surveyBrezhnevka(p, seed, level, true, undefined, streetRelief);
-  return project(
+  const model = project(
     d,
     brezhnevkaSubstances(p),
     brezhnevkaPalette(p),
@@ -307,11 +307,13 @@ async function build(values: GalleryValues, damage = false, streetRelief = false
     pigment(d, p),
     // Each section's thick occupied centre is closed masonry, never glass
     // or a free-standing decorative liner. Keep the entrance recess outside.
-    damage
+    damage && !p.interior
       ? new Set(Array.from({ length: p.sections }, (_, i) => "section" + String(i + 1) + ".core"))
       : undefined,
     { ...p, localizedRepairs: p.roof === "flat" },
+    p.interior,
   );
+  return p.interior ? {...model,cameraLocations:(await import("./interior")).views(p)} : model;
 }
 /** @param values - Same admitted Brezhnevka controls as the normal stock.
  * @param seed - Exact native supplier seed. @returns Far envelope with
@@ -325,7 +327,7 @@ const card: GalleryBuilder = {
   name: "Brezhnevka · Брежневка",
   category: "Residential buildings",
   description:
-    "Stepped lift blocks and apartment towers. Mix structural bay rhythms, recessed or projecting loggias, tenant glazing, end walls, service roofs, shopfronts and repairs. Exterior with optical rooms.",
+    "Stepped lift blocks and apartment towers. Mix structural bay rhythms, recessed or projecting loggias, tenant glazing, end walls, service roofs, shopfronts and repairs. Optional stairs and apartments in every section.",
   tags: [
     "Russia",
     "Soviet",
@@ -366,4 +368,7 @@ const card: GalleryBuilder = {
   presets,
   build,
 };
-export default [withGalleryFracture(card, { buildEnabled: (values) => build(values, true) })];
+const compatible: GalleryBuilder = {...card,previousSettings:[{
+  fields:card.fields.filter(f=>f.key!=="interior"),additions:{interior:false},alsoDestructible:true
+}]};
+export default [withGalleryFracture(compatible, { buildEnabled: (values) => build(values, true) })];

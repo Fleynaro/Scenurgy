@@ -1,3 +1,4 @@
+import { lining, occupy } from "./interior";
 import { Draft } from "@scenurgy/buildings-pack/houses/draft";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import { Elevation } from "../elevation";
@@ -12,7 +13,7 @@ import { liftEntryFace, liftSection, liftSectionWidth } from "./site";
 /** Interior stock begins 3 m under each long wall datum. This covers even a
  * full 2.1 m loggia plus the 225 mm reveal without reaching through its pane.
  * Front and back charts always leave at least 4 m of real core stock. */
-const inner = -3;
+const shellInner = -3;
 
 /** @param e - Entrance or yard chart. @param p - Admitted component choices.
  * @param owner - Stable section name. @param x - Section axis in chart space.
@@ -35,6 +36,7 @@ function elevation(
   const { d } = e,
     side = owner + (front ? ".front" : ".rear"),
     h = p.storeyHeight;
+  const inner = p.interior ? -lining(p,front) : shellInner;
   const retail = front && p.annexDepth > 0;
   // Limit work before the draft allocates meshes. Wrap a whole low storey
   // or skip it; sporadic omissions along one pristine precast frontage look
@@ -228,7 +230,9 @@ function elevation(
           y,
           w,
           face,
-          inner,
+          // Retail glazing encloses the extension itself. Only the closed
+          // shell keeps stock back to the common datum behind a display.
+          inner: p.interior && shop ? face - 0.29 : inner,
           kind: shop ? "shop" : recess ? "balcony" : "window",
         };
         // At pedestrian range only the first two non-enclosed storeys need
@@ -353,7 +357,7 @@ function endWall(e: Elevation, p: Brezhnevka, owner: string, x: number) {
  * @param interactive - Enable child-owned moving mechanisms for Models.
  * @param signal - Worker cancellation polled before each section.
  * @param streetRelief - Opt-in normal stock with compact local facade cuts.
- * @returns One closed, grade-supported shell. No gameplay entry is claimed. */
+ * @returns Grade-supported shell or occupied stair sections with measured portals. */
 export function surveyBrezhnevka(
   p: Brezhnevka,
   seed: number,
@@ -370,6 +374,7 @@ export function surveyBrezhnevka(
     height = p.floors * p.storeyHeight,
     top = p.plinth + height;
   const bearings: BuildingSurvey["bearings"][number][] = [];
+  const entries: BuildingSurvey["entries"][number][] = [];
   for (let i = 0; i < p.sections; i++) {
     signal?.throwIfAborted();
     const id = "section" + String(i + 1),
@@ -383,17 +388,16 @@ export function surveyBrezhnevka(
       [width, p.plinth, p.depth],
       { parent: id, solid: true },
     );
-    d.box(
+    if (!p.interior) d.box(
       id + ".core",
       "ExteriorWall",
       "wall",
       [x, p.plinth + height / 2, z],
-      [width, height, p.depth + 2 * inner],
+      [width, height, p.depth + 2 * shellInner],
       { parent: id },
     );
-    // The public collision envelope is conservative; a hinge does not grant
-    // passage through the occupied stairwell or fictional apartment stock.
-    bearings.push({ id, center: [x, p.plinth + height / 2, z], size: [width, height, p.depth] });
+    // The closed shell alone needs an occupied proxy.
+    if (!p.interior) bearings.push({ id, center: [x, p.plinth + height / 2, z], size: [width, height, p.depth] });
     for (const s of [1, -1])
       elevation(
         new Elevation(d, s === 1 ? 0 : Math.PI, p.depth / 2 + s * z),
@@ -409,6 +413,7 @@ export function surveyBrezhnevka(
     if (i === 0) endWall(new Elevation(d, -Math.PI / 2, width / 2 - x), p, id, z);
     if (i === p.sections - 1) endWall(new Elevation(d, Math.PI / 2, width / 2 + x), p, id, -z);
     crown(d, p, id, x, z, width, top);
+    if(p.interior) entries.push(occupy(d,p,i));
   }
-  return { d, bearings, entries: [], area: p.sections * width * p.depth * p.floors };
+  return { d, bearings, entries, area: p.sections * width * p.depth * p.floors };
 }

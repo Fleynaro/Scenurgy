@@ -32,6 +32,7 @@ const deck = new Set([
   "Landing",
   "Deck",
   "WingSlab",
+  "TerraceDeck",
   "BridgeDeck",
   "LinkDeck",
   "MarketFloor",

@@ -68,6 +68,8 @@ export const brezhnevka = {
     "FoundationVent",
     "CornerPost",
   ],
+  access: (p:Brezhnevka) => p.interior
+    ? {doorWidth:p.doorWidth-0.1,doorHeight:2.1,wallThickness:0.31} : undefined,
   decode: decodeBrezhnevka,
   survey: surveyBrezhnevka,
   substances: brezhnevkaSubstances,

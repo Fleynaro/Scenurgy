@@ -79,6 +79,10 @@ twisted office at Near uses 15,519,888 source bytes even before wire metadata.
 It can exceed a page budget. Larger occupied stock needs further subdivision
 or residential streaming before any claim of universal size coverage.
 
+The Buildings projections are in 9e78732ea. [Occupied lift blocks](../asset-packs/russia/brezhnevka/README.md#occupied-sections)
+now pass stepped retail frontage and upper flat probes at all three tiers.
+SDK record limits still apply and no lift travel is implemented.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

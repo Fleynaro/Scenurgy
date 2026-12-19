@@ -5,6 +5,7 @@ import { choice, colour, count, m, range } from "../fields";
 // A wing is counted *away* from a stair core. Thus increasing the bay count
 // extends the ends, rather than shuffling existing apartments to new IDs.
 const plan = {
+  interior: {kind:"toggle",label:"Build walkable interiors",initial:false as boolean} as const,
   sections: count("Entrance sections", 2, 1, 4),
   floors: count("Storeys", 9, 4, 16),
   bays: count("Bays per wing", 3, 1, 4),
@@ -130,7 +131,9 @@ const schema = {
   ...pigments,
 };
 /** Fully admitted immutable controls. The literal option types travel intact to the survey. */
-export type Brezhnevka = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Complete = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+/** A missing opt-in keeps historical recipes byte-stable. */
+export type Brezhnevka = Omit<Complete,"interior"> & {readonly interior?:boolean};
 /** Single inspector/worker domain. Help conveys the stored default, not a preset's current value. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Section and relief": plan,
@@ -158,7 +161,9 @@ export function decodeBrezhnevka(source: unknown): Brezhnevka {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/brezhnevka", "Expected a building parameter record");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...base, ...source })) as Brezhnevka;
+    const decoded = checkedGalleryValues({ fields }, { ...base, ...source }) as Complete;
+    const {interior,...legacy}=decoded;
+    return Object.freeze(interior ? decoded : legacy);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

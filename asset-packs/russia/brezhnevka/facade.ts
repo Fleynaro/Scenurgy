@@ -72,7 +72,7 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
   // Sealant in the chamfer between adjacent precast panels is continuous
   // under all four edges. Brickwork instead carries its own metre-scale bond.
   const seams = (end ? p.endFinish : p.finish) !== "brick" && (!end || p.jointColumns > 0);
-  const gap = d.level < 2 && seams ? p.jointWidth : 0;
+  const gap = !p.interior && d.level < 2 && seams ? p.jointWidth : 0;
   const setback = gap ? p.jointRecess : 0;
   const width = shop
     ? w - 0.36
@@ -94,7 +94,9 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
   // Extend the core only to the inner edge of the jambed opening, never
   // through the glass itself. The backing is intentionally uninhabitable.
   const rear = (d.level && !recessedStreet) || kind === "blank" ? z - setback : z - p.reveal - 0.035;
-  e.box(owner, panel, "ExteriorWall", role, u, y + h / 2, (inner + rear) / 2, w, h, rear - inner);
+  // An occupied reveal runs all the way through the sandwich panel.
+  // Sealed stock alone needs a continuous backing behind the sash.
+  if (!p.interior || kind === "blank") e.box(owner, panel, "ExteriorWall", role, u, y + h / 2, (inner + rear) / 2, w, h, rear - inner, !!p.interior);
   if (gap) {
     // Vertical and horizontal joints belong to the panel they bound. Keeping
     // a thin seal, rather than open cracks, prevents light leaks at corners.
@@ -146,8 +148,8 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
     head = Math.min(y + h - gap / 2 - 0.052, cy + height / 2);
   const mid = (base + head) / 2,
     span = head - base;
-  if (d.level === 0) {
-    const cut = z - rear;
+  if (d.level === 0 || p.interior) {
+    const cut = z - (p.interior ? inner : rear);
     for (const s of [-1, 1])
       e.box(
         owner,
@@ -159,7 +161,7 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
         z - cut / 2,
         (w - gap - width) / 2,
         h - gap,
-        cut,
+        cut, !!p.interior,
       );
     e.box(
       owner,
@@ -171,7 +173,7 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
       z - cut / 2,
       width,
       base - y - gap / 2,
-      cut,
+      cut, !!p.interior,
     );
     e.box(
       owner,
@@ -183,12 +185,12 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
       z - cut / 2,
       width,
       y + h - gap / 2 - head,
-      cut,
+      cut, !!p.interior,
     );
   } else if (recessedStreet) streetReveal(e, b, h, width, base, head, p.reveal);
   else if (setback) e.face(owner, panel, "ExteriorWall", role, x, y + h / 2, z, w - gap, h - gap);
   const win = id + ".window",
-    gz = z + (d.level && !recessedStreet ? 0.012 : -p.reveal);
+    gz = z + (d.level && !recessedStreet && !p.interior ? 0.012 : -p.reveal);
   d.group(
     win,
     shop ? "ShopWindow" : "Window",
@@ -196,7 +198,7 @@ export function opening(e: Elevation, p: Brezhnevka, b: Bay, localStreet = false
     panel,
     stair ? "landing" : undefined,
   );
-  if (!d.level) e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span, 0.012);
+  if (!d.level || p.interior) e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span, 0.012, !!p.interior);
   else e.face(win, win + ".pane", "WindowPane", "glass", x, mid, gz, width, span);
   // PVC and older timber are legible around the lights even at city
   // scale. Keep their narrow contours; only concealed leaf edges can go.

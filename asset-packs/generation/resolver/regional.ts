@@ -19,7 +19,8 @@ import { dice } from "../core/geometry";
 import { assetResult, rejection } from "./assets";
 import { design, type Form } from "./regional-stock";
 
-type Catalog = typeof import("@scenurgy/russia-pack/urban");
+import type * as regionalCards from "@scenurgy/russia-pack/urban";
+type Catalog = typeof regionalCards;
 type Stock = {
   form: Form;
   id: string;
@@ -123,16 +124,15 @@ function provider(stock: Stock): Provider {
       if (r.signal?.aborted) return rejection(r, "cancelled", "Cancelled before native survey");
       const seed = 1 + Math.floor(dice(r.seed, "building-variation") * 99999);
       try {
-        // Keep the Far construction envelope for every lease. Only a
-        // local Medium/Near walk-up receives a bounded street-wall section;
-        // native Far stays a sheet, including when an optical programme applies.
+        // Occupied sections keep physical stock across distance tiers.
+        // Ordinary closed leases retain the compact Far street envelope.
         // "private" comes from the lot planner, never an authored stock pin.
         const privateFront = r.frontage === "private" && r.context?.region === "russia" &&
           (r.context.era === undefined || r.context.era === "modern");
         const { meshes } = form === "walk-up"
           ? await galleries.buildWalkUpWorld(p, seed, r.lod < 2, privateFront)
           : await card.build({
-              ...p, seed, lod: "far", ...(form === "parish" && { destructible: false }),
+              ...p, seed, lod: p.interior ? ["near","mid","far"][r.lod] ?? "far" : "far", ...(form === "parish" && { destructible: false }),
             });
         // Compact regional recipes omit disabled optional controls. Keep the
         // admitted explicit defaults in the occurrence receipt so the registry
@@ -142,7 +142,7 @@ function provider(stock: Stock): Provider {
           ...(r.params.entranceSide === "front" && { entranceSide: "front" }),
           ...(r.params.groundShop === "none" && { groundShop: "none" }),
           ...(r.params.interior === false && { interior: false }),
-        } : p;
+        } : r.params?.interior === false ? { ...p, interior: false } : p;
         return assetResult(r, id, effective, meshes, 0, anchor);
       } catch (error) {
         if (error instanceof ContractFault && error.code === "BudgetExceeded")
@@ -187,7 +187,7 @@ export function regionalSkyline(r: ResolveRequest): Values | undefined {
     ? p as Block : undefined;
   const entries = block && panelEntrances({ kind: "khrushchyovka", params: block });
   const panelSectionWidth = block ? width / block.sections : 0;
-  const entryMask = !!(entries && block && entries.length === block.sections &&
+  const entryMask = !!(entries && entries.length === block.sections &&
     block.doorWidth <= block.coreWidth && entries.every((door, index) =>
       Math.abs(door.threshold[0] - (index + 0.5 - entries.length / 2) * panelSectionWidth) < 1e-7 &&
       door.normal[0] === 0 && door.normal[1] === 1));
@@ -210,7 +210,7 @@ export function regionalSkyline(r: ResolveRequest): Values | undefined {
     apertureSill: Number(p.sill ?? p.sillHeight ?? rise * 0.2),
     apertureHeight: parish ? rise * Number(p.windowRise) : Number(p.openingHeight ?? p.height),
     apertureWidth: parish ? pitch * Number(p.windows) : Number(p.openingWidth ?? p.opening),
-    ...(entryMask && block && { panelEntryCount: block.sections, panelEntryShare: block.coreWidth / panelSectionWidth }),
+    ...(entryMask && { panelEntryCount: block.sections, panelEntryShare: block.coreWidth / panelSectionWidth }),
     ...(cap && {
       cap, capColour: Number(p.crownColour),
       drumHeight: cap * Number(p.drum), capHeight: cap * Number(p.crownHeight),

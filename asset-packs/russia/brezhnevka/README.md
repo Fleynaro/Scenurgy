@@ -57,14 +57,12 @@ builder or dispatch on a style name.
 batches matching finishes. Each triangle range retains its own surface,
 substance, owner and type. For example, `section1.front.left1.floor2.window.pane`
 is a WindowPane, not the entire apartment or balcony. An entrance control
-swings just that leaf and its hardware. The model has a closed stair lobby
-behind the door. Apartments, shops and lift machinery are **not walkable**;
-there is no claimed travel port. The SDK assembly requires ground support.
+swings just that leaf and its hardware. With occupancy off the shell has a closed stair lobby behind the door
+and no travel port. Lift machinery remains decorative. The SDK assembly requires ground support.
 
-Opt into **Destructible** to generate a grounded damage profile, with occupied
-masonry cores per section and separate brittle glazing. Open balconies stay
-open. Optical room mapping is disabled for this mode; there is no hidden
-walkable interior. The tests create a runtime session, not a proof of every
+Opt into **Destructible** to generate a grounded damage profile, with separate brittle glazing and the actual
+stock of the chosen layout. The closed edition keeps masonry cores.
+Damage inspection disables optical rooms. The tests create a runtime session, not a proof of every
 post-impact configuration.
 
 ## Rendering and cost
@@ -127,3 +125,27 @@ From the repository root, using the workspace's Chromium installation:
 npx vitest run tests/integration/assets/russia-brezhnevka.test.ts tests/integration/assets/russia-landing-construction.test.ts
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs .brezhnevka-review asset-packs/russia/brezhnevka/views.json
 ```
+
+## Occupied sections
+
+Set `interior: true` (default off, Russia 1.1) to replace each closed core and
+back stop with a real entry and [flats](interior.ts). Omission preserves old
+recipes. The section axis follows stagger, the threshold follows the shop or
+stair projection. The common inside plane reserves the deepest permissible
+loggia on that side and the split window reveal. Small plans use the
+[compact stair](../interiors/README.md). Two apartment doors open off each
+floor. With positive annex depth the first pair leads to shops continuing
+out to the display glazing. Timber surfacing stops at the stairwell. Real
+glass replaces optical room cards. The Models leaf starts open and remains
+individually controllable. There is no operating lift.
+
+![Entrance](stairs.png)
+![Apartment](flat.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia brezhnevka 0`
+with Vite on port 5186. Repeat with index 1 for retail. HD studio preset 0
+produced 94,892 / 62,288 / 37,898 triangles and 5,913,032 / 4,066,784 /
+2,667,996 source bytes in 18 draws. Dense requests remain subject to SDK and
+stream budgets. The [builder tests](../../../tests/integration/assets/russia-brezhnevka.test.ts)
+check typed parts, sealed construction and deep recesses. The [walk replay](../../../tests/integration/vector/building-walk.test.ts)
+enters both staggered shops and climbs to the upper flats on all three tiers.

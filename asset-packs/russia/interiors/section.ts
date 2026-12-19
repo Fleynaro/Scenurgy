@@ -33,6 +33,19 @@ const slab = 0.16,
   portal = 1.02,
   clear = 2.08;
 
+/** @param rise - Floor pitch in metres. @param depth - Available inside length.
+ * @returns Common stair and lining stations. A short stair gets a 260 mm going
+ * and a full-depth landing instead of a sealed sliver behind its fire wall. */
+export function stairStations(rise: number, depth: number) {
+  const steps = Math.ceil(rise / 0.36);
+  const compact = depth < 1.84 + steps * 0.29 + 1.24 + 1.28;
+  const start = compact ? 1.65 : 1.84,
+    run = steps * (compact ? 0.26 : 0.29);
+  const turn = start + run,
+    end = compact ? depth - 0.06 : turn + 1.24;
+  return { steps, run, start, turn, end, compact };
+}
+
 /**
  * Split the floor around a dogleg stair. The provider owns exterior walls, the
  * ground slab and the roof. Each flat has a private entrance, an inner passage
@@ -45,11 +58,7 @@ export function planSection(p: Section): readonly Member[] {
   const half = width / 2,
     shaft = core / 2,
     wing = half - shaft;
-  const steps = Math.ceil(rise / 0.36),
-    run = steps * 0.29,
-    start = 1.84,
-    turn = start + run,
-    end = turn + 1.24;
+  const { steps, run, start, turn, end, compact } = stairStations(rise, depth);
   if (
     ![width, depth, core, rise].every(Number.isFinite) ||
     !Number.isInteger(floors) ||
@@ -61,7 +70,8 @@ export function planSection(p: Section): readonly Member[] {
     core > 8 ||
     wing < 2.3 ||
     width > 120 ||
-    depth < end + 1.28 ||
+    depth < 5.1 ||
+    end - turn < 1.06 ||
     depth > 90
   )
     throw RangeError("Insufficient section clearance or excessive stock");
@@ -129,14 +139,16 @@ export function planSection(p: Section): readonly Member[] {
       // Above the last upward flight only the unused half of the mouth needs a guard.
       put(hall, "cap", "Handrail", [-shaft / 2, y + 0.52, start - 0.04], [shaft, 1.04, 0.08]);
     }
-    // Independent rear stores must not connect neighbouring apartments.
-    put(
-      hall,
-      "party",
-      "Partition",
-      [0, y + (rise - (f + 1 === floors ? 0 : slab)) / 2, (depth + end + wall / 2) / 2],
-      [wall, rise - (f + 1 === floors ? 0 : slab), depth - end - wall / 2],
-    );
+    // A compact stair terminates directly against the rear wall.
+    // Only deeper plans have separate stores beyond the fire wall.
+    if (!compact)
+      put(
+        hall,
+        "party",
+        "Partition",
+        [0, y + (rise - (f + 1 === floors ? 0 : slab)) / 2, (depth + end + wall / 2) / 2],
+        [wall, rise - (f + 1 === floors ? 0 : slab), depth - end - wall / 2],
+      );
     for (const hand of [-1, 1] as const) {
       const use = p.use(f, hand),
         owner = floor + "." + (hand < 0 ? "left" : "right") + "." + use;
@@ -181,7 +193,7 @@ export function planSection(p: Section): readonly Member[] {
       // A rear doorway gives access to the strip beyond the landing, separated
       // from the well by a full-height fire partition.
       divide("entry", true, shaft, 0, end, 0.93);
-      divide("back", true, shaft, end, depth, (depth + end) / 2);
+      if (!compact) divide("back", true, shaft, end, depth, (depth + end) / 2);
       divide("fire", false, end, 0, shaft - wall / 2);
       if (use === "shop") continue;
       const bays = Math.max(2, Math.floor(depth / (use === "flat" ? 3.8 : 3.1)));

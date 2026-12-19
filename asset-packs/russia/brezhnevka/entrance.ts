@@ -7,9 +7,8 @@ import { liftPorch } from "./site";
  * @param owner - Section identity. @param x - Entrance centre.
  * @param z - Outer face after a shopfront extension or stairwell setback.
  * @param inner - Shared core plane.
- * The entrance opens onto a shallow weather lobby, not an implied traversable
- * apartment. The rear slab protects the unmodeled interior and remains fixed
- * while the outward-opening steel leaf and its handle move as one object. */
+ * The shell lobby retains its rear stop. Occupied jambs continue to the first
+ * landing and only Models needs the movable leaf in its initial open pose. */
 export function entrance(
   e: Elevation,
   p: Brezhnevka,
@@ -27,19 +26,20 @@ export function entrance(
     path = liftPorch(p);
   d.group(id, "Entrance", e.at(x, y, z), owner);
   const height = 2.15,
-    lobby = 0.81;
-  e.box(
-    id,
-    id + ".back",
-    "ExteriorWall",
-    "plaster",
-    x,
-    y + h / 2,
-    (inner + z - lobby) / 2,
-    w,
-    h,
-    z - lobby - inner,
-  );
+    lobby = p.interior ? z - inner : 0.81;
+  if (!p.interior)
+    e.box(
+      id,
+      id + ".back",
+      "ExteriorWall",
+      "plaster",
+      x,
+      y + h / 2,
+      (inner + z - lobby) / 2,
+      w,
+      h,
+      z - lobby - inner,
+    );
   for (const s of [-1, 1])
     e.box(
       id,
@@ -68,29 +68,31 @@ export function entrance(
   const leaf = id + ".leaf",
     moving = new Set([leaf]),
     from = d.shapes.length;
-  e.box(id, leaf, "EntranceDoor", "dark", x, y + height / 2, z + path.leaf, door, height, 0.064);
-  if (d.level < 2) {
-    const handle = leaf + ".handle",
-      inset = leaf + ".panel";
-    e.box(
-      leaf,
-      handle,
-      "DoorHandle",
-      "metal",
-      x + door * 0.34,
-      y + 1.11,
-      z + 0.118,
-      0.046,
-      0.321,
-      0.121,
-    );
-    e.box(leaf, inset, "DoorPanel", "rail", x, y + 1.66, z + 0.068, door - 0.13, 0.58, 0.016);
-    moving.add(handle);
-    moving.add(inset);
+  if (!p.interior || d.interactive) {
+    e.box(id, leaf, "EntranceDoor", "dark", x, y + height / 2, z + path.leaf, door, height, 0.064);
+    if (d.level < 2) {
+      const handle = leaf + ".handle",
+        inset = leaf + ".panel";
+      e.box(
+        leaf,
+        handle,
+        "DoorHandle",
+        "metal",
+        x + door * 0.34,
+        y + 1.11,
+        z + 0.118,
+        0.046,
+        0.321,
+        0.121,
+      );
+      e.box(leaf, inset, "DoorPanel", "rail", x, y + 1.66, z + 0.068, door - 0.13, 0.58, 0.016);
+      moving.add(handle);
+      moving.add(inset);
+    }
   }
   // The left jamb is the pivot. A -Y quarter turn takes +X to +Z (street)
   // so even a wide leaf clears the lobby and neighbouring side walls.
-  bookGate(d, [owner, "entry"], "Entrance " + owner, 0, [
+  bookGate(d, [owner, "entry"], "Entrance " + owner, p.interior ? 1 : 0, [
     { pivot: e.at(x - door / 2, y, z + 0.065), radians: -Math.PI / 2, from, parts: moving },
   ]);
   const awning = path.landingWidth,

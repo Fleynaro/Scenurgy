@@ -274,3 +274,44 @@ it("opens only the selected entrance and preserves the weather lobby", async () 
     expect(state.poses(128).every((p) => p.translation.every((n) => n === 0))).toBe(true);
   }
 }, 20000);
+
+it("preserves the occupied lobby, divided landings and retail conversions in every tier", async () => {
+  for (const extra of [
+    { steps: 0.16, depth: 10, balconyDepth: 2.1, inset: 1, coreStep: -1.2, storeyHeight: 3.2 },
+    { annexDepth: 3.4, stagger: -2.7, coreStep: 1.28, stairWindowOrder: "split" },
+  ]) {
+    const p = decode({ ...extra, interior: true, sections: 2, floors: 4, bays: 2 });
+    for (const level of [0, 1, 2]) {
+      const { d, entries, bearings } = survey(p, 931, level);
+      expect(entries).toHaveLength(2);
+      expect(bearings).toHaveLength(0);
+      expect(
+        d.shapes.every(
+          (s) => known.has("russia:" + s.type) && (s.points || s.size.every((n) => n > 0)),
+        ),
+      ).toBe(true);
+      expect(
+        d.shapes.filter((s) => s.type === "WindowPane").every((s) => s.options.solid && !s.points),
+      ).toBe(true);
+      expect(d.shapes.some((s) => s.id.endsWith(".entry.back"))).toBe(false);
+      expect([...d.groups.values()].filter((g) => g.type === "Apartment")).toHaveLength(
+        p.annexDepth ? 12 : 16,
+      );
+    }
+  }
+  const p = decode({ interior: true, bays: 1, floors: 4, sections: 1 });
+  await buildGalleryProvider(
+    russiaManifest,
+    linkBrezhnevka,
+    p,
+    0,
+    841,
+    Object.fromEntries(Object.entries(palette(p)).map(([role, v]) => ["russia:finish." + role, v])),
+    { min: [-80, 0, -30], max: [80, 70, 30] },
+    "assembly",
+    (c) => {
+      expect(c.attachments).toHaveLength(1);
+      expect(c.parts.every((x) => known.has(x.type))).toBe(true);
+    },
+  );
+}, 30000);

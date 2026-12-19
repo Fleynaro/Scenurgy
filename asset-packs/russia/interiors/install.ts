@@ -1,5 +1,5 @@
 import type { Draft, Finish, V } from "@scenurgy/buildings-pack/houses/draft";
-import { planSection, type Section } from "./section";
+import { stairStations, planSection, type Section } from "./section";
 
 /** @param d - Worker-owned drawing.
  * @param id - Stable prefix for a single entrance.
@@ -109,8 +109,7 @@ export function installSection(
  * @param p - Measured stair module. @param at - Inward chart in asset metres.
  * @returns Nothing. Fit a continuous concrete waist and anchored handrail to each flight. */
 function fitFlights(d: Draft, id: string, p: Section, at: (x: number, y: number, z: number) => V) {
-  const n = Math.ceil(p.rise / 0.36),
-    run = n * 0.29;
+  const { steps: n, run, start } = stairStations(p.rise, p.depth);
   for (let f = 0; f < p.floors - 1; f++) {
     const parent = id + ".f" + String(f + 1) + ".hall";
     for (const hand of [-1, 1]) {
@@ -120,7 +119,7 @@ function fitFlights(d: Draft, id: string, p: Section, at: (x: number, y: number,
       // The line through the nosings falls one riser below each leading
       // edge. The waist top meets the treads at their rear bottom corners.
       const point = (u: number, offset: number, across = x) =>
-        at(across, y + (u * p.rise) / 2 + offset, 1.84 + run * (hand < 0 ? u : 1 - u));
+        at(across, y + (u * p.rise) / 2 + offset, start + run * (hand < 0 ? u : 1 - u));
       const drop = 0.075 * Math.hypot(1, p.rise / (2 * run));
       d.beam(
         key + ".waist",

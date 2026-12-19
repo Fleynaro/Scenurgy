@@ -41,25 +41,7 @@ async function fixture(yaw: number, rear: boolean, lod: 0 | 1 | 2) {
       z: item.at.z + z * Math.cos(angle) - x * Math.sin(angle),
     };
   };
-  /** @param start - Absolute feet. @param x - Chart lateral goal. @param z - Inward goal.
-   * @returns Actual pose after 120 Hz pedestrian input. */
-  const walk = (start: WalkPose, x: number, z: number) => {
-    const goal = at(x, z);
-    let pos = start;
-    for (let i = 0; i < 600; i++) {
-      if (Math.hypot(goal.x - pos.x, goal.z - pos.z) < 0.02) return pos;
-      const heading = Math.atan2(goal.x - pos.x, goal.z - pos.z);
-      const next = stepWalk(
-        ground,
-        pos,
-        { right: 0, forward: 1, running: false, yaw: heading },
-        1 / 120,
-      );
-      if (next.blocked || next.waiting) throw Error(JSON.stringify({ x, z, goal, next }));
-      pos = next;
-    }
-    throw Error("No walking progress");
-  };
+  const walk = route(ground, at);
   return { item, ground, walk, at };
 }
 
@@ -78,7 +60,9 @@ describe("walkable building packets", () => {
     const work = ground.prepare(frame);
     work.next();
     ground.cancel();
-    expect(() => ground.commit(frame)).toThrow();
+    expect(() => {
+      ground.commit(frame);
+    }).toThrow();
     expect(standAt(ground, porch)).toBeDefined();
     ground.replace(frame);
     expect(standAt(ground, porch)).toBeUndefined();
@@ -119,8 +103,10 @@ describe("walkable building packets", () => {
     const measured = measureBuilding(cut.meshes, true);
     expect(measured.transfers.length).toBeGreaterThan(0);
     expect(measured.bytes).toBeLessThan(16 * 1024 * 1024);
+    const first = cut.meshes[0];
+    if (!first) throw Error("Lost unaffected wing");
     expect(() =>
-      measureBuilding([{ ...cut.meshes[0]!, indices: new Uint32Array([0, 1, 1e9]) }], true),
+      measureBuilding([{ ...first, indices: new Uint32Array([0, 1, 1e9]) }], true),
     ).toThrow();
     const damaged = remnant(item, cut.meshes);
     const frame = { center: { x: 0, z: 0 }, radius: 0 as const, instances: [damaged] };
@@ -128,12 +114,15 @@ describe("walkable building packets", () => {
     const cancelledCook = ground.prepareBreach(frame, damaged);
     cancelledCook.next();
     ground.cancel();
-    for (const _ of cancelledCook) {
+    while (!cancelledCook.next().done) {
       /* stale work cannot stage a lease */
     }
-    expect(() => ground.commit(frame)).toThrow();
+    expect(() => {
+      ground.commit(frame);
+    }).toThrow();
     expect(ground.stats).toEqual(original);
-    for (const _ of ground.prepareBreach(frame, damaged)) {
+    const staged = ground.prepareBreach(frame, damaged);
+    while (!staged.next().done) {
       /* staged only */
     }
     expect(standAt(ground, { ...at(2.68, 4.55), y: 5.72, yaw: 0.65 })).toBeUndefined();
@@ -251,3 +240,88 @@ describe("walkable building packets", () => {
     20000,
   );
 });
+
+/** @param ground - Committed collision grid. @param at - Section chart in absolute metres.
+ * @returns A pedestrian route probe using the live controller. */
+function route(
+  ground: ResidentGround,
+  at: (x: number, inward: number) => { x: number; z: number },
+) {
+  /** @param start - Absolute feet. @param x - Chart lateral goal. @param z - Inward goal.
+   * @returns Actual pose after 120 Hz pedestrian input. */
+  const walk = (start: WalkPose, x: number, z: number) => {
+    const goal = at(x, z);
+    let pos = start;
+    for (let i = 0; i < 600; i++) {
+      if (Math.hypot(goal.x - pos.x, goal.z - pos.z) < 0.02) return pos;
+      const heading = Math.atan2(goal.x - pos.x, goal.z - pos.z);
+      const next = stepWalk(
+        ground,
+        pos,
+        { right: 0, forward: 1, running: false, yaw: heading },
+        1 / 120,
+      );
+      if (next.blocked || next.waiting) throw Error(JSON.stringify({ x, z, goal, next }));
+      pos = next;
+    }
+    throw Error("No walking progress");
+  };
+
+  return walk;
+}
+
+it.each([0, 1, 2] as const)(
+  "enters a stepped lift block past a shop and reaches an upper flat at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "lift",
+      classId: "apartment",
+      providerId: "russia.brezhnevka",
+      lod,
+      seed: 1938,
+      context: { region: "russia", era: "modern" },
+      params: {
+        interior: true,
+        sections: 2,
+        bays: 2,
+        bayWidth: 3.25,
+        depth: 12,
+        plinth: 0.8,
+        coreWidth: 3.2,
+        annexDepth: 2.5,
+        floors: 4,
+        storeyHeight: 2.88,
+        stagger: 1.4,
+        coreStep: -0.4,
+        inset: 0.2,
+        balconyDepth: 1.5,
+        stairWindowOrder: "split",
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "lift", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    for (const sign of [-1, 1]) {
+      const at = (x: number, inward: number) => ({
+        x: 64 + sign * 8.1 + x,
+        z: 64 + sign * 0.7 + 6 - 0.76 - inward,
+      });
+      const walk = route(ground, at);
+      const start = standAt(ground, { ...at(0, -3.9), y: 0.8, yaw: Math.PI });
+      if (!start) throw Error("No retail porch");
+      let pos = walk(start, 0, 0.93);
+      pos = walk(pos, 2.2, 0.93);
+      pos = walk(pos, 2.2, -2.35);
+      pos = walk(pos, 2.2, 0.93);
+      pos = walk(pos, -0.8, 0.93);
+      pos = walk(pos, -0.8, 4.7);
+      pos = walk(pos, 0.8, 4.7);
+      pos = walk(pos, 0.8, 0.93);
+      pos = walk(pos, 2.2, 0.93);
+      expect(walk(pos, 2.2, 5).y).toBeCloseTo(3.69);
+    }
+    ground.dispose();
+  },
+  20000,
+);

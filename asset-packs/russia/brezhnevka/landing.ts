@@ -31,7 +31,7 @@ export function landingOpening(
   const split = order === "split",
     h = p.storeyHeight,
     width = p.stairLight,
-    gap = d.level < 2 && p.finish !== "brick" ? p.jointWidth : 0,
+    gap = !p.interior && d.level < 2 && p.finish !== "brick" ? p.jointWidth : 0,
     setback = gap ? p.jointRecess : 0;
   // A skin-to-glass gap and the sill reserve remain even at the lowest
   // admitted landing; no flashing can cross the panel joint below it.
@@ -41,8 +41,10 @@ export function landingOpening(
     span = head - base;
   const panel = id + ".wall",
     reveal = p.reveal + (split ? 0.085 : 0),
-    rear = z - (d.level ? setback : reveal + 0.035);
-  e.box(owner, panel, "ExteriorWall", role, u, y + h / 2, (inner + rear) / 2, w, h, rear - inner);
+    rear = p.interior ? inner : z - (d.level ? setback : reveal + 0.035);
+  // An occupied reveal runs all the way through the sandwich panel.
+  // Sealed stock alone needs a continuous backing behind the sash.
+  if (!p.interior) e.box(owner, panel, "ExteriorWall", role, u, y + h / 2, (inner + rear) / 2, w, h, rear - inner, !!p.interior);
   if (gap) {
     for (const sign of [-1, 1]) {
       e.face(
@@ -69,7 +71,7 @@ export function landingOpening(
       );
     }
   }
-  if (!d.level) {
+  if (!d.level || p.interior) {
     const t = z - rear;
     for (const sign of [-1, 1])
       e.box(
@@ -82,7 +84,7 @@ export function landingOpening(
         z - t / 2,
         (w - gap - width) / 2,
         h - gap,
-        t,
+        t, !!p.interior,
       );
     e.box(
       owner,
@@ -94,7 +96,7 @@ export function landingOpening(
       z - t / 2,
       width,
       base - y - gap / 2,
-      t,
+      t, !!p.interior,
     );
     e.box(
       owner,
@@ -106,7 +108,7 @@ export function landingOpening(
       z - t / 2,
       width,
       y + h - gap / 2 - head,
-      t,
+      t, !!p.interior,
     );
   } else if (setback) {
     e.face(owner, panel, "ExteriorWall", role, u, y + h / 2, z, w - gap, h - gap);
@@ -116,19 +118,19 @@ export function landingOpening(
   const pier = split ? Math.min(0.31, width * 0.27) : 0,
     light = (width - pier) / (split ? 2 : 1);
   if (split) {
-    if (!d.level)
+    if (!d.level || p.interior)
       e.box(panel, id + ".pier", "WallPier", role, u, mid, (rear + z) / 2, pier, span, z - rear);
     else e.face(panel, id + ".pier", "WallPier", role, u, mid, z + 0.004, pier, span);
   }
 
-  const gz = z + (d.level ? 0.012 : -reveal);
+  const gz = z + (d.level && !p.interior ? 0.012 : -reveal);
   for (const sign of split ? [-1, 1] : [0]) {
     const win = id + (sign > 0 ? ".right-light" : ".window"),
       x = u + (sign * (pier + light)) / 2,
       rail = Math.min(p.frame, light * 0.2);
     d.group(win, "Window", e.at(x, mid, gz), panel, "landing");
-    if (d.level) e.face(win, win + ".pane", "WindowPane", "glass", x, mid, gz, light, span);
-    else e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, light, span, 0.012);
+    if (d.level && !p.interior) e.face(win, win + ".pane", "WindowPane", "glass", x, mid, gz, light, span);
+    else e.box(win, win + ".pane", "WindowPane", "glass", x, mid, gz, light, span, 0.012, !!p.interior);
 
     const frame: Finish = d.random(win + ".replacement") < p.replacement ? "trim" : "wood";
     const bar = (label: string, a: number, b: number, width: number, height: number) => {

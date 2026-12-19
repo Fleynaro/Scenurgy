@@ -17,8 +17,8 @@ export function brezhnevkaSubstances(p: Brezhnevka): Record<Finish, string> {
     floor: "concrete",
     mortar: "plaster",
     wood: "wood",
-    worn: "weatheredStock",
-    brick: "brick",
+    worn: p.interior ? "plaster" : "weatheredStock",
+    brick: p.interior ? "wood" : "brick",
     roof: p.roof === "flat" ? "concrete" : "metal",
     panel: "metal",
     metal: "metal",
@@ -81,7 +81,7 @@ export function brezhnevkaPalette(p: Brezhnevka): Record<Finish, GalleryFinish> 
     stone: wall(p.plinthColour, "concrete"),
     floor: wall(p.balconyColour, "concrete"),
     mortar: wall(p.jointColour, "plaster"),
-    glass: pane,
+    glass: p.interior ? {...pane,opacity:0.19+0.24*p.haze} : pane,
     tile: { ...pane, opacity: 0.32 + 0.37 * p.haze },
     wood: {
       rgb: old(p.timberColour),
@@ -94,8 +94,8 @@ export function brezhnevkaPalette(p: Brezhnevka): Record<Finish, GalleryFinish> 
       p.roof === "flat"
         ? { rgb: p.roofColour, roughness: 0.88, stock: "asphalt", weathering }
         : sheet(p.roofColour, false),
-    worn: wall(mix(p.wallColour, 0x61432e, 0.14 + p.grime * 0.46), "plaster"),
-    brick: wall(0xb68d71, "brick"),
+    worn: p.interior ? wall(0xece3d6,"plaster") : wall(mix(p.wallColour, 0x61432e, 0.14 + p.grime * 0.46), "plaster"),
+    brick: p.interior ? {rgb:0xbf966a,roughness:.62,stock:"timber"} : wall(0xb68d71, "brick"),
     trim: sheet(p.frameColour),
     metal: sheet(0xa3a6a5, false),
     dark: sheet(p.entryColour),
