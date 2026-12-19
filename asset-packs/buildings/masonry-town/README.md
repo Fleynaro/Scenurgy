@@ -14,8 +14,8 @@ restored battlements or precise dimensions.
 
 ![A compact tiled house and raised loggia in the native HD renderer](hill-street.jpg)
 
-- **House**: compact, solid body above masonry courses. The door reaches a true recessed
-  opening, but its arched leaf is closed and no home interior is modelled.
+- **House** with an arched recessed entry. The default has a closed leaf.
+  Enabling the interior opens the passage into a stone-floored home.
 - **Loggia**: two split stone screens with genuine arches, open ground passage and an
   accessible upper covered deck. Side stairs can mirror; the same stair meets the real
   top landing. The facade does not claim to be a city gate or a fortified perimeter.
@@ -47,6 +47,7 @@ pitch, aperture, grade or functional access, edit the dial rather than the style
 | `width`, `depth` | Footprint, in metres. House 5.4–11 × 7–15; loggia 8.6–15 × 8–15; court 7.2–16 × 6.2–15. All include their access and eave allowances. |
 | `foundationDrop` | 0–2.4 metres below front grade, used for foundations and embankment supports, not a change to the doorway. |
 | `floors`, `storeyHeight` | House only. One to three integer storeys, 2.62–3.35 m each. |
+| `interior` | Boolean, off by default. House only. Enter through the arch and walk to all rooms. |
 | `doorLeft`, `porch`, `shutters`, `chimney`, `plaster`, `twinLights` | Independent house switches. Porch is off by default. Plaster determines covering, not masonry support. |
 | `bays` | Independent bay rhythm. Positive integer bounded by the clear width. Loggia requires 2 or more. |
 | `ridgeAlongZ`, `hip`, `pitch` | Both roof axes are allowed. Hip fraction 0–0.78 (zero gabled); rise/run 0.21–0.63. |
@@ -60,7 +61,7 @@ pitch, aperture, grade or functional access, edit the dial rather than the style
 The lane is at local +Z, up +Y. [Access](access.ts) contains local XY-height targets
 and projected bearing rectangles with explicit bottom/top interval, not a whole-site
 solid. The house grade pin is at the site edge and its leaf lies 299 mm behind the
-front face; the threshold rises 80 mm. The dwelling remains blocked behind the leaf.
+front face; the threshold rises 80 mm. The closed version remains blocked behind the leaf.
 Loggia exterior portal coordinates use the centre of the first bay, not the centre of
 the building. All arch segments go around a real hole. The stair has a separate bridge
 to the upper deck; the railing does not cross it. The court points low `(0, 0, D/2)` and
@@ -86,6 +87,32 @@ the existing section recipe; procedural damage in a city is not registered here.
 Work is linear in bays × floors plus tile courses and bounded arch subdivisions.
 Run `npx vitest run tests/unit/vector-masonry-town.test.ts` for the geometric ray,
 support and material tests; use the generator viewer for live review.
+
+### Occupied house
+
+Set `interior: true` on a medieval `masonry-house` request. The open variant
+replaces the full foundation cap with three stepped bearing courses at the
+80 mm threshold. It builds deep jambs and retains the actual voussoirs
+overhead. Its [cold approach](access.ts) supplies the grade and entrance
+only. [Game contact](../../../apps/client/games/drive/building-contact.ts)
+instead reads structural ranges including the passage, treads, glass and
+individual partitions. [Period rooms](../houses/interior/period.ts)
+mirror the staircase opposite the door, leaving the central landing clear.
+A narrow house gets communicating chambers. A wider one gets separate
+openings from a side passage. The hill settlement generator keeps the
+closed default unless an author explicitly enables the switch.
+
+![Narrow plastered house](inside.png)
+![Broad stone entrance](threshold.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs buildings masonry-town 0 --pins`
+with Vite on port 5186 and repeat for index 1. Both [fixtures](interior-views.json)
+use the vector resolver and HD studio. Near / Mid / Far use 6,258 / 5,290 /
+3,566 triangles and 337,980 / 285,708 / 192,612 raw mesh bytes for the
+narrow house. The wider house uses 6,824 / 5,424 / 3,428 triangles and
+368,592 / 292,992 / 185,208 bytes. The [route](../../../tests/integration/vector/building-walk.test.ts)
+starts at street grade and reaches the rear chamber on level three using
+both hands of the smallest footprint, maximum storey height and foundation drop.
 
 ### Review evidence
 

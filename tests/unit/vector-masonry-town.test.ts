@@ -222,3 +222,34 @@ describe("Native medieval masonry stock", () => {
     });
   });
 });
+
+it("keeps period glazing physical across edited hill plots and rejects room pins for an open court", () => {
+  for (const width of [5.4, 8.35, 11])
+    for (const floors of [1, 2, 3])
+      for (const depth of [7, 15]) {
+        const p = make("masonry-house", {
+          width,
+          floors,
+          depth,
+          doorLeft: floors === 2,
+          interior: true,
+        });
+        const contact = masonryAccess(p);
+        expect(contact?.blocks).toHaveLength(0);
+        for (const lod of levels) {
+          const m = masonryBuilding(p, lod);
+          const stock = m.meshes.flatMap((b) => b.surfaces ?? []);
+          expect(stock.some((a) => a.part === "entry.leaf" || a.part === "house.shell")).toBe(
+            false,
+          );
+          expect(
+            stock.some(
+              (a) => a.partType === "buildings:WindowPane" && a.substance === "buildings:glass",
+            ),
+          ).toBe(true);
+          expect(stock.some((a) => a.partType === "buildings:StairTread")).toBe(floors > 1);
+        }
+      }
+  expect(() => make("masonry-court", { interior: true })).toThrow(HillFault);
+  expect(() => make("masonry-house", { interior: 1 })).toThrow(HillFault);
+});

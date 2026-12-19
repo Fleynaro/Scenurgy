@@ -40,7 +40,11 @@ function palette(p: HillProfile) {
     tile: colour(0x9e593e, 0.823, "ceramic"),
     roof: colour(p.roofColour, 0.881, "clay"),
     floor: colour(0xbb9165, 0.823, "stone"),
-    glass: { ...colour(0x334347, 0.398, "glass"), clearFinish: 0.1 },
+    glass: {
+      ...colour(0x334347, 0.398, "glass"),
+      clearFinish: 0.1,
+      ...(p.interior && { opacity: 0.42 }),
+    },
     metal: colour(0x40352b, 0.61, "metal", 0.61),
   } satisfies Partial<Record<Finish, unknown>>;
 }
@@ -88,7 +92,12 @@ export function masonryBuilding(p: HillProfile, lod: 0 | 1 | 2, damage = false):
     const surfaces = batch.surfaces.map((r) => {
       const shape = owners.get(r.slot);
       if (!shape) throw Error("Lost masonry surface: " + r.slot);
-      return { ...r, part: shape.id, substance: houses.key(substrates[shape.finish]) };
+      return {
+        ...r,
+        part: shape.id,
+        ...(p.interior && { partType: houses.key(shape.type) }),
+        substance: houses.key(substrates[shape.finish]),
+      };
     });
     return {
       positions: batch.positions,

@@ -113,6 +113,7 @@ export function hillProfile(c: HillCommission) {
           true,
         )
       : 0;
+  const interior = home && f("interior", false);
   const porch = home && f("porch", false);
   const shutters = home && f("shutters", sample("light") < 0.72);
   const chimney = home && f("chimney", sample("warm") > 0.32);
@@ -142,6 +143,7 @@ export function hillProfile(c: HillCommission) {
   return {
     kind,
     masonry: true,
+    ...(home && p.interior !== undefined && { interior }),
     width,
     depth,
     left,

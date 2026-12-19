@@ -35,3 +35,11 @@ The shaft width is shared by the two flights. Subtract the opening before
 installing horizontal decks. Use timber for period rooms and mineral treads
 for public buildings. [Route tests](../../../../tests/integration/vector/building-walk.test.ts)
 check the complete turn and the arrival on the upper floor at all tiers.
+
+[Period rooms](period.ts) use a chart looking inwards from the door with
+positive lateral coordinates towards the chosen entry side. A 2 m stair
+well uses a common plan and variable first rise. Private chambers along a
+passage need 1.69 m of depth across the plan. Narrower floors use a cross
+partition and connecting doorway. The [hill house](../../masonry-town/README.md#occupied-house)
+owns the arch, the window stations and the stepped grade. Its closed survey
+does not construct any of this stock.

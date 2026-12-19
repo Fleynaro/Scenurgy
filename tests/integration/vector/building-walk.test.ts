@@ -751,3 +751,54 @@ it.each([0, 1, 2] as const)(
   },
   30000,
 );
+
+it.each([0, 1, 2] as const)(
+  "climbs a narrow three-storey hill house through its arched threshold at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const doorLeft = lod === 1,
+      hand = doorLeft ? -1 : 1;
+    const { asset, issue } = await resolve({
+      id: "hill",
+      providerId: "buildings.masonry-town",
+      classId: "masonry-house",
+      seed: 872,
+      lod,
+      context: { era: "medieval" },
+      params: {
+        interior: true,
+        width: 5.4,
+        depth: 7,
+        storeyHeight: 3.35,
+        floors: 3,
+        foundationDrop: 2.4,
+        porch: true,
+        doorLeft,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "hill", at: { x: 52, y: 5, z: 65 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, t: number) => ({ x: 52 + hand * x, z: 65 + 2.06 - t });
+    const street: DriveGround = {
+      nearby: ground.nearby.bind(ground),
+      sample: (x, z, y) =>
+        ground.sample(x, z, y) ?? { x, y: 5, z, nx: 0, ny: 1, nz: 0, kind: "terrain" },
+    };
+    const walk = route(street, at);
+    const from = standAt(street, { ...at(1.012, -1.32), yaw: Math.PI, y: 5 });
+    if (!from) throw Error("No stone threshold");
+    let pose = walk(from, 1.012, 0.62);
+    for (let f = 1; f <= 2; f++) {
+      pose = walk(pose, -1.54, 0.62);
+      pose = walk(pose, -1.54, 4.36);
+      pose = walk(pose, -0.54, 4.36);
+      pose = walk(pose, -0.54, 0.62);
+      expect(pose.y).toBeCloseTo(5 + 3.35 * f);
+    }
+    pose = walk(pose, 1.02, 0.62);
+    expect(walk(pose, 1.02, 4.16).y).toBeCloseTo(11.7);
+    ground.dispose();
+  },
+  30000,
+);

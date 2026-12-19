@@ -195,6 +195,15 @@ export function masonryAccess(value: GalleryValues): HillAccess | undefined {
       high: { x: path, y: p.floor, z: p.bodyBack + apron / 2 },
     };
   }
+  // An occupied lease receives exact member contacts from the drawn
+  // survey. This cold approach must never install the old filled proxy.
+  if (p.interior)
+    return {
+      grade: { x: p.entryX, y: 0, z: p.depth / 2 },
+      entrance: { x: p.entryX, y: 0.08, z: p.bodyFront },
+      routeWidth: portal,
+      blocks: [],
+    };
   const front = p.bodyFront,
     boundary = p.bodyX - p.bodyWidth / 2,
     right = boundary + p.bodyWidth;

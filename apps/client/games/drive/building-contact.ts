@@ -29,6 +29,7 @@ const deck = new Set([
   "StairLanding",
   "StairTread",
   "EntryStep",
+  "Threshold",
   "Landing",
   "Deck",
   "WingSlab",

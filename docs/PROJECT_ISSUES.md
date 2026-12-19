@@ -129,6 +129,12 @@ now joins the stage, upper circle and dressing rooms through surveyed doorways.
 The threshold includes the full wall thickness at every wing entry.
 Upper fly machinery remains enclosed.
 
+The theatre is in 7b800916e and shared timber flights are in cc9d39f76.
+The [hill house](../asset-packs/buildings/masonry-town/README.md#occupied-house)
+now keeps its 80 mm threshold at the rear of the arch, even with 2.4 m
+of foundation drop. The default remains closed. A three-storey probe
+enters from grade on both door hands and visits the top chamber.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

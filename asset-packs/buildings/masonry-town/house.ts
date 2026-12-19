@@ -1,3 +1,4 @@
+import { periodRooms, course } from "../houses/interior/period";
 import type { Draft, V } from "../houses/draft";
 import { Elevation } from "../merchant/frame";
 import type { HillProfile } from "./profile";
@@ -17,52 +18,97 @@ export function house(d: Draft, p: HillProfile) {
     gauge = 0.163,
     top = p.floor - 0.096;
   const { blocks } = masonryAccess(p) ?? { blocks: [] };
-  for (const [i, b] of blocks.entries()) {
-    if (i === 3) continue;
-    const wall = p.renderPlaster ? "plaster" : "stone";
-    if (i === 0) {
-      // Main solid extends to the back of the door, not through the reveal.
-      bearing(d, "house.shell", { ...b, bottom: 0 }, "ExteriorWall", wall);
-      const width = b.depth / 3;
-      for (let k = 0; k < 3; k++)
+  if (p.interior) {
+    const lower = -0.238 - p.foundationDrop;
+    // The foundation meets the top of the original threshold. A raised
+    // solid plinth across the opening would consume the arch headroom.
+    for (let i = 0; i < 3; i++) {
+      const depth = (p.bodyDepth - 0.42) / 3,
+        bottom = i === 2 ? lower : -0.238 - (p.foundationDrop * i) / 2;
+      d.box(
+        "house.quay." + String(i),
+        "Foundation",
+        "stone",
+        [0, (bottom + y) / 2, z - 0.42 - depth * (i + 0.5)],
+        [p.bodyWidth, y - bottom, depth],
+        { solid: true },
+      );
+    }
+    for (const s of [-1, 1])
+      d.box(
+        "entry.jamb" + String(s),
+        "DoorJamb",
+        "stone",
+        [x + s * (clear + gauge / 2), spring / 2, z - 0.21],
+        [gauge, spring, 0.42],
+        { solid: true },
+      );
+    periodRooms(d, {
+      x: 0,
+      front: z - 0.42,
+      width: p.bodyWidth - 0.44,
+      depth: p.bodyDepth - 0.64,
+      hand: p.side,
+      floors: p.floors,
+      pitch: p.floor,
+      grade: y,
+      jetty: 0,
+      use: "house",
+    });
+  } else
+    for (const [i, b] of blocks.entries()) {
+      if (i === 3) continue;
+      const wall = p.renderPlaster ? "plaster" : "stone";
+      if (i === 0) {
+        // Main solid extends to the back of the door, not through the reveal.
+        bearing(d, "house.shell", { ...b, bottom: 0 }, "ExteriorWall", wall);
+        const width = b.depth / 3;
+        for (let k = 0; k < 3; k++)
+          bearing(
+            d,
+            "house.quay." + String(k),
+            {
+              ...b,
+              depth: width,
+              z: b.z + (1 - k) * width,
+              bottom: -0.238 - (p.foundationDrop * k) / 2,
+              top: 0.538,
+            },
+            "Foundation",
+            "stone",
+          );
+      } else {
         bearing(
           d,
-          "house.quay." + String(k),
-          {
-            ...b,
-            depth: width,
-            z: b.z + (1 - k) * width,
-            bottom: -0.238 - (p.foundationDrop * k) / 2,
-            top: 0.538,
-          },
-          "Foundation",
+          "entry.cheek." + String(i),
+          { ...b, bottom: 0, top: spring },
+          "WallPier",
           "stone",
         );
-    } else {
-      bearing(d, "entry.cheek." + String(i), { ...b, bottom: 0, top: spring }, "WallPier", "stone");
-      const edge = i === 1 ? x - clear - gauge : x + clear + gauge;
-      const flank = i === 1 ? b.x - b.width / 2 : b.x + b.width / 2;
-      bearing(
-        d,
-        "entry.abutment." + String(i),
-        { ...b, x: (edge + flank) / 2, width: Math.abs(edge - flank), bottom: spring, top },
-        "Spandrel",
-        "stone",
-      );
-      bearing(d, "house.return." + String(i), { ...b, bottom: top }, "ExteriorWall", wall);
+        const edge = i === 1 ? x - clear - gauge : x + clear + gauge;
+        const flank = i === 1 ? b.x - b.width / 2 : b.x + b.width / 2;
+        bearing(
+          d,
+          "entry.abutment." + String(i),
+          { ...b, x: (edge + flank) / 2, width: Math.abs(edge - flank), bottom: spring, top },
+          "Spandrel",
+          "stone",
+        );
+        bearing(d, "house.return." + String(i), { ...b, bottom: top }, "ExteriorWall", wall);
+      }
     }
-  }
-  // Wedges are only above the clear opening; the closed leaf starts 239 mm
+  // Wedges are only above the clear opening. The optional leaf starts 299 mm
   // behind the facade and is cut to the arch, so the jamb is a real recess.
   arch(d, "entry.arch", x, spring, clear, rise, gauge, top, z - 0.42, z);
-  d.box(
-    "entry.above",
-    "ExteriorWall",
-    p.renderPlaster ? "plaster" : "stone",
-    [x, (top + p.eaveHeight) / 2, z - 0.21],
-    [portal, p.eaveHeight - top, 0.42],
-    { solid: true },
-  );
+  if (!p.interior)
+    d.box(
+      "entry.above",
+      "ExteriorWall",
+      p.renderPlaster ? "plaster" : "stone",
+      [x, (top + p.eaveHeight) / 2, z - 0.21],
+      [portal, p.eaveHeight - top, 0.42],
+      { solid: true },
+    );
   const hingeX = x + (p.left ? -1 : 1) * 0.365;
   const end = 0.735,
     middle = spring - 0.016;
@@ -75,11 +121,11 @@ export function house(d: Draft, p: HillProfile) {
       middle + 0.57 * Math.sin((i * Math.PI) / 8),
     ]),
   ] as const;
-  extrude(d, "entry.leaf", points, z - 0.414, z - 0.299, "wood", "DoorLeaf");
+  if (!p.interior) extrude(d, "entry.leaf", points, z - 0.414, z - 0.299, "wood", "DoorLeaf");
   d.box("entry.step", "Threshold", "mortar", [x, 0.04, z - 0.063], [portal + 0.16, 0.08, 0.723], {
     solid: true,
   });
-  if (d.level < 2) {
+  if (!p.interior && d.level < 2) {
     d.box("entry.pull", "Handle", "metal", [hingeX, 1.12, z - 0.283], [0.075, 0.192, 0.055]);
     for (let i = 0; i < 2; i++)
       d.box(
@@ -90,7 +136,7 @@ export function house(d: Draft, p: HillProfile) {
         [1.263, 0.082, 0.038],
       );
   }
-  if (d.level === 0)
+  if (!p.interior && d.level === 0)
     for (let i = 1; i < 10; i++)
       d.box(
         "entry.stave." + String(i),
@@ -170,7 +216,29 @@ export function house(d: Draft, p: HillProfile) {
           );
         }
     }
-    for (let floor = 0; floor < p.floors; floor++)
+    for (let floor = 0; floor < p.floors; floor++) {
+      const name = id + ".course" + String(floor);
+      const bottom = floor * p.floor,
+        ceiling = bottom + p.floor;
+      const gauge = street ? 0.42 : 0.22;
+      const stop = side.axis % 2 ? span / 2 - (side.axis === 1 ? 0.22 : 0.42) : span / 2;
+      let start = side.axis % 2 ? -span / 2 + (side.axis === 1 ? 0.42 : 0.22) : -span / 2;
+      const strip = (a: number, b: number, lo: number, hi: number) => {
+        course(
+          d,
+          name,
+          side.axis,
+          side.origin,
+          floor && p.renderPlaster ? "plaster" : "stone",
+          a,
+          b,
+          lo,
+          hi,
+          gauge,
+        );
+      };
+      const apertures: { u: number; w: number; sill: number; h: number }[] = [];
+      if (street && !floor) apertures.push({ u: x, w: portal + 0.326, sill: 0, h: top });
       for (let k = 0; k < count; k++) {
         const u = (k + 0.5) * bay - span / 2;
         if (street && floor === 0 && Math.abs(u - x) < 0.99 + bay * 0.229) continue;
@@ -178,6 +246,11 @@ export function house(d: Draft, p: HillProfile) {
         const low = floor === 0 ? 1.15 : floor * p.floor + 0.72,
           w = Math.min(floor === 0 ? 0.88 : 1.18, bay * (p.shutters ? 0.42 : 0.53));
         const h = p.floor - (floor === 0 ? 1.62 : 1.14);
+        if (p.interior) {
+          if (u - w / 2 < start || u + w / 2 > stop) continue;
+          if (street && !floor && Math.abs(u - x) < clear + 0.163 + w / 2) continue;
+          apertures.push({ u, w, sill: low, h });
+        }
         light(
           side,
           id + ".light." + String(floor) + "." + String(k),
@@ -187,16 +260,29 @@ export function house(d: Draft, p: HillProfile) {
           h,
           p.shutters && floor > 0,
           p.doubleLight && floor > 0,
+          !!p.interior,
         );
       }
+      if (p.interior) {
+        for (const hole of apertures.sort((a, b) => a.u - b.u)) {
+          const a = hole.u - hole.w / 2,
+            b = hole.u + hole.w / 2;
+          strip(start, a, bottom, ceiling);
+          strip(a, b, bottom, hole.sill);
+          strip(a, b, hole.sill + hole.h, ceiling);
+          start = b;
+        }
+        strip(start, stop, bottom, ceiling);
+      }
+    }
   }
 }
 
 /** @param side - Façade projection. @param id - Individual window.
  * @param u - Centre along wall. @param y - Sill. @param w - Opening width.
  * @param h - Opening height. @param shutters - Paired shade. @param twin - Twin lights.
- * A real stone sill shades narrow, opaque glass. The roomless house contains
- * no canned modern window projection, and no electric lighting. */
+ * @param occupied - Replace the opaque backing with a four-sided casing.
+ * @returns Nothing. Glazing is physical and never uses a projected room. */
 function light(
   side: Elevation,
   id: string,
@@ -206,21 +292,58 @@ function light(
   h: number,
   shutters: boolean,
   twin: boolean,
+  occupied: boolean,
 ) {
   const d = side.d,
     mid = y + h / 2;
+  if (occupied) {
+    for (const s of [-1, 1]) {
+      side.panel(
+        id + ".post" + String(s),
+        "mortar",
+        u + (s * (w + 0.085)) / 2,
+        mid,
+        -0.055,
+        0.085,
+        h + 0.18,
+        0.135,
+        "WindowFrame",
+      );
+      side.panel(
+        id + ".casing" + String(s),
+        "mortar",
+        u,
+        mid + (s * (h + 0.09)) / 2,
+        -0.055,
+        w,
+        0.09,
+        0.135,
+        "WindowFrame",
+      );
+    }
+  } else
+    side.panel(
+      id + ".surround",
+      "mortar",
+      u,
+      mid,
+      0.005,
+      w + 0.175,
+      h + 0.204,
+      d.level === 0 ? 0.072 : 0,
+      "WindowFrame",
+    );
   side.panel(
-    id + ".surround",
-    "mortar",
+    id + ".pane",
+    "glass",
     u,
     mid,
-    0.005,
-    w + 0.175,
-    h + 0.204,
-    d.level === 0 ? 0.072 : 0,
-    "WindowFrame",
+    occupied ? 0.037 : 0.081,
+    w,
+    h,
+    occupied ? 0.02 : 0,
+    occupied ? "WindowPane" : "GlassPane",
   );
-  side.panel(id + ".pane", "glass", u, mid, 0.081, w, h, 0, "GlassPane");
   side.panel(id + ".sill", "stone", u, y - 0.051, 0.001, w + 0.216, 0.1, 0.151, "WindowSill");
   if (twin) side.panel(id + ".mullion", "mortar", u, mid, 0.083, 0.092, h, 0.049, "WindowFrame");
   if (shutters)

@@ -1,0 +1,86 @@
+[
+  {
+    "request": {
+      "id": "hill",
+      "providerId": "buildings.masonry-town",
+      "classId": "masonry-house",
+      "seed": 571,
+      "context": {
+        "era": "medieval"
+      },
+      "params": {
+        "width": 5.4,
+        "depth": 7,
+        "floors": 3,
+        "doorLeft": true,
+        "storeyHeight": 3.03,
+        "interior": true,
+        "porch": true,
+        "foundationDrop": 0.18,
+        "shutters": true
+      }
+    },
+    "views": [
+      {
+        "id": "hall",
+        "label": "Entry",
+        "description": "Lime and stone",
+        "eye": [-1.61, 1.61, 1.58],
+        "target": [0.9500000000000002, 1.54, -0.29000000000000004],
+        "fov": 1.47,
+        "owners": ["house.quay.0"]
+      },
+      {
+        "id": "chamber",
+        "label": "Chamber",
+        "description": "Rear windows",
+        "eye": [-1.5400000000000003, 1.56, -0.08999999999999986],
+        "target": [-0.22999999999999998, 1.41, -2.87],
+        "fov": 1.33,
+        "owners": ["house.quay.2"]
+      }
+    ]
+  },
+  {
+    "request": {
+      "id": "hill",
+      "providerId": "buildings.masonry-town",
+      "classId": "masonry-house",
+      "seed": 618,
+      "context": {
+        "era": "medieval"
+      },
+      "params": {
+        "width": 9.5,
+        "depth": 12,
+        "floors": 2,
+        "doorLeft": false,
+        "storeyHeight": 3.03,
+        "interior": true,
+        "porch": true,
+        "foundationDrop": 0.18,
+        "shutters": true
+      }
+    },
+    "views": [
+      {
+        "id": "hall",
+        "label": "Entry",
+        "description": "Lime and stone",
+        "eye": [3.66, 1.61, 4.08],
+        "target": [-3.0, 1.54, 2.2100000000000004],
+        "fov": 1.47,
+        "owners": ["house.quay.0"]
+      },
+      {
+        "id": "chamber",
+        "label": "Chamber",
+        "description": "Rear windows",
+        "eye": [3.59, 1.56, 2.4100000000000006],
+        "target": [2.28, 1.41, -5.37],
+        "fov": 1.33,
+        "owners": ["house.quay.2"]
+      }
+    ]
+  }
+]

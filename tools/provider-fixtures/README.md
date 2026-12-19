@@ -178,3 +178,9 @@ projection with its real doorstep camera. For example, run
 against the development server on port 5186. This invokes the same native
 survey as explicit vector occupancy, with the selected gallery dimensions.
 The separate vector tests check actual resolver admission and contacts.
+
+For vector-only providers, pass `--pins` to [interior views](interior-views.mjs).
+A numbered entry in the provider's [fixture list](../../asset-packs/buildings/masonry-town/interior-views.json)
+contains a sparse native request and interior camera stations. The Playwright
+page calls the ordinary vector resolver at all three tiers. A rejected plot
+fails the run. The same viewer and contact sheet are used for Models cards.

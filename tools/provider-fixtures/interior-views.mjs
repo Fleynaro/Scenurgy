@@ -1,6 +1,6 @@
 import { renderContactSheet } from "./contact-sheet.ts";
 import { chromium } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 // Use the running Vite workspace so the actual lazy cards, shaders and
@@ -24,12 +24,20 @@ try {
     }),
   );
   await page.goto("http://127.0.0.1:5186/interior-fixture.html");
+  // Some building programmes are explicit native vector providers without
+  // a Models card. Load their ordinary request and camera stations as data.
+  const fixture = process.argv.includes("--pins")
+    ? JSON.parse(
+        await readFile(resolve("asset-packs", pack, model, "interior-views.json"), "utf8"),
+      )[Number(index)]
+    : undefined;
+  const resolver = "/@fs/" + resolve("asset-packs", "generation", "index.ts").replaceAll("\\", "/");
   const source = "/@fs/" + resolve("asset-packs", pack, model, "gallery.ts").replaceAll("\\", "/");
   await page.evaluate(
-    async ({ source, index, model, resident }) => {
-      const [{ createViewer }, { default: cards }] = await Promise.all([
+    async ({ source, index, model, resident, fixture, resolver }) => {
+      const [{ createViewer }, provider] = await Promise.all([
         import("/gallery/rendering/index.ts"),
-        import(source),
+        import(fixture ? resolver : source),
       ]);
       const canvas = document.querySelector("canvas");
       const viewer = createViewer(canvas, () => {});
@@ -42,15 +50,26 @@ try {
         intensity: 1,
         quality: "hd",
       });
-      const card = cards[0];
+      const card = provider.default?.[0];
+      const build = fixture ? provider.createResolver([], { domain: "exterior" }) : undefined;
+      const native = async (lod) => {
+        const { asset, issue } = await build({
+          ...fixture.request,
+          lod: ["near", "mid", "far"].indexOf(lod),
+        });
+        if (!asset) throw Error(JSON.stringify(issue));
+        return { meshes: asset.meshes, cameraLocations: fixture.views };
+      };
       window.install = async (lod) => {
-        const values = { ...card.presets[Number(index)].values, interior: true, lod };
+        const values = { ...card?.presets[Number(index)].values, interior: true, lod };
         const { seed, lod: distance, cutaway, ...pins } = values;
-        const m = resident
-          ? await (
-              await import(source.replace("/" + model + "/gallery.ts", "/gallery.ts"))
-            ).residentInteriors[model](pins, seed, ["near", "mid", "far"].indexOf(distance))
-          : await card.build(values);
+        const m = fixture
+          ? await native(lod)
+          : resident
+            ? await (
+                await import(source.replace("/" + model + "/gallery.ts", "/gallery.ts"))
+              ).residentInteriors[model](pins, seed, ["near", "mid", "far"].indexOf(distance))
+            : await card.build(values);
         viewer.setModel(m, true);
         await viewer.draw();
         return {
@@ -76,7 +95,7 @@ try {
       };
       window.release = () => viewer.dispose();
     },
-    { source, index, model, resident: process.argv.includes("--resident") },
+    { source, index, model, fixture, resolver, resident: process.argv.includes("--resident") },
   );
   const images = [];
   for (const lod of ["near", "mid", "far"]) {
