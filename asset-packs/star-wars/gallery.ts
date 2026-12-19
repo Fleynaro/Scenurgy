@@ -1,3 +1,4 @@
+import { clonePhaseOneGallery } from "./characters/clone-trooper-phase-i/gallery";
 import { localStormtrooper } from "./characters/stormtrooper/gallery";
 import { airframe } from "./spacecraft/shared/fracture/card";
 import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
@@ -143,6 +144,7 @@ const cards: readonly GalleryBuilder[] = [
   ...terrainCards,
   ...mustafarCards,
   mb2StarDestroyerCard,
+  clonePhaseOneGallery,
   ...localStormtrooper(),
   powerHallGallery,
   theedPalaceGallery,
