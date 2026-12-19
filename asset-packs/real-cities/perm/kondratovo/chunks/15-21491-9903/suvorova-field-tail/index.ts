@@ -18,19 +18,34 @@ const layer={
  paint:[.045,"roadPaintFadedWhite","photographedSolidRoadMarking"],
 } as const satisfies Record<string,readonly [number,Ink,string]>;
 type Piece=keyof typeof layer;
-const packed=geometry.cells as Readonly<Record<string,Partial<Record<Piece,number[][][]>>>>;
-const curbs=geometry.curbs as Readonly<Record<string,number[][][]>>;
-const crowns=geometry.crowns as Readonly<Record<string,number[][]>>;
+
+export type SuvorovaStripGeometry={
+ readonly cells:Readonly<Record<string,Partial<Record<Piece,number[][][]>>>>;
+ readonly curbs:Readonly<Record<string,number[][][]>>;
+ readonly crowns:Readonly<Record<string,number[][]>>;
+};
 const up:XYZ=[0,1,0];
-export const suvorovaFieldTailCells=Object.keys(packed);
-export const suvorovaFieldTailBounds=Object.fromEntries(suvorovaFieldTailCells.map(id=>{
- const points=Object.values(packed[id]!).flat(2),growth=crowns[id]??[];
- const xs=points.map(p=>p[0]!),zs=points.map(p=>p[1]!);
- const margin=.14; // width beyond a packed ground cell is the concrete verge lip.
- return [id,[Math.min(...xs)-margin,Math.min(...zs)-margin,
-   Math.max(Math.max(...xs)+margin,...growth.map(p=>p[0]!+2.9)),
-   Math.max(Math.max(...zs)+margin,...growth.map(p=>p[1]!+2.9))].map((v,j)=>j<2?Math.min(v,...growth.map(p=>p[j]!-2.9)):v)];
-})) as Readonly<Record<string,readonly number[]>>;
+
+/** Same road stock and visible verge grammar across archive pages, unlike the
+ * source axes, which stay separate and belong to their sampled page. */
+export function createSuvorovaStrip(geometry:SuvorovaStripGeometry,keyRoot:string){
+ const {cells:packed,curbs,crowns}=geometry;
+ const cells=Object.keys(packed);
+ const bounds=Object.fromEntries(cells.map(id=>{
+  const points=Object.values(packed[id]!).flat(2),growth=crowns[id]??[];
+  const xs=points.map(p=>p[0]!),zs=points.map(p=>p[1]!);
+  const margin=.14; // Width beyond a packed ground cell is the concrete verge lip.
+  return [id,[Math.min(Math.min(...xs)-margin,...growth.map(p=>p[0]!-2.9)),
+    Math.min(Math.min(...zs)-margin,...growth.map(p=>p[1]!-2.9)),
+    Math.max(Math.max(...xs)+margin,...growth.map(p=>p[0]!+2.9)),
+    Math.max(Math.max(...zs)+margin,...growth.map(p=>p[1]!+2.9))]];
+ })) as Readonly<Record<string,readonly number[]>>;
+ return {cells,bounds,draw:(s:Survey,activeGameCell?:string,overview=false)=>
+   drawStrip(s,geometry,keyRoot,cells,activeGameCell,overview)};
+}
+
+export const {cells:suvorovaFieldTailCells,bounds:suvorovaFieldTailBounds,draw:drawSuvorovaFieldTail}=
+ createSuvorovaStrip(geometry,"suvorova.fieldTail");
 
 function kerb(s:Survey,id:string,a:XZ,b:XZ){
  const e=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(e,z),u:XZ=[e/l,z/l],n:XZ=[-u[1],u[0]];
@@ -41,23 +56,34 @@ function kerb(s:Survey,id:string,a:XZ,b:XZ){
  if(s.lod!=="far")s.quad(id+".back","publicConcreteKerbBack","seamConcrete",at(0,.014,-.064),at(l,.014,-.064),at(l,h+.013,-.064),at(0,h+.013,-.064),[-n[0],0,-n[1]]);
 }
 
-export function drawSuvorovaFieldTail(s:Survey,activeGameCell?:string,overview=false){
+function drawStrip(s:Survey,{cells:packed,curbs,crowns}:SuvorovaStripGeometry,keyRoot:string,cells:readonly string[],activeGameCell?:string,overview=false){
  const count={asphalt:0,walk:0,border:0,shoulder:0,paint:0,kerbs:0,shrubs:0};
- for(const id of activeGameCell?[activeGameCell]:suvorovaFieldTailCells){
+ for(const id of activeGameCell?[activeGameCell]:cells){
   for(const [key,[y,ink,kind]] of Object.entries(layer) as [Piece,(typeof layer)[Piece]][]){
    if(overview&&key!=="asphalt")continue;
    const at=([x,z]:number[]):XYZ=>[x!,y,z!];
    for(const [a,b,c] of packed[id]?.[key]??[])if(a&&b&&c){
     const src=key==="walk"?"18357094":key==="asphalt"?"13565979":"observed";
-    s.tri(`suvorova.fieldTail.${src}.${key}.${id}`,kind,ink,at(a),at(b),at(c),up);count[key]++;
+    s.tri(`${keyRoot}.${src}.${key}.${id}`,kind,ink,at(a),at(b),at(c),up);count[key]++;
    }
   }
   if(overview)continue;
-  for(const [k,[a,b]] of (curbs[id]??[]).entries())if(a&&b){kerb(s,"suvorova.fieldTail.kerb."+id+"."+k,[a[0]!,a[1]!],[b[0]!,b[1]!]);count.kerbs++;}
+  for(const [k,[a,b]] of (curbs[id]??[]).entries())if(a&&b){kerb(s,keyRoot+".kerb."+id+"."+k,[a[0]!,a[1]!],[b[0]!,b[1]!]);count.kerbs++;}
   for(const [x,z,r,h,i] of crowns[id]??[]){
    if(x===undefined||z===undefined||r===undefined||h===undefined||i===undefined)continue;
-   const tag="suvorova.fieldTail.brush."+id+"."+i;
+   const tag=keyRoot+".brush."+id+"."+i;
    // These clusters represent the observed scrub belt, not a tree-by-tree survey.
+   if(h<1.33){
+    // The west edge in 9904 is low wild scrub at the field margin, without
+    // the tall birch-like forms that appear on the walkway side.
+    const lobes=s.lod==="near"?3:s.lod==="mid"?2:1;
+    for(let j=0;j<lobes;j++){
+     const a=i*.917+j*2.3999,xx=x+Math.sin(a)*r*.33,zz=z+Math.cos(a)*r*.39;
+     deciduousCrown(s,tag+".lowField."+j,[xx,h*.43,zz],[r*.71,h*.40,r*.71],a,j%2?"canopyFadedOchre":"canopyOlive",true);
+    }
+    count.shrubs++;
+    continue;
+   }
    if(s.lod!=="far"){
     if(i%3===0)multiStemDeciduous(s,tag,{at:[x,z],spread:[r,r*1.14],height:h,crownBase:.39,phase:1.55*i,seed:729+i*23,stems:3+i%2,drift:[Math.cos(i)*.19,Math.sin(i)*.11]});
     else{
