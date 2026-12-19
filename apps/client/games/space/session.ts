@@ -433,7 +433,8 @@ export async function fly(
           physics.clearSteering();
           resetTime();
           gestures.paused(value);
-          overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
+          overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict,
+            eyes.inCockpit && !walk, !!mounts[0]?.panel?.hasPaintedHull);
           hud(performance.now(), true);
         },
         cycleEmitter() {
@@ -713,7 +714,8 @@ export async function fly(
           effects.frame(cues, view, pose.position, engineFrames, samples);
           environment.visibility(view.position, view.maxZ, true, false);
           scene.render();
-          overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
+          overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict,
+            eyes.inCockpit && !walk, !!mounts[0]?.panel?.hasPaintedHull);
           queue.submit(at);
           if (!ready) {
             if (!scene.isReady()) return;

@@ -80,8 +80,11 @@ export function battleHud(
       matrix: Matrix,
       paused: boolean,
       verdict: Verdict | undefined,
+      cockpitView = false,
+      physicalHullAvailable = false,
     ) {
       root.hidden = paused;
+      root.classList.toggle("cockpit-fallback",cockpitView && !physicalHullAvailable);
       const player = poses[0];
       if (paused || !player) return;
       let ours = 0,
@@ -105,7 +108,11 @@ export function battleHud(
           if (marker.hidden) continue;
           marker.style.left = (50 + 50 * screen.x).toFixed(2) + "%";
           marker.style.top = (50 - 50 * screen.y).toFixed(2) + "%";
-        } else marker.hidden = false;
+        } else {
+          // In a fitted first-person cockpit the live systems display is the hull gauge.
+          // External views and ships without that particular instrument retain the badge.
+          marker.hidden = cockpitView && physicalHullAvailable;
+        }
         hull.style.setProperty("--fill", String(pose.integrity));
         if (field) field.style.setProperty("--fill", String(pose.shield ?? 0));
       }

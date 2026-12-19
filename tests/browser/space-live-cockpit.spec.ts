@@ -4,12 +4,19 @@ import { expect, test } from "@playwright/test";
  * canvas textures upload; it cannot start an event, seed a contact or inject a hit. */
 for (const [era, side, model] of [
   ["empire", "rebels", "x-wing"],
+  ["empire", "rebels", "a-wing"],
   ["republic", "republic", "eta-2-jedi-starfighter"],
 ] as const)
   test("pilot flies " + model + " with fitted live instruments", async ({ page }, info) => {
     test.setTimeout(180000);
     await page.setViewportSize({ width: 1400, height: 850 });
     const errors: string[] = [];
+    const capture = (name: string) =>
+      page.screenshot({
+        ...(process.env.FLEET_FRAMES && {
+          path: process.env.FLEET_FRAMES + "/" + model + "-" + name + ".png",
+        }),
+      });
     page.on("pageerror", (e) => errors.push(e.message));
     if (process.env.SCENURGY_NO_GAMEPADS === "1")
       await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
@@ -49,6 +56,13 @@ for (const [era, side, model] of [
       .poll(async () => (await receipt())?.faces.length ?? 0, { timeout: 15000 })
       .toBeGreaterThan(0);
     await expect.poll(async () => (await receipt())?.contacts ?? 0).toBeGreaterThan(0);
+    // Keep the readable fallback if this ship does not provide a physical hull display.
+    const ownBadge = page.locator(".battle-pilot");
+    if ((await receipt())?.faces.includes("systems")) await expect(ownBadge).toBeHidden();
+    else {
+      await expect(ownBadge).toBeVisible();
+      await expect(ownBadge).toHaveCSS("top", "72px");
+    }
     await page.keyboard.down("KeyW");
     await page.keyboard.down("KeyD");
     await page.keyboard.down("ShiftLeft");
@@ -68,7 +82,7 @@ for (const [era, side, model] of [
         )
         .toBe(true);
       await info.attach("boost-banked-cockpit", {
-        body: await page.screenshot(),
+        body: await capture("boost"),
         contentType: "image/png",
       });
     } finally {
@@ -91,7 +105,7 @@ for (const [era, side, model] of [
           ] as const) {
             if (!yes || seen.has(key)) continue;
             seen.add(key);
-            await info.attach(key, { body: await page.screenshot(), contentType: "image/png" });
+            await info.attach(key, { body: await capture(key), contentType: "image/png" });
             await info.attach(key + "-receipt", {
               body: JSON.stringify(p),
               contentType: "application/json",
@@ -103,5 +117,6 @@ for (const [era, side, model] of [
     }
     await page.keyboard.press("KeyC");
     await expect(canvas).not.toHaveAttribute("data-cockpit-panel", /.+/);
+    await expect(ownBadge).toBeVisible();
     expect(errors).toEqual([]);
   });

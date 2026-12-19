@@ -19,6 +19,8 @@ type V = readonly [number, number, number];
 /** All resources belong to this particular occurrence; identical models must
  * never share live pixels, rotations or warning circuits across the fleet. */
 export class PanelView {
+  /** True only after a real hull/status screen received its first cockpit frame. */
+  hasPaintedHull = false;
   private faces: {
     texture: DynamicTexture;
     kind: ScreenKind;
@@ -149,6 +151,7 @@ export class PanelView {
       const ctx = f.texture.getContext() as CanvasRenderingContext2D;
       drawInstrument(ctx, f.kind, value, icons, f.accent);
       f.texture.update(true);
+      if (f.kind === "systems") this.hasPaintedHull = true;
     }
     // Debug receipt samples the same physical actuators and cadence as the pixels.
     // Browser QA can observe a real change without writing into gameplay state.

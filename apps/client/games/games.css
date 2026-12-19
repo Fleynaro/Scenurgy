@@ -791,6 +791,14 @@
   padding: 7px 10px;
   text-align: center;
 }
+/* A physically fitted cockpit without a systems screen still needs a hull gauge.
+ * Park it beneath the toolbar, away from the pilot's instruments. Exterior unchanged. */
+.battle-overlay.cockpit-fallback .battle-pilot {
+  left: 16px;
+  top: 72px;
+  bottom: auto;
+  transform: none;
+}
 .battle-pilot .battle-gauge,
 .fleet-flag .battle-gauge {
   height: 4px;
