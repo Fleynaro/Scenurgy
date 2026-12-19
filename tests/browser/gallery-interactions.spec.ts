@@ -685,8 +685,17 @@ test("Invisible Hand moves both telescoping hangar doors from Interact without r
   await button("Open").click();
   await settled(1);
   await control.selectOption({ label: "Running lights" });
+  await settled(1);
+  const lit = await frame();
   await page.getByLabel("Target position").fill("0");
   await settled(0);
+  await expect.poll(frame).not.toBe(lit);
+  const dark = await frame();
+  await page.screenshot({ path: info.outputPath("running-lights-off.png") });
+  await page.getByLabel("Target position").fill("100");
+  await settled(1);
+  await expect.poll(frame).not.toBe(dark);
+  await page.screenshot({ path: info.outputPath("running-lights-restored.png") });
   await control.selectOption({ label: "engines / Engine power" });
   await noRebuild();
 });
