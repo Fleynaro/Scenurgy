@@ -42,6 +42,7 @@ const inspectionFields: readonly GalleryField[] = [
       { value: "exterior", label: "Exterior" },
       { value: "grievous", label: "Grievous bridge" },
       { value: "dooku", label: "Dooku observation salon" },
+      { value: "dooku-exterior", label: "Dooku: outside windows" },
       { value: "escape", label: "Escape-pod gallery" },
       { value: "grievous-bow", label: "Grievous: look across bow" },
       { value: "dooku-bow", label: "Dooku: look across bow" },
@@ -145,10 +146,6 @@ export default {
         : interiorView === "dooku-bow"
           ? "dooku"
           : interiorView;
-    const bridgeInspection =
-      params.embeddedLevels === true && (view === "grievous" || view === "dooku")
-        ? view
-        : undefined;
     const level = levels.findIndex((entry) => entry.value === lod) as 0 | 1 | 2;
     const extent = Number(params.length);
     const exterior = await buildGalleryProvider(
@@ -158,7 +155,6 @@ export default {
         ...params,
         runningLights: true,
         design: providenceDesign,
-        ...(bridgeInspection ? { bridgeInspection } : {}),
       },
       level,
       Number(seed),
@@ -182,15 +178,15 @@ export default {
       ...(interiorView === "hangar" && { stage: handHangarStage(shape) }),
     };
     if (!shape.embeddedLevels) return hull;
-    const { buildHandRooms, handRoomStage } = await import("./embedded-rooms");
-    const rooms = await buildHandRooms(level, shape, bridgeInspection);
+    const { buildHandRooms, handRoomStage, handSalonExterior } = await import("./embedded-rooms");
+    const rooms = await buildHandRooms(level, shape);
     return {
       ...hull,
       meshes: [...hull.meshes, ...rooms],
       facts: { ...hull.facts, "Embedded rooms": 3 },
       ...(view === "grievous" || view === "dooku" || view === "escape"
         ? { stage: handRoomStage(view, shape, view !== interiorView) }
-        : {}),
+        : view === "dooku-exterior" ? { stage: handSalonExterior(shape) } : {}),
     };
   },
 } satisfies GalleryBuilder;

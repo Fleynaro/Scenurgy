@@ -120,8 +120,8 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   if (!["eco", "standard", "high", "ultra"].includes(geometryQuality))
     throw RangeError("Invalid flight geometry");
   const requested = settings(card, options, drawing.departure);
-  // A Models-only view may hide a nearby casing while inspecting a bridge
-  // from inside. Flight always needs a complete world-mounted hull drawing.
+  // Camera preferences from Models do not own a flight camera. The complete
+  // installed geometry is identical regardless of the pose used to inspect it.
   const values = drawing.frame === "hand"
     ? { ...requested, interiorView: "exterior" as const }
     : requested;

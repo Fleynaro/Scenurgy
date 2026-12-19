@@ -16,7 +16,7 @@ export const liveries = ["separatist", "blockade", "graphite"] as const;
 export interface HandParameters extends CarrierControls {
   /** Absent in older exterior-only sealed recipes. */
   readonly embeddedLevels?: boolean;
-  /** Camera-only projection of the selected room; world and exterior builds omit it. */
+  /** Legacy saved camera hint, retained for compatibility; it never changes the installation. */
   readonly bridgeInspection?: "grievous" | "dooku";
   /** Scoped design edition shared by every Providence instance. */
   readonly design: typeof providenceDesign;

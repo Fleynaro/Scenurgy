@@ -9,6 +9,7 @@ import { bay, frames, frame } from "./loft";
 import { shutters } from "./shutter-plan";
 import type { HandParameters } from "./parameters";
 import { slots } from "./materials";
+import { salonJunction as j } from "./room-mounts";
 
 /** Three unshared vertices and three short indices cost at most 78 bytes per triangle. */
 export const limits = [
@@ -113,7 +114,7 @@ function contacts(p: HandParameters): ColliderRecipe[] {
       "bridge",
       podCentre,
       podSize,
-      [-14, 68 + (196.1 - 68) * k, -372],
+      [-14, 68 + (j.floor - 68) * k, j.z - 2.0],
       [14, 68 + (206.2 - 68) * k, -333],
     );
   else box("bridge", podCentre, podSize);

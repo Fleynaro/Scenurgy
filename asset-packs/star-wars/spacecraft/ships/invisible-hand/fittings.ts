@@ -74,7 +74,7 @@ function beak(m: Skin) {
 /** @param m - Flight deck. The bridge in the nose sits forward of a sunken service strip. */
 function forecastle(m: Skin) {
   const n = m.level === 0 ? 16 : 8;
-  const lookingFromBridge = m.params.bridgeInspection === "grievous";
+  const installedBridge = m.params.embeddedLevels === true;
   pod(
     m,
     0,
@@ -83,7 +83,7 @@ function forecastle(m: Skin) {
       [246, 42, 10, 2, "trench"],
       [300, 41, 12, 2.85, "trench"],
       [340, 38, 13, 2.5, "steel"],
-      ...(lookingFromBridge
+      ...(installedBridge
         ? []
         : ([
             [370, 33.2, 10, 2.5, "steel"],
@@ -99,7 +99,7 @@ function forecastle(m: Skin) {
     [
       [282, 43.6, 3.8, 1.9, "slate"],
       [302, 44.3, 6.7, 3.4, "steel"],
-      ...(lookingFromBridge
+      ...(installedBridge
         ? ([[342, 44, 6.8, 3.5, "trench"]] as const)
         : ([
             [348, 44.2, 7.1, 3.75, "trench"],
@@ -109,8 +109,8 @@ function forecastle(m: Skin) {
     n,
     0.48,
   );
-  m.box("steel", [-4.4, 33, 333], [4.4, 45, lookingFromBridge ? 342 : 358]);
-  if (lookingFromBridge) {
+  m.box("steel", [-4.4, 33, 333], [4.4, 45, installedBridge ? 342 : 358]);
+  if (installedBridge) {
     // The Levels roof, glass and visor are now weather surfaces. Retain
     // the plinth between room and hull, wholly below the finished deck.
     pod(

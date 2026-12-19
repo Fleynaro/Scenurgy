@@ -54,7 +54,7 @@ describe("Invisible Hand flight collision uses the installed Levels gate", () =>
   );
 });
 
-it("a Models-only bridge view does not remove any SpaceSim hull draw", async () => {
+it("SpaceSim gets both installed bridges regardless of the Models inspection camera", async () => {
   const settings = { lod: "far", geometry: "eco", preset: "Embedded decks" } as const;
   const [outside, fromBridge] = await Promise.all([
     buildFlight("invisible-hand", { ...settings, values: { interiorView: "exterior" } }),
@@ -63,6 +63,8 @@ it("a Models-only bridge view does not remove any SpaceSim hull draw", async () 
   const tally = (ship: typeof outside) =>
     ship.model.meshes.map((m) => [m.part, m.material, m.indices.length, m.positions.length]);
   expect(tally(fromBridge)).toEqual(tally(outside));
+  for (const room of ["grievous", "dooku", "escape"])
+    expect(outside.model.meshes.some(m => m.part.startsWith("interior." + room + "."))).toBe(true);
   expect(fromBridge.center).toEqual(outside.center);
   expect(fromBridge.boarding).toEqual(outside.boarding);
 }, 30_000);

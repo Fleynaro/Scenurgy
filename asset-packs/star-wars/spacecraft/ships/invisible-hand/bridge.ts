@@ -1,6 +1,7 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down, up } from "../cruiser/mesh";
 import type { Paint, Skin } from "./skin";
+import { salonJunction } from "./room-mounts";
 
 type Quad = readonly [Vec3, Vec3, Vec3, Vec3];
 type Drawing = Pick<Skin, "face" | "level">;
@@ -168,6 +169,7 @@ function loft(
   sections: readonly (readonly Vec3[])[],
   paints: readonly Paint[],
   fit?: (s: Sheet, bay: number, edge: number) => void,
+  facingCap = true,
 ): void {
   for (const [i, section] of sections.entries()) {
     const previous = sections[i - 1];
@@ -179,7 +181,7 @@ function loft(
       const b = section[edge],
         c = section[edge + 1];
       if (!b || !c) throw new RangeError("Incomplete island station");
-      if (i === 0 || i === sections.length - 1) d.face("steel", i === 0 ? aft : bow, center, b, c);
+      if (i === 0 || (facingCap && i === sections.length - 1)) d.face("steel", i === 0 ? aft : bow, center, b, c);
       if (!previous) continue;
       const a = previous[edge],
         e = previous[edge + 1];
@@ -499,23 +501,53 @@ function glazing(d: Drawing, s: Sheet, bay: number): void {
   }
 }
 
-/** The aft part of the command head is a sealed service housing. End its
- * shell inside the Levels' aft bulkhead: there is no second chin, crown
- * or pane frame ahead of the actual walkable room. */
-function observationServiceHousing(d: Drawing): void {
-  const end = -372;
-  const rear = stations(pod, d.level, [0, 2, 4, 5], [1, 3]).filter((p) => p[0] < end);
-  const blocks: readonly Pod[] = [...rear, [end, 11.2, 0.62]];
-  const sections = blocks.map(([z, w, k]): Vec3[] => [
-    [0, 196 - 4.8 * k, z],
-    [0.85 * w, 196 - 3.4 * k, z],
-    [w, 197.7, z],
-    [w * 0.92, 203.5, z],
-    [w * 0.65, 205.2 + 4.0 * k, z],
-    [0, 205.4 + 4.9 * k, z],
-  ]);
-  loft(d, sections, ["steel", "shell", "dusk", "ash", "shell"]);
+/** Split one convex cap polygon against a drawing coordinate. The hull's
+ * portal remains clear without inheriting a rectangular slab across its threshold. */
+function keep(poly: readonly Vec3[], axis: 0 | 1, limit: number, sign: -1 | 1): Vec3[] {
+  return poly.flatMap((p, i) => {
+    const next = poly[(i + 1) % poly.length] ?? p;
+    const a = (p[axis] - limit) * sign, b = (next[axis] - limit) * sign;
+    const inA = a >= 0, inB = b >= 0;
+    if (inA === inB) return inA ? [p] : [];
+    const u = a / (a - b);
+    const intersection: Vec3 = [
+      p[0] + (next[0] - p[0]) * u, p[1] + (next[1] - p[1]) * u, p[2],
+    ];
+    return inA ? [p, intersection] : [intersection];
+  });
 }
+
+/** Taper the original rear housing onto the Levels' actual aft wall. The
+ * joint is behind the room, not a second plate inserted into walkable space. */
+function observationServiceHousing(d: Drawing): void {
+  const j = salonJunction;
+  const rear = stations(pod, d.level, [0, 2, 4, 5], [1, 3]).filter(p => p[0] < -378);
+  const old = rear.map(([z,w,k]): Vec3[] => [
+    [0,196-4.8*k,z], [0.85*w,196-3.4*k,z], [w,197.7,z],
+    [0.92*w,203.5,z], [0.65*w,205.2+4*k,z], [0,205.4+4.9*k,z],
+  ]);
+  const rim: Vec3[] = [
+    [0,j.floor-0.65,j.z], [j.width*0.86,j.floor-0.42,j.z], [j.width,j.sill,j.z],
+    [j.flare,j.head,j.z], [j.width,j.roof-0.04,j.z], [0,j.roof,j.z],
+  ];
+  loft(d, [...old, rim], ["steel", "shell", "dusk", "ash", "shell"], undefined, false);
+  // Four contours make a sealed fairing outside the Levels entry opening.
+  // This half shell starts at X=0; the other drawing mirrors it exactly.
+  const outline = rim;
+  const sides = keep(outline, 0, j.gateHalf, 1);
+  const inner = keep(outline, 0, j.gateHalf, -1);
+  for (const outside of [sides, keep(inner,1,j.gateBottom,-1), keep(inner,1,j.gateTop,1)]) {
+    const p = outside[0];
+    if (!p) continue;
+    for (let i=1;i+1<outside.length;i++) {
+      const q=outside[i], r=outside[i+1];
+      if (!q || !r) continue;
+      const twiceArea=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+      if (Math.abs(twiceArea)>1e-8) d.face("steel",bow,p,q,r);
+    }
+  }
+}
+
 /** @param d - Reflected upper command pod. Shape the projecting chin, recessed glazing,
  * outer visor and shallow crown as a continuous loft. Their ends close across the centre.
  */
@@ -711,7 +743,7 @@ export function bridge(m: Skin): void {
     supportRooms(d);
     weatherDeck(d);
     commandPylon(d);
-    if (m.params.bridgeInspection === "dooku") observationServiceHousing(d);
+    if (m.params.embeddedLevels === true) observationServiceHousing(d);
     else observationDeck(d);
   }
   const d = drawing(m, 1);
@@ -719,7 +751,7 @@ export function bridge(m: Skin): void {
   for (const [i, yard] of yards.entries()) {
     if (d.level === 1 && [3, 5, 11, 12, 14, 16, 17].includes(i)) continue;
     if (d.level === 2 && ![0, 2, 6, 7, 8, 13].includes(i)) continue;
-    if (m.params.bridgeInspection === "dooku" && yard[2] > 200 && yard[1] > -373) continue;
+    if (m.params.embeddedLevels === true && yard[2] > 200 && yard[1] > -373) continue;
     aerial(d, yard);
   }
 }

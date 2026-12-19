@@ -1,4 +1,5 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { handRoomPoint } from "../../../asset-packs/star-wars/spacecraft/ships/invisible-hand/embedded-rooms";
 import { axisHit } from "./starship-probes";
 import { describe, it, expect } from "vitest";
 import { flightDrawing } from "@scenurgy/star-wars-pack/spacecraft/flight-catalog";
@@ -17,10 +18,12 @@ function firstStock(
   eye: readonly number[],
   dx: number,
   dy: number,
+  side: -1 | 1 = -1,
+  glass = false,
 ) {
   const [x, y, z] = eye as readonly [number, number, number];
   const draws = meshes
-    .filter((m) => (m.opacity ?? 1) >= 0.99 && !m.background)
+    .filter((m) => ((m.opacity ?? 1) < 0.99) === glass && !m.background)
     .map((m) => {
       const pos = m.positions.slice();
       for (let i = 0; i < pos.length; i += 3) {
@@ -35,7 +38,7 @@ function firstStock(
         mesh: { positions: pos, indices: m.indices },
       };
     });
-  return axisHit(draws, x, y, 2, -1, z);
+  return axisHit(draws, x, y, 2, side, z);
 }
 describe("Invisible Hand embedded Levels", () => {
   it("keeps the original preset closed and rejects a string posing as its room toggle", async () => {
@@ -107,7 +110,7 @@ describe("Invisible Hand embedded Levels", () => {
           model.meshes.some((m) =>
             m.part.startsWith("interior." + (room === "dooku" ? "grievous" : "dooku") + "."),
           ),
-        ).toBe(false);
+        ).toBe(true);
         if (lod === "far") {
           const eye = model.stage?.camera?.slice(0, 3);
           if (!eye) throw Error("Missing inspection camera");
@@ -146,9 +149,60 @@ describe("Invisible Hand embedded Levels", () => {
           meshes
             .filter((m) => !m.part.startsWith("interior."))
             .map((m) => [m.part, m.positions, m.indices]);
-        expect(geom(outer.meshes)).toEqual(geom(stock.meshes));
+        expect(geom(outer.meshes)).toEqual(geom(dooku.meshes));
+        expect(geom(outer.meshes)).toEqual(geom(grievous.meshes));
+        expect(stock.meshes.some((m) => m.part.startsWith("interior."))).toBe(false);
+        for (const id of ["grievous", "dooku", "escape"])
+          expect(outer.meshes.some((m) => m.part.startsWith("interior." + id + "."))).toBe(true);
       }
     },
     120000,
   );
 });
+
+it("sees actual fitted salon furniture through the exterior pressure glass at Near", async () => {
+  const { hand, base } = await mountedCard();
+  const p = { length: 1088, beam: 100, bridgeHeight: 100 };
+  const gallery = await hand.build({ ...base, ...p, embeddedLevels: true, interiorView: "exterior" });
+  const eye = handRoomPoint("dooku", [38, 12, 57], p);
+  const hits = [];
+  for (const [x, y, z] of [[0, 0, 11], [3, 0, 12], [0, 0.45, 13], [-5, 0.6, 12], [2, 1, 10], [4, 1, 7], [0, 1, 6]] as const) {
+    const target = handRoomPoint("dooku", [x, y, z], p);
+    const dx = (target[0] - eye[0]) / (target[2] - eye[2]);
+    const dy = (target[1] - eye[1]) / (target[2] - eye[2]);
+    const pane = firstStock(gallery.meshes, eye, dx, dy, 1, true);
+    const stock = firstStock(gallery.meshes, eye, dx, dy, 1);
+    if (pane && stock && pane.height > stock.height && pane.part.startsWith("interior.dooku."))
+      hits.push(stock.part);
+  }
+  expect(hits.filter(part => /^interior\.dooku\./.test(part)).length).toBeGreaterThanOrEqual(2);
+  expect(hits.some(part => /chair|deck|floor|table|console/i.test(part))).toBe(true);
+}, 30000);
+
+it.each(["near", "mid", "far"])("does not cap or enter the aft salon threshold at %s", async (lod) => {
+  const { hand, base } = await mountedCard();
+  const p = { length: 1088, beam: 100, bridgeHeight: 100 };
+  const full = await hand.build({ ...base, ...p, lod, embeddedLevels: true, interiorView: "exterior" });
+  // Restrict the witness to original ship stock and the real Levels bulkhead.
+  // Furnishings inside the salon can obstruct farther away, not at its throat.
+  const meshes = full.meshes.filter(m => !m.part.startsWith("interior.")
+    || m.part.startsWith("interior.dooku."));
+  const tests = [-0.85, 0, 0.85].flatMap(x => [3.0, 3.8, 4.65, 5.3].map(y => [x,y] as const));
+  const stop = handRoomPoint("dooku", [0,0,-12.5], p)[2];
+  const traversable = (candidate: readonly GalleryMesh[]) =>
+    tests.every(([x,y]) => {
+      const eye = handRoomPoint("dooku", [x,y,-15.1], p);
+      const obstruction = firstStock(candidate, eye, 0.007, -0.003);
+      return obstruction === undefined || obstruction.height > stop;
+    });
+  expect(traversable(meshes)).toBe(true);
+  // A cap just on the inside fails immediately, even when a raised camera
+  // could angle around it. Negative witness mimics the earlier stock end plate.
+  const points = [[-1.6,2.7,-13.6],[1.6,2.7,-13.6],[1.6,6.1,-13.6],[-1.6,6.1,-13.6]] as const;
+  const blocker: GalleryMesh = {
+    part: "stock", material: "steel", color: [0.3,0.3,0.3], roughness: 0.6,
+    positions: new Float32Array(points.flatMap(q => handRoomPoint("dooku", q, p))),
+    indices: Uint16Array.of(0,1,2,0,2,3),
+  };
+  expect(traversable([...meshes,blocker])).toBe(false);
+}, 30000);
