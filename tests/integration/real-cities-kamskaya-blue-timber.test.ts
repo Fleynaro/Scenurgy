@@ -37,6 +37,13 @@ describe("Kamskaya blue house: photo-relative profile within the one exact sourc
  it("paints the two confirmed street windows without decorating obscured access",()=>{
   const s=new Survey("near"),far=new Survey("far");drawKamskayaBlueTimber(s,id,a,[0,0]);drawKamskayaBlueTimber(far,id,a,[0,0]);
   expect(parts(s).filter(p=>p.part.includes(".street-gable.sash")&&p.part.endsWith(".pane"))).toHaveLength(2);
+  const [x,z]=a.facade[0]!,[X,Z]=a.facade[2]!;
+  const depth=([e,,n]:readonly number[])=>((Z!-z!)*(e!-x!)-(X!-x!)*(n!-z!))/Math.hypot(X!-x!,Z!-z!);
+  for(const j of [0,1]){
+   const trim=points(s,".street-gable.trim"+j),pane=points(s,".street-gable.sash"+j+".pane");
+   expect(trim.length).toBeGreaterThan(0);expect(pane.length).toBeGreaterThan(0);
+   expect(Math.min(...pane.map(depth))-Math.max(...trim.map(depth))).toBeGreaterThan(.01);
+  }
   expect(parts(s).some(p=>p.part.includes(".door"))).toBe(false);
   expect(parts(far).some(p=>p.part.includes(".sash"))).toBe(false);
  });

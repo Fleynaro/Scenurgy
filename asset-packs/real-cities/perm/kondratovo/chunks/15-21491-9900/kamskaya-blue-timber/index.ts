@@ -27,8 +27,8 @@ export function drawKamskayaBlueTimber(d:Survey,id:string,g:SourceShell,o:XZ):bo
   if(d.lod==="far")return;
   for(const [j,t] of [.312,.645].entries()){
    const x=len*t;
-   face("trim"+j,"observedKamskayaPaintedWindowSurround","chalk",x-.555,x+.555,1.08,2.78,.024);
-   inset("sash"+j,"skyGlass",x,.882,1.215,2.565,"frame",2);
+   face("trim"+j,"observedKamskayaPaintedWindowSurround","chalk",x-.555,x+.555,1.08,2.78,.009);
+   inset("sash"+j,"smokeGlass",x,.882,1.215,2.565,"frame",2);
    if(d.lod==="near"){
     face("upper-trim"+j,"observedKamskayaWindowPediment","sill",x-.59,x+.59,2.678,2.80,.037);
     face("sill"+j,"observedKamskayaPaintedWindowSill","sill",x-.58,x+.58,1.045,1.109,.035);
