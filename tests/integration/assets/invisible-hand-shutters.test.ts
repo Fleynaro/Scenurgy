@@ -6,7 +6,7 @@ it("telescopes ten rigid leaves independently on each side, without gaps or chan
   for (const setting of [0, 3, 25, 50, 75, 96, 100]) {
     const recipe = await prepare({ bayOpening: setting, length: 1000, beam: 100 });
     const shutters = recipe.construction.colliders.flatMap((c) =>
-      c.part === "hangar" && c.shape.kind === "box"
+      c.part === "hangar" && c.response === "solid" && c.shape.kind === "box"
         ? [{ x: c.pose.position[0], z: c.pose.position[2], width: c.shape.size[2] }]
         : [],
     );
