@@ -138,6 +138,7 @@ export default function ModelViewer({
   const target = request.look;
   const [auto, setAuto] = useState(!!entry.wearable || !item.heavy);
   const [displayed, display] = useState<Displayed>();
+  const [lastLocation, setLastLocation] = useState("");
   const [options, configure] = useState(defaultView);
   const [geometry, setGeometry] = useState<GalleryGeometryQuality>("standard");
   const [textureLimit, setTextureLimit] = useState(2048);
@@ -164,6 +165,8 @@ export default function ModelViewer({
   const [full, expand] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<Viewer | null>(null);
+  const cameraLocations = engine.current?.cameraLocations ?? [];
+  const locationHint = cameraLocations.find((at) => at.id === lastLocation);
   const root = useRef<HTMLElement>(null),
     back = useRef<HTMLAnchorElement>(null),
     file = useRef<HTMLInputElement>(null);
@@ -384,6 +387,7 @@ export default function ModelViewer({
         const { interactions } = engine.current;
         if (!interactions)
           open((current) => (current === "interact" ? "parameters" : current));
+        setLastLocation("");
         applied.current = target;
         if (draftDetail.current === request.detail) draftDetail.current = undefined;
         // Old face and draw numbers are not stable across LODs. Retain the
@@ -413,6 +417,7 @@ export default function ModelViewer({
     engine.current?.setOptions(options);
   }, [options]);
   function camera(view: CameraView) {
+    setLastLocation("");
     configure((o) => ({ ...o, rotate: false }));
     engine.current?.camera(view);
   }
@@ -736,6 +741,11 @@ export default function ModelViewer({
             <SelectedPartAction player={displayed.interactions} part={selection.part} place="preview" />
           )}
           <div className="stage-tools">
+            {!range && tab !== "motion" && !options.isolate && locationHint && (
+              <output className="camera-location-description" aria-label="Camera location description">
+                {locationHint.label}: {locationHint.description}
+              </output>
+            )}
             <button
               className="compact-btn"
               title="Fit model (F)"
@@ -766,6 +776,19 @@ export default function ModelViewer({
                 </option>
               ))}
             </select>
+            {!range && tab !== "motion" && !options.isolate && cameraLocations.length > 0 && (
+              <select aria-label="Camera locations" value="" title={locationHint?.description ?? "Go to a camera location on this model"}
+                onChange={(event) => {
+                  const id = event.currentTarget.value;
+                  if (!cameraLocations.some(at => at.id === id)) return;
+                  configure(o => ({...o, rotate:false}));
+                  engine.current?.cameraLocation(id);
+                  setLastLocation(id);
+                }}>
+                <option value="" disabled>Camera locations</option>
+                {cameraLocations.map(at => <option value={at.id} key={at.id} title={at.description}>{at.label}</option>)}
+              </select>
+            )}
             <button
               className="compact-btn"
               title="Auto-rotate (R)"

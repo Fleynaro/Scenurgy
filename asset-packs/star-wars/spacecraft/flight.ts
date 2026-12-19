@@ -119,7 +119,13 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   const geometryQuality = options.geometry ?? "standard";
   if (!["eco", "standard", "high", "ultra"].includes(geometryQuality))
     throw RangeError("Invalid flight geometry");
-  const requested = settings(card, options, drawing.departure);
+  // Old integrations may still supply a retired Models camera key. Remove it
+  // before admitting the actual build recipe, not after validating new fields.
+  const legacy = drawing.frame === "hand" && options.values;
+  const withoutCamera = legacy && Object.fromEntries(
+    Object.entries(legacy).filter(([key]) => key !== "interiorView"),
+  );
+  const requested = settings(card, withoutCamera ? { ...options, values: withoutCamera } : options, drawing.departure);
   // Camera preferences from Models do not own a flight camera. The complete
   // installed geometry is identical regardless of the pose used to inspect it.
   const values = drawing.frame === "hand"

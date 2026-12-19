@@ -9,6 +9,7 @@ import type { SurfaceRange } from "./geometry";
 import type { GallerySurfaceMap } from "./gallery-surface-map";
 import type { MechanismManifest } from "./mechanisms";
 import type { GeometryQuality } from "./provider";
+import type { GalleryCameraLocation } from "./gallery-camera";
 import type { GalleryContactResponse } from "./gallery-contact";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
@@ -413,6 +414,8 @@ export interface GalleryModel {
   readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */
   readonly stage?: GalleryStage;
+  /** Available authored views backed by the actual emitted part owners. */
+  readonly cameraLocations?: readonly GalleryCameraLocation[];
   /** Opt in to the dark, ungrounded environment. Default previews are unchanged. */
   readonly presentation?: "space";
   /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;

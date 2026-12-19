@@ -162,3 +162,7 @@ Choose **Models → Star Wars** or open a card directly:
 - `/models.html?model=star-wars%2Ftheed-palace`: [Theed Royal Palace](../../../asset-packs/star-wars/levels/naboo/theed-palace/README.md) joins all six rooms and seals unused exterior openings. Use the room and prop cards to inspect any one module separately.
 
 These workbench previews use the real builders without opening or writing a World.
+
+**Camera locations** appears beside **Views** only when the resident model has authored locations with actual geometry in the current LOD. Pick a location to move the existing camera without regenerating the model or changing a recipe. The caption explains the destination. Orbit normally or choose a regular View to leave; choosing the same location again resets its camera. These are inspection viewpoints, not teleport or player spawn markers.
+
+To author them, return a bounded array of [GalleryCameraLocation](../../../packages/asset-sdk/gallery-camera.ts) in the generated model. Give each a stable ID, concise label and description, non-coincident metre-space eye and target, vertical FOV in radians, and exact emitted semantic owners with triangles. Transform both points and owner IDs when mounting into a larger scene. Omit locations for an absent room or representation rather than retaining a stock camera from the source asset. The viewer filters against the currently built owners and never dispatches on builder names.

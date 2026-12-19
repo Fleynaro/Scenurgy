@@ -50,11 +50,23 @@ const inspectionFields: readonly GalleryField[] = [
   },
 ];
 
+const embeddedField = {
+  key: "embeddedLevels", kind: "toggle", label: "Embed bridge and escape-pod levels", group: "Interior",
+} as const satisfies GalleryField;
+const dressingField = {
+  key: "dressedHangar", label: "Original Levels hangar dressing", kind: "toggle", group: "Interior",
+  help: "Add the original Episode III parked craft, droids and maintenance equipment at Near/Mid.",
+} as const satisfies GalleryField;
+const inspection = inspectionFields.find(f => f.key === "interiorView");
+if (!inspection || inspection.kind !== "select") throw Error("Missing legacy camera settings");
+const legacyViewField = {
+  ...inspection, options: [...inspection.options, { value: "hangar", label: "Main hangar" }],
+};
+
 const standard = {
   ...defaults,
   embeddedLevels: false,
   dressedHangar: false,
-  interiorView: "exterior",
   seed: 1729,
   lod: "near",
 } as const;
@@ -68,30 +80,23 @@ export default {
   category: "Vehicles",
   tags: ["Star Wars", "Separatist", "Providence", "Spacecraft", "Capital ship", "Procedural"],
   featured: true,
-  fields: [
-    ...initialFields,
-    ...inspectionFields.map((field) =>
-      field.key === "interiorView" && field.kind === "select"
-        ? { ...field, options: [...field.options, { value: "hangar", label: "Main hangar" }] }
-        : field,
-    ),
-    {
-      key: "dressedHangar",
-      label: "Original Levels hangar dressing",
-      kind: "toggle",
-      group: "Interior",
-      help: "Add the original Episode III parked craft, droids and maintenance equipment at Near/Mid.",
-    },
-  ],
+  fields: [...initialFields, embeddedField, dressingField],
   previousSettings: [
     {
       fields: exteriorFields,
-      additions: { embeddedLevels: false, interiorView: "exterior", dressedHangar: false },
+      additions: { embeddedLevels: false, dressedHangar: false },
       alsoDestructible: true,
     },
     {
       fields: [...exteriorFields, ...inspectionFields],
       additions: { dressedHangar: false },
+      retired: ["interiorView"],
+      alsoDestructible: true,
+    },
+    {
+      fields: [...exteriorFields, embeddedField, legacyViewField, dressingField],
+      additions: {},
+      retired: ["interiorView"],
       alsoDestructible: true,
     },
   ],
@@ -106,12 +111,12 @@ export default {
       name: "Embedded decks",
       description:
         "Fit the two bridges and escape-pod gallery in the actual ship. Select an interior camera to inspect them.",
-      values: { ...standard, embeddedLevels: true, interiorView: "grievous" },
+      values: { ...standard, embeddedLevels: true },
     },
     {
       name: "Dressed main hangar",
       description: "The original Levels arrangement with parked Eta-2s, MTT and service equipment.",
-      values: { ...standard, dressedHangar: true, interiorView: "hangar" },
+      values: { ...standard, dressedHangar: true },
     },
     {
       name: "Blockade stripes",
@@ -164,10 +169,13 @@ export default {
     const shape = decodeHandParameters(params);
     const { buildEmbeddedHandHangar, handHangarStage } = await import("./embedded-hangar");
     const hangar = await buildEmbeddedHandHangar(level, shape, dressedHangar === true);
+    const { cameraAt, handBridgeLocations } = await import("./camera-locations");
+    const hangarLocation = cameraAt("main-hangar", "Main hangar", "Inside the port opening, facing across the main flight deck.", handHangarStage(shape), hangar);
     const { handSystems, handInitialLamps } = await import("./live-systems");
     const hull = {
       ...exterior,
       ...handSystems(exterior, shape),
+      cameraLocations: hangarLocation ? [hangarLocation] : [],
       meshes: [...handInitialLamps(exterior, shape.runningLights), ...hangar],
       ...(dressedHangar === true && {
         facts: {
@@ -183,6 +191,7 @@ export default {
     return {
       ...hull,
       meshes: [...hull.meshes, ...rooms],
+      cameraLocations: [...hull.cameraLocations, ...handBridgeLocations(shape, rooms)],
       facts: { ...hull.facts, "Embedded rooms": 3 },
       ...(view === "grievous" || view === "dooku" || view === "escape"
         ? { stage: handRoomStage(view, shape, view !== interiorView) }
