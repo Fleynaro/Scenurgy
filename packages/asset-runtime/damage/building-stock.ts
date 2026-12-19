@@ -51,9 +51,21 @@ export function readStockBox(mesh: GalleryMesh, start: number): StockBox | undef
  * its axis at its two end elevations. A run of equal-height posts must
  * remain distinct prisms. The sleeve cannot be cut using box strides. */
 export function cladPost(mesh: GalleryMesh, start: number, count: number): StockBox | undefined {
-  if (count <= 36 || count > 4096) return;
+  // Reject truncated packets before reading the first prism. Ranges
+  // are indexed triangles and the last stride may be a partial sleeve.
+  if (
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    start % 3 ||
+    !Number.isSafeInteger(count) ||
+    count <= 36 ||
+    count > 4096 ||
+    count % 3 ||
+    start + count > mesh.indices.length
+  )
+    return;
   const core = readStockBox(mesh, start);
-  if (!core || start + count > mesh.indices.length) return;
+  if (!core) return;
   const size = Math.max(core.halfWidth, core.halfLength);
   if (Math.abs(core.halfWidth - core.halfLength) > 1e-4 || core.yMax - core.yMin < size * 2) return;
   let minX = Infinity,
@@ -76,5 +88,5 @@ export function cladPost(mesh: GalleryMesh, start: number, count: number): Stock
     maxZ = Math.max(maxZ, dz);
   }
   // Opposed overhangs distinguish a wrap from a batched neighbour.
-  if (Math.min(-minX, maxX, -minZ, maxZ) > size * 1.12) return core;
+  return Math.min(-minX, maxX, -minZ, maxZ) > size * 1.12 ? core : undefined;
 }

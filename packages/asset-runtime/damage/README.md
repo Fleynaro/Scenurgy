@@ -191,3 +191,8 @@ whole on a shallow chip. The inscribed heart supplies contact and debris
 dimensions. The curved outer margin is approximate. This covers one primary
 post per impulse and does not infer a deck collapse solely from one failed
 post. The independent measured bearing-line test takes precedence.
+
+The [theatre replay](../../../tests/integration/vector/building-walk.test.ts)
+also sends truncated and unaligned intervals. Sleeve detection returns
+undefined for these before decoding any vertices. A single additional
+triangle cannot establish the opposed overhangs of a casing.

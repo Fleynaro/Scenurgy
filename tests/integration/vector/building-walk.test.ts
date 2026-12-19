@@ -3,7 +3,7 @@ import { flyRocket, localImpact } from "../../../apps/client/games/city/projecti
 import { fallingStock } from "../../../apps/client/games/city/collapse";
 import { measureBuilding } from "../../../apps/client/generation/packet";
 import { remnant } from "../../../apps/client/games/drive/building-contact";
-import { breachBuilding } from "@scenurgy/asset-runtime";
+import { breachBuilding, cladPost } from "@scenurgy/asset-runtime";
 import { describe, it, expect } from "vitest";
 import { createResolver, type Instance } from "@scenurgy/generation-pack";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
@@ -749,6 +749,15 @@ it.each([0, 1, 2] as const)(
     expect(walk(pose, -14, 12).y).toBeCloseTo(9.8);
     // The fluted shaft, closed core and both caps must disappear as one
     // stack without changing the next shaft across the public entrance.
+    const shaft = item.meshes
+      .flatMap((m) => (m.surfaces ?? []).map((r) => ({ m, r })))
+      .find(({ r }) => r.part === "axis2.c0.shaft");
+    if (!shaft) throw Error("No measured column");
+    const { m, r } = shaft;
+    expect(cladPost(m, r.firstIndex, r.indexCount)).toBeDefined();
+    expect(cladPost(m, r.firstIndex, r.indexCount - 1)).toBeUndefined();
+    expect(cladPost(m, m.indices.length - 3, r.indexCount)).toBeUndefined();
+    expect(cladPost(m, r.firstIndex, 39)).toBeUndefined();
     const centre = -(24 * 0.96 * (1 - 0.65 / 6)) / 10;
     const fire = (x: number) =>
       flyRocket(ground, { point: [52 + x, 7.1, 71], velocity: [0, 0, -80], life: 1 }, 0.04);
