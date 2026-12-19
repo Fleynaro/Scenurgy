@@ -1,3 +1,4 @@
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { choice, colour, count, m, range } from "../fields";
@@ -5,6 +6,7 @@ import { choice, colour, count, m, range } from "../fields";
 // Quantise the three independent runs, not the whole frontage. A six-metre
 // neighbourhood centre can grow wings without changing the addresses of the arcade.
 const plan = {
+  interior: interiorControl,
   leftBays: count("West wing bays", 3, 0, 12),
   rightBays: count("East wing bays", 3, 0, 12),
   bay: m("Structural bay", 6, 4, 10, 0.1),
@@ -106,7 +108,8 @@ const pigments = {
 };
 const schema = { ...plan, ...portal, ...facade, ...services, ...condition, ...pigments };
 /** The six folders contribute only independent fabrication controls. */
-export type ShoppingCentre = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type ShoppingCentre = Omit<Pins, "interior"> & { readonly interior?: boolean };
+type Pins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
 export const fields: readonly GalleryField[] = Object.entries({
   "Wings and masses": plan,
   "Entrance and curtain wall": portal,
@@ -138,9 +141,7 @@ export function decodeShoppingCentre(source: unknown): ShoppingCentre {
       "Expected a shopping centre assignment",
     );
   try {
-    return Object.freeze(
-      checkedGalleryValues({ fields }, { ...defaults, ...source }),
-    ) as ShoppingCentre;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Pins);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

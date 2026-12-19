@@ -1,3 +1,4 @@
+import { previousExterior } from "../interiors/controls";
 import {
   withGalleryFracture,
   galleryEmitterBanks,
@@ -15,7 +16,11 @@ function preset(
   seed: number,
   values: Partial<P>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeShoppingCentre(values), seed, lod: "near" } };
+  return {
+    name,
+    description,
+    values: { interior: false, ...decodeShoppingCentre(values), seed, lod: "near" },
+  };
 }
 
 const presets = [
@@ -289,7 +294,7 @@ async function render(values: GalleryValues, damage: boolean, quality: GalleryGe
         d.shapes.filter((s) => s.type === "ExteriorWall" && s.finish === "wall").map((s) => s.id),
       )
     : undefined;
-  const model = project(
+  const projection = project(
     d,
     shoppingCentreSubstances(p),
     shoppingCentrePalette(p),
@@ -308,7 +313,12 @@ async function render(values: GalleryValues, damage: boolean, quality: GalleryGe
     },
     shoppingPigment(d, p),
     solid,
+    undefined,
+    p.interior,
   );
+  const model = p.interior
+    ? { ...projection, cameraLocations: (await import("./interior")).views(p) }
+    : projection;
   const emissionControls = (["light", "floor"] as const).flatMap((role) =>
     galleryEmitterBanks({
       path: ["lighting", role],
@@ -328,7 +338,7 @@ function at(quality: GalleryGeometryQuality) {
     name: "Shopping centre · Торговый центр",
     category: "Commercial buildings",
     description:
-      "Configure a neighbourhood retail arcade, mall or market. Articulate the wings, bend the entrance curtain, stack tenant signs, open the sliding portals and inspect the delivery yard. Exterior with a shallow modeled vestibule.",
+      "Configure a neighbourhood retail arcade, mall or market. Articulate the wings, bend the entrance curtain, stack tenant signs, open the sliding portals and inspect the delivery yard. Optional galleries, display bays and stairs.",
     tags: [
       "Russia",
       "Retail",
@@ -369,7 +379,9 @@ function at(quality: GalleryGeometryQuality) {
     presets,
     build: (values) => render(values, false, quality),
   };
-  return withGalleryFracture(card, { buildEnabled: (values) => render(values, true, quality) });
+  return withGalleryFracture(previousExterior(card), {
+    buildEnabled: (values) => render(values, true, quality),
+  });
 }
 const base = at("standard");
 export default [

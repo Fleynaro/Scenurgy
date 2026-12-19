@@ -3,7 +3,7 @@
 [Russia](../README.md) · [Every parameter, range and default](controls.md) · [Models examples](gallery.ts) · [Camera plan](views.json)
 
 Open **Models → Russia → Commercial buildings → Shopping centre**. This is one
-construction system with **88 independent pins** plus the variation seed,
+construction system with **89 independent pins** plus the variation seed,
 distance schedule and opt-in damage. The supplied references informed the
 building forms, not a map address or a licensed tenant identity. Category words
 are original channel-letter drawings, not photos, bitmap advertisements or
@@ -48,9 +48,9 @@ trademarks. There are no preset-name tests in the survey.
   pairs is capped by that clearance and a moving leaf must fit behind its own
   sidelight. Cheek count fits the remaining run at about 1.09 m per bay; below
   0.36 m use a flat return. Projection is at most 1.55 times the half-run.
-  Storey slabs and the curtain share exact endpoints. The public glass lobby
-  has real depth, transoms, uprights, floors and a rear closure. It is **not**
-  a walkable simulation of a mall interior.
+  The closed version ends at an inner vestibule. With walkable rooms the
+  centre chord meets the threshold and the side deck strips meet the
+  curved curtain within 120 mm along Z.
 - [Frontage](wings.ts) and [envelope](facade.ts): shop bays, cladding, frames,
   mullions, transoms, tenant stacks and upper ribbons have distinct stable
   ownership paths. A directory replaces its own window bay. Tower rise needs
@@ -80,10 +80,10 @@ trademarks. There are no preset-name tests in the survey.
 
 The public `russia:shoppingCentre` operation seals three conservative contact
 schedules, a grade support, physical substrates and semantic hit ranges. It
-does not advertise an accessible interior or register a city placement rule.
+exposes measured entry ports only with the interior enabled in Russia 1.1.
 In Models, **Destructible** is off by default. Enabling it generates brittle
-glazing and metal sections separately from the closed masonry cores behind
-each wing. Only ground-bearing stock is fixed. The real display gallery is
+glazing and metal sections separately from the masonry. The default
+exterior retains the filled core behind each wing. Only ground-bearing stock is fixed. The real display gallery is
 not filled in. No optical room is projected onto damaged glazing. The
 [integration tests](../../../tests/integration/assets/russia-shopping-centre.test.ts)
 strike a real shop window, check decreasing section depth at three consecutive
@@ -100,6 +100,33 @@ replace recessed glass stock with aperture quads. Foundations, structural
 proxies, orientation and address of surviving parts remain stable. Particularly
 large custom combinations may exceed the SDK record cap; reduce bay, floor or
 panel counts rather than losing part semantics.
+
+## Occupied arcade
+
+Set `interior: true` in Models or on an explicit `commercial` pin with
+`providerId: "russia.shopping-centre"`. Omission retains the original
+gallery, SDK and saved exterior recipe. [Retail floors](interior.ts) join
+the wings at the rear cross passage even when the street fronts are offset.
+The main hall and any taller wing receive a [paired flight](../interiors/flight.ts)
+in a full-height well. Short or narrow wings keep the existing open sales
+area when there is too little space for separate tenants. Wider aisles have
+seeded door locations between individually breakable display panes.
+Construction scales with floors times tenant count plus the risers.
+The projecting fascia and directory head are solid fittings. Loading
+shutters are inspection mechanisms and supply no extra public passage.
+The apron grows to fit all risers even if its requested depth is zero.
+
+![Tenant glazing from the entrance](arcade-interior.png)
+![Neighbourhood centre cross passage](landing-interior.png)
+
+Reproduce with the Vite server on port 5186 and
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia shopping-centre 0`,
+then repeat with index 1. Standard geometry and HD studio captures of
+City arcade measure 29,396 / 23,550 / 13,110 triangles and
+1,697,592 / 1,378,836 / 815,076 source bytes at Near / Mid / Far.
+Neighbourhood uses 9,250 / 6,930 / 4,074 triangles and
+550,188 / 424,908 / 270,684 bytes. The [live walker](../../../tests/integration/vector/building-walk.test.ts)
+crosses the front threshold, visits both stairs and shoots a tenant pane.
 
 ## Measured examples
 

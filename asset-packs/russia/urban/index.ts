@@ -34,3 +34,4 @@ export { measureHousing, type HousingRecipe, type PanelRecipe, type MeasuredHous
 export { planPanelCourt, type PanelCourtRequest, type PanelCourtPlan } from "./court";
 export { privateHousePins, type PrivateHouseContext } from "../private-homes/parameters";
 export { panelEntrances } from "./entrances";
+export {default as shoppingCentreCards} from "../shopping-centre/gallery";

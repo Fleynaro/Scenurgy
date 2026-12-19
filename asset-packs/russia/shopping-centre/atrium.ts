@@ -28,7 +28,28 @@ function slab(
   top: number,
   t: number,
   roof: boolean,
+  occupied: boolean,
 ) {
+  // Walkable contact uses prisms. Fill a sloping chord in narrow bands to
+  // its shorter edge and leave at most 12 cm inside the curtain reveal.
+  // The straight doorway always gets a single full threshold.
+  if (!roof && occupied) {
+    const n = Math.max(1, Math.ceil(Math.abs(a.z - b.z) / 0.12));
+    const dx = (b.x - a.x) / n;
+    for (let i = 0; i < n; i++) {
+      const dz =
+        Math.min(a.z, b.z) + (Math.abs(a.z - b.z) * (b.z > a.z ? i : n - 1 - i)) / n - back;
+      d.box(
+        id + "." + String(i),
+        "GallerySlab",
+        "stone",
+        [a.x + dx * (i + 0.5), top - t / 2, back + dz / 2],
+        [dx, t, dz],
+        { parent, solid: true },
+      );
+    }
+    return;
+  }
   // Leave the slab 32 mm behind the cassette face. Coplanar end-grain
   // used to flicker against the spandrel right over the entrance. Offset
   // the endpoint itself so adjacent facets retain identical seams.
@@ -121,7 +142,7 @@ export function atrium(d: Draft, p: P, x: number, back: number, spring: number, 
     for (let k = 0; k <= p.levels; k++) {
       const y = datum(p, k),
         id = key + ".f" + String(k);
-      slab(d, key, id + ".slab", a, b, back, y, k ? 0.18 : p.plinth, k === p.levels);
+      slab(d, key, id + ".slab", a, b, back, y, k ? 0.18 : p.plinth, k === p.levels, !!p.interior);
       if (k === p.levels) break;
       if (i !== n || k > 0) {
         bay(
@@ -200,9 +221,8 @@ export function atrium(d: Draft, p: P, x: number, back: number, spring: number, 
       [0.162, top - p.plinth, spring - back],
       { parent: "hall", solid: true },
     );
-  // A public entry does not imply an indoor level. Recessed inner doors
-  // create a real environmental vestibule but the signed core remains shut.
-  if (d.level < 2)
+  // Only a sealed survey needs the false inner vestibule.
+  if (!p.interior && d.level < 2)
     for (let i = 0; i < portals; i++) {
       const u = x + pitch * (i + 0.5 - portals / 2),
         key = "hall.v" + String(i + 1);
@@ -226,14 +246,17 @@ export function atrium(d: Draft, p: P, x: number, back: number, spring: number, 
     }
   // A front-facing marquee may only bridge the erected flat span.
   if (!p.gable) marquee(centre, p, "hall", x, flat, crown, detail);
-  if (p.podium) {
+  const apron = p.interior
+    ? Math.max(p.podium, Math.ceil(p.plinth / 0.17) * 0.32 + 0.36)
+    : p.podium;
+  if (apron) {
     const steps = Math.ceil(p.plinth / 0.17),
-      tread = Math.min(0.36, p.podium / (steps + 1));
+      tread = Math.min(0.36, apron / (steps + 1));
     const w = Math.min(width, flat + 2);
     for (let i = 0; i < steps; i++) {
-      const dep = i === 0 ? p.podium - tread * (steps - 1) : tread,
+      const dep = i === 0 ? apron - tread * (steps - 1) : tread,
         thick = p.plinth * (1 - i / steps);
-      const z = front + p.podium - (steps - i - 1) * tread - dep / 2;
+      const z = front + apron - (steps - i - 1) * tread - dep / 2;
       d.box(
         "hall.step" + String(i + 1),
         "StairTread",
@@ -244,5 +267,12 @@ export function atrium(d: Draft, p: P, x: number, back: number, spring: number, 
       );
     }
   }
-  return { front, portals };
+  const entries = p.interior
+    ? Array.from({ length: portals }, (_, i) => ({
+        id: "arc.port" + String(i + 1),
+        position: centre.at(x + pitch * (i + 0.5 - portals / 2), p.plinth, -p.reveal + 0.24),
+        yaw: 0,
+      }))
+    : [];
+  return { front, portals, entries };
 }

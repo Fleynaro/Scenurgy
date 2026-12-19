@@ -1,3 +1,4 @@
+import {landmarkProviders} from "./landmarks";
 import { garageProvider, garageSilhouette } from "./regional-garage";
 import { ContractFault } from "@scenurgy/contracts";
 import {
@@ -156,7 +157,7 @@ function provider(stock: Stock): Provider {
   };
 }
 
-export const regionalProviders: readonly Provider[] = [...catalog.map(provider), garageProvider];
+export const regionalProviders: readonly Provider[] = [...catalog.map(provider), garageProvider,...landmarkProviders];
 
 /** @param r - The same lease used by native realization, including exact pins.
  * @returns Minimal metre and colour inputs only. Never build geometry to

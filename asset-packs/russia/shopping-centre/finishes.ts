@@ -83,7 +83,7 @@ export function shoppingCentrePalette(p: P): Record<Finish, GalleryFinish> {
     brick: sheet(p.inkTint),
     mortar: sheet(p.tileTint),
     roof: { rgb: paint(p.roofTint), roughness: 0.86, stock: "asphalt", weathering: patina },
-    glass: pane,
+    glass: p.interior ? { ...pane, opacity: 0.32 + 0.32 * p.haze } : pane,
     tile: { ...pane, opacity: 0.37 + 0.32 * p.haze },
     worn: cast(0x544c46),
     light: { rgb: p.lettering, stock: "enamel", roughness: 0.38, emission: p.letterPower },

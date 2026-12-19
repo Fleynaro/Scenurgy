@@ -1,4 +1,5 @@
 import type { DriveGround } from "../../../apps/client/games/drive/contact";
+import { flyRocket, localImpact } from "../../../apps/client/games/city/projectile";
 import { fallingStock } from "../../../apps/client/games/city/collapse";
 import { measureBuilding } from "../../../apps/client/generation/packet";
 import { remnant } from "../../../apps/client/games/drive/building-contact";
@@ -618,6 +619,81 @@ it.each([0, 1, 2] as const)(
     pos = walk(pos, 10, 0);
     pos = walk(pos, 15, 0);
     expect(walk(pos, 15, 4).y).toBeCloseTo(0.6);
+    ground.dispose();
+  },
+  30000,
+);
+
+it.each([0, 1, 2] as const)(
+  "crosses a glazed arcade, reaches the second storey and ascends the taller wing at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const request = {
+      id: "arcade",
+      classId: "commercial",
+      providerId: "russia.shopping-centre",
+      seed: 729,
+      lod,
+      context: { era: "modern", region: "russia" },
+      params: {
+        depth: 14,
+        span: 12,
+        bay: 6,
+        leftBays: 1,
+        rightBays: 1,
+        levels: 2,
+        base: 4.8,
+        storey: 4.4,
+        eastRecess: 10,
+        rightStep: 1,
+        projection: 1,
+        bow: 2,
+        plinth: 0.48,
+        podium: 0,
+        interior: true,
+      },
+    } as const;
+    expect((await resolve({ ...request, maxWidth: 7 })).issue?.code).toBe("conflict");
+    const { asset, issue } = await resolve(request);
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: request.id, at: { x: 51, y: 4, z: 50 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, z: number) => ({ x: 51 + x, z: 50 + z });
+    const walk = route(ground, at);
+    const from = standAt(ground, { ...at(0, 10.31), y: 4.48, yaw: Math.PI });
+    if (!from) throw Error("No retail apron");
+    let pose = walk(from, 0, 4);
+    pose = walk(pose, 0, -2);
+    pose = walk(pose, 0, -6.47);
+    const ascend = (u: number, z: number, turn: number) => {
+      pose = walk(pose, u - 0.65, z);
+      pose = walk(pose, u - 0.65, turn);
+      pose = walk(pose, u + 0.65, turn);
+      pose = walk(pose, u + 0.65, z);
+    };
+    ascend(-2.72, -6.47, -0.28);
+    expect(pose.y).toBeCloseTo(9.28);
+    pose = walk(pose, 4, -6.47);
+    ascend(9 - 1.67, -6.47, -1.86);
+    expect(pose.y).toBeCloseTo(13.68);
+    // Fire across the concourse into a real pane, well away from its door.
+    // The swept projectile and the pedestrian must agree on the same opening.
+    const aisle = standAt(ground, { ...at(0, -3.2), y: 4.48, yaw: Math.PI / 2 });
+    if (!aisle) throw Error("No retail aisle");
+    expect(() => walk(aisle, 4, -3.2)).toThrow(/blocked/);
+    const hit = flyRocket(
+      ground,
+      { point: [aisle.x, aisle.y + 1.36, aisle.z], velocity: [96, 0, 0], life: 1 },
+      0.05,
+    );
+    if (!hit) throw Error("Missing tenant glazing");
+    expect(hit.building).toBe(item.id);
+    const point = localImpact(item, hit.point);
+    expect(point[0]).toBeCloseTo(2.4375, 3);
+    const cut = breachBuilding(item.meshes, { point, radius: 1.75 });
+    expect(cut.panes).toBeGreaterThan(0);
+    ground.replace({ center: { x: 0, z: 0 }, radius: 0, instances: [remnant(item, cut.meshes)] });
+    expect(walk(aisle, 4, -3.2).y).toBeCloseTo(4.48);
     ground.dispose();
   },
   30000,

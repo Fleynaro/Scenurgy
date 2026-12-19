@@ -76,3 +76,8 @@ section and stair dimensions. It supports exact road-facing pad starts
 without allocating the confirming three-LOD survey for each candidate.
 The [cold-vs-stock regression](../../../tests/integration/assets/russia-private-homes.test.ts)
 checks recessed, extended, staggered and high-plinth porch stations.
+
+The [mall](../shopping-centre/README.md#occupied-arcade) is available through
+the [parameter port](parameters.ts) and [trusted cards](index.ts) for explicit
+urban pins only. Its setback, multiple public thresholds and separate rear
+service apron are outside automatic housing-lot design.

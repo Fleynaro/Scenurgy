@@ -33,6 +33,7 @@ const deck = new Set([
   "Deck",
   "WingSlab",
   "TerraceDeck",
+  "GallerySlab",
   "BridgeDeck",
   "LinkDeck",
   "MarketFloor",
@@ -52,6 +53,9 @@ const barrier = new Set([
   "DoorLeaf",
   "DoorPanel",
   "WallPanel",
+  "CurtainGlass",
+  "FacadePanel",
+  "WindowBoard",
   "Balustrade",
   "BalconyDoor",
   "BalconyScreen",
@@ -140,6 +144,7 @@ export function* buildingContact(
           role === "ExteriorWall" ||
           role === "WallPier" ||
           role === "WallPanel" ||
+          role === "FacadePanel" ||
           role === "MarketColumn" ||
           role === "GymFacade";
         // Open production and exhibition halls can omit all internal

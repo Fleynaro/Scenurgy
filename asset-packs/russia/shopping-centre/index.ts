@@ -86,6 +86,8 @@ export const shoppingCentre = {
   ],
   decode: decodeShoppingCentre,
   survey: surveyShoppingCentre,
+  access: (p: ShoppingCentre) =>
+    p.interior ? { doorWidth: 1.32, doorHeight: p.doorHeight, wallThickness: 0.32 } : undefined,
   substances: shoppingCentreSubstances,
   abandonment: (p: ShoppingCentre) => p.haze,
 } satisfies ShellFamily<ShoppingCentre>;

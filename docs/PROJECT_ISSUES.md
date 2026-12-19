@@ -118,6 +118,12 @@ combines all five older occupied families in one playable street. Near
 uses 16,273,486 bytes on the centre page. Keep the entire packet under
 16 MiB as these facades evolve. The browser replay targets MerchantRow.
 
+Old town is in e9fa904ba. The [shopping centre](../asset-packs/russia/shopping-centre/README.md#occupied-arcade)
+now has an occupied pin with stepped wings. Its central and secondary
+stairs have a common rear approach. Keep the 5.68 m wing and 7.2 m ground
+pitch together in the SDK boundary case. Curved lobby contacts use narrow
+rectangular bands, leaving at most 120 mm of reveal.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

@@ -23,7 +23,7 @@ export interface Patch {
 export function panel(a: Patch, finish: Finish = "panel") {
   const { e, p, parent, id, x, y, w, h, detail } = a;
   if (h < 0.002 || w < 0.002) return;
-  e.box(parent, id, "FacadePanel", finish, x, y, -0.16, w, h, 0.32);
+  e.box(parent, id, "FacadePanel", finish, x, y, -0.16, w, h, 0.32, !!p.interior);
   if (e.d.level !== 0 || detail === 0) return;
   if (
     (finish === "panel" || finish === "plaster") &&
@@ -105,8 +105,8 @@ export function glass(a: Patch, clear: boolean) {
     s = Math.min(p.sash, w * 0.12, h * 0.12);
   const missing = d.random(id + ".break") < p.breakage;
   if (!missing) {
-    if (d.level === 2) e.face(id, id + ".pane", type, role, x, y, -recess, w, h);
-    else e.box(id, id + ".pane", type, role, x, y, -recess - 0.012, w, h, 0.024);
+    if (d.level === 2 && !p.interior) e.face(id, id + ".pane", type, role, x, y, -recess, w, h);
+    else e.box(id, id + ".pane", type, role, x, y, -recess - 0.012, w, h, 0.024, !!p.interior);
   } else if (d.random(id + ".board") < p.boards) {
     const rows = d.level === 2 ? 1 : Math.max(2, Math.min(12, Math.ceil(h / 0.33)));
     for (let i = 0; i < rows; i++)

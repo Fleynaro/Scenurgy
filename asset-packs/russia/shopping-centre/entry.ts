@@ -42,7 +42,9 @@ export function portal(a: Patch) {
   const outputs: MechanismOutput[] = [];
   for (const s of [-1, 1]) {
     const key = id + (s < 0 ? ".left" : ".right");
-    const u = x + (s * leaf) / 2;
+    // Static schedules contain the parked leaves. Interactive schedules
+    // retain both endpoints and start at the corresponding open state.
+    const u = x + s * leaf * (p.interior ? 1.5 : 0.5);
     // Side panes occupy a separate layer; use a physical, unprojected chart.
     const face = new Elevation(d, 0, e.at(x, 0, z - Math.max(0.11, p.drumRibs - 0.14))[2]);
     glass(
@@ -127,7 +129,12 @@ export function portal(a: Patch) {
     if (d.interactive)
       for (let i = from; i < d.shapes.length; i++) {
         const shape = d.shapes[i];
-        if (shape) outputs.push({ kind: "translate", part: shape.id, delta: [s * leaf, 0, 0] });
+        if (shape)
+          outputs.push({
+            kind: "translate",
+            part: shape.id,
+            delta: [(p.interior ? -1 : 1) * s * leaf, 0, 0],
+          });
       }
   }
   if (d.level === 0 && detail > 0)
@@ -146,8 +153,8 @@ export function portal(a: Patch) {
   if (d.interactive)
     d.galleryControls.push({
       path: [parent, id],
-      id: "open",
-      label: "Entrance " + id.slice(id.lastIndexOf(".") + 1),
+      id: p.interior ? "close" : "open",
+      label: (p.interior ? "Close entrance " : "Entrance ") + id.slice(id.lastIndexOf(".") + 1),
       durationTicks: 43,
       initial: 0,
       outputs,

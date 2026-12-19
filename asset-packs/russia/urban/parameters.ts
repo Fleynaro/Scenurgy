@@ -11,3 +11,4 @@ export { decodeGarage, garagePins, garagePlan, type Garage } from "../garages/pa
 export { privateHousePins, type PrivateHouseContext } from "../private-homes/parameters";
 export { panelApproachLead, panelEntrances } from "./entrances";
 export type { PanelRecipe, EntranceApproach } from "./measure";
+export {decodeShoppingCentre} from "../shopping-centre/parameters";

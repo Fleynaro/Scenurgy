@@ -8,6 +8,7 @@ The gallery also supplies a **seed** (1–99999), **LOD** (Near, Mid, Far) and *
 
 | Pin          | Meaning                   | Domain                 | Default |
 | ------------ | ------------------------- | ---------------------- | ------- |
+| `interior` | Walkable retail floors and open entrance pairs | boolean | false |
 | `leftBays`   | West wing bays            | 0–12 (step 1)          | 3       |
 | `rightBays`  | East wing bays            | 0–12 (step 1)          | 3       |
 | `bay`        | Structural bay            | 4–10 m (step 0.1)      | 6       |

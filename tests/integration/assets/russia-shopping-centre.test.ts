@@ -251,3 +251,52 @@ it("publishes registered, sealed SDK stock with no walkable apartment inferred f
     expect(measure(model).triangles).toBeGreaterThan(400);
   }
 }, 20000);
+
+it("opens the public pair and omits the filled mall even on a short stepped lot", async () => {
+  const p = decode({
+    interior: true,
+    leftBays: 0,
+    rightBays: 1,
+    bay: 4,
+    depth: 10,
+    levels: 1,
+    rightStep: 1,
+    base: 7.2,
+    eastRecess: 12,
+    span: 6,
+    bow: 0,
+    entrances: 4,
+  });
+  const swatches = Object.fromEntries(
+    Object.entries(palette(p)).map(([r, v]) => ["russia:finish." + r, v]),
+  );
+  for (const level of [0, 1, 2]) {
+    const s = survey(p, 811, level);
+    expect(s.bearings).toEqual([]);
+    expect(s.entries).toHaveLength(1);
+    expect(
+      s.d.shapes.filter((a) => a.type === "StairTread" && a.id.includes(".stair.")).length,
+    ).toBe(38);
+    expect(s.d.shapes.some((a) => a.id.endsWith(".core"))).toBe(false);
+    expect(
+      s.d.shapes
+        .filter((a) => a.type === "EntranceDoor")
+        .every((a) => Math.abs(a.center[0] + 2) > a.size[0] / 2 + 0.66),
+    ).toBe(true);
+  }
+  await buildGalleryProvider(
+    russiaManifest,
+    linkShoppingCentre,
+    p,
+    1,
+    811,
+    swatches,
+    { min: [-80, 0, -50], max: [80, 65, 50] },
+    "assembly",
+    (c) => {
+      expect(c.attachments).toHaveLength(1);
+      expect(c.parts.every((part) => registered.has(part.type))).toBe(true);
+    },
+  );
+  expect(() => decode({ interior: "on" })).toThrow();
+}, 20000);
