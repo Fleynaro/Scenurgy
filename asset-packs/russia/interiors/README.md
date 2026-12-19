@@ -1,0 +1,11 @@
+# Regional floor planning
+
+[Russia pack](../README.md) ? [Construction contract](../../../packages/asset-sdk/README.md) ? [Building survey](../../buildings/construction.ts)
+
+[Section planner](section.ts) consumes measured clear spans in metres. The origin is at the threshold on the finished ground floor, X across the front and Z inward. The provider transforms the members into its elevation frame. It owns the exterior, foundation, roof, finish mapping and seed. Planning has no renderer, global state, worker creation or furniture.
+
+Each stair interval rises in pairs of equal flights. Rounding the half-rise up to a whole number of 180 mm risers keeps the actual riser at most 180 mm. Treads are 290 mm deep. Four nonoverlapping strips leave a shaft through every upper slab. The rear stores are separated. A 1.02 m by 2.08 m clear opening joins each side to the landing. Narrow flats use communicating rooms. Wider spans use an internal hall, seeded door positions and extra rooms across broad bays. Offices subdivide sooner and a shop has an open sales floor.
+
+Work and stock scale with storeys times room and stair count. The planner refuses invalid dimensions and out-of-range spans before allocation. Callers must still enforce their packet and SDK budgets. It does not infer a floor from a facade, provide a lift or establish access in a game by itself.
+
+Run `npx vitest run tests/unit/regional-section.test.ts` for [clearance, area and negative probes](../../../tests/unit/regional-section.test.ts).

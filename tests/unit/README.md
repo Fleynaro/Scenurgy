@@ -68,3 +68,5 @@ Use `npm run test:vector` for authoring, independent style overrides,
 provider choice, dense road parameters, signed ownership, edition-local
 viewport controls and Worker gateway checks. The integration suite separately
 requires real provider buffers, not placeholder meshes.
+
+[Regional sections](regional-section.test.ts) checks walking clearance and slab holes in [regional floor plans](../../asset-packs/russia/interiors/README.md).
