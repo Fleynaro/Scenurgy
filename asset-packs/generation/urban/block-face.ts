@@ -1,16 +1,18 @@
-import type { Context, PageInput, XZ } from "../contracts";
+import { LAND_USES, type Context, type PageInput, type XZ } from "../contracts";
 import { boundsOf } from "../core/geometry";
 import { touches } from "../core/spatial";
+import type { SoftDistrict } from "./soft-district";
 import { distance, interpolate } from "./metric";
 
 /** Regional banking only breaks a genuine four-way tie. It never grants a
  * street, apartment, driveway or development right; downstream checks still
- * own every parcel. No expensive lane query on unzoned/legacy maps.
+ * own every parcel. Inferred housing may align blocks, never grant land use.
  * @param input - Immutable signed owner, including the editor's exact zone survey.
  * @param corners - Southwest, southeast, northeast and northwest street hubs.
  * @param widths - Surviving south, east, north and west ground corridors in metres.
  * @param inheritedDensity - Local town default when no finer intensity is painted.
  * @param townCentre - Stable anchor for the entire settlement, not the current page.
+ * @param bias - The existing optional unpainted district survey for this exact block.
  * @returns True for south/north frontage, false for east/west, or no preference. */
 export function blockFace(
   input: PageInput,
@@ -18,16 +20,17 @@ export function blockFace(
   widths: readonly [number, number, number, number],
   inheritedDensity: number,
   townCentre: XZ,
+  bias?: SoftDistrict,
 ): boolean | undefined {
-  if (!input.landUseCovers || Math.min(...widths) < 8) return;
+  const inferred = input.softDistricts && (bias === "core" || bias === "panel");
+  if ((!inferred && !input.landUseCovers) || Math.min(...widths) < (inferred ? 6.4 : 8)) return;
   const [a, b, c, e] = corners;
-  const centre = interpolate(
-    interpolate(a, c, 0.5),
-    interpolate(b, e, 0.5),
-    0.5,
-  );
+  const centre = interpolate(interpolate(a, c, 0.5), interpolate(b, e, 0.5), 0.5);
   const mid = input.contextAt(centre);
-  const use = mid.landUse;
+  // Where no district was painted, the *existing* neighbourhood survey can
+  // guide both rows of homes without promoting its hint to a zoning override.
+  const unpainted = mid.landUse === undefined && inferred;
+  const use = mid.landUse ?? (unpainted ? (bias === "core" ? "mixed" : "residential") : undefined);
   const suitable = (context: Context) =>
     context.region === "russia" &&
     (context.era ?? "modern") === "modern" &&
@@ -51,24 +54,25 @@ export function blockFace(
   // seeded planner rather than forcing identical compass-facing plots.
   const reach = distance(townCentre, centre);
   const radial = (p: XZ, q: XZ) =>
-    Math.abs(
-      (q.x - p.x) * (townCentre.x - centre.x) +
-        (q.z - p.z) * (townCentre.z - centre.z),
-    ) / Math.max(1, distance(p, q) * reach);
+    Math.abs((q.x - p.x) * (townCentre.x - centre.x) + (q.z - p.z) * (townCentre.z - centre.z)) /
+    Math.max(1, distance(p, q) * reach);
   const direction = radial(a, b) + radial(e, c) - radial(a, e) - radial(b, c);
   const preference =
-    Math.abs(contrast) >= 1.4
+    Math.abs(contrast) >= (unpainted ? 2 : 1.4)
       ? contrast
-      : Math.abs(along - across) > 0.08 * Math.min(along, across)
+      : Math.abs(along - across) > (unpainted ? 0.2 : 0.08) * Math.min(along, across)
         ? along - across
-        : reach >= 0.35 * Math.min(along, across) && Math.abs(direction) > 0.43
+        : !unpainted && reach >= 0.35 * Math.min(along, across) && Math.abs(direction) > 0.43
           ? direction
           : 0;
   if (
     !preference ||
     !corners.every((p) => suitable(input.contextAt(p))) ||
     input.protectedLand?.(corners) ||
-    !input.landUseCovers(corners, [use])
+    (unpainted
+      ? corners.some((p) => input.contextAt(p).landUse !== undefined) ||
+        input.landUseOverlap?.(corners, LAND_USES)
+      : !input.landUseCovers?.(corners, [use]))
   )
     return;
   // A tiny authored foreign-style or sparse enclave could fall between every

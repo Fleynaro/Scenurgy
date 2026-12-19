@@ -13,9 +13,8 @@ site admission and the authored no-development veto preserve graded edges.
 See the [Urban Worlds review gates](../../../docs/URBAN_WORLDS_PLAN.md)
 for the parallel transport, water, landmark and visual review tracks.
 
-[Block-facing policy](block-face.ts) chooses the housing row axis only for
-fully painted modern Russian residential or mixed-use blocks that have all
-four streets. Mixed-use banks prefer the busier pair, a longer frontage or,
+[Block-facing policy](block-face.ts) chooses the housing row axis for four-sided, fully painted
+modern Russian residential or mixed-use blocks. Mixed-use banks prefer the busier pair, a longer frontage or,
 on nearly square sites, a route towards the city centre. Apartment wards
 prefer the quieter cross streets and deeper parcels. A balanced case keeps
 its seeded orientation. Partial zoning, foreign or sparse districts,
@@ -23,6 +22,18 @@ interchanges, signed streets, lot dimensions, doors and all existing ground
 and reservation tests retain their original authority. The [native page
 regression](../../../tests/integration/vector/russian-ward-frontage.test.ts)
 compares two seeds and checks that roads stay in place.
+
+On a city drawn **without painted districts**, the same four surveyed roads
+also inform the existing inferred central and panel-housing neighbourhoods.
+Two rows face the busier street pair in a central block, or the quieter side
+streets in a housing estate; strongly elongated lots can settle a width tie.
+An ambiguous nearly square block keeps its seeded choice. Partial land-use
+overlays, protected land, private housing, working land and incomplete street
+rings are not reclassified or used to grant construction rights. See the
+[unpainted-city regression](../../../tests/integration/vector/russian-inferred-block-face.test.ts). The native Babylon viewer shows
+[seed 39](inferred-frontage-39.jpg) and [seed 573](inferred-frontage-573.jpg)
+using one unpainted city outline, nine visible pages, and the same road network
+as with the inference disabled.
 
 **Neighbourhood institutions.** The fitted Russian city may use an uncommitted
 office entrance for a clinic or house of culture when a nearby apartment

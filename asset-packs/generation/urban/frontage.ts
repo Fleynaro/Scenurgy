@@ -407,7 +407,7 @@ export function frontages(plan: Plan, input: PageInput, surface: Surface, includ
         !axial &&
         (ns > ew ||
           (ns === ew && ((ns === 2 && !village
-            ? blockFace(input, [a,b,c,e], [south,east,north,west], d.density, d.center)
+            ? blockFace(input, [a,b,c,e], [south,east,north,west], d.density, d.center, bias)
             : undefined) ?? (dice(input.map.seed, address(source, "orientation", i, j)) > 0.5))));
       // A narrow hamlet block is one row of homes with rear yards. Splitting
       // it equally would make both nominal rows too shallow to inhabit.
