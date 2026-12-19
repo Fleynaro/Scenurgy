@@ -89,3 +89,21 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Industrial · Copper Junction**
 
 ![Industrial, Copper Junction, rendered in the asset inspector](../previews/hd/industrial.jpg)
+
+## Separate grade staff entrance
+
+`staffEntry` is optional: `none` (legacy stock), `left` or `right` in
+the hall's local X axis facing the yard (+Z). It replaces one unoccupied
+front facade module in a closed, single, rectangular ground hall while every
+loading portal and structural bay retains its original position and ID.
+The 1.6 m opening uses native, inward-turning steel leaves, jambs and
+weather trim. It stays inside the fitted exterior envelope when open. It does not add a cargo dock or acquire ground beside the
+hall; the world planner pairs it with a separately fitted pedestrian slab.
+When omitted, the recipe does not acquire another inert field. A requested
+side that would consume a structural post or freight bay is refused.
+
+Reference: [Kultaevo industrial park loading programmes](https://kultaevo-park.ru/clastermsp)
+and [separate personnel entrances alongside freight doors](https://www.premierindcorp.com/commercial-overhead-doors-with-entry-doors/).
+The vector native contact regression is `russian-industrial-staff.test.ts`;
+visual evidence must be captured as the actual site, not inferred from
+ingredient preferences. No regulatory or in-game staff AI claim.

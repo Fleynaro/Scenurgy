@@ -8,6 +8,13 @@ Open coping, stacked dishes, fill plane and measured water arcs with moving spra
 
 Y is the axis of the pool. The floor is 23% of casing height and hosts a hollow lined wall, a separate lip and a tapered stem. Raised dishes share the free height; each succeeding radius is 71% of the previous one. The feed position is a host datum, not a plumbing system. At zero fill all water and streams disappear, while the orifices remain. The stream setting is an upper radius, reduced at crowded nozzle rings. Each 16-segment parabola clears the outer lip of each dish by solving for the required midpoint lift and adding the requested extra lift. Tiny medallions are near-only and light bands disappear at distance. The builder stores the solved spray envelope, not a particle emitter or fluid solver.
 
+The translucent closed pools share the authored level with each jet's
+landing calculation. Their hidden lower caps are seated 3 mm inside the stone,
+not coplanar with it. This avoids a radial depth pattern through the water
+without adding geometry or moving the visible surface. Water contributes no
+solid proxy. The [vertex checks](../../../tests/integration/assets/fountain-waterline.test.ts)
+exercise a dry fountain, one-percent fill and full fill at each LOD.
+
 Representative surface addresses (when enabled): `basin.foundation`, `basin.casing`, `basin.coping`, `tower.shaft`, `dish0.tray`, `jet0.orifice`, `jet0.stream`. Every displayed occurrence maps to its own surface slot even when a draw binds many siblings. The default preparation declares 72 logical nodes, 70 static proxies, 1 required ground contact and 1 optional reference port. The [workshop](../workshop/README.md) explains physical approximations, optical bindings, bounds, failure cases, deterministic replay and the absence of damage rules.
 
 ## After building in Models

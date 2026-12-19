@@ -57,7 +57,8 @@ The [builder](README.md) admits these exact low-level fields. The [schema](param
 | `triples`     | Three-light frequency    | 0–1 (0.01)            | 0.53    |
 | `transoms`    | Transom frequency        | 0–1 (0.01)            | 0.63    |
 | `replacement` | Replacement frames       | 0–1 (0.01)            | 0.64    |
-| `stairLight`  | Stairwell window width   | 0.91–1.98 m (0.01)    | 1.52    |
+| `stairWindowOrder` | Stair landing construction | auto, single, split, legacy | auto |
+| `stairLight`  | Stairwell opening span   | 0.91–1.98 m (0.01)    | 1.52    |
 | `stairSill`   | Landing sill (+/− floor) | -0.19–0.64 m (0.01)   | 0.28    |
 | `stairHeight` | Stairwell window height  | 1.31–2.28 m (0.01)    | 1.84    |
 

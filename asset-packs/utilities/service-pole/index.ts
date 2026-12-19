@@ -1,3 +1,4 @@
+import { poleArm, studSocket } from "./sockets";
 import {
   choice,
   colour,
@@ -43,16 +44,34 @@ class ServicePoleBuilder {
       shape = p.squared ? "box" : "round";
     f.foot("post");
     f.datum("tip", up(h));
-    f.turned("shaft", "mast", "main", p.stock, up(h / 2), r, h, { taper: p.taper, shape });
+    f.turned("shaft", "mast", "main", p.stock, up(h / 2), r, h, {
+      taper: p.taper,
+      shape,
+    });
     if (p.boot > 0) {
       const b = h * p.boot;
-      f.turned("shaft", "sleeve", "boot", "body", up(b / 2), r * 1.19, b, { shape, taper: 0.93 });
-      f.turned("shaft", "band", "rim", "trim", up(b), r * 1.17, 0.19 * r, { shape, through: 1 });
+      f.turned("shaft", "sleeve", "boot", "body", up(b / 2), r * 1.19, b, {
+        shape,
+        taper: 0.93,
+      });
+      f.turned("shaft", "band", "rim", "trim", up(b), r * 1.17, 0.19 * r, {
+        shape,
+        through: 1,
+      });
     }
-    f.turned("shaft", "crown", "cap", "body", up(h + r * 0.18), r * p.taper * 1.13, r * 0.36, {
-      shape,
-      taper: 0.72,
-    });
+    f.turned(
+      "shaft",
+      "crown",
+      "cap",
+      "body",
+      up(h + r * 0.18),
+      r * p.taper * 1.13,
+      r * 0.36,
+      {
+        shape,
+        taper: 0.72,
+      },
+    );
     for (let i = 0; i < p.collars; i++) {
       const fraction = 0.36 + (0.25 * (i + 0.5)) / p.collars;
       f.turned(
@@ -67,21 +86,29 @@ class ServicePoleBuilder {
       );
     }
     for (let i = 0; i < p.levels; i++) {
-      const group = "tier." + String(i),
-        y = h * (0.955 - i * p.spacing);
-      // Top row narrows independently of row count. Keep a free central
-      // socket even when a broad pole is combined with the shortest arms.
-      const half = Math.max(
-        r * 2.35,
-        p.span * 0.5 * (1 - p.stagger * (1 - i / Math.max(p.levels - 1, 1))),
+      const group = "tier." + String(i);
+      const { y, half, gauge, shoulder, pitch, radius } = poleArm(p, i);
+      f.piece(
+        group,
+        "beam",
+        "main",
+        p.stock,
+        [0, y, 0],
+        [2 * half, gauge, gauge * 1.25],
       );
-      const gauge = Math.min(0.145, h * p.spacing * 0.25, r * 0.94);
-      f.piece(group, "beam", "main", p.stock, [0, y, 0], [2 * half, gauge, gauge * 1.25]);
-      const shoulder = r * (1 + ((p.taper - 1) * y) / h);
       if (p.straps)
-        f.turned(group, "sleeve", "saddle", "body", up(y), 1.18 * shoulder, gauge * 1.55, {
-          shape,
-        });
+        f.turned(
+          group,
+          "sleeve",
+          "saddle",
+          "body",
+          up(y),
+          1.18 * shoulder,
+          gauge * 1.55,
+          {
+            shape,
+          },
+        );
       for (const side of [-1, 1]) {
         const arm = group + "." + String(side),
           dx = side * half * 0.68,
@@ -96,19 +123,28 @@ class ServicePoleBuilder {
             [gauge * 0.39, Math.hypot(dx, dy), gauge * 0.52],
             { turn: roll(-Math.atan2(dx, dy)), through: 1 },
           );
-        const pitch = (p.reach * half - shoulder * 1.18) / p.paired;
-        // Fit the whole stack into the smaller of its lateral cell and
-        // inter-row clearance. Even at the densest tier, skirts cannot merge.
-        const radius = Math.min(gauge * 0.75, pitch * 0.39, h * p.spacing * 0.19);
         for (let j = 0; j < p.paired; j++) {
-          const label = arm + "." + String(j),
-            x = side * (shoulder * 1.18 + pitch * (j + 0.5));
+          const label = arm + "." + String(j);
+          const { x } = studSocket(
+            { y, half, gauge, shoulder, pitch, radius },
+            side,
+            j,
+          );
           const at = y + gauge * 0.5,
             height = radius * 2.85;
-          f.turned(label, "pin", "neck", "inset", [x, at + height / 2, 0], radius * 0.36, height, {
-            shape: "fine",
-            solid: false,
-          });
+          f.turned(
+            label,
+            "pin",
+            "neck",
+            "inset",
+            [x, at + height / 2, 0],
+            radius * 0.36,
+            height,
+            {
+              shape: "fine",
+              solid: false,
+            },
+          );
           for (let n = 0; n < p.fins; n++) {
             const length = height / (p.fins + 1);
             f.turned(
@@ -119,14 +155,28 @@ class ServicePoleBuilder {
               [x, at + length * (n + 0.74), 0],
               radius,
               length * 0.8,
-              { shape: "fine", taper: 0.48, solid: false, through: n === 0 ? 2 : 1 },
+              {
+                shape: "fine",
+                taper: 0.48,
+                solid: false,
+                through: n === 0 ? 2 : 1,
+              },
             );
           }
-          f.turned(label, "cap", "pin", "trim", [x, at + height, 0], radius * 0.57, radius * 0.55, {
-            shape: "fine",
-            turn: yaw(Math.PI / 4),
-            through: 1,
-          });
+          f.turned(
+            label,
+            "cap",
+            "pin",
+            "trim",
+            [x, at + height, 0],
+            radius * 0.57,
+            radius * 0.55,
+            {
+              shape: "fine",
+              turn: yaw(Math.PI / 4),
+              through: 1,
+            },
+          );
         }
       }
     }
@@ -137,7 +187,8 @@ export default register(new ServicePoleBuilder(), {
   name: "Utility pole",
   category: "Service stock",
   kg: 145,
-  description: "Tapered mast, graduated crossarms, gussets and individual glazed stud stacks.",
+  description:
+    "Tapered mast, graduated crossarms, gussets and individual glazed stud stacks.",
   sheet: new URL("./examples.jpg", import.meta.url).href,
   examples: [
     ["Timber line", "Two rows and sea-green ceramic skirts.", {}],

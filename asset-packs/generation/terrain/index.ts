@@ -1,14 +1,17 @@
 import type { PageInput, Parts, Reservation, VectorMap, XZ } from "../contracts";
+import type { ParkCover } from "../urban/amusement/ground-pockets";
 import { Landscape, LandSurface } from "./fields";
 import { prepareExcavations, reservations, surveyCaves } from "./caves";
 import { excavate } from "./gallery";
 import { surfaceMeshes } from "./surface";
+import type { AuthoredMeadows } from "./authored-meadow";
 import { farmAccess } from "./driveway";
 import { approaches } from "./access";
 import { furnishBeach } from "./beach";
 import { populate } from "./vegetation";
 import { unresolvedBasins } from "./basins";
 import { surveyBearing } from "./bearing";
+import { coastalWater, type WaterOptics } from "./coastal-water";
 
 export { prepareExcavations, surfaceMeshes };
 /** Shared signed survey and clipper for street/shore contact probes. */
@@ -20,14 +23,31 @@ export { promenade } from "./promenade";
 export function surfaceFor(
   map: VectorMap,
   surveyLocal: ReturnType<typeof prepareExcavations> = surveyCaves,
+  optics: WaterOptics = coastalWater(map),
 ) {
-  const landscape = new Landscape(map),
+  const landscape = new Landscape(map, optics),
     survey = surveyLocal(map, landscape);
   const surface = new LandSurface(landscape, survey.portals);
   return Object.assign(surface, survey, {
     bearing: (footprint: readonly XZ[]) => surveyBearing(surface, footprint),
   });
 }
+
+/** Keep planning on the original surface; only draw and actual ground
+ * contacts in certified free land see the shared additive knot sampler. */
+export function soilWithInland(
+  surface: ReturnType<typeof surfaceFor>,
+  lift: (x:number,z:number)=>number,
+  apronDetail: (p:XZ)=>boolean,
+) {
+  const output=new LandSurface(surface.landscape,surface.works,lift,apronDetail);
+  return Object.assign(output,{
+    portals:surface.portals,
+    issues:surface.issues,
+    bearing:(footprint:readonly XZ[])=>surveyBearing(output,footprint),
+  });
+}
+
 
 /** @returns Reserved excavation columns, available before any infill pass. */
 export function caveReservations(
@@ -40,6 +60,8 @@ export function caveReservations(
 export async function buildTerrain(
   input: PageInput,
   surface: ReturnType<typeof surfaceFor>,
+  parkCover?: ParkCover,
+  meadow?: AuthoredMeadows,
 ): Promise<Parts> {
   const { bounds, signal } = input;
   const basins = unresolvedBasins(input.map, bounds, signal);
@@ -69,6 +91,10 @@ export async function buildTerrain(
             ),
           signal,
           input.contextAt,
+          false,
+          undefined,
+          parkCover,
+          meadow?.(bounds, input.reservations),
         );
   for (const p of portals) {
     signal?.throwIfAborted();

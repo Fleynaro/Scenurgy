@@ -78,3 +78,47 @@ Babylon.js · 1280 × 720 · HD. [Reproduce these views and inspect costs](../pr
 **Fences, walls & gates · Manor ironwork**
 
 ![Fences, walls & gates, Manor ironwork, rendered in the asset inspector](../previews/hd/fence.jpg)
+
+## Industrial cast fence (Streetscape 1.8.0)
+
+The surveyed run and old wrought-iron, timber and stone recipes are unchanged in
+the retained 1.0–1.7 editions. The current **Industrial precast perimeter**
+example adds the gray reinforced-concrete panels seen in the project reference.
+This is a single material with a procedural concrete finish, not a pattern of
+photographic shadows, copied pixels or separate pieces left hanging in front.
+
+- Each station has a real vertical shaft, a grounded shoe and an optional low
+  cap. Each neighbouring foot pair owns one natively solid slab. Local X follows
+  the run, Y is gravity-up and +Z faces the public side. The slab and rim shear to
+  the two signed supporting feet; collars are separately shaped. A post tongue
+  goes into the shaft at both ends.
+- **Bay construction** keeps the usual stock or picks flat / faceted precast.
+  Height, pitch, post width, backing thickness, rows, columns, relief depth,
+  reverse-face mould, tint, grade, wear and survey are independent. Clear panel
+  width is pitch minus 0.82 of the post width. A panel may intentionally be
+  replaced by the original hinge/wicket in any one signed bay.
+- Near expresses the low four-sided taper plus a nested crest. Mid retains the
+  main cast facets without the small crest. Far keeps the monolithic silhouette,
+  coping, every support and the opening, not painted-on replacement diamonds.
+  Slabs and posts own solid contact; the relief has no artificial cargo collider.
+- A separately fitted vehicle gateway has two opening leaves. A separate
+  pedestrian gateway has one; automatic clear spans are 7.60 m and 1.70 m,
+  respectively. Gate geometry is independent of the regular pitch and cannot
+  install a centre post. The supplied open pose angles leaves into the yard
+  (negative local Z). Each leaf has an independent Models hinge; the Vector
+  world uses the admitted pose in its static native packet. A route planner must
+  keep the independently signed staff and freight approaches clear.
+- :production-works: perimeter choices can use these controls in the existing
+  native fence provider. Industrial intake must check the post footprint, length
+  envelope and existing route clearance; stock without an explicit choice never
+  rolls one of these industrial showroom presets.
+
+Native panel parts are panel.N.panel.body / panel.N.relief.{outside,inside}.R.C
+and pier.N.post.shaft, with separate edge castings and shoes. The scope
+is static opaque exterior stock: no simulated concrete fracture.
+
+The checked 3-bay reference span (8.818 m including post shoes, height
+2.27 m) emits 3,168 / 1,776 / 336 triangles at Near / Mid / Far.
+Position, normal and index arrays total 142,560 / 79,920 / 15,120 bytes,
+respectively. Supports, outside extent and physical concrete are unchanged.
+These are native builder measurements, not a device or Babylon frame rate.

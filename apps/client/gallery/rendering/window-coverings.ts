@@ -3,7 +3,7 @@
 // the same folds, privacy shade and head rail. All dimensions are fractions
 // of the effective bay so a continuous shopfront is not one giant curtain.
 export const windowCoverings = `
-vec3 roomShade(vec3 behind,vec2 uv,vec3 light,float k,float useId,float aa){
+vec3 roomShade(vec3 behind,vec2 uv,vec3 light,float k,float useId,float aa,bool privacy){
   float treatment=roomDice(k+26.);
   float closure=roomDice(k+43.);
   float variety=roomDice(k+16.);
@@ -12,13 +12,23 @@ vec3 roomShade(vec3 behind,vec2 uv,vec3 light,float k,float useId,float aa){
   // blinds; avoid dressing factories or stairwells as living rooms.
   bool home=useId==1.||useId==5.;
   bool office=useId==2.;
-  bool drape=(home && treatment<.74)||(useId==6. && treatment<.26)
-              ||(useId==0. && treatment<.19);
+  bool drape=privacy ? treatment<.81 : (home && treatment<.74)
+                ||(useId==6. && treatment<.26)||(useId==0. && treatment<.19);
+  // A light backing voile keeps HD suggestion and night occupancy visible,
+  // but attenuates recognisable furniture even between partially open curtains.
+  // The tint and transmission come from this opening's existing stable seed.
+  if(privacy){
+    vec3 veil=mix(vec3(.53,.58,.61),vec3(.70,.65,.53),tone);
+    behind=mix(behind,veil*light,.78+.12*variety);
+  }
   if(drape){
     // Select a continuous opening fraction between recognisable states.
     // Both halves meet or overlap for a fully drawn curtain. Do not pinch
     // them in that case, as it would open an unintended hole in the centre.
-    float gap=closure<.22 ? 0. : (closure>.68 ? .69+.17*variety : .05+.53*variety);
+    // The pedestrian-side programme still has several opening widths; its
+    // broader gap is roughly one quarter of the pane, not a bare sash.
+    float gap=privacy ? .24*closure*variety :
+              (closure<.22 ? 0. : (closure>.68 ? .69+.17*variety : .05+.53*variety));
     float offset=(roomDice(k+14.)-.5)*.26*(1.-gap);
     float u=uv.x-.5-offset;
     float width=.5+sign(u)*(-offset);
@@ -46,13 +56,14 @@ vec3 roomShade(vec3 behind,vec2 uv,vec3 light,float k,float useId,float aa){
     if(tone>.58)behind=mix(behind,linen*light,.24*rib);
     behind=mix(behind,cloth*light,visible*mix(.99,.56,sheer));
   } else {
-    bool blinds=(office && treatment<.92)||(home && treatment>.84)
+    bool blinds=privacy||(office && treatment<.92)||(home && treatment>.84)
                 ||(useId==3. && treatment<.21)||(useId==4. && treatment<.37)
                 ||(useId==0. && treatment<.6);
     if(!blinds)return behind;
     bool vertical=office && variety<.4;
-    bool roller=variety>.74 || useId==3.;
-    float drop=closure>.84 ? 1. : .045+.91*closure;
+    bool roller=privacy || variety>.74 || useId==3.;
+    // Nearly lowered roller shade keeps a small, variable strip at the sill.
+    float drop=privacy ? .87+.13*closure : (closure>.84 ? 1. : .045+.91*closure);
     float openSide=step(.5,roomDice(k+32.));
     float pos=vertical ? mix(uv.x,1.-uv.x,openSide) : 1.-uv.y;
     float rate=vertical ? 12. : 21.;

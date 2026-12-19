@@ -1,4 +1,4 @@
-import { routeFrame } from "../../core/index";
+import { offset, routeFrame } from "../../core/index";
 import type { Point, RoutePath, RoutePort } from "../../core/index";
 import { bridgeSettings } from "../../bridges/index";
 import type { BridgeStructure } from "../../bridges/index";
@@ -50,6 +50,12 @@ export interface RoadNode {
   /** Stable address. */ readonly id: string;
   /** Centre XYZ metres, independent of upstream terrain. */ readonly at: Point;
   /** Optional centre-line setback (m), otherwise calculated from local angles. */ readonly setback?: number;
+  /** Outer radius of the mountable roundabout apron (m); absent for ordinary crossings. */
+  readonly roundaboutRadius?: number;
+  /** Curved outer kerbs with tapered radial entrances, not a mini retaining the fan envelope. */
+  readonly roundaboutAnnular?: true;
+  /** Ordered incoming/outgoing edge IDs of a separately channelled right turn. */
+  readonly rightTurn?: readonly [string, string];
   /** If set, add a central shaft down to this Y. */ readonly footY?: number;
 }
 /** Each directed link owns precisely one circular plan arc and cubic elevation transition. */
@@ -61,6 +67,9 @@ export interface RoadLink {
   /** Explicit one-way traffic from source to destination. Directional paint
    * follows the trimmed profile when enabled, independent of lane count. */
   readonly oneWay?: boolean;
+  /** Treat a straight chord as the centre of the complete right-of-way.
+   * The carriageway may shift, but the measured plot edges remain fixed. */
+  readonly centreReserve?: boolean;
   /** Optional occurrence-specific section/marking controls. */ readonly section?: Section;
   /** Explicit structure below this edge. Omission never authorizes a crossing. */ readonly bridge?: Span;
 }
@@ -123,7 +132,7 @@ export function readNetwork(data: unknown): RoadNetwork {
     throw new RangeError("Invalid crossing clearance");
   const names = new Set<string>();
   for (const n of graph.nodes as readonly RoadNode[]) {
-    fields(n, ["id", "at", "setback", "footY"]);
+    fields(n, ["id", "at", "setback", "footY", "roundaboutRadius", "roundaboutAnnular", "rightTurn"]);
     const position: readonly number[] = n.at;
     if (
       !token(n.id) ||
@@ -140,11 +149,23 @@ export function readNetwork(data: unknown): RoadNetwork {
       throw new RangeError("Invalid node setback");
     if (n.footY !== undefined && (!Number.isFinite(n.footY) || n.footY > n.at[1] - 1))
       throw new RangeError("Invalid node footing");
+    if (n.roundaboutRadius !== undefined && (!Number.isFinite(n.roundaboutRadius) ||
+        n.roundaboutRadius < 1.80 || n.roundaboutRadius > 30 || n.footY !== undefined))
+      throw new RangeError("Invalid roundabout radius or footing at " + n.id);
+    if (n.roundaboutAnnular !== undefined && (n.roundaboutAnnular !== true || n.roundaboutRadius === undefined))
+      throw new RangeError("An annular junction needs a declared roundabout radius at " + n.id);
+    if (n.rightTurn !== undefined && (!Array.isArray(n.rightTurn) || n.rightTurn.length !== 2 ||
+        !n.rightTurn.every(token) || n.rightTurn[0] === n.rightTurn[1] ||
+        n.roundaboutRadius !== undefined || n.footY !== undefined))
+      throw new RangeError("A channelized turn needs two distinct at-grade edges at " + n.id);
     names.add(n.id);
   }
   const ids = new Set<string>();
   for (const e of graph.edges as readonly RoadLink[]) {
-    fields(e, ["id", "from", "to", "bend", "oneWay", "section", "bridge"]);
+    fields(e, ["id", "from", "to", "bend", "oneWay", "centreReserve", "section", "bridge"]);
+    if (e.centreReserve !== undefined && (typeof e.centreReserve !== "boolean" ||
+        (e.centreReserve && (e.bridge || e.bend))))
+      throw new RangeError("Reserved axes require straight non-bridge sections");
     if (e.oneWay !== undefined && typeof e.oneWay !== "boolean")
       throw new RangeError("Expected a boolean one-way flag");
     if (!token(e.id) || ids.has(e.id) || !names.has(e.from) || !names.has(e.to) || e.from === e.to)
@@ -157,6 +178,12 @@ export function readNetwork(data: unknown): RoadNetwork {
       bridgeSettings(e.bridge);
     }
     ids.add(e.id);
+  }
+  for (const n of graph.nodes as readonly RoadNode[]) if (n.rightTurn) {
+    const incident = graph.edges.filter(e => e.to === n.id || e.from === n.id);
+    if ((incident.length < 3 || incident.length > 4) || incident.some(e => e.bridge || e.oneWay || e.bend) ||
+        n.rightTurn.some(id => !incident.some(e => e.id === id)))
+      throw new RangeError("A channelized right turn needs an undivided T or cross junction at " + n.id);
   }
   return graph;
 }
@@ -185,7 +212,7 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
       throw new RangeError("One-way edge cannot have opposing lanes");
     const p = roadSettings({ ...common, ...(edge.oneWay && { opposing: 0 }), ...edge.section });
     const { left, right } = roadSection(p),
-      half = Math.max(-left, right);
+      half = edge.centreReserve ? (right - left) / 2 : Math.max(-left, right);
     if (edge.bridge && p.walkLeft !== p.walkRight)
       throw new RangeError("Deck needs a centered section or a lateral adapter");
     const angle = (edge.bend ?? 0) * rad,
@@ -202,11 +229,13 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
   for (const { node, arms } of nodes.values()) {
     if (!arms.length) throw new RangeError("Isolated anchor " + node.id);
     if (arms.length === 1) {
-      if (node.setback !== undefined || node.footY !== undefined)
+      if (node.setback !== undefined || node.footY !== undefined || node.roundaboutRadius !== undefined)
         throw new RangeError("Terminal is not a supported hub");
       hubs.set(node.id, { ...node, radius: 0 });
       continue;
     }
+    if (node.roundaboutRadius !== undefined && (arms.length < 3 || arms.length > 4))
+      throw new RangeError("Roundabout needs three or four road approaches at " + node.id);
     if (arms.length > 16) throw new RangeError("Split high-degree junctions before building");
     const angles = arms.map((a) => ((a.heading % tau) + tau) % tau).sort((a, b) => a - b);
     let smallest = Math.PI / 2;
@@ -228,10 +257,13 @@ export function planNetwork(graph: RoadNetwork, common: RoadSettings) {
     const run = length - from.radius - to.radius;
     if (run < 2) throw new RangeError("No room for clipped span " + edge.id);
     const start = from.radius / length;
-    const origin = routeFrame(
+    const first = routeFrame(
       { origin: a, length, heading: heading / rad, bend: angle / rad },
       start,
-    ).center;
+    );
+    // Use the surveyed frame on both the straight and its reversed hub
+    // arm. Contact, ports, wear and geometry now share the same translation.
+    const origin = edge.centreReserve ? offset(first, (p.walkLeft - p.walkRight) / 2) : first.center;
     // Re-ease elevation on the shortened interval. Both transverse planes
     // are level even when the *interior* of the link climbs steeply.
     const path = {

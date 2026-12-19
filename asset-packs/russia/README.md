@@ -6,6 +6,16 @@ Open **Models → Russia** and select a builder category. Each builder represent
 
 Sealed window panes use the [same aperture projection](../buildings/surface.ts) as Buildings. Shops and stair landings can override residential glazing on the same elevation; mixed-use Historic and Civic-commercial facades expose separate ground and upper occupancies. Broken lights, transparent hall glass and damage inspections do not receive fictional rooms.
 
+### Residential skins in Models and city views
+
+Walk-ups, lift slabs, Stalin-era blocks and historic houses share [roof installation lots](roof-lots.ts).
+The existing seed, age, repairs and wear controls vary felt or metal strips over each real slope;
+repairs cover a part of a strip, not an entire building. The walk-up metal roof uses its own
+`ribPitch`. Far groups adjacent widths into at most 22 runs per plane, Mid 44 and Near 88.
+No overlaid texture or extra roof draw is needed. The signed stock retains the
+plain structural skin. Intact and damage inspection share the same sheet boundaries. City walk-ups and lift slabs retain the vertical divisions in the glass;
+tenant enclosures use real transparent stock in front of the single apartment projection.
+
 ## Third-party asset data
 
 The separate **[VAZ-2105 · Survey](automobiles/vaz-2105-survey/README.md)** uses
@@ -18,12 +28,14 @@ not the independent automotive code or the original VAZ family.
 ## Families
 
 - [ЗИЛ · ЗИС и ЗИЛ](automobiles/zil/README.md): regional trucks from split-screen cabs to late 6×4 haulage, tippers and fire appliances.
+- [Garages / Гаражи](garages/README.md): single welded cells and shared-wall rows with independent operable gates, repair lots, weathering and a cold approach survey.
 
 - [Automobiles / Автомобили](automobiles/README.md): [VAZ-2104 through VAZ-2107](automobiles/vaz-2105/README.md), one shared saloon and estate builder, and a separate front-drive [VAZ-2108 Samara](automobiles/vaz-2108/README.md) hatchback. Includes cockpit, engine compartment, boot, drive and damage fixtures.
 
 - [Khrushchyovka / Хрущёвка](khrushchyovka/README.md): walk-up sections, stair strips, projecting balconies, panel, plaster or masonry finishes, flat or pitched roofs.
 - [Brezhnevka / Брежневка](brezhnevka/README.md): taller lift blocks and towers with per-section offsets, projecting or recessed loggias, service roofs and shopfronts.
 - [Stalinka / Сталинка](stalinka/README.md): masonry and plaster facades with ornamental bays, cornices, articulated corners and pitched roofs.
+- [Russian private home / Частный дом](private-homes/README.md): modern brick/plaster cottages with editable roofs and native porches, reusing the first-party Houses builder.
 - [Izba / Деревянная изба](izba/README.md): crossed log tails, boarded timber or a masonry lower level, carved windows, shutters and editable roof settlement.
 - [Historic urban house / Исторический городской дом](historic/README.md): merchant mansions, long institutional fronts and apartment houses with curved lights, balconies, domed corner oriels and separate condition controls.
 - [Orthodox church / Православный храм](church/README.md): adjustable nave, apses, domes, belfries, arcades, stairways and connected compounds in **Sacred architecture**.
@@ -35,6 +47,10 @@ not the independent automotive code or the original VAZ family.
 - [Skyscrapers / Небоскрёбы](skyscrapers/README.md): one to three towers with curved, rotating or displaced floor plates, glass curtains, oval recesses, roof cuts, crowns and a shared podium in **Public and commercial buildings**.
 
 ## Integration boundary
+
+[Building-only urban stock](urban/README.md) exposes the native leaves,
+measured entrances and separable courtyard modules without loading the
+vehicle gallery. Scene siting and path links remain the world planner’s job.
 
 The [public package](index.ts) exports the operation catalog and typed providers. [Models discovery](gallery.ts) consumes editable cards separately. No site rule, archived world pin or vector generator is modified. Installing these providers in a simulation requires an explicit host registration and verified contracts; this pack does not silently populate cities.
 

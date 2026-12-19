@@ -190,7 +190,13 @@ class FountainBuilder {
         { last: 0, taper: 0.65 },
       );
     }
-    if (p.fill > 0) f.bar("basin.water", "pool", "water", axis(floor), axis(level), inner);
+    // Water is translucent closed stock. Its hidden bottom fan used to
+    // coincide with the stone cap, showing radial depth speckles through the
+    // free surface. Seat only the underside in masonry. At the smallest
+    // settings the base is 64.4 mm thick and the shortest dish is 30.375 mm.
+    // No visible level, landing, collision proxy or dry component moves.
+    const seated = (bottom: number) => axis(bottom - 0.003);
+    if (p.fill > 0) f.bar("basin.water", "pool", "water", seated(floor), axis(level), inner);
     f.bar("tower.shaft", "stem", p.centre, axis(floor), axis(y), shaft, { taper: 0.56 });
     f.bar("tower.base", "footing", p.centre, axis(floor), axis(h + lip), shaft * 1.52, {
       taper: 0.82,
@@ -209,7 +215,7 @@ class FountainBuilder {
         bore: 0.91,
       });
       if (p.fill > 0)
-        f.bar(k + ".water", "pool", "water", axis(a), axis(a + 0.1 * pitch * p.fill), b * 0.92);
+        f.bar(k + ".water", "pool", "water", seated(a), axis(a + 0.1 * pitch * p.fill), b * 0.92);
     }
     f.bar("tower.crown", "cap", "trim", axis(y - 0.12 * p.rise), axis(y), shaft * 0.95, {
       taper: 0.85,

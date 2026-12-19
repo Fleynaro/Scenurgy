@@ -1,4 +1,5 @@
-import type { AssetConstruction } from "@scenurgy/asset-sdk";
+import { addServiceCampus, serviceControls } from "./campus";
+import type { AssetConstruction, GalleryValues } from "@scenurgy/asset-sdk";
 import type { Assembly } from "../construction/assembly";
 import { count, finish, lamp, range, tint, toggle, type Values } from "../construction/inputs";
 import { blank } from "../construction/roadside";
@@ -474,7 +475,7 @@ class TramDepot {
     return markingCircuits(p, stock, level, "Workshop lighting");
   }
 }
-export default register(new TramDepot(), {
+const definition = {
   id: "tram-depot",
   name: "Tram depot",
   category: "Transit",
@@ -532,4 +533,58 @@ export default register(new TramDepot(), {
       },
     ],
   ],
-});
+} as const;
+
+/** Keep the installed versioned recipe, classic presets and classic mesh bytes
+ * intact. Town generation also uses this catalogue card: its native build and
+ * the extended inspector both consume the same additive campus survey. */
+const hall = new TramDepot();
+const classic = register(hall, definition);
+const campus = register(
+  {
+    controls: { ...controls, ...serviceControls },
+    compose(w, p) {
+      hall.compose(w, p);
+      addServiceCampus(w, p);
+    },
+    practicals(p, stock, level) {
+      return hall.practicals(p, stock, level);
+    },
+  },
+  definition,
+);
+
+export default {
+  ...classic,
+  native: campus.native,
+  card(manifest: Parameters<typeof classic.card>[0]) {
+    const baseline = classic.card(manifest);
+    const extended = campus.card(manifest);
+    /** @param values - Checked inspector or generation values. The pure
+     * historical hall is replayed with exactly its original control set. */
+    const standard = (values: GalleryValues) =>
+      Object.fromEntries(
+        Object.entries(values).filter(([key]) => !Object.hasOwn(serviceControls, key)),
+      );
+    return {
+      ...extended,
+      description:
+        definition.description +
+        " Optionally enclosed depot compound with an independent side drive, repair shop and warehouse.",
+      build(values: GalleryValues) {
+        return values.campus === false || values.campus === undefined
+          ? baseline.build(standard(values))
+          : extended.build(values);
+      },
+      buildGeometry(
+        values: GalleryValues,
+        context: Parameters<NonNullable<typeof extended.buildGeometry>>[1],
+      ) {
+        const bare = values.campus === false || values.campus === undefined;
+        const card = bare ? baseline : extended;
+        const settings = bare ? standard(values) : values;
+        return card.buildGeometry?.(settings, context) ?? card.build(settings);
+      },
+    };
+  },
+};

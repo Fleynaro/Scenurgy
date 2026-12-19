@@ -1,3 +1,5 @@
+import { bladeField } from "./blade-field";
+import { ambientPlume, type AmbientOutlet } from "../gallery/rendering/ambient-plume";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -123,6 +125,11 @@ export function present(
       entryExperiment,
     );
     let lease = install(frame, create);
+    const blades = bladeField(scene, q.tier, wake, remaining => {
+      if (remaining) canvas.dataset.bladePending = String(remaining);
+      else if (canvas.dataset.bladePending) delete canvas.dataset.bladePending;
+    });
+    const outletSmoke = ambientPlume(scene, 0);
     const stream = new WindowStream(create, undefined, stage.shadows);
     const stars = (sky?.stars ?? []).map((part) => {
       const mesh = create(part);
@@ -133,6 +140,26 @@ export function present(
     function refresh() {
       const { center, size, span, casters } = lease;
       practicals?.read(frame.instances, lease.origin);
+      const outlets: AmbientOutlet[] = [];
+      // Signed placement owns the asset; the scene only rebases and rotates
+      // the same local sockets as the installed building meshes.
+      const region = lease.origin;
+      blades.admit(frame, region);
+      for (const instance of frame.instances) {
+        if (!instance.outlets?.length) continue;
+        const { at, yaw } = instance,
+          dx = at.x - region[0],
+          dz = at.z - region[1];
+        if (Math.hypot(dx, dz) > 640) continue;
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        for (const o of instance.outlets) {
+          if (o.rate <= 0) continue;
+          const [x, y, z] = o.origin;
+          outlets.push({ ...o, origin: [dx + c * x + s * z, at.y + y, dz - s * x + c * z] });
+        }
+      }
+      outlets.sort((a,b)=>Math.hypot(a.origin[0], a.origin[2])-Math.hypot(b.origin[0], b.origin[2]));
+      outletSmoke.set(outlets);
       const map = stage.shadows.getShadowMap();
       if (map) map.renderList = casters;
       stage.frame({
@@ -142,11 +169,16 @@ export function present(
       });
       stage.shadows.frustumEdgeFalloff = 0.03;
       canvas.dataset.page = pageKey(frame.center);
+      canvas.dataset.lod = String(frame.lod);
+      if (frame.requestedLod === 0) canvas.dataset.requestedLod = "0";
+      else delete canvas.dataset.requestedLod;
       canvas.dataset.instances = String(frame.instances.length);
       canvas.dataset.horizon = String(frame.surround?.length ?? 0);
       canvas.dataset.apron = String(frame.apron?.meshes.length ?? 0);
       canvas.dataset.retained = String(lease.retained);
       canvas.dataset.windowUploadBytes = String(lease.bytes);
+      canvas.dataset.windowSurfaceTextureBytes = String(lease.surfaceTextureBytes);
+      canvas.dataset.windowReusedFoliageTextureBytes = String(lease.reusedFoliageTextureBytes);
       canvas.dataset.packetBytes = String(frame.stats.bytes);
       canvas.dataset.activeMeshes = String(lease.binding.size);
       return viewpoints(frame, center, size, floor);
@@ -156,6 +188,7 @@ export function present(
       const view = scene.activeCamera ?? camera;
       stage.visibility(view.position, view.maxZ, true, false);
       practicals?.follow(view.position);
+      outletSmoke.frame(performance.now() / 1000, darkness);
       // Infinite distance follows both the orbit and flight observers. Do not
       // allow native background stars to expand the shadow/fit bounds.
       for (const mesh of stars) mesh.isVisible = !scene.clipPlane;
@@ -179,11 +212,14 @@ export function present(
                   map: frame.map,
                   center,
                   radius: frame.radius,
-                  lod: frame.lod,
+                  lod: frame.requestedLod ?? frame.lod,
+                  ...(frame.focusDetail && { focusDetail: true }),
                   hour: frame.hour,
-                  ...(frame.horizon && { horizon: frame.horizon }),
+                  // The explicit Detail-only value survives a successful rebase.
+                  ...(frame.horizon !== undefined && { horizon: frame.horizon }),
                 },
                 notice,
+                { allowObserverMidFallback: true },
               ),
               lease,
             ),
@@ -304,6 +340,7 @@ export function present(
         onFail(error);
       }
     });
+    let lastPassiveSmoke = 0;
     engine.runRenderLoop(() => {
       spare.cancel();
       if (disposed || document.hidden || !canvas.clientWidth) return;
@@ -322,10 +359,12 @@ export function present(
         // next window needs its first shader queries, stop adding GPU debt.
         presentable = queue.available && !stream.needsDrain;
         if (session && !idle && flight.advance(presentable)) dirty = Math.max(dirty, 1);
-        if (idle || !presentable || (session && !dirty && settled)) {
+        const updateSmoke = idle && outletSmoke.active && at - lastPassiveSmoke >= 66;
+        if ((!updateSmoke && idle) || !presentable || (session && !dirty && settled && !updateSmoke)) {
           if (session && !dirty && settled && queue.clear && stream.canUseSpareTime) spare.offer();
           return;
         }
+        if (updateSmoke) lastPassiveSmoke = at;
         dirty = Math.max(0, dirty - 1);
         // Reserve depth precision for centimetre-scale curbs. A five-centimetre
         // street near plane also used at 400 m would alias separate asphalt
@@ -339,6 +378,7 @@ export function present(
             Math.min(0.9, scene.activeCamera.position.y * 0.0038),
           );
         scene.render();
+        if (blades.pending) dirty = Math.max(dirty, 1);
         if (settled || firstReady) queue.submit(at);
         if (session) {
           // Logical and projected coordinates allow visual QA to distinguish
@@ -419,11 +459,14 @@ export function present(
         queue.dispose();
         flight.dispose();
         stream.cancel();
+        outletSmoke.dispose();
         instrumentation.dispose();
         scene.dispose();
         engine.dispose();
         delete canvas.dataset.ready;
         delete canvas.dataset.follow;
+        delete canvas.dataset.windowSurfaceTextureBytes;
+        delete canvas.dataset.windowReusedFoliageTextureBytes;
         if (entryExperiment) delete canvas.dataset.horizonEntryAtlases;
       },
     };

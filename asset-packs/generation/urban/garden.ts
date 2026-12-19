@@ -1,3 +1,5 @@
+import { walkFrame } from "./grove-loop";
+import { regionalStock } from "./regional";
 import type { ResolveRequest } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
@@ -50,6 +52,10 @@ export function groundUse(lot: Parcel, use: string, seed: number): Ground {
 export function openUse(lot: Parcel, seed: number): Plan | undefined {
   if (lot.village || lot.context.era === "medieval") return;
   const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
+  // A rear service court inside a detached-home enclave cannot become
+  // an isolated office or slab block. Keep these small spaces communal.
+  const local = regionalStock(lot.context);
+  const gardenCourt = local?.cottage && lot.court && lot.density <= 0.53;
   const slack = 1 - lot.urbanity;
   const inner = lot.court || lot.exposed;
   const eligible = inner || lot.kerbReach > 0;
@@ -60,14 +66,14 @@ export function openUse(lot: Parcel, seed: number): Plan | undefined {
         ? 0.84
         : 0.32
       : 0.037 + 0.19 * slack;
-  if (!eligible || pick("green-space") >= score) return;
+  if (!eligible || (!gardenCourt && pick("green-space") >= score)) return;
   if (lot.width < 21 || lot.depth < 19) return "pocket";
   const destinations = lot.centerScore * lot.density + (lot.roadWidth >= collectorWidth ? 0.24 : 0);
   if (
     (lot.court || lot.roadWidth < collectorWidth) &&
     !lot.exposed &&
     destinations < 0.65 &&
-    pick("active") < 0.5
+    pick("active") < (local?.playPairs ? 0.76 : 0.5)
   )
     return "play";
   if (destinations > 0.47 && pick("plaza") < 0.67) return "square";
@@ -114,13 +120,12 @@ export function garden(plan: Plan, width: number, depth: number): Plot[] {
   } else if (plan === "walk") {
     // A shaded U promenade with two separate entrances, one on each side
     // of the central bed. Both connect to the same clear through walk.
-    const bed = Math.max(1.55, x * 0.28),
-      outer = bed + 2.45;
+    const { bed, outer, start } = walkFrame(width, depth);
     add("rest", -x, x, -z, -z + 2.35);
-    add("path", -x, x, -z + 2.35, -z + 5.05);
-    pair("path", bed, outer, -z + 5.05, z);
-    add("lawn", -bed, bed, -z + 5.05, z);
-    pair("lawn", outer, x, -z + 5.05, z);
+    add("path", -x, x, -z + 2.35, start);
+    pair("path", bed, outer, start, z);
+    add("lawn", -bed, bed, start, z);
+    pair("lawn", outer, x, start, z);
   } else {
     // The focus is its own reserved island surrounded by >2 m of paved
     // clearance. The court has a wider gate for play and service access.
@@ -144,6 +149,56 @@ export function garden(plan: Plan, width: number, depth: number): Plot[] {
   return out;
 }
 
+/** @param spreads - Broad lime-like form or a more upright birch-like companion.
+ * @param radius - Nursery envelope in metres, rounded to a native decimetre.
+ * @param plaza - A stockier crown for the open sides of a public court.
+ * Feeder gardens retain their surveyed tall pair and smaller fan spread.
+ * @returns Two related leaf spans, not a bypass of the signed bed clearance:
+ * both must still pass the resolver's measured all-LOD envelope check.
+ * Keep these cohorts shared with the feeder walks so a single urban planting
+ * campaign does not introduce a new material atlas per stem. */
+export function courtTrees(spreads: boolean, radius: number, plaza = false): Kind[] {
+  const shape = {
+    // Same two trunk families, same anatomy and season channels.
+    // A longer fan fills more of the existing low-detail boughs
+    // without replacing them or increasing the number of cards.
+    height: spreads ? 10.5 : 12.2, radius, depth: spreads ? 0.88 : 0.71,
+    crownBase: spreads ? 0.37 : 0.48, peak: spreads ? 0.48 : 0.59,
+    leader: spreads ? 0.5 : 0.92, upper: spreads ? 0.51 : 0.74,
+    trunkRadius: spreads ? 0.29 : 0.19, tiers: spreads ? 6 : 7,
+    barkBands: spreads ? 0.08 : 0.72, pendant: spreads ? 0.15 : 0.31,
+    bark: spreads ? 0x6b6558 : 0xb8b7a5, foliage: spreads ? 0x537135 : 0x6e8037,
+    needle: 0, pinnate: 0, rootCount: 0, rootExposure: 0, lean: 0, windsweep: 0,
+    whorl: 2, forks: 3, leafDensity: 0.86, irregularity: 0.46, cluster: 0.48, leafSize: 0.78,
+  };
+  if (plaza) {
+    // Taller trunks did not help an eight-metre bed. Keep the widest
+    // scaffold just inside the bed instead, give it more branching tiers,
+    // and fill their gaps with large, broad native compound leaf sprays.
+    // Narrow pockets receive a shorter, pruned tree of the same habit.
+    const compact = {
+      ...shape,
+      depth: spreads ? 0.9 : 0.79, crownBase: spreads ? 0.3 : 0.36,
+      trunkRadius: spreads ? 0.21 : 0.17,
+      tiers: spreads ? 7 : 8, whorl: 4, forks: 2, lower: 0.18,
+      foliage: spreads ? 0x536e36 : 0x71873c,
+      irregularity: 0.24, branchDensity: 1, leafDensity: 1,
+      leafWidth: 0.96, leafSize: 1.65, leafPoint: 0.19,
+      lift: 0.39, bend: 0.14, droop: 0.15, forkSpread: 0.42, breakage: 0, infection: 0,
+    };
+    return [
+      { classId: "tree", params: { ...compact, height: spreads ? 7.8 : 9.2,
+        radius: Math.round(radius * 9) / 10, cluster: 1.12 } },
+      { classId: "tree", params: { ...compact, height: spreads ? 6.2 : 7.1,
+        radius: Math.round(radius * 7.1) / 10, cluster: 0.91 } },
+    ];
+  }
+  return [
+    { classId: "tree", params: { ...shape, cluster: spreads ? 0.76 : 0.57 } },
+    { classId: "tree", params: shape },
+  ];
+}
+
 /** @param lot - Metric lot; every occurrence is later owned by its pivot.
  * @param plan - Site partition. @param seed - Drawing seed. @param step - Grade.
  * @returns Tree sockets, benches, boundary segments and a single optional
@@ -153,6 +208,8 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
   const features = garden(plan, lot.pavingWidth, lot.depth);
   const pick = (tag: string) => dice(seed, lot.id + ":" + tag);
   const detail = lot.context.urbanDetail ?? 1;
+  const localBed = (plan === "play" || plan === "square") &&
+    regionalStock(lot.context)?.playPairs && detail >= 0.52 && lot.context.density !== 0;
   const sunny = (lot.context.warmth ?? 0.53) > 0.44;
   // Keep colour decisions common to an entire gathering place, while
   // number of seats, opening and shade belong to individual tables.
@@ -223,6 +280,24 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
         }
       }
     } else if (c.use === "focus") {
+      // Deduplicated public courts keep their original ring, gate and bench
+      // margins. Only the leased equipment island gets a different use.
+      if (plan === "play" && lot.quietCourtFocus && w >= 6.4 && d >= 5.5) {
+        const hand = pick("quiet-seat") < 0.5 ? -1 : 1;
+        const leafOff = Math.max(lot.context.winter ?? 0, lot.context.snow ?? 0);
+        place("quiet-island", c.x + hand * 0.62, c.z - 0.92, 3.52, 2.5, [{
+          classId: "planter",
+          params: {
+            wall: "stone", width: 2.95, depth: 1.86, height: 0.42, round: true,
+            bands: 1, ribs: 0, clumps: 10, growth: 0.58 - leafOff * 0.16,
+            spread: 0.12, flowering: 0.52 * (1 - leafOff), density: 0.78, bloom,
+          },
+        }]);
+        place("quiet-seat", c.x - hand * 0.86, c.z + 1.15, 2.65, 1.08, [{
+          classId: "bench", params: { shell: "wood", places: 3, armEnds: true, gap: 0 },
+        }], Math.PI);
+        continue;
+      }
       // Four related, independently addressable tables around a central
       // cross. The uninterrupted promenade remains outside the focus.
       if (
@@ -315,6 +390,28 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
           },
           { classId: "memorial" },
         ]);
+        continue;
+      }
+      if (plan === "play" && regionalStock(lot.context)?.playPairs && w >= 6.4 && d >= 5.5 && detail >= 0.52) {
+        // Two separate equipment envelopes and no obstacle in the ring,
+        // side lawns or parent bench bays. Swing travel stays parallel
+        // to the centreline. Use coloured re-enamelled or faded steel from
+        // the common stock, not an unrelated catalogue showcase.
+        const maintained = pick("maintenance") < 0.27 + 0.59 * (lot.context.cost ?? 0.44);
+        const metal = maintained ? 0x32649b : 0x567480;
+        const trim = maintained ? 0xe6b33e : 0xb5995d;
+        const pad = maintained ? 0xc53b30 : 0x905547;
+        const finish = { frame: "metal", metal, trim, pad, wear: maintained ? 0.09 : 0.47 };
+        const x = (pick("swing-side") < 0.5 ? -1 : 1) * w * 0.268;
+        place("swing", c.x + x, c.z, 2.5, 4.8, [{
+          classId: "swing",
+          params: { ...finish, seats: 1, width: 0.53, gap: 0.52, height: 2.35, spread: 0.89,
+            back: 0.25, swing: 0, seatStock: maintained ? "pad" : "timber" },
+        }]);
+        place("dome", c.x - x, c.z - 0.33, 2.85, 2.85, [{
+          classId: "climbing-frame",
+          params: { ...finish, radius: 1.18, height: 1.54, sides: 8, tiers: 3, alternate: true },
+        }]);
         continue;
       }
       const civic =
@@ -411,7 +508,14 @@ export function gardenStock(lot: Parcel, plan: Plan, seed: number, step: number)
           continue;
         }
         const plant: Kind[] = [];
-        if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
+        // Use already leased planting cells, never the play or gate envelope.
+        // A few deliberately low gaps keep the view across a civic island.
+        // Quantise the stock to share native meshes across neighbouring lots.
+        if (localBed && target >= 4.15 && pick(key + ":opening:" + String(j)) < (plan === "play" ? 0.93 : 0.76)) {
+          const broad = pick(key + ":habit:" + String(j)) < 0.64;
+          const size = target >= 8 ? 2.5 : target >= 6 ? 1.9 : target >= 5 ? 1.5 : 1.2;
+          plant.push(...courtTrees(broad, size, true));
+        } else if (target >= 3.1 && (plan === "walk" || pick(key + ":" + String(j)) > 0.23))
           plant.push({
             classId: "tree",
             params: {

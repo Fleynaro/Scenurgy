@@ -53,7 +53,7 @@ const windowPins = {
   stairHeight: m("Landing window height", 1.65, 1.12, 2.1),
 };
 const balconies = {
-  frontRate: range("Entry-side stacks", 0.65),
+  frontRate: range("Street-side stacks", 0.65),
   rearRate: range("Yard-side stacks", 0.93),
   interval: count("Stack spacing in bays", 2, 1, 4),
   offset: count("First balcony bay from stair", 1, 0, 3),
@@ -70,6 +70,7 @@ const balconies = {
 };
 const roof = {
   roof: choice("Roof form", "flat", "gable"),
+  roofAccess: choice("Flat roof stair access", "auto", "hatch", "headhouse", "none"),
   pitch: range("Pitch", 14, 7, 28, 1, "°"),
   overhang: m("Eave projection", 0.37, 0.15, 0.7),
   parapetHeight: m("Flat roof upstand", 0.28, 0.12, 0.65),
@@ -82,11 +83,15 @@ const roof = {
   guardHeight: m("Roof safety rail", 0.42, 0, 0.85),
 };
 const entry = {
+  entranceSide: choice("Residential entrances", "front", "rear"),
   doorWidth: m("Entry leaf width", 1.05, 0.83, 1.26),
   canopyWidth: m("Porch width", 2.31, 1.8, 2.46),
   canopyDepth: m("Porch depth", 1.52, 1.12, 2),
   canopySlope: range("Canopy slope", 3, 0, 9, 1, "°"),
   stairRise: m("Target step rise", 0.16, 0.12, 0.21),
+};
+const storefront = {
+  groundShop: choice("Ground-floor grocery, street wing (needs 2+ bays)", "none", "left", "right"),
 };
 const paint = {
   wallColour: colour("Wall", 0xbfbdb2),
@@ -111,10 +116,16 @@ const schema = {
   ...balconies,
   ...roof,
   ...entry,
+  ...storefront,
   ...paint,
 };
 /** Parameter record after admission. Counts, swatches and intrinsic choices use the same wire values in both contexts. */
-export type Block = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type BuildingFields = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+/** Disabled optional programmes are omitted to preserve ordinary packet and cache keys. */
+export type Block = Omit<BuildingFields, "groundShop" | "entranceSide"> & {
+  readonly groundShop?: BuildingFields["groundShop"];
+  readonly entranceSide?: BuildingFields["entranceSide"];
+};
 /** One set of field domains drives UI controls, model prompts and recipe validation. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Section plan": structure,
@@ -124,9 +135,10 @@ export const fields: readonly GalleryField[] = Object.entries({
   Balconies: balconies,
   "Roof and services": roof,
   Entrance: entry,
+  "Ground-floor use": storefront,
   Palette: paint,
 }).flatMap(([group, pins]) =>
-  Object.entries<(typeof schema)[keyof Block]>(pins).map(([key, { initial, ...field }]) => ({
+  Object.entries<(typeof schema)[keyof BuildingFields]>(pins).map(([key, { initial, ...field }]) => ({
     ...field,
     key,
     group,
@@ -142,7 +154,13 @@ export function decodeBlock(source: unknown): Block {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/russia", "Expected building parameters");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...base, ...source })) as Block;
+    const decoded = checkedGalleryValues({ fields }, { ...base, ...source }) as BuildingFields;
+    const { entranceSide, ...ordinary } = decoded;
+    const facing = entranceSide === "front" ? ordinary : decoded;
+    const { groundShop, ...domestic } = facing;
+    // Disabled optional programmes leave native packets and cache keys
+    // unchanged. Destructuring preserves all surviving field order.
+    return Object.freeze(groundShop === "none" ? domestic : facing);
   } catch (e) {
     throw new ContractFault(
       "InvalidAsset",

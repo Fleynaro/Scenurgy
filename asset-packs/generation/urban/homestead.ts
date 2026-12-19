@@ -1,3 +1,7 @@
+import { gardenWall } from "./garden-wall";
+import { sideGarage } from "./garage";
+import type { ContextAt } from "../contracts";
+import { cottage } from "./regional";
 import { orchardTree, berryBush } from "./grove";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
@@ -14,43 +18,6 @@ const tile = [0x974c36, 0x8d573b, 0x8b4733, 0xa7603a, 0x6d4736];
 const weathered = [0x6d645b, 0x70594c, 0x766951, 0x544e4a, 0x605246];
 const slate = [0x535a62, 0x605952, 0x485560, 0x684d44, 0x524f4a];
 
-/** @param span - Width remaining after both gate exclusions.
- * @param wood - Regionally typical paling or masonry with railings.
- * @param low - Lower wall where residents have preserved a view.
- * @returns A fitted run. The opening is a physical omission, not a
- * transparent or collision-bearing "open" panel across a path. */
-function gardenWall(span: number, wood: boolean, low: boolean): Kind {
-  const bays = Math.min(5, Math.max(1, Math.ceil((span - 0.31) / 3.5)));
-  const pitch = Math.min(3.8, Math.floor(((span - 0.31) * 20) / bays) / 20);
-  return {
-    classId: "fence",
-    params: {
-      survey: "[]",
-      corner: 0,
-      rise: 0,
-      gate: false,
-      opening: 0,
-      bays,
-      pitch,
-      height: low ? 0.79 : 1.1,
-      postStock: wood ? "wood" : "stone",
-      picketStock: wood ? "wood" : "metal",
-      railStock: wood ? "wood" : "metal",
-      plinth: wood ? 0.1 : low ? 0.29 : 0.43,
-      courses: wood ? 1 : 2,
-      blocks: 3,
-      pointed: 0,
-      arch: 0,
-      pickets: wood ? 9 : 7,
-      fill: wood ? 0.48 : 0.19,
-      trimRings: false,
-      medallions: 0,
-      damage: 0,
-      braces: false,
-    },
-  };
-}
-
 /** @param seed - World drawing seed. @param id - Uncut site key.
  * @param depth - Private plot depth. @returns Shared front wall for
  * pre-construction bearing survey and the native building controls. */
@@ -61,10 +28,15 @@ export function houseDepth(seed: number, id: string, depth: number) {
 /** @param lot - Approved, freely accessible frontage.
  * @param seed - Global drawing seed.
  * @param step - Common finished grade.
+ * @param local - Optional timber residence nominated for this private plot.
+ * @param contextAt - Optional final regional check under a secondary building.
+ * @param split - An already surveyed walk-only subdivision. Keep stock and gardens,
+ * but its separate continuous perimeter owns fences and no unleased vehicle cut.
  * @returns A buildable detached garden home or no override on a shallow,
  * inaccessible, historic or urban plot. Keep the primary pivot unchanged
  * so even a garage across a page boundary belongs to its original owner. */
-export function homestead(lot: Parcel, seed: number, step: number): Slot[] | undefined {
+export function homestead(lot: Parcel, seed: number, step: number, local?: Kind,
+  contextAt?: ContextAt, split = false): Slot[] | undefined {
   const { id, at, yaw, width, depth, context, verge, kerbReach } = lot;
   if (
     lot.village ||
@@ -74,7 +46,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
     context.era === "medieval" ||
     width < 14 ||
     depth < 20 ||
-    (!lot.bench && lot.urbanity >= 0.75 && lot.density >= 0.6 && lot.centerScore >= 0.23)
+    (!split && !lot.bench && lot.urbanity >= 0.75 && lot.density >= 0.6 && lot.centerScore >= 0.23)
   )
     return;
   const detail = context.urbanDetail ?? 1;
@@ -99,12 +71,18 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
   // The native builder pivots on the main volume, not the asymmetric
   // envelope. Reserve the full wing plus 55 cm on either side for eaves.
   const wing = width >= 21 && pick("bay") > 0.5 ? 4.1 : 3.65;
-  const garage = width >= 9 + 2 * (wing + 0.55) && pick("garage") < 0.83;
+  const timber = !lot.bench && local?.classId === "house" && !!local.providerId;
+  const finishes = cottage(lot, seed);
+  const garage = !split && !timber && width >= 9 + 2 * (wing + 0.55) && pick("garage") < 0.83;
   const hand = pick("hand") < 0.5 ? -1 : 1;
   const maxWidth = Math.min(15.2, width - 2 * (garage ? wing + 0.55 : 1.35));
   const main = Math.floor(90 + 10 * (maxWidth - 9) * (0.28 + 0.72 * pick("span"))) / 10;
   const length = houseDepth(seed, id, depth);
-  const drive = garage ? (hand * (main + wing)) / 2 : 0;
+  const offer = !split && finishes && !garage ? sideGarage(lot, seed, hand, main, length, step) : undefined;
+  const address = offer && contextAt?.(offer.slot.at);
+  const shed = offer && address?.region === context.region &&
+    (address?.era === "modern" || address?.era === undefined) ? offer : undefined;
+  const drive = shed?.drive ?? (garage ? (hand * (main + wing)) / 2 : 0);
   const apron = verge + kerbReach;
   const garden = (depth - length) / 2 + 0.5;
   const floors = pick("storeys") < (warm ? 0.44 : 0.3) ? 1 : 2;
@@ -131,6 +109,8 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       shutters: modern ? 0 : pick("shutter") ** 2,
       dormer: modern || warm ? 0 : pick("attic"),
       plinth: 0.12 + 0.24 * pick("base"),
+      ...finishes,
+      ...(finishes && { mediterranean: 0 }),
       annex: garage ? (warm && pick("cover") < 0.4 ? "carport" : "garage") : "none",
       annexSide: hand === 1 ? "right" : "left",
       annexWidth: wing,
@@ -138,8 +118,19 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       annexPitch: modern ? 0 : 0.24,
     },
   };
+  // Snow is a separate seasonal pass on the common house. Its pigment
+  // must be free to change, not treated as an author's exact paint pin:
+  // otherwise a settled snowfall could silently evict this whole lease.
+  if (finishes && context.snow && house.params) {
+    const pins = { ...house.params };
+    delete pins.roofColour;
+    house.params = pins;
+  }
   const slots: Slot[] = [
-    { id, at, width, depth, options: [house], step, ...(lot.bench && { y: lot.bench.deck }) },
+    { id, at, width: shed?.room ?? width, depth,
+      options: timber
+        ? [{ ...local, params: { ...local.params, depth: length, doorPosition: 0.5 } }, house]
+        : [house], step, ...(lot.bench && { y: lot.bench.deck }) },
     {
       id: id + ":paving",
       at: offset(at, yaw, 0, apron / 2),
@@ -154,6 +145,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
             rise: step,
             layout: "garden-home",
             ...(lot.isolatedWalk && { isolatedWalk: true }),
+            ...(lot.gardenEnd && context.region === "russia" && { gardenEnd: lot.gardenEnd }),
             apron,
             drive,
             garden,
@@ -163,6 +155,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       ],
     },
   ];
+  if (shed) slots.push(shed.slot);
   const place = (tag: string, x: number, z: number, span: number, run: number, options: Kind[]) => {
     slots.push({
       id: id + ":" + tag,
@@ -214,7 +207,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
       },
     ]);
   }
-  const fenced = pick("edge") < detail * (warm ? 0.73 : 0.48);
+  const fenced = !split && pick("edge") < detail * (finishes ? 0.88 : warm ? 0.73 : 0.48);
   for (const s of [-1, 1]) {
     const tag = s < 0 ? "west" : "east";
     const inner = halfPath + 0.09;
@@ -255,7 +248,7 @@ export function homestead(lot: Parcel, seed: number, step: number): Slot[] | und
     }
   }
   const band = apron - clearWalk - 0.28;
-  if (detail > 0 && lot.station % 2 === 0)
+  if (!split && detail > 0 && lot.station % 2 === 0)
     place("light", -hand * (width / 2 - 1.21), depth / 2 + clearWalk + band / 2, 1.7, band, [
       { classId: "street-light" },
     ]);

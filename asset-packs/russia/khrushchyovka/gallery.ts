@@ -180,7 +180,13 @@ const presets = [
 
 /** Build only the requested representation; material quality belongs to the
  * common Models renderer, not another builder-specific 2K selector. */
-async function build(values: GalleryValues, damage = false) {
+async function build(
+  values: GalleryValues,
+  damage = false,
+  streetRelief = false,
+  pedestrianPrivacy = false,
+  lowerGuards = false,
+) {
   const { seed, lod, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -197,7 +203,8 @@ async function build(values: GalleryValues, damage = false) {
     import("./finishes"),
     import("../architecture"),
   ]);
-  const { d } = survey(p, seed, level, true);
+  const { d } = survey(p, seed, level, true, undefined, streetRelief, pedestrianPrivacy);
+  if (lowerGuards) (await import("./low-guards")).addLowOpenGuards(d, p);
   const model = project(
     d,
     substances(p),
@@ -217,6 +224,7 @@ async function build(values: GalleryValues, damage = false) {
     },
     pigment(d, p),
     damage ? new Set(["occupied"]) : undefined,
+    { ...p, localizedRepairs: p.roof === "flat" },
   );
   // Only installed lenses are controllable. Do not brighten the trim sharing
   // their source batch, adjacent entrances, or the canopy material. Damage
@@ -237,6 +245,53 @@ async function build(values: GalleryValues, damage = false) {
     }));
   return emissionControls.length ? { ...model, emissionControls } : model;
 }
+/** Same Far construction envelope with a bounded street aperture section.
+ * Called only by the regional world projection, not by gallery controls
+ * or signed assets. Material quality never controls this geometry. */
+export function buildWalkUpStreet(pins: GalleryValues, seed: number) {
+  return buildWalkUpWorld(pins, seed, true, false);
+}
+
+/** One native shell for the vector provider. The privacy programme never changes
+ * its relief, mesh layout or finish. Models and exact pins keep their own treatment.
+ * @param local - Existing Near/Mid front relief rather than the ordinary Far sheet.
+ * @param pedestrianPrivacy - The planner admitted a primary private residential frontage. */
+export function buildWalkUpWorld(pins: GalleryValues, seed: number, local: boolean, pedestrianPrivacy: boolean) {
+  return build({ ...pins, seed, lod: "far" }, false, local, pedestrianPrivacy);
+}
+
+/** Compact source candidate for the native consumer, not an installed
+ * World or Models default. Reuse the already admitted private street/near
+ * input; the caller must still check a finished effective packet against its
+ * real shared-backing budget before using these optional decorative guards. */
+export function buildWalkUpLowGuards(pins: GalleryValues, seed: number) {
+  return build({ ...pins, seed, lod: "far" }, false, true, true, true);
+}
+
+/** Build only the optional rail batch for the World packet. Survey the same
+ * deterministic native stock for supports, but never project its original
+ * geometry again: stock views are already admitted and may alias the page.
+ * The scratch draft intentionally carries no door controls or room owners. */
+export async function buildWalkUpGuardOverlay(pins: GalleryValues, seed: number) {
+  const p = decodeBlock(pins);
+  const [{ survey }, { Draft }, { addLowOpenGuards }, { project }, { substances, palette }] =
+    await Promise.all([
+      import("./survey"),
+      import("@scenurgy/buildings-pack/houses/draft"),
+      import("./low-guards"),
+      import("../architecture"),
+      import("./finishes"),
+    ]);
+  const { d } = survey(p, seed, 2, true, undefined, true, true);
+  const first = d.shapes.length;
+  addLowOpenGuards(d, p);
+  if (d.shapes.length === first) return [];
+  const overlay = new Draft(2, seed);
+  overlay.shapes.push(...d.shapes.slice(first));
+  return project(overlay, substances(p), palette(p), p.storeyHeight, false, "residential", {}).meshes
+    .map((draw) => ({ ...draw, part: "street-guard" }));
+}
+
 const card: GalleryBuilder = {
   id: "khrushchyovka",
   name: "Khrushchyovka · Хрущёвка",

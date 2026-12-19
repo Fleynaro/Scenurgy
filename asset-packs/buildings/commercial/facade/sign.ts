@@ -19,8 +19,12 @@ export function sign(
 ): void {
   const { d, p, edge, length } = wall;
   if (!p.signage) return;
-  const tenant = tenantName(p.groundUse, d.random(edge.id + ".occupant"), p.tenant);
-  const text = tenant ?? p.purpose.toUpperCase();
+  const tenant = tenantName(p.groundUse, d.random(edge.id + ".occupant"), p.tenant, p.signScript);
+  // These are civic entrances, not tenants. A club plate and an outpatient
+  // clinic use different names even when they share the same facade kit.
+  const title = p.signScript === "cyrillic" && p.purpose === "clinic" ? "ПОЛИКЛИНИКА"
+    : p.signScript === "cyrillic" && p.purpose === "community" ? "ДК" : p.purpose.toUpperCase();
+  const text = tenant ?? title;
   const id = edge.id + ".sign";
   const span = Math.min(
     support,

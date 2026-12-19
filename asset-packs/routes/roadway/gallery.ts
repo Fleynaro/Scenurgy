@@ -1,6 +1,6 @@
 import { checkedGalleryValues } from "@scenurgy/asset-sdk";
 import type { GalleryBuilder, GalleryField, GalleryValues } from "@scenurgy/asset-sdk";
-import { buildInterchange, buildRoadway, diamond, market, orbital, readNetwork } from "./index";
+import { buildInterchange, buildRoadway, diamond, dividedCrossing, market, orbital, readNetwork, roundabout } from "./index";
 import { decodeStrictJson } from "@scenurgy/contracts";
 import { courses, roadFields, roadSettings } from "./section";
 import type { RoadEdits } from "./section";
@@ -288,6 +288,18 @@ const documents = [
       metallic: 0.3,
     },
   ],
+  [
+    "Skewed divided crossroads",
+    "Two curved one-way approaches on each side of the avenue leave a real unpaved median; an oblique collector with two crossings meets the open junction.",
+    dividedCrossing(),
+    { reflectorPitch: 0, crackDensity: 0, lineColor: 0xeee9dd, medianColor: 0xeee9dd },
+  ],
+  [
+    "Four-arm annular roundabout",
+    "Curving outer kerbs and deflected mouths, with one circulating lane, a planted island and four lowered pedestrian crossings.",
+    roundabout,
+    { lanes: 2, laneWidth: 3.45, shoulder: 0.25, walkLeft: 1.85, walkRight: 1.85, lineColor: 0xeee9dd },
+  ],
 ] as const;
 const networkFields: GalleryField[] = [
   detail,
@@ -295,7 +307,7 @@ const networkFields: GalleryField[] = [
     kind: "json",
     key: "graph",
     maxBytes: 32768,
-    label: "Nodes, road links and bridge spans",
+    label: "Nodes, roundabout radii, road links and bridge spans",
     group: "Director graph",
   },
   ...sectionFields,
@@ -309,7 +321,7 @@ export const interchange: GalleryBuilder = {
   featured: true,
   description:
     "Edit one XYZ network: clipped junctions, walking strips, curves, slopes, support and grade separation.",
-  tags: ["junction", "interchange", "roundabout", "flyover", "ramps", "street", "network"],
+  tags: ["junction", "interchange", "roundabout", "flyover", "divided avenue", "ramps", "street", "network"],
   fields: networkFields,
   presets: documents.map(([name, description, graph, edits]) => ({
     name,

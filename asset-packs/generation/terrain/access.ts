@@ -57,6 +57,12 @@ function landing(
     v = dz / len;
   const at = offset(frame, start.side, start.depth);
   const sign = Math.sign((at.x - side.a.x) * v - (at.z - side.a.z) * u);
+  if (side.banks) {
+    // The outward right normal of the signed axis is (v, -u).
+    // Only the bank facing this apron can receive its full contact.
+    const width = side.banks[sign < 0 ? 0 : 1];
+    if (!sign || !(width >= 0.8 && side.radius > width)) return;
+  }
   const nx = v * sign,
     nz = -u * sign;
   const rate = -(frame.nx * nx + frame.nz * nz);

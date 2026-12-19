@@ -4,8 +4,76 @@ import { fade, noise, type Knot } from "./fields";
 type Site = XZ &
   Pick<
     Knot,
-    "road" | "sea" | "wet" | "urban" | "settlement" | "major" | "field"
+    "road" | "sea" | "wet" | "urban" | "settlement" | "major" | "field" | "urbanity"
   >;
+
+/** @param seed - Town seed, shared between detached and garden stock.
+ * @param p - Absolute metres, independent of clipping and LOD.
+ * @returns Growth outside a meandering strip kept clear of new thickets. */
+export function mownMargin(seed: number, p: XZ) {
+  const bend = Math.abs(noise(seed ^ 167, p.x, p.z, 31) + 0.22 * noise(seed ^ 239, p.x, p.z, 13));
+  return 1 - fade(bend - 0.085, 0.115);
+}
+
+/** @param seed - Immutable map seed.
+ * @param p - Signed terrain distances at one absolute address.
+ * @param context - Effective district, never the whole-map style alone.
+ * @param layer - Understorey and pigment share the full belt; only the
+ * sheltered cores need another mature crown in a detached district.
+ * @returns Shared mature grove, shrub and soil potential in the gaps of
+ * modern residential districts. This is not permission to occupy space:
+ * only the final street/lot clearance can grant a root. */
+export function groveCover(
+  seed: number,
+  p: Site,
+  context?: Context,
+  layer: "ground" | "canopy" = "ground",
+): number {
+  // The intervening garden neighbourhoods already have a separate meadow
+  // and planted-vacancy pass. A sparse district, however, may lie well
+  // INSIDE the continuous city grade, where wilderness fades to zero.
+  const density = context?.density ?? 0.63;
+  const sparse = density > 0 && density < 0.32;
+  if (
+    context?.region !== "russia" ||
+    (context.era !== undefined && context.era !== "modern") ||
+    (!sparse && density < 0.54) ||
+    (context.industry ?? 0) >= 0.45 ||
+    context.urbanDetail === 0 ||
+    p.urban >= -13 ||
+    p.settlement <= 7 ||
+    p.road <= 7 ||
+    p.major <= 13 ||
+    p.sea <= 37 ||
+    p.wet <= 14 ||
+    p.field <= 6
+  )
+    return 0;
+  // Past the public shoulder, long irregular bands alternate with open
+  // ground. A second, smaller climate scale frays the edge of the grove.
+  // Do not let a change of season, LOD or page move the stems.
+  const belt =
+    noise(seed ^ 3787, p.x + 0.31 * p.z, p.z, 39) +
+    0.32 * noise(seed ^ 1087, p.x, p.z, 15);
+  const clear = (1 - fade(p.road - 7, 4)) * (1 - fade(-p.urban - 13, 10));
+  const civic =
+    (context.centrality ?? 0.28) * (0.54 + 0.3 * (context.cost ?? 0.4));
+  const potential = clear * (context.urbanDetail ?? 1) * (1 - civic);
+  if (!sparse) return potential * (0.28 + 0.72 * fade(0.2 - belt, 1.09));
+
+  // A thinning swathe, not a newly planted forest in every vacant yard.
+  // The same broad belt continues across district and page boundaries.
+  // Keep a shorter fringe either side of the core and let a sinuous
+  // clearing run through it. The rural stratum resumes on the outside.
+  const outskirts = (1 - fade(p.urbanity - 0.45, 0.45)) *
+    (1 - fade(density, 0.24)) * fade((context.centrality ?? 0.28) - 0.42, 0.24);
+  if (!outskirts || context.plantCover === 0) return 0;
+  // Taper the new stock to zero before the established garden threshold.
+  // Keep the same cut line there: the existing meadow takes over at 0.32.
+  const stand = mownMargin(seed, p) * fade(0.48 - belt, 0.93);
+  const ground = potential * outskirts * (context.plantCover ?? 1) * fade(density - 0.28, 0.04);
+  return ground * (layer === "canopy" ? 0.38 * stand * stand : 0.85 * stand);
+}
 
 /** @param seed - Planting district seed. @param p - Distances to the
  * nearest physical kerb and principal route in world metres. @param context -
@@ -84,6 +152,7 @@ export function verges(
       : 0;
   return Math.max(
     gardens,
+    channel === "soil" ? groveCover(seed, p, context) : 0,
     channel === "soil" ? island(seed, p, context) : 0,
     town *
       (context?.urbanDetail ?? 1) *

@@ -1,82 +1,12 @@
 import type { Draft, V } from "@scenurgy/buildings-pack/houses/draft";
 import { Elevation } from "../elevation";
-import type { Izba } from "./parameters";
+import { gableOpenings } from "./gable-openings";
+import { izbaRoofSection, type Izba } from "./parameters";
 
-/** Wall front and rear below a common gable. Board lengths reach the exact
- * rake line. Windows fit into its narrower upper chord, not the eave width. */
+/** Cloth of the gable and its optional drip roof keep separate identities. */
 function gable(e: Elevation, p: Izba, plate: number, rise: number, id: string) {
-  const { d } = e,
-    b = p.width / 2,
-    top = plate + rise;
-  d.face(
-    id,
-    "GableWall",
-    "wood",
-    [e.nx, 0, e.nz],
-    [e.at(-b, plate), e.at(0, top), e.at(b, plate)],
-    { parent: "roof" },
-  );
-  if (!d.level) {
-    const n = 2 * Math.ceil(b / p.plank);
-    for (let i = 0; i < n; i++) {
-      const a = -b + (i * 2 * b) / n,
-        c = a + ((2 * b) / n) * 0.94,
-        u = (a + c) / 2;
-      const height = rise * (1 - Math.max(Math.abs(a), Math.abs(c)) / b);
-      if (height > 0.005)
-        e.box(
-          "roof",
-          id + ".board" + String(i),
-          "GableBoard",
-          "wood",
-          u,
-          plate + height / 2,
-          0.012,
-          height > 0.01 ? c - a : (c - a) * 0.9,
-          height,
-          0.026,
-        );
-    }
-  }
-  const n = p.attic,
-    w = Math.min(0.77, (p.width * 0.39) / Math.max(1, n)),
-    h = Math.min(1.18, 0.42 * rise);
-  if (h > 0.32)
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.5 - n / 2) * w * 1.29,
-        v = plate + rise * 0.42,
-        key = id + ".window" + String(i);
-      d.group(key, "Window", e.at(u, v), "roof");
-      e.box(key, key + ".frame", "WindowFrame", "trim", u, v, 0.038, w, h, 0.11);
-      e.box(key, key + ".pane", "WindowPane", "glass", u, v, 0.103, w * 0.78, h * 0.8, 0.019);
-      if (d.level < 2) {
-        e.box(key, key + ".m", "GlazingBar", "light", u, v, 0.115, 0.032, h * 0.81, 0.018);
-        e.box(
-          key,
-          key + ".t",
-          "GlazingBar",
-          "light",
-          u,
-          v + h * 0.146,
-          0.115,
-          w * 0.79,
-          0.032,
-          0.018,
-        );
-        e.box(
-          key,
-          key + ".sill",
-          "WindowSill",
-          "accent",
-          u,
-          v - h * 0.5,
-          0.09,
-          w + 0.11,
-          0.08,
-          0.14,
-        );
-      }
-    }
+  const { d } = e, b = p.width / 2;
+  gableOpenings(e, p, plate, rise, id);
   if (p.apron > 0.025) {
     const a = Math.atan(0.3),
       run = p.apron;
@@ -131,17 +61,9 @@ function gable(e: Elevation, p: Izba, plate: number, rise: number, id: string) {
  * Each half has a continuous underdeck; corrosion can remove a finish
  * strip, never the entire support underneath a chimney or dormer. */
 export function crown(d: Draft, p: Izba, plate: number) {
-  const x = p.width / 2 + p.overhang,
-    z = p.depth / 2 + p.verge;
-  const hip = p.hip > 0,
-    inset = hip ? Math.max(p.verge + 0.33, p.hip * z * 0.96) : 0;
-  const ridge = z - inset,
-    slope = Math.tan((p.pitch * Math.PI) / 180),
-    rise = x * slope;
+  const { x, z, hip, inset, ridge, slope, rise, edge, top, skin: cover } = izbaRoofSection(p, plate);
   const sag = Math.min(0.47, 0.33 * rise) * (p.sag * 0.84 + 0.16 * p.abandonment);
-  const edge = plate + 0.05,
-    top = edge + rise,
-    opts = { parent: "roof" };
+  const opts = { parent: "roof" };
   d.group("roof", "Roof", [0, plate, 0], "building");
   d.box(
     "roof.plate",
@@ -192,7 +114,7 @@ export function crown(d: Draft, p: Izba, plate: number) {
         }
       };
       layer(-0.064, false);
-      if (d.level > 0 || !stripped) layer(0.018, true);
+      if (d.level > 0 || !stripped) layer(cover, true);
       else {
         // Expose broken-backed strips only over part of a slope.
         const t = 0.29 + 0.5 * d.random(part + ".remnant");
@@ -201,7 +123,7 @@ export function crown(d: Draft, p: Izba, plate: number) {
           "RoofPlane",
           "roof",
           outward,
-          [point(a, 0, 0.018), point(b, 0, 0.018), point(b, t, 0.018), point(a, t, 0.018)],
+          [point(a, 0, cover), point(b, 0, cover), point(b, t, cover), point(a, t, cover)],
           opts,
         );
       }
@@ -230,10 +152,10 @@ export function crown(d: Draft, p: Izba, plate: number) {
               "roof",
               outward,
               [
-                point(at, 0, 0.018),
-                point(m, 0, 0.018 + p.ribHeight),
-                point(m, 1, 0.018 + p.ribHeight),
-                point(at, 1, 0.018),
+                point(at, 0, cover),
+                point(m, 0, cover + p.ribHeight),
+                point(m, 1, cover + p.ribHeight),
+                point(at, 1, cover),
               ],
               opts,
             );
@@ -308,9 +230,9 @@ export function crown(d: Draft, p: Izba, plate: number) {
         "roof",
         [0, 1, sign],
         [
-          [-x, edge + 0.018, sign * z],
-          [x, edge + 0.018, sign * z],
-          [0, top + 0.018, sign * ridge],
+          [-x, edge + cover, sign * z],
+          [x, edge + cover, sign * z],
+          [0, top + cover, sign * ridge],
         ],
         opts,
       );

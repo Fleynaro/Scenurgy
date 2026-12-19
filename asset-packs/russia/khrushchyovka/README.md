@@ -10,9 +10,9 @@
 
 ## How it is built
 
-1. [Survey](survey.ts) uses right-handed metres with the origin at the footprint centre on grade, +Y up, +Z towards the entrances. Each of the `sections` repeats one stair module and two equal runs of apartment bays. Width is `sections × (coreWidth + 2 × bays × bayWidth)`. The occupied volume rises from `plinth` to `plinth + floors × storeyHeight`. A flat deck carries its own parapet; the pitched ridge rises by `depth/2 × tan(pitch)` above the wall plate. Eaves extend the roof slope, not the rise.
+1. [Survey](survey.ts) uses right-handed metres with the origin at the footprint centre on grade, +Y up, +Z towards the street. Each of the `sections` repeats one stair module and two equal runs of apartment bays. Width is `sections × (coreWidth + 2 × bays × bayWidth)`. The occupied volume rises from `plinth` to `plinth + floors × storeyHeight`. A flat deck carries its own parapet; the pitched ridge rises by `depth/2 × tan(pitch)` above the wall plate. Eaves extend the roof slope, not the rise.
 2. [Elevations](elevations.ts) use an outward chart per side. The end grid may be blind, centred or offset, independent of the two long facades. At Near, four wall returns leave a real opening; frames, sills, transoms and glass lie inside the reveal. A balcony stack is selected by bay and section. Each floor then chooses its own replacement joinery, clad or open guard, glazing and cover. A variation seed hashes feature addresses; adding a vent does not reroll a balcony.
-3. [Finishes](finishes.ts) declare physical stock independently of paint. Concrete has restrained aggregate, brick has staggered courses, weathered steel and intact enamel differ in roughness and metal content. Intrinsic lot tint, age, dirt, corrosion, replacement rate and glass haze are separate. No baked lighting. The [shared material path](../../../apps/client/gallery/rendering/README.md) reduces to tint/PBR in Eco, adds filtered pigment and roughness in Standard, fine relief in HD, and a higher-frequency band in Ultra HD. Quality never alters the floor plan or geometry LOD.
+3. [Finishes](finishes.ts) declare physical stock independently of paint. Concrete has fine aggregate. Choosing brick on either side suppresses that side’s panel joints (the joint widths are retained for changing back) and sharply reduces panel-scale repair tint. Brick uses staggered courses; weathered steel and intact enamel differ in roughness and metal content. Intrinsic lot tint, age, dirt, corrosion, replacement rate and glass haze are separate. No baked lighting. The [shared material path](../../../apps/client/gallery/rendering/README.md) reduces to tint/PBR in Eco, adds filtered pigment and roughness in Standard, fine relief in HD, and a higher-frequency band in Ultra HD. Quality never alters the floor plan or geometry LOD.
 4. **Window depth is optical.** Only intact apartment and stair panes receive stable opening keys. Eco and Standard use closed tinted glass; HD adds view-dependent room parallax, Ultra HD adds a nearer layer. Transparent balcony enclosures remain distinct. Entering destructible inspection disables the implied room to avoid ghost interiors. There is no navigable flat, corridor or artificial room behind each balcony.
 5. The [SDK operation](index.ts) is `russia:khrushchyovka`; its root type is `russia:Khrushchyovka`. The hierarchy descends through section, storey, bay and opening to named windows, glass, frames, handles, drains, treads and cladding. For example `front.s0.f1.right1.window.pane` is distinct from its wall. The surveyed foundation, opaque mass and projecting contact stock are anchored to a required level site. The exterior does not advertise a passage. Each entrance has its own post-build leaf control in Models, hinged at its left jamb with the handle following. The recessed backing remains closed.
 6. **Damage is opt-in in Models only.** The foundation remains fixed; glazing is brittle and separate from its frame. Occupied, unmodeled flats have one closed masonry core inset from the facades. The shared runtime handles repeated cuts, bounded sections and remaining support; neither structural certification nor damage persistence in saved Worlds is implied. The focused suite probes repeated end-wall cuts at all three levels and a pane independently of the door. Late debris motion and every possible edited fracture pattern have not been verified.
@@ -27,7 +27,7 @@ live controls for pieces of a broken lamp.
 
 The examples include pale panels, warm silicate brick, painted ochre with green guards, a three-storey brick walk-up, faded timber retrofits, renovated lemon plaster, open rails on cream brick and a sheet-roof study. They are ordinary [value records](gallery.ts). For a compact hybrid try the first preset, set `sections=1`, `finish=brick`, `seam=0`, `endFinish=plaster`, `roof=gable`, `roofing=metal`, `pitch=21`, `frontRate=1`, `interval=1`, `enclosure=0.3` and adjust the swatches.
 
-The [schema](parameters.ts) is authoritative for ranges, increments and sparse SDK defaults. A preset can override defaults. `seed` (1–99,999), `lod` (near, mid, far) and `destructible` (off by default) are Models controls in addition to the 84 construction and finish fields below. Scalar frequencies and blends use 0–1; counts are integral. Swatches are packed sRGB, displayed as hex.
+The [schema](parameters.ts) is authoritative for ranges, increments and sparse SDK defaults. A preset can override defaults. `seed` (1–99,999), `lod` (near, mid, far) and `destructible` (off by default) are Models controls in addition to the 85 construction and finish fields below. Scalar frequencies and blends use 0–1; counts are integral. Swatches are packed sRGB, displayed as hex.
 
 ### Section plan
 
@@ -94,7 +94,7 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 | Control        | Meaning                      | Domain      | Default |
 | -------------- | ---------------------------- | ----------- | ------- |
-| `frontRate`    | Entry-side stacks            | 0–1         | 0.65    |
+| `frontRate`    | Street-side stacks           | 0–1         | 0.65    |
 | `rearRate`     | Yard-side stacks             | 0–1         | 0.93    |
 | `interval`     | Stack spacing in bays        | 1–4         | 2       |
 | `offset`       | First balcony bay from stair | 0–3         | 1       |
@@ -113,6 +113,7 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 | Control         | Meaning                 | Domain          | Default  |
 | --------------- | ----------------------- | --------------- | -------- |
+| `roofAccess`    | Stair access on flat roofs | auto, hatch, headhouse, none | auto |
 | `roof`          | Roof form               | flat, gable     | flat     |
 | `pitch`         | Pitch                   | 7–28 °          | 14       |
 | `overhang`      | Eave projection         | 0.15–0.7 m      | 0.37     |
@@ -129,11 +130,14 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 | Control       | Meaning          | Domain      | Default |
 | ------------- | ---------------- | ----------- | ------- |
+| `entranceSide` | Residential stairs | `front` / `rear` | `front` |
 | `doorWidth`   | Entry leaf width | 0.83–1.26 m | 1.05    |
 | `canopyWidth` | Porch width      | 1.8–2.46 m  | 2.31    |
 | `canopyDepth` | Porch depth      | 1.12–2 m    | 1.52    |
 | `canopySlope` | Canopy slope     | 0–9 °       | 3       |
 | `stairRise`   | Target step rise | 0.12–0.21 m | 0.16    |
+
+`rear` puts the occupied stair cores, leaves and their full-height porch assemblies on the courtyard elevation (-Z). The optional grocery remains on the street elevation (+Z), with its own stair and entrance. The cold [approach survey](../urban/entrances.ts) signs normals and clearances in asset metres; the [independent shape measure](../urban/measure.ts) checks both directions from the actual pieces. The [game contact proof](../../../apps/client/games/drive/street-walk-up.ts) retains solid occupied and overhead volumes, with bounded clearance only along verified flights. A complete, measured ground path is still the separate site planner’s responsibility. See the [native regression](../../../tests/integration/vector/russian-dual-front-stock.test.ts) for Near/Mid/Far treads, contrast with ordinary stock, and negative controls.
 
 ### Palette
 
@@ -157,7 +161,7 @@ The [schema](parameters.ts) is authoritative for ranges, increments and sparse S
 
 ## Cost and reproduction
 
-For the first preset, seed 5318, the same geometry survey yields:
+The following captures and geometry counts are the recorded baseline before roof maintenance access was added (first preset, seed 5318):
 
 | Geometry | Triangles | Vertices | Geometry bytes | Material batches | Retained detail                                                              |
 | -------- | --------: | -------: | -------------: | ---------------: | ---------------------------------------------------------------------------- |
@@ -177,3 +181,31 @@ node tools/provider-fixtures/asset-review.mjs /tmp/khrushchyovka-review asset-pa
 ```
 
 Use a fresh output directory. The [capture plan](views.json) includes the two overviews and a close view of wood, coated frames, room depth and balcony glass.
+
+### Flat-roof maintenance access
+
+[Roof access](roof-access.ts) selects one stair landing per group of sections spanning up to 52 m. `auto` keeps low walk-ups on sheet-metal hatch curbs; taller blocks may have masonry stair headhouses, weighted by facing and repairs. A block uses one construction order. The metal cap slopes away from the parapet, with a folded return; headhouse doors face along the roof. Footprints respect the existing stack row and the parapet on the shallowest admitted roof. Access is exterior stock, not an open passage into a modeled stairwell. The large forms and material roles survive all geometry tiers; hinges and drip trim drop at Far. `none` or a gabled roof preserves the earlier stock exactly. These fixtures never alter an entrance, ground support or approach. Per installed unit the tested Near/Mid increment is 44 triangles; Far adds 20 triangles for a hatch or 32 for a headhouse. Neither variant adds a draw in the measured one-section panel recipe. See [the multi-seed geometry tests](../../../tests/integration/assets/russia-roof-access.test.ts).
+
+### Compact lower open balcony guards
+
+An open cantilever still uses the original slab, front rail and both posts. The
+lowest front balconies constrained to storeys 1–3 can optionally receive real
+square steel pickets and slab-supported returns held clear of the wall and glazing in the pedestrian projection.
+Profiles reuse the chosen native open-versus-glazed retrofit and existing
+picket-count parameter; enclosed balconies, rear elevations, upper floors, doors,
+support, Models and World Far remain unchanged. The entire group of eligible
+openings on a facade stays coarse if there are more than two. The experimental
+full-stock builder `buildWalkUpLowGuards` remains a source comparison; the World
+uses `buildWalkUpGuardOverlay` to project only the new steel. One approved
+occurrence per uncropped Near/Mid page gets a separate guarded draw after the
+existing recess lease. Private primary frontage only: no explicit pins or
+secondary courtyard stock. The native steel shadows the building normally but
+does not add contact surfaces or collision. See the [page budget and scope](../../generation/README.md).
+
+Typology (not replicas or texture sources): original location photographs at
+[Perm, Shosse Kosmonavtov 80](https://domophoto.ru/photo/243349/) and
+[Samara, Morisa Toreza 48](https://domophoto.ru/photo/139215/) show different
+maintenance and balcony treatments within the 1-464A family. Preserve the
+authored mixture of closed renovations and open guards instead of decorating
+every bay alike. No real instance's material image, pattern or measurements
+are imported from these photos.

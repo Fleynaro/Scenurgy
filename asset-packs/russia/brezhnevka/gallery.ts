@@ -268,8 +268,9 @@ const presets = [
 ];
 
 /** @param values - Editable gallery assignment. @param damage - Extra data
- * only on demand in Flight. @returns Renderer-ready batches for one LOD. */
-async function build(values: GalleryValues, damage = false) {
+ * only on demand in Flight. @param streetRelief - Use a compact local street facade.
+ * @returns Renderer-ready batches for one LOD. */
+async function build(values: GalleryValues, damage = false, streetRelief = false) {
   const { seed, lod, ...pins } = values;
   const level = ["near", "mid", "far"].indexOf(String(lod));
   if (
@@ -283,7 +284,7 @@ async function build(values: GalleryValues, damage = false) {
   const p = decodeBrezhnevka(pins);
   const [{ surveyBrezhnevka }, { brezhnevkaPalette, brezhnevkaSubstances, pigment }, { project }] =
     await Promise.all([import("./survey"), import("./finishes"), import("../architecture")]);
-  const { d } = surveyBrezhnevka(p, seed, level, true);
+  const { d } = surveyBrezhnevka(p, seed, level, true, undefined, streetRelief);
   return project(
     d,
     brezhnevkaSubstances(p),
@@ -309,8 +310,16 @@ async function build(values: GalleryValues, damage = false) {
     damage
       ? new Set(Array.from({ length: p.sections }, (_, i) => "section" + String(i + 1) + ".core"))
       : undefined,
+    { ...p, localizedRepairs: p.roof === "flat" },
   );
 }
+/** @param values - Same admitted Brezhnevka controls as the normal stock.
+ * @param seed - Exact native supplier seed. @returns Far envelope with
+ * bounded three-dimensional street reveals. Not selected by World yet. */
+export function buildBrezhnevkaStreet(values: GalleryValues, seed: number) {
+  return build({ ...values, seed, lod: "far" }, false, true);
+}
+
 const card: GalleryBuilder = {
   id: "brezhnevka",
   name: "Brezhnevka · Брежневка",

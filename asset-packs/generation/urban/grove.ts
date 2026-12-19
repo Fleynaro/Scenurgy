@@ -1,3 +1,4 @@
+import { coversGroveTrail, type groveTrail } from "./grove-path";
 import type { Instance, Lod, Surface } from "../contracts";
 import { dice } from "../core";
 import { foliageMap } from "../core/foliage";
@@ -114,10 +115,12 @@ export function spinney(lot: Parcel, seed: number, rise: number): Slot[] {
  * @param surface - Real rendered soil elevation, including city relief.
  * @param seed - Permanent district seed. @param lod - Density projection.
  * @returns A single non-colliding set of shaded blade and brush clusters.
+ * @param trail - Only the installed native path masks the real plant fans.
  * The same deterministic patch centres survive Mid; Far retains just
  * native canopy. The two grass fans per bed read at oblique street views.
  * Positions are measured at both endpoints, not on a nominal house deck. */
-export function rough(lot: Parcel, surface: Surface, seed: number, lod: Lod): Instance | undefined {
+export function rough(lot: Parcel, surface: Surface, seed: number, lod: Lod,
+  trail?: NonNullable<ReturnType<typeof groveTrail>>["exclusion"]): Instance | undefined {
   const { id, at, yaw, context, width, depth } = lot;
   const detail = (context.urbanDetail ?? 1) * (1 - (context.snow ?? 0));
   if (lod === 2 || detail <= 0) return;
@@ -153,6 +156,7 @@ export function rough(lot: Parcel, surface: Surface, seed: number, lod: Lod): In
     const height = (brush ? 0.93 : loose || border ? 0.62 : 0.35) * (0.6 + age * 0.7);
     const span = (brush ? 0.64 : loose || border ? 0.56 : 0.47) * (lod === 1 ? 1.13 : 1);
     const tile = brush ? (hue < 0.19 ? 2 : 3) : hue < 0.6 ? 0 : 1;
+    if (trail && coversGroveTrail(trail, offset(at,yaw,x,z), Math.SQRT2 * span)) continue;
     for (let face = 0; face < (lod === 0 ? 2 : 1); face++) {
       const a = angle + face * 1.57,
         ix = positions.length / 3;
@@ -200,6 +204,7 @@ export function rough(lot: Parcel, surface: Surface, seed: number, lod: Lod): In
       const chance = roll(),
         angle = roll() * 2.4 - 0.95;
       if (chance > detail * (loose ? 0.52 : 0.98) || (lod === 1 && j % 2)) continue;
+      if (trail && coversGroveTrail(trail, offset(at,yaw,x,z), .69)) continue;
       const a = positions.length / 3;
       for (const end of [-1, 1]) {
         const px = x + end * 0.51 * Math.cos(angle),

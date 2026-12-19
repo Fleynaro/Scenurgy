@@ -2,7 +2,7 @@
 
 [Asset packs](../README.md) · [Requirements](AGENTS.md) · [Workshop](workshop/README.md) · [Public API](index.ts) · [Models](gallery.ts) · [Fixture matrix](../../tests/integration/assets/public-space.test.ts)
 
-Nine independent civic landmarks, play structures and court fixtures. Each invocation returns one measured object. The [Models checks](../../tests/integration/assets/public-space-interactions.test.ts) exercise post-build clock hands, individual swing seats, a coupled fountain distributor and actual powered inlays. These local controls never alter the static Site editions. A swing with multiple seats shares one beam; a goal includes its own return and cords. There is no park, plaza, street or court layout, automatic scatter, character animation or internal placement solver here. Streetscape still owns shelters, seats and curb furniture; Routes owns connections and paths.
+Twelve independent civic landmarks, play structures, court fixtures and amusement components. The [observation wheel](observation-wheel/README.md) and [ticket landing](ride-entry/README.md) share a boarding datum and independent [motion checks](../../tests/integration/assets/public-space-rides.test.ts). The [carousel pavilion](carousel/README.md) couples a revolving floor to alternating vertical saddle strokes. Each invocation returns one measured object. The [Models checks](../../tests/integration/assets/public-space-interactions.test.ts) exercise post-build clock hands, individual swing seats, a coupled fountain distributor and actual powered inlays. These local controls never alter the static Site editions. A swing with multiple seats shares one beam; a goal includes its own return and cords. There is no park, plaza, street or court layout, automatic scatter, character animation or internal placement solver here. Streetscape still owns shelters, seats and curb furniture; Routes owns connections and paths.
 
 | Builder                                      | Controls excluding LOD | Editable presets | Default near / mid / far triangles |
 | -------------------------------------------- | ---------------------: | ---------------: | ---------------------------------: |
@@ -15,12 +15,17 @@ Nine independent civic landmarks, play structures and court fixtures. Each invoc
 | [Climbing frame](climbing-frame/README.md)   |                     20 |                4 |                12864 / 8040 / 3624 |
 | [Sports goal](sports-goal/README.md)         |                     23 |                4 |                  5280 / 2248 / 456 |
 | [Basketball hoop](basketball-hoop/README.md) |                     28 |                4 |                  5584 / 3776 / 464 |
+| [Observation wheel](observation-wheel/README.md) | 23 | 4 | 36896 / 19456 / 7136 |
+| [Ticket landing](ride-entry/README.md) | 23 | 4 | 6912 / 2928 / 944 |
+| [Pavilion carousel](carousel/README.md) | 28 | 4 | 36032 / 21040 / 7656 |
+
+The [sandpit](sandpit/README.md) and [play slide](slide/README.md) add two family-play options without allocating a new park or changing neighbouring road access.
 
 ## Using and checking the pack
 
-Install `publicSpace.current` from `@scenurgy/public-space-pack` for schema 1, edition 1.1.0 (retained 1.0.0 keeps its initial eight operations). The editor auto-discovers `gallery.ts`. Each card calls the same provider as the linked operation, not a preview-only approximation. Choose **Public Space** in Models. All examples in the linked leaf READMEs show native Models captures, not concept images.
+Install `publicSpace.current` from `@scenurgy/public-space-pack` for schema 1, edition 1.4.0 (retained 1.0.0 keeps its initial eight operations; 1.1.0 retains all nine including the statue; 1.2.0 keeps the wheel and admission landing; 1.3.0 retains all twelve including the carousel). The editor auto-discovers `gallery.ts`. Each card calls the same provider as the linked operation, not a preview-only approximation. Choose **Public Space** in Models. See individual leaf notes for available native captures.
 
-Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the root. The focused matrix covers all 36 presets at three requested levels, held-out combinations, opposite alternating limits, invalid controls, replay tampering, low leases, cancellation, deterministic geometry, aperture picks and structural seating. The default visual review uses near perspective, front, rear, both sides, and matching mid/far perspective. Captures used local Chromium software rendering. These checks do not establish device frame budgets, contact safety, live play, NPC perception, collision engine cooking or World publication.
+Run `npm exec vitest run tests/integration/assets/public-space.test.ts` from the root. The focused matrix covers all fixture presets at three requested levels, held-out combinations, opposite alternating limits, invalid controls, replay tampering, low leases, cancellation, deterministic geometry, aperture picks and structural seating. The default visual review uses near perspective, front, rear, both sides, and matching mid/far perspective. Captures used local Chromium software rendering. These checks do not establish device frame budgets, contact safety, live play, NPC perception, collision engine cooking or World publication.
 
 ## Use in a generated world
 

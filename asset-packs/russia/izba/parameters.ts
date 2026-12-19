@@ -67,6 +67,8 @@ const porch = {
   stairRise: m("Target stair rise", 0.17, 0.13, 0.2),
   railing: range("Side rail height", 0.82, 0, 1.12),
   balusters: count("Rail spindles / metre", 6, 2, 10),
+  porchShelter: choice("Entrance side screening", "auto", "open", "left", "right", "both"),
+  screenHeight: m("Boarded screen height above deck", 1.42, 1.12, 1.74, 0.02),
   balcony: range("Upper street balcony / width · zero disables", 0),
 };
 const condition = {
@@ -137,4 +139,22 @@ export function decodeIzba(source: unknown): Izba {
       error instanceof Error ? error.message : "Invalid settings",
     );
   }
+}
+
+/** @param p - Decoded wall and roof controls.
+ * @param plate - Finished top of the wall, above the foundation datum.
+ * @returns Native timber roof section. Local Z runs along the ridge. The
+ * verge extends each gable, independently of the lateral eave overhang.
+ * Settling changes the middle of the ridge but never its two endpoints.
+ * Planning workers can ask for the outer profile without loading a draft. */
+export function izbaRoofSection(p: Izba, plate = p.plinth + p.floors * p.storeyHeight) {
+  const x = p.width / 2 + p.overhang,
+    z = p.depth / 2 + p.verge;
+  const hip = p.hip > 0,
+    inset = hip ? Math.max(p.verge + 0.33, p.hip * z * 0.96) : 0;
+  const ridge = z - inset,
+    slope = Math.tan((p.pitch * Math.PI) / 180),
+    rise = x * slope;
+  const edge = plate + 0.05;
+  return { x, z, hip, inset, ridge, slope, rise, edge, top: edge + rise, skin: 0.018 };
 }

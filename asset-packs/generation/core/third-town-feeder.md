@@ -1,0 +1,7 @@
+# Optional dry feeder to an existing inter-town road
+
+Once the established seeded approaches and ordinary town pairs have been elected, one otherwise isolated compact editor town may join an accepted local inter-town road. This is one dry subordinate road per parent corridor, not a new graph of settlements. No pre-existing generated pair or signed line is replaced. If several towns can make a genuine dry approach, the shortest proven approach wins; IDs break ties and ownership does not depend on a viewport.
+
+Use a nearly straight existing station away from town mouths. Keep the old centreline and surface profile, and preserve both original motor arms in the native T. The spur stays two-lane but narrower than its receiving road. A wrong apparent touch, two overlapping proposals, a nearby bridge, collapsed street access, wet terrain or a signed reserve is a reason to withhold a branch. At the third town, the same real socket and collector reach checks used by other rural entrances still apply. A lower-priority branch never consumes road reserve that an older route already uses.
+
+The integrated scenarios compare the old line coordinates in both owner scan orders, prove all three original town mouths are reachable by walking the emitted dry motor graph, and verify the new T and its old road arms in the actual route/tyre meshes. The rule does not create rail crossings or another freshwater bridge.

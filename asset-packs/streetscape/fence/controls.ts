@@ -54,3 +54,17 @@ export const controls = {
 
 /** The gate leaf owns this local control; its path selects the surveyed bay. */
 export const swingControl = "swing";
+
+/** New edition-only controls. Legacy pinned editions never receive these dials. */
+export const industrialControls = {
+  ...controls,
+  panelPattern: stockChoice("Bay construction", "standard", "precast-rhombus", "precast-flat"),
+  panelThickness: range("Cast panel thickness", 0.13, 0.08, 0.24, 0.01, "m"),
+  panelRelief: range("Cast relief projection", 0.06, 0, 0.10, 0.005, "m"),
+  panelColumns: count("Mould cells along the bay", 7, 3, 9),
+  panelRows: count("Mould cells by height", 4, 2, 5),
+  reverseRelief: toggle("Cast pattern on both faces", false),
+  concrete: tint("Cast concrete pigment", 0xa8aaa6),
+  gatewayMode: stockChoice("Separate gateway", "none", "vehicle", "pedestrian"),
+  gatewayWidth: range("Clear gateway span (0 auto)", 0, 0, 9.2, 0.01, "m", "Layout"),
+};

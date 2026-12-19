@@ -3,13 +3,14 @@ import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 const n = 256,
   height = 128;
 let pixels: Uint8Array | undefined, scrub: Uint8Array | undefined;
+let twig: Uint8Array | undefined;
 let leafSeed = 0;
 
 /** @returns Two clipped grass silhouettes and an opaque strip for the
  * clipped hedgerow. Roots run along the bottom, tips curve outwards;
  * different blade lengths, cross-section and pigment break up the edge.
  * Coverage writes depth without giving a stalk its own mesh or collider. */
-function leaves(wild = false) {
+function leaves(wild = false, sprig = false) {
   const image = new Uint8Array(n * height * 4);
   let rng = 3737;
   const noise = () => {
@@ -92,10 +93,15 @@ function leaves(wild = false) {
       if (x < 1 || x >= 63 || y < 0 || y > 91) return;
       stain(4 * ((127 - y) * n + x + 128 + 64 * tile), r, g, b);
     }
-    for (let j = 0; j < 26; j++) {
-      const offset = noise() * 2 - 1;
-      const h = (52 + noise() * 33) * (1 - 0.38 * Math.abs(offset));
-      const start = 31 + 12 * offset,
+    // Lean shoots are viewed through one another. A whole hedge of 26
+    // stems on each of them instead closes every gap into an opaque wall.
+    // Conserve both grass tiles and their RNG, including on a mixed page.
+    const stems = sprig ? 3 : 26;
+    for (let j = 0; j < stems; j++) {
+      const offset = sprig ? (j - 1) * 0.79 + (noise() - 0.5) * 0.21 : noise() * 2 - 1;
+      const h = sprig ? 81 + noise() * 5 - Math.abs(offset) * 24 :
+        (52 + noise() * 33) * (1 - 0.38 * Math.abs(offset));
+      const start = 31 + (sprig ? 5 : 12) * offset,
         lean = 15 * offset;
       for (let k = 0; k < h; k++) {
         const t = k / h;
@@ -161,10 +167,12 @@ function leaves(wild = false) {
 
 /** @param uv - Each fan or flower bed occupies a quarter of the atlas; hedges use its header.
  * @param wild - Substitute volunteers and leafy sprays for the two garden cultivars.
+ * Use "sprig" for a single airy twig on a stem, not an entire hedge.
  * @returns A transferable view. Keep the master local: an evicted page
  * must not detach the foliage on a later page in this worker. */
-export function foliageMap(uv: number[], wild = false): GallerySurfaceMap {
-  const source = wild ? (scrub ??= leaves(true)) : (pixels ??= leaves());
+export function foliageMap(uv: number[], wild: boolean | "sprig" = false): GallerySurfaceMap {
+  const source = wild === "sprig" ? (twig ??= leaves(true, true)) :
+    wild ? (scrub ??= leaves(true)) : (pixels ??= leaves());
   return {
     width: n,
     height,

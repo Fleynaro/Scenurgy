@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "russia",
+      "model": "private-home",
+      "preset": 0,
+      "file": "brick-front.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "camera": [
+        13.5,
+        5.2,
+        23.4,
+        0,
+        3.8,
+        0.5,
+        0.62
+      ],
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "private-home",
+      "preset": 2,
+      "file": "plaster-front.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "camera": [
+        18.3,
+        4.8,
+        26.8,
+        2,
+        3.6,
+        0.5,
+        0.62
+      ],
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "private-home",
+      "preset": 1,
+      "file": "blue-side.jpg",
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "camera": [
+        -17.3,
+        6.9,
+        22.4,
+        0,
+        2.9,
+        0,
+        0.62
+      ],
+      "context": true
+    },
+    {
+      "pack": "russia",
+      "model": "private-home",
+      "preset": 0,
+      "file": "brick-far.jpg",
+      "quality": "hd",
+      "geometryQuality": "standard",
+      "camera": [
+        13.5,
+        5.2,
+        23.4,
+        0,
+        3.8,
+        0.5,
+        0.62
+      ],
+      "values": {
+        "lod": "far"
+      },
+      "context": true
+    }
+  ]
+}

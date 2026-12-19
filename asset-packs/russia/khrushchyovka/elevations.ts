@@ -1,3 +1,5 @@
+import { recessedPanel } from "./recess";
+import { walkUpPorch } from "./site";
 import { bookGate } from "@scenurgy/buildings-pack/architecture";
 import type { Finish } from "@scenurgy/buildings-pack/houses/draft";
 import type { Block } from "./parameters";
@@ -6,7 +8,8 @@ import type { Elevation } from "../elevation";
 
 /** Glazing belongs to the opening, not to an entire elevation. Across LODs
  * the intact glazing retains its own ID; glazing bars are separate features.
- * @param bottom - Sill elevation above grade in metres, not above the storey. */
+ * @param bottom - Sill elevation above grade in metres, not above the storey.
+ * @param privateRoom - Domestic covering opt-in from the pedestrian-facing ground bay. */
 function sash(
   e: Elevation,
   p: Block,
@@ -17,6 +20,8 @@ function sash(
   h: number,
   landing: boolean,
   door: boolean,
+  recessed = false,
+  privateRoom = false,
 ) {
   const { d } = e,
     id = parent + ".window",
@@ -24,17 +29,30 @@ function sash(
   // The reduced wall is a closed single slab. Bring its window proxy to
   // the front only in that representation; do not push a real glass pane
   // behind an opaque wall or project the room over the surrounding frame.
-  const z = d.level === 0 ? -p.reveal : 0.014;
+  const z = !d.level || recessed ? -p.reveal : 0.014;
   const f = p.frame,
     m: Finish = d.random(id + ".new") < p.replacement ? "trim" : "wood";
-  d.group(id, "Window", e.at(u, y, z), parent, landing ? "landing" : undefined);
+  d.group(id, "Window", e.at(u, y, z), parent,
+    landing ? "landing" : privateRoom ? "residential-private" : undefined);
   if (d.level === 0) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012);
-  else e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h);
-  if (d.level === 2) return;
-  const frame = (suffix: string, x: number, cy: number, width: number, height: number) => {
+  else {
+    // The native joinery overlaps the full pane in Near. For the thin
+    // section the only exposed pane is the matching clear rectangle.
+    const frame = recessed ? 2 * f : 0;
+    e.face(id, id + ".pane", "WindowPane", "glass", u, y, z, w - frame, h - frame);
+  }
+  // A window without its central division reads as a black opening in
+  // the street projection. Keep the exact same two- or three-light cut
+  // with one quad per bar. The opaque glass remains one room chart.
+  const frame = (suffix: string, x: number, cy: number, width: number, height: number, outer = false) => {
     const part = id + "." + suffix;
     if (!d.level) e.box(id, part, "WindowFrame", m, x, cy, z + 0.02, width, height, 0.072);
-    else e.face(id, part, "WindowFrame", m, x, cy, z + 0.012, width, height);
+    else {
+      // The street bevel hides the outer half of the replacement casing.
+      // Leave the resilient central bars at the pane, inside the reveal.
+      const depth = recessed && outer ? z * 0.5 : z + 0.012;
+      e.face(id, part, "WindowFrame", m, x, cy, depth, width, height);
+    }
   };
   const triple = !landing && !door && d.random(id + ".three") < p.triple;
   const split = u + w * (p.paneRatio - 0.5);
@@ -42,11 +60,14 @@ function sash(
     for (const side of [-1, 1])
       frame(side < 0 ? "leftBar" : "rightBar", u + (side * w) / 6, y, f, h);
   else frame("bar", split, y, f, h);
-  if (d.level) return;
+  // In the city the outside sash contour is the visual difference
+  // between a cast opening and a black hole. Skip only concealed doors.
+  if (d.level === 2 && door) return;
   for (const sign of [-1, 1]) {
-    frame(sign < 0 ? "left" : "right", u + (sign * (w - f)) / 2, y, f, h);
-    frame(sign < 0 ? "bottom" : "top", u, y + (sign * (h - f)) / 2, w - 2 * f, f);
+    frame(sign < 0 ? "left" : "right", u + (sign * (w - f)) / 2, y, f, h, true);
+    frame(sign < 0 ? "bottom" : "top", u, y + (sign * (h - f)) / 2, w - 2 * f, f, true);
   }
+  if (d.level) return;
   if (landing || d.random(id + ".vent") < p.transoms) {
     const span = landing ? w : triple ? w / 3 : p.paneRatio * w;
     frame("transom", u + (span - w) / 2, y + 0.21 * h, span, 0.73 * f);
@@ -127,7 +148,9 @@ function balcony(
     t + 0.07,
     true,
   );
-  if (covered)
+  if (covered && d.level === 2)
+    e.face(id, id + ".guard", "BalconyPanel", skin, u, base + h / 2, t, w - 0.026, h);
+  else if (covered)
     e.box(id, id + ".guard", "BalconyPanel", skin, u, base + h / 2, t - 0.025, w - 0.026, h, 0.05);
   else if (d.level < 2) {
     const skip = d.level ? 3 : 1;
@@ -145,13 +168,41 @@ function balcony(
         0.028,
       );
   }
-  e.box(id, id + ".rail", "Handrail", "rail", u, base + h, t - 0.025, w, 0.055, 0.06);
-  // Thin edge returns remain on the medium model. The far silhouette is
-  // carried by the slab, front treatment and the glazing on closed bays.
+  if (closed && d.level === 2)
+    e.face(id, id + ".rail", "Handrail", "rail", u, base + h, t + 0.005, w, 0.055);
+  else e.box(id, id + ".rail", "Handrail", "rail", u, base + h, t - 0.025, w, 0.055, 0.06);
+  const height = p.storeyHeight - 0.155 - h;
+  // Return both the infill and its upper lights to the actual facade.
+  // In an oblique city view a front-only screen reads as a floating sign.
+  // Exchange the unseen box faces for two properly wound side charts.
   for (const s of [-1, 1]) {
     const side = s < 0 ? "left" : "right",
       x = u + s * (w / 2 - 0.023);
-    if (d.level < 2) {
+    if (d.level === 2 && covered) {
+      const cheek = (glazed: boolean) => {
+        const start = glazed ? base + h : base,
+          end = start + (glazed ? height : h),
+          extent = glazed ? t - 0.054 : t,
+          outer = u + s * (w / 2 - (glazed ? 0.0325 : 0.013)),
+          left = s > 0 ? extent : 0,
+          right = extent - left;
+        d.face(
+          id + "." + side + (glazed ? "" : "Guard"),
+          glazed ? "BalconyGlazing" : "BalconyPanel",
+          glazed ? "tile" : skin,
+          [s * e.nz, 0, -s * e.nx],
+          [
+            e.at(outer, start, left),
+            e.at(outer, start, right),
+            e.at(outer, end, right),
+            e.at(outer, end, left),
+          ],
+          { parent: id },
+        );
+      };
+      cheek(false);
+      if (closed) cheek(true);
+    } else if (d.level < 2) {
       if (covered)
         e.box(
           id,
@@ -241,11 +292,20 @@ function balcony(
           0.018,
         );
   }
-  const height = p.storeyHeight - 0.155 - h;
   if (closed) {
     const mid = base + h + height / 2;
-    e.box(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.06, w - 0.065, height, 0.012);
-    if (d.level < 2) {
+    if (d.level === 2) {
+      // All reduced charts keep the actual stock IDs. Never project
+      // another room onto tenant glazing in front of the apartment.
+      e.face(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.054, w - 0.065, height);
+      for (let i = 0; i <= p.lights; i++)
+        e.face(id, id + ".mullion" + String(i), "WindowFrame", frame,
+          u + (w - 0.06) * (i / p.lights - 0.5), mid, t - 0.008, 0.06, height);
+      e.face(id, id + ".head", "WindowFrame", frame, u, mid + (height - 0.065) / 2, t - 0.008, w, 0.065);
+      if (d.random(id + ".vent") < p.transoms)
+        e.face(id, id + ".light", "WindowFrame", frame, u, mid + height * 0.26, t - 0.011, w, 0.044);
+    } else {
+      e.box(id, id + ".front", "BalconyGlazing", "tile", u, mid, t - 0.06, w - 0.065, height, 0.012);
       for (const s of [-1, 1])
         e.box(
           id,
@@ -339,20 +399,21 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
   const { d } = e,
     id = parent + ".entrance",
     w = p.doorWidth,
-    base = p.plinth;
+    base = p.plinth,
+    path = walkUpPorch(p);
   d.group(id, "Entrance", e.at(u, base), parent);
   const open = 1.5,
     from = d.shapes.length,
     leaf = id + ".door",
     handle = id + ".handle";
-  e.box(id, leaf, "EntranceDoor", "dark", u, base + 1.035, 0.028, w, 2.07, 0.06);
+  e.box(id, leaf, "EntranceDoor", "dark", u, base + 1.035, path.leaf, w, 2.07, 0.06);
   if (!d.level)
     e.box(id, handle, "DoorHandle", "metal", u + w * 0.34, base + 1, 0.09, 0.045, 0.24, 0.065);
   bookGate(d, [id], "Open entrance " + String(entranceNumber), 0, [
-    { from, pivot: e.at(u - w / 2, base, 0.028), radians: -open, parts: new Set([leaf, handle]) },
+    { from, pivot: e.at(u - w / 2, base, path.leaf), radians: -open, parts: new Set([leaf, handle]) },
   ]);
-  const cw = p.canopyWidth,
-    t = p.canopyDepth,
+  const cw = path.landingWidth,
+    t = path.landingDepth,
     rise = (p.canopySlope * Math.PI) / 180;
   e.box(
     id,
@@ -381,7 +442,6 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
     0.075,
   );
   e.box(id, id + ".landing", "StairLanding", "stone", u, base / 2, t / 2, cw, base, t, true);
-  if (d.level === 2) return;
   if (!d.level)
     for (const s of [-1, 1]) {
       const x = u + s * (cw / 2 - 0.09);
@@ -396,7 +456,7 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
         { parent: id },
       );
     }
-  const n = Math.ceil(base / p.stairRise);
+  const n = path.steps;
   for (let i = 1; i < n; i++) {
     const h = (base * (n - i)) / n;
     e.box(
@@ -406,13 +466,16 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
       "stone",
       u,
       h / 2,
-      t + (i - 0.5) * 0.29,
-      cw * 0.9,
+      t + (i - 0.5) * path.toe,
+      path.treadWidth,
       h,
-      0.29,
+      path.toe,
       true,
     );
   }
+  // The physical approach uses these same treads at every LOD.
+  // Only subordinate joinery can be omitted from the native Far model.
+  if (d.level === 2) return;
   for (const s of [-1, 1])
     e.box(
       id,
@@ -447,7 +510,8 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
 /** A bay owns a complete panel with its aperture cut into four constant-depth
  * strips. At Mid and Far use only the outer rectangle plus a glass proxy.
  * @param width - Span between panel axes. @param stack - Vertical balcony stack.
- * @param end - Short return treatment. @param blind - End panel without an aperture. */
+ * @param end - Short return treatment. @param blind - End panel without an aperture.
+ * @param pedestrianPrivacy - The resolver opted the primary domestic frontage into ground-window coverings. */
 export function bay(
   e: Elevation,
   p: Block,
@@ -461,14 +525,22 @@ export function bay(
   blind = false,
   shift = 0,
   entranceNumber = 1,
+  streetReveal = false,
+  pedestrianPrivacy = false,
 ) {
   const { d } = e,
     y = p.plinth + floor * p.storeyHeight,
     h = p.storeyHeight;
-  const seam = end ? p.endSeam : p.seam,
+  // A continuous masonry bond replaces prefabricated sealant altogether.
+  // Do this per elevation: a brick return need not imply a brick frontage.
+  const brick = (end ? p.endFinish : p.finish) === "brick";
+  const seam = brick ? 0 : end ? p.endSeam : p.seam,
     role: Finish = end ? "beam" : stair ? "plaster" : "wall";
   const entrance = stair && floor === 0;
   const hasBalcony = stack && floor + 1 >= p.startFloor;
+  // Use the physical storey and programme rather than a surface-name test.
+  // Stair lights and balcony joinery keep their original optical profiles.
+  const privateRoom = pedestrianPrivacy && floor === 0 && !stair && !end && !hasBalcony;
   const aw = entrance
     ? p.doorWidth
     : stair
@@ -492,6 +564,22 @@ export function bay(
     e.at(u, y),
     parent.slice(0, parent.lastIndexOf(".")),
   );
+  // Keep the occupied core closed and the ordinary Far shell unchanged.
+  // A balcony assembly has a different sill and insulated leaf; this
+  // first street profile only simplifies ordinary windows and stair lights.
+  if (streetReveal && d.level === 2 && !end && !entrance && !hasBalcony && !blind) {
+    recessedPanel(
+      e,
+      parent,
+      role,
+      { x: u, y: y + h / 2, width, height: h },
+      { x: u + shift, y: bottom + ah / 2, width: aw, height: ah },
+      p.frame,
+      p.reveal,
+    );
+    sash(e, p, parent, u + shift, bottom, aw, ah, stair, false, true, privateRoom);
+    return;
+  }
   // Backing plane is recessed below the joint. Return walls stop at the
   // front/back liners so their internal faces do not z-fight at corners.
   const depth = end ? 0.28 : 0.29;
@@ -544,6 +632,6 @@ export function bay(
     porch(e, p, parent, u, entranceNumber);
     return;
   }
-  sash(e, p, parent, u + shift, bottom, aw, ah, stair, hasBalcony);
+  sash(e, p, parent, u + shift, bottom, aw, ah, stair, hasBalcony, false, privateRoom);
   if (hasBalcony) balcony(e, p, parent, u, y, width, floor === p.floors - 1);
 }

@@ -1,10 +1,12 @@
-import { ContextConflict, historicalLand, corridorIssues, type HistoricLand } from "./era";
+import { ContextConflict, historicalLand, landUseSurvey, quietDensitySurvey, corridorIssues, type HistoricLand } from "./era";
 import type {
   Area,
   Bounds,
   Context,
   Feature,
   Issue,
+  LandUseQuery,
+  Line,
   Need,
   Page,
   VectorMap,
@@ -12,7 +14,12 @@ import type {
 } from "../contracts";
 import { validateMap } from "./admission";
 import { boundsOf, dice, LIMITS, pageBounds, pointInPolygon, segmentDistance } from "./geometry";
-import { completionReach, extendRoad, macroFeatures } from "./macro";
+import { completionReach, extendRoad, macroFeatures, ruralContinuations } from "./macro";
+import { continueRivers } from "./river-continuation";
+import { continueRoads, type RuralReceiver } from "./road-continuation";
+import { authoredTownExits } from "./authored-town-exits";
+import { publicTownPorts, ruralBridge, ruralPort } from "./road-ports";
+import { caveReservations, surfaceFor } from "../terrain";
 import {
   compareId,
   expand,
@@ -31,6 +38,23 @@ export type Obligation = Readonly<{
   floor?: number;
   points: readonly XZ[];
   area?: Area;
+  optional?: true;
+  /** A site on a surveyed authored road must be set before local neighbourhood infill. */
+  streetPriority?: "before-local-layout";
+  /** One short surveyed apron between the compound gate and the outer kerb. */
+  approach?: Readonly<{
+    at: XZ; width: number; depth: number; yaw: number;
+    /** Wider street-side opening, metres; `width` stays the native gate width. */
+    precinct?: Readonly<{ mouth: number }>;
+    /** A separately drawn public sports site requires native pedestrian fitting. */
+    sports?: true;
+    /** A named mixed-district fair must physically meet authored street stock. */
+    amusement?: true;
+    /** Original authored corridor for native venue fitting. */
+    stadiumStreet?: Readonly<{ id: string; width: number }>;
+    /** Authored industrial gate street; only a measured lowered kerb can host it. */
+    industrialStreet?: Readonly<{ id: string; width: number }>;
+  }>;
 }>;
 
 type WeightedTriangle = Readonly<{ a: XZ; b: XZ; c: XZ; sum: number }>;
@@ -145,7 +169,7 @@ function requirements(map: VectorMap): readonly Obligation[] {
         points: [feature.at],
       });
     } else if (feature.kind === "area" && feature.required?.length) {
-      const triangles = weightedTriangles(feature.points);
+      const triangles = feature.required.some(n=>n.classId!=="amusement-court") ? weightedTriangles(feature.points) : [];
       for (const { id, count = 1, ...need } of feature.required) {
         for (let i = 0; i < count; ++i) {
           const key = "area:" + feature.id.length + ":" + feature.id + ":" + id + ":" + i;
@@ -156,7 +180,8 @@ function requirements(map: VectorMap): readonly Obligation[] {
             ...floor,
             area: feature,
             need,
-            points: candidates(map.seed, key, triangles),
+            // A district fair searches only real authored sidewalk mouths.
+            points: need.classId === "amusement-court" ? [] : candidates(map.seed, key, triangles),
           });
         }
       }
@@ -165,7 +190,8 @@ function requirements(map: VectorMap): readonly Obligation[] {
   return list;
 }
 
-function areaSize(feature: Area): number {
+/** @param feature - Validated simple area. @returns Absolute square metres. */
+export function areaSize(feature: Area): number {
   const p = feature.points[0];
   if (!p) return 0;
   let area = 0;
@@ -185,7 +211,9 @@ function proper(a: XZ, b: XZ, c: XZ, d: XZ): boolean {
   return across(cross(a, b, c), cross(a, b, d)) && across(cross(c, d, a), cross(c, d, b));
 }
 
-function encloses(inner: Area, outer: Area): boolean {
+/** @param inner - Candidate contained area. @param outer - Host authoring ring.
+ * @returns True when the whole polygon is enclosed, including edges through notches. */
+export function encloses(inner: Area, outer: Area): boolean {
   for (let i = 0; i < inner.points.length; ++i) {
     const a = inner.points[i];
     const b = inner.points[(i + 1) % inner.points.length];
@@ -209,7 +237,9 @@ function nested(inner: Area, outer: Area): boolean {
   return areaSize(inner) < areaSize(outer) && encloses(inner, outer);
 }
 
-function polygonsOverlap(a: Area, b: Area): boolean {
+/** @param a - First valid simple polygon. @param b - Second polygon.
+ * @returns True for shared interior, not a coincident boundary alone. */
+export function polygonsOverlap(a: Area, b: Area): boolean {
   function strict(p: XZ, area: Area): boolean {
     if (!pointInPolygon(p, area.points)) return false;
     let previous = area.points.at(-1);
@@ -337,8 +367,13 @@ export type Prepared = Readonly<{
   featuresFor: (bounds: Bounds) => VectorMap;
   forPage: (page: Page) => VectorMap;
   protectedLand?: HistoricLand;
+  landUseOverlap?: LandUseQuery;
+  landUseCovers?: LandUseQuery;
+  quietDensityCovers?: (ring: readonly XZ[], density: number) => boolean;
   nonHistoricLand?: HistoricLand;
   obligations: readonly Obligation[];
+  /** Original normalized lines, before any city or macro endpoint growth. */
+  authoredRoads: readonly Line[];
   zoningIssues: (bounds: Bounds) => readonly Issue[];
 }>;
 
@@ -382,6 +417,9 @@ export function prepareMap(input: unknown): {
   const index = spatialIndex(
     map.features.map((value) => ({ value, bounds: featureBounds(value) })),
   );
+  // The added wet corridors are source-scoped once per revision. Keep their
+  // separate spatial index so they cannot suppress the pre-existing macro
+  // waters or change which authored strokes participate in the editor.
   const contextual = spatialIndex(
     canonical.features
       .filter((f) => f.context !== undefined)
@@ -417,17 +455,21 @@ export function prepareMap(input: unknown): {
       });
     return first;
   }
-  const eraAt = (areas: readonly Area[], p: XZ) => {
+  /** Match the single-axis rules of contextAt on eligible ground areas only. */
+  const areaWinner = (axis: "era" | "landUse" | "density" | "region") => (areas: readonly Area[], p: XZ) => {
     if (areas.length < 2) return areas[0];
     const rank = Math.max(...areas.map(layer));
     const local = areas.filter((a) => layer(a) === rank);
     const priority = Math.max(...local.map((a) => a.priority ?? 0));
     return choose(
       local.filter((a) => (a.priority ?? 0) === priority),
-      "era",
+      axis,
       p,
     );
   };
+  const eraAt = areaWinner("era");
+  const landUses = landUseSurvey(canonical, areaWinner("landUse"));
+  const quietDensityCovers = quietDensitySurvey(canonical, areaWinner("density"), areaWinner("region"));
   const protectedLand = historicalLand(canonical, eraAt);
   const nonHistoricLand = fixed.size ? historicalLand(canonical, eraAt, true) : undefined;
   // A hard transit demand is one source, including the parts on distant
@@ -474,22 +516,82 @@ export function prepareMap(input: unknown): {
     }
     return effective;
   };
+  const macroAt = (bounds: Bounds) => macroFeatures(map, bounds, index(completionReach(bounds)));
+  const rivers = map.mode === "exterior" ? continueRivers(map, macroAt) : [];
+  const nearRiver = (bounds: Bounds) => rivers.filter(f => touches(bounds,featureBounds(f)));
+  const visualSources = (bounds: Bounds) => [
+    ...index(expand(bounds,384)), ...nearRiver(expand(bounds,384)), ...macroAt(bounds),
+  ].sort(compareId);
+  // Preflight at the two canonical receiving owners, not whichever
+  // window requested the proposal first. The survey never recursively
+  // asks for another optional rural road.
+  const streetSurvey = (bounds: Bounds, features: readonly Feature[]) => {
+    const focused = { ...map, features: [...features].sort(compareId) };
+    const surface=surfaceFor(focused);
+    return { bounds, map:focused, surface, contextAt, reservations:caveReservations(focused,surface),
+      ...(protectedLand && {protectedLand}), ...(landUses.landUseCovers&&{landUseCovers:landUses.landUseCovers}) };
+  };
+  const native = (road: Line, at: XZ, local: (bounds: Bounds)=> readonly Feature[], receiver?: RuralReceiver) =>
+    ruralPort(road,at,bounds=>streetSurvey(bounds,[...local(bounds),road]),receiver);
+  const roads = map.mode === "exterior" ? continueRoads(map, (bounds) => [
+    ...index(bounds), ...macroAt(bounds), ...nearRiver(bounds),
+  ], fixed, (road,at,prior,receiver)=>native(road,at,bounds=>[...visualSources(bounds),
+    ...prior.filter(f=>touches(featureBounds(f), expand(bounds,384))),
+  ],receiver)) : [];
+  const extras = [...rivers,...roads];
+  const continued = extras.length
+    ? spatialIndex(extras.map((value) => ({ value, bounds: featureBounds(value) })))
+    : undefined;
+  const ruralAt = map.mode === "exterior" ? ruralContinuations(map,
+    (bounds) => [...index(bounds), ...(continued?.(bounds) ?? [])],
+    macroAt, (road,at)=>native(road,at,bounds=>[...visualSources(bounds),
+      ...roads.filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ])) : undefined;
+  const authoredExitsAt = ruralAt && authoredTownExits(map,
+    (bounds)=>[...index(bounds), ...(continued?.(bounds) ?? [])],
+    macroAt, ruralAt,
+    (road,at,others,town,arms,collector)=>native(road,at,bounds=>[
+      ...visualSources(bounds),
+      ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ],arms ? { id: town.id, socket: arms, ...(collector && { collector }) } : town.id),
+    (town,facing,exact)=>publicTownPorts(town,bounds=>streetSurvey(bounds,visualSources(bounds)),facing,exact),
+    (road,span,others)=>ruralBridge(road,span,bounds=>streetSurvey(bounds,[
+      ...visualSources(bounds), road,
+      ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ])),
+    (road,at,others,parent,arms)=>native(road,at,bounds=>[
+      ...visualSources(bounds),
+      ...[...roads,...others].filter(f=>touches(featureBounds(f),expand(bounds,384))),
+    ], { id: parent.id, socket: arms, ruralTee: true }),
+  );
+  const completed = continued ? { ...map, features: [...map.features, ...extras] } : map;
   function featuresFor(bounds: Bounds): VectorMap {
     if (map.mode === "interior") return map;
-    const local = index(expand(bounds, 384)).sort(compareId);
+    const halo = expand(bounds, 384);
+    const local = index(halo);
     const competitors = index(completionReach(bounds));
-    const features = [...local, ...macroFeatures(map, bounds, competitors)].sort(compareId);
+    const features = [...local, ...(continued?.(halo) ?? []), ...macroFeatures(map, bounds, competitors),
+      ...(ruralAt?.(bounds) ?? []), ...(authoredExitsAt?.(bounds) ?? [])].sort(compareId);
     return { ...map, features };
   }
+  const obligations = requirements(canonical);
   return {
     prepared: {
-      map,
+      map: completed,
       contextAt,
+      ...landUses,
+      ...(quietDensityCovers && { quietDensityCovers }),
       featuresFor,
       forPage: (page) => featuresFor(pageBounds(page)),
       ...(protectedLand && { protectedLand }),
       ...(nonHistoricLand && { nonHistoricLand }),
-      obligations: requirements(canonical),
+      obligations,
+      authoredRoads: (obligations.some(o=>o.area && o.need.classId==="amusement-court") ||
+        canonical.features.some(f => f.kind === "area" && (
+          (f.role === "district" && f.context?.landUse === "mixed" && f.context.urbanDetail !== 0) ||
+          ((f.role === "context" || (f.role === "district" && f.context?.landUse === "industrial")) &&
+            (f.context?.industry ?? 0) >= 0.45))))
+        ? canonical.features.filter((f):f is Line => f.kind === "line" && f.role === "road").sort(compareId) : [],
       zoningIssues: (bounds) => zoning.issues.filter((i) => !i.bounds || touches(i.bounds, bounds)),
     },
     issues: [],

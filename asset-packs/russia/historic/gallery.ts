@@ -16,7 +16,9 @@ function example(
   seed: number,
   pins: Partial<Historic>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeHistoric(pins), lod: "near", seed } };
+  // Editable cards present every field, including an off selector. The
+  // native decoder still omits optional zero values from persisted recipes.
+  return { name, description, values: { displayWidth: 0, ...decodeHistoric(pins), lod: "near", seed } };
 }
 const presets = [
   example("Mint mansion", "Ivory shafts and cast relief around a tall arched light.", 1123, {
@@ -333,6 +335,7 @@ async function build(
     },
     tint(d, p),
     damage ? new Set(bearings.map((b) => b.id)) : undefined,
+    p,
   );
 }
 const card: GalleryBuilder = {

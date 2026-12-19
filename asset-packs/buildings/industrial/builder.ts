@@ -29,6 +29,7 @@ export function restore(
   record: PreparedAsset,
   expected: typeof industrialProvider,
 ): IndustrialRecipe {
+  const params = "parameters" in record ? record.parameters : undefined;
   if (
     record.provider !== expected ||
     record.recipeVersion !== 1 ||
@@ -37,15 +38,14 @@ export function restore(
     !Number.isInteger(record.variation) ||
     record.variation < 0 ||
     record.variation > 0xffffffff ||
-    !("parameters" in record) ||
-    !record.parameters ||
-    typeof record.parameters !== "object" ||
-    Object.keys(record.parameters).length !== Object.keys(defaults).length
+    !params ||
+    typeof params !== "object" ||
+    Object.keys(defaults).some((key) => !Object.hasOwn(params, key))
   )
     throw new ContractFault("InvalidAsset", "/industrial/recipe", "Incomplete industrial recipe");
   return {
     ...record,
-    parameters: decodeIndustrial(record.parameters),
+    parameters: decodeIndustrial(params),
     variation: record.variation,
   };
 }

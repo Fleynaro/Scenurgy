@@ -194,6 +194,7 @@ const galleryStocks = [
   "polymer",
   "foam",
   "asphalt",
+  "rolled-asphalt",
   "paving",
   "gravel",
   "marking",
@@ -225,14 +226,15 @@ interface GallerySurfaceSemantics {
 }
 
 /** Presentation use of a virtual room behind an unmodeled facade.
- * Codes 1–10: residential, office, retail, industrial/service, hotel,
- * civic/cultural, sacred, stair landing, dining, and counter service. Omit for an unspecified room. */
-export type WindowRoom = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+ * Codes 1–11: residential, office, retail, industrial/service, hotel,
+ * civic/cultural, sacred, stair landing, dining, counter service, and residential
+ * with privacy coverings. Omit for an unspecified room. */
+export type WindowRoom = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 /** @param value - Untrusted gallery or streamed surface metadata.
  * @returns Whether the value denotes one supported presentation use. */
 export function isWindowRoom(value: unknown): value is WindowRoom {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 11;
 }
 
 /** Display-only additive filament in a rigid, convex coverage mesh.
@@ -399,7 +401,44 @@ export interface GalleryStage {
     readonly intensity: number;
   }[];
 }
+/** A visual mouth in asset-local metres. It authorizes no gameplay event or illumination. */
+export type GalleryPlumeOutlet = Readonly<{
+  part: string;
+  origin: readonly [number, number, number];
+  radius: number;
+  seed: number;
+  rate: number;
+  /** From white water vapour (0) to darker grey smoke (1). */
+  shade: number;
+  drift: number;
+}>;
+
+/** Validate bounded transport data without admitting new geometry or side effects. */
+export function isGalleryPlumeOutlets(value: unknown): value is readonly GalleryPlumeOutlet[] {
+  if (!Array.isArray(value) || value.length > 24) return false;
+  const owners = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== "object" || raw === null) return false;
+    const { part, origin, radius, seed, rate, shade, drift } = raw as Partial<GalleryPlumeOutlet>;
+    if (
+      typeof part !== "string" || !/^[A-Za-z0-9][.A-Za-z0-9_:-]{0,95}$/u.test(part) ||
+      owners.has(part) ||
+      !Array.isArray(origin) || origin.length !== 3 ||
+      [...origin].some(v => !Number.isFinite(v) || Math.abs(v) > 2000) ||
+      typeof radius !== "number" || !Number.isFinite(radius) || radius <= 0 || radius > 25 ||
+      typeof seed !== "number" || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
+      typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 1 ||
+      typeof shade !== "number" || !Number.isFinite(shade) || shade < 0 || shade > 1 ||
+      typeof drift !== "number" || !Number.isFinite(drift) || Math.abs(drift) > 8
+    ) return false;
+    owners.add(part);
+  }
+  return true;
+}
+
 export interface GalleryModel {
+  /** Optional continuous gas outlets owned by the authored rim or vent. */
+  readonly outlets?: readonly GalleryPlumeOutlet[];
   /** Explicit local flow fields. Phase belongs to the observer, not the recipe. */
   readonly water?: readonly GalleryWater[];
   /** Optional instance-local interaction metadata for exact semantic mesh owners. */

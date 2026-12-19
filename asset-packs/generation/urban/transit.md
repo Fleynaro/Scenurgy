@@ -28,8 +28,16 @@ is a component of a route, not a second independent road layered over it.
 - The two rail-head pairs and supporting civil works survive near, mid and far
   representation. Far omits poles and other small fittings; the horizon
   retains the elevated span and both rail traces. The local `urbanDetail` value controls optional
-  furniture, e.g. narrow stops keep tactile edges and flags, wider boarding
-  islands can carry seats, a timetable panel, a windbreak and a canopy.
+  furniture; the supported curb stop adds a low tactile strip and a flag.
+  On a street with one lane per direction shared with the tram, two native
+  sidewalk end ports on that side and continuous walk stock from one mouth
+  to the other certify access to the stop. Its marker and post must also fit
+  outside the signed carriageway on the real sidewalk faces, leaving a clear
+  1.2 m walking route beside the real contact-wire mast feet. If a mast
+  occupies the default spot, the marker moves along the same curb or is
+  omitted if no clear placement fits. This is access to a curb waiting point,
+  not passenger boarding or traffic automation. Across an extra motor lane or without a
+  certified walk strip, no stop is offered; the rails and road are retained.
   Steel and concrete are separate indexed batches (at most two added draws
   per occurrence before scene batching). Per-part index ranges identify the
   fittings. No emissive scenery, artificial shadows or painted illumination.
@@ -37,6 +45,31 @@ is a component of a route, not a second independent road layered over it.
   collector without a graph vertex at the intersection. Two or four outer
   directional bypasses connect receiving streets before the climb, preserving
   eight external sockets. A generated service never follows a freeway slip.
+
+### Recover a genuinely missed curb stop
+
+In a flat modern Russian automatic service, a native stop can be missing
+even when the following block has a continuous walk and two shared vehicle
+lanes. A [bounded signed survey](tram-stop-recovery.ts) verifies the whole
+service chain first. It considers the original optional stop intervals
+before asking for another waiting point. Only a gap of at least 520 m
+between already certified stop pairs can obtain one extra pair, at least
+170 m of line distance from the complete neighbouring stop spans.
+The most balanced eligible location is selected before owner clipping.
+A disconnected survey, short gap, failed curb or a road-owner driveway
+keeps the existing service untouched. Nothing changes the original flags,
+track geometry, station spacing in already served areas, or authored routes.
+
+The signed owner still re-runs the original exact curb, walking and mast
+fit at its actual LOD. The recovery bypasses only the pre-existing
+rough spacing phase, not any physical test; both directions must fit
+together. Far keeps its ordinary omission of small fittings. A larger
+road needs a separately designed boarding facility, not this stock.
+The [recovery gate](../../../tests/integration/vector/russian-tram-stop-recovery.test.ts)
+checks signed load order, actual contacts, the two legacy neighbours, an
+authored cross-river service and a normally served automatic avenue.
+The given spacing is an editable world's generation choice, not a real
+timetable or claim about official public-transport accessibility standards.
 
 ## Scope and verification
 
@@ -235,3 +268,127 @@ across a drawn river. It does not attach tracks to every generated bridge.
   diagonal channel and a curved reach, checking station distances, opposing
   bank service, four continuous head offsets and LOD geometry. Negative
   maps keep the lakes, reserves and unsupported spans free of invented links.
+
+### Closely staggered authored T-junctions
+
+Two dry flat modern Russian three-way junctions can share the spare outer
+setback of one straight four-lane boulevard. If normal setbacks would delete
+a short surviving link, release at most 0.28 m from each matched mouth and
+retain a continuous minimum 2.025 m paved connector. Neither the authored
+centerline, road width, feeder angle, crossing structure, nor outgoing lane
+profile is reclassified. One party cannot use another approach's reserve:
+the two feeders must be on opposite sides and the pair cannot compete with
+another tight throat. Rail, bridges, relief fitting, protected land and other
+regional stock keep their original admission. Where the native margins do
+not fit, the route still reports the existing diagnostic rather than
+inventing a new road or concealing an unresolvable overlap.
+
+[Native signed-page tests](../../../tests/integration/vector/staggered-throat-continuity.test.ts)
+use an editable Staggered Market variant: at world Z = 18 m, draw an 18 m
+boulevard across X = 0 and two opposite 10.6 m feeders at X = ±13.85 m.
+The sampled connector traverses the tile boundary without a vertical step,
+eight wheel tracks stay supported, and every road and sidewalk mouth mates
+at all three geometry tiers. The 36 m placement remains native old stock;
+the 20 m placement remains refused. These are geometry checks, not a vehicle
+routing, automatic conflict-referee, or performance claim.
+
+### Opt-in service yard at an authored tram terminus
+
+In the Editor preset **Russian city · Tram service yard**, an ordinary
+authored tram crosses the river. Its last end meets an explicitly painted
+**Context** area with Land use **Service**, outside the housing contour.
+Industrial land may host the same stock when the full reserve fits. The
+independent Workshop-access road is not a tram turnout. This drawing also
+authors a separate zero-density Settlement apron to grade the undeveloped
+grounds without adding houses or default streets. Land-use paint itself
+never flattens hills. An existing naturally flat site needs no extra apron.
+
+A flat drawn end with exactly one real approach may continue for 31 m on a
+same-width **rail-only** lead. The planner certifies the yard, a 10 m buffer
+around the shed, the whole lead, the complete dry bank and the absence of any
+other street or reserved structure. The additional lead is not a boarding stop
+or a motor road, and the original public roadway, its lane widths, the river
+bridge and its rail gauge are not rebuilt. The scope is one authored terminus,
+not automatic industrial-city routing. Painting the area Mixed, painting a
+Residential notch across the approaches, or connecting a motor road to the
+same terminal leaves the existing authored route alone and omits the depot.
+A district that actually adds a motor outlet consequently does not become a
+depot just because its tag says Service.
+
+### Carriageways beside a retained raised alignment
+
+An authored shared raised tram can keep its two existing outer motor lanes
+as independent sockets, one per direction. The native fit requires both
+lanes to remain at least 3.30 m and an inner reserve for the standard 6.70 m
+slab plus 0.25 m on either side. The outer shoulders, walk ports, exact width
+and rise remain unchanged. A narrower drawn corridor keeps its original
+road and track, with an explicit unsupported diagnostic for separate lanes.
+
+A concrete guideway owns the middle surface; it is not an asphalt drive
+layer underneath a paint mask. A two-mouth bend follows the existing rail's
+quadratic centre frame instead of a single chord, clipping only its inside
+guideway. An authored bend outside the conservative curb and structure
+envelope keeps the original route with an explicit diagnostic. An already
+admitted high perpendicular junction retains its full
+crossing apron and unaffected outlets. This does not change the tram deck,
+setback, gauge, alignment or an independently authored public road, and
+does not install vehicle routing or obstacle proxies.
+
+### Crossing an ascending or descending tram approach
+
+A signed raised guideway can cross an ordinary road before its level
+section, but only once both layers physically fit. A full outer cut
+includes customer-free length alongside the two motor bands. Do not
+reject a bridge merely because its rail datum is lower out there.
+
+On a single straight modern tram alignment with certified motor bands,
+the [native aperture survey](projection.ts) takes the extrema of the
+actual clipped road and footway sockets. These bound the non-reflex
+four-arm fan. The span between the inner and outer cuts retains two
+physically clear driving bands **beside** the raised track. The
+[rail check](transit.ts) evaluates the same piecewise-linear deck
+panels used by the projector at the fan's two limiting stations,
+keeping the existing **5.55 m rail-datum** requirement. The riser,
+piers and lower pavement are not moved; the hub span has no support
+column in the traffic box. An ordinary public road never acquires a
+drive lane through the guideway itself.
+
+Neither competing services, superimposed lines, terrain post-fit,
+shore structures, protected land nor an unpartitioned bend use this
+secondary test. A genuinely low crossing still reports the original
+conflict and retains the lower road rather than filling the box with a
+low tram girder. There is no moving-vehicle or timetable logic.
+
+The [native clearance regressions](../../../tests/integration/vector/raised-tram-clearance.test.ts)
+use a near-orthogonal civic collector and an oblique four-lane road in
+different signed worlds. They follow tyre contacts under the installed
+mesh and verify all four running heads at both approach seams in Near
+and Horizon; a low placement retains its refusal.
+
+### Default-width raised streets
+
+The editor's 20 m elevated stroke supplies a signed corridor, not five
+signed traffic lanes. Keep the normal two 2 m walks and two 0.25 m
+shoulders. Its 15.5 m paved running width need not keep an inferred
+3.10 m strip under the new guideway. When the original edge widths do
+not fit the independently certified tram arrangement, the [motor-band
+survey](../../routes/roadway/interchange/motor-bands.ts) may use some of
+the unused centre for two 3.30 m outer lanes. At 20 m the guideway
+keeps 8.90 m, including the existing margin alongside its 6.70 m deck.
+The original corridor edges, authored plan and street profiles at
+perpendicular roads stay in place.
+
+The [native pavement](../../routes/roadway/paving.ts) builds each
+driving band as one full wearing strip, with real tyre support up to
+the new inner edge. Merely moving a socket would leave a gap; adding a
+narrow extra quad would emit a phantom Drive spawn strip. Arrows and
+edge paint use the measured lane centres. A plain explicit Routes
+network still retains its requested lane count and widths, even if
+they cannot support a segregated guideway. Narrow, sharply curved or
+low conflicting raised sketches still return their original issues.
+
+The [signed regression](../../../tests/integration/vector/raised-tram-road-bands.test.ts)
+runs the existing Tram boulevard with and without the editor's explicit
+20 m width. It sweeps both real motor lanes over the 7 m profile,
+checks the running contacts and physical joins, measures the lower
+road aprons and refuses 18 m and sharply curved 20 / 21 m alternatives.

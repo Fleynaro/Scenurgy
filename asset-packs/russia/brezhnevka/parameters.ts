@@ -43,7 +43,8 @@ const windows = {
   triples: range("Three-light frequency", 0.53),
   transoms: range("Transom frequency", 0.63),
   replacement: range("Replacement frames", 0.64),
-  stairLight: m("Stairwell window width", 1.52, 0.91, 1.98),
+  stairWindowOrder: choice("Stair landing construction", "auto", "single", "split", "legacy"),
+  stairLight: m("Stairwell opening span", 1.52, 0.91, 1.98),
   stairSill: m("Landing sill (+/− floor)", 0.28, -0.19, 0.64),
   stairHeight: m("Stairwell window height", 1.84, 1.31, 2.28),
 };

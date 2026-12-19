@@ -90,6 +90,36 @@
       "file": "detail-ultra.jpg",
       "quality": "ultra",
       "camera": [-9, 8, 17, -5, 11, 6, 0.615]
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 0,
+      "file": "landing-single-3051-near-hd.jpg",
+      "quality": "hd",
+      "camera": [4, 11.3, 15.2, 0, 10.65, 5.75, 0.61],
+      "values": {
+        "sections": 1,
+        "bays": 2,
+        "coreStep": 0,
+        "stairWindowOrder": "single",
+        "lod": "near"
+      }
+    },
+    {
+      "pack": "russia",
+      "model": "brezhnevka",
+      "preset": 5,
+      "file": "landing-split-51021-near-hd.jpg",
+      "quality": "hd",
+      "camera": [4, 11.3, 15.2, 0, 10.65, 5.75, 0.61],
+      "values": {
+        "sections": 1,
+        "bays": 2,
+        "coreStep": 0,
+        "stairWindowOrder": "split",
+        "lod": "near"
+      }
     }
   ]
 }

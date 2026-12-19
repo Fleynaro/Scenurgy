@@ -8,7 +8,7 @@ import type {
 } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
 import { add, cross, key, local, mul, pose, unit, type V, type Level } from "./frame";
-import { glassTransmission, stock, type Stock } from "./surface";
+import { glassTransmission, currentStock as stock, type Stock } from "./surface";
 import { cost, SweepBatch, type Sweep } from "./sweep";
 
 /** Semantic vocabulary, not occurrence IDs. A role may appear in several
@@ -64,7 +64,9 @@ export const roles = [
   "pointer",
   "glyph",
 ] as const;
-type Role = (typeof roles)[number];
+/** New concrete casting semantics; keep retained editions' symbol digests. */
+export const currentRoles = [...roles, "panel", "relief"] as const;
+type Role = (typeof currentRoles)[number];
 /** Each part is an addressable member of one physical assembly. */
 interface Member extends Sweep {
   /** Local assembly address. */ readonly group: string;
@@ -75,6 +77,7 @@ interface Member extends Sweep {
 }
 /** Optional section changes. No special object types in the mesh kernel. */
 interface Shape {
+  /** Explicit four-sided flat casting blank: never a bevelled milled or round sweep. */ square?: boolean;
   /** Small floral profiles use sparse rings. */ fine?: boolean;
   /** Keep rooted clusters on the soil even when the round bed is distant. */ broad?: boolean;
   /** Last represented level; omitted details keep their prepared identities. */ last?: Level;
@@ -106,6 +109,9 @@ function envelope(s: Member, theta: number, tilt = 0): V {
   ];
 }
 const zero = pose([0, 0, 0]);
+// Exact clockwise blank about the member's axial station. Because its
+// corner planes are cast, not milled, higher sampling would add no shape.
+const squareBlank = [[-1, 1], [1, 1], [1, -1], [-1, -1]] as const;
 /** A yaw-only box around a diagonal brace can fill an otherwise open leaf.
  * The member's two section axes belong to its actual sweep, not the mesh
  * order. Fit a second analytical candidate along the in-plane section axis.
@@ -268,6 +274,8 @@ export class Assembly {
       last = o.last ?? 2;
     const n = cross(z, x),
       d = add(b, a, -1);
+    if (o.square && (round || o.outline)) throw RangeError("Conflicting section shape");
+    const outline = o.outline ?? (o.square ? squareBlank : undefined);
     if (!(d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 1e-12 && taper > 0))
       throw RangeError("Collapsed member " + id);
     this.members.push({
@@ -280,7 +288,7 @@ export class Assembly {
       x,
       z,
       round,
-      ...(o.outline && { outline: o.outline }),
+      ...(outline && { outline }),
       broad: o.broad ?? false,
       fine: o.fine ?? false,
       angle,

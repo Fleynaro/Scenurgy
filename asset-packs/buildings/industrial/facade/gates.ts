@@ -223,6 +223,10 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
   // tracks; only paired rigid stock receives this ordinary hinge.
   const canSwing = d.interactive && (walk || Math.ceil(w / 2 / 1.2) === 1);
   const builtOpen = a.open && !canSwing;
+  // Personnel leaves swing into the open hall rather than obstructing the
+  // sheltered exterior approach. Freight hinges keep their original sign.
+  const direction = a.staff ? -1 : 1;
+  const hinge = a.staff ? -0.04 : 0.077;
   const motions: Parameters<typeof bookGate>[4][number][] = [];
   for (const s of [-1, 1]) {
     const key = s < 0 ? "left" : "right";
@@ -233,7 +237,7 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
     const start = d.shapes.length;
     const x = u + s * (builtOpen ? w / 2 + 0.076 : w / 4);
     const depth = Math.min(0.136, 0.052 + 0.018 * count);
-    const n = builtOpen ? span / 2 + 0.15 : -0.052;
+    const n = builtOpen ? direction * (span / 2 + 0.15) : -0.052;
     const parent = id + "." + key;
     e.box(
       id,
@@ -255,8 +259,8 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
       motions.push({
         from: start,
         parts,
-        pivot: e.at(u + s * (w / 2 + 0.075), 0, 0.077),
-        radians: (s * 93 * Math.PI) / 180,
+        pivot: e.at(u + s * (w / 2 + 0.075), 0, hinge),
+        radians: (direction * s * 93 * Math.PI) / 180,
       });
     };
     if (d.level === 2) {
@@ -270,12 +274,12 @@ function leaves(e: Elevation, id: string, a: Access, h: number): void {
         k < 0.5 ? "heel" : "crown",
         "DoorHinge",
         "metal",
-        [pivot, k * h, 0.077],
+        [pivot, k * h, hinge],
         [0.094, 0.18, 0.18],
       );
     }
     const grip: V = builtOpen
-      ? [x + s * (depth / 2 + 0.015), 1, span + 0.018]
+      ? [x + s * (depth / 2 + 0.015), 1, direction * (span + 0.018)]
       : [u + s * 0.13, 1, 0.022];
     e.box(
       parent,

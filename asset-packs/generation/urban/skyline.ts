@@ -1,3 +1,4 @@
+import { houseRoofSection } from "@scenurgy/buildings-pack/architecture";
 import { shadePortrait, SHADES_PER_OWNER } from "../terrain/shore-silhouette";
 import { outline } from "./fortified/outline";
 import type { FortifiedPiece } from "./fortified/types";
@@ -7,6 +8,7 @@ import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { StreetGrade } from "./street-lift";
 import { tramFrame } from "./transit";
 import { courses } from "./courses";
+import { packPanelEntry } from "./panel-entry-format";
 import { EntryCourses } from "./entry-courses";
 import type { treePortrait } from "@scenurgy/nature-pack/trees";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
@@ -14,8 +16,11 @@ import { parseLocalId } from "@scenurgy/contracts";
 import type { ProjectedMesh, Context, XYZ, XZ, Values } from "../contracts";
 import { corners, offset, interpolate } from "./metric";
 import { allocate, finish } from "./projection";
+import { wetAsphalt } from "@scenurgy/routes-pack/roadway";
+import { regionalAsphalt } from "./street-finish";
 import { intervals } from "./network";
 import type { RoadPiece } from "./types";
+import { turnHeadContours } from "./turn-head";
 
 type Color = readonly [number, number, number];
 type Range = NonNullable<GalleryMesh["surfaces"]>[number];
@@ -84,7 +89,8 @@ export class Skyline {
   /** @param a - First corner. @param b - Second corner. @param c - Third
    * corner. @param d - Fourth corner. @param color - Linear pigment.
    * @param u - Repetitions along AB. @param v - Repetitions along AD.
-   * @param entry - Optional one-based table address on an untapered public face.
+   * @param entry - Optional one-based House table address on an untapered public face.
+   * @param panelEntry - Disjoint negative data tag for a verified regional stair core facade.
    * @param span - Top width divided by base width. Only the window grid
    * needs this projective coordinate; opaque stock gets the identity.
    * A flat face owns its vertices; the UI never recalculates normals. */
@@ -100,6 +106,7 @@ export class Skyline {
     profile?: ReturnType<typeof courses>,
     front = false,
     entry = 0,
+    panelEntry = 0,
   ) {
     const ax = b.x - a.x,
       ay = b.y - a.y,
@@ -124,8 +131,10 @@ export class Skyline {
     // per floor. Defer allocation entirely for pages without such a face.
     if (span !== 1 || profile) this.widths ??= Array<number>(n).fill(1);
     // Only a straight front receives an address; all four of its vertices
-    // restore the identity scale, with the legacy UV and glass untouched.
-    if (entry) this.widths?.push(-entry, -entry, -entry, -entry);
+    // restore the identity scale. The House atlas and panel recipes have
+    // disjoint signed tags, and neither changes the face or legacy UV.
+    const tag = panelEntry || -entry;
+    if (tag) this.widths?.push(tag, tag, tag, tag);
     else this.widths?.push(1, 1, span, span);
     if (profile) this.profiles ??= Array<number>(n * 3).fill(0);
     if (this.profiles) {
@@ -137,7 +146,10 @@ export class Skyline {
     // to the solid foundation before the first floor; never repeat it there.
     const baseV = profile?.baseV ?? 0;
     this.uv.push(0, baseV, u, baseV, u, v, 0, v);
-    this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.indices.push(n, n + 1, n + 2);
+    // The convex terminal fan shares its third corner. Do not send a
+    // second degenerate triangle through the opaque batch in that case.
+    if (c !== d) this.indices.push(n, n + 2, n + 3);
   }
 
   /** @param at - Signed footprint centre at base height. @param yaw - Front radians.
@@ -157,6 +169,7 @@ export class Skyline {
     floors = 0,
     profile?: ReturnType<typeof courses>,
     entry = 0,
+    panelEntry = 0,
   ) {
     const base = corners(at, yaw, width, depth).map((p) => ({ ...p, y: at.y }));
     const cap = corners(at, yaw, width * top[0], depth * top[1]).map((p) => ({
@@ -188,6 +201,7 @@ export class Skyline {
           profile,
           i === 2, // +Z is the public face before occurrence yaw.
           i === 2 ? entry : 0,
+          i === 2 ? panelEntry : 0,
         );
     }
     const [a, b, c, d] = cap;
@@ -196,9 +210,10 @@ export class Skyline {
 
   /** @param id - Stable frontage or pin. @param at - Approved site in metres.
    * @param yaw - Frontage orientation. @param p - Actual native controls.
+   * @param sheetCourses - Inline compact-street stock asks for its native roof section.
    * Uses the provider's dimensions, heights, tint, shoulder and roof rather
    * than extruding a generic rectangle to a new random height on each visit. */
-  building(id: string, at: XYZ, yaw: number, p: Values) {
+  building(id: string, at: XYZ, yaw: number, p: Values, sheetCourses = false) {
     const start = this.indices.length;
     const width = Number(p.width),
       depth = Number(p.depth);
@@ -281,6 +296,20 @@ export class Skyline {
     const wall = pigment(Number(p.wallColour ?? 0xaea69a)),
       roof = pigment(Number(p.roofColour ?? 0x675b55));
 
+    if (p.garageBays) {
+      this.shell(at, yaw, width, depth, height, [1, 1], wall, roof);
+      const count = Number(p.garageBays), finish = pigment(Number(p.gateColour));
+      for (let i = 0; i < count; i++) {
+        const mid = (i - (count - 1) / 2) * Number(p.garagePitch);
+        const dx = Number(p.gateWidth) / 2, rise = Number(p.gateHeight);
+        const gate = (side: number, up: number) => ({
+          ...offset(at, yaw, mid + side * dx, depth / 2 + 0.045), y: at.y + 0.04 + up,
+        });
+        this.face(gate(-1, 0), gate(1, 0), gate(1, rise), gate(-1, rise), finish);
+      }
+      this.record(id, start);
+      return;
+    }
     // The farm grant is not a solid village block. Keep the cart passage
     // open even on the horizon and give each surviving roof its own ridge.
     if (p.rural === true) {
@@ -484,8 +513,31 @@ export class Skyline {
     // The wall starts at grade, but the roof and nth window course must
     // include the same plinth as native construction. Reuse the same faces.
     const eave = height + (profile?.plinth ?? 0);
+    // A masonry corner occupies two additional, disjoint volumes. Retain
+    // the occupied arm and its taller pavilion, not their empty court.
+    if ("aperturePitch" in p && p.wingWidth && profile) {
+      const wing = Number(p.wingWidth), run = Number(p.wingDepth);
+      const axis = Number(p.wingSide) * (width + wing) / 2;
+      at = { ...offset(at, yaw, Number(p.shiftX), Number(p.shiftZ)), y: at.y };
+      const along = (span: number) => Math.max(1, Math.round(span / Number(p.aperturePitch)));
+      const tip = { ...profile, width: along(wing) };
+      const extra = Number(p.extraFloors);
+      this.shell({ ...offset(at, yaw, axis, 0), y: at.y }, yaw, wing, depth,
+        eave + extra * Number(p.storeyHeight), [1, 1], wall, roof, floors + extra, tip);
+      if (run > 0) this.shell({ ...offset(at, yaw, axis, -(depth + run) / 2), y: at.y },
+        yaw, wing, run, eave, [1, 1], wall, roof, floors, { ...tip, depth: along(run) });
+    }
+    if ("aperturePitch" in p && p.cap) {
+      const crown = pigment(Number(p.capColour)), span = 2 * Number(p.cap);
+      const rise = Number(p.drumHeight);
+      this.shell({ ...at, y: at.y + eave }, yaw, span, span, rise, [1, 1], wall, roof);
+      this.shell({ ...at, y: at.y + eave + rise }, yaw, span, span, Number(p.capHeight),
+        [0.15, 0.15], crown, crown);
+    }
     const entry = profile?.house && top === 1 ? this.entries?.add(profile.house, profile.width) : 0;
-    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile, entry);
+    const panel = profile && top === 1 && !entry && "panelEntryCount" in p
+      ? packPanelEntry(Number(p.panelEntryCount), profile.width, Number(p.panelEntryShare)) : 0;
+    this.shell(at, yaw, width, depth, eave, [top, top], wall, roof, floors, profile, entry, panel);
     // A side driveway must end at the same garage in every view. Reuse
     // the house's anchor and native wing setback; never grow a second home.
     if (p.annex === "garage" || p.annex === "carport") {
@@ -508,7 +560,37 @@ export class Skyline {
         );
       }
     }
-    if (p.roof !== "flat" && p.roof !== "none") {
+    // The two local housing providers own different profiles. Reuse their
+    // outer section only, without native cladding, rib or chimney geometry.
+    const roofFrame = "timberRidge" in p
+      ? { form: "timber", x: Number(p.timberX), z: Number(p.timberZ),
+          rx: 0, rz: Number(p.timberRidge), hipped: p.timberHip === true,
+          gauge: 0, eave: Number(p.timberEave), peak: Number(p.timberPeak) } as const
+      : sheetCourses && profile?.house ? houseRoofSection(profile.house) : undefined;
+    if (roofFrame) {
+      if (roofFrame.form !== "flat") {
+        // The wall still ends at the upper course: do not stretch its windows
+        // to meet a raised roof. A continuous return from the wall head to
+        // the eave closes the underside even when observed from below.
+        const { x, z, rx, rz, gauge, peak } = roofFrame;
+        const ring = (sx: number, sz: number, y: number) =>
+          corners(at, yaw, 2 * sx, 2 * sz).map(p => ({ ...p, y: at.y + y }));
+        const base = ring(width / 2, depth / 2, eave);
+        const edge = ring(x, z, roofFrame.eave + gauge);
+        const cap = ring(rx, rz, peak + gauge);
+        // The same corner order as shell(): +Z is edge 2, so gable ends
+        // lie on even edges. Sharing an apex reference emits one triangle
+        // rather than a degenerate quad on a collapsed ridge or a hip end.
+        for (let i = 0; i < 4; ++i) {
+          const j = (i + 1) % 4;
+          const a = base[i], b = base[j], u = edge[i], v = edge[j], h = cap[i], k = cap[j];
+          if (!a || !b || !u || !v || !h || !k) continue;
+          this.face(b, a, u, v, roof);
+          const end = i % 2 === 0;
+          this.face(v, u, h, (end ? rx : rz) === 0 ? h : k, end && !roofFrame.hipped ? wall : roof);
+        }
+      }
+    } else if (p.roof !== "flat" && p.roof !== "none") {
       const ridge = p.roof === "gable" || p.roof === "hip" || p.roof === "auto";
       const h = Math.min(0.45 * depth, Math.max(1, (Number(p.pitch ?? 0.38) * depth) / 2));
       this.shell(
@@ -586,13 +668,22 @@ export class Skyline {
   /** @param piece - Already trimmed native sockets and signed links.
    * @param context - Same era and technology axes as the street projection.
    * @param grade - Shared absolute terrain field for this survey.
+   * @param seed - Same world aggregate delivery as the native road.
    * Follow curved stations, raised crossings and grade, not a straight chord.
    * Keep the section's entire width at the detail seam. */
-  road(piece: RoadPiece, context: Context, grade?: StreetGrade) {
+  road(piece: RoadPiece, context: Context, grade?: StreetGrade, seed = 0) {
     const start = this.indices.length;
-    const recipe = finish(context);
+    const recipe = finish(context, piece.route, seed);
     const lifted = (p: XZ, y: number) => ({ ...p, y: y + (grade?.at(p) ?? 0) });
-    const asphalt = pigment(Number(recipe.pavement));
+    // ProjectInterchange applies weather only to assemblies with an
+    // ordinary ground arm and no reserved track. Keep remote paving in
+    // that same binder family when crossing into the native window.
+    const wet = context.wetness && regionalAsphalt(context) &&
+      !piece.route.tram?.length && !piece.route.links.some((e) => e.transitOnly) &&
+      piece.route.links.some((e) => !e.deck && e.use !== "ramp");
+    const asphalt = pigment(wet
+      ? wetAsphalt(Number(recipe.pavement), context.wetness ?? 0)
+      : Number(recipe.pavement));
     const pavement = pigment(Number(recipe.walkColor));
     for (const [k, edge] of piece.route.links.entries()) {
       const a = piece.route.nodes[edge.from],
@@ -601,7 +692,8 @@ export class Skyline {
       const spans = intervals({ ...piece, route: { nodes: piece.route.nodes, links: [edge] } });
       const slope = (t: number) => piece.at.y + a.y + (b.y - a.y) * t * t * (3 - 2 * t) + k * 0.001;
       const w = edge.width / 2;
-      const path = piece.classId === "junction" ? 0 : (allocate(edge, context).walkLeft ?? 0);
+      const section = piece.classId === "junction" ? undefined : allocate(edge, context);
+      const west = section?.walkLeft ?? 0, east = section?.walkRight ?? 0;
       const split = edge.bend ? (edge.bend * Math.PI) / 180 / spans.length / 2 : 0;
       for (const [i, span] of spans.entries()) {
         const yaw = Math.atan2(span.b.x - span.a.x, span.b.z - span.a.z);
@@ -635,17 +727,30 @@ export class Skyline {
           }
           this.face(left(x0), right(x0), right(x1), left(x1), color);
         };
-        strip(-w + path, w - path, edge.transitOnly ? pigment(0x665e55) : asphalt);
-        if (path) {
-          strip(-w, -w + path, pavement);
-          strip(w - path, w, pavement);
-        }
+        strip(-w + west, w - east, edge.transitOnly ? pigment(0x665e55) : asphalt);
+        if (west) strip(-w, -w + west, pavement);
+        if (east) strip(w - east, w, pavement);
         if (edge.deck)
           for (const x of [-w, w]) {
             const c = left(x),
               d = right(x);
             this.face(c, d, { ...d, y: d.y - 0.6 }, { ...c, y: c.y - 0.6 }, pavement);
           }
+      }
+    }
+    for (const end of piece.route.turnHeads ?? []) {
+      const t = turnHeadContours(piece, end);
+      if (!t) continue;
+      const floor = piece.at.y;
+      const curb = floor + 0.15;
+      const centre = lifted(t.centre, floor);
+      const left = t.inner[0], right = t.inner.at(-1);
+      if (left && right) this.face(lifted(right, floor), lifted(left, floor), centre, centre, asphalt);
+      for (let i = 1; i < t.inner.length; i++) {
+        const a = t.inner[i - 1], b = t.inner[i], c = t.outer[i], d = t.outer[i - 1];
+        if (!a || !b || !c || !d) continue;
+        this.face(lifted(a, floor), lifted(b, floor), centre, centre, asphalt);
+        this.face(lifted(d, curb), lifted(c, curb), lifted(b, curb), lifted(a, curb), pavement);
       }
     }
     // Rail heads and wire are subpixel here, but a viaduct silhouette is

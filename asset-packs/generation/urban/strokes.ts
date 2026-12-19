@@ -14,7 +14,8 @@ import {
   within,
 } from "./metric";
 
-import { station, trim, turn } from "./junction";
+import { mouthSetback, station, trim, turn } from "./junction";
+import { regionalAsphalt } from "./street-finish";
 export { station, turn };
 
 /** @param line - Admitted polyline. @returns Only genuinely necessary knots.
@@ -45,7 +46,16 @@ export function strokes(input: SurveyInput) {
       if (!b) continue;
       const band = sweep(a, b, width * 0.5);
       if (!hits(demand, band)) continue;
-      runs.push({ source: line.id, id: address(line.id, i), ...band, width, hard: true });
+      // A country road has physical shoulders, not an urban pair of kerbs
+      // stretching for kilometres outside a town. Legacy streets keep
+      // their context-allocated banks and the signed motor width.
+      const rural = line.id.startsWith("~auto:rural-road:") ||
+        (line.id.startsWith("~auto:road-continuation:") && width < 13 &&
+          // A certified short seam keeps the identical section of its two
+          // signed road pieces, including their ordinary walking banks.
+          !line.id.endsWith(":short-seam"));
+      runs.push({ source: line.id, id: address(line.id, i), ...band, width, hard: true,
+        ...(rural && { walks:[0,0] as const }) });
       if (runs.length > 256) throw new RangeError("Too many road spans near one demand");
     }
   }
@@ -54,7 +64,7 @@ export function strokes(input: SurveyInput) {
 
 /** Use the same clearance test to price a hub as to commit its arms: a
  * rejected acute-angle side street must not inflate the required cut. */
-function clears(s: Run, r: Run) {
+export function clearsStreet(s: Run, r: Run) {
   if (!touches(s.bounds, expand(r.bounds, 3))) return true;
   for (const p of [s.a, s.b]) {
     const joint = station(p);
@@ -66,11 +76,31 @@ function clears(s: Run, r: Run) {
   return !crosses(s, sweep(r.a, r.b, r.radius + 2.5));
 }
 
+/** @param fit - Proposed extension between two measured native junctions.
+ * @param other - Existing, unsplit carriageway the extension might cross.
+ * @param start - Pavement already owed to the start junction (m).
+ * @param end - Pavement already owed to the receiving junction (m).
+ * @returns Whether the asphalt stays clear, or can pay for a distinct real
+ * crossing. A sidewall grazing a road is not permission to mate its centre. */
+function crossingFits(fit: Run, other: Run, start: number, end: number) {
+  if (!crosses(fit, other)) return true;
+  const hit = cut(fit.a, fit.b, other.a, other.b);
+  if (!hit) return false;
+  const p = interpolate(fit.a, fit.b, hit.t);
+  const angle = turn(heading(fit.a, fit.b), heading(other.a, other.b));
+  const reach = 2 + mouthSetback(Math.max(fit.radius, other.radius), Math.min(angle, Math.PI - angle));
+  // These are the same radial cuts and 2 m straight section required by
+  // native pavement. A valid perpendicular crossing stays a crossing.
+  return distance(fit.a, p) >= start + reach && distance(fit.b, p) >= end + reach &&
+    distance(other.a, p) >= reach && distance(other.b, p) >= reach;
+}
+
 /** @param a - One end of an incoming road. @param b - Earlier station.
  * @param town - Destination selected by geometry, not source identity.
  * @param streets - Candidate locations which already connect to another street.
  * @param input - Existing hard ground reservations. @param road - Incoming width.
  * @param surface - Shared frontage grading profile.
+ * @param fixed - Fixed corridors against which new crossings must prove clearance.
  * @returns A service approach to the nearest compatible hub. A small turn is
  * cheaper than a large one. Avoid bridges for optional last-mile branches. */
 function approach(
@@ -81,6 +111,7 @@ function approach(
   input: SurveyInput,
   road: Run,
   surface: Surface,
+  fixed: readonly Run[],
 ) {
   const angle = heading(b, a);
   const nodes = new Map<string, XZ>();
@@ -115,21 +146,49 @@ function approach(
     });
     if (!surviving) continue;
     const fit = { ...road, ...corridor, id: address(road.id, "approach", station(a)) };
-    const kept = adj.filter((r) => clears(r, road) && clears(r, fit));
+    const kept = adj.filter((r) => clearsStreet(r, road) && clearsStreet(r, fit));
     if (!kept.length) continue;
     // A nominal distance alone cannot pay for two oblique cuts. Skip an
     // optional outlet before it consumes the last 2 m of asphalt or causes
     // the mandatory course to fail; never move the author's actual endpoint.
     const mouths = trim([road, fit, ...kept]);
     const at = (q: XZ) => mouths.get(station(q))?.radius ?? 0;
-    if (distance(a, p) - at(a) - at(p) < 2.01) continue;
+    const start = at(a), end = at(p);
+    if (distance(a, p) - start - end < 2.01) continue;
+    if (fixed.some(other => other !== road && !crossingFits(fit, other, start, end))) continue;
     return fit;
   }
   return undefined;
 }
 
+// Subdivision does not need to cut a separate segment at its existing ends.
+const splitMargin = 1e-7;
+
+/** @param run - The authored street with one endpoint under consideration.
+ * @param end - Its original endpoint, never a point displaced to the kerb.
+ * @param authored - Other actual Director roads in the same signed window.
+ * @returns True when the native subdivision will attach this endpoint to
+ * another road's interior. A near miss, collinear overlap or crossing far
+ * from the endpoint does not count as a receiving road. Shared end nodes
+ * are already handled by the ordinary degree check in `stitch`. */
+function alreadyAttached(run: Run, end: XZ, authored: readonly Run[]) {
+  const key = station(end);
+  return authored.some((other) => {
+    if (other.source === run.source || !touches(run.bounds, other.bounds)) return false;
+    const joint = cut(run.a, run.b, other.a, other.b);
+    if (!joint || joint.u <= splitMargin || joint.u >= 1 - splitMargin) return false;
+    // Use the receiver's actual subdivision point and its micrometre key.
+    // Width overlap or even a near-terminal crossing is not an exact mate.
+    return station(interpolate(other.a, other.b, joint.u)) === key &&
+      station(interpolate(run.a, run.b, joint.t)) === key;
+  });
+}
+
 /** @param base - Uncut drawing. @param towns - Occupied zones. @param streets - Generated grid.
  * @param input - Active spatial envelope. @param surface - Shared terrain query.
+ * @param privateTerminals - Preflighted rail-only continuations of a drawn
+ * line. Their reserved land and independent motor frontage are already
+ * certified. Do not invent a competing approach through the depot fence.
  * @returns The path extended into a real street graph plus retained secondary
  * streets. When an inferred arm conflicts it yields to the authored strip;
  * never draw two surfaces through one another to simulate an intersection. */
@@ -139,8 +198,12 @@ export function stitch(
   streets: readonly Run[],
   input: SurveyInput,
   surface: Surface,
+  privateTerminals?: ReadonlySet<string>,
 ) {
   const linked = [...base];
+  const drawnRoads = new Set(input.map.features.flatMap(f =>
+    f.kind === "line" && f.role === "road" && !f.id.startsWith("~auto:") ? [f.id] : []));
+  const authored = base.filter(r => drawnRoads.has(r.source));
   const fixed = new Set(
     input.map.features.flatMap((f) =>
       f.kind === "area" && f.enclosure ? [f.enclosure.approach] : [],
@@ -153,13 +216,24 @@ export function stitch(
   // visible up to 105 m into the neighbour. Survey both on both pages.
   const area = expand(input.bounds, 245);
   for (const run of base) {
+    // The rural pair has already paid for a direct native mouth at each
+    // accounting station. Do not invent a second city approach past it.
+    if (run.source.startsWith("~auto:rural-road:town-pair:")) continue;
     for (const [a, b] of [
       [run.a, run.b],
       [run.b, run.a],
     ] as const) {
-      if (ends.get(station(a)) !== 1 || !inBounds(area, a) || fixed.has(run.source)) continue;
+      if (run.socket || ends.get(station(a)) !== 1 || !inBounds(area, a) || fixed.has(run.source) ||
+        privateTerminals?.has(station(a))) continue;
       const town = towns.find((t) => pointInPolygon(a, t.zone.points));
       if (!town) continue;
+      const local = input.contextAt?.(a);
+      // A Director's modern Russian T is already connected before it is
+      // split into geometry. Adding an inferred continuation here can turn
+      // it into a four-way hub, or consume both of a wide avenue's mouths.
+      // Keep genuine free ends and other regions on their existing rules.
+      if (local && regionalAsphalt(local) && drawnRoads.has(run.source) &&
+        alreadyAttached(run, a, authored)) continue;
       // The simplifier legitimately removes straight-through knots. A lane
       // ending on that same hard chord already has a receiving street: let
       // subdivide cut the T instead of extending a spur through the opposite
@@ -170,13 +244,14 @@ export function stitch(
         base.some((r) => r !== run && segmentDistance(a, r.a, r.b) < 1e-7)
       )
         continue;
-      const fit = approach(a, b, town, streets, input, run, surface);
+      const strict = local && regionalAsphalt(local) && drawnRoads.has(run.source);
+      const fit = approach(a, b, town, streets, input, run, surface, strict ? base : []);
       if (fit) linked.push(fit);
     }
   }
   // The generated arms are snapped only at the chosen hub. A competing
   // nearly parallel arm would fold its inner sidewalk through the junction.
-  let kept = streets.filter((s) => linked.every((r) => clears(s, r)));
+  let kept = streets.filter((s) => linked.every((r) => clearsStreet(s, r)));
   // At a drawn historic quarter a terminal with no connection to the
   // street graph cannot support a row of doors. Some are two-link elbows:
   // a shared blind end alone does not connect them to a receiving street.
@@ -261,7 +336,7 @@ export function subdivide(
       if (other === r || !touches(r.bounds, other.bounds)) continue;
       const hit = cut(r.a, r.b, other.a, other.b);
       if (hit) {
-        if (hit.t > 1e-7 && hit.t < 1 - 1e-7) cuts.push(hit.t);
+        if (hit.t > splitMargin && hit.t < 1 - splitMargin) cuts.push(hit.t);
       } else if (
         r.id < other.id &&
         crosses(r, other) &&

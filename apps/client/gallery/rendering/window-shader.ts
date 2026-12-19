@@ -101,8 +101,12 @@ vec3 roomView(vec4 pane,vec3 ray,float aa,float night,vec3 air){
   float section=min(floor(pane.x*cells),cells-1.);
   float side=pane.x*cells-section;
   float bucket=floor(pane.w+.5)-1.;
-  float useId=floor(bucket/4096.);
-  float k=bucket-useId*4096.+section*13.;
+  float encodedUse=floor(bucket/4096.);
+  float k=bucket-encodedUse*4096.+section*13.;
+  // Programme 11 uses the ordinary residential room and its existing seed;
+  // only the covering drawn at the sealed opening differs.
+  bool privacy=encodedUse==11.;
+  float useId=privacy ? 1. : encodedUse;
   float style=roomDice(k+5.);
   float aspect=.83*pane.z/cells;
   float span=max(1.23,aspect+.16);
@@ -195,7 +199,7 @@ vec3 roomView(vec4 pane,vec3 ray,float aa,float night,vec3 air){
       }
     }
   #endif
-  room=roomShade(room,vec2(side,pane.y),ambient,k,useId,aa);
+  room=roomShade(room,vec2(side,pane.y),ambient,k,useId,aa,privacy);
   if(cells>1. && min(side,1.-side)<.008)room=vec3(.08,.094,.103)*ambient;
   return room;
 }

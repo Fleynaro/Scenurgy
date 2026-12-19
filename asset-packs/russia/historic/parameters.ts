@@ -60,6 +60,7 @@ const openings = {
   openingWidth: m("Clear window span", 1.47, 0.84, 3.1),
   openingHeight: m("Light height incl. head", 2.8, 1.5, 4),
   groundWidth: range("Ground width / bay", 0.44, 0.3, 0.82),
+  displayWidth: m("Street display opening · 0 original sash", 0, 0, 3.4, 0.05),
   groundRise: range("Ground fanlight rise / radius", 0.2),
   upperRise: range("Upper fanlight rise / radius", 0.32),
   axisRise: range("Pavilion fanlight rise / radius", 1),
@@ -154,7 +155,9 @@ const schema = {
   ...paints,
 };
 /** A fully resolved housing recipe. No example identifier reaches the survey. */
-export type Historic = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type HistoricPins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Historic = Omit<HistoricPins, "displayWidth"> &
+  Readonly<{ /** Optional requested clear street glazing span, in metres. */ displayWidth?: number }>;
 /** One source of truth for discrete fabrication options, ranges, units and seed defaults. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Footprint and storeys": mass,
@@ -182,7 +185,10 @@ export function decodeHistoric(source: unknown): Historic {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/historic", "Expected a building");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...source })) as Historic;
+    const { displayWidth, ...pins } = checkedGalleryValues({ fields }, { ...defaults, ...source }) as HistoricPins;
+    // Zero means the original sash, so old serialized recipes retain the same
+    // keys and order as before the optional display width was introduced.
+    return Object.freeze(displayWidth === 0 ? pins : { ...pins, displayWidth });
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

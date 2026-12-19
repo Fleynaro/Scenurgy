@@ -4,17 +4,21 @@ import { streetGrade } from "../urban/street-lift";
 import type { PageInput, Parts, XZ } from "../contracts";
 import { type surfaceFor, surfaceMeshes } from "../terrain";
 import { shoreSites } from "../terrain/beach";
-import { planting } from "../terrain/vegetation";
+import { spatialIndex, touches } from "./spatial";
+import { groveBounds, planting } from "../terrain/vegetation";
 import { streets } from "../urban";
 import { frontages } from "../urban/frontage";
-import { massingOptions } from "../urban/infill";
+import { combineSharedEstates, massingOptions, sharedEstatePlans } from "../urban/infill";
 import { Skyline } from "../urban/skyline";
 import { offset } from "../urban/metric";
 import { type SurveyInput } from "../urban/district";
 import { skylineRecipe } from "../resolver/buildings";
 import type { RequiredPlan } from "./placements";
+import type { ParkCover } from "../urban/amusement/ground-pockets";
+import type { AuthoredMeadows } from "../terrain/authored-meadow";
 import type { portraits } from "../resolver/vegetation";
 import { inBounds, owner, PAGE_SIZE, pageBounds } from "./geometry";
+import { treeSeasonContext } from "./season";
 
 /** @param input - Aligned 2x2 survey and the ordinary placement exclusions.
  * @param surface - The foreground land kernel. @param required - Once-per-map
@@ -36,12 +40,24 @@ export function horizon(
   crowns: ReturnType<typeof portraits>,
   circuits?: Circuits,
   entries = false,
+  ground = surface,
+  parkCover?: ParkCover,
+  meadow?: AuthoredMeadows,
 ): Parts {
   const { bounds, signal, contextAt } = input;
   signal?.throwIfAborted();
   const network = streets(input, surface);
   const { pavement, layout } = publicWay(network, input, surface);
-  const lots = frontages(network, layout, surface);
+  const ordinary = frontages(network, layout, surface);
+  const survey = { plan: network, surface, lots: ordinary };
+  const offered = sharedEstatePlans(ordinary, layout, survey);
+  // Check the same protected amenities as native stock. Only a candidate
+  // block pays for the additional complete fitness survey.
+  const complete = offered.length ? frontages(network, layout, surface, true) : undefined;
+  const joined = complete ? sharedEstatePlans(complete, layout,
+    { ...survey, lots: complete.filter(lot => !lot.fitness) }) : offered;
+  const lots = combineSharedEstates(ordinary, joined);
+  const estateSlots = new Map(joined.map(group => [group.plot.lot.id, group.slots]));
   const reservations = [
     ...input.reservations,
     ...pavement,
@@ -72,6 +88,7 @@ export function horizon(
         piece,
         network.heritage.has(piece.id) ? { ...context, era: "medieval" } : context,
         grade,
+        input.map.seed,
       );
     }
   for (const site of network.depots)
@@ -84,11 +101,16 @@ export function horizon(
         roofColour: 0x626566,
       });
   for (const lot of lots)
-    for (const { slot, options } of massingOptions(lot, input)) {
+    for (const { slot, options } of massingOptions(lot, input, { plan: network, surface }, estateSlots.get(lot.id))) {
       signal?.throwIfAborted();
       for (const option of options) {
         if (option.classId === "tree") {
-          const tree = crowns(option.seed, option.context?.warmth, option.params);
+          const tree = crowns(
+            option.seed,
+            option.context?.warmth,
+            option.params,
+            treeSeasonContext(option.context),
+          );
           if (tree.width <= slot.width * 0.5 + 0.0001 && tree.depth <= slot.depth * 0.5 + 0.0001)
             batch(slot.at).tree(
               slot.id,
@@ -96,6 +118,16 @@ export function horizon(
               lot.yaw,
               tree,
             );
+          // The boulevard nursery deliberately retries smaller crowns.
+          // Preserve that native order only in signed modern Russian
+          // public walks. A failed tree may not reveal a non-tree offer.
+          else if (
+            lot.promenade && slot.streetside === "square" &&
+            option.context?.region === "russia" &&
+            (option.context.era === undefined || option.context.era === "modern") &&
+            options[options.indexOf(option) + 1]?.classId === "tree"
+          )
+            continue;
           break;
         }
         const values = skylineRecipe(option);
@@ -107,8 +139,9 @@ export function horizon(
         batch(slot.at).building(
           slot.id,
           { ...base, y: slot.y ?? surface.groundAt(slot.at) + (slot.step ?? 0) },
-          lot.yaw,
+          lot.yaw + (slot.perpendicular || slot.horizonMass ? slot.turn ?? 0 : 0),
           values,
+          option.sheetCourses,
         );
         break;
       }
@@ -118,13 +151,19 @@ export function horizon(
       const values = skylineRecipe(p.request);
       if (values) batch(p.pivot).building(p.reservation.id, p.at, p.yaw, values);
     }
-  for (const { id, p, site, context } of planting({ ...input, reservations }, surface, true)) {
-    batch(p).tree(
-      id,
-      { ...p, y: surface.groundAt(p) },
-      site.yaw,
-      crowns(site.seed, context.warmth),
-    );
+  const blockers = spatialIndex(reservations.map((r) => ({ bounds: r.bounds, value: r.id })));
+  for (const { id, p, site, context } of planting(
+    { ...input, reservations },
+    ground,
+    true,
+    blockers,
+  )) {
+    const tree = crowns(site.seed, context.warmth, site.params, treeSeasonContext(context));
+    if (site.params) {
+      const box = groveBounds(p, site.yaw, tree.width, tree.depth);
+      if (blockers(box).length || surface.works.some((w) => touches(box, w.bounds))) continue;
+    }
+    batch(p).tree(id, { ...p, y: site.groundY ?? ground.groundAt(p) }, site.yaw, tree);
   }
   // Both representations use the same strand invitations and exclusions.
   // Emit only supported shade silhouettes; booths, nets and terraces
@@ -140,7 +179,7 @@ export function horizon(
           id,
           { ...p, y: surface.groundAt(p) },
           yaw,
-          crowns(seed, context.warmth, params),
+          crowns(seed, context.warmth, params, treeSeasonContext(context)),
         );
       else if (Number(params.shades) > 0) shades.push(site);
     }
@@ -169,7 +208,8 @@ export function horizon(
     for (let z = bounds.min.z; z < bounds.max.z; z += PAGE_SIZE) {
       const at = { x, y: 0, z };
       const b = pageBounds(owner(at));
-      const relief = surfaceMeshes(b, surface, () => false, signal, contextAt, true);
+      const relief = surfaceMeshes(b, ground, () => false, signal, contextAt, true, undefined,
+        parkCover, meadow?.(b, reservations));
       const mass = batch(at).finish();
       const meshes = relief.flatMap((i) => i.meshes);
       if (mass) meshes.push(mass);

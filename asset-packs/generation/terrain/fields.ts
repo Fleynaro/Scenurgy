@@ -1,8 +1,12 @@
 import { Littoral, type Bank } from "./littoral";
+import type { WaterOptics } from "./coastal-water";
+import { riverfrontFor, terraceHeight } from "./riverfront";
+import { reliefBorder, reliefPatches, shoulderVetoes } from "./relief-context";
 import { featureWidth } from "../core/spatial";
 import { fringeReach } from "../core/fringe";
 import type { Area, Bounds, Line, Surface, VectorMap, XZ } from "../contracts";
-import { boundsOf, pointInPolygon, segmentDistance } from "../core/index";
+import { boundsOf, segmentDistance } from "../core/index";
+import { signedPolygonDistance } from "../core/geometry";
 
 /** Fixed across all workers and visible levels: support, shorelines and first
  * derivative samples never depend on which side of a page is currently near. */
@@ -16,6 +20,9 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 /** @returns C1 influence across a width in metres; the flat ends are exact. */
 export const fade = (d: number, width: number) =>
   d <= 0 ? 1 : d >= width ? 0 : 1 - smooth(d / width);
+
+/** @param density - Authoring fraction. @returns Low-rise terrain permission. */
+const urbanDensity = (density: number) => fade(density - 0.47, 0.11);
 
 /** A sample address is a signed world lattice coordinate, not an array offset.
  * Mix the seed, coordinate pair and channel with 32-bit integer arithmetic;
@@ -76,18 +83,19 @@ export function cuts(a: XZ, b: XZ, box: Bounds, padding = 0): boolean {
   return true;
 }
 
-/** Unsampled dry/wet distances are useful for protected-column reservations
- * before any terrain mesh exists. A negative polygon distance is interior. */
+/** @param p - World position in metres.
+ * @param feature - The authored area or centreline, never an approximate mesh.
+ * @returns Signed support or shoreline distance. Areas use their winding
+ * classification; a line keeps the declared half-width on either side. */
 export function distance(p: XZ, feature: Area | Line): number {
-  const points = feature.points;
-  let prev = feature.kind === "area" ? points.at(-1) : undefined;
+  if (feature.kind === "area") return signedPolygonDistance(p, feature.points);
+  let prev: XZ | undefined;
   let closest = Infinity;
-  for (const v of points) {
+  for (const v of feature.points) {
     if (prev) closest = min(closest, segmentDistance(p, prev, v));
     prev = v;
   }
-  if (feature.kind === "line") return closest - featureWidth(feature) / 2;
-  return pointInPolygon(p, points) ? -closest : closest;
+  return closest - featureWidth(feature) / 2;
 }
 
 /** Continuous masks plus signed nearest bank. Keep independent channels:
@@ -98,6 +106,13 @@ interface Survey {
   sea: number;
   /** Independent fresh channels, including ones crossing dry islands. */
   fresh: number;
+  /** A wet sample owned by an admitted coastal basin/connected source,
+   * for display only. Never used by water-depth or contact decisions. */
+  coastalFresh?: true;
+  /** Only a literal lake/river owns the nearest freshwater margin; never coastal fill. */
+  literalMargin?: true;
+  /** Optional authored-bank signal; absent on ordinary terrain. */
+  riverfront?: number;
   road: number;
   city: number;
   urban: number;
@@ -125,11 +140,23 @@ export class Landscape {
   readonly hasSeasonalSnow: boolean;
   readonly seed: number;
   private readonly relief: number;
+  private readonly localRelief: ReturnType<typeof reliefPatches>;
+  private readonly fillVeto: ReturnType<typeof shoulderVetoes>;
   private readonly density: number;
-  constructor(map: VectorMap) {
+  /** Reject unrequested regional finishes before any per-station context lookup. */
+  private readonly canHaveRussianBank: boolean;
+  private readonly embankment: ReturnType<typeof riverfrontFor>;
+  constructor(map: VectorMap, private readonly optics?: WaterOptics) {
     this.seed = map.seed;
     this.relief = map.context?.urbanRelief ?? 0;
+    this.localRelief = reliefPatches(map, urbanDensity);
+    this.fillVeto = map.features.some((f) => f.role === "mountain")
+      ? shoulderVetoes(map, this.localRelief) : [];
     this.density = map.context?.density ?? 0.5;
+    this.embankment = riverfrontFor(map);
+    this.canHaveRussianBank = map.mode === "exterior" && (
+      map.context?.region === "russia" || map.features.some(f => f.context?.region === "russia")
+    );
     this.marine = map.features.some((f) => f.role === "sea");
     this.shoreline = this.marine
       ? new Littoral((p) => this.survey(p))
@@ -169,7 +196,12 @@ export class Landscape {
 
   /** @returns Signed metres for use in exact water/road queries and grading. */
   survey(p: XZ): Survey {
-    let fresh = Infinity,
+    const embankment = this.embankment;
+    let coastalFresh = false;
+    let river = Infinity,
+      lake = Infinity,
+      fresh = Infinity,
+      authoredFresh = Infinity,
       sea = Infinity,
       island = Infinity,
       road = Infinity,
@@ -190,10 +222,14 @@ export class Landscape {
       if (
         lower > 0 &&
         lower >
-          (wetFeature ? fresh : f.role === "sea" ? sea : max(96, reach + 54))
+          (wetFeature
+            ? (embankment ? max(fresh, 36) : fresh)
+            : f.role === "sea" ? sea : max(96, reach + 54))
       )
         continue;
       const d = distance(p, f);
+      if (wetFeature && d <= 0 && !coastalFresh && this.optics?.(f)) coastalFresh = true;
+      if (this.canHaveRussianBank && wetFeature && !f.id.startsWith("~auto:")) authoredFresh = min(authoredFresh, d);
       if (
         (f.role === "city" || f.role === "settlement") &&
         !f.id.startsWith("~auto:")
@@ -202,7 +238,7 @@ export class Landscape {
         const density = f.context?.density ?? this.density;
         // Never send a highly dense city to a low-rise foundation solver.
         // Blend the outer margin rather than jumping at the authored outline.
-        const eligible = fade(density - 0.47, 0.11) * fade(d, 96);
+        const eligible = urbanDensity(density) * fade(d, 96);
         relief = max(relief, requested * eligible);
       }
       // A land ring is a coastline, not a zoning request. It must not
@@ -220,8 +256,12 @@ export class Landscape {
           sea = min(sea, d);
           break;
         case "river":
+          fresh = min(fresh, d);
+          if (embankment && !f.id.startsWith("~auto:")) river = min(river, d);
+          break;
         case "lake":
           fresh = min(fresh, d);
+          if (embankment) lake = min(lake, d);
           break;
         case "mountain":
           mountain = min(mountain, d);
@@ -252,12 +292,28 @@ export class Landscape {
           break;
       }
     }
+    // Local requests replace only the additive hill signal, not the signed
+    // apron, hydrology, or the existing corridor veto below. Evaluate area
+    // masks from broad to narrow after the authored host union. Exact zero
+    // is a replacement, not a no-op or another positive contribution.
+    if (this.localRelief) {
+      for (const patch of this.localRelief) {
+        if (outside(p, patch.bounds) > 0) continue;
+        const d = distance(p, patch.area);
+        if (d < 0) relief = mix(relief, patch.strength, fade(d + reliefBorder, reliefBorder));
+      }
+    }
     // Negative = water. Subtract the *union* of authored islands once,
     // then incise real rivers and lakes. Never depend on feature order.
     sea = max(sea, -island);
+    const work = river === fresh ? embankment?.(p, { river, lake, sea, road }) : undefined;
     return {
       wet: min(fresh, sea),
+      ...(fresh > -6 && fresh < 18 && sea > 65 && fresh === authoredFresh &&
+        { literalMargin: true as const }),
       fresh,
+      ...(coastalFresh && { coastalFresh: true as const }),
+      ...(work && { riverfront: work }),
       sea,
       road,
       city,
@@ -270,6 +326,10 @@ export class Landscape {
       forest,
       field,
     };
+  }
+
+  riverfrontAt(p: XZ): number {
+    return this.embankment ? (this.survey(p).riverfront ?? 0) : 0;
   }
 
   /** @param s - Survey at the same address as the ground sample.
@@ -294,6 +354,72 @@ export class Landscape {
     );
   }
 
+  private massif(x:number,z:number,s:Survey,detail:number):number {
+    const seed=this.seed;
+    const upland = fade(s.mountain, 84);
+    let massif = 0;
+    if (upland > 0) {
+      // A large mountain ring can hold a spine with several shoulders.
+      // A small isolated hill should NOT climb to the same height just
+      // because the fine noise reaches its local maximum. Keep the long
+      // carrier well above the 64 m outer sample pitch; high-frequency
+      // detail shapes the flanks rather than placing the actual summits.
+      const wx = x + 44 * noise(seed ^ 31, x, z, 119);
+      const wz = z + 37 * noise(seed ^ 17, x, z, 143);
+      const ridge = 1 - Math.abs(noise(seed ^ 37, wx + wz * 0.4, wz, 82));
+      const spur = 1 - Math.abs(noise(seed ^ 79, wx, wz - wx * 0.6, 31));
+      const interior = 1 - fade(-s.mountain, 374);
+      // An oblique drainage divide and a longer modulation break up the
+      // apparent rim of identical conical hilltops. Absolute coordinates
+      // keep the same crest under every resident owner and apron.
+      const spine =
+        1 -
+        Math.abs(
+          noise(seed ^ 1013, wx * 0.72 - wz * 0.42, wz + wx * 0.38, 378),
+        );
+      const chain = 0.5 + 0.5 * noise(seed ^ 519, x, z, 527);
+      const uplift = (0.18 + 0.82 * chain) * spine ** 2;
+      const shoulder = 6 + 21 * ridge ** 3 + 6 * spur ** 2 + 2.4 * detail;
+      massif =
+        upland * (shoulder + interior * (16 + (166 + 26 * ridge) * uplift));
+    }
+    return massif;
+  }
+
+  /** @param p - Absolute integer-lattice terrain station.
+   * @returns True if an adjacent native triangle could enter a literal
+   * zero-relief consent mask. The underlying 88 m base-grade transition
+   * remains unchanged; this veto is only for the optional restored fill.
+   * An authorized positive patch must contain the complete triangle support
+   * to reopen the station. */
+  private declinesInlandFill(p: XZ): boolean {
+    // The farthest point of a triangle incident to this 4 m terrain knot
+    // is its opposite diagonal corner. Masking only inside knots leaves
+    // interpolation from a nearby lifted corner inside the protected area.
+    const support = Math.SQRT2 * PITCH;
+    for (const zero of this.fillVeto) {
+      if (outside(p, zero.bounds) > support || distance(p, zero.area) > support) continue;
+      const reopened = zero.reopening.some((grant) =>
+        outside(p, grant.bounds) === 0 && distance(p, grant.area) < -support,
+      );
+      if (!reopened) return true;
+    }
+    return false;
+  }
+
+  /** Recover only the part of a genuine massif which broad urban
+   * flattening suppressed. This is a positive hint, not a planning datum;
+   * the signed occupancy filter later chooses eligible open soil. */
+  inlandHint(p:XZ):number {
+    const s=this.survey(p);
+    if(this.marine || s.mountain>=-12 || s.road<=35 || s.wet<48 || this.urbanRelief(s)<=0)return 0;
+    if(this.declinesInlandFill(p))return 0;
+    const fraction=Math.max(0,fade(s.city-6,48)-fade(s.road-8,26));
+    if(!fraction)return 0;
+    return .16*fraction*this.massif(p.x,p.z,s,noise(this.seed^47,p.x,p.z,18));
+  }
+
+
   /** @param p - World address. @param s - Survey at the same address.
    * @returns Local nearshore profile, only within the exposed band. */
   shore(p: XZ, s: Survey) {
@@ -313,33 +439,7 @@ export class Landscape {
       const broad = noise(seed ^ 13, x, z, 250);
       const hills = noise(seed ^ 29, x, z, 66);
       const detail = noise(seed ^ 47, x, z, 18);
-      const upland = fade(s.mountain, 84);
-      let massif = 0;
-      if (upland > 0) {
-        // A large mountain ring can hold a spine with several shoulders.
-        // A small isolated hill should NOT climb to the same height just
-        // because the fine noise reaches its local maximum. Keep the long
-        // carrier well above the 64 m outer sample pitch; high-frequency
-        // detail shapes the flanks rather than placing the actual summits.
-        const wx = x + 44 * noise(seed ^ 31, x, z, 119);
-        const wz = z + 37 * noise(seed ^ 17, x, z, 143);
-        const ridge = 1 - Math.abs(noise(seed ^ 37, wx + wz * 0.4, wz, 82));
-        const spur = 1 - Math.abs(noise(seed ^ 79, wx, wz - wx * 0.6, 31));
-        const interior = 1 - fade(-s.mountain, 374);
-        // An oblique drainage divide and a longer modulation break up the
-        // apparent rim of identical conical hilltops. Absolute coordinates
-        // keep the same crest under every resident owner and apron.
-        const spine =
-          1 -
-          Math.abs(
-            noise(seed ^ 1013, wx * 0.72 - wz * 0.42, wz + wx * 0.38, 378),
-          );
-        const chain = 0.5 + 0.5 * noise(seed ^ 519, x, z, 527);
-        const uplift = (0.18 + 0.82 * chain) * spine ** 2;
-        const shoulder = 6 + 21 * ridge ** 3 + 6 * spur ** 2 + 2.4 * detail;
-        massif =
-          upland * (shoulder + interior * (16 + (166 + 26 * ridge) * uplift));
-      }
+      const massif = this.massif(x,z,s,detail);
       const base = 12 + 6 * broad + 4 * hills + 1.1 * detail;
       const relief = mix(base, 7 + 2 * broad + hills, fade(s.field, 28));
       height = mix(relief + massif, APRON, paved);
@@ -395,7 +495,7 @@ export class Landscape {
           : 0;
       return mix(inland, surf + lift, marine * fade(s.sea - 28, 24));
     }
-    return inland;
+    return s.riverfront ? terraceHeight(inland, s.fresh, s.riverfront) : inland;
   }
 }
 
@@ -419,12 +519,16 @@ export class LandSurface implements Surface {
   constructor(
     readonly landscape: Landscape,
     readonly works: readonly Grading[] = [],
+    private readonly inlandLift?: (x:number,z:number)=>number,
+    readonly inlandApronDetail?: (p:XZ)=>boolean,
   ) {}
 
   /** @param p - World metres. @returns Signed to the marine field only;
    * freshwater outlets remain independent obstacles. */
   readonly seaDistance = (p: XZ) => this.landscape.survey(p).sea;
   readonly urbanityAt = (p: XZ) => this.landscape.survey(p).urbanity;
+  /** Same surveyed station used by optional fixtures and the native bank. */
+  readonly riverfrontAt = (p: XZ) => this.landscape.riverfrontAt(p);
   readonly urbanReliefAt = (p: XZ) =>
     this.landscape.urbanRelief(this.landscape.survey(p));
   readonly urbanLiftAt = (p: XZ) =>
@@ -455,6 +559,8 @@ export class LandSurface implements Surface {
               : mix(altered, y, max(fade(s.road - 8, 12), fade(s.wet - 6, 8)));
         }
       }
+    const rise = this.inlandLift?.(x,z);
+    if(rise)y+=rise;
     const sample: Knot = {
       ...p,
       ...s,

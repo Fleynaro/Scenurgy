@@ -95,6 +95,20 @@ both snapshots and the local displacement set. No save or packet is edited.
   spanning proxy once even if many bins overlap it. Only authored breakaway
   occurrences receive a gameplay release speed. Fallen IDs survive window
   replacement and car reset; a fresh session clears them.
+- [Native walk-up entrances](walk-up-contact.ts) admit only complete indexed,
+  grade-rooted stair prisms and their true triangular tops. The original
+  Khrushchyovka floor remains distinct from the measured
+  [Stalinka and Brezhnevka street strips](street-walk-up.ts): only the
+  outward extension of the envelope within each clear strip is removed
+  below headroom. The closed facade, shoulders and overhead remain solid,
+  including at Far. A variant with no staircase, unsupported dimensions,
+  obstructed headroom or missing/overlapping stock retains the original
+  conservative box. Stair prisms remain solid for vehicles, cameras and
+  airborne pedestrians; a grounded walker tests higher risers at foot
+  reach before stepping to the committed support triangles. The
+  [street and courtyard replay](../../../../tests/integration/vector/russian-walk-up-contact.test.ts)
+  checks ascent/descent, Far door-only stock and a staircase crossing
+  signed ownership. This does not open or model a traversable interior.
 - [Spawn](spawn.ts) ranks installed lane poses, then looks for a clear patch
   of dry ground on an expanding grid. It checks the oriented footprint,
   installed roof clearance, support slope, corners, centre and a short

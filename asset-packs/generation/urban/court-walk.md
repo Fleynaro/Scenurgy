@@ -21,6 +21,27 @@ keep the original site and decline the connection on failure. Never cross an
 intervening garden, railway or missing address. Survey a whole candidate bank
 before the page cut; only the owner of the new slot materialises geometry.
 
+## Cut-back apartment fronts
+
+In a dense modern Russian court, one occupied address may also pay for the
+missing **1–8 m of its own station**. The strip spans just the clear 1.90 m
+passing band; it neither widens the apron across the rest of the grass nor
+cuts diagonally through a play area. A pedestrian repair is not a new street
+frontage for the housing selector. The adjacent full-width through-walk must
+already have an independent, level lateral return. Check both sheared tips
+against the **same bank** of a retained native street (at least 1.40 m of
+walk), its trimmed ends and service posts. Do not move a bench, building,
+driveway, tree, garage or fence to manufacture an exit. This is not a car route.
+
+[Native checks](../../../tests/integration/vector/russian-court-access.test.ts)
+use the Seeded long avenue example. On seed 138, page (0,−1), the measured
+5.043 m break is between an existing apartment and a play garden. Sample
+five tracks through the repaired seam and on to the street, using the
+native drive surface and obstacle envelopes at Near, Mid and Far.
+Seed 152 has a different 6.380 m break on (−1,0). A missing receiving bank and
+a 30 cm exclusion prevent the repair. These checks cover sampled ground
+contact, not autonomous pedestrian navigation or vehicle routing.
+
 ## Independent review cases
 
 Reproduce using the indicated example map, replacing the seed and fields below.

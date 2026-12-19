@@ -1,5 +1,5 @@
 import { shoreDoors } from "./lodging";
-import type { PageInput, Reservation, Surface } from "../contracts";
+import type { Context, PageInput, Reservation, Surface } from "../contracts";
 import { approaches, nearby } from "../terrain/access";
 import { LandSurface } from "../terrain/fields";
 import { expand } from "../core/spatial";
@@ -8,13 +8,18 @@ import { offset } from "./metric";
 import { roadY } from "./district";
 import { allocate } from "./projection";
 import type { RoadPiece } from "./types";
+import { regionalAsphalt } from "./street-finish";
 type Edge = NonNullable<Reservation["sidewalk"]>;
 /** @param pieces - Trimmed roads, never uncut drawing strokes.
  * @param surface - Same coast and additive height used for the carriageway.
+ * @param contextOf - Effective owner finish for a directed asymmetric road.
  * @returns At most one shared section per eligible road. Spans of a single
  * piece retain one proof, even when the spatial broad phase uses many boxes.
  * No per-metre claims and no work for a drawing without a sea. */
-export function sidewalkEdges(pieces: readonly RoadPiece[], surface: Surface) {
+export function sidewalkEdges(
+  pieces: readonly RoadPiece[], surface: Surface,
+  contextOf?: (piece: RoadPiece) => Context | undefined,
+) {
   const result = new Map<string, Edge>();
   if (!surface.seaDistance) return result;
   for (const piece of pieces) {
@@ -30,7 +35,13 @@ export function sidewalkEdges(pieces: readonly RoadPiece[], surface: Surface) {
     const length = Math.hypot(a.x - b.x, a.z - b.z);
     if (length < 10 || surface.seaDistance(at) > 96 + length / 2 + link.width / 2) continue;
     const section = allocate(link);
-    const width = Math.min(section.walkLeft ?? 0, section.walkRight ?? 0);
+    // The asymmetric route projection preserves the surveyed outer edges;
+    // only the carriageway shifts between them. The inland bank can't
+    // disqualify an actual coastal sidewalk, or substitute for a missing one.
+    const context = link.walks && link.walks[0] !== link.walks[1] ? contextOf?.(piece) : undefined;
+    const banks = context && regionalAsphalt(context)
+      ? [section.walkLeft, section.walkRight] as const : undefined;
+    const width = banks ? Math.max(...banks) : Math.min(section.walkLeft, section.walkRight);
     if (width < 0.8) continue;
     // A level 150 mm Routes kerb; the site's urban relief vanishes
     // inside the coastal protection band. Refuse lifted streets rather
@@ -40,6 +51,7 @@ export function sidewalkEdges(pieces: readonly RoadPiece[], surface: Surface) {
       a,
       b,
       width,
+      ...(banks && { banks }),
       radius: link.width / 2,
       y: at.y + first.y + 0.15,
     });
@@ -67,7 +79,9 @@ export function publicWay(plan: ReturnType<typeof streets>, input: PageInput, su
   const bounds = expand(input.bounds, 40);
   const survey = { ...input, bounds };
   const land = nearby(survey, surface) ? surface : undefined;
-  const edges = land && sidewalkEdges(plan.pieces, land);
+  const streetContextAt = input.streetContextAt ?? input.contextAt;
+  const edges = land && sidewalkEdges(plan.pieces, land,
+    piece => plan.heritage.has(piece.id) ? undefined : streetContextAt(piece.at));
   const pavement: Reservation[] = plan.paved.map(({ id, run }) => {
     const sidewalk = edges?.get(id);
     return { id, bounds: run.bounds, ...(sidewalk && { sidewalk }) };

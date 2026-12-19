@@ -10,7 +10,7 @@ import { Telemetry } from "@scenurgy/telemetry";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isComputeCommand, isWorkerTrace } from "../compute/compute-protocol";
-import { readPacket, buffers } from "./packet";
+import { readPacket, buffers, streetFrontFits } from "./packet";
 import type { Packet, Stamp } from "./packet";
 import { prepareChannels } from "./channels";
 import { intersects } from "./window";
@@ -96,6 +96,12 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
         horizonEntries,
         session: openVectorGeneration(work.map, horizonEntries ? { horizonEntries: true } : {}),
       };
+    const light = sky
+      ? await (await import("@scenurgy/generation-pack/sky")).skyFor(sky.seed, sky.hour, lod)
+      : undefined;
+    signal.throwIfAborted();
+    const wire = (result: PageResult): Packet =>
+      ({ stamp, result, elapsedMs: 0, ...(light && { sky: light }) });
     const raw: PageResult = sky?.only
       ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
       : await runner.session.page(
@@ -105,13 +111,12 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
             ...(crop && { crop }),
             ...(stamp.horizon && { horizon: true }),
             ...(stamp.apron && { apron: stamp.apron }),
+            ...(lod < 2 && !crop && {
+              admitStreetFront: (base: PageResult, detail: PageResult) => streetFrontFits(wire(base), wire(detail)),
+            }),
           },
           signal,
         );
-    signal.throwIfAborted();
-    const light = sky
-      ? await (await import("@scenurgy/generation-pack/sky")).skyFor(sky.seed, sky.hour, lod)
-      : undefined;
     signal.throwIfAborted();
     const result: PageResult = crop
       ? { ...raw, instances: raw.instances.filter((i) => intersects(i, crop)), dependencies: [] }

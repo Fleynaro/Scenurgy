@@ -49,11 +49,13 @@ const { bearings, area } = surveyStalinka(request, 214, 0);
 
 [StalinkaBuilder](index.ts) specializes the [shared signed shell](../provider.ts). Preparation derives a variation key from the host seed, checks cancellation, samples immutable schedules and signs one near contact inventory. A worker builds only the requested level's buffers. Fine surfaces map back to named parts in material batches: for example `street.front.b2.f1.portal.left.handle` and `corner.front.b1.f2.window.pane`. Foundations, occupied cores, balcony decks, steps and roof slabs provide physical evidence. The whole static shell requests level support with nominal load proportional to actual floor area. It offers no through-room navigation, no certified structural engineering and no persisted World damage. The optional [Models damage projection](../architecture.ts) fixes only grade foundations; hidden occupied volumes are closed masonry, glass is breakaway, timber and metal use their own sections.
 
-Near cuts real recesses, flutes shafts, adds relief, mouldings, rails and capping. Mid replaces glazing recesses by outward-facing window sheets, reduces arc sampling and removes fine weathering geometry. Far keeps the stepped wing, roof, portals, slabs, principal orders and individual pane identities but omits sub-pixel joinery and most applied stock. A surviving part keeps its appearance and slot address at every level. Combinations beyond signed record, triangle, byte or site budgets are refused, not silently stripped of semantic data. The Models one-level inspection path is not a guarantee that every large configuration fits the 8,192-record SDK limit.
+Near cuts real recesses, flutes shafts, adds relief, mouldings, rails and capping. Mid replaces glazing recesses by outward-facing window sheets, reduces arc sampling and removes fine weathering geometry. Far keeps the stepped wing, roof, portals, slabs, principal orders and individual pane identities but omits sub-pixel joinery and most applied stock. A surviving part keeps its appearance and slot address at every level. Combinations beyond signed record, triangle, byte or site budgets are refused, not silently stripped of semantic data. The Models one-level inspection path is not a guarantee that every large configuration fits the 8,192-record SDK limit. At Far, the balcony front retains up to four structural balusters sampled from the unchanged Mid stations. The thicker cast-stone and finer iron stock share no new material or light. Each station still joins the deck slab to the handrail; side trim, collars and shoe remain close-detail stock. See the [fixed-seed native World and three-tier guard checks](../../../tests/integration/vector/russian-stalinka-balustrade.test.ts).
 
 [Shared Models presentation](../../../apps/client/gallery/rendering/README.md) handles **Eco**, **Standard**, **HD** and **Ultra HD** independently from LOD. Eco prioritises inexpensive painted stock. Standard uses economical shared physically based shading. HD and Ultra enable richer metre-scale procedural stock and stronger presentation budgets where supported. Coated joinery, metal, glass and porous stone receive distinct roughness/reflectance controls; the builder creates no private renderer, baked light or per-flat high-resolution textures. The effective tier and camera are recorded by the capture runner; hardware-dependent texture residency, GPU timing and mobile FPS have not been measured.
 
 ### Measured rendering cost
+
+Historical captures below predate the retained World balusters (at most 48 extra Far triangles per balcony, no extra finish draw).
 
 Babylon / headless Chromium (software GL), **Ochre corner pavilion** seed 5356, Ultra HD, 1536 × 864. The three geometry tiers use the same camera. The counts below exclude the two shared stage draws; this scene also used a 2048 shadow map and a 32,760-byte reflection probe.
 
@@ -64,6 +66,27 @@ Babylon / headless Chromium (software GL), **Ochre corner pavilion** seed 5356, 
 | Far      |    7,086 |     3,540 |          14 |        241,288 |
 
 With geometry locked to Near, **Ochre ashlar · arched entry** seed 872 yielded 50,878 triangles, 3,077,700 geometry bytes and 16 model draws at each of the four material tiers. The Eco run rendered at 1365 × 768; Standard through Ultra HD at 1536 × 864. Geometry bytes are not total runtime memory: they exclude JS metadata, shaders, shared textures and render targets. These measurements are not frame-time claims.
+
+## Automatic Russian city roof services
+
+The modern Russian city resolver may select a roof-stack schedule for an
+automatically fitted urban masonry block. Shorter blocks (up to four storeys)
+prefer two service stacks per active roof section; taller blocks prefer three.
+The shortest active section can reduce that count so the existing hood and
+station spacing fit. This is a building-size decision, not a wealth or
+material variant. It leaves an explicitly authored count alone and does not
+affect the Models defaults or the existing roof shape, entrances or court.
+
+The native seed-176 Mid comparison shows two adjacent hip-roofed L blocks:
+the five-storey block keeps three stacks per roof section, while its
+four-storey neighbour uses two instead of three. Near, Mid and Far check actual
+roof triangles under the stacks and keep the upper shell and circulation
+unchanged. The seed-101 held-out rectangle and winter/authoring controls are
+covered by the same targeted fixture:
+
+```sh
+npx vitest run tests/integration/vector/russian-stalinka-roof-services.test.ts
+```
 
 ## Reproduce
 

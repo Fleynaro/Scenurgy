@@ -1,17 +1,29 @@
+import { turnBayWidthAt, type TurnBay } from "@scenurgy/routes-pack/roadway";
+import { fitTurnBays } from "./turn-bay-sites";
+import { widenCollector } from "./arterial";
+import { preserveFuelAccess, type FuelAccessGuard } from "./arterial-access";
 import { laneEnvelope } from "../core/era";
 import { riverStreets } from "./river";
 import { depotFootprint } from "./depot";
+import { authoredDepotCampuses, depotCampusOccupies, depotCampusReserves } from "./depot-campus";
 import { streetAccess } from "./access";
 import type { Bounds, Issue, Reservation, Surface, XZ } from "../contracts";
 import { inBounds } from "../core";
 import { expand, touches } from "../core/spatial";
 import { districts, roadY, type Run, type District, type SurveyInput } from "./district";
-import { address, distance, heading, hits, interpolate, offset, relative, sweep } from "./metric";
+import { address, corners, distance, heading, hits, interpolate, offset, relative, sweep } from "./metric";
 import { station, stitch, strokes, subdivide } from "./strokes";
 import type { RoadPiece, RouteSpec, StreetLink, Sweep } from "./types";
 
 import { tramPlan, spanCourse, hubCourses } from "./transit";
-import { trim, type Junction } from "./junction";
+import { localJunctionRadiusLimit, shareStaggeredThroat, trim, type Junction } from "./junction";
+import { fitAcuteAprons } from "./acute-apron";
+import { allocate, raisedCrossingAperture } from "./projection";
+import { turnHeadClaims } from "./turn-head";
+import { closeInterruptedStreets } from "./local-reconnect";
+import { fitAnnularJunctions } from "./roundabout-sites";
+import { fitChannelizedJunctions } from "./channelized-sites";
+import { stockRoadSpan } from "./bridge-datum";
 
 /** @param first - Lower survey station. @param last - Upper survey station.
  * @param length - Length of the uncut source chord. @param at - World station evaluator.
@@ -26,7 +38,7 @@ function shore(
   length: number,
   at: (s: number) => XZ,
   surface: Surface,
-  toe = 15.5,
+  toe: number = stockRoadSpan.bankToe,
 ) {
   // Marine profiles have a longer, gentler sand shelf than inland water.
   // Only pay for the additional shore survey near a marine crossing.
@@ -87,11 +99,27 @@ function shore(
 }
 
 /** @param run - Road classification. @param bridge - Length on structure, 0 for grade.
+ * @param reversed - A hub points outward, so the upstream approach swaps banks.
+ * @param rails - Service membership retains the original cross-section.
+ * A dry authored viaduct can partition existing lanes without moving the cut.
  * @returns Cross-section stock with metre-scale bearing pitch, fixed on
  * the same bed datum even if a bank interrupts one of the end approaches. */
-function section(run: Run, bridge: number) {
+function section(
+  run: Run, bridge: number, reversed: boolean,
+  rails?: { readonly roadBands?: true; readonly garage?: true },
+) {
+  // A certified freshwater crossing of a rural link keeps exactly the
+  // motor section that arrives from both banks. Adding default urban
+  // sidewalks to a 7 m deck silently drops one of its opposing lanes.
+  // The native outer parapets and whole structural width are unchanged.
+  const ruralDeck = bridge > 0 && run.source.startsWith("~auto:rural-road:town-pair:") &&
+    run.walks?.[0] === 0 && run.walks[1] === 0;
+  const walks = !rails && (!bridge || ruralDeck) ? run.walks : undefined;
   return {
     width: run.width,
+    ...(walks && { walks: reversed ? [walks[1], walks[0]] as const : walks }),
+    ...(!bridge && !run.transitOnly && !run.use && !rails?.garage && rails?.roadBands &&
+      { raisedTramRoadBands: true as const }),
     ...(run.transitOnly && { transitOnly: true as const }),
     ...(run.use && { use: run.use }),
     ...(bridge > 0 && {
@@ -124,6 +152,7 @@ function runsFor(
   area: Bounds,
   issues: Issue[],
   tram: ReturnType<typeof tramPlan>["plan"],
+  turnBay?: TurnBay & {readonly width:number},
 ) {
   const out: RoadPiece[] = [];
   const len = distance(run.a, run.b);
@@ -150,7 +179,7 @@ function runsFor(
   // and identifier survive a remote crossing being culled from the map.
   // Keep the bearing rhythm of a bounded single river span independent of
   // arbitrary course cuts. Each dry ramp and the deck remain separate assets.
-  const unit = run.overRiver || upper - lower < 6 ? length + 1 : 108;
+  const unit = turnBay || run.overRiver || upper - lower < 6 ? length + 1 : stockRoadSpan.interval;
   const pos = relative(base.a, yaw, interpolate(area.min, area.max, 0.5)).z;
   const reach = distance(area.min, area.max) / 2 + run.radius + 5;
   const lo = Math.max(Math.floor(lower / unit), Math.floor((pos - reach) / unit));
@@ -164,7 +193,7 @@ function runsFor(
     if (right <= left || !hits(area, sweep(at(left), at(right), run.radius + 0.5))) continue;
     const intervals =
       run.hard || run.overRiver
-        ? shore(left, right, length, at, surface, run.overRiver ? 20 : 15.5)
+        ? shore(left, right, length, at, surface, run.overRiver ? 20 : stockRoadSpan.bankToe)
         : [{ start: left, end: right, wet: false }];
     for (const span of intervals) {
       const metres = span.end - span.start;
@@ -173,6 +202,7 @@ function runsFor(
       if (run.overRiver && !hits(area, sweep(a, b, run.radius + 0.5))) continue;
       const track = tram.get(run);
       const route: RouteSpec = {
+        ...(turnBay && {turnBay}),
         ...(track && {
           tram: [
             {
@@ -185,7 +215,8 @@ function runsFor(
           { x: 0, y: 0, z: -metres / 2 },
           { x: 0, y: 0, z: metres / 2 },
         ],
-        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0) }],
+        links: [{ from: 0, to: 1, ...section(run, span.wet ? metres : 0, false, track),
+          ...(turnBay && {width:turnBay.width,pocketApproach:true as const}) }],
       };
       out.push({
         source: run.source,
@@ -202,12 +233,14 @@ function runsFor(
 
 /** @param point - Local hub. @param surface - Hydrology profile.
  * @param plan - Transit membership. @param issues - Insufficient clearance.
+ * @param input - Optional authoritative survey for a possibly raised crossing.
  * @returns The actual native road mouth geometry between the cut intervals. */
 function hub(
   point: Junction,
   surface: Surface,
   plan: ReturnType<typeof tramPlan>["plan"],
   issues: Issue[],
+  input?: SurveyInput,
 ): RoadPiece {
   const { p, radius, arms } = point;
   const first = arms[0];
@@ -215,22 +248,42 @@ function hub(
   const yaw = first.angle;
   const water = surface.wetDistance(p) < 0;
   const nodes: RouteSpec["nodes"][number][] = [
-    { x: 0, y: 0, z: 0, ...(water && { supportY: -16 }) },
+    { x: 0, y: 0, z: 0, ...(water && { supportY: -16 }),
+      ...(point.nativeSetback !== undefined && { setback: point.nativeSetback }),
+      ...(point.annularApron !== undefined &&
+        { roundaboutRadius:point.annularApron, roundaboutAnnular:true as const }) },
   ];
   const links: StreetLink[] = [];
-  for (const { angle, run } of arms) {
+  for (const { angle, run, toward } of arms) {
     const v = offset({ x: 0, z: 0 }, angle - yaw, 0, radius);
-    links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0) });
+    links.push({ from: 0, to: nodes.length, ...section(run, water ? radius : 0, toward === run.a, plan.get(run)),
+      ...(point.leftTurnPocket===links.length && {pocketApproach:true as const}) });
     nodes.push({ ...v, y: 0 });
   }
-  const tram = hubCourses(plan, arms, nodes.slice(1), p, issues);
+  const tram = hubCourses(plan, arms, nodes.slice(1), p, issues, input && (course => {
+    const owner = input.surveyAt?.(p);
+    const land = owner?.surface ?? surface;
+    const map = owner?.map ?? input.map;
+    const protectedLand = owner?.protectedLand ?? input.protectedLand;
+    const full = radius * 2 + 8;
+    // One stable owner surveys both landings. Relief would be sampled at
+    // different vertices by the deck and roadway; a shoreline may need
+    // shared bridge stock. Neither case gets the flat apron clearance.
+    if (map.context?.urbanRelief || map.features.some(f => f.context?.urbanRelief) ||
+        land.wetDistance(p) <= Math.SQRT2 * full / 2 ||
+        protectedLand?.(corners(p, yaw, full, full))) return;
+    return raisedCrossingAperture({ nodes, links, tram: [course] },
+      input.contextAt?.(p) ?? map.context ?? {}, course);
+  }));
   return {
     source: first.run.source,
     id: address("hub", station(p)),
     classId: "junction",
     at: { ...p, y: roadY },
     yaw,
-    route: { nodes, links, ...(tram.length && { tram }) },
+    route: { nodes, links, ...(tram.length && { tram }), ...(point.rightTurn && { slipLane: point.rightTurn }),
+      ...(point.leftTurnPocket!==undefined && {leftTurnPocketArm:point.leftTurnPocket}) },
+    ...(point.junctionFootprint && { junctionFootprint: point.junctionFootprint }),
   };
 }
 
@@ -238,7 +291,13 @@ function hub(
  * Bends are sampled from a circular arc, not its chord. Adding the chord
  * error to each radius conservatively covers the true outer edge. */
 export function intervals(piece: RoadPiece): Sweep[] {
-  const result: Sweep[] = [];
+  const result: Sweep[] = [...(piece.junctionFootprint ?? [])];
+  const circle=piece.route.nodes[0];
+  if (circle?.roundaboutAnnular && circle.roundaboutRadius!==undefined) {
+    // Radial arms alone don't cover a circular road between them. Include
+    // the central physical lease so yards and foundations cannot overlap it.
+    result.push(sweep(piece.at,piece.at,circle.roundaboutRadius+7.35));
+  }
   for (const edge of piece.route.links) {
     const a = piece.route.nodes[edge.from],
       b = piece.route.nodes[edge.to];
@@ -256,13 +315,12 @@ export function intervals(piece: RoadPiece): Sweep[] {
       return offset(piece.at, piece.yaw, v.x, v.z);
     }
     let prev = sample(0);
-    const reach =
-      edge.width / 2 +
-      Math.abs(radius) * (1 - Math.cos(angle / (2 * n))) +
-      (edge.deck ? 0.25 : 0.12);
+    const padding=Math.abs(radius)*(1-Math.cos(angle/(2*n)))+(edge.deck ? .25 : .12);
+    const bay=piece.route.turnBay;
+    const widthAt=(i:number)=>bay?turnBayWidthAt(edge.width,bay,(bay.end==="start"?i:n-i)*chord/n):edge.width;
     for (let i = 1; i <= n; i++) {
       const p = sample(i / n);
-      result.push(sweep(prev, p, reach));
+      result.push(sweep(prev,p,Math.max(widthAt(i-1),widthAt(i))/2+padding));
       prev = p;
     }
   }
@@ -274,8 +332,21 @@ export function intervals(piece: RoadPiece): Sweep[] {
 function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
   const drawing = strokes(input);
   const { towns, runs, exchanges } = districts(input, surface, drawing);
-  const { linked, kept } = stitch(drawing, towns, runs, input, surface);
-  const { legs, taps } = streetAccess(input, linked, runs, kept, surface);
+  // A signed and accessible transport plot outranks an inferred local
+  // frontage, but not any user-authored course or a primary route/portal.
+  const campuses = authoredDepotCampuses(input, surface, drawing,
+    [...runs.filter(r => r.socket || r.use || r.width >= 17), ...exchanges.flatMap(intervals)]);
+  const free = campuses.length ? runs.filter(r =>
+    !campuses.some(site => depotCampusOccupies(site, r))) : runs;
+  const survey = campuses.length ? { ...input,
+    reservations: [...input.reservations, ...campuses.flatMap(depotCampusReserves)],
+  } : input;
+  const motor = campuses.map(c => c.campus.motor);
+  const terminals = campuses.length ? new Set(campuses.map(c => station(c.siding.a))) : undefined;
+  const { linked, kept } = stitch(motor.length ? [...drawing, ...motor] : drawing, towns, free, survey, surface, terminals);
+  // Fit optional feeders on the remaining original motor graph, not the
+  // exclusive service driveway ending at the fenced gate.
+  const { legs, taps } = streetAccess(survey, motor.length ? linked.filter(r => !motor.includes(r)) : linked, free, kept, surface);
   const edges = subdivide(input, linked, issues, taps);
   for (const run of kept) {
     if (!run.tap) {
@@ -297,35 +368,154 @@ function bed(input: SurveyInput, surface: Surface, issues: Issue[]) {
     plan: tram,
     depots,
     spans,
-  } = tramPlan(input, surface, towns, drawing, edges, expand(area, 110), issues);
+  } = tramPlan(input, surface, towns, drawing, edges, expand(area, 110), issues, campuses);
   for (const d of depots) edges.push(d.siding);
   edges.push(...spans);
-  return { edges, towns, kept, exchanges, area, tram, depots };
+  return { edges, towns, kept, exchanges, area, tram, depots, original: free, survey };
+}
+
+/** The existing physical graph, without any adaptive traffic capacity. */
+function groundGraph(input: SurveyInput, surface: Surface, issues: Issue[]) {
+  const plan = bed(input, surface, issues);
+  const { towns, kept, edges, exchanges, tram, original, survey } = plan;
+  if (towns.length) edges.push(...riverStreets(input, surface, bed));
+  return {
+    ...plan,
+    edges: closeInterruptedStreets(
+      survey,
+      surface,
+      original,
+      kept,
+      edges,
+      tram,
+      exchanges.flatMap(intervals),
+    ),
+  };
 }
 
 /** @param input - Page-local map and exact obstacle set. @param surface - Shared bed.
  * @returns Local land partition, retained street frontages, and complete
  * native route requests. Owners and their immediate neighbours use precisely
  * the same topology. No mesh buffers are allocated during this stage. */
-export function streets(input: SurveyInput, surface: Surface) {
+export function streets(
+  input: SurveyInput,
+  surface: Surface,
+): ReturnType<typeof projectGraph> {
   const issues: Issue[] = [];
-  const { edges, towns, kept, exchanges, area, tram, depots } = bed(input, surface, issues);
-  if (towns.length) edges.push(...riverStreets(input, surface, bed));
+  const original = groundGraph(input, surface, issues);
+  const edges = widenCollector(
+    input,
+    original.towns,
+    original.edges,
+    (r) => original.tram.has(r),
+    (survey, land) => {
+      const local = groundGraph(survey, land, []);
+      let known: FuelAccessGuard | undefined;
+      return {
+        edges: local.edges,
+        exchanges: new Set(local.exchanges.map((p) => p.source)),
+        rail: (r) => local.tram.has(r),
+        protectedSweeps: [
+          ...local.exchanges.flatMap(intervals),
+          ...local.depots.map((d) => depotFootprint(d).run),
+        ],
+        survey: local.survey,
+        surface: land,
+        keepsAccess: (roads, mouths) =>
+          (known ??= preserveFuelAccess(
+            local.survey,
+            land,
+            local.edges.length,
+            () =>
+              projectGraph(survey, land, [], local, local.edges, local.kept),
+          ))(roads, mouths),
+      };
+    },
+  );
+  // The same admitted section sets the real vehicle verge and the land
+  // survey. A stale 10.6 m frontage against 18 m pavement erases lots.
+  const admitted =
+    edges === original.edges
+      ? undefined
+      : new Map(
+          edges.flatMap((r, i) =>
+            r === original.edges[i] ? [] : [[r.id, r] as const],
+          ),
+        );
+  const kept = admitted?.size
+    ? original.kept.map((r) => admitted.get(r.id) ?? r)
+    : original.kept;
+  return projectGraph(input, surface, issues, original, edges, kept);
+}
+
+function projectGraph(
+  input: SurveyInput,
+  surface: Surface,
+  issues: Issue[],
+  plan: ReturnType<typeof groundGraph>,
+  edges: readonly Run[],
+  kept: readonly Run[],
+) {
+  const { towns, exchanges, area, tram, depots } = plan;
   const nodes = trim(edges);
+
+  shareStaggeredThroat(nodes, edges, (edge, a, b) => {
+    const middle = interpolate(a.p, b.p, .5);
+    // No overlays on an authored rail, marine approach, elevated street,
+    // inherited terrain fit, or another region's crossing rules. Sampling
+    // both ports and the sketched connector keeps seam owners in agreement.
+    for (const [p, reach] of [[a.p, a.radius], [middle, edge.radius], [b.p, b.radius]] as const) {
+      const c = input.contextAt?.(p);
+      if (c?.region !== "russia" || (c.era ?? "modern") !== "modern" || (c.scifi ?? 0) > .65 ||
+          (c.urbanRelief ?? 0) !== 0 || surface.wetDistance(p) <= reach + edge.radius + 2)
+        return false;
+    }
+    if (input.protectedLand?.(laneEnvelope(edge.a, edge.b, edge.radius, .75))) return false;
+    const c = input.contextAt?.(middle);
+    const motorLanes = (r: Run) => allocate({ from: 0, to: 1, width: r.width,
+      ...(r.walks && { walks: r.walks }) }, c).lanes;
+    const throughLanes = motorLanes(edge);
+    // Four- and six-lane avenues have the same raised-footway depth and
+    // two-way two-lane side roads. The common bounded mouth allowance is
+    // measured along the approach, independent of the preserved lane width.
+    if (throughLanes !== 4 && throughLanes !== 6) return false;
+    for (const n of [a, b]) {
+      if (n.arms.some(({ run }) => tram.has(run)) ||
+          n.arms.filter(({ run }) => run.source === edge.source && motorLanes(run) === throughLanes).length !== 2 ||
+          n.arms.filter(({ run }) => run.source !== edge.source && motorLanes(run) === 2).length !== 1)
+        return false;
+    }
+    return true;
+  });
+  fitAcuteAprons(input, surface, nodes, edges, (run) => tram.has(run),
+    (node) => hub(node, surface, tram, []), issues);
+  const stock = [...exchanges.flatMap(intervals), ...depots.map(d=>depotFootprint(d).run)];
+  fitAnnularJunctions(nodes, edges, input, surface, r=>tram.has(r), stock,
+    n=>hub(n,surface,tram,[]));
+  fitChannelizedJunctions(nodes, edges, input, surface, r=>tram.has(r), stock,
+    n=>hub(n,surface,tram,[]));
+  const pockets=fitTurnBays(nodes,edges,input,surface,r=>tram.has(r),stock,
+    n=>hub(n,surface,tram,[]));
   const pieces: RoadPiece[] = [...exchanges];
   for (const n of nodes.values()) {
-    if (n.radius > 0 && n.radius < 110 && inBounds(expand(area, n.radius + 15), n.p))
-      pieces.push(hub(n, surface, tram, issues));
+    if (n.radius > 0 && n.radius < localJunctionRadiusLimit &&
+        inBounds(expand(area, n.radius + 15), n.p)) {
+      pieces.push(hub(n, surface, tram, issues, input));
+    }
   }
   // Do not infer parcel access from a route name, a raw diagonal or a
   // missing grid edge. Only a surviving at-grade length can serve a door.
   const fronts = new Map<RoadPiece, District>();
+  const estateFeeders = new Set<RoadPiece>();
   for (const edge of edges) {
     if (!hits(area, edge)) continue;
-    const spans = runsFor(edge, nodes, surface, area, issues, tram);
+    const spans = runsFor(edge, nodes, surface, area, issues, tram, pockets.get(edge));
     pieces.push(...spans);
-    if (edge.frontage === "infill" && edge.district)
-      for (const piece of spans) fronts.set(piece, edge.district);
+    if (edge.frontage && edge.district)
+      for (const piece of spans) {
+        fronts.set(piece, edge.district);
+        if (edge.frontage === "estate-feeder") estateFeeders.add(piece);
+      }
   }
   if (pieces.length > 640) throw new RangeError("Active street work exceeds the page budget");
   // Elect one physical finish for a whole socket assembly in Near and
@@ -340,7 +530,13 @@ export function streets(input: SurveyInput, surface: Surface) {
     return runs.filter((run) => touches(run.bounds, area)).map((run) => ({ id: piece.id, run }));
   });
   for (const site of depots) paved.push(depotFootprint(site));
-  return { towns, kept, pieces, issues, paved, depots, fronts, heritage };
+  for (const { piece, head, run } of turnHeadClaims(pieces, nodes, paved, input, surface)) {
+    const route = { ...piece.route, turnHeads: [...(piece.route.turnHeads ?? []), head] };
+    // Keep existing piece identity for its frontage and estate-feeder maps.
+    Object.assign(piece, { route });
+    paved.push({ id: piece.id, run });
+  }
+  return { towns, kept, pieces, issues, paved, depots, fronts, estateFeeders, heritage };
 }
 
 /** @param input - Bounded page atmosphere and obstacles. @param surface - Wet query.
@@ -349,11 +545,15 @@ export function streets(input: SurveyInput, surface: Surface) {
 export function streetReservations(
   input: SurveyInput,
   surface: Surface,
-  options: { authoredOnly?: boolean } = {},
+  options: { authoredOnly?: boolean; keepStreetSweep?: true } = {},
 ): readonly Reservation[] {
   if (!options.authoredOnly)
     return streets(input, surface).paved.map(({ id, run }) => ({ id, bounds: run.bounds }));
   const out: Reservation[] = [];
+  const measured = options.keepStreetSweep
+    ? new Set(input.map.features.flatMap(f => f.kind === "line" && f.role === "road" && !(f.height ?? 0)
+      ? [f.id] : []))
+    : undefined;
   for (const run of strokes(input)) {
     if (run.source.startsWith("~auto:")) continue;
     const len = distance(run.a, run.b),
@@ -371,7 +571,9 @@ export function streetReservations(
         interpolate(run.a, run.b, (i + 1) / n),
         run.radius,
       );
-      out.push({ id: run.id, bounds: seg.bounds });
+      out.push({ id: run.id, bounds: seg.bounds,
+        ...(measured?.has(run.source) && { streetSweep: seg }),
+      });
     }
   }
   return out;

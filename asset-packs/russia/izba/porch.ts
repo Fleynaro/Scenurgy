@@ -2,6 +2,7 @@ import { bookGate } from "@scenurgy/buildings-pack/architecture";
 import type { Elevation } from "../elevation";
 import type { Izba } from "./parameters";
 import type { Bore } from "./wall";
+import { shutterProjection } from "./window";
 
 /** Balustrade in the horizontal elevation chart. Keep both end posts at Far
  * so no horizontal rail appears suspended when the pickets are removed. */
@@ -59,6 +60,76 @@ function rail(
     parent,
   });
 }
+/**
+ * Partial-height space below the existing hood. An automatic choice belongs
+ * to the porch, not to individual pickets or a paint preset. Keep a working
+ * annulus clear of neighbouring window leaves whenever shutters are admitted.
+ * @param p - Measured entrance and hardware policy.
+ * @param id - Stable porch address.
+ */
+function screenOrder(e: Elevation, p: Izba, id: string) {
+  const end = p.deck - 0.096;
+  const from = Math.max(end - 1.1, 0.55, p.shutters ? shutterProjection(p) + 0.04 : 0);
+  const a = e.d.random(id + ".shelter");
+  const pairChance = (p.entrance === "yard" ? 0.22 : 0.11) + (p.deck > 1.7 ? 0.13 : 0);
+  const selected =
+    p.porchShelter === "auto"
+      ? p.railing < 0.14 || a >= pairChance + 0.46
+        ? "open"
+        : a < pairChance
+          ? "both"
+          : e.d.random(id + ".lee") < 0.5
+            ? "left"
+            : "right"
+      : p.porchShelter;
+  return { selected: end - from >= 0.43 ? selected : "open", from, end };
+}
+
+/** @param from - Front of shutter-swept path, with room for a rear cheek stud.
+ * @param end - Existing outside canopy post. Boards and cap penetrate both
+ * posts by a few millimetres, while the path and floor remain unchanged. */
+function boardedScreen(
+  e: Elevation,
+  p: Izba,
+  parent: string,
+  id: string,
+  x: number,
+  y: number,
+  from: number,
+  end: number,
+  head: number,
+) {
+  const { d } = e,
+    h = Math.min(p.screenHeight, head - 0.16),
+    back = from + 0.056,
+    t = end - back;
+  d.group(id, "Canopy", e.at(x, y, (back + end) / 2), parent);
+  e.box(id, id + ".stud", "CornerPost", "floor", x, y + h / 2, back, 0.106, h + 0.004, 0.11);
+  const n = Math.max(2, Math.ceil(t / p.plank));
+  if (!d.level) {
+    // Continuous backing closes the joints. Individual vertical boards
+    // weather and end in the bottom shoe; coarse tiers retain the same skin.
+    e.box(id, id + ".backing", "SidingBoard", "wood", x, y + h / 2, (back + end) / 2, 0.045, h, t);
+    for (let k = 0; k < n; k++)
+      e.box(
+        id,
+        id + ".board",
+        "SidingBoard",
+        "wood",
+        x,
+        y + h / 2,
+        back + (t * (k + 0.5)) / n,
+        0.069,
+        h - 0.035,
+        (t / n) * 0.96,
+      );
+  } else {
+    e.box(id, id + ".backing", "SidingBoard", "wood", x, y + h / 2, (back + end) / 2, 0.069, h, t);
+  }
+  e.box(id, id + ".shoe", "CanopyTrim", "floor", x, y + 0.036, (back + end) / 2, 0.087, 0.078, t);
+  e.box(id, id + ".cap", "Handrail", "accent", x, y + h, (back + end) / 2, 0.115, 0.073, t);
+}
+
 /** @param x - Flight centre. @param width - Landing width, fit to jamb spacing.
  * @param balcony - A gallery at the upper storey carries a guard across its nose.
  * A stacked porch uses that deck as its own weather cover; never duplicate roofs. */
@@ -125,9 +196,15 @@ function landing(
         );
     }
   }
+  const screen = !balcony && screenOrder(e, p, parent);
   for (const s of [-1, 1]) {
-    const u = x + s * (w - 0.08);
-    rail(e, p, parent, parent + (s > 0 ? ".east" : ".west"), u, 0.092, u, t - 0.143, y);
+    const u = x + s * (w - 0.08),
+      prefix = parent + (s > 0 ? ".east" : ".west");
+    const boarded =
+      screen && (screen.selected === "both" || screen.selected === (s > 0 ? "right" : "left"));
+    rail(e, p, parent, prefix, u, 0.092, u, boarded ? screen.from + 0.035 : t - 0.143, y);
+    if (boarded)
+      boardedScreen(e, p, parent, prefix + ".screen", u, y, screen.from, screen.end, head);
   }
   if (balcony) {
     rail(e, p, parent, parent + ".nose", x - w + 0.078, t - 0.085, x + w - 0.078, t - 0.085, y);

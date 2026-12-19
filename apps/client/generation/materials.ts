@@ -1,8 +1,11 @@
+import { EarthFinish } from "./earth-finish";
 import { MarineFinish } from "./sea";
+import { RutFinish } from "./rut-finish";
 import { hasVertexAlpha } from "./channels";
+import { foliageTextures, type SurfaceImage } from "./foliage-textures";
 import { galleryFlowStride } from "@scenurgy/asset-sdk";
 import { periodLightPower } from "@scenurgy/indoor-props-pack/period-lights/profile";
-import { periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
+import { entryPathFixture, periodEmitter, periodLamp, practicalDarkness } from "./street-lighting";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import {
   ENTRY_BYTES,
@@ -15,6 +18,7 @@ import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import { entryDefinitions, entryFilter } from "./entry-course-shader";
+import { panelDefinitions, panelFallback, panelFilter, panelTag } from "./panel-entry-shader";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import type { GallerySurfaceMap } from "@scenurgy/asset-sdk";
 import { Material } from "@babylonjs/core/Materials/material";
@@ -123,9 +127,12 @@ class WindowCourses extends MaterialPluginBase {
         CUSTOM_VERTEX_UPDATE_POSITION: `
           // A negative slot substitutes only for the identity span. Restore
           // it even when this GPU cannot bind the opt-in table.
-          vCourseWidth = courseWidth < 0. ? 1. : courseWidth;
+          // Preserve exact legacy ratios and separate the opt-in House slot
+          // from the panel tag without adding a new uniform/varying channel.
+          bool panelEntry = ${panelTag};
+          vCourseWidth = courseWidth >= 0. || panelEntry ? courseWidth : 1.;
           #ifdef SCENURGY_ENTRIES
-          vEntrySlot = max(0.,-courseWidth);
+          vEntrySlot = panelEntry ? 0. : max(0.,-courseWidth);
           #endif
           #ifdef SCENURGY_COURSES
           vUpperBay = unpackBay(courseProfile.x);
@@ -133,7 +140,7 @@ class WindowCourses extends MaterialPluginBase {
           vGlass = pow(unpackBay(courseProfile.z), vec3(2.2));
           #endif
           #ifdef UV1
-          uvUpdated.x *= vCourseWidth;
+          uvUpdated.x *= panelEntry ? 1. : vCourseWidth;
           #endif
         `,
       };
@@ -151,17 +158,20 @@ class WindowCourses extends MaterialPluginBase {
         }
         #endif
         ${entryDefinitions}
+        ${panelDefinitions}
       `,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         #ifdef ALBEDO
-        vec2 courseUV = vec2(vAlbedoUV.x / vCourseWidth, vAlbedoUV.y);
+        vec2 courseUV = vec2(vAlbedoUV.x / (vCourseWidth < 0. ? 1. : vCourseWidth), vAlbedoUV.y);
         #undef vAlbedoUV
         #ifdef SCENURGY_COURSES
         // Sample the neutral gutter for profiled massing. Keep roads, trees,
         // parapets and other zero-UV faces free from glass at any distance.
         #define vAlbedoUV vec2(0.)
         #else
-        #define vAlbedoUV vec2(courseUV.x,max(0.,courseUV.y))
+        vec2 legacyCourseUV = vec2(courseUV.x,max(0.,courseUV.y));
+        ${panelFallback}
+        #define vAlbedoUV legacyCourseUV
         #endif
         #endif
       `,
@@ -184,6 +194,7 @@ class WindowCourses extends MaterialPluginBase {
         vec3 glass = mix(vGlass, vec3(.03,.042,.054), .35);
         float glassArea = filledBay.x*filledBay.y;
         ${entryFilter}
+        ${panelFilter}
         surfaceAlbedo = mix(surfaceAlbedo, glass, clamp(glassArea,0.,1.));
         #endif
       `,
@@ -201,7 +212,15 @@ export function surfaces(
   lightBudget = 4,
   entryExperiment = false,
 ) {
-  const textures = new Map<Uint8Array, RawTexture>();
+  const textures = new Map<SurfaceImage, RawTexture>();
+  const foliage = foliageTextures();
+  // Babylon rebuilds RawTextures from the original immutable bytes on context
+  // restoration. Keep scene keys stable through that event, and release them
+  // only when the scene itself is disposed.
+  scene.onDisposeObservable.addOnce(() => {
+    foliage.clear();
+    textures.clear();
+  });
   const finishes = new Map<string, PBRMaterial>();
   const entryTextures = new Map<Uint8Array, EntryAtlas>();
   const entryMesh = new WeakMap<Mesh, EntryAtlas>();
@@ -209,7 +228,14 @@ export function surfaces(
   let hd = highDetail(quality.tier);
   // Keep only the plugins owned by each live cache entry. Dropping a page
   // must release its shaders, even during a later graphics change.
-  type Detail = MarineFinish | Microstructure | StockGrain | PhysicalSurface | WindowSurface;
+  type Detail =
+    | EarthFinish
+    | MarineFinish
+    | RutFinish
+    | Microstructure
+    | StockGrain
+    | PhysicalSurface
+    | WindowSurface;
   const plugins = new WeakMap<PBRMaterial, Detail[]>();
   function register(material: PBRMaterial, detail: Detail) {
     const set = plugins.get(material);
@@ -224,7 +250,7 @@ export function surfaces(
     for (const material of finishes.values()) {
       material.enableSpecularAntiAliasing = hd && derivatives;
       for (const plugin of plugins.get(material) ?? []) {
-        if (plugin instanceof PhysicalSurface || plugin instanceof WindowSurface)
+        if (plugin instanceof EarthFinish || plugin instanceof PhysicalSurface || plugin instanceof WindowSurface)
           plugin.setQuality(next.tier);
         else plugin.setQuality(hd);
       }
@@ -288,11 +314,14 @@ export function surfaces(
     return canReadEntries && p.part === "horizon" && p.material === "survey" && !!p.courseProfile;
   }
 
-  function texture(map: GallerySurfaceMap) {
-    let image = textures.get(map.rgba);
+  /** @param map - Per-draw sampler and material controls, kept independent of UVs and vertex tint.
+   * @param source - Exactly the image admitted by the active/staging upload ledger.
+   * @returns A reusable scene texture; only eligible, byte-identical foliage shares across packets. */
+  function texture(map: GallerySurfaceMap, source: SurfaceImage) {
+    let image = textures.get(source);
     if (!image) {
       image = RawTexture.CreateRGBATexture(
-        map.rgba,
+        source instanceof Uint8Array ? source : source.rgba,
         map.width,
         map.height,
         scene,
@@ -305,17 +334,20 @@ export function surfaces(
       image.wrapU = Texture.WRAP_ADDRESSMODE;
       image.wrapV = map.repeatV ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
       image.anisotropicFilteringLevel = quality.anisotropy;
-      textures.set(map.rgba, image);
+      textures.set(source, image);
     }
     return image;
   }
   function finish(p: ProjectedMesh) {
     const map = p.surfaceMap;
-    const image = map && texture(map);
+    const source = foliage.image(p);
+    const image = map && source ? texture(map, source) : undefined;
     const stock = effectiveStock(p);
     const windows = derivatives && showsWindows(p);
     const key = [
       p.material === "marine-water",
+      p.material === "routes:puddle",
+      p.groundProfile,
       stock,
       stock ? (p.stockStrength ?? 1) : "-",
       windows,
@@ -355,7 +387,7 @@ export function surfaces(
     material.backFaceCulling = !!p.frontFacesOnly;
     material.twoSidedLighting = !p.frontFacesOnly;
     material.enableSpecularAntiAliasing = hd && derivatives;
-    if (image) {
+    if (map && image) {
       material.albedoTexture = image;
       if (p.courseWidth)
         new WindowCourses(
@@ -382,11 +414,16 @@ export function surfaces(
         material.alpha === 1 &&
         derivatives
       )
-        register(material, new StockGrain(material, map.grain, hd));
+        register(material, p.groundProfile
+          ? new EarthFinish(material, p.groundProfile, quality.tier)
+          : new StockGrain(material, map.grain, hd));
     }
     if (p.detail?.strength) register(material, new Microstructure(material, p.detail, hd));
     if (p.material === "marine-water" && derivatives)
       register(material, new MarineFinish(material, night, hd));
+    if (p.material === "routes:puddle" && derivatives) {
+      register(material, new RutFinish(material, scene, night, hd));
+    }
     if (p.clearFinish) new ClearFinish(material, p.clearFinish);
     const wear = bindWeathering(material, p, stock);
     if (stock && derivatives)
@@ -496,10 +533,32 @@ export function surfaces(
     cache.set(emission, part);
     return part;
   }
+  // Automatic courtyard lenses keep the same physical glass for picking
+  // during the day. Only their emission is switched; no opaque-wall glow,
+  // global exposure change or mutation of a retained packet is involved.
+  const dayLenses = new WeakMap<ProjectedMesh, Map<number, ProjectedMesh>>();
+  function entryLens(p: ProjectedMesh, instance: Instance): ProjectedMesh {
+    const full = p.emission ?? 0;
+    if (!entryPathFixture(instance) || full <= 0) return p;
+    const emission = full * practicalDarkness(night());
+    if (emission === full) return p;
+    let keys = dayLenses.get(p);
+    if (!keys) {
+      keys = new Map();
+      dayLenses.set(p, keys);
+    }
+    const previous = keys.get(emission);
+    if (previous) return previous;
+    const lens = { ...p, emission, ...(emission === 0 && { unlit: false }) };
+    keys.set(emission, lens);
+    return lens;
+  }
   return Object.assign(make, {
     sweep,
+    surfaceImage: foliage.image,
     setQuality,
     periodFlame,
+    entryLens,
     // Only used by opt-in diagnostics at an admitted frame, not per draw.
     entryAtlasCount: () => entryTextures.size,
   });

@@ -32,8 +32,14 @@ export function registry(providers: readonly Provider[], domain?: "exterior"): R
       return rejection(request, "cancelled", "Cancelled before selection");
     const rank = (p: Provider) => dice(request.seed, JSON.stringify([request.classId, p.id]));
     const offers = (byClass.get(request.classId) ?? []).filter(
-      (p) => request.providerId === undefined || p.id === request.providerId,
+      (p) => (request.providerId === undefined ? !p.pinnedOnly : p.id === request.providerId),
     );
+    // A constrained regional registration is also an explicit positive
+    // era declaration. Inspection outside an exterior world remains free.
+    const era = request.context?.era;
+    if (domain === "exterior" && era && era !== "medieval" && offers.length &&
+        offers.every((p) => p.pinnedOnly && p.eras && !p.eras.includes(era)))
+      return rejection(request, "conflict", "Pinned provider cannot occupy the requested era.");
     const restricted = domain === "exterior" && request.context?.era === "medieval";
     // Require positive capability *before* ranking or fallback. Unknown
     // offers remain unsupported, not falsely presented as conflicting stock.

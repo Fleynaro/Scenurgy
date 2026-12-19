@@ -1,8 +1,10 @@
+import { raisedRailRoadEnvelope } from "@scenurgy/routes-pack/roadway";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import type { Lod, XYZ } from "../contracts";
 import type { TramCourse } from "./types";
-import { tramFrame } from "./transit";
+import { tramFrame, tramHubBays } from "./transit";
+import { curbStopStock, tramGantryStock, type CurbStop } from "./tram-stop-access";
 
 type Frame = ReturnType<typeof tramFrame>;
 type Range = NonNullable<GalleryMesh["surfaces"]>[number];
@@ -118,7 +120,9 @@ function cuts(frame: Frame, depth: number) {
  * furnishing density; rail heads and civil supports never change with detail.
  * @returns Independent concrete and steel batches, maximum installed height,
  * platform and pier counts. This is infrastructure, not moving vehicles. */
-export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: number) {
+export function projectTram(
+  courses: readonly TramCourse[], lod: Lod, detail: number, curbStops: readonly CurbStop[] = [],
+) {
   const steel = new Stock("metal"),
     stone = new Stock("concrete");
   let rise = 0,
@@ -130,7 +134,7 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
     const name = "tram." + String(k) + ".";
     const length = Math.hypot(track.a.x - track.b.x, track.a.z - track.b.z);
     const frame = (t: number) => tramFrame(track, t);
-    const spans = track.bend ? 8 : track.height ? Math.ceil(length / 5) : 1;
+    const spans = track.bend ? tramHubBays : track.height ? Math.ceil(length / 5) : 1;
     const raised = track.height > 0;
     for (let i = 0; i < spans; i++) {
       const a = frame(i / spans),
@@ -138,10 +142,9 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
       const part = name + "bay." + String(i) + ".";
       rise = Math.max(rise, a.y, b.y);
       if (raised) {
-        // A continuous 6.7 m deck fits between the two outside traffic
-        // lanes, even on the minimum 18 m avenue. A deep central spine
-        // carries both tracks; the narrower bearing cap sits at each pier.
-        stone.bar(part + "deck", 0xa9a69e, a, b, 0, 6.7, -0.38, 0.014, false);
+        // The deck width is unchanged. It does not itself certify motor
+        // space on either side; the drawn corridor and turn are gated separately.
+        stone.bar(part + "deck", 0xa9a69e, a, b, 0, 2 * raisedRailRoadEnvelope.deckHalf, -0.38, 0.014, false);
         stone.bar(part + "girder", 0x777c7f, a, b, 0, 4.9, -0.78, -0.37, false);
         if (lod < 2) stone.bar(part + "trackbed", 0x777572, a, b, 0, 6, 0.015, 0.04, false);
       }
@@ -342,7 +345,7 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
     }
     // Place piers and gantries within their own clipped straight interval.
     // Exact endpoint stations never get duplicated by a different owner.
-    const bays = Math.ceil(length / 28);
+    const bays = Math.ceil(length / tramGantryStock.interval);
     for (let j = 0; j < bays; j++) {
       const f = frame((j + 0.5) / bays),
         part = name + "support." + String(j) + ".";
@@ -371,7 +374,7 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
         piers++;
       }
       if (lod === 2 || length < 3.5) continue;
-      const x = raised ? 3.24 : track.width / 2 - 1.67;
+      const x = raised ? 3.24 : track.width / 2 - tramGantryStock.flatInset;
       const footing = raised ? 0.45 : 0.15;
       for (const dir of [-1, 1]) {
         const leg = part + (dir === 1 ? "right." : "left.");
@@ -379,9 +382,9 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
         steel.bar(
           leg + "socket",
           0x383d41,
-          ...cuts(f, 0.27),
+          ...cuts(f, tramGantryStock.shoe),
           dir * x,
-          0.27,
+          tramGantryStock.shoe,
           footing,
           footing + 0.42,
         );
@@ -401,144 +404,32 @@ export function projectTram(courses: readonly TramCourse[], lod: Lod, detail: nu
       }
       steel.bar(part + "span", 0x50575c, ...cuts(f, 0.1), 0, 2 * x + 0.15, 5.6, 5.71);
     }
-    const bay = Math.floor((track.start + track.end) / 2 / 108);
-    if (track.reserved || raised || lod === 2 || length < 30 || bay % 3 !== 0 || detail < 0.2)
-      continue;
-    for (const dir of [-1, 1]) {
-      const id = name + (dir === 1 ? "outbound." : "inbound.");
-      const center = frame(0.5 + dir * 0.19),
-        x = dir * (track.width / 2 - 2);
-      const at = (d: number) => ({
+    for (const stop of curbStops) {
+      if (stop.course !== k) continue;
+      const id = name + (stop.side === 1 ? "outbound." : "inbound.");
+      const center = frame(stop.at);
+      const pole = {
         ...center,
-        x: center.x - center.rz * d,
-        z: center.z + center.rx * d,
-      });
-      const side = dir * 3.03;
-      const mid = (x + side) / 2;
-      // Curb extensions end just outside the loading envelope. Ordinary
-      // two-lane streets use a tactile strip on the existing footway.
-      const room = Math.abs(x) - 3.03;
-      if (room > 0.04) stone.bar(id + "island", 0xc4bfb4, ...cuts(center, 11), mid, room, 0, 0.15);
-      stone.bar(
-        id + "tactile",
-        0xf3c450,
-        ...cuts(center, 10.8),
-        side + dir * 0.19,
-        0.36,
-        0.15,
-        0.171,
-      );
-      const post = cuts(at(dir * 4.9), 0.085);
-      steel.bar(id + "pole", 0x5c6568, ...post, side + dir * 0.54, 0.085, 0.15, 3.18);
-      steel.bar(id + "flag", 0xab3932, ...post, side + dir * 0.54, 0.54, 2.46, 3.15);
-      if (room > 1.7 && detail >= 0.5) {
-        // A shelter stays within the curb extension; narrower corridors
-        // keep the accessible tactile band and a boarding flag only.
-        const canopy = side + dir * 1.11;
-        const back = side + dir * 1.68;
-        const key = id + "shelter.";
-        steel.bar(key + "roof", 0x4d6269, ...cuts(center, 4.55), canopy, 1.43, 2.49, 2.58);
-        steel.bar(
-          key + "fascia",
-          0xc44235,
-          ...cuts(center, 4.59),
-          side + dir * 0.405,
-          0.075,
-          2.43,
-          2.59,
-        );
-        steel.bar(key + "lintel", 0x45515b, ...cuts(center, 4.42), back, 0.15, 2.24, 2.49);
-        for (const end of [-1, 1]) {
-          const column = key + "upright." + String(end);
-          steel.bar(column, 0x364755, ...cuts(at(end * 2.03), 0.105), back, 0.115, 0.15, 2.44);
-          steel.bar(
-            column + ".shoe",
-            0x383f44,
-            ...cuts(at(end * 2.03), 0.18),
-            back,
-            0.18,
-            0.15,
-            0.32,
-          );
+        x: center.x - center.rz * stop.side * 2.35,
+        z: center.z + center.rx * stop.side * 2.35,
+      };
+      // A shallow, visual tactile marking on the measured sidewalk. The
+      // original walk mesh remains the only pedestrian contact surface.
+      stone.bar(id + "tactile", 0xf3c450, ...cuts(center, curbStopStock.tactileDepth),
+        stop.tactileX, curbStopStock.tactileWidth, stop.tactileY + .001, stop.tactileY + .005);
+      steel.bar(id + "pole", 0x5c6568, ...cuts(pole, .07),
+        stop.poleX, curbStopStock.postWidth, stop.poleY, stop.poleY + 2.56);
+      steel.bar(id + "flag", 0xab3932, ...cuts(pole, curbStopStock.postDepth),
+        stop.poleX, curbStopStock.postWidth, stop.poleY + 2.18, stop.poleY + 2.56);
+      if (fine) {
+        steel.bar(id + "route", 0xeeeae5, ...cuts(pole, .28),
+          stop.poleX, curbStopStock.postWidth, stop.poleY + 2.27, stop.poleY + 2.42);
+        for (let j = 0; j < 14; j++) {
+          const t = -.5 * curbStopStock.tactileDepth + .22 + j * .42;
+          const f = { ...center, x: center.x - center.rz * t, z: center.z + center.rx * t };
+          stone.bar(id + "rib." + String(j), 0xd49d3e, ...cuts(f, .035),
+            stop.tactileX, curbStopStock.tactileWidth, stop.tactileY + .005, stop.tactileY + .008);
         }
-        if (fine) {
-          // Slatted windbreak, route panel and backless seat. The open
-          // shelter sides preserve through movement on the island.
-          const sign = at(1.36);
-          steel.bar(key + "panel", 0x465b63, ...cuts(sign, 1.34), back, 0.082, 0.16, 2.31);
-          steel.bar(
-            key + "timetable",
-            0xe4e5d9,
-            ...cuts(sign, 1.13),
-            back - dir * 0.055,
-            0.038,
-            0.86,
-            2.08,
-          );
-          for (let i = 0; i < 4; i++) {
-            const panel = key + "code." + String(i);
-            steel.bar(
-              panel,
-              [0xbe3b36, 0x217590, 0x537655, 0x484e55][i] ?? 0x45474c,
-              ...cuts(sign, 0.92),
-              back - dir * 0.08,
-              0.014,
-              1.87 - i * 0.23,
-              1.94 - i * 0.23,
-            );
-          }
-          for (let i = 0; i < 9; i++)
-            stone.bar(
-              key + "slat." + String(i),
-              i % 2 ? 0x875439 : 0x945f43,
-              ...cuts(at(-0.69), 2.67),
-              back,
-              0.063,
-              0.48 + i * 0.18,
-              0.607 + i * 0.18,
-            );
-          for (const end of [-1, 1])
-            steel.bar(
-              key + "pedestal." + String(end),
-              0x40454b,
-              ...cuts(at(-0.69 + end * 0.86), 0.12),
-              canopy + dir * 0.18,
-              0.37,
-              0.15,
-              0.59,
-            );
-          for (let i = 0; i < 4; i++)
-            stone.bar(
-              key + "seat." + String(i),
-              0xbb8250,
-              ...cuts(at(-0.69), 2.43),
-              canopy + dir * i * 0.115,
-              0.108,
-              0.59,
-              0.654,
-            );
-        }
-      }
-      if (lod === 0) {
-        steel.bar(
-          id + "route",
-          0xeeeeea,
-          ...cuts(at(dir * 4.9), 0.095),
-          side + dir * 0.54,
-          0.43,
-          2.61,
-          2.92,
-        );
-        for (let j = 0; j < 22; j++)
-          stone.bar(
-            id + "rib." + String(j),
-            0xd49d3e,
-            ...cuts(at(-5.15 + j * 0.49), 0.027),
-            side + dir * 0.19,
-            0.365,
-            0.171,
-            0.18,
-          );
       }
       stops++;
     }

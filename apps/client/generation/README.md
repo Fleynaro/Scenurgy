@@ -26,6 +26,24 @@ server-side; do not put API keys in client code.
 
 ## Author a document
 
+**Amusement · Garden fair** and **Amusement · Boardwalk fair** are editable
+exterior examples with an existing street and one amusement point. Both
+preserve the surveyed street-to-entrance dimensions. For a new plan, use
+**Point** → **Object class** → **amusement-court** for exact placement. For a
+surveyed location, add a single required `amusement-court` to a **District**
+with **Mixed** land use and draw it to an existing public sidewalk.
+A spacious, explicitly mixed modern district can also receive an optional
+fair when its context and native road access support it; other districts
+are not required to have one. Export/import retains both forms and uses
+the same millimetre coordinate normalization as any vector drawing.
+
+- **District sports square** (seed 151) and **Metropolitan sports esplanade**
+  (seed 152) use editable city areas and existing authored collector strokes.
+  Look at signed pages (-1, 0) and (1, -3), respectively, with neighbouring
+  pages shown so you can follow the existing street footway into the stadium.
+  No stadium or plaza object is pinned in either drawing: the provider and
+  [physical access check](../../../asset-packs/generation/urban/README.md#sports-precincts)
+  select one optional venue on suitable land and width.
 - Start with an editable example, clear it or choose **Exterior** /
   **Interior**. Changing modes creates an empty plan. Undo restores the
   previous drawing. No example name is sent to generation.
@@ -61,6 +79,67 @@ server-side; do not put API keys in client code.
   imports do not replace the draft. Keep a file before leaving the page;
   the map file does not include rendered geometry, camera pose or runtime checkpoints.
 
+### Continue a drawn river
+
+With a river selected, use **River continuation** to extend the first
+vertex, last vertex or both. **Keep drawn endpoints** is the default,
+including for older imports. The saved v1 line still contains only its
+original points and full width. It can optionally store
+`continuation: "start" | "end" | "both"` (up to 64 requested endpoints
+per map). No generated points are written back to the drawing.
+
+The native worker may add a shallow, seeded bend, starting on the outgoing
+tangent. The search is up to 192 m along that tangent and is discarded if
+less than 64 m is safe. It makes no promise to join a lake and never
+invents a road crossing. Other water, existing roads/rail, pinned or
+required sites and protected land/relief win. A blocked end remains
+literal; the other end can still extend. The same choice applies in all
+regional styles, on either bank and after streaming a neighbouring page.
+See the [native river continuation checks](../../../tests/integration/vector/river-continuation.test.ts).
+
+### District terrain relief
+
+In a modern low-rise city or settlement, set **Urban relief** on a drawn
+District or Context polygon to vary the native ground. The polygon must fit
+completely inside a real authored host. **Auto** leaves the inherited
+setting alone; an explicit **0** requests flat terrain. High density and
+protected water or major streets still constrain it. A saved District with
+an explicit `urbanRelief` value now takes effect under those rules; older
+builds accepted the value without applying it. Districts without the field
+are unchanged. See [the terrain rules](../../../asset-packs/generation/terrain/README.md).
+
+### District land use
+
+Draw a City, Settlement, District or Context area in an exterior plan. Select
+**Local context → District land use**. The Global context sets the exterior fallback.
+
+| Mode | Meaning |
+| --- | --- |
+| Auto / inherit | No field is saved. The wider authored value, if any, still applies. |
+| Mixed / default stock | Explicit neutral override. Normal generation applies here even inside an exclusive parent. |
+| Residential | A residential district, not an automatic depot reserve. |
+| Industrial | A land programme for non-domestic stock, not an instruction to place a refinery. |
+| Transport & workshops | A service district where compatible transport or workshop sites may be surveyed. The label does not guarantee a depot. |
+
+The JSON field is `context.landUse` with values `mixed`, `residential`, `industrial`
+or `service`. No `auto` token is stored. The existing `industry` number (Industrial
+activity intensity), density and materials remain separate. Existing files are
+unchanged when this field is absent. Points, roads, water outlines and indoor
+contexts cannot change the land programme.
+
+A higher-priority or narrower applicable district can change the result. Unresolved
+equal-rank disagreements are conflicts, not an authoring-order tie break. Site
+admission checks the physical footprint against the winning contours, including
+small interior exceptions that the footprint corners would miss. Sharing a boundary
+is not an overlap.
+
+This control is read by participating automatic residential and transit placement
+rules. It is not a universal exclusion rule for every labelled facility and does not
+rewrite explicit object pins, the road geometry, water, slopes or the dedicated
+industrial-intensity eligibility for thermal/refinery sites. A permitted transport
+site must still fit and connect safely; unfit ground can stay undeveloped.
+See the [authoring and footprint regressions](../../../tests/integration/vector/urban-land-use.test.ts).
+
 ## Generate and inspect
 
 **Generate** requests the dashed area from a dedicated pool of one or two
@@ -79,11 +158,16 @@ the most recent successful window is reused, within this tab.
   is independent of geometry and material quality. At the signed world
   limits the distant ring truncates rather than wrapping. Indoor views
   never request it.
-- Start with **Far** geometry for a neighbourhood. Request **Single page**
-  before trying Mid/Near on a large district. An owner outside the window
-  contributes a whole occurrence only if its geometry reaches into the
-  window. Requests beyond the one-hop, packet or resident budgets report
-  a problem instead of thinning the plan. Pan the map for a remote start or
+- Start with **Far** geometry for a neighbourhood. Choose **Near center ·
+  Mid neighbors** to inspect the centre of an exterior 3 × 3 window in Near
+  detail. This explicit option keeps the eight adjoining pages and outside
+  dependencies at Mid, leaves the authored map and horizon controls alone,
+  and moves the Near tier with the flight window. Ordinary **Near** always
+  requests Near for the entire window. If that window exceeds its resident
+  budget, the editor suggests the mixed mode or **Single page** and keeps
+  the last good view. An owner outside the window contributes a whole
+  occurrence only if its geometry reaches into the window. Out-of-budget
+  requests never silently thin the plan. Pan the map for a remote start or
   enter **Fly** to continue across signed page boundaries. Follow keeps the
   current window visible while it prepares the next one. With a horizon,
   a neighbourhood can start preparing one leading neighbour up to 48 m
@@ -95,6 +179,14 @@ the most recent successful window is reused, within this tab.
   runway above the real survey. To descend there, wait for the native
   neighbourhood to arrive or return over the current one.
   Returning to a prior centre regenerates its deterministic content.
+  In exterior **Fly → Single page → Detail only**, if the actual Near
+  observer packet is too large, the worker can try the same signed page
+  once at Mid, with Mid outside-owner geometry and the normal validation
+  and memory caps. The old view stays mounted until the new page is
+  admitted; the caption identifies Mid and the next handoff still starts
+  at Near. Cancelling or reversing cancels this attempt as usual.
+  Ordinary **Generate**, multi-page, horizon and other failures retain
+  their existing strict behavior; a refused Mid still stops at the edge.
 - **Hour** samples the outdoor sky and sun. In the preview, **Eco**,
   **Standard** and **HD** are separate from geometry: they change GPU
   sampling and material quality on the same Worker result. Use **Expand**
@@ -140,6 +232,16 @@ skew drawing. It checks for a taller core, a more residential fringe,
 multiple building classes and oblique frontages. It checks that three
 geometry tiers keep the same instances and owner pages. This is a sampling
 gate, not a guarantee that every city or page has identical density.
+
+The [mixed authoring matrix](../../../tests/integration/vector/editor-mixed-water-relief.test.ts)
+uses the board's real feature creation path and a JSON import round-trip. Two held-out
+seeds resolve separate Russian and American cities, different district contexts and
+two oblique authored river strokes. Reversing feature order and signed page demand
+retains the mesh and support hashes. Switching only the Russian quarter's authored
+relief leaves western stock and both clipped water surfaces unchanged; actual native
+triangles and driver ground prove the wet/dry, finite endpoint and seam checks. This
+is a native generation check for literal endpoints, not the optional continuation
+mode above or a browser smoke test.
 
 Use the smaller view or lower geometry tier for dense pages. The hard
 packet budget is 16 MiB per page, with a 96 MiB resident frame budget.
@@ -308,7 +410,17 @@ The preview separates generation, staging and swap-to-ready time.
 Staging elapsed time includes waits between callbacks. Its CPU column
 is the sum of time spent inside those callbacks, including any synchronous
 driver waits. Inspect the canvas data attributes for peak slice bytes,
-window upload bytes and overlap bytes. See the [focused tests](../../../tests/unit/vector-streaming.test.ts)
+window upload bytes and overlap bytes. Native tree bark/spray atlases share
+scene storage only when their original 256 × 256 encoded RGBA bytes and
+alpha-test sampler settings match exactly. A bounded weak index proposes
+candidates; it does not identify a texture by hash alone. UV, material
+tint, ownership, geometry, and packet allocation/transfer accounting
+never change. Staging and retirement use the same scene image keys;
+Babylon keeps the canonical bytes to rebuild after context loss.
+The World canvas reports the active surface mip ledger as
+`data-window-surface-texture-bytes` and the repeated foliage bytes avoided
+within that window as `data-window-reused-foliage-texture-bytes`.
+Neither counter measures VRAM, traffic, generation latency, or FPS. See the [focused tests](../../../tests/unit/vector-streaming.test.ts)
 for cancellation, readiness, retained transforms, accounting and ownership.
 
 **Flight probe (2026-12-14).** Metropolis seed 321, Aerial, 3 × 3 Far,
@@ -493,3 +605,149 @@ experiment. The optional branch integrates both the horizontal span and
 the per-row footprint before changing glass coverage; it does not change
 daylight, trim shading, row heights or the ordinary non-House optical
 profile.
+
+### Foreground grass on admitted garden-home soil
+
+[Display-only clumps](blade-field.ts) sit on the measured turf of ungraded
+modern Russian private homes. The field follows the camera in absolute 8 m
+cells. Standard, HD and Ultra use the same geometry on Near and Mid; Eco,
+Far, winter, snow, a zero local plant/detail budget and a distant aerial
+view do not add this layer. Static garden shrubs and the worker vegetation
+remain independent. This is not a general scatter over arbitrary terrain,
+hillsides, public pavements or terrain colliders.
+
+The [planner](blade-plan.ts) retains a three-by-three maximum. Within a
+cell, at most 768 transforms reuse one template of six curved blades,
+an envelope of 124,416 triangles and 457,380 bytes for all nine cells
+before frustum culling (typed streams only, excluding GPU/driver overhead).
+The aperture is kept clear. Planting can continue into an adjacent garden
+only over touching, level turf; the process never changes the page data.
+[Checks](../../../tests/integration/vector/native-sprigs.test.ts) include
+the two neighbouring plots across the river-town owner-row seam.
+
+Activation sorts pending cells by camera proximity. The presenter checks a
+**soft** 3 ms dispatch budget after every 128 candidate positions, with at
+most two tile uploads per visible pass. The last Babylon submission and
+first material compilation are not time-bounded. New land or a jump
+discards stale work; moving across an adjacent tile keeps the overlap
+and any still-relevant partial survey. Camera motion inside a resident
+cell never resubmits tuft buffers.
+
+The foreground lawns of Russian compact houses vary in two distinct
+world-space fields: how many shoots take root and how far they have grown.
+The actual paving and drive clearances lower the cut, while fenced edges
+can stay rough. A seam between adjoining lawns is not a walkway.
+This redistributes the available six-leaf tufts inside the existing
+8 m tile limit; it adds no layer, texture, upload type or collision.
+
+Panel apartment lawns use the same cells and dispatch quota, not another
+scatter pass. Signed modern Russian slab courts can be flat (`:paving`)
+or graded (`:terrace`). The latter trace each shoot back to a real
+upward soil triangle before shearing the root fan onto its measured
+bearing. A retaining wall, orphaned bed, or cropped-away building never
+qualifies. For a graded example choose **Kama hillside gardens**, page
+**X 1, Z 1**, and bring the Standard camera down beside the entrance
+at x≈225, z≈143. The close-range blades have no separate collider.
+Nearby
+leaves are trimmed to 56% of the untended height, with a 4.3 cm floor; their horizontal extent
+still has to clear the kerb, landing, path, furniture and independent
+path-light bases. Existing lower-frequency foliage remains visible outside
+the immediate camera halo. [Native checks](../../../tests/integration/vector/native-panel-blades.test.ts)
+reconstruct leaf positions beside real one- and two-entrance apartments
+and exercise a second automatic city, winter and district opt-outs.
+
+### Render-only pairs on planted apartment terraces
+
+In the Near and Mid foreground, [terrace views](terrace-views.ts)
+submit an aligned lawn and its short continuation as a single opaque draw.
+Eligibility is per signed apartment, not per street or material name.
+The native triangle order, normals, linear colour, UVs, atlas and semantic
+face ranges survive intact. Never bridge a stair path, a cropped end, a
+different map or a transparent edge. No terrain, physical slab or
+foreground root is replaced by a bounding box.
+
+The window lease holds combined render streams only for its admitted
+sources. The next window reuses the same streams if the exact immutable
+strip array remains; no global batch cache owns evicted geometry.
+This adds CPU-side concatenation but does not add vertices, textures or
+upload bytes. It does not batch the generated grass blades. [Regression
+checks](../../../tests/integration/vector/russian-terrace-views.test.ts)
+compare native picks, material and world matrices, shadow bounds,
+packet buffers, rebase and eviction. A lower draw count alone does not
+measure a frame-rate improvement.
+
+### Detail at an inhabited Russian town's wooded or open margin
+
+The existing undergrowth planner can grant a small, optional permit to
+an unblocked grass root. This requires dry clearance, growing weather,
+modern Russian context, positive vegetation and urban detail, and no
+active reservation, shrub or admitted approach. Its label costs 20 bytes
+of packet metadata by the resident CPU estimator, not another mesh.
+The same nine-cell foreground quota is shared with the nearby gardens.
+No global scattering over terrain is enabled.
+
+Inside these permits, **Standard, HD and Ultra** share a second growth
+scale in [the foreground planner](blade-plan.ts). Broad, world-aligned
+swathes vary cut height independently of cover. A primary tuft can spread
+one younger runner 7.5–19.2 cm sideways into spare tile capacity, with
+a separate patch field governing density and feathering the outer rim.
+It never crosses a tile, creates a new draw, takes another primary's
+place or widens the permit. Each runner independently rechecks the
+supporting triangle, grade and full root fan. Short and tall stands can
+coexist; changing the season, plant cover or detail still controls
+whether the owner grants a permit at all. The camera quota is unchanged,
+not the actual cost: more live tufts on a formerly sparse tile submit
+more triangles and instance data within the same ceiling.
+
+[Native soil](blade-soil.ts) indexes the original 4 m ground faces only
+when an authorised patch reaches the camera. A missing or
+excessively steep floor cannot support shoots. The complete root fan lies
+within the existing 2.04 m undergrowth reservation and follows the
+measured transverse and longitudinal gradients; its visual foot sinks
+2 mm below the shared contact plane. It neither participates in physics
+nor changes the surface sampler. [Checks](../../../tests/integration/vector/native-verge-blades.test.ts)
+compare the actual submitted roots against the separate drive grid.
+
+For a mixed regional map with one hill rather than a uniformly graded city,
+choose **Mixed city · Western hillside quarter**, seed 30691. The signed
+context is inside the Russian side and couples **Urban relief** 1 with
+local **Density** 0.42. The original mixed example stays flat. In a custom
+map, put a context polygon wholly inside an authored modern town; omit
+Urban relief to inherit, or set it to 0 explicitly to keep that patch
+flat. Terrain blends inward, so leave enough width for the graded core.
+
+Under **Example**, choose **Russian city · Kama hillside gardens**.
+Set **Preview window** to **Page X: 2**, **Page Z: 1**, then **Generate**.
+Look near x≈311, z≈165 for detached houses by a
+T-junction; pan east toward x≈359, z≈185 for the planted
+bank. **Mixed city** shares seed 30691 but not this plan. The paired
+[fringe test](../../../tests/integration/vector/native-verge-blades.test.ts)
+compares a normal town's 92 m outer grading
+with a compact town's 9.2 m grading (`urbanSpread: 0.08`). The inspected
+tiles have 33 / 111 permissions, or +660 / +2,220 B per page. The steepest
+sampled supporting plane in the compact case rises 31.78 cm/m; anything
+above 32 cm/m is skipped. Mid and Near share the same placement list.
+This is a dry bank check, not evidence of dense grass across the whole
+terrain or a measurement of GPU frame rate.
+
+### Lower river paths on an already connected bank
+
+A Russian waterfront can descend from a public upper promenade to a real
+lower walking terrace. The inward start is the centre of an admitted
+upper bank panel with an accepted city-side gate, not a projected road
+stroke or an empty plot. The water-side leg turns until it follows the
+surveyed bank. Its whole footprint and ground planes are measured;
+a reserve, an occupied verge, an unsupported steep face and a blocked
+or disconnected approach leave natural terrain instead. Width follows
+the district's riverfront strength and detail. The modest built heel
+supports the paved grade rather than reshaping the river or flooding a
+road. It meets the existing bevel without adding a step. This coarse
+gameplay slope check is not a real-world accessibility certificate.
+
+On **River Town** (23041) inspect native **X: 2, Z: 0**, around
+**(350.59, 124.37)**, looking north along the west bank. The new physical
+descent reaches the next page without a duplicate owner. Near and Mid
+retain the same surveyed joints. The layout adds a reachable turning
+walk, not a second bridge or a connected path to every lower riverbank.
+Existing upper walks, route widths, authored water levels and bridges
+retain their original ownership.

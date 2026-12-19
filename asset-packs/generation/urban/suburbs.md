@@ -69,6 +69,17 @@ measure actual mesh extents, negative and positive drive offset, invalid
 layouts, access to both garage hands, materialized tree sockets and the
 same surveyed homes after thinning the decorative layer.
 
+An ordinary Russian property with an installed side garage, built-in
+garage or carport can keep the whole rear garden behind a private boundary.
+The native paving carries both the central footpath and the side lane
+through separate openings. The new fence faces must clear these openings,
+the actual home and any outbuilding. This is not a new road or kerb cut.
+An existing ramp stays in place; an older driveway without one does not
+become a certified street connection. A tight annex, painted exclusion or
+failed native stock keeps its earlier frontage. See the
+[motor enclosure checks](../../../tests/integration/vector/russian-private-drive-enclosure.test.ts)
+for the four native homes and the tested narrow painted access.
+
 ## Measured hillsides and ornamental blades
 
 With `urbanRelief` enabled, [terrace](terrace.ts) surveys the clipped
@@ -91,6 +102,16 @@ complete RGBA streams before reusing a byte-identical map inside one
 owner packet; UV, finish, dimensions, and independent shape are retained.
 The signed-page and yard checks cover clearance, driveway alignment,
 bearing and the native Near packet budget. Verify frame pacing separately.
+
+[Courtyard planting](court-planting.ts) also uses that batch route on admitted
+modern Russian play courts and civic squares. Follow the actual lawn courses,
+not the whole rectangle: leave the wide entry, seat bay, public ring, focus and
+fence strips untouched. Broad and upright nursery cohorts share the same native
+fit checks as [estate walks](estate-garden.ts). Side drifts are separate,
+non-blocking foliage; lower detail thins the grass without moving the canopy
+or relaying pavement. The same lobed shrubs survive Mid. Far drops understory;
+deep snow and leaf-off suppress it independently. See the
+[owner and geometry checks](../../../tests/integration/vector/russian-court-planting.test.ts).
 
 ## House-to-meadow transition
 
@@ -158,3 +179,23 @@ the same door, driveway and supporting terrace. Station footprints are
 water, relief and pin vetoes still take priority. [The corner test](../../../tests/integration/vector/suburb-wayside.test.ts)
 checks the actual trimmed road edge, a neighbouring observer, the packet
 budget and the same house in Near and Far.
+
+## Working and family rear gardens
+
+A single driveway does not make a full household plot. [The rear programme](private-motor-program.ts)
+can join the original footpath to a rear room on the other side of the house
+from the garage. It physically reserves the continuous 1.36 m walk before
+selecting native stock. A wide growing yard takes a greenhouse with beds;
+a shallower productive yard can take a trellis with parallel beds. A cold
+or non-cultivated parcel can instead have a sitting room with planters.
+There is no random scatter into spare frontage or street land.
+
+Every measured room uses the pooled Near/Mid/Far envelope of the actual
+house, shed, table and plants. The whole stock offer must also fit in
+all three tiers; crossing a camera threshold cannot relocate it. The
+original garage lane, porch, fence and lawn remain; only grass blades
+over the new stone walking surface are omitted. Owner and authored
+context constraints, water, wet ground and non-flat surfaces are hard
+vetoes. [Native checks](../../../tests/integration/vector/russian-private-motor-program.test.ts)
+probe the existing gameplay walking index, weather choice and protected
+authoring independently of the street generator.

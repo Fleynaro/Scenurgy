@@ -55,6 +55,38 @@ describe("Vector input invariants", () => {
     expect(validateMap(JSON.parse(JSON.stringify(result.map)))).toEqual(result);
   });
 
+  it("round-trips regional and seasonal overrides without stamping defaults", () => {
+    const input = {
+      ...exterior({
+        ...ring([xz(0, 0), xz(100, 0), xz(100, 80), xz(0, 80)]),
+        context: { region: "american", centrality: 0, winter: 0, cost: 0, wetness: 0 },
+      }),
+      context: {
+        era: "modern", region: "russia", cost: 0.2, winter: 0.9, snow: 0.6,
+        roadWear: 0.7, wetness: 0.8,
+      },
+    };
+    const result = validateMap(input);
+    expect(result.issues).toEqual([]);
+    expect(result.map?.context).toEqual(input.context);
+    expect(result.map?.features[0]?.context).toEqual(input.features[0].context);
+    expect(validateMap(JSON.parse(JSON.stringify(result.map)))).toEqual(result);
+    const old = validateMap({ ...exterior(pin), context: { cost: 0 } });
+    expect(old.map?.context).toEqual({ cost: 0 });
+  });
+
+  it.each([
+    { region: "unknown" }, { centrality: -0.01 }, { winter: 1.01 },
+    { roadWear: -0.01 }, { wetness: 1.01 },
+  ])(
+    "refuses invalid local regional controls: %j",
+    (context) => {
+      const result = validateMap(exterior({ ...pin, context }));
+      expect(result.map).toBeUndefined();
+      expect(result.issues[0]?.source).toBe("pinned");
+    },
+  );
+
   it("keeps signed, half-open ownership at both sides of a border", () => {
     expect(PAGE_SIZE).toBe(128);
     const samples = [-128.001, -128, -0.001, 0, 127.999, 128];

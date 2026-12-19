@@ -4,6 +4,8 @@ import khrushchyovka from "./khrushchyovka/gallery";
 
 import brezhnevka from "./brezhnevka/gallery";
 import izba from "./izba/gallery";
+import garages from "./garages/gallery";
+import privateHomes from "./private-homes/gallery";
 import historic from "./historic/gallery";
 import stalinka from "./stalinka/gallery";
 
@@ -26,6 +28,8 @@ export default stagedGallery(
     ...brezhnevka,
     ...stalinka,
     ...izba,
+    ...garages,
+    ...privateHomes,
     ...historic,
     ...church,
     ...saintBasil,

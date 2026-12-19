@@ -99,7 +99,10 @@ export const substances = {
   light: "diffuser",
   paint: "coating",
 } as const;
-export type Finish = keyof typeof substances;
+// Only the new 1.4 edition declares granular sand. Retained manifests
+// continue to hash precisely their original substance/finish symbols.
+export const playSubstances = { ...substances, sand: "sand" } as const;
+export type Finish = keyof typeof playSubstances;
 /** @param finish - Appearance. Fractions deliberately consistent with the preview. */
 export const transmission = (finish: Finish) =>
   finish === "water" ? 0.34 : finish === "glass" ? 0.67 : 0;
@@ -109,7 +112,7 @@ export function finishes(values: GalleryValues) {
   const result: Record<string, GalleryFinish> = {};
   const shine = Number(values.polish),
     wear = Number(values.wear);
-  for (const name of Object.keys(substances) as Finish[]) {
+  for (const name of Object.keys(playSubstances) as Finish[]) {
     const rgb = values[name];
     if (typeof rgb !== "number") continue;
     const clear = transmission(name);
@@ -132,6 +135,7 @@ export function finishes(values: GalleryValues) {
       };
     else if (name === "trim") f = { ...hard, stock: "metal", metallic: 0.74 };
     else if (name === "timber") f = { ...hard, stock: "timber" };
+    else if (name === "sand") f = { rgb, roughness: .97, stock: "gravel", stockStrength: .26 };
     else if (name === "light") f = { rgb, emission: Number(values.emission), roughness: 0.32 };
     else if (name === "stone" || name === "cord" || name === "pad")
       f = {

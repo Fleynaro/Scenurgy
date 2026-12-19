@@ -49,3 +49,17 @@ export const gateControls = {
   bollards: toggle("Gate guards", true),
   hazardStripes: range("Warning bands", 0.76),
 };
+
+/** A grade personnel opening is separate from the freight inventory. */
+export const staffEntryControl = choice("Separate staff door", "none", "left", "right");
+export type StaffEntry = "left" | "right";
+export const staffDoorWidth = 1.6;
+// Keep the hinge return and at least 0.8 m of ordinary corner wall.
+const staffCornerInset = 1.85;
+
+/** @param width - Straight inner frontage in metres.
+ * @param side - Lower or higher local X, seen in the hall's grade chart.
+ * @returns Grade door centre relative to the vehicle centreline. */
+export function staffDoorX(width: number, side: StaffEntry): number {
+  return (side === "left" ? -1 : 1) * (width / 2 - staffCornerInset);
+}

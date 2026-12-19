@@ -25,6 +25,9 @@ export interface GroundBlock {
   /** Half the span on local Z. */
   readonly halfLength: number;
   readonly yaw: number;
+  /** Native closed stair solid. It remains a normal blocker for cars and
+   * cameras; only grounded City locomotion can step to its real top. */
+  readonly walkTread?: true;
   /** Game-only opt-in on an individual installed occurrence, in m/s. */
   readonly breakSpeed?: number;
 }

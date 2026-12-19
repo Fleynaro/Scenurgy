@@ -53,6 +53,9 @@ const program = {
   theatre: "open",
   laboratory: "suites",
   sports: "open",
+  // Keep the existing paired room banks for these public uses.
+  clinic: "paired",
+  community: "paired",
 } as const satisfies Record<Commercial["purpose"], Exclude<Commercial["plan"], "auto">>;
 
 /** Minimum common inscribed rectangle in metres. The massing pass can reserve

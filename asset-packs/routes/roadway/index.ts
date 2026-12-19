@@ -1,6 +1,9 @@
 import { RouteSkin } from "../core/skin";
 import type { RoutePath } from "../core/index";
 import { Pavement } from "./paving";
+import { exposurePalette, roadExposure, type RoadSurfaceLook } from "./exposure";
+export { wetAsphalt, type RoadSurfaceLook } from "./exposure";
+export { priorityTableLength, type PriorityTableEnd } from "./priority-table";
 import { markings } from "./markings";
 import { roadPalette, roadPorts, roadSettings } from "./section";
 import type { RoadEdits } from "./section";
@@ -31,15 +34,29 @@ function assemble(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
   profile?: "vertical-planar",
+  look?: RoadSurfaceLook,
 ) {
   signal?.throwIfAborted();
   const p = roadSettings(edits),
     ports = roadPorts(path, p);
-  const skin = new RouteSkin("roadway", lod, roadPalette(p));
-  const road = new Pavement(skin, "run", path, p, profile === "vertical-planar" ? true : undefined);
+  const exposure = roadExposure(look);
+  const skin = new RouteSkin("roadway", lod, exposurePalette(roadPalette(p), exposure));
+  const road = new Pavement(
+    skin,
+    "run",
+    path,
+    p,
+    profile === "vertical-planar" ? true : undefined,
+    exposure,
+  );
   const damaged = road.build();
   markings(road);
-  return { skin, ports, damaged, inputs: { path, p, ...(profile && { profile }) } };
+  return {
+    skin,
+    ports,
+    damaged,
+    inputs: { path, p, ...(profile && { profile }) },
+  };
 }
 
 /** @param path - Native centre line and vertical profile, metres and degrees.
@@ -52,8 +69,9 @@ export function projectRoadway(
   lod: 0 | 1 | 2 = 0,
   signal?: AbortSignal,
   profile?: "vertical-planar",
+  look?: RoadSurfaceLook,
 ) {
-  const { skin, ports, damaged } = assemble(path, edits, lod, signal, profile);
+  const { skin, ports, damaged } = assemble(path, edits, lod, signal, profile, look);
   return { ...skin.project(signal), ports, damaged };
 }
 
@@ -75,9 +93,20 @@ export async function buildRoadway(
 export {
   buildInterchange,
   projectInterchange,
+  offerRoundabout,
+  offerChannelizedTurn,
+  junctionPavedFootprint,
   planNetwork,
   readNetwork,
   measuredWidth,
 } from "./interchange";
 export type { RoadNetwork, RoadNode, RoadLink } from "./interchange";
-export { diamond, market, orbital } from "./interchange/examples";
+export { raisedRailMotorPartition, raisedRailRoadEnvelope } from "./interchange/motor-bands";
+export type { RaisedRailMotorPartition } from "./interchange/motor-bands";
+export { diamond, market, orbital, roundabout } from "./interchange/examples";
+export { turningRings, turnHeadEnd, turnHeadLateralMax, type TurnEnd, type TurnHead } from "./turn-head";
+
+export { dividedCrossing, type DividedCrossing } from "./interchange/divided-crossing";
+
+export { minimumRefugeRoad, type RefugeEnd } from "./refuge-crossing";
+export { projectTurnBay, turnBaySection, turnBayWidthAt, type TurnBay } from "./turn-bay";

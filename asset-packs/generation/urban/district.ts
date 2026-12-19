@@ -1,3 +1,7 @@
+import { laneEnvelope } from "../core/era";
+import { workyardWalks } from "./workyard-walks";
+import { avenueWalks } from "./avenue-walks";
+import { localWalks } from "./local-walks";
 import { weave } from "./weave";
 import { contour, precinct } from "./contour";
 import { fabric } from "./fabric";
@@ -18,10 +22,13 @@ import {
 } from "./metric";
 import type { RoadPiece, StreetLink, Sweep } from "./types";
 import { suburb } from "./suburb";
-import { strokes } from "./strokes";
+import { townGrain, type TownGrain } from "../core/town-grain";
+import { clearsStreet, strokes } from "./strokes";
+import { collectorRoom, station, trim } from "./junction";
 
-type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand">;
+type SurveyWindow = Pick<PageInput, "bounds" | "map" | "reservations" | "protectedLand" | "landUseCovers">;
 export type SurveyInput = SurveyWindow & {
+  readonly contextAt?: PageInput["contextAt"];
   /** Look up ground and source vectors at the owner's page. Never a generated
    * page: reading one observer must not enqueue or depend on another worker. */
   /** Shared map revision for a bounded, lazy, non-recursive district survey. */
@@ -29,8 +36,12 @@ export type SurveyInput = SurveyWindow & {
   readonly surveyAt?: (center: XZ) => SurveyWindow & { readonly surface: Surface };
 };
 export const roadY = 5.08;
+/** Four 3.375 m traffic lanes, two 0.25 m shoulders and two 2 m walks
+ * in the common provider; the centre divider is paint, not a raised island. */
+const boulevardWidth = 18;
 /** A linear demand before the junctions are physically trimmed. */
 export interface Run extends Sweep {
+  readonly walks?: StreetLink["walks"];
   readonly id: string;
   readonly source: string;
   readonly width: number;
@@ -46,8 +57,9 @@ export interface Run extends Sweep {
   readonly baseline?: { readonly id: string; readonly a: XZ; readonly b: XZ };
   /** Optional T-junction on a through street, not a new route stop. */
   readonly tap?: XZ;
-  /** Optional building frontage on a surviving diagonal, not a claim to its shoulders. */
-  readonly frontage?: "infill";
+  /** Realized frontage on a surviving diagonal or recovered straight lane;
+   * neither grants a deed on the removed full grid chord. */
+  readonly frontage?: "infill" | "estate-feeder";
   readonly socket?: boolean;
   readonly district?: District;
 }
@@ -60,6 +72,7 @@ export interface District {
   readonly radius: number;
   readonly density: number;
   readonly pitch: number;
+  readonly townGrain?: TownGrain;
   readonly preserveCore?: boolean;
   readonly crossing?: Crossing;
   readonly at: (i: number, j: number) => XZ;
@@ -131,13 +144,21 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     box = boundsOf(zone.points);
   const size = Math.min(box.max.x - box.min.x, box.max.z - box.min.z);
   const radius = Math.max(1, size * 0.5);
-  const yaw = (rand("bearing") - 0.5) * 1.32;
+  const form = zone.role === "city" ? townGrain(input.map.seed, zone.id, input.map.context) : undefined;
+  // The macro polygon rotates +X toward +Z, opposite to the street
+  // frame's yaw convention. A linear town aligns its retained collectors
+  // with the same long axis, not more parallel roads clipped out of its sides.
+  const macroAxis = form === "linear" ? dice(input.map.seed, zone.id + ":yaw") * Math.PI * 2 : 0;
+  const yaw = form === "linear"
+    ? ((-macroAxis % Math.PI + 1.5 * Math.PI) % Math.PI) - 0.5 * Math.PI
+    : (rand("bearing") - 0.5) * 1.32;
   const density =
     zone.context?.density ?? input.map.context?.density ?? (zone.role === "city" ? 0.9 : 0.55);
   const historical = (zone.context?.era ?? input.map.context?.era) === "medieval";
   const large = zone.role === "city" && !historical && size >= 230;
+  const largePitch = form === "market" ? 68 : form === "estate" ? 87 : 79;
   const pitch = large
-    ? 79 + rand("pitch") * 5
+    ? largePitch + rand("pitch") * 5
     : Math.max(30, Math.min(size * 0.3, 47 + rand("pitch") * 6));
   const candidate: Crossing = {
     across: pitch,
@@ -164,6 +185,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
   );
   const planned =
     large &&
+    form !== "market" &&
     civic < 0.54 &&
     density >= 0.58 &&
     size >= 480 &&
@@ -271,6 +293,7 @@ function frame(input: SurveyInput, surface: Surface, zone: Area, roads: readonly
     pitch,
     at,
     preserveCore: planned,
+    ...(form && { townGrain: form }),
     ...(crossing && { crossing }),
   };
 }
@@ -332,6 +355,106 @@ function dry(surface: Surface, run: Run) {
   return true;
 }
 
+/** A denser central avenue has six 3.25 m lanes, two 0.25 m shoulders
+ * and two 2 m walks. Never terminate those lanes mid-block: the three
+ * central links need a four-lane continuation and cross collector at
+ * both ends of the same, surveyed five-link alignment. */
+const metropolitanWidth = 24;
+const avenueCoreLinks = 3;
+function majorAvenue(
+  input: SurveyInput,
+  surface: Surface,
+  d: District,
+  design: NonNullable<ReturnType<typeof fabric>>,
+  allowed: (run: Run) => boolean,
+  roads: readonly Run[],
+) {
+  const axis = design.avenue;
+  // A city several times wider than its local block pitch can absorb an
+  // extra through lane. The denser editor neighbourhood may override
+  // density below; a town or an outer quiet district cannot buy capacity.
+  if (!axis || d.radius < 4.1 * d.pitch || d.zone.role !== "city" || d.density < 0.74) return;
+  const { step, shift } = axis;
+  // Nearest lattice station to the city pole projected onto z = ±x + k.
+  // Choose once in district coordinates, not relative to the loaded chunk.
+  const first = Math.floor((-step * shift) / 2) - 2;
+  const pts = Array.from({ length: avenueCoreLinks + 3 }, (_, n) => {
+    const i = first + n, j = step * i + shift;
+    return { i, j, at: d.at(i, j) };
+  });
+  const window = expand(boundsOf(pts.map((p) => p.at)), d.pitch + metropolitanWidth);
+  if (!touches(expand(input.bounds, 170), window)) return;
+  // Survey the same fixed owner window across chunk boundaries, including
+  // hard roads and reservations beyond the current observer's horizon.
+  const survey = input.transitAt?.(window);
+  const land = survey?.surface ?? surface;
+  const drawing = survey ? strokes(survey) : roads;
+  const make = (a: XZ, b: XZ, width: number, id: string): Run => ({
+    ...sweep(a, b, width / 2), id, source: d.zone.id, width, district: d,
+  });
+  const clear = (run: Run) =>
+    allowed(run) &&
+    dry(land, run) &&
+    !survey?.reservations.some((r) => hits(r.bounds, sweep(run.a, run.b, run.radius + 1))) &&
+    !survey?.protectedLand?.(laneEnvelope(run.a, run.b, run.radius, 1)) &&
+    !input.protectedLand?.(laneEnvelope(run.a, run.b, run.radius, 1)) &&
+    drawing.every((r) => clearsStreet(run, r));
+
+  const main: Run[] = [];
+  for (const [k, a] of pts.entries()) {
+    const b = pts[k + 1];
+    if (!b) break;
+    if (internal(d, a.i, a.j) || internal(d, b.i, b.j)) return;
+    const widened = k >= 1 && k <= avenueCoreLinks;
+    const width = widened ? metropolitanWidth : boulevardWidth;
+    const run = make(a.at, b.at, width, address(d.zone.id, "edge", a.i, a.j, "boulevard"));
+    const length = distance(run.a, run.b);
+    if (length < 4 * width || !within(d.zone.points, run.a, run.b, run.radius + 1) || !clear(run)) return;
+    // A wide paved route does not replace existing steep streets, bridge
+    // decks or fjord-side reservations. Check both land and the locally
+    // resolved context so authored borders govern each end of the run.
+    const n = Math.ceil(length / 12);
+    const sample = land.urbanLiftAt ?? land.groundAt;
+    let prev = sample(run.a);
+    for (let m = 0; m <= n; m++) {
+      const p = interpolate(run.a, run.b, m / n);
+      const c = input.contextAt?.(p) ?? { ...input.map.context, ...d.zone.context };
+      if (c.region !== "russia" || (c.era ?? "modern") !== "modern" || (c.scifi ?? 0) > 0.65)
+        return;
+      if (widened && ((c.density ?? d.density) < 0.74 || Math.abs(sample(p) - prev) > 0.045 * length / n))
+        return;
+      prev = sample(p);
+    }
+    main.push(run);
+  }
+  const banks: Run[] = [];
+  for (const [n, p] of pts.entries()) {
+    // At a lane drop both outer lanes can discharge into real collector
+    // arms. A minor driveway or an unbuilt lane is not an avenue gateway.
+    const gate = n === 1 || n === avenueCoreLinks + 1;
+    const cross = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+    const arms = cross.map(([dx, dz]) => {
+      const i = p.i + dx, j = p.j + dz, horizontal = dx !== 0;
+      const category = design.link(Math.min(i, p.i), Math.min(j, p.j), horizontal);
+      if (!category || internal(d, i, j)) return;
+      const span = make(p.at, d.at(i, j), category === 2 ? collectorWidth : 8.8,
+        address(d.zone.id, "avenue-width-survey", p.i, p.j, dx, dz));
+      return clear(span) ? span : undefined;
+    });
+    const paired = (a?: Run, b?: Run) => a?.width === collectorWidth && b?.width === collectorWidth;
+    if (gate && !paired(arms[0], arms[2]) && !paired(arms[1], arms[3])) return;
+    for (const a of arms) if (a) banks.push(a);
+  }
+  const nodes = trim([...main, ...banks]);
+  for (const run of main) {
+    const consumed = (nodes.get(station(run.a))?.radius ?? 0) + (nodes.get(station(run.b))?.radius ?? 0);
+    // Keep at least one full corridor width between the real junction
+    // aprons, not just narrowly nonzero connectors with no useful lane.
+    if (distance(run.a, run.b) - consumed < run.width) return;
+  }
+  return new Set(main.slice(1, avenueCoreLinks + 1).map((r) => r.id));
+}
+
 /**
  * @param input - Bounded active map. @param surface - Same datum and shore as terrain.
  * @param roads - Explicit zone-crossing streets. @returns Nearby local street
@@ -386,6 +509,10 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
       }
     }
     const design = fabric(d, input, surface);
+    const broadAvenue =
+      d.density >= 0.64 &&
+      (zone.context?.era ?? input.map.context?.era ?? "modern") === "modern" &&
+      (zone.context?.scifi ?? input.map.context?.scifi ?? 0) <= 0.65;
     const first = runs.length;
     function allowed(run: Run) {
       const { a, b, width } = run;
@@ -402,11 +529,14 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
       if (input.reservations.some((r) => hits(r.bounds, sweep(a, b, width / 2 + 1)))) return false;
       return dry(surface, run);
     }
+    const main = design && broadAvenue ? majorAvenue(input, surface, d, design, allowed, roads) : undefined;
     const neighbourhood = weave(d, input, surface, roads, design, allowed);
+    const inspections: [i: number, j: number, station: XZ][] = [];
+    const fixed = new Set<string>();
     cells(d, input.bounds, 240, (i, j) => {
       if (internal(d, i, j)) return;
       const a = at(i, j);
-      neighbourhood?.inspect(i, j, a);
+      if (neighbourhood) inspections.push([i, j, a]);
       const diagonal = design?.diagonal(i, j) ?? 0;
       for (const bearing of diagonal ? [0, 1, 2] : [0, 1]) {
         const horizontal = bearing === 0;
@@ -433,9 +563,40 @@ export function districts(input: SurveyInput, surface: Surface, roads: readonly 
           width,
           district: d,
         };
-        if (touches(run.bounds, demand) && allowed(run)) runs.push(run);
+        if (!touches(run.bounds, demand) || !allowed(run)) continue;
+        // Only the continuous amenity-serving diagonal already elected by
+        // fabric gets the big section. Preserve station IDs and minor
+        // collectors. A squeezed leg keeps its original corridor rather
+        // than widening through a bank, reservation or Director stroke.
+        if (bearing === 2 && broadAvenue) {
+          const width = main?.has(run.id) ? metropolitanWidth : boulevardWidth;
+          const broad = { ...run, ...sweep(a, b, width / 2), width };
+          if (
+            distance(a, b) >= 4 * width &&
+            within(zone.points, a, b, broad.radius + 1) &&
+            !input.protectedLand?.(laneEnvelope(a, b, broad.radius, 1)) &&
+            allowed(broad) &&
+            roads.every((road) => clearsStreet(broad, road))
+          ) {
+            const walks = avenueWalks(input, surface, d, broad);
+            runs.push(walks ? { ...broad, walks } : broad);
+            if (neighbourhood) fixed.add(broad.id);
+            continue;
+          }
+        }
+        const walks = bearing === 2 ? undefined : localWalks(input, d, run, horizontal, horizontal ? j : i);
+        runs.push(walks ? { ...run, walks: workyardWalks(input, run, walks) } : run);
+        if (neighbourhood && major) fixed.add(run.id);
       }
     });
+    // Survey fixed widths before considering direct quay branches. Work
+    // remains inside the signed lattice halo already used by the streets.
+    if (neighbourhood) {
+      let survey: ReturnType<typeof collectorRoom> | undefined;
+      const room = (candidate: Run, replaced: string, tapped?: string) =>
+        (survey ??= collectorRoom(runs.slice(first), fixed))(candidate, replaced, tapped);
+      for (const [i, j, p] of inspections) neighbourhood.inspect(i, j, p, room);
+    }
     if (neighbourhood?.swaps.size) {
       const next = runs.splice(first);
       neighbourhood.extend(next, runs);

@@ -70,12 +70,21 @@ const response = `
   bool brushed=fabrication==5.;
   bool wood=fabrication==7. || fabrication==13.;
   bool glaze=fabrication==8.;
-  bool aggregate=fabrication>=10. && fabrication<=12.;
+  bool rolledAsphalt=fabrication==16.;
+  bool aggregate=(fabrication>=10. && fabrication<=12.) || rolledAsphalt;
   // A board's grain is longitudinal. Draw rings from a slightly bowed
   // radial section; neighbouring boards do not repeat the same figure.
-  vec3 bloomStock=stockLayer(stockFrame,vec2(1.38,1.64));
-  vec3 dustStock=stockLayer(stockFrame,vec2(6.91,4.47));
-  float mottling=(aggregate ? .62 : 1.)*(.28*bloomStock.x+.27*dustStock.x);
+  // A compacted wearing course has soft, faint variations over a few
+  // metres and much smaller grit, never metre-sized square patches.
+  StockFrame binderFrame=stockFrame;
+  if(rolledAsphalt) {
+    mat2 roll=mat2(.86,.51,-.51,.86);
+    binderFrame=StockFrame(roll*stockUV,roll*stockX,roll*stockY);
+  }
+  vec3 bloomStock=stockLayer(binderFrame,rolledAsphalt ? vec2(.41,.57) : vec2(1.38,1.64));
+  vec3 dustStock=stockLayer(stockFrame,rolledAsphalt ? vec2(7.25,10.94) : vec2(6.91,4.47));
+  float mottling=rolledAsphalt ? .16*bloomStock.x+.13*dustStock.x :
+    (aggregate ? .62 : 1.)*(.28*bloomStock.x+.27*dustStock.x);
   vec2 slopeStock=.14*bloomStock.yz+.16*dustStock.yz;
   float profileStock=.21*bloomStock.x-.23*dustStock.x;
   if(wood) {
@@ -141,7 +150,7 @@ const response = `
     profileStock+=.64*binder;
   }
   vec3 grainStock=stockLayer(stockFrame,wood ? vec2(8.2,102.) :
-                             brushed ? vec2(2.1,103.) : vec2(27.79));
+    brushed ? vec2(2.1,103.) : rolledAsphalt ? vec2(43.79,38.41) : vec2(27.79));
   // A 36 mm matrix is subtle in asphalt, coarse in loose ballast.
   // The broken mineral faces below, not this field, supply most of its contrast.
   float granules=(fabrication==11. ? .72 : .31)*grainStock.x;
@@ -152,6 +161,7 @@ const response = `
     // resolvable brush striations and wood fibres have different spectra.
     vec2 chips=wood ? vec2(8.47,276.) : (brushed ? vec2(3.35,326.) :
       (fabrication==11. ? vec2(46.83) : vec2(94.83,85.27)));
+    if(rolledAsphalt) chips=vec2(128.39,104.73);
     // Short mould stipple vs. open-cell foam. Both use the same two
     // band-limited samples, not a dedicated map or an added shading pass.
     if(fabrication==14.) chips=vec2(328.,369.);

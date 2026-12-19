@@ -32,6 +32,10 @@ export const wingTypes = {
   theatre: "TheatreWing",
   laboratory: "LaboratoryWing",
   sports: "SportsHall",
+  // The exact purpose stays on the construction recipe. Keep the
+  // generic assembly class rather than mutating the legacy manifest.
+  clinic: "CommercialWing",
+  community: "CommercialWing",
 } as const satisfies Record<Commercial["purpose"], string>;
 
 /** @param target - Site draft. @param local - One complete tower before siting.

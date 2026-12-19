@@ -10,6 +10,7 @@ import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 
 type RGB = readonly [number, number, number];
 export type Lanthorn = Readonly<{
+  instanceId: string;
   x: number;
   y: number;
   z: number;
@@ -44,10 +45,18 @@ export function periodEmitter(mesh: ProjectedMesh, part: string) {
     : mesh.part === part;
 }
 
+/** The same physical street fixture on the automatic courtyard circuit.
+ * Never infer the circuit from a name, an authored ID or a mere material. */
+export function entryPathFixture(i: Instance) {
+  return i.classId === "entry-path-light" && i.providerId === "streetscape.street-light";
+}
+
 export function lampPoints(instances: readonly Instance[], darkness = 1): Lanthorn[] {
   const points: Lanthorn[] = [];
   for (const i of instances) {
-    if (i.classId !== "street-light") {
+    const entryPath = entryPathFixture(i);
+    if (entryPath && darkness <= 0) continue;
+    if (i.classId !== "street-light" && !entryPath) {
       const p = periodLamp(i);
       if (!p || !i.meshes.some((mesh) => periodEmitter(mesh, p.part))) continue;
       const power = periodLightPower(p.mode, darkness, p.brightness);
@@ -58,6 +67,7 @@ export function lampPoints(instances: readonly Instance[], darkness = 1): Lantho
       // almost at grade and still uses the same two-slot scene pool.
       const outward = i.classId === "wall-oil-lantern" ? 0.38 : 0;
       points.push({
+        instanceId: i.id,
         x: i.at.x + p.x * cos + p.z * sin,
         y: i.at.y + p.y,
         z: i.at.z - p.x * sin + p.z * cos,
@@ -99,6 +109,7 @@ export function lampPoints(instances: readonly Instance[], darkness = 1): Lantho
         z = (z0 + z1) * 0.5;
       if (y0 < 1.6) continue;
       points.push({
+        instanceId: i.id,
         x: i.at.x + x * cos + z * sin,
         y: i.at.y + y0 - 0.06,
         z: i.at.z - x * sin + z * cos,
@@ -168,8 +179,12 @@ export function streetPracticalLights(scene: Scene, darkness: number) {
         if (!light) continue;
         if (!p || view.y - p.y > 34) {
           light.intensity = 0;
+          light.metadata = undefined;
           continue;
         }
+        // Keep the actual winning occurrence inspectable without growing
+        // the active-light pool or projecting one emitter per path.
+        light.metadata = { instanceId: p.instanceId };
         light.position.set(p.x - origin[0], p.y, p.z - origin[1]);
         light.diffuse = Color3.FromArray(p.color).toLinearSpace();
         light.direction.set(p.period?.dx ?? 0, -1, p.period?.dz ?? 0).normalize();

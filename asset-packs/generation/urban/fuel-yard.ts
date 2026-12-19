@@ -1,5 +1,7 @@
 import type { Parcel } from "./frontage";
-import { offset } from "./metric";
+import type { PageInput, Surface } from "../contracts";
+import type { Plot } from "./garden";
+import { corners, offset, relative } from "./metric";
 import type { Slot } from "./pockets";
 
 /** @param lot - The site, oriented out to the kerb.
@@ -148,4 +150,59 @@ export function fuelYard(lot: Parcel, step: number, islands: number, detail: num
     }
   }
   return slots;
+}
+
+/** @param lot - Signed filling station, facing the road.
+ * @param lawn - One admitted strip beside or behind the pump apron.
+ * @param site - All reserved sockets even if their owner page is not visible.
+ * @param input - Local district permissions and protected geometry.
+ * @param surface - Survey of the entire bearing, not just the centre.
+ * @returns Open planting intervals in this strip's own frame. Existing
+ * trees, planters and hedge sockets own their full footprint. Never put
+ * additional growth at the mouth, on the swept aisle or inside the kiosk. */
+export function fuelBeds(lot: Parcel, lawn: Slot, site: readonly Slot[],
+  input: PageInput, surface: Surface): Plot[] {
+  const rear = lawn.id === lot.id + ":lawn:rear";
+  const run = rear ? lawn.width : lawn.depth;
+  const span = rear ? lawn.depth : lawn.width;
+  const beds: Plot[] = [];
+  if (span < 1.6 || lot.bench) return beds;
+  const border = corners(lawn.at, lot.yaw, lawn.width, lawn.depth);
+  const bearing = surface.bearing?.(border);
+  if (!bearing || bearing.max - bearing.min > 0.03 || input.protectedLand?.(border)) return beds;
+  for (const point of border) {
+    const c = input.contextAt(point);
+    if (c.region !== "russia" || (c.era !== undefined && c.era !== "modern") ||
+        !((c.plantCover ?? 1) * (c.urbanDetail ?? 1)) || c.density === 0 ||
+        (c.snow ?? 0) >= 0.65 || (c.winter ?? 0) >= 0.8) return beds;
+  }
+  // The price marker, every pedestrian approach and the front two
+  // planter stations keep a full open sight line, even at lower detail.
+  const end = run / 2 - (rear ? 0.16 : 7.9);
+  let edge = -run / 2 + 0.16;
+  const keep = (to: number) => {
+    const length = to - edge;
+    if (length < 3.6) return;
+    const at = (edge + to) / 2;
+    beds.push(rear
+      ? { use: "lawn", x: at, z: 0, width: length, depth: span - 0.25 }
+      : { use: "lawn", x: 0, z: at, width: span - 0.25, depth: length });
+  };
+  const holes = [];
+  for (const other of site) {
+    if (other.step === undefined || other.id === lot.id) continue;
+    const at = relative(lawn.at, lot.yaw, other.at);
+    if (Math.abs(rear ? at.z : at.x) >= (span + (rear ? other.depth : other.width)) / 2 - 0.001)
+      continue;
+    const midpoint = rear ? at.x : at.z;
+    const half = (rear ? other.width : other.depth) / 2 + 0.14;
+    holes.push({ low: midpoint - half, high: midpoint + half });
+  }
+  for (const hole of holes.sort((a, b) => a.low - b.low)) {
+    if (hole.low >= end) break;
+    keep(hole.low);
+    edge = Math.max(edge, hole.high);
+  }
+  keep(end);
+  return beds;
 }

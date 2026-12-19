@@ -290,6 +290,7 @@ async function build(values: GalleryValues, damage = false) {
     },
     tint(d, p),
     damage ? new Set(bearings.map((b) => b.id)) : undefined,
+    p,
   );
 }
 const card: GalleryBuilder = {

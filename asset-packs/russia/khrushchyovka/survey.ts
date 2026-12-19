@@ -1,8 +1,12 @@
+import { roofAccess } from "./roof-access";
 import { Draft, type V } from "@scenurgy/buildings-pack/houses/draft";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { Block } from "./parameters";
 import { bay } from "./elevations";
 import { Elevation } from "../elevation";
+import { streetRevealRows } from "./recess";
+import { walkUpAxis, walkUpEntrySide, walkUpGrocery, walkUpSectionWidth } from "./site";
+import { groceryFront } from "./grocery";
 
 /** The roof is closed at both short ends. Pitch is roof-to-horizontal, in
  * degrees. Set the ridge height from the *wall* span; an overhang adds roof
@@ -112,40 +116,52 @@ function crown(d: Draft, p: Block, width: number, top: number) {
         [0.17, p.parapetHeight, p.depth - 0.34],
         opt,
       );
-      if (d.level < 2)
-        d.box(
-          "roof.coping" + String(s),
-          "Coping",
-          "metal",
-          [0, datum + p.parapetHeight, s * (p.depth / 2 - 0.085)],
-          [width + 0.12, 0.055, 0.255],
-          opt,
-        );
+      // A continuous folded metal perimeter is legible over the tan
+      // masonry, including at city distance. It stays inside the deck.
+      const edge = datum + p.parapetHeight;
+      const finish = d.random("roof.edge.order") < 0.24 ? "rail" : "metal";
+      d.box("roof.coping" + String(s), "Coping", finish,
+        [0, edge, s * (p.depth / 2 - 0.085)], [width + 0.036, 0.055, 0.206], opt);
+      d.box("roof.returnCoping" + String(s), "Coping", finish,
+        [s * (width / 2 - 0.085), edge, 0], [0.206, 0.055, p.depth - 0.376], opt);
     }
   }
+  if (!gable) roofAccess(d, p, datum + 0.06);
   // Service risers follow each section separately. The stack originates inside
   // the roof, not on the roof centre line, so a sloping sheet always intersects.
   const pitch = width / p.sections;
   for (let i = 0; i < p.sections; i++) {
     const u = (i + 0.5 - p.sections / 2) * pitch;
+    // Keep the plumbing runs within their own stair section, but allow
+    // some maintenance layouts to collect the exhausts on one side.
+    const section = "roof.services." + String(i),
+      bank = d.random(section + ".bank"),
+      spread = bank < 0.43 ? 0.62 : 0.78,
+      handed = d.random(section + ".hand") < 0.5 ? -1 : 1;
     for (let k = 0; k < p.vents; k++) {
       const id = "roof.stack" + String(i) + "." + String(k),
-        x = u + ((k + 0.5) / p.vents - 0.5) * pitch * 0.79;
-      const z = (k % 2 === 0 ? -1 : 1) * p.depth * 0.128;
-      const h = p.ventRise * (0.85 + 0.3 * d.random(id)),
+        x = u + ((k + 0.5) / p.vents - 0.5) * pitch * spread;
+      const z = handed * (bank < 0.43 || k % 2 === 0 ? 1 : -1) *
+        p.depth * (0.092 + 0.085 * d.random(id + ".position"));
+      const h = p.ventRise * (0.78 + 0.34 * d.random(id)),
         y = ridge - Math.abs(z) * Math.tan(a);
-      d.box(id, "Chimney", "brick", [x, y + (h - 0.29) / 2, z], [1.04, h + 0.29, 0.58], opt);
-      if (d.level < 2) {
+      // At distance collapse the narrow throat into the stack, retaining
+      // the projecting zinc cap and the same overall height.
+      const body = h + (d.level === 2 ? 0.113 : 0),
+        stackWidth = 0.84 + 0.14 * d.random(id + ".width"),
+        skin = d.random(id + ".reskin") < p.repairs * 0.66 ? "metal" : p.finish === "brick" ? "beam" : "stone";
+      d.box(id, "Chimney", skin, [x, y + (body - 0.29) / 2, z], [stackWidth, body + 0.29, 0.58], opt);
+      if (d.level < 2)
         d.box(
           id + ".throat",
           "VentilationSlot",
           "rail",
           [x, y + h + 0.06, z],
-          [0.92, 0.12, 0.49],
+          [stackWidth - 0.08, 0.12, 0.49],
           opt,
         );
-        d.box(id + ".cap", "ChimneyCap", "metal", [x, y + h + 0.15, z], [1.26, 0.075, 0.74], opt);
-      }
+      d.box(id + ".cap", "ChimneyCap", "metal",
+        [x, y + h + 0.15, z], [stackWidth + 0.19, 0.075, 0.74], opt);
     }
     if (!d.level && d.random("aerial" + String(i)) < p.aerials) {
       const id = "roof.aerial" + String(i),
@@ -184,29 +200,88 @@ function crown(d: Draft, p: Block, width: number, top: number) {
     }
 }
 
+/** @param e - Front elevation carrying this compact stair.
+ * @param p - Existing walk-up profile; no secondary construction seed.
+ * @param section - Owner of this stair and its service hardware.
+ * @param c - Signed centreline in metres.
+ * @param top - Top of the wall, excluding coping and roof.
+ * @returns Nothing. Adds visual stock only on the camera-side wall at local
+ * world scale. Keep clear of the door swing, treads, address and first sill. */
+function stairServices(e: Elevation, p: Block, section: string, c: number, top: number) {
+  const x = p.coreWidth / 2;
+  // The plinth projects 25 mm past the wall. Set the louvres INTO its
+  // exposed face, not on a plane floating in front of the steps.
+  for (const s of [-1, 1]) {
+    const bay = section + (s < 0 ? ".left1" : ".right1");
+    if (e.d.random(bay + ".vent") >= p.ventilation) continue;
+    const u = c + s * (x + 0.52 * p.bayWidth);
+    const id = bay + ".vent";
+    e.box(section, id, "FoundationVent", "rail", u, p.plinth * 0.56, 0.035, 0.72, p.plinth * 0.34, 0.034);
+    e.box(section, id + ".lip", "Louvre", "metal", u, p.plinth * 0.71, 0.055, 0.78, 0.036, 0.085);
+  }
+  // Locate the wall cabinet beneath the lowest ordinary (non-balcony)
+  // sill. An older box has a single cover; a refurbished one has a split
+  // door and wider hood. Neither can project over the approach.
+  const wide = p.finish === "plaster";
+  const meter = section + ".service", u = c + x + 0.63;
+  const y = p.plinth + 0.39, w = wide ? 0.69 : 0.42;
+  e.box(section, meter, "ServiceCabinet", "metal", u, y, 0.086, w, 0.49, 0.184);
+  e.box(section, meter + ".lip", "DripCap", "rail", u, y + 0.25, 0.107, w + 0.065, 0.038, 0.237);
+  if (wide) e.face(section, meter + ".seam", "PanelJoint", "rail", u, y, 0.18, 0.016, 0.45);
+
+  if (p.roof !== "gable" || !p.pipes) return;
+  // Connect the outlet to the actual rotated eave instead of ending at
+  // the top of the walls. The exposed elbow overlaps both ends and stays
+  // inside the existing roof overhang. Flat roofs use an internal drain.
+  const id = section + ".drain0", axis = c - x + 0.05;
+  const lip = top + 0.26 - p.overhang * Math.tan(p.pitch * Math.PI / 180);
+  e.box(section, id, "Drainpipe", "metal", axis, (lip + 0.22) / 2, 0.05, 0.112, lip - 0.22, 0.112);
+  e.box(section, id + ".head", "DrainInlet", "metal", axis, lip - 0.08,
+    p.overhang / 2, 0.145, 0.12, p.overhang);
+  e.box(section, id + ".shoe", "DrainOutlet", "metal", axis, 0.21, 0.15, 0.124, 0.14, 0.27, false, 0.44);
+}
+
 /** Repeated frontage. The bay number increases outwards from either side
  * of the stairwell. Balcony alignment is hashed by vertical stack, never by
- * floor. Feature-local strings keep other choices stable when a count changes. */
-function frontage(e: Elevation, p: Block, front: boolean, step: number, top: number) {
+ * floor. Feature-local strings keep other choices stable when a count changes.
+ * @param pedestrianPrivacy - Scene programme for the primary face, independent of its relief geometry. */
+function frontage(
+  e: Elevation,
+  p: Block,
+  front: boolean,
+  step: number,
+  top: number,
+  revealRows = 0,
+  pedestrianPrivacy = false,
+) {
   const { d } = e,
     side = front ? "front" : "rear";
+  // The door, landing, stair lights and entrance control move together.
+  // Shops always keep the street chart regardless of the stair elevation.
+  const entrance = side === walkUpEntrySide(p);
+  const shop = front ? walkUpGrocery(p) : undefined;
   for (let i = 0; i < p.sections; i++) {
-    const c = (i + 0.5 - p.sections / 2) * step,
+    const c = walkUpAxis(p, i, step),
       section = side + ".s" + String(i);
     d.group(section, "ResidentialSection", e.at(c, p.plinth), "building");
     for (let f = 0; f < p.floors; f++) {
       const row = section + ".f" + String(f + 1),
         y = p.plinth + p.storeyHeight * f;
       d.group(row, "Storey", e.at(c, y), section);
-      bay(e, p, row + ".core", c, p.coreWidth, f, front, false, false, false, 0, i + 1);
+      const reveal = f < revealRows;
+      bay(e, p, row + ".core", c, p.coreWidth, f, entrance, false, false, false, 0, i + 1, reveal);
+      const store = f === 0 && shop?.section === i ? shop : undefined;
+      if (store) groceryFront(e, p, row, store);
       for (const sign of [-1, 1])
         for (let k = 0; k < p.bays; k++) {
+          if (store?.hand === sign && k >= store.firstBay) continue;
           const name = (sign < 0 ? ".left" : ".right") + String(k + 1);
           const x = c + sign * (p.coreWidth / 2 + (k + 0.5) * p.bayWidth);
           const stack =
             k % p.interval === p.offset % Math.min(p.bays, p.interval) &&
             d.random(section + name) < (front ? p.frontRate : p.rearRate);
-          bay(e, p, row + name, x, p.bayWidth, f, false, stack);
+          bay(e, p, row + name, x, p.bayWidth, f, false, stack, false, false, 0, 1,
+            reveal, front && pedestrianPrivacy);
           if (d.level === 0 && f === 0 && d.random(section + name + ".vent") < p.ventilation) {
             const id = section + name + ".vent",
               h = p.plinth * 0.31;
@@ -229,6 +304,11 @@ function frontage(e: Elevation, p: Block, front: boolean, step: number, top: num
       if (f && p.beltHeight > 0 && !d.level)
         e.box(row, row + ".belt", "BeltCourse", "mortar", c, y, 0.012, step, p.beltHeight, 0.032);
     }
+    // The short wings leave a full service zone outside the 2.4 m
+    // approach. Keep Models, single/pair entrances and Far unchanged.
+    if (front && entrance && revealRows && pedestrianPrivacy && p.sections === 3 && p.bays === 1 &&
+        p.startFloor > 1 && p.coreWidth >= 2.8 && p.canopyWidth <= 2.4)
+      stairServices(e, p, section, c, top);
     if (d.level < 2)
       for (let k = 0; k < p.pipes; k++) {
         const x = c + (k ? 1 : -1) * (p.coreWidth / 2 + 0.046),
@@ -279,6 +359,7 @@ function frontage(e: Elevation, p: Block, front: boolean, step: number, top: num
       // Stop across the doorway gap. End risers land behind the porch rather
       // than entering a clear opening or crossing the stair flight.
       for (const s of [-1, 1]) {
+        if (shop?.section === i && shop.hand === s) continue;
         const run = (step - p.coreWidth) / 2;
         e.box(
           section,
@@ -332,16 +413,19 @@ function endWall(e: Elevation, p: Block, side: string) {
 /** Produce just the requested worker stock. Provider preparation calls this
  * without live controls to measure three schedules; Models calls it once.
  * The opaque internal mass represents occupied, unmapped flats, not rooms.
- * No imaginary passage or per-window collider is generated. */
+ * No imaginary passage or per-window collider is generated.
+ * @param pedestrianPrivacy - World-only optical programme on the ordinary primary ground panes. */
 export function survey(
   p: Block,
   seed: number,
   level: number,
   interactive = false,
   signal?: AbortSignal,
+  streetRelief = false,
+  pedestrianPrivacy = false,
 ): BuildingSurvey {
   const d = new Draft(level, seed, interactive);
-  const step = p.bays * 2 * p.bayWidth + p.coreWidth,
+  const step = walkUpSectionWidth(p),
     width = p.sections * step;
   const height = p.storeyHeight * p.floors,
     top = p.plinth + height;
@@ -363,7 +447,8 @@ export function survey(
     [width - 0.56, height, p.depth - 0.58],
   );
   signal?.throwIfAborted();
-  frontage(new Elevation(d, 0, p.depth / 2), p, true, step, top);
+  const revealRows = level === 2 && streetRelief ? streetRevealRows(p) : 0;
+  frontage(new Elevation(d, 0, p.depth / 2), p, true, step, top, revealRows, pedestrianPrivacy);
   frontage(new Elevation(d, Math.PI, p.depth / 2), p, false, step, top);
   signal?.throwIfAborted();
   endWall(new Elevation(d, Math.PI / 2, width / 2), p, "east");

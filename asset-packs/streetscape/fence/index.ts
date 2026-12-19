@@ -3,7 +3,8 @@ import type { GalleryJoint } from "@scenurgy/asset-sdk/gallery-provider";
 import type { Assembly } from "../construction/assembly";
 import { add, sample, type V } from "../construction/frame";
 import type { Values } from "../construction/inputs";
-import { controls, swingControl } from "./controls";
+import { controls, industrialControls, swingControl } from "./controls";
+import { castFence, castGateway, castGatewayJoints, type IndustrialFence } from "./precast";
 import { register } from "../construction/provider";
 import { layout } from "./layout";
 
@@ -118,7 +119,7 @@ class FenceBuilder {
    * foot. @param right - Second foot. @param index - Bay ordinal. @param gate -
    * Swing the leaf about the first jamb. Rotation applies to every component,
    * not the posts; the original vertical increment is conserved under yaw. */
-  private bay(w: Assembly, p: Settings, left: V, right: V, index: number, gate: boolean) {
+  protected bay(w: Assembly, p: Settings, left: V, right: V, index: number, gate: boolean) {
     const group = (gate ? "gate." : "panel.") + String(index);
     const length = Math.hypot(right[0] - left[0], right[2] - left[2]);
     const heading = Math.atan2(right[2] - left[2], right[0] - left[0]),
@@ -335,7 +336,25 @@ class FenceBuilder {
   }
 }
 
-export default register(new FenceBuilder(), {
+/** The additive edition retains the original fence, survey and wicket.
+ * The solid and ornamental parts are built by the selected native recipe. */
+class ModernFenceBuilder extends FenceBuilder {
+  override readonly controls = industrialControls;
+  override compose(w: Assembly, p: IndustrialFence) {
+    if (p.gatewayMode !== "none") {
+      castGateway(w, p);
+    } else if (p.panelPattern === "standard") {
+      super.compose(w, p);
+    } else {
+      castFence(w, p, (a, b, i) => this.bay(w, p, a, b, i, true));
+    }
+  }
+  override joints(p: IndustrialFence, stock: AssetConstruction): readonly GalleryJoint[] {
+    return p.gatewayMode === "none" ? super.joints(p, stock) : castGatewayJoints(p, stock);
+  }
+}
+
+const fenceCard = {
   id: "fence",
   sheet: new URL("./examples.jpg", import.meta.url).href,
   name: "Fences, walls & gates",
@@ -464,5 +483,26 @@ export default register(new FenceBuilder(), {
         fill: 0.53,
       },
     ],
+  ],
+} as const;
+
+export default register(new FenceBuilder(), fenceCard);
+export const currentFence = register(new ModernFenceBuilder(), {
+  ...fenceCard,
+  // The retained 8-tile contact sheet does not show the extra geometry.
+  // Models uses live presets until a real regenerated contact sheet is admitted.
+  sheet: undefined,
+  description: "Surveyed fences, precast concrete factory panels, and independently fitted pedestrian or vehicle gates.",
+  presets: [
+    ...fenceCard.presets,
+    ["Industrial precast perimeter", "Reinforced concrete rhythm: four rows of actual faceted moulding between upright piers.",
+      { panelPattern: "precast-rhombus", bays: 3, pitch: 2.85, height: 2.23, post: 0.22,
+        capRise: 0.04, concrete: 0xa7aaa6, panelThickness: 0.13, wear: 0.46 }],
+    ["Renewed service boundary", "Smooth precast inserts on a surveyed grade and a separate old metal wicket.",
+      { panelPattern: "precast-flat", bays: 4, pitch: 2.5, height: 2.04, post: 0.21,
+        capRise: 0.04, rise: 0.15, gate: true, opening: 62, concrete: 0xb2b2a9 }],
+    ["Factory vehicle gateway", "Two steel leaves swing into the works. No central post or hidden slab across the road.",
+      { gatewayMode: "vehicle", gatewayWidth: 7.6, opening: 90, height: 2.12,
+        post: 0.30, capRise: 0.04, concrete: 0xa0a29d, metal: 0x5b665e }],
   ],
 });

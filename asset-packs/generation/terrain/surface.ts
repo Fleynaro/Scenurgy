@@ -2,11 +2,19 @@ import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { cultivation, tilled } from "./cultivation";
 import { edgeCover, verges } from "./meadow";
 import { aggregate, aggregateTint } from "./aggregate";
-import type { Bounds, ContextAt, Instance, XYZ, XZ } from "../contracts";
+import type { Bounds, ContextAt, Instance, ProjectedMesh, XYZ, XZ } from "../contracts";
 import type { Knot, LandSurface } from "./fields";
 import { fade, noise, outside, PITCH, STAGE } from "./fields";
 import { waterColumn, WATER_MAX } from "./water";
 import { snowCover } from "./season";
+import { riparianDeposit } from "./riparian-deposit";
+import { terracePigment } from "./riverfront";
+import { riverShoulder, shoulderColour } from "./river-shoulder";
+import { districtSward } from "./district-sward";
+import { parkSward } from "./park-sward";
+import { meadowInterior, meadowSward, type MeadowCover } from "./authored-meadow";
+import type { ParkCover } from "../urban/amusement/ground-pockets";
+import { flatHorizonGround, refineFlatHorizon } from "./horizon-ground";
 
 /** Linear pigment, not lighting. Granite follows local steepness, while
  * variegated soil, flood sediment and the high snow line depend on the same
@@ -18,6 +26,8 @@ export function pigment(
   contextAt?: ContextAt,
   hasSeasonalSnow = false,
   pitch = PITCH,
+  parkCover?: ParkCover,
+  meadowCover?: MeadowCover,
 ): readonly number[] {
   const grain = noise(seed ^ 313, p.x, p.z, 10);
   const zone = noise(seed ^ 91, p.x, p.z, 42);
@@ -111,6 +121,20 @@ export function pigment(
       ? Math.abs(noise(seed ^ 1801, p.x + p.z * 0.45, 1.3 * p.z + 2.5 * p.y, 8))
       : 0;
   const mineral = (0.56 + 0.44 * dry) * (0.64 + 0.94 * vein + 0.24 * grain);
+  // Consult the local region only on literal freshwater margins otherwise
+  // outside every context-sensitive mask. Do not feed this new lookup to
+  // the existing farmland, season, or town pigment on ordinary terrain.
+  const deposit = p.literalMargin
+    ? riparianDeposit(seed, p, context ?? contextAt?.(p), zone, grain)
+    : undefined;
+  const riverfront = p.riverfront ? terracePigment(p.fresh, p.riverfront) : undefined;
+  const succession = riverfront ? riverShoulder(seed,p,context??contextAt?.(p)) : 0;
+  const shoulder = succession > 0 ? shoulderColour(seed,p,succession) : undefined;
+  const district = districtSward(seed, p, slope, context);
+  const fieldCover = meadowCover?.at(p, context);
+  const meadow = fieldCover ? meadowSward(seed, p, slope, context, fieldCover) : undefined;
+  const plantedGround = parkCover?.at(p);
+  const park = plantedGround && parkSward(seed,p,slope,context,plantedGround);
   return soil.map((base, i) => {
     const topsoil =
       (farm && harvest
@@ -127,11 +151,25 @@ export function pigment(
     const marginSoil =
       planted * (1 - hedge) +
       Number([0.085, 0.174, 0.052][i]) * hedge * (1 + 0.24 * zone);
-    const loam = marginSoil * (1 - bed) + Number(sediment[i]) * bed;
+    // This modulates the actual native land backplate, not the existing
+    // grass, plot finish or physical solvers. Snow, bank and rock stay last.
+    const sward = district
+      ? marginSoil + (Number(district.rgb[i]) - marginSoil) * district.blend
+      : marginSoil;
+    const open = meadow ? sward + (Number(meadow.rgb[i]) - sward) * meadow.mix : sward;
+    const tended = park ? open + (Number(park.rgb[i]) - open) * park.mix : open;
+    const loam = tended * (1 - bed) + Number(sediment[i]) * bed;
     const stone =
       loam * (1 - bedrock) + Number(granite[i]) * bedrock * (1 + 0.21 * zone);
     const snow = Math.max(alpineSnow, dryCover);
-    const land = (1 - snow) * stone + snow * Number(ice[i]);
+    const terrace = riverfront
+      ? stone + (Number(riverfront.rgb[i]) - stone) * riverfront.mix
+      : stone;
+    const finish = shoulder ? terrace + (Number(shoulder.rgb[i])-terrace)*shoulder.mix : terrace;
+    const bankFinish = deposit
+      ? finish + (Number(deposit.rgb[i]) - finish) * deposit.weight
+      : finish;
+    const land = (1 - snow) * bankFinish + snow * Number(ice[i]);
     const beach = Number(quartz[i]) * (1 + 0.04 * zone);
     const bankColour =
       beach * (1 - rock - marsh) +
@@ -153,6 +191,8 @@ export function soilSample(
   s: Knot,
   contextAt?: ContextAt,
   pitch = PITCH,
+  parkCover?: ParkCover,
+  meadowCover?: MeadowCover,
 ) {
   const dx =
     (surface.knot(s.x + pitch, s.z).y - surface.knot(s.x - pitch, s.z).y) /
@@ -169,6 +209,8 @@ export function soilSample(
     contextAt,
     surface.landscape.hasSeasonalSnow,
     pitch,
+    parkCover,
+    meadowCover,
   );
   return {
     nx: -dx / len,
@@ -193,9 +235,11 @@ export function soilUV(target: number[], min: XZ, s: XYZ) {
 class Water {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
-  private readonly indices: number[] = [];
+  private readonly marine: number[] = [];
+  private readonly basin: number[] = [];
   private readonly weld = new Map<string, number>();
   private readonly colors: number[] = [];
+  private readonly painted = new Set<number>();
   constructor(
     private readonly origin: XZ,
     private readonly field: LandSurface,
@@ -203,28 +247,37 @@ class Water {
     private readonly opening?: Bounds,
   ) {}
 
-  /** @param p - Wet endpoint. @param q - Bank endpoint, if clipped.
+  /** @param coastal - This clipped face uses coastal optics.
+   * @param p - Wet endpoint. @param q - Bank endpoint, if clipped.
    * @param t - Edge fraction measured from p. @returns One welded index. */
-  private vertex(p: Knot, q = p, t = 0): number {
+  private vertex(coastal: boolean, p: Knot, q = p, t = 0): number {
     const x = p.x + t * (q.x - p.x),
       z = p.z + t * (q.z - p.z);
     const u = Math.fround(x - this.origin.x),
       v = Math.fround(z - this.origin.z);
     const key = String(u) + ":" + String(v);
-    const old = this.weld.get(key);
-    if (old !== undefined) return old;
-    const id = this.positions.length / 3;
-    this.weld.set(key, id);
-    this.positions.push(u, STAGE, v);
-    this.normals.push(0, 1, 0);
-    if (this.field.landscape.marine)
-      waterColumn(this.colors, this.field, p, q, t, this.normalY, this.opening);
+    let id = this.weld.get(key);
+    if (id === undefined) {
+      id = this.positions.length / 3;
+      this.weld.set(key, id);
+      this.positions.push(u, STAGE, v);
+      this.normals.push(0, 1, 0);
+    }
+    if (coastal && !this.painted.has(id)) {
+      this.painted.add(id);
+      waterColumn(this.colors, this.field, p, q, t, this.normalY, this.opening, 4 * id);
+    }
     return id;
   }
 
   /** Intersect the upward CCW face with the open, below-water half space. */
   face(a: Knot, b: Knot, c: Knot): void {
     if (a.y >= STAGE && b.y >= STAGE && c.y >= STAGE) return;
+    // Physical seawater and genuine coastal basins select the old coastal
+    // stock. Another group sharing the packet's wet sheet cannot take it.
+    const ocean = (p: Knot) => p.y < STAGE && (p.sea <= 0 || p.coastalFresh);
+    const coastal = !!(ocean(a) || ocean(b) || ocean(c));
+    const indices = coastal ? this.marine : this.basin;
     const ring: number[] = [];
     let last = c;
     for (const p of [a, b, c]) {
@@ -232,42 +285,42 @@ class Water {
         const wet = p.y < STAGE ? p : last,
           dry = wet === p ? last : p;
         const t = (STAGE - wet.y) / (dry.y - wet.y);
-        ring.push(this.vertex(wet, dry, t));
+        ring.push(this.vertex(coastal, wet, dry, t));
       }
-      if (p.y < STAGE) ring.push(this.vertex(p));
+      if (p.y < STAGE) ring.push(this.vertex(coastal, p));
       last = p;
     }
     const first = Number(ring[0]);
     for (let i = 2; i < ring.length; i++) {
       const u = Number(ring[i - 1]),
         v = Number(ring[i]);
-      if (u !== first && v !== first && u !== v) this.indices.push(first, u, v);
+      if (u !== first && v !== first && u !== v) indices.push(first, u, v);
     }
   }
 
-  /** @returns Nothing for dry pages, never an empty GPU draw. */
-  finish(): GalleryMesh | undefined {
-    if (!this.indices.length) return;
-    return {
-      part: "water",
-      ...(this.colors.length
-        ? {
-            material: "marine-water",
-            color: [1, 1, 1] as const,
-            colors: new Float32Array(this.colors),
-            roughness: 0.22,
-          }
-        : {
-            material: "basin-water",
-            color: [0.085, 0.393, 0.48] as const,
-            roughness: 0.19,
-            clearFinish: 0.72,
-          }),
-      opacity: this.colors.length ? WATER_MAX : 0.86,
-      positions: new Float32Array(this.positions),
-      normals: new Float32Array(this.normals),
-      indices: new Uint16Array(this.indices),
-    };
+  /** @returns Optical groups over the original sheet, if any. A mixed
+   * owner transfers one shared position and normal allocation.
+   * The original triangles appear exactly once, with the same winding. */
+  finish(): GalleryMesh[] {
+    if (!this.marine.length && !this.basin.length) return [];
+    const positions = new Float32Array(this.positions), normals = new Float32Array(this.normals);
+    const complete: GalleryMesh[] = [];
+    if (this.marine.length) {
+      // Unreferenced inland slots still have to be finite for wire admission.
+      const colors = new Float32Array((positions.length / 3) * 4);
+      for (let i = 0; i < this.colors.length; i++) colors[i] = this.colors[i] ?? 0;
+      complete.push({
+        part: "water", material: "marine-water", color: [1, 1, 1],
+        colors, roughness: 0.22, opacity: WATER_MAX, positions, normals,
+        indices: new Uint16Array(this.marine),
+      });
+    }
+    if (this.basin.length) complete.push({
+      part: "water", material: "basin-water", color: [0.085, 0.393, 0.48],
+      roughness: 0.19, clearFinish: 0.72, opacity: 0.86, positions, normals,
+      indices: new Uint16Array(this.basin),
+    });
+    return complete;
   }
 }
 
@@ -286,6 +339,8 @@ export function surfaceMeshes(
   distant = false,
   /** Omit the entire populated square when making a coarse apron. */
   opening?: Bounds,
+  parkCover?: ParkCover,
+  meadowCover?: MeadowCover,
 ): Instance[] {
   const { min, max } = bounds;
   const positions: number[] = [],
@@ -320,7 +375,7 @@ export function surfaceMeshes(
         s.x > opening.max.x ||
         s.z < opening.min.z ||
         s.z > opening.max.z);
-    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH);
+    const v = soilSample(surface, s, contextAt, outer ? stride : PITCH, parkCover, meadowCover);
     positions.push(s.x - min.x, s.y, s.z - min.z);
     normals.push(v.nx, v.ny, v.nz);
     if (!distant) soilUV(uv, min, s);
@@ -338,6 +393,9 @@ export function surfaceMeshes(
         compact = false;
         break;
       }
+  const parkGrid = compact && parkCover?.meets(bounds);
+  const meadowGrid = compact && !parkGrid &&
+    meadowInterior(bounds, (x, z) => surface.knot(x, z), contextAt, meadowCover);
   if (opening) {
     // The 64 m grid is tied to the absolute landscape, not the view. Only
     // cells bordering the inner window need a zipper. Their finer vertices
@@ -352,10 +410,14 @@ export function surfaceMeshes(
     // 39x39-page apron of fields remains well below 16-bit indices.
     const rates = new Map<Knot, number>();
     const rate = (p: Knot) => {
-      if (p.field >= 0 || p.wet < 48 || !contextAt) return 1;
+      const crop = p.field < 0 && p.wet >= 48 ? contextAt : undefined;
+      if (!crop && !surface.inlandApronDetail && !parkCover) return 1;
       const old = rates.get(p);
       if (old !== undefined) return old;
-      const n = contextAt(p).cultivation
+      // A signed apron vertex gives each adjacent cell the same refinement
+      // command; no owner-local colour seam or one-sided edge split.
+      const parkNear=parkCover?.meets({min:{x:p.x-stride,z:p.z-stride},max:{x:p.x+stride,z:p.z+stride}});
+      const n = parkNear ? 4 : surface.inlandApronDetail?.(p) ? 4 : crop?.(p).cultivation
         ? outside(p, opening) <= 6 * stride
           ? 4
           : 2
@@ -423,6 +485,12 @@ export function surfaceMeshes(
         fan(c, a, south);
       }
     }
+  } else if (compact && (parkGrid || meadowGrid ||
+    refineFlatHorizon(bounds, surface, contextAt, s => soilSample(surface, s, contextAt)))) {
+    // Better albedo interpolation only. The compact survey has already
+    // proved a dry, constant-height page, so no shoreline belongs here.
+    flatHorizonGround(bounds, surface, (a, b, c) => indices.push(vertex(a), vertex(b), vertex(c)),
+      parkGrid ? 2 * PITCH : meadowGrid ? 4 * PITCH : undefined);
   } else if (compact) {
     const center = vertex(
       surface.knot((min.x + max.x) / 2, (min.z + max.z) / 2),
@@ -461,13 +529,13 @@ export function surfaceMeshes(
         water.face(c, b, d);
       }
     }
-  const occurrence = (classId: string, mesh: GalleryMesh): Instance => ({
+  const occurrence = (classId: string, ...meshes: ProjectedMesh[]): Instance => ({
     id: JSON.stringify(["surface", classId, min.x, min.z]),
     classId,
     providerId: "generation:relief",
     at: { ...min, y: 0 },
     yaw: 0,
-    meshes: [mesh],
+    meshes,
   });
   const result: Instance[] = [];
   if (indices.length)
@@ -475,7 +543,7 @@ export function surfaceMeshes(
       occurrence("terrain", {
         part: "terrain",
         material: "soil",
-        ...(!distant && { surfaceMap: aggregate("soil", uv) }),
+        ...(!distant && { surfaceMap: aggregate("soil", uv), groundProfile: "soil" as const }),
         // Dropping the stock entirely would brighten the entire survey
         // by a visible square at the native page boundary, even on flat land.
         color: distant ? aggregateTint("soil") : [1, 1, 1],
@@ -487,6 +555,6 @@ export function surfaceMeshes(
       }),
     );
   const lake = water.finish();
-  if (lake) result.push(occurrence("water", lake));
+  if (lake.length) result.push(occurrence("water", ...lake));
   return result;
 }

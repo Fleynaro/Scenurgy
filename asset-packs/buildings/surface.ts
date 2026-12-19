@@ -48,6 +48,7 @@ const roomCodes = {
   landing: 8,
   dining: 9,
   counter: 10,
+  "residential-private": 11,
 } as const satisfies Record<WindowUse, WindowRoom>;
 
 /** A single occupancy or a zoning rule in the builder's local coordinates. */

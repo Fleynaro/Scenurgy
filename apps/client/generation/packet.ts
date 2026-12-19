@@ -1,3 +1,5 @@
+import { unpackPanelEntry } from "@scenurgy/generation-pack/preview/panel-entry";
+import { isGalleryPlumeOutlets } from "@scenurgy/asset-sdk";
 import {
   GallerySurfaceMapBudget,
   galleryFlowStride,
@@ -13,7 +15,7 @@ import {
   apronBounds,
   PAGE_SIZE,
 } from "@scenurgy/generation-pack/authoring";
-import type { ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
+import type { Instance, ProjectedMesh, Lod, Page, PageResult, XYZ, XZ } from "@scenurgy/generation-pack";
 import { entryAtlasRows } from "@scenurgy/generation-pack/preview/entry-courses";
 
 export interface Stamp {
@@ -60,6 +62,9 @@ type Charge = { bytes: number; transfers: ArrayBuffer[] };
 // Cache only measured, read-only packets, not their parts. A postMessage clone
 // necessarily has a different object identity and will be rechecked by the host.
 const checked = new WeakMap<Packet, Charge>();
+
+/** Exact trusted worker refusal, distinct from other generation budgets. */
+export const PAGE_BYTE_BUDGET_MESSAGE = "Invalid vector packet: page byte budget";
 
 /** A short view can hold a much larger allocation alive. Count that allocation
  * exactly once, including maps shared across materials. Estimate metadata in
@@ -115,6 +120,32 @@ export function packetBytes(packet: Packet): number {
   return (checked.get(packet) ?? measure(packet)).bytes;
 }
 
+/** @param coarse - Original canonical packet from the same signed job.
+ * @param detail - Complete optional facade replacement before transfer cloning.
+ * @returns Whether the exact transport accounting, including clone flags,
+ * leaves room for the optional detail. Never submit an over-budget variant. */
+export function streetFrontFits(coarse: Packet, detail: Packet): boolean {
+  const maxExtra = 48 * 1024;
+  const charge = (p: Packet) => {
+    const colored = new Set<GalleryMesh>();
+    for (const owner of p.result.instances) for (const mesh of owner.meshes)
+      if (mesh.colors && !Object.hasOwn(mesh, "vertexAlpha")) colored.add(mesh);
+    for (const mesh of p.sky?.stars ?? [])
+      if (mesh.colors && !Object.hasOwn(mesh, "vertexAlpha")) colored.add(mesh);
+    // prepareChannels adds exactly one boolean field per distinct coloured
+    // mesh. The field key costs 8 + 2 UTF-16 bytes per character; the value
+    // is a scalar already charged inside the field's metadata slot.
+    return packetBytes(p) + colored.size * (8 + 2 * "vertexAlpha".length);
+  };
+  try {
+    const next = charge(detail), original = charge(coarse);
+    return next <= LIMITS.pageBytes && next <= original + maxExtra;
+  } catch (error) {
+    if (!(error instanceof RangeError && error.message === PAGE_BYTE_BUDGET_MESSAGE)) throw error;
+    return false;
+  }
+}
+
 function floats(array: Float32Array, size: number, full: boolean): void {
   if (!(array instanceof Float32Array) || array.length !== size) invalid("vertex stream length");
   if (full) for (const n of array) if (!Number.isFinite(n)) invalid("non-finite vertex");
@@ -125,7 +156,8 @@ function checkMesh(
   maps: GallerySurfaceMapBudget,
   full: boolean,
   horizon = false,
-): void {
+  panelHorizon = false,
+): boolean {
   const { positions, indices, colors, normals, flow, surfaceMap, surfaces } = mesh;
   if (!validGalleryStock(mesh)) invalid("material stock");
   if (!label(mesh.part) || !label(mesh.material) || !tint(mesh.color)) invalid("material or part");
@@ -152,14 +184,21 @@ function checkMesh(
       !rows)
   )
     invalid("entry course atlas");
+  let panelTagged = false;
   if (mesh.courseWidth !== undefined) {
+    const panel = panelHorizon && mesh.part === "horizon" && mesh.material === "survey" && !!mesh.courseProfile;
     floats(mesh.courseWidth, vertices, false);
     if (
       !surfaceMap?.repeatV ||
       (full &&
-        mesh.courseWidth.some(
-          (w) => !(w >= 0.25 && w <= 2) && !(Number.isInteger(w) && w <= -1 && w >= -rows),
-        ))
+        mesh.courseWidth.some((w) => {
+          if (w >= 0.25 && w <= 2 || Number.isInteger(w) && w <= -1 && w >= -rows) return false;
+          if (panel && unpackPanelEntry(w)) {
+            panelTagged = true;
+            return false;
+          }
+          return true;
+        }))
     )
       invalid("facade course widths");
   }
@@ -175,7 +214,7 @@ function checkMesh(
   }
   if (flow !== undefined) floats(flow, galleryFlowStride(mesh.detail) * vertices, full);
   if (full) {
-    if (rows && mesh.courseWidth) {
+    if ((rows || panelTagged) && mesh.courseWidth) {
       for (let i = 0; i < indices.length; i += 3) {
         const a = Number(indices[i]),
           b = Number(indices[i + 1]),
@@ -223,6 +262,16 @@ function checkMesh(
     }
     if (offset !== indices.length) invalid("incomplete surface ownership");
   }
+  return panelTagged;
+}
+
+/** @param row - Optional display-only residential estimate from a native job.
+ * @returns Whether its quantities are coherent; this never admits more pavement. */
+function isParkingReceipt(row: NonNullable<Instance["parking"]>): boolean {
+  return !!row && [row.estimatedDwellings, row.targetSpaces, row.capacity, row.placed, row.unmet,
+    row.unknownBuildings].every(n => Number.isSafeInteger(n) && n >= 0) &&
+    row.placed <= row.capacity && row.unmet === Math.max(0, row.targetSpaces - row.placed) &&
+    ["native", "metadata", "mixed", "unknown"].includes(row.confidence);
 }
 
 /**
@@ -293,11 +342,13 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
   }
   const maps = new GallerySurfaceMapBudget();
   const visited = new Set<GalleryMesh>();
-  function meshes(parts: readonly ProjectedMesh[], horizon = false): void {
+  const panelOwners = new Set<GalleryMesh>();
+  function meshes(parts: readonly ProjectedMesh[], horizon = false, panelHorizon = false): void {
     for (const m of parts) {
       if (m.entryCourses !== undefined && !horizon) invalid("non-horizon entry courses");
+      if (!panelHorizon && panelOwners.has(m)) invalid("non-horizon panel entry");
       if (visited.has(m)) continue;
-      checkMesh(m, maps, scan === "full", horizon);
+      if (checkMesh(m, maps, scan === "full", horizon, panelHorizon)) panelOwners.add(m);
       visited.add(m);
     }
   }
@@ -311,6 +362,8 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
       !point(item.at) ||
       !Number.isFinite(item.yaw) ||
       (item.contact !== undefined && !isGalleryContactResponse(item.contact)) ||
+      (item.outlets !== undefined && !isGalleryPlumeOutlets(item.outlets)) ||
+      (item.parking !== undefined && !isParkingReceipt(item.parking)) ||
       !Array.isArray(item.meshes) ||
       !item.meshes.length
     )
@@ -321,6 +374,7 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
       expected.horizon === true &&
         expected.horizonEntries === true &&
         item.providerId === "generation:horizon",
+      expected.horizon === true && item.providerId === "generation:horizon",
     );
   }
   if (sky) {

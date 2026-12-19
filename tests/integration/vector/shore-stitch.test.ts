@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { openVectorGeneration, pageBounds, type XYZ, type XZ } from "@scenurgy/generation-pack";
+import { openVectorGeneration, owner, pageBounds, type XYZ, type XZ } from "@scenurgy/generation-pack";
+import { SurfaceGrid } from "../../../apps/client/games/drive/surface";
 import { approaches, promenade, shoreTowns, surfaceFor } from "@scenurgy/generation-pack/terrain";
 import { streets, publicWay, sidewalkEdges, frontages } from "@scenurgy/generation-pack/urban";
 import { cove as map } from "./shore-survey";
@@ -217,3 +218,66 @@ it("does not open a private lease, service ramp, elevated deck or anonymous rect
     ),
   ).toBe(false);
 });
+
+
+it("retains the native dry collector and both real mouths when the optional quay diagonal cannot fit", async () => {
+  const base = JSON.stringify(["streets", "Central", "edge", -3, 2, "east"]);
+  const first = frame(1, 0), observer = frame(0, 0);
+  const road = first.graph.pieces.find(p => p.classId === "road" &&
+    p.route.links[0]?.width === 10.6 && (JSON.parse(p.id) as string[])[1] === base);
+  if (!road) throw Error("Missing physical collector between the two quay intersections");
+  expect(observer.graph.pieces.find(p => p.id === road.id)).toEqual(road);
+  // Neither rejected option consumes its original street: the direct
+  // splice would substitute the first, the fallback T would cut the second.
+  for (const [i,j] of [[-1,1],[-2,1]] as const) {
+    const id = JSON.stringify(["streets", "Central", "edge", i, j, "north"]);
+    expect(first.graph.kept.some(r => r.id === id && !r.tap)).toBe(true);
+    expect(first.graph.pieces.some(r => r.classId === "road" &&
+      (JSON.parse(r.id) as string[])[1] === id)).toBe(true);
+  }
+  const project = (at: XZ, yaw: number, x: number, z: number) => ({
+    x: at.x + Math.cos(yaw) * x + Math.sin(yaw) * z,
+    z: at.z - Math.sin(yaw) * x + Math.cos(yaw) * z,
+  });
+  const ports = road.route.nodes.map(n => project(road.at, road.yaw, n.x, n.z));
+  const hubs = ports.map(p => first.graph.pieces.find(r => r.classId === "junction" &&
+    r.route.nodes.some(n => {
+      const q = project(r.at,r.yaw,n.x,n.z);
+      return Math.hypot(p.x-q.x,p.z-q.z) < 0.0001;
+    })));
+  expect(hubs.every(Boolean)).toBe(true);
+  const ends = road.route.nodes.map(n => n.z).sort((a,b) => a-b);
+  const start = ends[0], stop = ends[1];
+  if (start === undefined || stop === undefined) throw Error("Missing collector socket");
+  expect(stop - start).toBeGreaterThan(2);
+  const wanted = new Set([road.id, ...hubs.flatMap(p => p ? [p.id] : [])]);
+  const pages = new Map([road, ...hubs.flatMap(p => p ? [p] : [])].map(p => {
+    const page = owner(p.at);
+    return [JSON.stringify(page), page] as const;
+  }));
+  const world = openVectorGeneration(map), {x,z} = road.at;
+  for (const lod of [2,0] as const) {
+    const grid = new SurfaceGrid({ min: {x:x-60,z:z-60}, max: {x:x+60,z:z+60} });
+    const seen = new Set<string>();
+    for (const page of pages.values()) {
+      const packet = await world.page({page,lod});
+      expect(packet.issues).toEqual([]);
+      for (const item of packet.instances) if (wanted.has(item.id)) {
+        expect(seen.has(item.id)).toBe(false);
+        seen.add(item.id);
+        for (const mesh of item.meshes) Array.from(grid.add(item, mesh));
+      }
+    }
+    expect(seen).toEqual(wanted);
+    for (const offset of [-2.7,-1.7,-0.5,0.5,1.7,2.7])
+      for (const s of [start-0.1,start+0.1,(start+stop)/2,stop-0.1,stop+0.1]) {
+        const p = project(road.at,road.yaw,offset,s);
+        // Sample actual collision contact, including both sides of each
+        // plateau seam. The restored collector stays behind the dry buffer.
+        expect(first.field.seaDistance(p)).toBeGreaterThan(45);
+        const hit = grid.sample(p.x,p.z);
+        expect(hit?.kind).toBe("road");
+        expect(hit?.y).toBeCloseTo(5.08,3);
+      }
+  }
+}, 40_000);

@@ -1,3 +1,4 @@
+import { russianStreets } from "@scenurgy/streetscape-pack/russian";
 import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { parseDurableId, parseLocalId } from "@scenurgy/contracts";
 import { makeBeveledBox } from "@scenurgy/base-pack";
@@ -24,10 +25,33 @@ function fixtureValues(card: GalleryBuilder, r: ResolveRequest): Values {
   const key = card.id;
   // Public-space layout uses the neutral construction baseline, never an
   // independently chosen showcase variant (quay, ruin, orbital terminal...).
-  const profile = streetFinish(r);
+  const regional =
+    r.streetside && r.streetDistrict && r.context?.region === "russia"
+      ? russianStreets({
+          region: "russia",
+          era: r.context.era ?? "modern",
+          districtId: r.streetDistrict,
+          seed: r.seed,
+          role: r.streetside === "avenue" ? "arterial" : r.streetside === "junction" ? "junction" : "local",
+          ...(r.streetCrossingMirror && { walkDirection: "mirrored" as const }),
+        }, { classId: r.classId, ...(r.params && { params: r.params }) }).params
+      : undefined;
+  // Courtyard lights reuse all of the native street-light controls. The
+  // application type selects the night circuit, never a second mesher.
+  const site = r.classId === "entry-path-light"
+    ? { ...r, classId: "street-light", streetside: "square" as const }
+    : r;
+  const profile = { ...streetFinish(site), ...regional };
+  // Show cast panels and factory portals in Models, but never roll them
+  // into ordinary garden, civic or medieval fences. A factory explicitly
+  // configures its surveyed span and cast stock instead.
+  const presets = key === "fence"
+    ? card.presets.filter(({ values }) =>
+        values.panelPattern === "standard" && values.gatewayMode === "none")
+    : card.presets;
   const initial = Object.keys(profile).length
-    ? card.presets[0]
-    : card.presets[Math.floor(dice(r.seed, key + ":profile") * card.presets.length)];
+    ? presets[0]
+    : presets[Math.floor(dice(r.seed, key + ":profile") * presets.length)];
   if (!initial) throw Error("No compatible stock recipe");
   const c = r.context ?? {};
   const cost = c.cost ?? 0.24 + 0.55 * dice(r.seed, key + ":craft"),
@@ -72,7 +96,8 @@ function register(namespace: string, cards: readonly GalleryBuilder[]): Provider
     return {
       id,
       ...(period && { eras: ["medieval"] }),
-      classes: card.id === "waiting-seats" ? ["bench", card.id] : [card.id],
+      classes: card.id === "waiting-seats" ? ["bench", card.id]
+        : card.id === "street-light" ? [card.id, "entry-path-light"] : [card.id],
       async build(r) {
         let values: Values;
         try {
@@ -100,7 +125,15 @@ function register(namespace: string, cards: readonly GalleryBuilder[]): Provider
           );
         }
         const model = await card.build(values);
-        return assetResult(r, id, values, model.meshes, 0, undefined, card.contact);
+        // The extra dormant controls must not change normal fence packets
+        // or their signed stock estimates. Active cast stock keeps its full recipe.
+        const projected = card.id === "fence" && values.panelPattern === "standard" &&
+            values.gatewayMode === "none"
+          ? Object.fromEntries(Object.entries(values).filter(([k]) =>
+                !(k.startsWith("panel") ||
+                  k === "reverseRelief" || k === "concrete" || k.startsWith("gateway"))))
+          : values;
+        return assetResult(r, id, projected, model.meshes, 0, undefined, card.contact);
       },
     };
   });

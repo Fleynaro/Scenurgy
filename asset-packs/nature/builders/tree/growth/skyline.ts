@@ -3,6 +3,8 @@ import { add, mix, noise, radial, scaffold, stemAxis, tau, unit } from "./arbor"
 import { walkTree } from "./build";
 import type { Growth } from "./controls";
 import { linear, TreeMesh } from "./mesh";
+import { needleSnow, snowNeedles, treeSeason, winterBroadleaf, type TreeSeason } from "./season";
+import { WinterOutline } from "./winter-outline";
 
 // Share the native positional walk, but do not allocate UVs, normals,
 // indices, surface IDs or transferable vertex buffers just to find a fit.
@@ -52,7 +54,7 @@ function envelope(p: Growth, reserved: boolean) {
     walkTree(p, 3, branches, undefined, sample);
     walkTree(p, 2, branches, undefined, sample);
   }
-  return { width: sample.width, depth: sample.depth, target };
+  return { width: sample.width, depth: sample.depth, target, branches };
 }
 
 /**
@@ -173,12 +175,49 @@ class Whorls extends TreeMesh {
 
 /** @param p - Resolved growth controls, independent of distance and view.
  * @param reserved - Also measure the urban planting pocket for native fit.
+ * @param season - Optional seasonal silhouette; admission always uses ordinary stock.
  * @returns Worker-local atlas-free portrait. Reuse the ordinary trunk and
  * folded/clustered wood graph primitives, not a vertical billboard. This
  * lives one ring beyond the coarsest native tree; no semantic parts are
  * implied. Keep the silhouette within 33 shared vertices per planting. */
-export function treePortrait(p: Growth, reserved: boolean) {
+export function treePortrait(p: Growth, reserved: boolean, season?: TreeSeason) {
   const bounds = envelope(p, reserved);
+  const state = treeSeason(season);
+  const phase = tau * noise(p.seed, 0, 83);
+  if (state && winterBroadleaf(p, state)) {
+    const outline = new WinterOutline();
+    outline.build(p, bounds.branches, state, phase);
+    const { positions, normals, colors, indices } = outline.finish();
+    if (!colors) throw Error("Missing seasonal tree pigment");
+    // Preserve summer clearance and the actual woody height; do not
+    // stretch a bare tip to where an old detached spray used to reach.
+    let maxX = 0,
+      maxY = 0,
+      maxZ = 0;
+    for (let i = 0; i < positions.length; i += 3) {
+      maxX = Math.max(maxX, Math.abs(Number(positions[i])));
+      maxY = Math.max(maxY, Number(positions[i + 1]));
+      maxZ = Math.max(maxZ, Math.abs(Number(positions[i + 2])));
+    }
+    const sx = Math.min(1, bounds.target.x / maxX);
+    const sy = Math.min(1, bounds.target.y / maxY);
+    const sz = Math.min(1, bounds.target.z / maxZ);
+    if (sx !== 1 || sy !== 1 || sz !== 1)
+      for (let i = 0; i < positions.length; i += 3) {
+        positions[i] = Number(positions[i]) * sx;
+        positions[i + 1] = Number(positions[i + 1]) * sy;
+        positions[i + 2] = Number(positions[i + 2]) * sz;
+        normals.set(
+          unit([
+            Number(normals[i]) / sx,
+            Number(normals[i + 1]) / sy,
+            Number(normals[i + 2]) / sz,
+          ]),
+          i,
+        );
+      }
+    return { positions, normals, colors, indices, width: bounds.width, depth: bounds.depth };
+  }
   const trunk = stemAxis(p),
     mesh = new Whorls();
   const base = p.crownBase * p.height;
@@ -191,7 +230,6 @@ export function treePortrait(p: Growth, reserved: boolean) {
   const mature = linear(p.foliage),
     young = linear(p.flush);
   const tint = (t: number) => mix([0, 0, 0], mix(mature, young, t), 0.62);
-  const phase = tau * noise(p.seed, 0, 83);
   let hull: number[] | undefined;
   if (p.pinnate > 0.5) {
     const hub = trunk(p.crownBase);
@@ -240,6 +278,12 @@ export function treePortrait(p: Growth, reserved: boolean) {
       Number(normals[i + 2]) / sz,
     ]);
     normals.set(n, i);
+  }
+  if (state && needleSnow(p, state)) {
+    // Two triangular trunk rings, including their repeated chart ends.
+    // Outward and upper crown faces use the same diffuse dust as native.
+    for (let v = 8; v < positions.length / 3; v++)
+      snowNeedles(p, state.snow, positions, normals, colors, v);
   }
   return { positions, normals, colors, indices, width: bounds.width, depth: bounds.depth };
 }

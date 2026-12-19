@@ -7,7 +7,7 @@ import {
   type SurfaceSlot,
 } from "@scenurgy/asset-sdk";
 import type { LocalId } from "@scenurgy/contracts";
-import { local, symbol, substances, transmission, type Finish } from "./controls";
+import { local, symbol, playSubstances, transmission, type Finish } from "./controls";
 import { profileCost } from "./inspection";
 import { Draw, cost, mix, pose, turn, type Section, type V, type Level } from "./section";
 
@@ -65,7 +65,15 @@ export const sculptureRoles = [
   "hair",
   "staff",
 ] as const;
-type Role = (typeof roles)[number] | (typeof sculptureRoles)[number];
+/** Entry and wheel terminology is new in 1.2. Older worlds keep their
+ * original symbol sets, not just their previous list of available links. */
+export const rideRoles = [
+  "axle", "spoke", "gondola", "window", "roof", "deck", "gate", "counter", "handrail", "frame",
+] as const;
+/** The 1.3 vocabulary is additive. Earlier pinned symbol lists do not change. */
+export const carouselRoles = ["carriage", "carving", "drum", "saddle", "valance"] as const;
+type Role = (typeof roles)[number] | (typeof sculptureRoles)[number] |
+  (typeof rideRoles)[number] | (typeof carouselRoles)[number];
 interface Detail {
   /** Largest visible level, all if unspecified. */ last?: Level;
   /** Request a stable physics proxy independent of current render detail. */ solid?: boolean;
@@ -232,7 +240,7 @@ export class Fixture {
         id: f.id,
         part: f.id,
         appearance: symbol("finish." + f.finish),
-        substance: symbol("substance." + substances[f.finish]),
+        substance: symbol("substance." + playSubstances[f.finish]),
         optical: pass ? { kind: "transmissive", transmittance: pass } : { kind: "opaque" },
       });
       for (const part of f.sections) {

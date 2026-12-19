@@ -60,6 +60,7 @@ export type { TerrainContactLimits } from "./terrain-contact";
 export {
   galleryFlowStride,
   isGalleryStock,
+  isGalleryPlumeOutlets,
   isWindowRoom,
   validGalleryStock,
   validGalleryOpticalBeam,
@@ -86,6 +87,7 @@ export type {
   GalleryDetail,
   GalleryStage,
   GalleryModel,
+  GalleryPlumeOutlet,
 } from "./gallery";
 export type {
   AssetRig,

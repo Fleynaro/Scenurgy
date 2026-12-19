@@ -38,7 +38,16 @@ export function courses(p: Values) {
   let ends = 0,
     limit = Infinity,
     plinth = 0;
-  if ("sections" in p) {
+  if ("aperturePitch" in p) {
+    // A lift bay is a real opening on the façade, not a second blank
+    // commercial ground floor. Use the supplier's own clear dimensions.
+    const pitch = Number(p.aperturePitch), sill = Number(p.apertureSill);
+    upper = ground = back = {
+      pitch, sill, head: sill + Number(p.apertureHeight),
+      fraction: Number(p.apertureWidth) / pitch,
+    };
+    plinth = Number(p.raisedBase);
+  } else if ("sections" in p) {
     const a = p as Apartment;
     const tier = housingTier(perimeter / 3);
     upper = apartmentCourse(a, tier, false, false);

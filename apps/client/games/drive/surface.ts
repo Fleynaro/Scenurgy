@@ -1,5 +1,7 @@
 import type { Bounds, Instance, ProjectedMesh, XZ } from "@scenurgy/generation-pack";
+import { fuelContact } from "./fuel-contact";
 import type { GroundPoint } from "./contact";
+import { walkUpContact } from "./walk-up-contact";
 
 /** One cell covers two 4 m terrain spans. All subsequent wheel/contact lookups
  * are local; the 3×3 foreground caps this dense table at 48×48 cells. */
@@ -31,9 +33,23 @@ interface Face {
 function layer(item: Instance, mesh: ProjectedMesh): Kind | undefined {
   if (item.classId === "terrain" || item.classId === "water") return item.classId;
   if (item.classId === "cave" && mesh.part === "bank") return "terrain";
+  // A service slot carries more than one material. Keep the raised table
+  // and side walk on pedestrian contact; only the asphalt receives road grip.
+  // Do not call this routes:road: that would also seed traffic on a dead end.
+  if (item.classId === "public-paving" && mesh.material === "estate-stall-lines") return;
+  if (item.classId === "public-paving" &&
+    (mesh.material === "service-lane" || mesh.material === "service-bay")) return "road";
   if (item.classId === "public-paving" || item.classId === "entry-apron") return "walk";
+  if ((item.classId === "sports-court" || item.classId === "fitness-ground") &&
+    mesh.material === "sports-floor") return "walk";
   if (mesh.material === "routes:road" || mesh.material === "routes:verge") return "road";
-  if (mesh.material === "routes:walk") return "walk";
+  if (mesh.material === "routes:walk" || mesh.material === "routes:roundapron" ||
+      mesh.material === "routes:roundisland") return "walk";
+  // An inlaid top has three adjacent strips; the two stone rims are
+  // physical walking stock too. Legacy optical stripes must never become
+  // a 2 mm step. The face filter below excludes the vertical kerb walls.
+  if (mesh.material === "routes:kerb" &&
+    mesh.surfaces?.some((s) => s.part.endsWith(".street-lip"))) return "walk";
   return;
 }
 
@@ -58,7 +74,12 @@ export class SurfaceGrid {
   /** @param item - Aliased source occurrence. @param mesh - One draw.
    * Yields between small fixed groups, never a terrain build on every tick. */
   *add(item: Instance, mesh: ProjectedMesh): Generator<void> {
-    const kind = layer(item, mesh);
+    const floor = fuelContact(item)?.slab;
+    const pad = floor?.mesh === mesh ? floor : undefined;
+    const layerKind = pad ? "road" : layer(item, mesh);
+    const tread = !layerKind && item.classId === "apartment"
+      ? (yield* walkUpContact(item))?.byMesh.get(mesh) : undefined;
+    const kind = layerKind || (tread && "walk");
     if (!kind) return;
     const { positions: p, indices: i } = mesh;
     const c = Math.cos(item.yaw),
@@ -70,8 +91,9 @@ export class SurfaceGrid {
     // the packed corners, not just their indices.
     const same = (a: number, b: number) =>
       p[a] === p[b] && p[a + 1] === p[b + 1] && p[a + 2] === p[b + 2];
-    for (let k = 0; k < i.length; k += 3) {
-      if (k && k % 384 === 0) yield;
+    const ranges = tread ?? [pad ?? { start: 0, end: i.length }];
+    for (const { start, end } of ranges) for (let k = start; k < end; k += 3) {
+      if (k > start && (k - start) % 384 === 0) yield;
       const a = 3 * Number(i[k]),
         b = 3 * Number(i[k + 1]),
         h = 3 * Number(i[k + 2]);

@@ -1,10 +1,11 @@
 import { EnclosurePanel } from "./EnclosurePanel";
 import { useState } from "react";
-import { LIMITS } from "@scenurgy/generation-pack/authoring";
+import { LAND_USE_AREAS, LAND_USES, LIMITS, REGIONAL_STYLES, RIVER_CONTINUATIONS } from "@scenurgy/generation-pack/authoring";
 import type {
   Area,
   Context,
   Feature,
+  LandUse,
   Need,
   Values,
 } from "@scenurgy/generation-pack";
@@ -82,6 +83,16 @@ const axes = [
   "cultivation",
   "plantCover",
   "cost",
+  "centrality",
+  "winter",
+  "roadWear",
+  "wetness",
+  "riverfront",
+  "parkPaths",
+  "industry",
+  "overheadUtilities",
+  "walkLeftDemand",
+  "walkRightDemand",
   "warmth",
   "snow",
   "gothic",
@@ -90,6 +101,17 @@ const axes = [
 ] as const;
 const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   scifi: "Sci-fi",
+  cost: "Affluence / cost",
+  centrality: "Urban centre influence",
+  winter: "Winter leaf-off",
+  roadWear: "Road wear",
+  wetness: "Wetness",
+  riverfront: "Urban riverfront",
+  parkPaths: "Park paths (field opt-in)",
+  industry: "Industrial activity intensity",
+  overheadUtilities: "Overhead utilities",
+  walkLeftDemand: "Local walk · left (Russia)",
+  walkRightDemand: "Local walk · right (Russia)",
   warmth: "Climate warmth",
   snow: "Snow cover",
   urbanDetail: "Urban detail",
@@ -98,13 +120,23 @@ const axisLabels: Partial<Record<(typeof axes)[number], string>> = {
   cultivation: "Field cultivation",
   plantCover: "Natural plant cover",
 };
+const landUseLabels: Record<LandUse, string> = {
+  mixed: "Mixed / default stock",
+  residential: "Residential",
+  industrial: "Industrial",
+  service: "Transport & workshops",
+};
+
 /** Each local attribute inherits independently. Never normalize the axes into a style choice. */
 export function Mix({
   value = {},
   onChange,
+  landUse = false,
 }: {
   value: Context | undefined;
   onChange: (context: Context) => void;
+  /** An exterior global or drawable ground scope, not an object/line style. */
+  landUse?: boolean;
 }) {
   return (
     <div className="mix">
@@ -123,6 +155,22 @@ export function Mix({
         </select>
       </label>
       <label>
+        Regional style
+        <select
+          value={value.region ?? ""}
+          onChange={(e) => {
+            onChange(change(value, "region", e.target.value || undefined));
+          }}
+        >
+          <option value="">Auto / inherit</option>
+          {REGIONAL_STYLES.map(({ id, label: name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         Building tradition
         <select
           value={value.tradition ?? ""}
@@ -136,6 +184,21 @@ export function Mix({
           <option value="rural-croft">Croft hamlet (medieval)</option>
         </select>
       </label>
+      {landUse && (
+        <label title="Auto inherits the wider plan; Mixed explicitly cancels an exclusive district.">
+          District land use
+          <select
+            value={value.landUse ?? ""}
+            onChange={(e) => {
+              const selected = LAND_USES.find((use) => use === e.currentTarget.value);
+              onChange(change(value, "landUse", selected));
+            }}
+          >
+            <option value="">Auto / inherit</option>
+            {LAND_USES.map((use) => <option key={use} value={use}>{landUseLabels[use]}</option>)}
+          </select>
+        </label>
+      )}
       {axes.map((key) => {
         const level = value[key];
         const title = axisLabels[key] ?? label(key);
@@ -328,7 +391,7 @@ function Demand<T extends Need>({
       <label>
         Object class
         <input
-          list="eligible-classes"
+          list={!pin && mode === "exterior" ? "eligible-area-classes" : "eligible-classes"}
           type="text"
           value={need.classId}
           onChange={(e) => {
@@ -475,13 +538,21 @@ export function Inspector({
   const isRoom =
     feature.kind === "point" &&
     ["room", "entry", "exit"].includes(feature.role);
+  // Point authoring stays independent of district-wide street surveys.
+  const fairDistrict=feature.kind==="area" && feature.role==="district" && feature.context?.landUse==="mixed";
+  const pinClasses = mode === "exterior" && feature.kind === "point" && feature.role === "object"
+    ? [...classes.exterior, "amusement-court"]
+    : classes[mode];
   return (
     <>
       <h2>
         {label(feature.role)} · {feature.id}
       </h2>
+      {mode === "exterior" && <datalist id="eligible-area-classes">
+        {[...classes.exterior, "sports-court", ...(fairDistrict?["amusement-court"]:[])].map(key => <option key={key} value={key} />)}
+      </datalist>}
       <datalist id="eligible-classes">
-        {classes[mode].map((key) => (
+        {pinClasses.map((key) => (
           <option key={key} value={key} />
         ))}
       </datalist>
@@ -603,6 +674,25 @@ export function Inspector({
           }}
         />
       )}
+      {feature.kind === "line" && (feature.role === "river" || feature.role === "road") && (
+        <label title={feature.role === "river"
+          ? "Only add a short bend in clear terrain. Existing roads, water and reserved land stay intact."
+          : "Connect through clear countryside to a confirmed road or town. Drawn vertices stay in place; a blocked route is left alone."}>
+          {feature.role === "river" ? "River continuation" : "Road continuation"}
+          <select
+            value={feature.continuation ?? ""}
+            onChange={(e) => {
+              const selected = RIVER_CONTINUATIONS.find((value) => value === e.currentTarget.value);
+              put(change(feature, "continuation", selected));
+            }}
+          >
+            <option value="">{feature.role === "river" ? "Keep drawn endpoints" : "Use default road routing"}</option>
+            <option value="start">At first vertex</option>
+            <option value="end">At last vertex</option>
+            <option value="both">At both ends</option>
+          </select>
+        </label>
+      )}
       {feature.kind === "line" && feature.role === "tram" && (
         <>
           <label>
@@ -689,12 +779,13 @@ export function Inspector({
         />
         <Mix
           value={feature.context}
+          landUse={mode === "exterior" && feature.kind === "area" && LAND_USE_AREAS.includes(feature.role)}
           onChange={(context) => {
             put({ ...feature, context });
           }}
         />
       </details>
-      {mode==="exterior" && feature.kind==="area" && (
+      {mode === "exterior" && feature.kind === "area" && (
         <EnclosurePanel area={feature} features={features} write={put} />
       )}
       {feature.kind === "area" && (

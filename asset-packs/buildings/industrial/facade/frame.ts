@@ -1,3 +1,5 @@
+import { ContractFault } from "@scenurgy/contracts";
+import { staffDoorWidth, staffDoorX } from "./controls";
 import type { Draft, Finish, V } from "../../houses/draft";
 import type { Hall, Point } from "../plan";
 import type { Industrial } from "../parameters";
@@ -269,6 +271,8 @@ export interface Access {
   /** Distance between the jambs. */ readonly width: number;
   /** The pedestrian/vehicle entry and all links are always unobstructed. */ readonly open: boolean;
   /** A ramp leads from this sill to a raised loading apron. */ readonly dock: boolean;
+  /** Stable personnel identifier, independent of neighboring window indices. */
+  readonly staff?: true;
 }
 
 /** Distance between neighbouring structural posts allocated to one opening or infill module. */
@@ -381,5 +385,24 @@ export function bays(e: Elevation): Bay[] {
   }
   append(left, right, main);
   result.push(...sides.flat());
-  return result.sort((a, b) => a.lo - b.lo);
+  const ordered = result.sort((a, b) => a.lo - b.lo);
+  if (p.staffEntry && p.staffEntry !== "none" && index === 0) {
+    const u = mid + staffDoorX(length, p.staffEntry);
+    // Replace a real infill bay, leaving both existing columns and their full
+    // structural stock. Do not steal a lane or renumber a vehicle opening.
+    // 220 mm beyond each jamb houses the frame/handle and retained pier.
+    const allowance = staffDoorWidth / 2 + 0.22;
+    const j = ordered.findIndex((b) => !b.access && b.lo <= u - allowance && b.hi >= u + allowance);
+    const bay = ordered[j];
+    if (!bay)
+      throw new ContractFault(
+        "InvalidAsset", "/industrial/staffEntry",
+        "No unobstructed front bay accommodates the separate staff door",
+      );
+    ordered[j] = {
+      ...bay,
+      access: { u, width: staffDoorWidth, floor: 0, kind: "door", open: true, dock: false, staff: true },
+    };
+  }
+  return ordered;
 }

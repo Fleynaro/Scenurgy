@@ -1,14 +1,40 @@
+import type { CourtGate } from "./court-access";
 import type { ResolveRequest, Values, XZ } from "../contracts";
 import { dice } from "../core";
 import type { Parcel } from "./frontage";
+import { villageWall } from "./garden-wall";
+import { boardingBay } from "./boarding-bay";
 import { collectorWidth } from "./interchange";
 import { offset } from "./metric";
 
 export interface Kind {
+  /** Optional typed offer selected by policy; explicit pins never join the global draw. */
+  providerId?: string;
   classId: string;
   params?: Values;
 }
+/** Local connectivity receipt emitted by the housing planner after
+ * its real door positions have been fitted. No new use is inferred from
+ * the number of buildings, the scene name or a free green rectangle. */
+export interface SharedResidentialCourt {
+  readonly kind: "closed-residential";
+  readonly receiving: CourtGate;
+  readonly crossing: string;
+  readonly parkingSideWalk: string;
+  readonly exits: readonly { readonly walk: string; readonly frontage: string }[];
+  readonly homes: readonly {
+    readonly stock: string;
+    readonly walk: string;
+    readonly doorPaths: readonly string[];
+  }[];
+}
+
 export interface Slot {
+  sharedCourt?: SharedResidentialCourt;
+  /** An alternative bus stop, submitted only after its whole footprint fits native stock. */
+  boarding?: { readonly slots: readonly Slot[]; readonly clearAxis: number };
+  /** Sidewalk cut reserved by this complete service bay. */
+  gate?: CourtGate;
   id: string;
   at: XZ;
   width: number;
@@ -21,6 +47,17 @@ export interface Slot {
   planting?: true;
   /** Relative to local +Z, which points out to the street. */
   turn?: number;
+  /** Across the plot, around the inward-facing paths of a housing pair.
+   * The native provider's longitudinal width is the plot's depth here. */
+  perpendicular?: true;
+  /** A separate inherited building in a compound, with an ordinary
+   * width/depth envelope and a signed approach-facing yaw. */
+  horizonMass?: true;
+  /** Short private stair spur, not the shared court walk or public street. */
+  entrySpur?: true;
+  /** A long, narrow lot-local slot whose broad circle often crosses a
+   * page seam even when no actual panel can be visible. */
+  tightCrop?: true;
   streetside?: NonNullable<ResolveRequest["streetside"]>;
 }
 
@@ -34,10 +71,14 @@ export const doorHalfWidth = 2.2;
  * @param seed - World seed, never a chunk or camera key.
  * @param use - Preferred land use before native stock fitting.
  * @param step - Real height of this paving above the local grade.
+ * @param spur - If present, keep a second, symmetric pair of paths
+ * (positive centre distance and half-width in metres) clear to the kerb.
  * @returns Bounded physical bays. Their longitudinal intervals are disjoint;
  * rejection removes a fitting, never shifts neighbours into the passage.
  */
-export function pockets(lot: Parcel, seed: number, use: string, step: number): Slot[] {
+export function pockets(
+  lot: Parcel, seed: number, use: string, step: number, spur?: { axis: number; half: number },
+): Slot[] {
   const { at, yaw, width, depth, verge, id, corridor, roadWidth, station, block } = lot;
   const pick = (key: string) => dice(seed, id + ":" + key);
   const rural = !step;
@@ -65,11 +106,13 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     lift = 0,
     platform = false,
   ) => {
+    const panelRun = tag === "gate-west" || tag === "gate-east";
     result.push({
       id: id + ":" + tag,
       at: offset(at, yaw, x, depth / 2 + clearWalk + band / 2),
       width: span,
-      depth: band,
+      depth: panelRun ? 0.32 : band,
+      ...(panelRun && { tightCrop: true as const }),
       options,
       step: step + lift,
       turn,
@@ -141,10 +184,17 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
   // preceding plot was rejected. Secondary mews alternate lit pockets.
   const side = dice(seed, corridor + ":foot") < 0.5 ? -1 : 1;
   const lit = !rural && (!lot.court || (block + station) % 2 === 0 || park);
-  const half = Math.min(capacity, 5.6);
+  // A three-stair facade has two additional approaches. Partition
+  // the whole verge before drawing amenities, not just their anchors:
+  // a trunk may miss a stair line while its wide soil bin cuts across it.
+  // Keep the original open promenade and outer parcel margin. A narrow
+  // remainder costs the nested planting pair, never the pedestrian route.
+  const half = Math.min(capacity, 5.6, spur ? spur.axis - spur.half - lobby - 0.1 : Infinity);
+  if (half < 1.5) return [];
   const inner = lobby + half / 2;
-  const room = capacity - half;
-  const outer = lobby + half + room / 2;
+  const reserve = spur ? spur.axis + spur.half + 0.1 - lobby : half;
+  const room = capacity - reserve;
+  const outer = lobby + reserve + room / 2;
   if (lit) {
     const x = room >= 2.9 ? outer : inner;
     place("light", side * x, 1.2, [{ classId: "street-light" }]);
@@ -156,6 +206,32 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
       place("water", -side * inner, half, [
         { classId: band >= 3 && pick("shaft") < 0.28 ? "draw-well" : "stock-trough" },
       ]);
+    return result;
+  }
+  if (
+    rural && lot.gateRise && use === "house" &&
+    lot.context.region === "russia" && (lot.context.urbanDetail ?? 1) > 0 &&
+    (lot.context.era === undefined || lot.context.era === "modern")
+  ) {
+    // A surveyed compact front has a single pedestrian axis. Keep the
+    // 1.90 m setback, then place two matched runs across the private
+    // frontage. In this narrow strip a public seat and bin would compete
+    // with the opening. Skip both runs together on a chosen open garden.
+    const detail = lot.context.urbanDetail ?? 1;
+    if (pick("front:enclosed") < detail * 0.87) {
+      const wood = pick("front:stock") < 0.59 - (lot.context.cost ?? 0.45) * 0.39;
+      const halfOpening = 1.01;
+      // Keep the original shrub in a neighbouring, non-overlapping
+      // 2.7 m pocket when the private frontage is wide enough. The
+      // shorter boards still mirror each other across the gate.
+      const shoulder = width >= 18 && pick("hedge") < detail * 0.75 ? 2.7 : 0;
+      const span = width / 2 - halfOpening - 0.14 - shoulder;
+      const finish = 0.68 * dice(seed, corridor + ":yard") + 0.32 * pick("front:tint");
+      const wall = villageWall(span, wood, finish);
+      if (shoulder) plant(side * (width / 2 - 0.14 - shoulder / 2), shoulder - 0.1);
+      for (const dir of [-1, 1])
+        place(dir < 0 ? "gate-west" : "gate-east", dir * (halfOpening + span / 2), span, [wall]);
+    } else if (pick("hedge") < detail * 0.75) plant(side * inner, half);
     return result;
   }
   if (rural) {
@@ -204,6 +280,22 @@ export function pockets(lot: Parcel, seed: number, use: string, step: number): S
     shade();
     const x = -side * inner;
     place("platform", x + 0.47, 4.3, [{ classId: "shelter" }], 0, 0, true);
+    const roof = result.at(-1)!;
+    // No planted sockets move: only the unused band before the existing
+    // soil bed can extend a stop on a busier frontage. Respect stair runs.
+    const bay = !lot.isolatedWalk && boardingBay({
+      context: lot.context, density: lot.density, center: lot.centerScore,
+      destination: use, room, band, extend: !spur && !twin, outside: side === 1 ? -1 : 1,
+    });
+    if (bay) {
+      const centre = -side * (lobby + bay.span / 2);
+      roof.boarding = { clearAxis: bay.clearAxis, slots: bay.fittings.map(p => ({
+        id: id + ":" + p.id,
+        at: offset(at, yaw, centre + p.x, depth / 2 + clearWalk + band / 2 + p.z),
+        width: p.width, depth: p.depth, options: [p.offer], step, ...(p.turn !== undefined && { turn: p.turn }),
+        streetside: "platform",
+      })) };
+    }
     place("waiting", x + 0.47, 2.8, [{ classId: "bench" }], 0, 0, true);
     place(
       "stop",

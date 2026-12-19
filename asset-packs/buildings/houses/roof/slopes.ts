@@ -117,6 +117,10 @@ export function slope(d: Draft, p: House, f: Plane, cut?: Cut): void {
     0.15,
     options,
   );
+  // The opening and shed above were cut in the real supporting deck.
+  // Folded metal joints are procedural at street scale; the fascia,
+  // drip edge, ridge, hip irons and any chimney keep their silhouettes.
+  if (d.sheetCourses) return;
   const count = rows(f);
   // Modern roofs use upright standing seams. Clay and wood roofs lap the next lower
   // course instead. A hybrid can retain the rolled pan ridges over horizontal courses.

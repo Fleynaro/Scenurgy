@@ -120,15 +120,27 @@ function sweep(
     dz = b.z - a.z;
   let first: Hit | undefined;
   const visit = (box: GroundBlock) => {
-    if (box.yMax <= Math.min(a.y, b.y) + 0.02 || box.yMin >= Math.max(a.y, b.y) + height) return;
+    const sole = Math.min(a.y, b.y);
+    if (box.yMax <= sole + 0.02 || box.yMin >= Math.max(a.y, b.y) + height) return;
+    // Native low treads also exist in the support index. Grounded feet
+    // may pass the riser *only* at the existing step limit; the next
+    // support query chooses the real top. Tall entrances, unrelated props,
+    // airborne characters and all vehicles keep their usual solid sweep.
+    const stepping = box.walkTread && a.elevated === undefined && b.elevated === undefined;
+    if (stepping && box.yMax <= sole + stepHeight) return;
     const c = Math.cos(box.yaw),
       s = Math.sin(box.yaw);
     const x = (a.x - box.x) * c - (a.z - box.z) * s,
       z = (a.x - box.x) * s + (a.z - box.z) * c;
     const vx = dx * c - dz * s,
       vz = dx * s + dz * c;
-    const w = box.halfWidth + radius,
-      l = box.halfLength + radius;
+    // A verified, grounded stair riser is tested against the feet. Its next
+    // riser may be closer than the shoulder radius (0.296 m native treads),
+    // but it cannot touch the wearer at shoulder height. The centre and four
+    // support probes still cap the rise on the actual indexed triangles.
+    const clearance = stepping ? footRadius : radius;
+    const w = box.halfWidth + clearance,
+      l = box.halfLength + clearance;
     // Parallel and outside one slab means no intersection on the other axis can matter.
     if ((!vx && Math.abs(x) >= w) || (!vz && Math.abs(z) >= l)) return;
     const tx = vx ? (-Math.sign(vx) * w - x) / vx : -Infinity;

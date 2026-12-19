@@ -25,6 +25,7 @@ const clearAlpha = 0.86 / WATER_MAX;
  * @param t - Physical waterline intersection, or zero inside a wet cell.
  * @param normalY - Up component already sampled by the ground zipper.
  * @param opening - Native window within a sparse 64 m terrain apron.
+ * @param offset - Destination RGBA slot in complete-sheet order.
  */
 export function waterColumn(
   target: number[],
@@ -34,10 +35,20 @@ export function waterColumn(
   t: number,
   normalY: (v: Knot) => number,
   opening?: Bounds,
+  offset = target.length,
 ): void {
+  const write = (r: number, g: number, b: number, a: number) => {
+    target[offset] = r;
+    target[offset + 1] = g;
+    target[offset + 2] = b;
+    target[offset + 3] = a;
+  };
   const x = p.x + t * (q.x - p.x),
     z = p.z + t * (q.z - p.z);
-  const sea = p.sea + t * (q.sea - p.sea);
+  // A connected river can retain its coastal stock far inland even when
+  // the local terrain halo no longer needs a sea contour. No salt there.
+  const sea = Number.isFinite(p.sea) && Number.isFinite(q.sea)
+    ? p.sea + t * (q.sea - p.sea) : Infinity;
   // Unbounded distance means no river or lake. Avoid Infinity - Infinity.
   const fresh =
     Number.isFinite(p.fresh) && Number.isFinite(q.fresh)
@@ -64,7 +75,7 @@ export function waterColumn(
   const alpha =
     clearAlpha + (1 - clearAlpha) * (1 - salt) * (1 - fade(depth - 0.85, 4.65));
   if (salt === 0) {
-    target.push(r, g, b, alpha);
+    write(r, g, b, alpha);
     return;
   }
 
@@ -112,7 +123,7 @@ export function waterColumn(
     blue +=
       bottom * (0.141 * sand + 0.009 * mud + 0.049 * rock) + 0.083 * breaker;
   }
-  target.push(
+  write(
     r + salt * (red - r),
     g + salt * (green - g),
     b + salt * (blue - b),

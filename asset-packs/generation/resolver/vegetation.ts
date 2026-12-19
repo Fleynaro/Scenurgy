@@ -4,26 +4,36 @@ import {
   growth,
   growthPresets,
   treeModel,
+  woodlandTreeModels,
   treePortrait,
+  projectTreeSeason,
+  treeSeason,
   type Growth,
+  type TreeSeason,
 } from "@scenurgy/nature-pack/trees";
 import { grass, shrub, rock, rosette } from "@scenurgy/nature-pack/understory";
 import type { Provider, ResolveRequest, Values } from "../contracts";
 import { dice } from "../core/geometry";
+import { treeSeasonContext } from "../core/season";
 import { assetResult, rejection } from "./assets";
 
 const root = { x: 0, y: 0, z: 0 };
 
-/** World-level tiers deliberately begin at individual-tree LOD 2. The delegate
- * keeps live branches and alpha foliage with its woodland-size shared atlas;
- * hundreds of stands must not eagerly allocate inspection-grade crowns. */
-const trees: Provider = {
-  id: "nature.branching-tree",
-  classes: ["tree"],
-  eras: ["medieval"],
-  variableFootprint: true,
-  build: (r) => Promise.resolve(shape(r)),
-};
+/**
+ * @param woodland - Optional resolver-owned 256px image factory, never
+ * shared across revisions or invoked by gallery inspection.
+ * @returns The existing tree offer. Viewer tiers still select native growth
+ * levels 2/3/4; only a footprint reservation needs to build all of them.
+ */
+function treeProvider(woodland?: ReturnType<typeof woodlandTreeModels>): Provider {
+  return {
+    id: "nature.branching-tree",
+    classes: ["tree"],
+    eras: ["medieval"],
+    variableFootprint: true,
+    build: (r) => Promise.resolve(shape(r, woodland)),
+  };
+}
 
 // A stand needs a shared growing season. Derive nurseries from independent
 // physical controls, never a named species, seed range or preset position.
@@ -72,12 +82,18 @@ function treeRecipe(seed: number, pool: readonly Growth[], params?: Values) {
  * A continuous warmth field still has only three distinct nursery pools. */
 export function portraits() {
   const cache = new Map<string, ReturnType<typeof treePortrait>>();
-  return (seed: number, warmth = 0.5, params?: Values) => {
+  return (seed: number, warmth = 0.5, params?: Values, season?: TreeSeason) => {
     const pool = nursery(seed, warmth);
-    const key = JSON.stringify([seed, pool === temperate ? 0 : pool === cold ? 1 : 2, params]);
+    const sample = treeSeason(treeSeasonContext(season));
+    const key = JSON.stringify([
+      seed,
+      pool === temperate ? 0 : pool === cold ? 1 : 2,
+      params,
+      ...(sample ? [sample] : []),
+    ]);
     let portrait = cache.get(key);
     if (!portrait) {
-      portrait = treePortrait(treeRecipe(seed, pool, params), params !== undefined);
+      portrait = treePortrait(treeRecipe(seed, pool, params), params !== undefined, sample);
       const oldest = cache.keys().next().value;
       if (cache.size >= 64 && oldest !== undefined) cache.delete(oldest);
       cache.set(key, portrait);
@@ -86,11 +102,19 @@ export function portraits() {
   };
 }
 
-/** @param r - Admitted stock request. @returns One checked, worker-local representation. */
-function shape(r: ResolveRequest) {
+/** @param r - Admitted stock request.
+ * @param woodland - Optional private atlas factory owned by the resolver.
+ * @returns One checked, worker-local representation. */
+function shape(r: ResolveRequest, woodland?: ReturnType<typeof woodlandTreeModels>) {
   const warmth = r.context?.warmth ?? 0.5;
   if (!Number.isFinite(warmth) || warmth < 0 || warmth > 1)
     return rejection(r, "invalid", "Tree warmth must be between 0 and 1");
+  let season;
+  try {
+    season = treeSeason(treeSeasonContext(r.context));
+  } catch {
+    return rejection(r, "invalid", "Tree winter and snow must be between 0 and 1");
+  }
   let recipe;
   try {
     recipe = treeRecipe(r.seed, nursery(r.seed, warmth), r.params);
@@ -102,13 +126,22 @@ function shape(r: ResolveRequest) {
     );
   }
   const level = ([2, 3, 4] as const)[r.lod];
-  const model = treeModel(recipe, level, 256);
+  // Multi-tier clearance checks reuse only the identical summer raster.
+  // Normal one-tier trees avoid extra retention; each tier's geometry still
+  // passes its own native stock and reserve admission.
+  const model = r.reserveLods && woodland
+    ? woodland(recipe, level)
+    : treeModel(recipe, level, 256);
   const checked = assetResult(r, "nature.branching-tree", recipe, model.meshes, 0, root);
   // The trunk carries this template. The canopy is a clearance envelope,
   // not dozens of square metres of foundation requiring a level cliff.
-  return checked.asset
-    ? { asset: { ...checked.asset, bearingRadius: recipe.trunkRadius } }
-    : checked;
+  if (!checked.asset) return checked;
+  // The measured summer fit is the lease, even if leaf triangles disappear.
+  // Seasonal projection only removes/reindexes triangles or changes reflectance.
+  const visible = season ? projectTreeSeason(model, recipe, season) : model;
+  return {
+    asset: { ...checked.asset, meshes: visible.meshes, bearingRadius: recipe.trunkRadius },
+  };
 }
 
 /** @param classId - Request vocabulary. @param card - Actual native foliage or rock geometry.
@@ -145,10 +178,17 @@ function understory(classId: string, card: GalleryBuilder): Provider {
     },
   };
 }
-export const vegetationProviders: readonly Provider[] = [
-  trees,
+const understoryProviders = [
   understory("shrub", shrub.gallery),
   understory("grass", grass.gallery),
   understory("rock", rock.gallery),
   understory("flower", rosette.gallery),
 ];
+
+/** Stable metadata and ordinary standalone builds need no retained atlas. */
+export const vegetationProviders: readonly Provider[] = [treeProvider(), ...understoryProviders];
+
+/** @returns The same stock with private per-resolver texture ownership. */
+export function createVegetationProviders(): readonly Provider[] {
+  return [treeProvider(woodlandTreeModels()), ...understoryProviders];
+}

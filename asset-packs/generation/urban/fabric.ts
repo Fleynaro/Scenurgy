@@ -113,6 +113,9 @@ export function fabric(d: District, input: SurveyInput, surface: Surface) {
   }
   return {
     link,
+    // The full alignment lets the district admit one continuous wider
+    // carriageway before the active observer clips the edge list.
+    avenue: diagonal ? { step, shift } : undefined,
     diagonal: (i: number, j: number) => (diagonal && j === i * step + shift ? step : 0),
   };
 }

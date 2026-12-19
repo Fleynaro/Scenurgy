@@ -1,5 +1,5 @@
 import type { PageInput, Surface, XZ } from "../contracts";
-import { boundsOf, inBounds } from "../core";
+import { boundsOf, dice, inBounds } from "../core";
 import { touches } from "../core/spatial";
 import { roadY, type Run, type SurveyInput } from "./district";
 import {
@@ -23,9 +23,27 @@ export interface Depot {
   readonly yaw: number;
   readonly siding: Run;
   readonly entry: boolean;
+  /** Optional independently zoned maintenance stock and surveyed motor gate. */
+  readonly campus?: DepotCampus;
 }
-const width = 26,
-  depth = 34,
+
+export interface DepotCampus {
+  /** Signed local X flank of the tram shed. */
+  readonly serviceSide: -1 | 1;
+  /** Metres beyond the original hall exterior. */
+  readonly serviceSpan: number;
+  /** Local longitudinal coordinate of the motor opening, in metres. */
+  readonly gateStation: number;
+  /** Exclusive private spur linked to an ordinary through motor road. */
+  readonly motor: Run;
+  /** Whole occupied oriented plot, including the original shed. */
+  readonly plot: readonly XZ[];
+  /** Full transition box for the new native T, including both through shoulders. */
+  readonly junction: readonly XZ[];
+}
+export const depotWidth = 26, depotDepth = 34;
+const width = depotWidth,
+  depth = depotDepth,
   minBearing = 4.96,
   maxBearing = 5.04;
 
@@ -117,8 +135,11 @@ export function depotSite(
  * @returns A conservative swept reserve, covering the whole rectangular
  * shed in the same index as the terminal lead and public streets. */
 export function depotFootprint(site: Depot) {
-  const edge = (z: number) => offset(site.at, site.yaw, 0, z);
-  return { id: site.id, run: sweep(edge(-depth / 2), edge(depth / 2), width / 2 + 0.5) };
+  const campus = site.campus;
+  const extra = campus?.serviceSpan ?? 0;
+  const edge = (z: number) => offset(site.at, site.yaw, (campus?.serviceSide ?? 1) * extra / 2, z);
+  const run = sweep(edge(-depth / 2), edge(depth / 2), (width + extra) / 2 + 0.5);
+  return { id: site.id, run: campus ? { ...run, bounds: boundsOf(campus.plot) } : run };
 }
 
 /** @param input - Native instance owner and fixture registry.
@@ -133,7 +154,15 @@ export async function depotAsset(input: PageInput, site: Depot) {
     // The rail datum is above prepared ground. Extend the slab below
     // the lowest accepted bearing by 10 mm, leaving its top and both
     // wire/rail datums unchanged, even on a slight cross slope.
-    params: { width, depth, foundation: Math.round((roadY - minBearing + 0.01) * 100) / 100 },
+    params: { width, depth, foundation: Math.round((roadY - minBearing + 0.01) * 100) / 100,
+      ...(site.campus && { campus: true, serviceSide: site.campus.serviceSide,
+        serviceSpan: site.campus.serviceSpan, gateStation: site.campus.gateStation,
+        // Repair districts more often retain heavy precast enclosure sections;
+        // lighter service yards more often use folded sheet. Neither is mandatory.
+        fenceStock: dice(input.map.seed, id + ":perimeter-stock") < (context.landUse === "industrial" ? 0.78 : 0.38) ? "precast" : "steel",
+        // A service-only yard need not stock the same rail lengths as a busy repair depot.
+        laydownFill: Math.round(100 * (context.industry ?? 0.65) * (0.64 + 0.36 * dice(input.map.seed, id + ":outdoor-stock"))) / 100 }),
+    },
     lod: input.lod,
     context,
     seed: input.map.seed,
@@ -151,7 +180,8 @@ export async function depotAsset(input: PageInput, site: Depot) {
       providerId,
       meshes,
       context,
-      params: { ...params, tramCorridor: line, lead: siding.id },
+      params: { ...params, tramCorridor: line, lead: siding.id,
+        ...(site.campus && { motorGate: site.campus.motor.id }) },
       ...(contact ? { contact } : {}),
     },
   };

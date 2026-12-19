@@ -11,6 +11,8 @@ describe("Actual vector-world stock", () => {
     expect(new Set(exteriorProviders.map((p) => p.id.split(".")[0]))).toEqual(
       new Set([
         "buildings",
+        "russia",
+        "indoor-props",
         "nature",
         "streetscape",
         "rural-stock",

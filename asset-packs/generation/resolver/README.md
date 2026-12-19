@@ -17,6 +17,12 @@ this view to avoid inventing providers.
 `@scenurgy/generation-pack/providers` exports [createResolver, exteriorProviders](index.ts), the typed request/producer interface and assetResult. Pass supplementary offers as an array, or set `{ includeDefaults: false }` to test an entirely different catalog. A request has classId, stable occurrence id, seed, lod 0/1/2, optional providerId, metre maxWidth/maxDepth, context, exact native params and cancellation signal. Provider IDs are pack and leaf separated by a dot. Only compatible providers can substitute. Do not put representation controls (detail, lod, cutaway) in params. The [job-local template cache](cache.ts) coalesces simultaneous equal stock requests with one cancellation owner; it bypasses foreign classes and route graphs. Its LRU charges full backing stores including atlas images, plus keys, controls and surface overhead, up to 16 MiB/256 templates, separately from the rendered scene. Never retain a resolver across jobs.
 
 For shapes with LOD-dependent footprints, declare `Provider.variableFootprint: true`. A placement request with `reserveLods: true` projects the same producer at all three tiers sequentially and reserves their measured union. Only the canonical projection and its original pivot survive, the other meshes are not cached. A 16 MiB aggregate admission cap applies to these three projections. An ordinary render or non-variable producer builds just the requested tier.
+For a native tree reservation, the three geometry projections can reuse
+the same 256px summer raster through the
+[private woodland atlas factory](../../nature/builders/tree/growth/gallery.ts).
+It is scoped to the resolver (eight images, at most 2 MiB of cached RGBA),
+and every model still receives its own transferable backing. All surface
+bytes and the three-tier admission charges remain as before.
 
 - [Buildings](buildings.ts) map `house`, `tavern`, `apartment`, `commercial`, `industrial` and generic `building` to the [native architecture families](../../buildings/README.md). Width/depth in metres and storey counts follow each family’s codec. Generic dimensions use available frontage less clearance for cornices, entries and balconies; measured bounds can still reject the result. Global era, Gothic, royal, cost and sci-fi influences affect independent construction and material controls before authored overrides. A tavern is a domestic exterior with generous porch and entrance; this does not assert a staffed business. Neighbourhood detail is not per-object inspection: tall stock uses native Mid at most, and Far once the block is viewed at medium range. The nominal pivot is the base-plate centre, not a balcony-biased centroid.
 - [Vegetation](vegetation.ts) exposes `tree`, `shrub`, `grass`, `rock` and `flower`. The [growth grammar](../../nature/builders/tree/growth/README.md) mixes two variable recipes; the effective seed selects a compatible cohort. Sparse context `warmth` (0 cold, 0.5 normal temperate, 1 hot) changes the fraction of climate specialists. Native growth overrides still apply last, even for an intentionally bare oak or an exotic hybrid. Stem radius admits a rooted tree on slopes without treating the crown as a foundation. Tree tiers 2/3/4 carry a 256px alpha atlas. [Understory](../../nature/builders/understory/README.md) uses tiers 1/2/3. A plant pivot stays at soil level; roots and buried rocks can project below it.
@@ -31,6 +37,21 @@ continuous planked benches instead of waiting-room buckets. The role participate
 in template identity. Explicit stock parameters win; direct catalog requests
 without a street role retain their ordinary preset selection. The urban planner
 owns siting and clearance; this adapter only knows how to configure builders.
+
+### Regional panel upkeep
+
+[Panel stock](regional-stock.ts) separates age, refurbishment, deposits and
+maintenance in modern Russian walk-ups and lift slabs. A district's budget
+affects the likelihood of work, not whether each particular building looks
+pristine or neglected. Both inexpensive addresses in good condition and
+worn affluent addresses remain possible. Builder defaults and explicit material
+pins still apply through the native codec, and neither road wear nor local
+wetness is inferred from building maintenance.
+
+The [focused cohort and native construction fixture](../../../tests/integration/vector/russian-panel-upkeep.test.ts)
+checks the old non-Russian and non-panel formulas, clean/worn counterexamples
+and the physical wall finish with a fixed indexed shell. No new materials,
+textures, draw calls, placement rules or façade decorations are added.
 
 ### Period restrictions
 

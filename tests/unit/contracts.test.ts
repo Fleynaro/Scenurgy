@@ -55,6 +55,26 @@ it("enforces input depth, fields, items, nodes and UTF-8 bytes with precise path
   expect(decodeBoundedJson('{"a":1}')).toEqual({ a: 1 });
 });
 
+
+it("charges exact UTF-8 bytes for ASCII, Cyrillic and escaped surrogates", async () => {
+  const cases = [
+    { a: "plain ASCII", z: "quote: \"\\\u0000\n" },
+    { a: "Пермь", "двор~": "🎡\uD800" },
+    { a: "\uDC00", "двор/": "ёлка \u2028" },
+  ];
+  for (const input of cases) {
+    // All keys above are already in canonical order. Check actual transmitted
+    // UTF-8, including well-formed JSON escapes, independently from the writer.
+    const expected = JSON.stringify(input);
+    const maxBytes = Buffer.byteLength(expected, "utf8");
+    expect(canonicalJson(input, { ...defaultInputLimits, maxBytes })).toBe(expected);
+    expect(() => canonicalJson(input, { ...defaultInputLimits, maxBytes: maxBytes - 1 }))
+      .toThrow(/canonical byte budget/i);
+    expect(await canonicalHash(input))
+      .toBe(createHash("sha256").update(expected, "utf8").digest("hex"));
+  }
+});
+
 it("round-trips explicit and 128-bit World seeds without number precision loss", () => {
   expect(parseWorldSeed(41017)).toBe(parseWorldSeed("41017"));
   expect(parseWorldSeed(-0)).toBe("0");

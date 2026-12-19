@@ -18,12 +18,27 @@
 - [Wall courses](wall.ts) are scribed around **planned apertures**. Round and hewn timber use the nearest whole number of courses. Returns start half a course higher. Round heads get separate cut stock and narrow growth rings. Horizontal lap or vertical boards use the plank width instead. Far retains the envelope, not every groove or projecting tail.
 - [Windows](window.ts) fit the available bay after material and motion clearances. Bay counts, width and height are requests: the builder leaves jambs at each edge and a space for the crown, reducing crowded counts before assembly. Narrow bays omit shutters. The first transom divides the upper light, with the rest distributed below it. Trim, crown rise, curvature and lace are separate; masonry uses a brick eyebrow instead. Glazing gets the shared optical room field only in intact Models previews.
 - [Porch](porch.ts) replaces one bay on the selected elevation. An upper balcony is on the street face only; over a street porch its deck doubles as the entrance hood. Height determines stair count. Choose zero rail height for an open side. Controls belong to each door and each fitted pair of shutters. Fixed boarding takes precedence. An open exterior leaf **does not** imply a walkable room or an SDK access port.
+- A ground-floor porch can retain its open rails or carry one or two boarded
+  wind screens below the existing hood. These are open-front shelters, not
+  add-on rooms. The screens have a deck-mounted stud, board backing, a shoe
+  and a cap joined to the original post. A stable seed can change the
+  shelter order; yard entries and deeper decks make paired screens more
+  likely. Narrow layouts stay open if the original shutter travel leaves no
+  room. This never relocates the entrance or adds a door, attachment, or
+  extension to the foundation. The upper balcony remains open. See [the
+  porch contact and sweep tests](../../../tests/integration/assets/russia-izba-porch-screen.test.ts).
 - [Roof](roof.ts) interpolates from gables (hip = 0) to shortened ridges. Overhang and verge are independent. Attic lights and drip apron are gable-only. Hip length is constrained by the plate; a dormer is a separate east-side option. Differential settlement lowers the ridge rather than detaching the eaves. Damage strips some cover back to the substrate; the plate remains supported.
 - [Finishes](finishes.ts) keep silvering, paint loss, contamination, sheet corrosion, boarding and structural neglect distinct. Repairs can retain working windows and intact roof panels. Stable local hashes govern each opening and member. No light, shadows or reflection are baked into pigment. Use the common **Eco / Standard / HD / Ultra HD** material selector independently of Near / Mid / Far geometry.
 
 ## Evidence and limits
 
-[Integration tests](../../../tests/integration/assets/russia-izba.test.ts) exercise discovery, stable surface picks, dimensions, seeds, cancellation, working controls, optical panes, budget reduction, SDK seals and optional local destruction. Fixed grade supports stay put; unmodelled storeys are independently closed timber or masonry stock, not a hollow tube. The glazing is brittle. These are exterior Models builds, not a world-generation placement rule, saved gameplay interior or a whole-building collapse certification.
+[Attic apertures](gable-openings.ts) sit behind actual cut planks. The
+window schedule shortens or removes lights if a requested row does not fit
+below the gable rake. A service-room classification describes the optical
+projection, not a walkable attic. The front and rear openings retain their
+faces at Far without detailed reveal or flashing stock.
+
+[Integration tests](../../../tests/integration/assets/russia-izba.test.ts) and [gable mesh and generated-town checks](../../../tests/integration/vector/russian-izba-attic-stock.test.ts) exercise discovery, stable surface picks, dimensions, seeds, cancellation, working controls, optical panes, budget reduction, SDK seals and optional local destruction. Fixed grade supports stay put; unmodelled storeys are independently closed timber or masonry stock, not a hollow tube. The glazing is brittle. These are exterior Models builds, not a world-generation placement rule, saved gameplay interior or a whole-building collapse certification.
 
 [Reproduction cameras](views.json) use the shared daylight landscape and native Babylon renderer. From repository root:
 
@@ -31,7 +46,7 @@
 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs ./test-results/izba asset-packs/russia/izba/views.json
 ```
 
-Measured at 1536 × 864, Ultra HD, Babylon / Chromium 134. Counts exclude the two common stage draws and include only the geometry payload (not the probe or 2048 shadow). This is not an FPS claim.
+The historical images and counts predate entrance screening. Measured at 1536 × 864, Ultra HD, Babylon / Chromium 134. Counts exclude the two common stage draws and include only the geometry payload (not the probe or 2048 shadow). This is not an FPS claim.
 
 | Survey                    | Triangles | Geometry bytes | Draws |
 | ------------------------- | --------: | -------------: | ----: |

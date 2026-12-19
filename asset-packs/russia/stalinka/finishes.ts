@@ -74,7 +74,7 @@ export function stalinkaPalette(
     stock,
     roughness: p.roughness,
     weathering,
-    stockStrength: stock === "concrete" ? 0.38 : stock === "brick" ? 0.7 : 0.63,
+    stockStrength: stock === "concrete" ? 0.6 : stock === "brick" ? 0.98 : 0.74,
   });
   const steel = (rgb: number, painted = false): GalleryFinish => ({
     rgb: mix(rgb, 0x804834, 0.34 * p.rust),

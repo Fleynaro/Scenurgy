@@ -230,7 +230,7 @@ export function register<D extends Dials>(
     description: string;
     kg: number;
     contact?: GalleryBuilder["contact"];
-    sheet: string;
+    sheet?: string | undefined;
     presets: readonly (readonly [string, string, Partial<Values<D>>])[];
   },
 ) {
@@ -293,7 +293,7 @@ export function register<D extends Dials>(
       ...(d.contact ? { contact: d.contact } : {}),
       tags: ["street", "outdoor", category.toLowerCase(), ...id.split("-")],
       fields: [lod, ...fields],
-      presetSheet: { url: d.sheet, columns: 4, aspect: 44 / 39 },
+      ...(d.sheet && { presetSheet: { url: d.sheet, columns: 4, aspect: 44 / 39 } }),
       presets: presets.map(([name, description, p]) => ({
         name,
         description,

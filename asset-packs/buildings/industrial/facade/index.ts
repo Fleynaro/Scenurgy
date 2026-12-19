@@ -297,7 +297,7 @@ function module(e: Elevation, index: number, b: Bay, floor: number, top: number)
       fill(e, key + ".left", "WallPier", lo, a.u - a.width / 2, base, head);
       fill(e, key + ".right", "WallPier", a.u + a.width / 2, hi, base, head);
       fill(e, key + ".head", "Lintel", lo, hi, head, top);
-      portal(e, e.id + "." + key, a, head);
+      portal(e, e.id + (a.staff ? ".staff" : "." + key), a, head);
     }
     return;
   }

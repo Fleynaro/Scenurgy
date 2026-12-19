@@ -199,30 +199,52 @@ export function legend(pen: Lettering, text: string, paint: Stock, width: number
   }
 }
 /** @param pen - Foreground film, including the crossing's zebra bars. */
-export function crossing(pen: Lettering) {
+export function crossing(pen: Lettering, mirror = false) {
+  const p = (x: number, y: number) => [mirror ? -x : x, y] as const;
   for (let j = -2; j <= 2; j++)
-    pen.block("stripe." + String(j + 2), "ink", [j * 0.11, -0.255], 0.071, 0.037);
-  pen.disk("head", "ink", [0.049, 0.128], 0.044);
-  pen.line("torso", "ink", 0.079, [0.028, 0.059], [-0.028, -0.079]);
+    pen.block("stripe." + String(j + 2), "ink", p(j * 0.11, -0.255), 0.071, 0.037);
+  pen.disk("head", "ink", p(0.049, 0.128), 0.044);
+  pen.line("torso", "ink", 0.079, p(0.028, 0.059), p(-0.028, -0.079));
   pen.line(
     "shoulders",
     "ink",
     0.035,
-    [-0.112, -0.05],
-    [-0.069, 0.047],
-    [0.015, 0.048],
-    [0.075, -0.045],
-    [0.143, -0.067],
+    p(-0.112, -0.05),
+    p(-0.069, 0.047),
+    p(0.015, 0.048),
+    p(0.075, -0.045),
+    p(0.143, -0.067),
   );
   pen.line(
     "stride",
     "ink",
     0.049,
-    [-0.153, -0.194],
-    [-0.084, -0.166],
-    [-0.021, -0.061],
-    [0.112, -0.202],
+    p(-0.153, -0.194),
+    p(-0.084, -0.166),
+    p(-0.021, -0.061),
+    p(0.112, -0.202),
   );
+}
+
+/** @param pen - Circular front face. Both silhouettes share the same
+ * geometry at equal scale; the second car is distinguished by its pigment. */
+export function overtaking(pen: Lettering) {
+  for (const [i, mat] of (["warning", "ink"] as const).entries()) {
+    const x = (i - 0.5) * 0.34;
+    const id = "car." + String(i);
+    pen.line(
+      id + ".roof",
+      mat,
+      0.029,
+      [x - 0.12, -0.003],
+      [x - 0.075, 0.118],
+      [x + 0.071, 0.118],
+      [x + 0.115, -0.003],
+    );
+    pen.block(id + ".body", mat, [x, -0.051], 0.264, 0.123);
+    for (const side of [-1, 1])
+      pen.block(id + ".wheel." + String(side), mat, [x + side * 0.082, -0.119], 0.054, 0.058);
+  }
 }
 /** @param pen - Dark bus body and wheels. @param cut - Contrasting window film. */
 export function bus(pen: Lettering, cut: Lettering) {

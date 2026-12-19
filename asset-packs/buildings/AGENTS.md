@@ -60,3 +60,18 @@ Apply the mandatory [solid-fracture and object-specific section-material contrac
 ## Game-facing control checklist
 
 - Follow the [game-facing audit and linked motion standard](../AGENTS.md#91-game-facing-inventory-and-linked-motion). Review entrance, interior doors, windows, shutters, lifts, ventilation, switches and named light circuits. Couple portals and collision to real moving leaves; prove a clear aperture at the installed LOD. Verify installed live behavior and distinguish it from recipe parameters.
+
+## Industrial compounds and their modules
+
+- Distinguish facilities with different programmes. A thermal power station and a
+  refinery are separate builders with configurable, seed-stable layouts, not one
+  collection of shapes selected by a theme toggle. Reuse ordinary halls, auxiliary
+  buildings and amenity modules instead of duplicating their geometry.
+- Use independent visual controls for footprint, profile, counts, spacing, finishes,
+  wear and built-in effects. Keep child bounds, grounded bases, LOD policies,
+  access and visible joints consistent across the entire compound.
+- Visible emissions belong to the actual asset that emits them. A standalone
+  stack/cooling tower owns its mouth transform and optional plume settings. The
+  scene renderer supplies the playback pool and winds, not manually placed smoke
+  at the site origin. Use bounded detail tiers; allow emissions to be switched
+  off, and do not add them to inactive or sealed pieces.

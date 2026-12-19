@@ -33,6 +33,8 @@ const programs = {
   theatre: "civic",
   laboratory: "service",
   sports: "civic",
+  clinic: "civic",
+  community: "civic",
 } as const satisfies Record<Commercial["purpose"], WindowUse>;
 
 /** @param values - Complete data from the gallery worker.

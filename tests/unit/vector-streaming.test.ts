@@ -6,6 +6,10 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Instance } from "@scenurgy/generation-pack";
 import { hasVertexAlpha, prepareChannels } from "../../apps/client/generation/channels";
 import { LIMITS, pageBounds } from "@scenurgy/generation-pack/authoring";
@@ -14,6 +18,7 @@ import { WindowStream, install } from "../../apps/client/generation/residency";
 import { follow, surveyRunway } from "../../apps/client/generation/follow";
 import type { FrameData } from "../../apps/client/generation/gateway";
 import { surfaces } from "../../apps/client/generation/materials";
+import { foliageTextures } from "../../apps/client/generation/foliage-textures";
 import { sampling } from "../../apps/client/gallery/rendering/quality";
 
 let engine: NullEngine | undefined;
@@ -85,6 +90,141 @@ function sceneForTest() {
   };
   return { create, now, stream, scene, old, next, lookup, drain, readiness };
 }
+
+/** A native woodland chart with independent position, colour and UV streams. */
+function leafDraw(rgba = new Uint8Array(256 * 256 * 4)): GalleryMesh {
+  return {
+    part: "tree",
+    material: "bark-and-sprays",
+    color: [0.7, 0.6, 0.5],
+    positions: new Float32Array([0, 0, 0, 0, 2, 0, 1, 0, 0]),
+    indices: new Uint16Array([0, 1, 2]),
+    surfaceMap: { width: 256, height: 256, rgba, uv: new Float32Array(6), alpha: true, alphaCutoff: 0.34 },
+  };
+}
+
+function requireLeafMap(part: GalleryMesh) {
+  if (!part.surfaceMap) throw Error("Missing foliage chart");
+  return part.surfaceMap;
+}
+
+describe("scene-local foliage atlas ownership", () => {
+  it("uses the hash only as an index, rejects sampler/role mismatches, and bounds live keys", () => {
+    const cache = foliageTextures();
+    const a = leafDraw();
+    const original = requireLeafMap(a);
+    const b = leafDraw(original.rgba.slice());
+    const key = cache.image(a);
+    expect(cache.image(b)).toBe(key);
+    const altered = original.rgba.slice();
+    altered[5] = 17; // The second 32-bit word is outside the sparse lookup sample.
+    expect(cache.image(leafDraw(altered))).not.toBe(key);
+    expect(cache.image({ ...a, part: "wall" })).toBe(original.rgba);
+    expect(cache.image({ ...a, surfaceMap: { ...original, repeatV: true } })).toBe(original.rgba);
+    expect(cache.image({ ...a, surfaceMap: { ...original, alpha: false } })).toBe(original.rgba);
+    expect(cache.image({ ...a, surfaceMap: { ...original, grain: 0.5 } })).toBe(original.rgba);
+    expect(cache.image({ ...a, surfaceMap: { ...original, emissionMask: true } })).toBe(original.rgba);
+    expect(cache.image({ ...a, surfaceMap: { ...original, width: 512, height: 128 } })).toBe(original.rgba);
+    expect(cache.image({ ...a, surfaceMap: { ...original, alphaCutoff: 0.4 } })).not.toBe(key);
+    const keep = Array.from({ length: 64 }, (_, n) => {
+      const draw = leafDraw();
+      requireLeafMap(draw).rgba[0] = n + 1;
+      return cache.image(draw);
+    });
+    expect(new Set(keep).size).toBe(64);
+    // Capacity loss only removes discovery of an old key; held leases keep it.
+    expect(cache.image(a)).toBe(key);
+    expect(cache.image(leafDraw(original.rgba.slice()))).not.toBe(key);
+    cache.clear();
+    expect(cache.image(a)).not.toBe(key);
+  });
+
+  it("charges shared mips once, rebuilds the exact source, and retires only with the last draw", async () => {
+    const { create, stream, scene, drain } = sceneForTest();
+    if (!engine) throw Error("Missing engine");
+    const first = leafDraw();
+    const firstMap = requireLeafMap(first);
+    firstMap.rgba[11] = 151;
+    const second = { ...leafDraw(firstMap.rgba.slice()), color: [0.3, 0.4, 0.8] as const };
+    const secondMap = requireLeafMap(second);
+    secondMap.uv[0] = 0.25;
+    const otherRole: GalleryMesh = {
+      ...first, part: "wall", material: "paint", surfaceMap: { ...firstMap, alpha: false, repeatV: true },
+    };
+    const a = item("tree-west", 34, [first]), b = item("tree-east", 41, [second]);
+    const old = install(frame(-1, [a, b]), create);
+    const mip = 349524;
+    expect(old.surfaceTextureBytes).toBe(mip);
+    expect(old.reusedFoliageTextureBytes).toBe(mip);
+    const aMesh = old.templates.get(first), bMesh = old.templates.get(second);
+    const firstMaterial = aMesh?.material, secondMaterial = bMesh?.material;
+    if (!(firstMaterial instanceof PBRMaterial) || !(secondMaterial instanceof PBRMaterial))
+      throw Error("Missing tree material");
+    const texture = firstMaterial.albedoTexture;
+    if (!(texture instanceof RawTexture)) throw Error("Missing native atlas");
+    expect(secondMaterial.albedoTexture).toBe(texture);
+    expect(firstMaterial.albedoColor).not.toEqual(secondMaterial.albedoColor);
+    expect(bMesh?.getVerticesData("uv")?.[0]).toBe(0.25);
+    expect(firstMaterial.transparencyMode).toBe(Material.MATERIAL_ALPHATEST);
+    expect(firstMaterial.alphaCutOff).toBe(0.34);
+    expect(texture.gammaSpace).toBe(true);
+    expect(texture.wrapV).toBe(Texture.CLAMP_ADDRESSMODE);
+    expect(texture.hasAlpha).toBe(true);
+    const wall = create(otherRole);
+    const wallFinish = wall.material;
+    if (!(wallFinish instanceof PBRMaterial)) throw Error("Missing unrelated wall material");
+    const wallTexture = wallFinish.albedoTexture;
+    expect(wallTexture).not.toBe(texture);
+    expect(wallTexture?.hasAlpha).toBe(false);
+    expect(wallTexture?.wrapV).toBe(Texture.WRAP_ADDRESSMODE);
+    wall.dispose();
+    for (const step of create.sweep()) void step;
+
+    const raw = texture.getInternalTexture();
+    if (!raw) throw Error("Missing internal texture");
+    const upload = vi.spyOn(engine, "createRawTexture");
+    // Run Babylon's Raw reconstruction, not a synthetic data copy. The real
+    // WebGL context event remains a browser diagnostic, not a NullEngine test.
+    raw._rebuild();
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0]?.[0]).toBe(firstMap.rgba);
+    expect(texture.getInternalTexture()).toBe(raw);
+    expect(secondMaterial.albedoTexture).toBe(texture);
+    expect(secondMap.rgba === firstMap.rgba).toBe(false);
+    expect(Buffer.compare(secondMap.rgba, firstMap.rgba)).toBe(0);
+
+    const dispose = vi.spyOn(texture, "dispose");
+    // A transfer in a later window owns a fresh mesh and view. It must not
+    // charge or allocate a second texture while the old two draws are still live.
+    upload.mockClear();
+    const arrival = leafDraw(secondMap.rgba.slice());
+    const shifted = frame(0, [item("tree-arrival", 128, [arrival])]);
+    const next = stream.prepare(Promise.resolve(shifted), old);
+    await Promise.resolve();
+    drain(40);
+    expect(await next).toBe(shifted);
+    const retained = stream.commit(shifted);
+    drain(40);
+    expect(retained.surfaceTextureBytes).toBe(mip);
+    expect(retained.reusedFoliageTextureBytes).toBe(0);
+    const arrivalMaterial = retained.templates.get(arrival)?.material;
+    if (!(arrivalMaterial instanceof PBRMaterial)) throw Error("Missing incoming tree");
+    expect(arrivalMaterial.albedoTexture).toBe(texture);
+    expect(upload).not.toHaveBeenCalled();
+    // Distinct new mesh storage: position, computed normal, index and UV.
+    expect(stream.stats?.overlapBytes).toBe(old.bytes + 36 + 36 + 6 + 24);
+    expect(dispose).not.toHaveBeenCalled();
+    const empty = frame(1, [item("after-trees", 160)]);
+    const depart = stream.prepare(Promise.resolve(empty), retained);
+    await Promise.resolve();
+    drain(40);
+    expect(await depart).toBe(empty);
+    stream.commit(empty);
+    drain(40);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    scene.dispose();
+  });
+});
 
 describe("staged flight projection", () => {
   it("splits uploads and retirement while keeping one active origin, shadow extent and pick table", async () => {
@@ -185,8 +325,11 @@ describe("staged flight projection", () => {
       },
       {
         sweep: create.sweep,
+        surfaceImage: create.surfaceImage,
         setQuality: create.setQuality,
         periodFlame: create.periodFlame,
+        entryLens: create.entryLens,
+        entryAtlasCount: create.entryAtlasCount,
       },
     );
     const stream = new WindowStream(failing, now);

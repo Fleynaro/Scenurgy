@@ -2,6 +2,9 @@ import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
+import { fuelContact } from "./fuel-contact";
+import { returnedBlockContact } from "./returned-block-contact";
+import { walkUpContact, type WalkUpTread } from "./walk-up-contact";
 import { pitch } from "./surface";
 
 type Placed = Instance & { readonly contact?: Readonly<{ kind: "breakaway"; speed: number }> };
@@ -108,6 +111,31 @@ function* streetFace(item: Placed): Generator<undefined, number> {
   return face;
 }
 
+/** @param item - Apartment occurrence.
+ * @param key - Stable component identifier; undefined retains the body owner.
+ * @param min - Local corner, in metres. @param max - Opposing local corner.
+ * @returns Native-oriented obstruction clipped only within its proven bounds. */
+function stripBlock(
+  item: Placed,
+  key: string | undefined,
+  min: readonly [number, number, number],
+  max: readonly [number, number, number],
+): GroundBlock {
+  const segment = new Envelope();
+  segment.include(...min);
+  segment.include(...max);
+  return segment.at(item, key === undefined ? item.id : JSON.stringify([item.id, "walk-up", key]));
+}
+
+/** @param item - Installed stair owner. @param stair - True measured, grade-rooted prism.
+ * @returns Solid to vehicles/camera, and a riser to the bounded pedestrian walker. */
+function stairBlock(item: Placed, stair: WalkUpTread): GroundBlock {
+  const ext = new Envelope();
+  ext.include(...stair.min);
+  ext.include(...stair.max);
+  return { ...ext.at(item, JSON.stringify([item.id, stair.id])), walkTread: true };
+}
+
 /** @param item - Single installed occurrence. @param cache - Template measurements.
  * @returns A stream of proxy boxes, with undefined yielding a staging budget checkpoint.
  * The tree's root/trunk, not foliage, owns clearance at vehicle height. */
@@ -160,6 +188,17 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       yield cover.at(item, JSON.stringify([item.id, "cover"]));
       return;
     }
+    case "filling-station": {
+      const fit = fuelContact(item);
+      if (!fit) break;
+      for (const { key, min, max } of fit.boxes) {
+        const extent = new Envelope();
+        extent.include(...min);
+        extent.include(...max);
+        yield extent.at(item, JSON.stringify([item.id, "fuel", key]));
+      }
+      return;
+    }
     case "tree": {
       const r = item.params?.trunkRadius,
         height = item.params?.height;
@@ -177,7 +216,22 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
       break;
     }
   }
-  let extent = cache.get(item.meshes);
+  const returnContact = yield* returnedBlockContact(item);
+  // Preserve the existing street flight/solid policy, but apply it to
+  // the measured street bar rather than to the whole L-shaped premise.
+  // The two returning solids remain conservative on all three axes.
+  let extent: Envelope | undefined;
+  if (returnContact) {
+    for (const k of ["corner", "wing"] as const) {
+      const shaped = new Envelope();
+      shaped.include(...returnContact[k].min);
+      shaped.include(...returnContact[k].max);
+      yield shaped.at(item, JSON.stringify([item.id, "return", k]));
+    }
+    extent = new Envelope();
+    extent.include(...returnContact.street.min);
+    extent.include(...returnContact.street.max);
+  } else extent = cache.get(item.meshes);
   if (!extent) {
     extent = new Envelope();
     let remaining = 2048;
@@ -196,6 +250,43 @@ export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<Ground
     )
       throw RangeError("Invalid drive proxy.");
     cache.set(item.meshes, extent);
+  }
+  const porch = yield* walkUpContact(item);
+  if (porch?.mode === "strips" && porch.strips.every(s =>
+      s.minX > extent.west && s.maxX < extent.east && s.lowFront > extent.south &&
+      s.lowFront < extent.north && s.cut < extent.high)) {
+    // All unmeasured frontage remains occupied. Partition the old OBB in X,
+    // carve only on the physically measured outward side of each flight,
+    // and retain the solid shell and overhead envelope on both elevations.
+    let x = extent.west;
+    for (const s of porch.strips) {
+      yield stripBlock(item, x === extent.west ? undefined : s.id + ".shoulder",
+        [x, extent.low, extent.south], [s.minX, extent.high, extent.north]);
+      yield stripBlock(item, s.id + ".body",
+        [s.minX, extent.low, s.outward === -1 ? s.lowFront : extent.south],
+        [s.maxX, s.cut, s.outward === -1 ? extent.north : s.lowFront]);
+      yield stripBlock(item, s.id + ".overhead",
+        [s.minX, s.cut, extent.south], [s.maxX, extent.high, extent.north]);
+      x = s.maxX;
+    }
+    yield stripBlock(item, "right",
+      [x, extent.low, extent.south], [extent.east, extent.high, extent.north]);
+    for (const stairs of porch.byMesh.values()) for (const stair of stairs) yield stairBlock(item, stair);
+    return;
+  }
+  if (porch?.mode === "continuous" && extent.south < porch.lowFront && extent.high > porch.cut) {
+    const base = new Envelope(), upper = porch.highFront > porch.lowFront + 0.0001;
+    base.include(extent.west, extent.low, extent.south);
+    base.include(extent.east, upper ? porch.cut : extent.high, porch.lowFront);
+    yield base.at(item);
+    if (upper) {
+      const overhang = new Envelope();
+      overhang.include(extent.west, porch.cut, extent.south);
+      overhang.include(extent.east, extent.high, porch.highFront);
+      yield overhang.at(item, JSON.stringify([item.id, "overhang"]));
+    }
+    for (const stairs of porch.byMesh.values()) for (const stair of stairs) yield stairBlock(item, stair);
+    return;
   }
   const p = item.params;
   if (
