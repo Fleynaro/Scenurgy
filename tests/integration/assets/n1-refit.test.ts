@@ -305,3 +305,33 @@ it("validates irregular non-preset stations, hood angles, fins and service openi
     expect(hit?.height).toBeCloseTo(astromech[1], 5);
   }
 });
+
+it("provides three distinct Royal Guard optical wells, mechanical pivots and a stock fallback", async () => {
+  const { prepare, build } = await fixture();
+  const base = await prepare(),
+    modified = await prepare({ detailedCockpit: true }),
+    stripped = await prepare({ detailedCockpit: true, interior: false });
+  expect(modified.construction.attachments).toEqual(base.construction.attachments);
+  expect(modified.construction.colliders).toEqual(base.construction.colliders);
+  for (const level of [0, 1, 2]) {
+    const pieces = draws(modified, await build(modified, level));
+    for (const channel of ["radar", "systems", "energy"]) {
+      expect(
+        pieces
+          .filter((p) => p.part === "live.screen." + channel)
+          .reduce((sum, p) => sum + p.range.indexCount, 0),
+      ).toEqual(level < 2 ? 6 : 0);
+    }
+    for (const id of [
+      "live.lamp.threat",
+      "live.lamp.damage",
+      "live.lamp.boost",
+      "live.stick",
+      "live.throttle",
+    ])
+      expect(pieces.some((p) => p.part === id)).toBe(level < 2);
+    expect(pieces.some((p) => p.part === "live.screen.target")).toBe(false);
+  }
+  for (const ship of [base, stripped])
+    expect(draws(ship, await build(ship, 0)).some((p) => p.part.startsWith("live."))).toBe(false);
+}, 30000);

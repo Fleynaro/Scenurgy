@@ -246,3 +246,9 @@ benchmark.
 - The **v1** perspective and orthographic captures use the original Models
   worker at 1728 × 1080. The new card is covered separately by the current
   Babylon review and the v2 cockpit and socket probes above.
+
+## Royal instruments (optional)
+
+Select **Theed patrol · Royal instruments** or toggle **Live royal instruments** with the pilot station fitted. Unlike the A-wing, this panel has no freestanding scope and no separate target monitor: its crown houses the contact plot and its two lower shoulders house energy and systems behind their original round cobalt glass. Engraved graduations are stationary hardware, not pretend telemetry. Two knurled grips tilt separately from their fixed collars; three separate jeweled annunciators connect to the flight-state renderer. At Far, the instrument and grip geometry is omitted. Near/Mid have a pilot-eye inspection location.
+
+The recognisable triple-dial instrument panel is retained from the existing reference-matched N-1; the game's displayed functions are an interpretation. For the prequel-era ship's silhouette, finishes and art direction see [StarWars.com: The N-1, with designer Doug Chiang](https://www.starwars.com/news/ships-of-the-galaxy-naboo-n-1-starfighter). It is not a flyable Squadrons design.

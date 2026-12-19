@@ -36,6 +36,7 @@ const extras = {
   opening: number("Forward-hinged canopy", 0, 0, 84, "°", cockpit, 0.5),
   opacity: number("Glazing opacity", 24, 4, 90),
   interior: option("Fit pilot station", cockpit),
+  detailedCockpit: { ...option("Live royal instruments", cockpit), value: false },
   seatSlide: number("Seat travel", 0, -5, 8, "cm"),
   recline: number("Seat recline", 9, 4, 13, "°"),
   readout: number("Display diameter", 100, 82, 105),
@@ -132,6 +133,7 @@ export type Role = keyof typeof labels | Structure;
 const pigments = {
   seat: "Seat leather",
   display: "Display",
+  cobalt: "Deep cobalt optical glass",
   drive: "Drive annulus",
   red: "Control cap",
   steel: "Brushed interior",
@@ -201,6 +203,13 @@ export function refitFinishes(p: Refit) {
       metallic: 0.74,
       weathering: p.wear / 150,
       weatheringScale: 24,
+    },
+    cobalt: {
+      rgb: p.instruments ? 0x123659 : 0x0d1523,
+      metallic: 0.06,
+      roughness: 0.19,
+      clearFinish: 0.65,
+      emission: p.instruments * 0.0014,
     },
     ticks: { rgb: 0xe1eef4, roughness: 0.48 },
   };

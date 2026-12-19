@@ -273,8 +273,8 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
   for (const side of [-1, 0, 1]) {
     const tag = side === 0 ? "upper" : side === -1 ? "port" : "starboard",
       id = "panel." + tag,
-      r = ((side ? 0.129 : 0.093) * k * p.readout) / 100,
-      hub: Vec3 = [side * 0.236 * k, side ? 1.358 : 1.5, 0.572];
+      r = ((side ? (p.detailedCockpit ? 0.117 : 0.129) : 0.093) * k * p.readout) / 100,
+      hub: Vec3 = [side * 0.236 * k, side ? (p.detailedCockpit ? 1.41 : 1.358) : 1.5, 0.572];
     // Keep the four original picks. The metal lip sits in front of
     // the cobalt wafer, with a separate non-emitting black mask and
     // enamel marks. The raised crown embeds 3 mm into the fascia.
@@ -312,6 +312,71 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
       s.tube(hub, add(hub, shaft), r, r * 0.98, n, false);
       s.ring(add(hub, shaft), across, mul(up, -1), r * 0.98, r * 0.857, n);
     });
+    if (p.detailedCockpit) {
+      // The palace-standard panel keeps its three individual turned bezels. A
+      // circular cobalt phosphor falls away to a dark rectangular active area:
+      // status, contact plot, power. Nothing is painted onto the canopy.
+      const channel = side === 0 ? "radar" : side === 1 ? "energy" : "systems";
+      const pane = add(hub, [0, 0, sculpt ? -0.035 : -0.024]);
+      const u = r * 0.585;
+      const v = r * 0.466;
+      put(
+        id + ".wafer",
+        "screen",
+        id,
+        pane,
+        "cobalt",
+        (s) => {
+          s.ring(
+            add(pane, [0, 0, 0.0025]),
+            across,
+            mul(up, -1),
+            r * 0.871,
+            0,
+            s.n(fine ? 56 : 40, 26, 10),
+          );
+        },
+        1,
+      );
+      put(
+        "live.screen." + channel,
+        "screen",
+        id,
+        pane,
+        "inset",
+        (s) => {
+          const offset = (x: number, y: number) => add(pane, [x, y, 0]);
+          s.sheet(aft, offset(-u, -v), offset(-u, v), offset(u, v), offset(u, -v));
+        },
+        1,
+      );
+      put(
+        id + ".graticule",
+        "scale",
+        id,
+        pane,
+        "ticks",
+        (s) => {
+          const origin = add(pane, [0, 0, -0.0007]);
+          // Keep the permanent calibration on the outer annulus only. A
+          // synthetic needle here would disagree with actual power or contacts.
+          const n = reduced ? 12 : fine ? 40 : 24;
+          for (let j = 0; j < n; j++)
+            s.ring(
+              origin,
+              across,
+              mul(up, -1),
+              r * 0.85,
+              r * (j % 3 ? 0.812 : 0.762),
+              2,
+              (j * tau) / n,
+              0.031,
+            );
+        },
+        1,
+      );
+      continue;
+    }
     put(id + ".glass", "screen", id, add(hub, shaft), "display", (s) => {
       if (face) {
         face.plate(s);
@@ -410,25 +475,46 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
   }
   for (const side of sides) {
     const id = side < 0 ? "left" : "right";
+    const gripId = p.detailedCockpit ? (side < 0 ? "live.stick" : "live.throttle") : id + ".stick";
     const low: Vec3 = [side * 0.185 * k, 1.16, 0.421],
       high: Vec3 = [side * 0.164 * k, 1.338, 0.323];
+    if (p.detailedCockpit)
+      put(
+        id + ".base",
+        "bezel",
+        "tub",
+        low,
+        "steel",
+        (s) => {
+          s.box([low[0], 1.043, low[2]], [0.088, 0.23, 0.115]);
+          for (let j = 0; j < 4; j++)
+            s.tube(
+              add(low, [0, 0.006 * j, 0]),
+              add(low, [0, 0.006 * j + 0.004, 0]),
+              0.046 - j * 0.004,
+              0.044 - j * 0.004,
+              s.n(24, 12, 6),
+            );
+        },
+        1,
+      );
     put(
-      id + ".stick",
+      gripId,
       "stick",
       "tub",
-      mid(low, high),
+      p.detailedCockpit ? low : mid(low, high),
       "inset",
       (s) => {
-        s.box([low[0], 1.043, low[2]], [0.088, 0.23, 0.115]);
+        if (!p.detailedCockpit) s.box([low[0], 1.043, low[2]], [0.088, 0.23, 0.115]);
         s.tube(low, high, 0.028, 0.035, s.n(12, 8, 6));
         s.tube(high, add(high, [0, 0.032, 0.002]), 0.041, 0.041, s.n(12, 8, 6));
       },
       1,
     );
     put(
-      id + ".cap",
+      p.detailedCockpit ? gripId + ".cap" : id + ".cap",
       "switch",
-      id + ".stick",
+      gripId,
       high,
       "red",
       (s) => {
@@ -437,9 +523,9 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
       1,
     );
     put(
-      id + ".grip",
+      p.detailedCockpit ? gripId + ".grip" : id + ".grip",
       "rim",
-      id + ".stick",
+      gripId,
       low,
       "steel",
       (s) => {
@@ -533,6 +619,26 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
       0,
     );
     for (const [i, coat] of (["red", "display", "ticks"] as const).entries()) {
+      if (p.detailedCockpit && side > 0) {
+        const lens: Vec3 = [side * (0.032 + i * 0.044) * k, 1.284, 0.565];
+        put(
+          "live.lamp." + ["damage", "boost", "threat"][i],
+          "light",
+          "panel",
+          lens,
+          coat,
+          (s) => {
+            s.tube(
+              add(lens, [0, 0, 0.004]),
+              add(lens, [0, 0, -0.007]),
+              0.014 * k,
+              0.011 * k,
+              s.n(24, 14, 7),
+            );
+          },
+          1,
+        );
+      }
       put(
         id + ".keys" + String(i),
         "light",
@@ -545,7 +651,8 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
               [arm[0] + k * (j - 1) * 0.027, 1.446, -0.161 + i * 0.064],
               [0.018 * k, 0.015, 0.034],
             );
-          s.box([side * (0.032 + i * 0.044) * k, 1.284, 0.565], [0.026 * k, 0.023, 0.026]);
+          if (!p.detailedCockpit || side < 0)
+            s.box([side * (0.032 + i * 0.044) * k, 1.284, 0.565], [0.026 * k, 0.023, 0.026]);
         },
         0,
       );

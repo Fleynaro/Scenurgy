@@ -102,6 +102,11 @@ export const nabooN1Gallery: GalleryBuilder = {
       polish: 51,
       wear: 44,
     }),
+    preset(
+      "Theed patrol · Royal instruments",
+      "Three cobalt instruments and independent mechanically trimmed hand controls.",
+      { detailedCockpit: true },
+    ),
   ],
   /** @param values - Validated draft. @returns One ship and an optional
    * independent full chassis. The ship never fabricates a dome substitute. */
@@ -142,5 +147,27 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
     },
     context?.geometryQuality,
   );
-  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.scale), f.scale, level);
+  const assembled = await withAstromech(
+    motion.publish(ship),
+    resident,
+    mul(f.lip, f.scale),
+    f.scale,
+    level,
+  );
+  if (!p.interior || !p.detailedCockpit || level >= 2) return assembled;
+  return {
+    ...assembled,
+    cameraLocations: [
+      {
+        id: "royal-seat",
+        label: "Pilot: royal instruments",
+        description:
+          "The three turned cobalt dials on the Naboo dashboard, viewed from the physical pilot seat.",
+        eye: mul(f.eye, f.scale),
+        target: mul([0, 1.48, 0.75], f.scale),
+        fov: 1.04,
+        owners: ["live.screen.radar", "live.screen.energy"],
+      },
+    ],
+  };
 }
