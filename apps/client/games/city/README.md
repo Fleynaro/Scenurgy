@@ -69,6 +69,25 @@ from the parked group leads to two open entrances. Reproduce the actual
 street-to-landing walk at all mesh tiers with
 `npx vitest run tests/integration/vector/city-district.test.ts`.
 
+### Mixed street
+
+Select **Mixed street** for six occupied pins on the same road. Shops and
+their upper flats face an office lobby. A timber house faces a masonry walk-up
+to the south, and a workshop faces apartments to the north. The ordinary
+[world document](district.ts) runs through the same page workers. The
+[street test](../../../../tests/integration/vector/city-district.test.ts) walks
+in from grade on every lot, charging the entire start page including metadata
+at 12,103,136 / 9,475,650 / 7,188,414 bytes across the three distance tiers.
+These are packet sizes, independent of GPU or worker peak memory.
+
+![Aim at the office](mixed-sight.png)
+![Office span release](mixed-impact.png)
+
+The [browser test](../../../../tests/browser/city-rpg.spec.ts) selects this
+street, equips and fires at the centre of the default view. It checks the
+actual occurrence receiving damage. Capture at 920 by 566 with the same
+software Chromium settings as the walk-up replay below.
+
 ### Projectile contact
 
 [Projectile integration](projectile.ts) advances one rocket on the same fixed

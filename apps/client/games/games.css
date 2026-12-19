@@ -969,3 +969,10 @@
   background: var(--accent);
 }
 .drive-session canvas:is([data-rpg="ready"],[data-rpg="loading"],[data-rpg="updating"]) ~ #drive-hints { display: none; }
+
+/* Long neighbourhood names may wrap independently on narrow phones. */
+.city-setup .battle-mode {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}

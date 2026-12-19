@@ -16,7 +16,11 @@ this view to avoid inventing providers.
 
 `@scenurgy/generation-pack/providers` exports [createResolver, exteriorProviders](index.ts), the typed request/producer interface and assetResult. Pass supplementary offers as an array, or set `{ includeDefaults: false }` to test an entirely different catalog. A request has classId, stable occurrence id, seed, lod 0/1/2, optional providerId, metre maxWidth/maxDepth, context, exact native params and cancellation signal. Provider IDs are pack and leaf separated by a dot. Only compatible providers can substitute. Do not put representation controls (detail, lod, cutaway) in params. The [job-local template cache](cache.ts) coalesces simultaneous equal stock requests with one cancellation owner; it bypasses foreign classes and route graphs. Its LRU charges full backing stores including atlas images, plus keys, controls and surface overhead, up to 16 MiB/256 templates, separately from the rendered scene. Never retain a resolver across jobs.
 
-For shapes with LOD-dependent footprints, declare `Provider.variableFootprint: true`. A placement request with `reserveLods: true` projects the same producer at all three tiers sequentially and reserves their measured union. Only the canonical projection and its original pivot survive, the other meshes are not cached. A 16 MiB aggregate admission cap applies to these three projections. An ordinary render or non-variable producer builds just the requested tier.
+For shapes with LOD-dependent footprints, declare `Provider.variableFootprint: true`.
+Alternatively supply a pure synchronous request predicate when only some
+recipes change silhouette. Both building registries use it for an explicit
+`interior: true`. This keeps the original build cost for ordinary infill.
+The function is part of trusted registration and never a wire field. A placement request with `reserveLods: true` projects the same producer at all three tiers sequentially and reserves their measured union. Only the canonical projection and its original pivot survive, the other meshes are not cached. A 16 MiB aggregate admission cap applies to these three projections. An ordinary render or non-variable producer builds just the requested tier.
 For a native tree reservation, the three geometry projections can reuse
 the same 256px summer raster through the
 [private woodland atlas factory](../../nature/builders/tree/growth/gallery.ts).

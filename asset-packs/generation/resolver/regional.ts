@@ -106,6 +106,9 @@ function provider(stock: Stock): Provider {
   const { id, form } = stock;
   return {
     id, classes: [stock.classId], eras: ["modern"], pinnedOnly: true,
+    // Shallow lintels, condensers and rails can project past the closed
+    // envelope. Reserve their measured union for an occupied placement.
+    variableFootprint: (request) => request.params?.interior === true,
     async build(r) {
       let p: Values;
       try {

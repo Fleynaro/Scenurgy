@@ -623,6 +623,7 @@ function building(stock: Stock): Provider {
   return {
     id,
     classes: stock.classes,
+    variableFootprint: (request) => request.params?.interior === true,
     ...(stock.key === "houses" && { eras: ["medieval"] }),
     async build(r) {
       const card = cards.find((c) => c.id === stock.key);

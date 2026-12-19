@@ -89,6 +89,24 @@ describe("Isolated vector provider selection", () => {
     calls.length = 0;
     await single({ ...point, reserveLods: true });
     expect(calls).toEqual([2]);
+    // Only occupied recipes require alternate envelope surveys. Preserve
+    // the original cost on closed infill even under an explicit reservation.
+    const occupied = registry([{
+      ...varying,
+      variableFootprint: (r) => r.params?.interior === true,
+      async build(r) {
+        const result = await varying.build(r);
+        if (!result.asset) return result;
+        return {asset:{...result.asset,params:r.params??{}}};
+      },
+    }]);
+    calls.length = 0;
+    await occupied({...point,reserveLods:true,params:{interior:false}});
+    expect(calls).toEqual([2]);
+    const all = await occupied({...point,reserveLods:true,params:{interior:true}});
+    expect(calls).toEqual([2,2,0,1]);
+    expect(all.asset?.min.x).toBe(-3);
+    expect(all.asset?.max.x).toBe(6);
   });
   it("rejects results cancelled during an asynchronous native operation", async () => {
     const controller = new AbortController();

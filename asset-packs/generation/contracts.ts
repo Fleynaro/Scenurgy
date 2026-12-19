@@ -261,7 +261,9 @@ export type Provider = Readonly<{
   /** Positive opt-ins to restricted exterior eras. An omitted list is not
    * permission to service restricted sites. Ordinary catalog previews are free. */
   eras?: readonly string[];
-  variableFootprint?: true;
+  /** A producer can vary its envelope for every request or only for certain
+   * physical recipes. Predicates are local to the registry and never serialized. */
+  variableFootprint?: true | ((request: ResolveRequest) => boolean);
   /** Contextual alternatives chosen by a compatible planned request or an
    * explicit provider pin, never a generic stock pick. */
   pinnedOnly?: true;

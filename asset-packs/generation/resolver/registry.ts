@@ -72,7 +72,7 @@ export function registry(providers: readonly Provider[], domain?: "exterior"): R
     let failure: Resolved | undefined;
     for (const provider of candidates) {
       const result =
-        request.reserveLods && provider.variableFootprint
+        request.reserveLods && (provider.variableFootprint === true || provider.variableFootprint?.(request))
           ? await reserve(provider, request)
           : await attempt(provider, request);
       if (result.asset) return result;

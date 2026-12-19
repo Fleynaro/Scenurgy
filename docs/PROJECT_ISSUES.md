@@ -86,6 +86,12 @@ SDK record limits still apply and no lift travel is implemented.
 The lift-block checkpoint is 9a6b4c911. The [masonry apartment](../asset-packs/russia/stalinka/README.md#occupied-masonry-blocks)
 replay now checks a tall lobby, two handed returns and a raised corner.
 
+The masonry checkpoint is c164fc5c4. On the [mixed street](../apps/client/games/city/README.md#mixed-street)
+Near projecting stock exceeded the Far reservation at Shops. The resolver
+now measures the three-tier union on explicit occupied recipes. All six
+grade approaches and a live office impact have been exercised. The combined
+16 MiB reservation cap can still reject large stock.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new
