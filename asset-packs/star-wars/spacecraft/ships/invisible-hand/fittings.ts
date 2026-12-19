@@ -74,6 +74,7 @@ function beak(m: Skin) {
 /** @param m - Flight deck. The bridge in the nose sits forward of a sunken service strip. */
 function forecastle(m: Skin) {
   const n = m.level === 0 ? 16 : 8;
+  const lookingFromBridge = m.params.bridgeInspection === "grievous";
   pod(
     m,
     0,
@@ -82,7 +83,7 @@ function forecastle(m: Skin) {
       [246, 42, 10, 2, "trench"],
       [300, 41, 12, 2.85, "trench"],
       [340, 38, 13, 2.5, "steel"],
-      ...(m.params.embeddedLevels
+      ...(lookingFromBridge
         ? []
         : ([
             [370, 33.2, 10, 2.5, "steel"],
@@ -98,7 +99,7 @@ function forecastle(m: Skin) {
     [
       [282, 43.6, 3.8, 1.9, "slate"],
       [302, 44.3, 6.7, 3.4, "steel"],
-      ...(m.params.embeddedLevels
+      ...(lookingFromBridge
         ? ([[342, 44, 6.8, 3.5, "trench"]] as const)
         : ([
             [348, 44.2, 7.1, 3.75, "trench"],
@@ -108,45 +109,51 @@ function forecastle(m: Skin) {
     n,
     0.48,
   );
-  m.box("steel", [-4.4, 33, 333], [4.4, 45, m.params.embeddedLevels ? 342 : 358]);
-  // Low observation blister with a projecting amber visor and a faceted skylight.
-  const count = m.level === 0 ? 24 : 12;
-  const visor = (i: number, y: number, r: number): Vec3 => {
-    const a = (i * Math.PI * 2) / count;
-    return [11 * r * Math.cos(a), y, 355 + 20 * r * Math.sin(a)];
-  };
-  for (let i = 0; i < count; i++) {
-    const t = ((i + 0.5) * Math.PI * 2) / count;
-    const norm: Vec3 = [Math.cos(t), 0, Math.sin(t)];
-    const belt = (p: Paint, y: number, r: number, h: number, w: number) => {
-      m.face(p, norm, visor(i, y, r), visor(i + 1, y, r), visor(i + 1, h, w), visor(i, h, w));
-    };
-    const front = (j: number) =>
-      m.params.embeddedLevels ? Math.max(0, Math.sin((j * 2 * Math.PI) / count)) : 0;
-    // Lower the forward coaming toward the prow; a tall solid outer rim hides the ship from the actual glazed room.
-    m.face(
-      "steel",
-      norm,
-      visor(i, 39 - 2 * front(i), 0.64),
-      visor(i + 1, 39 - 2 * front(i + 1), 0.64),
-      visor(i + 1, 41.4 - 2.5 * front(i + 1), 1),
-      visor(i, 41.4 - 2.5 * front(i), 1),
+  m.box("steel", [-4.4, 33, 333], [4.4, 45, lookingFromBridge ? 342 : 358]);
+  if (lookingFromBridge) {
+    // The Levels roof, glass and visor are now weather surfaces. Retain
+    // the plinth between room and hull, wholly below the finished deck.
+    pod(
+      m,
+      0,
+      [
+        [348.8, 38.05, 5.4, 1.52, "slate"],
+        [354.5, 38, 7.3, 1.57, "steel"],
+        [362, 37.7, 6.6, 1.87, "ash"],
+        [369.8, 37.0, 4.2, 2.4, "steel"],
+        [371, 36.4, 2.5, 2.55, "dusk"],
+      ],
+      n,
+      0.56,
     );
-    // The fitted transparent Levels visor supplies the glazing; retain the exterior mullions.
-    if (!m.params.embeddedLevels || Math.sin(t) <= -0.5)
+  } else {
+    // Low observation blister with a projecting amber visor and a faceted skylight.
+    const count = m.level === 0 ? 24 : 12;
+    const visor = (i: number, y: number, r: number): Vec3 => {
+      const a = (i * Math.PI * 2) / count;
+      return [11 * r * Math.cos(a), y, 355 + 20 * r * Math.sin(a)];
+    };
+    for (let i = 0; i < count; i++) {
+      const t = ((i + 0.5) * Math.PI * 2) / count;
+      const norm: Vec3 = [Math.cos(t), 0, Math.sin(t)];
+      const belt = (p: Paint, y: number, r: number, h: number, w: number) => {
+        m.face(p, norm, visor(i, y, r), visor(i + 1, y, r), visor(i + 1, h, w), visor(i, h, w));
+      };
+      belt("steel", 39, 0.64, 41.4, 1);
       belt(Math.sin(t) > 0.08 ? "window" : "trench", 41.4, 1, 43.5, 1);
-    belt("ash", 43.5, 1, 44, 1.03);
-    belt(Math.sin(t) > 0.08 ? "pale" : "slate", 44, 1.03, 47, 0.53);
-    m.face("ash", up, visor(i, 47, 0.53), visor(i + 1, 47, 0.53), [0, 47, 355]);
-    if (m.level === 0 && Math.sin(t) > 0)
-      m.face(
-        "steel",
-        norm,
-        visor(i, 41.28 - 2.5 * front(i), 1.015),
-        visor(i + 0.14, 41.28 - 2.5 * front(i + 0.14), 1.015),
-        visor(i + 0.14, 43.67, 1.015),
-        visor(i, 43.67, 1.015),
-      );
+      belt("ash", 43.5, 1, 44, 1.03);
+      belt(Math.sin(t) > 0.08 ? "pale" : "slate", 44, 1.03, 47, 0.53);
+      m.face("ash", up, visor(i, 47, 0.53), visor(i + 1, 47, 0.53), [0, 47, 355]);
+      if (m.level === 0 && Math.sin(t) > 0)
+        m.face(
+          "steel",
+          norm,
+          visor(i, 41.28, 1.015),
+          visor(i + 0.14, 41.28, 1.015),
+          visor(i + 0.14, 43.67, 1.015),
+          visor(i, 43.67, 1.015),
+        );
+    }
   }
   if (m.level) return;
   for (let i = 0; i < 10; i++) {

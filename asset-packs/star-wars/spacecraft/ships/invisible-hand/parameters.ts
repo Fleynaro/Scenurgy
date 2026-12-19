@@ -16,6 +16,8 @@ export const liveries = ["separatist", "blockade", "graphite"] as const;
 export interface HandParameters extends CarrierControls {
   /** Absent in older exterior-only sealed recipes. */
   readonly embeddedLevels?: boolean;
+  /** Camera-only projection of the selected room; world and exterior builds omit it. */
+  readonly bridgeInspection?: "grievous" | "dooku";
   /** Scoped design edition shared by every Providence instance. */
   readonly design: typeof providenceDesign;
   /** Hull paint and teardrop markings, independent of the switch for the Separatist insignia. */
@@ -39,15 +41,26 @@ export const defaults = {
 export function decodeHandParameters(input: unknown): HandParameters {
   let base = input;
   let embedded = false;
-  if (input && typeof input === "object" && Object.hasOwn(input, "embeddedLevels")) {
-    const { embeddedLevels, ...rest } = input as Record<string, unknown>;
-    if (typeof embeddedLevels !== "boolean")
+  let bridgeInspection: HandParameters["bridgeInspection"];
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    const { embeddedLevels, bridgeInspection: room, ...rest } = input as Record<string, unknown>;
+    if (Object.hasOwn(input, "embeddedLevels") && typeof embeddedLevels !== "boolean")
       throw new ContractFault(
         "InvalidRequirement",
         "/invisible-hand/embeddedLevels",
         "Expected a toggle",
       );
-    embedded = embeddedLevels;
+    if (
+      Object.hasOwn(input, "bridgeInspection") &&
+      ((room !== "grievous" && room !== "dooku") || embeddedLevels !== true)
+    )
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/invisible-hand/bridgeInspection",
+        "Expected a fitted bridge",
+      );
+    if (room === "grievous" || room === "dooku") bridgeInspection = room;
+    embedded = embeddedLevels === true;
     base = rest;
   }
   const parameters = decodeCarrierParameters(base, {
@@ -58,5 +71,7 @@ export function decodeHandParameters(input: unknown): HandParameters {
     path: "/invisible-hand",
     diagnostic: "Unsupported Providence assignment",
   });
-  return embedded ? { ...parameters, embeddedLevels: true } : parameters;
+  return embedded
+    ? { ...parameters, embeddedLevels: true, ...(bridgeInspection ? { bridgeInspection } : {}) }
+    : parameters;
 }

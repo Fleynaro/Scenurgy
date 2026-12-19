@@ -499,70 +499,27 @@ function glazing(d: Drawing, s: Sheet, bay: number): void {
   }
 }
 
-/** Trim only the fore observation salon. Other cabin windows stay in the
- * outer skin. Clipping triangles against the belt leaves the chin and
- * roof on the same helical silhouette, independent of station/chord LOD.
- */
-function openSalonBelt(d: Drawing): Drawing {
-  type Plane = (p: Vec3) => number;
-  const clip = (pts: readonly Vec3[], plane: Plane): Vec3[] => {
-    const out: Vec3[] = [];
-    for (const [i, a] of pts.entries()) {
-      const b = pts[(i + 1) % pts.length];
-      if (!b) throw Error("Incomplete clipping boundary");
-      const u = plane(a),
-        v = plane(b);
-      if (u >= 0) out.push(a);
-      if ((u < 0 && v > 0) || (v < 0 && u > 0)) {
-        const t = u / (u - v);
-        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
-      }
-    }
-    return out;
-  };
-  return {
-    level: d.level,
-    face: (paint, axis, a, b, c, e) => {
-      const pts = e ? [a, b, c, e] : [a, b, c];
-      if (
-        pts.every((p) => p[2] <= -378) ||
-        pts.every((p) => p[1] <= 196.5) ||
-        pts.every((p) => p[1] >= 203.4)
-      ) {
-        d.face(paint, axis, a, b, c, e);
-        return;
-      }
-      const emit = (q: Vec3[]) => {
-        const [start, ...rest] = q;
-        if (!start) return;
-        for (const [i, vertex] of rest.entries()) {
-          const next = rest[i + 1];
-          if (next) d.face(paint, axis, start, vertex, next);
-        }
-      };
-      for (const triangle of e
-        ? [
-            [a, b, c],
-            [a, c, e],
-          ]
-        : [[a, b, c]]) {
-        emit(clip(triangle, (p) => -378 - p[2]));
-        const fore = clip(triangle, (p) => p[2] + 378);
-        emit(clip(fore, (p) => 196.5 - p[1]));
-        emit(clip(fore, (p) => p[1] - 203.4));
-      }
-    },
-  };
+/** The aft part of the command head is a sealed service housing. End its
+ * shell inside the Levels' aft bulkhead: there is no second chin, crown
+ * or pane frame ahead of the actual walkable room. */
+function observationServiceHousing(d: Drawing): void {
+  const end = -372;
+  const rear = stations(pod, d.level, [0, 2, 4, 5], [1, 3]).filter((p) => p[0] < end);
+  const blocks: readonly Pod[] = [...rear, [end, 11.2, 0.62]];
+  const sections = blocks.map(([z, w, k]): Vec3[] => [
+    [0, 196 - 4.8 * k, z],
+    [0.85 * w, 196 - 3.4 * k, z],
+    [w, 197.7, z],
+    [w * 0.92, 203.5, z],
+    [w * 0.65, 205.2 + 4.0 * k, z],
+    [0, 205.4 + 4.9 * k, z],
+  ]);
+  loft(d, sections, ["steel", "shell", "dusk", "ash", "shell"]);
 }
-
 /** @param d - Reflected upper command pod. Shape the projecting chin, recessed glazing,
  * outer visor and shallow crown as a continuous loft. Their ends close across the centre.
  */
-function observationDeck(d: Drawing, open: boolean): void {
-  // At the salon the glazing belt is a hole through the actual shell, not
-  // a room hidden behind an opaque yellow stripe. Clip the small forward
-  // end cap as well; otherwise an exactly axial view ends on solid plating.
-  if (open) d = openSalonBelt(d);
+function observationDeck(d: Drawing): void {
   const frames = stations(pod, d.level, [0, 2, 4, 7, 9, 10], [1, 6, 8]);
   const sections = frames.map(([z, w, depth]): Vec3[] => {
     const at = (width: number, h: number): Vec3 => [width * w, 201 + (h - 201) * depth, z];
@@ -754,13 +711,15 @@ export function bridge(m: Skin): void {
     supportRooms(d);
     weatherDeck(d);
     commandPylon(d);
-    observationDeck(d, Boolean(m.params.embeddedLevels));
+    if (m.params.bridgeInspection === "dooku") observationServiceHousing(d);
+    else observationDeck(d);
   }
   const d = drawing(m, 1);
   if (d.level < 2) radome(d);
   for (const [i, yard] of yards.entries()) {
     if (d.level === 1 && [3, 5, 11, 12, 14, 16, 17].includes(i)) continue;
     if (d.level === 2 && ![0, 2, 6, 7, 8, 13].includes(i)) continue;
+    if (m.params.bridgeInspection === "dooku" && yard[2] > 200 && yard[1] > -373) continue;
     aerial(d, yard);
   }
 }

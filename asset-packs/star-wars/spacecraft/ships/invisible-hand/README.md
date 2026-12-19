@@ -53,7 +53,7 @@ Six supplied views establish the silhouette and two different paint schemes. The
 
 ## Inspect the fitted Levels
 
-In Models, choose **Embedded decks**. In the **Interior** group, **Embed bridge and escape-pod levels** mounts the command bridge in its bow blister, the observation salon in the top of the aft tower and the pod hatches under the dorsal spine. These are transformed Levels assemblies, not pictures behind the bridge windows. The external hangar is part of every configuration.
+In Models, choose **Embedded decks**. In the **Interior** group, **Embed bridge and escape-pod levels** mounts the command bridge in its bow blister, the observation salon in the top of the aft tower and the pod hatches under the dorsal spine. During a bridge inspection, the selected room supplies the only roof, viewport frames and glazing. All other views keep the original external profile of that bridge. The flight deck and escape-pod gallery are independent of this presentation swap. The external hangar is part of every configuration.
 
 Use **Inspection camera** to move between the three rooms, or select **Grievous: look across bow** / **Dooku: look across bow** to stand at their glazing. Use the **Scene** view if returning from a manually orbited camera. The hull visible through the glass is the same full ship: the forward bridge sees the short tapered nose; the much higher tower sees the forward hull and its emblems. All views and apertures follow edits to ship length, beam and tower height. Inspection viewpoints do not imply walkable connections: this revision has no lift or corridor between the hangar, bridges and pod deck.
 

@@ -123,12 +123,22 @@ export default {
       import("./materials"),
     ]);
     const { seed, lod, interiorView, dressedHangar, ...params } = values;
+    const view =
+      interiorView === "grievous-bow"
+        ? "grievous"
+        : interiorView === "dooku-bow"
+          ? "dooku"
+          : interiorView;
+    const bridgeInspection =
+      params.embeddedLevels === true && (view === "grievous" || view === "dooku")
+        ? view
+        : undefined;
     const level = levels.findIndex((entry) => entry.value === lod) as 0 | 1 | 2;
     const extent = Number(params.length);
     const exterior = await buildGalleryProvider(
       starWarsManifest,
       linkProvidence,
-      { ...params, design: providenceDesign },
+      { ...params, design: providenceDesign, ...(bridgeInspection ? { bridgeInspection } : {}) },
       level,
       Number(seed),
       finishes(Number(params.engineGlow), Number(params.panelDensity)),
@@ -150,13 +160,7 @@ export default {
     };
     if (!shape.embeddedLevels) return hull;
     const { buildHandRooms, handRoomStage } = await import("./embedded-rooms");
-    const rooms = await buildHandRooms(level, shape);
-    const view =
-      interiorView === "grievous-bow"
-        ? "grievous"
-        : interiorView === "dooku-bow"
-          ? "dooku"
-          : interiorView;
+    const rooms = await buildHandRooms(level, shape, bridgeInspection);
     return {
       ...hull,
       meshes: [...hull.meshes, ...rooms],

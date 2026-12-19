@@ -53,18 +53,16 @@ describe("Invisible Hand embedded Levels", () => {
         bridgeHeight: 87,
         embeddedLevels: true,
       };
-      const result = await hand.build({
-        ...base,
-        ...p,
-        lod,
-        interiorView: "dooku",
-      });
+      const grievous = await hand.build({ ...base, ...p, lod, interiorView: "grievous-bow" });
+      const dooku = await hand.build({ ...base, ...p, lod, interiorView: "dooku-bow" });
+      const result = [grievous, dooku];
       for (const [id, ymin, ymax, zmin, zmax] of [
         ["grievous", 38, 47, 345, 375],
         ["dooku", 193, 210, -378, -331],
         ["escape", 30, 39, 280, 334],
       ] as const) {
-        const room = result.meshes.filter((m) => m.part.startsWith("interior." + id + "."));
+        const model = id === "dooku" ? dooku : grievous;
+        const room = model.meshes.filter((m) => m.part.startsWith("interior." + id + "."));
         expect(room.length).toBeGreaterThan(4);
         let minY = Infinity,
           maxY = -Infinity,
@@ -89,16 +87,29 @@ describe("Invisible Hand embedded Levels", () => {
         expect(minZ).toBeGreaterThan(zmin);
         expect(maxZ).toBeLessThan(zmax);
       }
-      const indices = result.meshes.reduce((sum, m) => sum + m.indices.length, 0);
-      const exteriorTriangles = result.meshes
-        .filter((m) => !m.part.startsWith("interior."))
-        .reduce((sum, m) => sum + m.indices.length / 3, 0);
-      expect(exteriorTriangles).toBeGreaterThan(10000);
-      if (lod === "far") expect(indices / 3).toBeLessThan(65536);
-      if (lod === "far")
-        for (const room of ["grievous", "dooku"] as const) {
-          const view = await hand.build({ ...base, ...p, lod, interiorView: room + "-bow" });
-          const eye = view.stage?.camera?.slice(0, 3);
+      // Probe the same fitted hull from the exterior. The first roof at
+      // either station must be the room; a second old roof above it
+      // would make this fail even when the preview points around it.
+      for (const [station, room, model] of [
+        [364, "grievous", grievous],
+        [-352, "dooku", dooku],
+      ] as const) {
+        const opaque = model.meshes
+          .filter((m) => !m.background && (m.opacity ?? 1) >= 0.99)
+          .map((mesh) => ({
+            mesh,
+            part: mesh.part,
+            appearance: mesh.material,
+            range: { firstIndex: 0, indexCount: mesh.indices.length },
+          }));
+        expect(axisHit(opaque, 0.8, station, 1, 1)?.part).toContain("interior." + room + ".");
+        expect(
+          model.meshes.some((m) =>
+            m.part.startsWith("interior." + (room === "dooku" ? "grievous" : "dooku") + "."),
+          ),
+        ).toBe(false);
+        if (lod === "far") {
+          const eye = model.stage?.camera?.slice(0, 3);
           if (!eye) throw Error("Missing inspection camera");
           const rays =
             room === "dooku"
@@ -114,8 +125,7 @@ describe("Invisible Hand embedded Levels", () => {
                   [-0.004, -0.36],
                   [0.002, -0.386],
                 ];
-          const hits = rays.map(([dx, dy]) => firstStock(result.meshes, eye, dx ?? NaN, dy ?? NaN));
-
+          const hits = rays.map(([dx, dy]) => firstStock(model.meshes, eye, dx ?? NaN, dy ?? NaN));
           expect(
             hits.some(
               (h) =>
@@ -123,11 +133,21 @@ describe("Invisible Hand embedded Levels", () => {
             ),
           ).toBe(true);
         }
-      expect(result.stage?.camera?.slice(0, 3)).toEqual([
-        0,
-        68 + 0.87 * (196.1 + 0.82 * 2.4 - 68),
-        -355.4 + 1.06 * 8,
-      ]);
+      }
+      if (lod === "far") {
+        for (const m of result)
+          expect(m.meshes.reduce((sum, mesh) => sum + mesh.indices.length / 3, 0)).toBeLessThan(
+            65536,
+          );
+        const outer = await hand.build({ ...base, ...p, lod, interiorView: "exterior" });
+        expect(outer.stage).toBeUndefined();
+        const stock = await hand.build({ ...base, ...p, lod, embeddedLevels: false });
+        const geom = (meshes: readonly GalleryMesh[]) =>
+          meshes
+            .filter((m) => !m.part.startsWith("interior."))
+            .map((m) => [m.part, m.positions, m.indices]);
+        expect(geom(outer.meshes)).toEqual(geom(stock.meshes));
+      }
     },
     120000,
   );

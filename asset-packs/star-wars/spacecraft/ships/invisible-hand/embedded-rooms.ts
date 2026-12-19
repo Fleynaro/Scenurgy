@@ -11,7 +11,7 @@ type Mount = { base: Vec3; scale: Vec3 };
  * keep their furniture, openings and aspect; they never stretch to span the vessel. */
 const mounts: Record<HandRoom, Mount> = {
   grievous: { base: [0, 40.55, 360.0], scale: [0.56, 0.72, 1.05] },
-  dooku: { base: [0, 196.1, -355.4], scale: [0.67, 0.82, 1.06] },
+  dooku: { base: [0, 196.1, -357.8], scale: [0.67, 0.82, 1.06] },
   escape: { base: [0, 31.7, 332], scale: [1, 1, 1] },
 };
 export function handRoomPoint(room: HandRoom, local: Vec3, p: Shape): Vec3 {
@@ -64,23 +64,31 @@ function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
       : {}),
   };
 }
-/** The real Levels sources, with no background/cutaway/transfer modules:
- * source optics therefore show the same exterior scene as the cockpit. */
-export async function buildHandRooms(lod: Detail, p: Shape): Promise<GalleryMesh[]> {
-  const [{ buildCommandBridgeScene }, { buildGeneralsQuarters }, { buildEscapePodScene }] =
-    await Promise.all([
-      import("../../../levels/invisible-hand/command-bridge/scene"),
-      import("../../../levels/invisible-hand/generals-quarters/assemble"),
-      import("../../../levels/invisible-hand/escape-pod-gallery/scene"),
-    ]);
-  const [bridge, salon, pods] = await Promise.all([
-    buildCommandBridgeScene(lod, { shell: { cutaway: false, spaceView: false, sealed: true } }),
-    buildGeneralsQuarters(lod, { approach: false, cutaway: false, stars: false }),
-    buildEscapePodScene(lod, { corridor: { bays: 3 }, cutaway: false }),
+/** Only project the visible bridge. The other station keeps its exterior
+ * profile and need not build the internal furniture for this view. */
+export async function buildHandRooms(
+  lod: Detail,
+  p: Shape,
+  bridge?: Exclude<HandRoom, "escape">,
+): Promise<GalleryMesh[]> {
+  const [rooms, pods] = await Promise.all([
+    bridge === "grievous"
+      ? import("../../../levels/invisible-hand/command-bridge/scene").then((m) =>
+          m.buildCommandBridgeScene(lod, {
+            shell: { cutaway: false, spaceView: false, sealed: true },
+          }),
+        )
+      : bridge === "dooku"
+        ? import("../../../levels/invisible-hand/generals-quarters/assemble").then((m) =>
+            m.buildGeneralsQuarters(lod, { approach: false, cutaway: false, stars: false }),
+          )
+        : undefined,
+    import("../../../levels/invisible-hand/escape-pod-gallery/scene").then((m) =>
+      m.buildEscapePodScene(lod, { corridor: { bays: 3 }, cutaway: false }),
+    ),
   ]);
   return [
-    ...bridge.meshes.map((m) => mountMesh("grievous", m, p)),
-    ...salon.meshes.map((m) => mountMesh("dooku", m, p)),
+    ...(bridge && rooms ? rooms.meshes.map((m) => mountMesh(bridge, m, p)) : []),
     ...pods.meshes.map((m) => mountMesh("escape", m, p)),
   ];
 }
