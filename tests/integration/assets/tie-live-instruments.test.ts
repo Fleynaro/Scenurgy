@@ -1,3 +1,4 @@
+import { occludedInstruments } from "./tie-live-sightlines";
 import { describe, it, expect } from "vitest";
 import { buildTieFighter } from "../../../asset-packs/star-wars/spacecraft/ships/tie-fighter";
 import { buildTieInterceptor } from "../../../asset-packs/star-wars/spacecraft/ships/tie-interceptor";
@@ -26,6 +27,7 @@ describe("three fitted Imperial workstations", () => {
           expect(screens).toHaveLength(level === 2 ? 0 : n);
           expect(screens.every((s) => s.indexCount === 6)).toBe(true);
           if (level < 2) {
+            expect(occludedInstruments(model.meshes, model.anchors.eye!)).toEqual([]);
             for (const owner of [
               "live.stick.leftGrip",
               "live.stick.rightGrip",

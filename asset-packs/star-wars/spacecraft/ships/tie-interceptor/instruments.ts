@@ -14,11 +14,11 @@ export function interceptorInstruments(
 ) {
   const s = station(p, l, put, q);
   s.crt("target", 0.06, -0.096, 0.678, 0.317, 0.231, 0.03, 0.095);
-  s.crt("radar", -0.328, -0.193, 0.589, 0.215, 0.171, -0.32, 0.19);
+  s.crt("radar", -0.372, -0.126, 0.589, 0.215, 0.171, -0.32, 0.19);
   s.crt("energy", 0.332, -0.129, 0.604, 0.125, 0.256, 0.32, 0.06);
   s.lamp("threat", -0.075, 0.047, 0.68);
   s.lamp("boost", 0.33, 0.028, 0.61);
-  s.lamp("damage", -0.348, -0.082, 0.616);
+  s.lamp("damage", -0.390, -0.018, 0.616);
   s.yoke("pursuit");
   s.throttle(-0.39, 0.11, false);
   s.rack(-1, 4, false);
