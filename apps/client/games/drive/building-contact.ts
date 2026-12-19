@@ -28,11 +28,14 @@ const deck = new Set([
   "FloorSlab",
   "StairLanding",
   "StairTread",
+  "EntryStep",
   "Landing",
   "Deck",
   "WingSlab",
   "BridgeDeck",
   "LinkDeck",
+  "MarketFloor",
+  "CourtSlab",
 ]);
 const barrier = new Set([
   "Partition",
@@ -43,6 +46,26 @@ const barrier = new Set([
   "WindowPane",
   "Column",
   "WallPier",
+  "Spandrel",
+  "DoorFrame",
+  "DoorLeaf",
+  "DoorPanel",
+  "WallPanel",
+  "Balustrade",
+  "BalconyDoor",
+  "BalconyScreen",
+  "NewelPost",
+  "GateTrack",
+  "MarketColumn",
+  "MarketCounter",
+  "StallCase",
+  "StallScreen",
+  "StallFrame",
+  "CounterTop",
+  "AthleticCladding",
+  "GymFacade",
+  "CornerPost",
+  "GablePost",
   "Lintel",
   "RoofDeck",
   "ElevatorShaft",
@@ -93,7 +116,7 @@ export function* buildingContact(
   const result: BuildingBlock[] = [];
   let base = false,
     wall = false,
-    room = false,
+    access = false,
     budget = 32;
   const count = new Map<string, number>();
   for (const mesh of item.meshes)
@@ -111,8 +134,20 @@ export function* buildingContact(
         const block = prism(item, mesh, range.firstIndex + j, memberId(item, range.slot, n));
         if (!block) continue;
         base ||= deck.has(role) && block.yMin <= item.at.y + 0.001;
-        wall ||= role === "ExteriorWall";
-        room ||= role === "Partition";
+        wall ||=
+          role === "ExteriorWall" ||
+          role === "WallPier" ||
+          role === "WallPanel" ||
+          role === "MarketColumn" ||
+          role === "GymFacade";
+        // Open production and exhibition halls can omit all internal
+        // partitions. Their portal frame or shutter guides survive the survey.
+        access ||=
+          role === "Partition" ||
+          role === "DoorFrame" ||
+          role === "GateTrack" ||
+          role === "MarketFloor" ||
+          role === "CourtSlab";
         result.push({
           ...block,
           building: item.id,
@@ -124,5 +159,5 @@ export function* buildingContact(
         if (result.length > 16384) throw RangeError("Interior exceeds drive obstacle budget");
       }
     }
-  return remnants.has(item) || (base && wall && room) ? result : undefined;
+  return remnants.has(item) || (base && wall && access) ? result : undefined;
 }

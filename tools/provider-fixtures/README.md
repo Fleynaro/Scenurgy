@@ -171,3 +171,10 @@ After `npm run build`, run `npx playwright test motion.spec.ts` to check the edi
 ## Interior inspection
 
 For a regional family with a gallery module and an `interior` toggle, start `npm run dev -- --port 5186 --strictPort`. Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia khrushchyovka 0`. The [capture](interior-views.mjs) loads the first native card in that folder, installs the requested preset at all three LODs, waits for HD shaders, and records the four sides, perspective and installed camera locations. PNGs and a contact sheet go to the ignored `test-results/interiors` tree. Only promote individually inspected images. The fixture measures core streams and draws, with no mobile or gameplay claims.
+
+Pass `--resident` after the preset number to inspect a Buildings occupied
+projection with its real doorstep camera. For example, run
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs buildings houses 0 --resident`
+against the development server on port 5186. This invokes the same native
+survey as explicit vector occupancy, with the selected gallery dimensions.
+The separate vector tests check actual resolver admission and contacts.

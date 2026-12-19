@@ -26,7 +26,7 @@ try {
   await page.goto("http://127.0.0.1:5186/interior-fixture.html");
   const source = "/@fs/" + resolve("asset-packs", pack, model, "gallery.ts").replaceAll("\\", "/");
   await page.evaluate(
-    async ({ source, index }) => {
+    async ({ source, index, model, resident }) => {
       const [{ createViewer }, { default: cards }] = await Promise.all([
         import("/gallery/rendering/index.ts"),
         import(source),
@@ -44,7 +44,13 @@ try {
       });
       const card = cards[0];
       window.install = async (lod) => {
-        const m = await card.build({ ...card.presets[Number(index)].values, interior: true, lod });
+        const values = { ...card.presets[Number(index)].values, interior: true, lod };
+        const { seed, lod: distance, cutaway, ...pins } = values;
+        const m = resident
+          ? await (
+              await import(source.replace("/" + model + "/gallery.ts", "/gallery.ts"))
+            ).residentInteriors[model](pins, seed, ["near", "mid", "far"].indexOf(distance))
+          : await card.build(values);
         viewer.setModel(m, true);
         await viewer.draw();
         return {
@@ -70,7 +76,7 @@ try {
       };
       window.release = () => viewer.dispose();
     },
-    { source, index },
+    { source, index, model, resident: process.argv.includes("--resident") },
   );
   const images = [];
   for (const lod of ["near", "mid", "far"]) {

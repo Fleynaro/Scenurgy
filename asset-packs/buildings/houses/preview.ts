@@ -1,3 +1,4 @@
+import { residentStock } from "../resident";
 import { apertures } from "../surface";
 import type {
   GalleryGeometryQuality,
@@ -141,5 +142,17 @@ export async function preview(
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
       "Stair treads": d.shapes.filter((s) => s.type === "StairTread").length,
     },
+  });
+}
+
+/** @param pins - Admitted family controls without gallery presentation fields.
+ * @param seed - Resolved variation seed. @param tier - Resident distance tier.
+ * @returns Open passages and measured interior stock in native coordinates. */
+export async function walkable(pins: unknown, seed: number, tier: number) {
+  const p = decodeHouse(pins);
+  const variation = await variationKey(parseWorldSeed(seed), legacyHouses.provider);
+  const d = survey(p, variation, 0, true, false, tier > 0);
+  return residentStock(d, palette(p), substances(p), tier, {
+    position: [0, p.plinth, p.depth / 2], yaw: 0,
   });
 }

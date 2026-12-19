@@ -54,3 +54,16 @@ export default stagedGallery(inspect, { profile: "landscape" });
 export async function streetHouse(values: GalleryValues) {
   return (await import("./houses/preview")).preview(values, false, "standard", true);
 }
+
+/** Native occupied projections are lazy like the corresponding inspection
+ * cards. Only the selected builder pays for a full access survey in a worker. */
+export const residentInteriors = {
+  houses: async (pins: unknown, seed: number, tier: number) =>
+    (await import("./houses/preview")).walkable(pins, seed, tier),
+  apartments: async (pins: unknown, seed: number, tier: number) =>
+    (await import("./apartments/preview")).walkable(pins, seed, tier),
+  commercial: async (pins: unknown, seed: number, tier: number) =>
+    (await import("./commercial/preview")).walkable(pins, seed, tier),
+  industrial: async (pins: unknown, seed: number, tier: number) =>
+    (await import("./industrial/preview")).walkable(pins, seed, tier),
+};

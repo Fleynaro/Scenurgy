@@ -200,3 +200,19 @@ window or texture per building is needed.
 ![Street-level comparison: the previous blank entrance and bedroom windows, a signed grill with dining tables, a folded museum facade and the grill at night](civic-street.jpg)
 
 Babylon WebGL2, HD materials and native Far geometry (LOD 2), four uncropped 960 × 540 views. The top row compares the same street, camera and hour before and after the change. The bottom row shows a museum on another block and the same grill at 23:00. Restaurant tables, displays and mixed lighting behind these windows are optical rooms, not accessible interiors. See the [plot and address audit](../../generation/resolver/civic.md) for the sampling method.
+
+## Occupied vector projection
+
+With explicit `interior: true`, the [registered worker projection](../README.md#occupied-neighbourhoods)
+keeps the surveyed openings, decks and damage owners at all three distances.
+Office room banks line the public aisle. An open exhibition programme can have no partitions at all.
+The ordinary Models cutaway and interactive door settings are independent.
+A resident entry is open. It does not require a live door action.
+
+![Occupied ground entrance](resident.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs buildings commercial 0 --resident`
+from the repository root with Vite on port 5186. Preset 0 at Near, Mid and
+Far produced 256,908 / 256,716 / 219,252 triangles in the HD studio. Repeat with index 1
+for a second design. See the [walk replay](../../../tests/integration/vector/occupied-stock.test.ts)
+for measured admission and collision checks.

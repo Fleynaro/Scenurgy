@@ -107,3 +107,19 @@ and [separate personnel entrances alongside freight doors](https://www.premierin
 The vector native contact regression is `russian-industrial-staff.test.ts`;
 visual evidence must be captured as the actual site, not inferred from
 ingredient preferences. No regulatory or in-game staff AI claim.
+
+## Occupied vector projection
+
+With explicit `interior: true`, the [registered worker projection](../README.md#occupied-neighbourhoods)
+keeps the surveyed openings, decks and damage owners at all three distances.
+The primary gate opens to the working hall. Rear service partitions, stairs and freight shafts follow the hall programme.
+The ordinary Models cutaway and interactive door settings are independent.
+A resident entry is open. It does not require a live door action.
+
+![Occupied ground entrance](resident.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs buildings industrial 0 --resident`
+from the repository root with Vite on port 5186. Preset 0 at Near, Mid and
+Far produced 34,444 / 33,772 / 29,788 triangles in the HD studio. Repeat with index 1
+for a second design. See the [walk replay](../../../tests/integration/vector/occupied-stock.test.ts)
+for measured admission and collision checks.

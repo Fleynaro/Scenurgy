@@ -107,3 +107,25 @@ from off to the installed, weathered rating. A fully failed bank, unlit trim
 or a soffit sharing light-coloured paint is not rewired as a lamp. These are
 emissive surfaces, not additional point lights or a power-grid simulation.
 See [the integration checks](../../tests/integration/assets/built-emitter-banks.test.ts).
+
+## Occupied neighbourhoods
+
+An explicit vector pin such as `{ "classId":"commercial", "params":{"interior":true,
+"purpose":"office","width":30,"depth":22,"floors":3} }` uses the ordinary
+[resolver](../generation/resolver/buildings.ts) in the generation worker. Each
+[registered projection](gallery.ts) runs its own decoded survey with real
+openings and the normal seeded choices, then [binds stock](resident.ts) to
+the emitted semantic ranges. [Houses](houses/README.md), [apartments](apartments/README.md),
+[commercial](commercial/README.md) and [industrial](industrial/README.md)
+document individual layout controls. Explicit unfinished frames and occupancy
+conflict. Omitting the pin retains the ordinary street cost policy.
+
+[Closed decks](apartments/interior/tiles.ts) preserve the floor plan's voids.
+The bounded sweep can leave a narrow sloped rim of visual triangles next to
+the facade. Only upright prisms provide walking support. Distance tiers omit
+fittings then window trim while keeping actor contact and damage geometry
+for occupied routes. Cost scales with occupied floors and facade bays.
+Large towers can exceed page admission, even at Far. The [replay](../../tests/integration/vector/occupied-stock.test.ts)
+compares all contacts across tiers, measures buffers, crosses thresholds,
+ascends the first flight and damages room walls. It does not certify every
+possible seed or an end-to-end route between every pair of rooms.

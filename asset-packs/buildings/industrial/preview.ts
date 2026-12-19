@@ -1,3 +1,4 @@
+import { residentStock } from "../resident";
 import { apertures } from "../surface";
 import type {
   GalleryGeometryQuality,
@@ -101,4 +102,14 @@ export async function preview(
       "Visible parts": new Set(d.shapes.map((s) => s.id)).size,
     },
   });
+}
+
+/** @param pins - Admitted family controls without gallery presentation fields.
+ * @param seed - Resolved variation seed. @param tier - Resident distance tier.
+ * @returns Open passages and measured interior stock in native coordinates. */
+export async function walkable(pins: unknown, seed: number, tier: number) {
+  const p = decodeIndustrial(pins);
+  const variation = await variationKey(parseWorldSeed(seed), "buildings:industrial");
+  const { d, entries } = survey(p, variation, 0);
+  return residentStock(d, palette(p), substances(p), tier, entries[0]);
 }
