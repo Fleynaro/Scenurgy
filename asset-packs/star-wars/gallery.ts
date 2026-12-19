@@ -4,6 +4,7 @@ import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenur
 import { cityCards } from "./city";
 import { terrainCards } from "./levels/mustafar/terrain";
 import { mustafarCards } from "./levels/mustafar";
+import { mb2StarDestroyerCard } from "./levels/mb2-sdestroyer";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -140,6 +141,7 @@ const cards: readonly GalleryBuilder[] = [
   ...cityCards,
   ...terrainCards,
   ...mustafarCards,
+  mb2StarDestroyerCard,
   ...localStormtrooper(),
   powerHallGallery,
   theedPalaceGallery,
@@ -239,7 +241,7 @@ import { finishInspection } from "./shared/finish";
 // anchored furniture. Loose fittings with authored inspection geometry
 // must project the *selected* optical ranges, not rebuild at Standard.
 function withLevelDamage(card: GalleryBuilder) {
-  if (card.category !== "Levels") return card;
+  if (card.category !== "Levels" || card === mb2StarDestroyerCard) return card;
   if (card.buildGeometry)
     return withGalleryFracture(card, async (model) => {
       const { interiorProjection } = await import("./levels/shared/fracture");

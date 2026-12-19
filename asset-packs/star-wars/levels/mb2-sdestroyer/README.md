@@ -1,8 +1,15 @@
 # SDestroyer modular level study
 
-**Private local checkpoint; not a complete map, registered Models card,
-or redistributable asset.** The source had no ownership or license metadata.
-Keep source and derivative files local until per-map rights are confirmed.
+## Public draft
+
+In Models, open **Star Wars → Levels → Star Destroyer · MB2 (draft)** or
+`/models.html?model=star-wars%2Fmb2-sdestroyer-level`. The app uses the
+existing modular layout and built-in procedural materials, not the original
+source archive. Inspect Near, Mid or Far geometry and the two authored
+preview hatches. Models' Flight mode offers free-camera inspection. This is
+not an installed player-controlled World or a complete reconstruction.
+
+The original survey archive has no ownership or license metadata and is not included. The Models draft only loads the authored procedural implementation below.
 The builder does not load the GLB, other source meshes, original image
 textures, lightmaps, UVs, vertex colours, or animated controllers.
 

@@ -25,6 +25,7 @@
     "./levels/jedi-temple/towers": "./levels/jedi-temple/towers/index.ts",
     "./levels/death-star/station": "./levels/death-star/station/index.ts",
     "./levels/death-star/flight": "./levels/death-star/flight.ts",
+    "./levels/mb2-sdestroyer": "./levels/mb2-sdestroyer/index.ts",
     "./levels/mustafar": "./levels/mustafar/index.ts",
     "./levels/mustafar/terrain": "./levels/mustafar/terrain/index.ts",
     "./spacecraft/laat-cabin": "./spacecraft/ships/laat/inspection.ts",

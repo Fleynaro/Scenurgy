@@ -1657,6 +1657,11 @@
       "sha256": "407276ab8e527c69023906f13e49f4bb71b673c15634d174c5c7c4594f880287"
     },
     {
+      "key": "star-wars/mb2-sdestroyer-level",
+      "image": "asset-packs/star-wars/levels/mb2-sdestroyer/models-draft.jpg",
+      "sha256": "4955b359ad639591bc0fbd256248fba818dfbe6ad3cae5c6d40ba9356976518a"
+    },
+    {
       "key": "star-wars/millennium-falcon",
       "image": "asset-packs/star-wars/spacecraft/ships/millennium-falcon/hd.jpg",
       "sha256": "701f6b11287c3d410cc3049c8d324d90cc6af5818ad731cfb23090d3f9503132"
