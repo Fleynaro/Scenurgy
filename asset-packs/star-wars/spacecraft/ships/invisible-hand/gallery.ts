@@ -1,4 +1,4 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryField } from "@scenurgy/asset-sdk";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { carrierFields, levels } from "../../shared/carrier-gallery";
 import { decodeHandParameters, defaults, liveries, providenceDesign, ranges } from "./parameters";
@@ -10,9 +10,33 @@ const exteriorFields = carrierFields(ranges, liveries, {
   insignia: "Separatist insignia",
 });
 
+const inspectionFields: readonly GalleryField[] = [
+  {
+    key: "embeddedLevels",
+    kind: "toggle",
+    label: "Embed bridge and escape-pod levels",
+    group: "Interior",
+  },
+  {
+    key: "interiorView",
+    kind: "select",
+    label: "Inspection camera",
+    group: "Interior",
+    options: [
+      { value: "exterior", label: "Exterior" },
+      { value: "grievous", label: "Grievous bridge" },
+      { value: "dooku", label: "Dooku observation salon" },
+      { value: "escape", label: "Escape-pod gallery" },
+      { value: "grievous-bow", label: "Grievous: look across bow" },
+      { value: "dooku-bow", label: "Dooku: look across bow" },
+    ],
+  },
+];
+
 const standard = {
   ...defaults,
   embeddedLevels: false,
+  dressedHangar: false,
   interiorView: "exterior",
   seed: 1729,
   lod: "near",
@@ -29,31 +53,28 @@ export default {
   featured: true,
   fields: [
     ...exteriorFields,
+    ...inspectionFields.map((field) =>
+      field.key === "interiorView" && field.kind === "select"
+        ? { ...field, options: [...field.options, { value: "hangar", label: "Main hangar" }] }
+        : field,
+    ),
     {
-      key: "embeddedLevels",
+      key: "dressedHangar",
+      label: "Original Levels hangar dressing",
       kind: "toggle",
-      label: "Embed bridge and escape-pod levels",
       group: "Interior",
-    },
-    {
-      key: "interiorView",
-      kind: "select",
-      label: "Inspection camera",
-      group: "Interior",
-      options: [
-        { value: "exterior", label: "Exterior" },
-        { value: "grievous", label: "Grievous bridge" },
-        { value: "dooku", label: "Dooku observation salon" },
-        { value: "escape", label: "Escape-pod gallery" },
-        { value: "grievous-bow", label: "Grievous: look across bow" },
-        { value: "dooku-bow", label: "Dooku: look across bow" },
-      ],
+      help: "Add the original Episode III parked craft, droids and maintenance equipment at Near/Mid.",
     },
   ],
   previousSettings: [
     {
       fields: exteriorFields,
-      additions: { embeddedLevels: false, interiorView: "exterior" },
+      additions: { embeddedLevels: false, interiorView: "exterior", dressedHangar: false },
+      alsoDestructible: true,
+    },
+    {
+      fields: [...exteriorFields, ...inspectionFields],
+      additions: { dressedHangar: false },
       alsoDestructible: true,
     },
   ],
@@ -69,6 +90,11 @@ export default {
       description:
         "Fit the two bridges and escape-pod gallery in the actual ship. Select an interior camera to inspect them.",
       values: { ...standard, embeddedLevels: true, interiorView: "grievous" },
+    },
+    {
+      name: "Dressed main hangar",
+      description: "The original Levels arrangement with parked Eta-2s, MTT and service equipment.",
+      values: { ...standard, dressedHangar: true, interiorView: "hangar" },
     },
     {
       name: "Blockade stripes",
@@ -96,7 +122,7 @@ export default {
       import("../../../index"),
       import("./materials"),
     ]);
-    const { seed, lod, interiorView, ...params } = values;
+    const { seed, lod, interiorView, dressedHangar, ...params } = values;
     const level = levels.findIndex((entry) => entry.value === lod) as 0 | 1 | 2;
     const extent = Number(params.length);
     const exterior = await buildGalleryProvider(
@@ -109,9 +135,20 @@ export default {
       { min: [-extent, -extent, -extent], max: [extent, extent, extent] },
     );
     const shape = decodeHandParameters(params);
-    const { buildEmbeddedHandHangar } = await import("./embedded-hangar");
-    const hangar = await buildEmbeddedHandHangar(level, shape);
-    if (!shape.embeddedLevels) return { ...exterior, meshes: [...exterior.meshes, ...hangar] };
+    const { buildEmbeddedHandHangar, handHangarStage } = await import("./embedded-hangar");
+    const hangar = await buildEmbeddedHandHangar(level, shape, dressedHangar === true);
+    const hull = {
+      ...exterior,
+      meshes: [...exterior.meshes, ...hangar],
+      ...(dressedHangar === true && {
+        facts: {
+          ...exterior.facts,
+          "Hangar dressing": level === 2 ? "Simplified at Far" : "Episode III Levels",
+        },
+      }),
+      ...(interiorView === "hangar" && { stage: handHangarStage(shape) }),
+    };
+    if (!shape.embeddedLevels) return hull;
     const { buildHandRooms, handRoomStage } = await import("./embedded-rooms");
     const rooms = await buildHandRooms(level, shape);
     const view =
@@ -121,9 +158,9 @@ export default {
           ? "dooku"
           : interiorView;
     return {
-      ...exterior,
-      meshes: [...exterior.meshes, ...hangar, ...rooms],
-      facts: { ...exterior.facts, "Embedded rooms": 3 },
+      ...hull,
+      meshes: [...hull.meshes, ...rooms],
+      facts: { ...hull.facts, "Embedded rooms": 3 },
       ...(view === "grievous" || view === "dooku" || view === "escape"
         ? { stage: handRoomStage(view, shape, view !== interiorView) }
         : {}),

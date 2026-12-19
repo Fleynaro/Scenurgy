@@ -63,6 +63,14 @@ Use **Inspection camera** to move between the three rooms, or select **Grievous:
 
 Captured in the Windows Babylon Models viewer, seed 1729, Near/Standard, Embedded decks preset. The two exterior-overlook shots use the named camera controls above, not a second model or projected sky photograph.
 
+## Main hangar dressing
+
+Select **Dressed main hangar**, or enable **Interior → Original Levels hangar dressing** independently of **Embed bridge and escape-pod levels**. Choose **Inspection camera → Main hangar** to view both parking ranks across the bay. The exact Episode III Levels recipe supplies the two Eta-2s, MTT, static droids, and mounted service equipment. None of the duplicated architecture, fake sky, or optional approach corridors is added. The same open, permeable field stays in front of this variant; Near and Mid display the equipment, while Far keeps the structural bay and field only.
+
+**Hull → Hangar opening** slides ten physical leaves per side into their tracks. At 0% the steel closes the aperture; at 100% the unchanged pressure field is visible and traversable. This is a carrier control, not a feature of the room layout.
+
+For actual boarding, use **Approach Invisible Hand hangar** in [SpaceSim](../../../../../apps/client/games/space/README.md#invisible-hand-boarding-free-flight). The flight path and the on-foot view share one Babylon scene. See the [placement and clear-lane integration test](../../../../../tests/integration/assets/invisible-hand-hangar-dressing.test.ts).
+
 ## Flight: occupied stock and open bays
 
 Enable **Destructible** on the exterior card and enter **Flight**. The flight deck is real geometry. Its unobstructed volume follows the beam and length settings even with the shutters closed. The hangar is visible even with the two bridges and escape-pod gallery switched off.
