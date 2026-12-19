@@ -5,8 +5,9 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { ComputePool } from "../compute/compute-pool";
 import type { ComputeWorkerPort } from "../compute/compute-pool";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
-import type { PageWork } from "./generation.worker";
-import { readPacket, packetBytes, PAGE_BYTE_BUDGET_MESSAGE } from "./packet";
+import type { BuildingDelta, Breach } from "@scenurgy/asset-runtime";
+import type { BreachWork, PageWork } from "./generation.worker";
+import { measureBuilding, readPacket, packetBytes, PAGE_BYTE_BUDGET_MESSAGE } from "./packet";
 import type { Packet, PacketSky, Stamp } from "./packet";
 import { pageKey, visiblePages, windowBounds } from "./window";
 
@@ -143,6 +144,37 @@ export class VectorGateway {
   /** During initial City mount the non-active planner holds no authority over the admitted packet. */
   releaseIdleWorkers() {
     if (!this.active) this.pool.retireUnusedRealm();
+  }
+
+  /** @param target - Currently visible instance, never the whole page.
+   * @param hit - Local-space impact. @param signal - Mount and stream lifetime.
+   * @returns A validated, still unpublished candidate and its resident charge. */
+  async breach(target: Instance, hit: Breach, signal: AbortSignal) {
+    const span = this.telemetry.start("city.breach", { occurrence: target.id, provider: target.providerId });
+    let ok = false;
+    try {
+      signal.throwIfAborted();
+      const input: BreachWork = {kind:"building.breach",meshes:target.meshes,hit,trace:this.telemetry.inject(span)};
+      const reply = await this.pool.submit({
+        key: "breach/" + target.id, priority: 3, portable: true,
+        reserveBytes: 3 * LIMITS.pageBytes, input, signal,
+        decode(value) {
+          const delta = value as BuildingDelta;
+          if (!delta || !Array.isArray(delta.meshes) || !Array.isArray(delta.debris) ||
+              delta.debris.length > 48 || !Number.isSafeInteger(delta.changed) || delta.changed < 0 ||
+              !Number.isSafeInteger(delta.panes) || delta.panes < 0 || delta.panes > delta.changed ||
+              delta.debris.some(b => typeof b.stock !== "string" ||
+                ![b.x,b.z,b.yMin,b.yMax,b.halfWidth,b.halfLength,b.yaw].every(Number.isFinite) ||
+                b.halfWidth <= 0 || b.halfLength <= 0 || b.yMax <= b.yMin))
+            throw Error("Invalid building replacement");
+          return {delta, bytes:measureBuilding(delta.meshes,false).bytes};
+        }
+      });
+      ok = true;
+      return reply;
+    } finally {
+      this.telemetry.finish(span,signal.aborted?"cancelled":ok?"ok":"error");
+    }
   }
 
   dispose() {

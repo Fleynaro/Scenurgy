@@ -751,3 +751,13 @@ retain the same surveyed joints. The layout adds a reachable turning
 walk, not a second bridge or a connected path to every lower riverbank.
 Existing upper walks, route widths, authored water levels and bridges
 retain their original ownership.
+
+### Native building edits
+
+The City session submits one current occurrence through [the gateway](gateway.ts)
+to [the same persistent worker](generation.worker.ts). The worker validates
+stock, subtracts local damage and transfers owned channels. [Packet accounting](packet.ts)
+includes semantic ranges and the full backing stores. Terrain, mapped sheets,
+flow fields and horizon profiles are outside this operation. A rejected or
+aborted response has no authority over a live lease. Reproduce admission and
+malformed-channel cases with `npx vitest run tests/integration/vector/building-walk.test.ts`.

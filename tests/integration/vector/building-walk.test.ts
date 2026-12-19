@@ -1,3 +1,5 @@
+import { measureBuilding } from "../../../apps/client/generation/packet";
+import { remnant } from "../../../apps/client/games/drive/building-contact";
 import { breachBuilding } from "@scenurgy/asset-runtime";
 import { describe, it, expect } from "vitest";
 import { createResolver, type Instance } from "@scenurgy/generation-pack";
@@ -112,11 +114,31 @@ describe("walkable building packets", () => {
       );
     expect(crossing(item.meshes)).toBe(true);
     expect(crossing(cut.meshes)).toBe(false);
-    ground.replace({
-      center: { x: 0, z: 0 },
-      radius: 0,
-      instances: [{ ...item, meshes: cut.meshes }],
-    });
+    const measured = measureBuilding(cut.meshes, true);
+    expect(measured.transfers.length).toBeGreaterThan(0);
+    expect(measured.bytes).toBeLessThan(16 * 1024 * 1024);
+    expect(() =>
+      measureBuilding([{ ...cut.meshes[0]!, indices: new Uint32Array([0, 1, 1e9]) }], true),
+    ).toThrow();
+    const damaged = remnant(item, cut.meshes);
+    const frame = { center: { x: 0, z: 0 }, radius: 0 as const, instances: [damaged] };
+    const original = ground.stats;
+    const cancelledCook = ground.prepareBreach(frame, damaged);
+    cancelledCook.next();
+    ground.cancel();
+    for (const _ of cancelledCook) {
+      /* stale work cannot stage a lease */
+    }
+    expect(() => ground.commit(frame)).toThrow();
+    expect(ground.stats).toEqual(original);
+    for (const _ of ground.prepareBreach(frame, damaged)) {
+      /* staged only */
+    }
+    expect(standAt(ground, { ...at(2.68, 4.55), y: 5.72, yaw: 0.65 })).toBeUndefined();
+    ground.commit(frame);
+    const complete = new ResidentGround(frame);
+    expect(ground.stats).toEqual(complete.stats);
+    complete.dispose();
     expect(walk(start, 4.3, 4.55).y).toBeCloseTo(5.732, 4);
     const next = breachBuilding(cut.meshes, { point: [2.68, 2.1, 1.3], radius: 1.85 });
     expect(crossing(next.meshes)).toBe(false);

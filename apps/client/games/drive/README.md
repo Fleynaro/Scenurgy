@@ -301,3 +301,17 @@ deferred rendering pass in this profile.
 [Walking replay](../../../../tests/integration/vector/building-walk.test.ts) exercises three placements, a yard entrance, both directions through two stair intervals, a closed partition and a cancelled frame. Run `npx vitest run tests/integration/vector/building-walk.test.ts tests/unit/city-walk.test.ts`. Static gameplay contact does not install Models door controls.
 
 The [shared stock reader](../../../../packages/asset-runtime/damage/building-stock.ts) preserves each upright member orientation after a [structural cut](../../../../packages/asset-runtime/damage/building-breach.ts). A rebuilt contact grid then uses the surviving pieces, including their new side faces.
+
+### Live breach transaction
+
+[Rolling windows](stream.ts) suspend anticipatory loads during damage. The old
+GPU lease and [ground](ground.ts) remain active while the generation pool
+prepares one occurrence. Copying immutable grid references except the struck
+owner avoids rebuilding roads or measuring adjacent buildings. Cancellation
+revokes the staging ticket. The replacement and its contacts publish together
+on GPU readiness. Only validated remnants may lack the original walls.
+A session remembers at most 32 changed occurrences and 32 MiB of replacement
+stock, subject to the resident limit. The current remnant stays at its hit
+detail when revisiting a parcel. A changed identity or over-budget candidate
+is rejected. Closing the game discards this history. See the [walk integration
+test](../../../../tests/integration/vector/building-walk.test.ts).

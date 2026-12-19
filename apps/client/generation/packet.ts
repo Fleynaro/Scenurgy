@@ -69,7 +69,7 @@ export const PAGE_BYTE_BUDGET_MESSAGE = "Invalid vector packet: page byte budget
 /** A short view can hold a much larger allocation alive. Count that allocation
  * exactly once, including maps shared across materials. Estimate metadata in
  * UTF-16 units and reference slots; this is not a measurement of GPU memory. */
-function measure(packet: Packet): Charge {
+function measure(packet: unknown): Charge {
   const memory = new Set<ArrayBuffer>();
   const seen = new Set<object>();
   let bytes = 0;
@@ -443,4 +443,19 @@ export function readPacket(raw: unknown, expected: Stamp, scan: "full" | "frame"
   }
   checked.set(packet, charge);
   return packet;
+}
+
+/** @param meshes - One native occurrence, scoped to the current session.
+ * @param full - The compute worker owns linear vertex checks. The host repeats
+ * stream and offset checks before allowing the candidate onto the GPU.
+ * @returns Unique storage and byte charge including semantic intervals. */
+export function measureBuilding(meshes: readonly ProjectedMesh[], full: boolean) {
+  const charge = measure(meshes);
+  const maps = new GallerySurfaceMapBudget();
+  for (const mesh of meshes) {
+    if (!mesh.surfaces || mesh.surfaceMap || mesh.flow || mesh.courseWidth || mesh.courseProfile || mesh.entryCourses)
+      invalid("unsupported native fracture channels");
+    checkMesh(mesh, maps, full);
+  }
+  return charge;
 }

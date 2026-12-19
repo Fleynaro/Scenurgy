@@ -11,6 +11,17 @@ export interface BuildingBlock extends GroundBlock {
   /** Substance, independent of decorative pigment. */ readonly stock: string;
 }
 
+/** Session-only proof that a surveyed lease lost its walls through admitted
+ * subtraction. A partial builder output must still fail closed on first load. */
+const remnants = new WeakSet<Instance>();
+/** @param item - Original occurrence. @param meshes - Verified surviving batches.
+ * @returns A detached occurrence with no mutable reference to pristine contacts. */
+export function remnant(item: Instance, meshes: Instance["meshes"]): Instance {
+  const next = { ...item, meshes };
+  remnants.add(next);
+  return next;
+}
+
 const deck = new Set([
   "Foundation",
   "Footing",
@@ -113,5 +124,5 @@ export function* buildingContact(
         if (result.length > 16384) throw RangeError("Interior exceeds drive obstacle budget");
       }
     }
-  return base && wall && room ? result : undefined;
+  return remnants.has(item) || (base && wall && room) ? result : undefined;
 }

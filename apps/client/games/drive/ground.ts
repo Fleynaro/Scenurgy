@@ -1,3 +1,4 @@
+import { buildingContact } from "./building-contact";
 import { LIMITS } from "@scenurgy/generation-pack/authoring";
 import type { XZ } from "@scenurgy/generation-pack";
 import type { FrameData } from "../../generation/gateway";
@@ -48,6 +49,25 @@ export class ResidentGround implements DriveGround {
   prepare(frame: GroundFrame): Generator<void> {
     this.cancel();
     return this.stage(frame, this.ticket);
+  }
+
+  /** @param frame - Same-window replacement; terrain and roads remain immutable.
+   * @param item - Verified native remnant already substituted in the candidate.
+   * @returns A cancellable staged index. Never remove live support in place. */
+  *prepareBreach(frame: GroundFrame, item: GroundFrame["instances"][number]): Generator<void> {
+    this.cancel();
+    const token = this.ticket,
+      active = this.active;
+    if (!active || !frame.instances.includes(item)) throw Error("Stale building lease");
+    const members = yield* buildingContact(item);
+    if (!members) throw Error("Missing building contacts");
+    const blocks = yield* active.blocks.withoutBuilding(item.id);
+    for (const [i, body] of members.entries()) {
+      if (!(i % 32)) yield;
+      if (token !== this.ticket) return;
+      blocks.add(body);
+    }
+    if (token === this.ticket) this.pending = { frame, snapshot: { ...active, blocks } };
   }
 
   /** @param frame - Exact source identity. @param token - Revoked on cancel. */

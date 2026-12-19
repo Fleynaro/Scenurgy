@@ -368,6 +368,26 @@ export class BlockGrid {
       for (let col = west; col <= east; col++) this.cells[row * this.size + col]?.push(entry);
   }
 
+  /** @param id - Exact occurrence to remove before installing a verified remnant.
+   * @returns Detached bins with shared immutable entries. Counting the first
+   * southwest reference recovers the member count without a duplicate-id set.
+   * This avoids a new triangle/contact survey of unrelated city blocks. */
+  *withoutBuilding(id: string): Generator<void, BlockGrid> {
+    const next = new BlockGrid(this.bounds);
+    for (const [i, cell] of this.cells.entries()) {
+      if (!(i % 128)) yield;
+      const out = next.cells[i];
+      if (!out) throw Error("Inconsistent contact grid");
+      for (const entry of cell) {
+        if ("building" in entry.body && entry.body.building === id) continue;
+        out.push(entry);
+        next.references++;
+        if (entry.south * this.size + entry.west === i) next.count++;
+      }
+    }
+    return next;
+  }
+
   /** @param x - Global X. @param z - Global Z. @param radius - Local reach.
    * @param removed - Session-local knocked down occurrences. @param visit - Read-only callback.
    * Emit from the southwest bin of the query/body intersection only. This

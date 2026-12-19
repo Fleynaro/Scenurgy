@@ -1,4 +1,13 @@
-import { checkedGraphics, saveDrawDistance, type DriveDisplay, type DriveGraphicsControls } from "./graphics";
+import { LIMITS } from "@scenurgy/generation-pack/authoring";
+import type { Instance } from "@scenurgy/generation-pack";
+import type { Breach } from "@scenurgy/asset-runtime";
+import { remnant } from "./building-contact";
+import {
+  checkedGraphics,
+  saveDrawDistance,
+  type DriveDisplay,
+  type DriveGraphicsControls,
+} from "./graphics";
 import { follow } from "../../generation/follow";
 import type { FrameData, VectorGateway, WindowRequest } from "../../generation/gateway";
 import type { WindowLease, WindowStream } from "../../generation/residency";
@@ -58,6 +67,10 @@ export function rollingWindow(
   initial: WindowLease,
 ) {
   const { stream, gateway, ground, notify } = args;
+  // Session mutations never enter the shared page/template cache. Bound the total
+  // separately so that driving away cannot grant unlimited historical storage.
+  const cuts = new Map<string, { item: Instance; bytes: number }>();
+  let charge = 0;
   let request = args.request;
   let updating = false,
     closed = false;
@@ -84,8 +97,28 @@ export function rollingWindow(
       .generate(candidateRequest, (message) => {
         if (!controller.signal.aborted) progress(message);
       })
-      .then(async (frame) => {
+      .then(async (source) => {
         controller.signal.throwIfAborted();
+        const frame = !cuts.size
+          ? source
+          : {
+              ...source,
+              instances: source.instances.map((item) => {
+                const saved = cuts.get(item.id)?.item;
+                if (!saved) return item;
+                if (
+                  saved.providerId !== item.providerId ||
+                  saved.yaw !== item.yaw ||
+                  saved.at.x !== item.at.x ||
+                  saved.at.z !== item.at.z ||
+                  saved.at.y !== item.at.y
+                )
+                  throw Error("Changed parcel identity during damage replay");
+                return saved;
+              }),
+            };
+        if (source.stats.bytes + charge > LIMITS.residentBytes)
+          throw RangeError("Building history exceeds resident city budget");
         await sliced(ground.prepare(frame), controller.signal);
         args.graphics.prepareSky?.(frame);
         return frame;
@@ -114,13 +147,19 @@ export function rollingWindow(
   const unavailable = () => closed || updating;
   let range = followCurrent();
   const graphics: DriveGraphicsControls = {
-    getGraphics: () => ({ ...args.graphics.current(), lod: request.lod, horizon: request.horizon ?? 0, hour: request.hour }),
+    getGraphics: () => ({
+      ...args.graphics.current(),
+      lod: request.lod,
+      horizon: request.horizon ?? 0,
+      hour: request.hour,
+    }),
     async setGraphics(chosen, progress = notify) {
       if (unavailable()) throw Error("Driving graphics are unavailable.");
       const next = checkedGraphics(chosen);
       const horizon = next.horizon ?? request.horizon ?? 0;
       const hour = next.hour ?? request.hour;
-      const rebuild = next.lod !== request.lod || horizon !== (request.horizon ?? 0) || hour !== request.hour;
+      const rebuild =
+        next.lod !== request.lod || horizon !== (request.horizon ?? 0) || hour !== request.hour;
       updating = true;
       try {
         if (rebuild) {
@@ -146,6 +185,48 @@ export function rollingWindow(
   };
   return {
     graphics,
+    /** @param frame - Current published foreground. @param target - Struck member owner.
+     * @param hit - Local blast position. @returns Only after both lease commits.
+     * A pending follower must never publish pristine geometry over this revision. */
+    async breach(frame: FrameData, target: Instance, hit: Breach) {
+      if (unavailable() || !frame.instances.includes(target)) throw Error("Building unavailable");
+      updating = true;
+      range.close();
+      const controller = (cook = new AbortController());
+      try {
+        const { delta, bytes } = await gateway.breach(target, hit, controller.signal);
+        controller.signal.throwIfAborted();
+        if (!delta.changed) return delta;
+        const total = charge + bytes - (cuts.get(target.id)?.bytes ?? 0);
+        if (
+          total > 2 * LIMITS.pageBytes ||
+          frame.stats.bytes + total > LIMITS.residentBytes ||
+          (cuts.size >= 32 && !cuts.has(target.id))
+        )
+          throw RangeError("Building history budget reached");
+        const item = remnant(target, delta.meshes);
+        const next = {
+          ...frame,
+          instances: frame.instances.map((prior) => (prior === target ? item : prior)),
+        };
+        await sliced(ground.prepareBreach(next, item), controller.signal);
+        args.graphics.prepareSky?.(next);
+        const staged = await stream.prepare(Promise.resolve(next), lease);
+        controller.signal.throwIfAborted();
+        publish(staged);
+        charge = total;
+        cuts.set(item.id, { item, bytes });
+        args.invalidate();
+        return delta;
+      } catch (error) {
+        cancel();
+        throw error;
+      } finally {
+        cook = undefined;
+        updating = false;
+        if (!closed) range = followCurrent();
+      }
+    },
     get updating() {
       return updating;
     },
@@ -163,6 +244,7 @@ export function rollingWindow(
     },
     dispose() {
       closed = true;
+      cuts.clear();
       range.close();
       if (updating) cancel();
       else stream.cancel();

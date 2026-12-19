@@ -10,7 +10,9 @@ import { Telemetry } from "@scenurgy/telemetry";
 import type { TraceCarrier } from "@scenurgy/telemetry";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
 import { isComputeCommand, isWorkerTrace } from "../compute/compute-protocol";
-import { readPacket, buffers, streetFrontFits } from "./packet";
+import type { Breach } from "@scenurgy/asset-runtime";
+import type { Instance } from "@scenurgy/generation-pack";
+import { measureBuilding, readPacket, buffers, streetFrontFits } from "./packet";
 import type { Packet, Stamp } from "./packet";
 import { prepareChannels } from "./channels";
 import { intersects } from "./window";
@@ -100,8 +102,12 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
       ? await (await import("@scenurgy/generation-pack/sky")).skyFor(sky.seed, sky.hour, lod)
       : undefined;
     signal.throwIfAborted();
-    const wire = (result: PageResult): Packet =>
-      ({ stamp, result, elapsedMs: 0, ...(light && { sky: light }) });
+    const wire = (result: PageResult): Packet => ({
+      stamp,
+      result,
+      elapsedMs: 0,
+      ...(light && { sky: light }),
+    });
     const raw: PageResult = sky?.only
       ? { version: 1, page, bounds: pageBounds(page), instances: [], dependencies: [], issues: [] }
       : await runner.session.page(
@@ -111,9 +117,11 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
             ...(crop && { crop }),
             ...(stamp.horizon && { horizon: true }),
             ...(stamp.apron && { apron: stamp.apron }),
-            ...(lod < 2 && !crop && {
-              admitStreetFront: (base: PageResult, detail: PageResult) => streetFrontFits(wire(base), wire(detail)),
-            }),
+            ...(lod < 2 &&
+              !crop && {
+                admitStreetFront: (base: PageResult, detail: PageResult) =>
+                  streetFrontFits(wire(base), wire(detail)),
+              }),
           },
           signal,
         );
@@ -153,12 +161,73 @@ async function run(id: number, work: PageWork, signal: AbortSignal) {
   }
 }
 
+/** Immutable snapshot of just the struck occurrence. Source buffers are cloned
+ * by the worker transport because the old render lease is still drawing them. */
+export interface BreachWork {
+  readonly kind: "building.breach";
+  readonly meshes: Instance["meshes"];
+  readonly hit: Breach;
+  readonly trace: TraceCarrier;
+}
+
+/** @param input - Portable request. @returns Whether this is a finite blast envelope.
+ * Mesh channels are checked separately inside the worker error boundary. */
+function isBreach(input: unknown): input is BreachWork {
+  if (!input || typeof input !== "object") return false;
+  const { kind, meshes, hit, trace } = input as Partial<BreachWork>;
+  return (
+    kind === "building.breach" &&
+    Array.isArray(meshes) &&
+    isWorkerTrace(trace) &&
+    !!hit &&
+    Array.isArray(hit.point) &&
+    hit.point.length === 3 &&
+    hit.point.every(Number.isFinite) &&
+    hit.radius > 0 &&
+    hit.radius <= 8
+  );
+}
+
+/** @param id - Pool ticket. @param work - Scoped transport copy.
+ * @param signal - Session lifetime. @returns After transferring the verified replacement
+ * or reporting a rejected cut. The planner and its source cache stay alive. */
+async function fracture(id: number, work: BreachWork, signal: AbortSignal) {
+  const span = telemetry.start(
+    "building.fracture",
+    { radius: work.hit.radius },
+    telemetry.extract(work.trace),
+  );
+  let ok = false;
+  try {
+    const { breachBuilding } = await import("@scenurgy/asset-runtime");
+    signal.throwIfAborted();
+    measureBuilding(work.meshes, true);
+    const output = breachBuilding(work.meshes, work.hit, signal);
+    const { transfers } = measureBuilding(output.meshes, true);
+    self.postMessage({ kind: "compute.completed", version: 1, id, output }, transfers);
+    ok = true;
+  } catch {
+    self.postMessage({
+      kind: signal.aborted ? "compute.cancelled" : "compute.failed",
+      version: 1,
+      id,
+    });
+  } finally {
+    telemetry.finish(span, signal.aborted ? "cancelled" : ok ? "ok" : "error");
+    if (active?.id === id) active = undefined;
+  }
+}
+
 self.addEventListener("message", (event: MessageEvent<unknown>) => {
   const command = event.data;
   if (!isComputeCommand(command)) return;
   const { id } = command;
   if (command.kind === "compute.cancel") {
     if (active?.id === id) active.controller.abort();
+  } else if (!active && isBreach(command.input)) {
+    const controller = new AbortController();
+    active = { id, controller };
+    void fracture(id, command.input, controller.signal);
   } else if (active || !request(command.input))
     self.postMessage({ kind: "compute.failed", version: 1, id });
   else {

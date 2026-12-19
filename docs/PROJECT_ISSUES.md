@@ -49,7 +49,11 @@ The original room survey is in 45c23ebf7. City placement, dynamic support loss
 and damage updates require independent evidence. The physical replay in
 bcc1fb703 now also exercises [local stock subtraction](../packages/asset-runtime/damage/structural.ts)
 (a321da916) and a newly passable hole through an apartment partition. This is
-direct solver evidence, separate from a live projectile or collapsing span.
+direct solver evidence (ca68bec54), separate from a live projectile or collapsing span.
+The [lease transaction](../apps/client/games/drive/stream.ts) now prepares
+the replacement in the existing worker pool and stages only changed contacts.
+Cancellation and matching full vs incremental grid counts pass the walk replay.
+Remnants are session-only. Visual handoff and mobile latency need gameplay evidence.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).

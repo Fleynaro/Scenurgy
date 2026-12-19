@@ -149,6 +149,7 @@ export async function createDriveStage(
     return {
       initial: current,
       runtime: {
+        get frame() { return activeFrame; },
         graphics,
         scene,
         engine,
