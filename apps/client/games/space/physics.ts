@@ -1,6 +1,7 @@
 import { pilotSlot, battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
+import { PlayerWake } from "./instruments/player-wake";
 import { cockpitLocal, restingControls, type CockpitControls, type CockpitDamage } from "./instruments/telemetry";
 import { FlightSteering } from "./steering";
 import { FlightManeuver, type TrickControls, type TrickView } from "./maneuvers";
@@ -129,8 +130,8 @@ class Ship extends Hull {
   fixtures?: FixtureLedger;
 
   /** @param lanes - Authored NPC stage only. @param i - Non-player occurrence.
-   * @param tick - Current fixed step. Never read the pose of another ship. */
-  stage(lanes: StageLanes, i: number, tick: number) {
+   * @param tick - Current fixed step. @param wake - Optional recorded lane, independent of the scoreboard. */
+  stage(lanes: StageLanes, i: number, tick: number, wake?:PlayerWake) {
     const { motion, point, tangent, bank } = this.stagePilot ??= {
       motion: new StageFlight(),
       point: Vector3.Zero(),
@@ -138,7 +139,8 @@ class Ship extends Hull {
       bank: Quaternion.Identity(),
     };
     this.staged = true;
-    lanes.sample(i, tick, point, tangent, bank);
+    if (wake)wake.stamp(tick,point,tangent,bank);
+    else lanes.sample(i, tick, point, tangent, bank);
     motion.step(
       point.subtractInPlace(this.position), tangent, bank, this.rotation,
       this.velocity, this.spin, this.tuning, this.capital, stepSeconds,
@@ -356,6 +358,7 @@ export class SpaceFlight {
   private tick = 0;
   private nextFlash = 0;
   private clock: BattleClock | undefined;
+  private wake:PlayerWake|undefined;
 
   /** Only the game roster has a win condition. */
   get verdict() {
@@ -403,6 +406,7 @@ export class SpaceFlight {
     this.ships = this.initial.map((s) => new Ship(s));
     const index = pilotSlot(this.battle);
     this.pilot = index === undefined ? undefined : this.ships[index];
+    this.wake = this.battle && !this.battle.observe ? new PlayerWake() : undefined;
     this.clock = this.battle ? new BattleClock(this.battle, this.initial) : undefined;
     for (const [i, ship] of this.ships.entries()) {
       ship.capital = !!this.battle?.parts[i]?.capital;
@@ -449,11 +453,14 @@ export class SpaceFlight {
       throw RangeError("Invalid flight step");
     const pilot = this.pilot;
     this.clock?.lanes.advance(this.tick, this.ships);
+    if(pilot)this.wake?.record(this.tick,pilot);
+    const trailing=this.wake?.active(this.tick,this.ships,!!this.verdict);
     let slices = 1;
     for (const [i, ship] of this.ships.entries()) {
       if (this.tick >= ship.attackingUntil) ship.attackingSlot=undefined;
       ship.begin(ship === pilot && ship.integrity > 0 && !this.verdict ? input : undefined);
-      if (ship !== pilot && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
+      ship.pursuingSlot=i===trailing?0:undefined;
+      if (ship !== pilot && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick, i===trailing?this.wake:undefined);
       const sweepAngle = (ship.helm.length() + ship.spin.length() + Math.abs(ship.autoBankRate)) * dt;
       slices = Math.max(slices, Math.min(4, Math.ceil(sweepAngle / 0.012)));
     }
@@ -478,6 +485,7 @@ export class SpaceFlight {
     const a = this.battle?.parts[cue.from],
       b = this.battle?.parts[cue.to];
     if (!actor || !receiver || !a || !b) return;
+    if(this.battle && cue.to===0 && this.pilot===receiver)this.wake?.invite(cue.from,this.tick,this.battle,receiver,actor);
     actor.attackingSlot = cue.to;
     actor.attackingUntil = this.tick + Math.round(cue.duration * 120);
     const position = plain(mark(actor, a.light ?? a.mark));
@@ -485,7 +493,7 @@ export class SpaceFlight {
       kind: "launch",
       id: actor.id,
       position,
-      end: plain(mark(receiver, b.mark)),
+      end: plain(mark(receiver, (cue.markIndex!==undefined?b.hullMarks?.[cue.markIndex]?.point:undefined)??b.mark)),
       direction: { x: 0, y: 1, z: 0 },
       exchange: cue,
     });
@@ -496,7 +504,8 @@ export class SpaceFlight {
     const actor = this.ships[cue.to],
       slot = this.battle?.parts[cue.to];
     if (!actor?.integrity || !slot) return;
-    const point = mark(actor, slot.mark);
+    const selectedMark=cue.markIndex===undefined?undefined:slot.hullMarks?.[cue.markIndex];
+    const point = mark(actor, selectedMark?.point??slot.mark);
     if (cue.pass) {
       // A terminal story marker, not an impact. Preserve the original HP
       // and leave cut, field, spark, smoke and debris code entirely alone.
@@ -508,7 +517,7 @@ export class SpaceFlight {
       return;
     }
     const normal = point.subtract(actor.position).normalize();
-    this.damage(actor, "hit", point, normal, cue.loss, cue);
+    this.damage(actor, "hit", point, normal, cue.loss, cue,selectedMark?.part);
   };
   /** @param dt - Translate to the next contact in the interval, solve and repeat.
    * Bound the number of simultaneous contacts. Saturation keeps a safe partial

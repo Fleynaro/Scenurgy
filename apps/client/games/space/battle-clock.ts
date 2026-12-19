@@ -12,6 +12,8 @@ export interface Actor {
   readonly shield: number;
 }
 export interface Exchange {
+  /** Stable index into the recipient's launch survey; a scripted paint mark, never a new score. */
+  readonly markIndex?: number;
   readonly from: number;
   readonly to: number;
   readonly loss: number;
@@ -158,6 +160,7 @@ export class BattleClock {
       const pass = !p.capital && !!q && !q.capital && to !== player && !utility(q.duty)
         && this.passGate.admit(to, at, this.lanes.flourish(to, at), this.lanes.flourish(to, at + duration));
       const cue: Exchange = {
+        ...(q?.hullMarks?.length && {markIndex: Math.floor(draw(seed,i,tick+91)*q.hullMarks.length)}),
         from: i,
         to,
         duration,

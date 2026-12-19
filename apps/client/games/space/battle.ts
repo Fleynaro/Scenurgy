@@ -26,7 +26,10 @@ export type Duty =
 
 /** The pack resolves factions before the game begins. The fixed clock only
  * knows allies and rivals; a second copy of a model owns its own score. */
+export interface HullMark { readonly point:Vec3; readonly part:string; }
 export interface Part {
+  /** Optional catalog of surveyed indexed art. A scripted hit uses the same mark for cue and debit. */
+  readonly hullMarks?: readonly HullMark[];
   readonly ally: boolean;
   readonly capital: boolean;
   readonly duty: Duty;

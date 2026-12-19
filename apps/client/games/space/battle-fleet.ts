@@ -1,4 +1,5 @@
 import { battleFormation, type Battle, type Part } from "./battle";
+import { hullMarks } from "./instruments/hull-marks";
 import { roster } from "./battle-roster";
 import { flightFormation, type Vec3 } from "./formation";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -52,16 +53,20 @@ export function castBattle(request: SpaceRequest, hulls: readonly Hull[]): Battl
   if (!battle) return;
   const cards = roster(battle, seed, request.pilot);
   if (cards.length !== hulls.length) throw RangeError("Incomplete flight roster.");
+  const survey = new Map<Hull,ReturnType<typeof hullMarks>>();
   const parts: Part[] = hulls.map((hull, i) => {
     const card = cards[i];
     if (!card || hull.profile.id !== card.id)
       throw RangeError("Fleet identity does not match the era.");
     const socket = hull.groups?.[0]?.anchors[0];
+    let marks=survey.get(hull);
+    if(card.role==="fighter" && !marks) {marks=hullMarks(hull);survey.set(hull,marks);}
     return {
       ally: card.side === battle.side,
       capital: card.role === "capital",
       duty: card.duty,
       mark: marking(hull),
+      ...(marks?.length && {hullMarks:marks}),
       ...(socket && {
         light: {
           x: socket[0] - hull.center[0],
