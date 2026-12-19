@@ -12,7 +12,7 @@ Each edition defines its instrument layout inside its own ship builder, in local
 
 ## Visual references
 
-- [Squadrons cockpit concepts, Christian Robert de Massy](https://crock.artstation.com/projects/J9WXdn): separately identified Fighter, Interceptor and Bomber stations.
+- [Squadrons cockpit concepts, Clément Crocq](https://crock.artstation.com/projects/J9WXdn): separately identified Fighter, Interceptor and Bomber stations.
 - [Lucasfilm: seven insights about Squadrons](https://www.starwars.com/news/7-insights-and-things-to-know-about-star-wars-squadrons): in-engine TIE interior and forward viewport.
 - [Official Squadrons gallery and Hunted](https://www.starwars.com/games-apps/star-wars-squadrons): Imperial pilot close-ups, panel paint, rim lighting and metal fittings.
 - [The Load Screen, native TIE bomber gameplay](https://www.theloadscreen.com/articles/star-wars-squadrons-review): secondary visual reference for the bomber console.

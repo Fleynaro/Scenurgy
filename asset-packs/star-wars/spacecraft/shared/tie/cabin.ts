@@ -211,7 +211,7 @@ export function cabin(
       : put,
     quality,
   );
-  bulkheads(p, l, put, quality);
+  bulkheads(p, l, put, quality, detailed);
   // A raised octagonal equipment rail and eight inset steel vanes are
   // deliberately opaque. The aft enclosure is not a second windshield.
   const centre: Vec3 = [0, cy + 0.012, -0.753];
@@ -609,7 +609,13 @@ function consoles(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQ
 /** Recessed triangular instrument cassettes encircle both ends of the seat.
  * Mirror positions only: the stock and lamp channels remain independently
  * adjustable. The top stays clear for the boarding cylinder. */
-function bulkheads(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
+function bulkheads(
+  p: TieControls,
+  l: Layout,
+  put: Put,
+  quality: GalleryGeometryQuality,
+  detailed: boolean,
+) {
   const eco = quality === "eco",
     detail = quality === "high" || quality === "ultra" ? quality : undefined;
   for (const s of [-1, 1]) {
@@ -646,7 +652,8 @@ function bulkheads(p: TieControls, l: Layout, put: Put, quality: GalleryGeometry
         1,
       );
     }
-    for (const q of [-1, 1]) {
+    // The new consoles occupy the old forward indicator carriers. Keeping both hides the side CRTs from the actual pilot eye. Rear lining is unchanged.
+    for (const q of detailed ? [-1] : [-1, 1]) {
       const face = name + (q < 0 ? ".rear" : ".front"),
         z = q * 0.558;
       const a: Vec3 = [s * 0.34, l.cy + 0.6, z],

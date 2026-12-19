@@ -90,7 +90,7 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
         for (const s of [-1, 1])
           for (const t of [-1, 1]) {
             const a = at(s * (gw - 0.011), t * (gh + 0.012), 0.002);
-            m.tube(a, add(a, mul(n, 0.003)), 0.004, 0.003, m.n(fine ? 12 : 8, 5, 4));
+            m.tube(a, add(a, mul(n, 0.003)), 0.004, 0.003, m.n(fine ? 12 : 6, 5, 4), false);
           }
       },
       0,
@@ -104,8 +104,15 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       (m) => {
         const end = at(0, -height * 0.27, -0.074),
           base = pos(x * 0.75, -0.53, Math.min(0.5, z - 0.15));
-        m.tube(base, end, 0.025, 0.02, m.n(fine ? 18 : 10, 8, 6));
-        m.tube(add(end, mul(u, -width * 0.3)), add(end, mul(u, width * 0.3)), 0.025, 0.025, 12);
+        m.tube(base, end, 0.025, 0.02, m.n(fine ? 18 : 8, 6, 5), false);
+        m.tube(
+          add(end, mul(u, -width * 0.3)),
+          add(end, mul(u, width * 0.3)),
+          0.025,
+          0.025,
+          m.n(fine ? 12 : 8, 5, 4),
+          false,
+        );
       },
       1,
     );
@@ -160,8 +167,8 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
           const grip = l.grip(side),
             heel = add(grip, [0, -0.105, 0]),
             kn = add(hub, [side * 0.11, -span, -0.025]);
-          m.tube(hub, kn, 0.04, 0.031, 14);
-          m.tube(kn, heel, 0.031, 0.023, 14);
+          m.tube(hub, kn, 0.04, 0.031, m.n(fine ? 14 : 9, 6, 5), false);
+          m.tube(kn, heel, 0.031, 0.023, m.n(fine ? 14 : 9, 6, 5), false);
         }
       },
       1,
@@ -190,10 +197,17 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
         grip,
         "joint",
         (m) => {
-          for (let i = 0; i < (fine ? 9 : 5); i++) {
-            const t = i / (fine ? 8 : 4),
+          for (let i = 0; i < (fine ? 9 : 3); i++) {
+            const t = i / (fine ? 8 : 2),
               c = add(grip, [0, -0.063 + 0.125 * t, 0.002 + 0.006 * t]);
-            m.tube(c, add(c, [0, 0.004, 0]), 0.033 - 0.006 * t, 0.033 - 0.006 * t, 16, false);
+            m.tube(
+              c,
+              add(c, [0, 0.004, 0]),
+              0.033 - 0.006 * t,
+              0.033 - 0.006 * t,
+              fine ? 16 : 8,
+              false,
+            );
           }
         },
         0,
@@ -237,8 +251,22 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       (m) => {
         for (const side of double ? [-1, 1] : [0]) {
           const dx = side * 0.024;
-          m.tube(add(root, [dx, 0, 0]), add(neck, [dx, 0, 0]), 0.011, 0.011, 14);
-          m.tube(add(neck, [dx, 0, 0]), add(grip, [dx, 0, 0]), 0.011, 0.014, 14);
+          m.tube(
+            add(root, [dx, 0, 0]),
+            add(neck, [dx, 0, 0]),
+            0.011,
+            0.011,
+            m.n(fine ? 14 : 9, 6, 5),
+            false,
+          );
+          m.tube(
+            add(neck, [dx, 0, 0]),
+            add(grip, [dx, 0, 0]),
+            0.011,
+            0.014,
+            m.n(fine ? 14 : 9, 6, 5),
+            false,
+          );
         }
       },
       1,
@@ -250,7 +278,14 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       grip,
       "pad",
       (m) => {
-        m.tube(add(grip, [-ww / 2, 0, 0]), add(grip, [ww / 2, 0, 0]), 0.024, 0.024, 18);
+        m.tube(
+          add(grip, [-ww / 2, 0, 0]),
+          add(grip, [ww / 2, 0, 0]),
+          0.024,
+          0.024,
+          m.n(fine ? 18 : 10, 8, 6),
+          false,
+        );
         for (const s of [-1, 1])
           m.tube(
             add(grip, [(ww / 2) * s, 0, 0]),
@@ -280,10 +315,10 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
         "lining",
         (m) => {
           m.box(q, [0.125, 0.012, 0.4 / count], -0.095);
-          for (let j = 0; j < 4; j++)
+          for (let j = 0; j < (fine ? 4 : 1); j++)
             m.box(add(q, [-0.035 + j * 0.023, 0.009, 0.005]), [0.008, 0.005, 0.24 / count], -0.095);
         },
-        1,
+        0,
       );
       put(
         id + ".fasteners",
@@ -294,7 +329,7 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
         (m) => {
           for (const s of [-1, 1]) {
             const a = add(q, [s * 0.051, 0.01, 0.12 / count]);
-            m.tube(a, add(a, [0, 0.002, 0]), 0.006, 0.005, fine ? 12 : 8);
+            m.tube(a, add(a, [0, 0.002, 0]), 0.006, 0.005, fine ? 12 : 5, false);
           }
         },
         0,
@@ -312,11 +347,11 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
         a,
         "joint",
         (m) => {
-          m.tube(a, b, 0.012, 0.012, 12);
-          m.tube(b, c, 0.012, 0.012, 12);
-          for (let i = 0; i < 5; i++) {
+          m.tube(a, b, 0.012, 0.012, fine ? 12 : 7, false);
+          m.tube(b, c, 0.012, 0.012, fine ? 12 : 7, false);
+          for (let i = 0; i < (fine ? 5 : 2); i++) {
             const q = add(a, mul(sub(b, a), i / 5));
-            m.tube(q, add(q, [0, 0.0007, 0.008]), 0.016, 0.016, 12);
+            m.tube(q, add(q, [0, 0.0007, 0.008]), 0.016, 0.016, fine ? 12 : 6, false);
           }
         },
         0,

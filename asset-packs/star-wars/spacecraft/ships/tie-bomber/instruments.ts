@@ -67,4 +67,68 @@ export function bomberInstruments(p: TieControls, l: Layout, put: Put, q: Galler
       0,
     );
   }
+
+  // Carrier trim is deliberately asymmetric: port has a corrugated avionics
+  // duct; the starboard maintenance access is an embossed removable plate.
+  // Both are set outside the four receiver apertures at the pilot station.
+  const a: Vec3 = [-0.61, l.cy + 0.33, 0.52],
+    b: Vec3 = [-0.77, l.cy + 0.18, 0.56],
+    c: Vec3 = [-0.674, l.cy - 0.11, 0.54],
+    d: Vec3 = [-0.575, l.cy + 0.036, 0.519];
+  put(
+    "carrier.airReturn",
+    "vent",
+    "liner",
+    a,
+    "bezel",
+    (m) => {
+      m.sheet([0, 0, -1], a, b, c, d);
+      for (const [u, v] of [
+        [a, b],
+        [b, c],
+        [c, d],
+        [d, a],
+      ] as [Vec3, Vec3][])
+        m.bar(u, v, [0, 0, -1], 0.014, 0.011);
+      for (let i = 0; i < 6; i++)
+        m.bar(
+          [-0.62 - i * 0.003, l.cy + 0.205 - i * 0.026, 0.511],
+          [-0.725 + i * 0.008, l.cy + 0.157 - i * 0.026, 0.523],
+          [0, 0, -1],
+          0.011,
+          0.012,
+        );
+    },
+    0,
+  );
+  const x: Vec3 = [0.61, l.cy + 0.245, 0.545],
+    y: Vec3 = [0.808, l.cy + 0.18, 0.576],
+    z: Vec3 = [0.766, l.cy - 0.047, 0.558],
+    w: Vec3 = [0.606, l.cy + 0.006, 0.526];
+  put(
+    "carrier.checkHatch",
+    "plate",
+    "liner",
+    x,
+    "joint",
+    (m) => {
+      m.sheet([0, 0, -1], x, y, z, w);
+      for (const [u, v] of [
+        [x, y],
+        [y, z],
+        [z, w],
+        [w, x],
+      ] as [Vec3, Vec3][])
+        m.bar(u, v, [0, 0, -1], 0.011, 0.009);
+      for (let j = 0; j < 3; j++)
+        m.bar(
+          [0.627, l.cy + 0.14 - j * 0.031, 0.532],
+          [0.748, l.cy + 0.105 - j * 0.031, 0.544],
+          [0, 0, -1],
+          0.007,
+          0.009,
+        );
+    },
+    0,
+  );
 }

@@ -61,4 +61,43 @@ export function fighterInstruments(p: TieControls, l: Layout, put: Put, q: Galle
       0,
     );
   }
+
+  // The return louvers sit on the circumference, not in the window cone.
+  // Their six blades are ventilation metal, not non-functional push buttons.
+  for (const side of [-1, 1]) {
+    const id = side < 0 ? "patrol.portReturn" : "patrol.starboardReturn";
+    const a: Vec3 = [side * 0.57, l.cy + 0.29, 0.53],
+      b: Vec3 = [side * 0.82, l.cy + 0.13, 0.59],
+      c: Vec3 = [side * 0.71, l.cy - 0.075, 0.55],
+      d: Vec3 = [side * 0.59, l.cy + 0.015, 0.53];
+    put(
+      id,
+      "vent",
+      "liner",
+      a,
+      "bezel",
+      (m) => {
+        m.sheet([0, 0, -1], a, b, c, d);
+        for (const [v, w] of [
+          [a, b],
+          [b, c],
+          [c, d],
+          [d, a],
+        ] as [Vec3, Vec3][])
+          m.bar(v, w, [0, 0, -1], 0.012, 0.011);
+        for (let j = 0; j < 5; j++) {
+          const x = side * (0.615 + 0.024 * j),
+            yy = l.cy + 0.16 - 0.011 * j;
+          m.bar(
+            [x, yy, 0.524 + j * 0.005],
+            [x + side * 0.047, yy - 0.097, 0.528 + j * 0.005],
+            [0, 0, -1],
+            0.008,
+            0.014,
+          );
+        }
+      },
+      0,
+    );
+  }
 }

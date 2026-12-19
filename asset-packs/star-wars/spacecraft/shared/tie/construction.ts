@@ -70,7 +70,7 @@ export const limits = [29000, 12400, 4900].map((maxTriangles) => ({
 /** The additional near glass receivers, sealed CRT housings and lever hardware
  * occupy a distinct lease. A standalone/plain pod keeps its original cost and
  * the Far cut pays nothing; its instruments are genuinely stripped. */
-const fittedLimits = [36000, 15500, 4900].map((maxTriangles) => ({
+const fittedLimits = [33000, 12400, 4900].map((maxTriangles) => ({
   maxTriangles,
   maxBytes: 78 * maxTriangles,
 }));
