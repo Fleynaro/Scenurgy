@@ -65,8 +65,11 @@ The launcher checkpoint is 754f0d900. The room replay now removes a floor
 under stationary feet and checks the next surviving storey under gravity
 (6552aa5be). [Bearing loss](../packages/asset-runtime/damage/span.ts) now removes
 front deck stock on loss of two adjacent piers and retains the rear landing.
-This remains a bounded, orthogonal gameplay model. Dynamic presentation and
-resource gates require separate checks.
+This remains a bounded, orthogonal gameplay model. The [motion ring](../apps/client/games/city/collapse.ts) now consumes
+the clipped pieces from 5459061e6. Three browser shots released two spans.
+The [inspected capture](../apps/client/games/city/collapse.png) shows delayed
+upper-storey release. Temporary rubble has floor response only and does not
+block actors or collide with other debris. Device resource gates remain open.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).

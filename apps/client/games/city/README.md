@@ -119,3 +119,20 @@ the lower limit. Horizontal movement can cross a real cut with a known
 lower surface. A missing page, water or an ordinary unsurveyed cliff still
 blocks movement. See [the synthetic edge cases](../../../../tests/unit/city-walk.test.ts)
 and [the full slab replay](../../../../tests/integration/vector/building-walk.test.ts).
+
+### Collapsing bays
+
+On publication the [motion ring](collapse.ts) receives up to 48 of the largest
+worker-clipped solids. It maps each original centre and yaw to the signed
+parcel. Each starts at its source, with an increasing release delay up the
+stack. Integrate gravity on the fixed clock and project all three rotated
+axes onto Y when resolving damped impacts on the sampled lower floor.
+The shared presentation uses one exposed aggregate stock, even for detached
+finish boards. There are no mutual rubble contacts or dynamic gameplay
+obstructions. The ring shrinks retired pieces during the seventh second.
+Permanent openings stay with the lease regardless of presentation capacity.
+The [native replay](../../../../tests/integration/vector/building-walk.test.ts)
+checks falling distances, rebasing, repeated admissions and expiry. The browser
+replay also slews to an adjacent pier for a third hit.
+
+[Third shot during release](collapse.png) uses the same fixed scene with a 0.215 radian turn toward the next pier.

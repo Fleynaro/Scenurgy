@@ -1,3 +1,4 @@
+import { fallingStock } from "./collapse";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -22,7 +23,7 @@ export function launcherView(camera: TargetCamera, ground: DriveGround) {
     const swatch = Color3.FromHexString(hex);
     m.diffuseColor = Color3.Lerp(swatch.toLinearSpace(), swatch, 0.42);
     m.emissiveColor = m.diffuseColor.scale(glow);
-    m.specularColor.setAll(0.13);
+    m.specularColor.setAll(0.035);
     materials.push(m);
     return m;
   };
@@ -83,7 +84,7 @@ export function launcherView(camera: TargetCamera, ground: DriveGround) {
   flare.isPickable = tracer.isPickable = false;
   const stone = CreateBox("Rubble", { size: 1 }, scene),
     glass = CreateBox("Shards", { size: 1 }, scene);
-  stone.material = finish("Exposed aggregate", "#908576");
+  stone.material = finish("Exposed aggregate", "#6F6C67", 0.48);
   glass.material = finish("Broken glazing", "#94D1DC", 0.48);
   glass.material.alpha = 0.74;
   for (const mesh of [flare, tracer, stone, glass]) mesh.renderingGroupId = 1;
@@ -91,6 +92,8 @@ export function launcherView(camera: TargetCamera, ground: DriveGround) {
     m.isVisible = false;
     m.isPickable = false;
   }
+  const falling = fallingStock(ground);
+  const slabs: ReturnType<typeof stone.createInstance>[] = [];
   const chips = Array.from({ length: 44 }, (_, i) => {
     const pane = i % 3 === 0;
     const mesh = (pane ? glass : stone).createInstance("Chip");
@@ -106,8 +109,9 @@ export function launcherView(camera: TargetCamera, ground: DriveGround) {
   flare.setEnabled(false);
   tracer.setEnabled(false);
   return {
+    falling,
     /** @returns Whether the camera prop shaders are ready for a real draw. */
-    ready: () => model.every(mesh => mesh.isReady()),
+    ready: () => model.every((mesh) => mesh.isReady()),
     /** @param at - Absolute impact. @param panes - Brittle panes released by the worker.
      * @returns Nothing. Alternate deposits use deterministic angular spacing. */
     burst(at: Vec3, panes: number) {
@@ -151,6 +155,16 @@ export function launcherView(camera: TargetCamera, ground: DriveGround) {
         fire.alpha = Math.min(1, flash * 9);
         flash -= dt;
       }
+      falling.present(origin, (i, b, x, z, scale) => {
+        const mesh = slabs[i] ?? (slabs[i] = stone.createInstance("Detached member"));
+        mesh.isPickable = false;
+        mesh.renderingGroupId = 1;
+        mesh.setEnabled(scale > 0);
+        if (!scale) return;
+        mesh.position.set(x, b.y, z);
+        mesh.rotation.set(b.pitch, b.yaw, b.roll);
+        mesh.scaling.set(b.w * scale, b.h * scale, b.d * scale);
+      });
       for (const b of chips) {
         if (b.life <= 0) continue;
         b.life -= dt;
@@ -172,6 +186,7 @@ export function launcherView(camera: TargetCamera, ground: DriveGround) {
     },
     /** Dispose instances before their sources and keep the camera alive. */
     dispose() {
+      for (const m of slabs) m.dispose();
       for (const b of chips) b.mesh.dispose();
       for (const node of [stone, glass, rig, flare, tracer]) node.dispose();
       for (const m of materials) m.dispose();

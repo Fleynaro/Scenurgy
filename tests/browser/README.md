@@ -138,3 +138,8 @@ The opt-in `rural-town.spec.ts` checks a fresh editable croft-hamlet scene throu
 It requires independent post-publication counters for two hits, glass loss
 and the equipped state. The replay captures a sight view and the resulting
 opening after the second reload. No injected projectile or timing sleep is used.
+
+The third City shot turns the actual view to an adjacent pier and checks
+that a second loaded span is released. The expected count is specific to
+the stock, bearing distances and daylight fixture. The solver contains no
+seed, bay index or camera checks.

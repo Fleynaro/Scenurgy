@@ -69,6 +69,11 @@ export function launcher(host: {
       });
       if (signal.aborted) return;
       if (delta.panes) view?.burst(hit.point, delta.panes);
+      if (delta.span) {
+        view?.falling.admit(target, delta);
+        data.collapsedBays = String(Number(data.collapsedBays ?? 0) + 1);
+        data.fallingMembers = String(delta.debris.length);
+      }
       if (delta.changed) {
         data.buildingHits = String(++hits);
         panes += delta.panes;
@@ -113,13 +118,20 @@ export function launcher(host: {
     fire,
     armed,
     get state() {
-      return !armed() ? "off" : pending ? "updating" : !ready || reload > 0 || rocket ? "loading" : "ready";
+      return !armed()
+        ? "off"
+        : pending
+          ? "updating"
+          : !ready || reload > 0 || rocket
+            ? "loading"
+            : "ready";
     },
     /** @param dt - One fixed step in seconds. @returns Nothing. A fired rocket
      * continues moving when the pedestrian puts the launcher away. */
     step(dt: number) {
       if (!host.walking()) equipped = false;
       reload = Math.max(0, reload - dt);
+      view?.falling.step(dt);
       if (!rocket) return;
       const hit = flyRocket(ground, rocket, dt);
       if (rocket.life <= 0) rocket = undefined;
@@ -148,6 +160,8 @@ export function launcher(host: {
         "buildingHits",
         "brokenPanes",
         "breachMs",
+        "collapsedBays",
+        "fallingMembers",
       ])
         Reflect.deleteProperty(data, name);
     },

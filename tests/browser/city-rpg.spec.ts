@@ -30,10 +30,35 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
   await expect(canvas).toHaveAttribute("data-building-hits", "2", { timeout: 20000 });
   await expect(canvas).toHaveAttribute("data-rpg", "ready", { timeout: 15000 });
   await expect(canvas).toHaveAttribute("data-rockets", "2");
+  await expect(canvas).toHaveAttribute("data-collapsed-bays", "1");
   await capture("breach");
+  // Move the existing sight across to the next load-bearing pier. Use
+  // pointer capture if available, otherwise drag the same angular distance.
+  const width = await canvas.evaluate((e) => e.clientWidth);
+  const dx = (-width * 0.215) / (2 * Math.PI);
+  if (await canvas.evaluate((e) => document.pointerLockElement === e)) {
+    await canvas.dispatchEvent("mousemove", {
+      movementX: Math.round(dx),
+      movementY: 0,
+      buttons: 0,
+    });
+  } else {
+    await page.mouse.move(width / 2, 240);
+    await page.mouse.down();
+    await page.mouse.move(width / 2 + dx, 240, { steps: 4 });
+    await page.mouse.up();
+  }
+  await expect
+    .poll(async () => Number((await canvas.getAttribute("data-view"))?.split(",")[0]))
+    .toBeGreaterThan(0.18);
+  await page.keyboard.press("KeyV");
+  await expect(canvas).toHaveAttribute("data-building-hits", "3", { timeout: 20000 });
+  await expect(canvas).toHaveAttribute("data-collapsed-bays", "2", { timeout: 10000 });
+  expect(Number(await canvas.getAttribute("data-falling-members"))).toBeGreaterThan(0);
+  await capture("collapse");
   await page.keyboard.press("KeyQ");
   await expect(canvas).toHaveAttribute("data-rpg", "off");
   await page.keyboard.press("KeyV");
-  await expect(canvas).toHaveAttribute("data-rockets", "2");
+  await expect(canvas).toHaveAttribute("data-rockets", "3");
   expect(errors).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { fallingStock } from "../../../apps/client/games/city/collapse";
 import { measureBuilding } from "../../../apps/client/generation/packet";
 import { remnant } from "../../../apps/client/games/drive/building-contact";
 import { breachBuilding } from "@scenurgy/asset-runtime";
@@ -187,6 +188,28 @@ describe("walkable building packets", () => {
     ground.replace({ center: { x: 0, z: 0 }, radius: 0, instances: [damaged] });
     expect(front()).toBeLessThan(8);
     expect(back()).toBe(rear);
+    const falling = fallingStock(ground);
+    falling.admit(item, next);
+    const samples = (offset: number) => {
+      const points: number[][] = [];
+      falling.present([offset, -offset], (_i, b, x, z, scale) => {
+        if (scale) points.push([x + offset, b.y, z - offset]);
+        expect(b.y).toBeGreaterThanOrEqual(b.floor);
+      });
+      return points;
+    };
+    const before = samples(0);
+    expect(before).toHaveLength(next.debris.length);
+    for (const [i, p] of samples(128).entries()) {
+      expect(p[0]).toBeCloseTo(Number(before[i]?.[0]), 6);
+      expect(p[2]).toBeCloseTo(Number(before[i]?.[2]), 6);
+    }
+    for (let i = 0; i < 120; i++) falling.step(1 / 120);
+    expect(samples(0).some((p, i) => Number(p[1]) < Number(before[i]?.[1]) - 0.5)).toBe(true);
+    for (let k = 0; k < 4; k++) falling.admit(item, next);
+    expect(samples(0).length).toBeLessThanOrEqual(48);
+    for (let i = 0; i < 900; i++) falling.step(1 / 120);
+    expect(samples(0)).toEqual([]);
     expect(measureBuilding(next.meshes, true).bytes).toBeLessThan(16 * 1024 * 1024);
     ground.dispose();
   }, 20000);

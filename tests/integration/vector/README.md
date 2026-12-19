@@ -45,3 +45,6 @@ The same [walking probe](building-walk.test.ts) checks a second route through a 
 at Near, Mid and Far and walks the ordinary pedestrian solver from both street
 approaches to their native raised landings. It also checks room for a parked
 group. Run with `npx vitest run tests/integration/vector/city-district.test.ts`.
+
+Building walk also exercises actual detached stock in the [falling member ring](../../../apps/client/games/city/collapse.ts),
+including signed rebasing, energy loss, a second admission and finite lifetime.
