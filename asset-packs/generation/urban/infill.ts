@@ -106,7 +106,7 @@ import { dualFrontageBounds, dualFrontageReach, dualFrontageStockFits,
 import { clubhouse } from "./club";
 import { homestead } from "./homestead";
 import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
-import { privateSector, privateSectorFenceMeshes } from "./private-sector";
+import { privateEstateEdge, privateSector, privateSectorFenceMeshes } from "./private-sector";
 import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
 import { furnishPrivateLot } from "./private-lot-program";
 import { furnishMotorRear, type NativeMeasure, type YardMeasure } from "./private-motor-program";
@@ -357,7 +357,8 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   }
   if (!park && primary === "house" && step) {
     const home = (survey && privateSector(lot, input, step, local, survey)) ??
-      homestead(lot, input.map.seed, step, local, input.contextAt);
+      homestead(lot, input.map.seed, step, local, input.contextAt) ??
+      (survey && privateEstateEdge(lot, input, step, local, survey));
     if (home) return home;
   }
   const shop = lot.ribbon ? options[0]?.params?.groundUse : landmark?.params?.groundUse;

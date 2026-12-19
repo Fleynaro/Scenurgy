@@ -1,6 +1,6 @@
 
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import type { Context, PageInput, XZ } from "../contracts";
+import { LAND_USES, type Context, type PageInput, type XZ } from "../contracts";
 import { boundsOf, dice, owner, pointInPolygon } from "../core";
 import { touches } from "../core/spatial";
 import { servicedBy } from "./court-access";
@@ -12,6 +12,7 @@ import { corners, distance, interpolate, occupies, offset, relative, sweep } fro
 import { type Kind, type Slot } from "./pockets";
 import { straightBoundaryCourses, withoutPosts } from "./private-boundary";
 import { allocate } from "./projection";
+import { planUtilities } from "./utilities";
 import { halfPath } from "./yard";
 
 const minPlot = 14.2;
@@ -125,6 +126,80 @@ export function privateSector(
   return siblings;
 }
 
+/** Fit the short private bank where the outer estate meets detached homes.
+ * Preserve the original address and route graph. This is a walk-only yard:
+ * no new parking promise or crossing lacking swept geometry. Existing native
+ * homesteads and signed vehicular courts still have the first refusal. */
+export function privateEstateEdge(
+  lot: Parcel, input: PageInput, step: number, local: Kind | undefined, survey: FuelSurvey,
+): Slot[] | undefined {
+  const { id, at, yaw, width, depth } = lot;
+  // The caller already chose a dwelling and rejected stronger stock.
+  // Its garden need not win the separate lottery that first picked a home.
+  if (!input.softDistricts || lot.districtBias !== "private" || lot.roadWidth > 10.6 ||
+      !allowed(lot.context) || lot.context.landUse !== undefined ||
+      lot.village || lot.court || lot.exposed || lot.ribbon || lot.bench || lot.green ||
+      lot.courtAccess || lot.courtLink || lot.returns.length || lot.recreation || !lot.kerbReach ||
+      lot.isolatedWalk || lot.gardenEnd || depth < 21 || width < 15 ||
+      lot.urbanity < .74 || lot.density < .60 || lot.centerScore < .23 ||
+      Math.abs(lot.pavingWidth - width) > .02) return;
+
+  // A candidate already belongs to one coherent detached patch; this
+  // second survey admits only its interface with an actual housing bank.
+  // Distances use the signed road lattice rather than world-page axes.
+  if (!survey.lots?.some(p => p.source === lot.source && !p.exposed &&
+      (p.districtBias === "panel" || p.districtBias === "core") &&
+      distance(at, p.at) < 112)) return;
+
+  const reach = lot.verge + lot.kerbReach;
+  const edge = depth / 2 + reach;
+  const road = servicedBy(survey.plan.pieces, survey.plan.heritage,
+    offset(at, yaw, 0, edge + lot.roadWidth / 2), yaw, lot.roadWidth);
+  const section = road?.route.links[0], a = road?.route.nodes[0], b = road?.route.nodes[1];
+  if (!road || !section || !a || !b) return;
+  const mouth = offset(at, yaw, 0, edge), q = relative(road.at, road.yaw, mouth);
+  const bank = q.x < 0 ? -1 : 1;
+  const streets = input.streetContextAt ?? input.contextAt;
+  const sidewalk = allocate(section, streets(road.at));
+  if (Math.abs(Math.abs(q.x) - section.width / 2) > 1e-4 ||
+      Math.min(q.z - a.z, b.z - q.z) < 4.3 ||
+      ((bank < 0 ? sidewalk.walkLeft : sidewalk.walkRight) ?? 0) < 1.4 ||
+      planUtilities(road, input.map.seed, streets)?.posts.some(p =>
+        p.x * bank > 0 && Math.abs(p.z - q.z) < halfPath + .55)) return;
+
+  const border = corners(offset(at, yaw, 0, reach / 2), yaw, width, depth + reach);
+  const box = boundsOf(border), bearing = survey.surface.bearing?.(border);
+  if (!bearing || Math.max(Math.abs(bearing.min - 5), Math.abs(bearing.max - 5)) > .001 ||
+      input.protectedLand?.(border) || input.landUseOverlap?.(border, LAND_USES) ||
+      input.reservations.some(r => touches(box, r.bounds))) return;
+  // Catch a thin painted regional veto crossing the verge without
+  // containing a single corner of the property.
+  for (const f of input.map.features) {
+    if (f.kind !== "area" || !f.context || allowed({ ...lot.context, ...f.context }) ||
+        !touches(box, boundsOf(f.points))) continue;
+    if (border.some(p => pointInPolygon(p, f.points))) return;
+    let last = f.points.at(-1);
+    for (const p of f.points) {
+      if (last && occupies(border, sweep(last, p, 0))) return;
+      last = p;
+    }
+  }
+  if (![...border, at, mouth].every(p => allowed(input.contextAt(p)) &&
+      input.contextAt(p).landUse === undefined && survey.surface.waterAt(p) === undefined)) return;
+  const plot: Parcel = { ...lot, isolatedWalk: true };
+  const stock = homestead(plot, input.map.seed, step, local, input.contextAt, true);
+  if (!stock?.length) return;
+  const h = dice(input.map.seed, id + ":edge-finish");
+  const fence = perimeter({ ...plot, id: id + ":estate-edge" }, step, h < .57, h);
+  if (!fence) return;
+  const page = owner(at);
+  if ([...stock, ...fence].some(s => {
+    const p = owner(s.at);
+    return p.x !== page.x || p.z !== page.z;
+  })) return;
+  return [{ ...stock[0]!, horizonMass: true }, ...stock.slice(1), ...fence];
+}
+
 /** @param lot - A certified private child plot, +Z to its original road.
  * @param step - Contact plane of the garden soil above the native terrain.
  * @param timber - Fence trade, independent from house colour/material.
@@ -171,7 +246,7 @@ function perimeter(lot: Parcel, step: number, timber: boolean, finish: number): 
  * ranges. @returns The preceding course owns the common post, with no second
  * collider or surface pretending that a physical gap has been filled. */
 export function privateSectorFenceMeshes(id: string, meshes: readonly GalleryMesh[]) {
-  return /:private-sector:[01]:fence:[1-9]\d*$/.test(id)
+  return /:(?:private-sector:[01]|estate-edge):fence:[1-9]\d*$/.test(id)
     ? meshes.map(m => withoutPosts(m,[0])).filter(m => m !== undefined)
     : meshes;
 }

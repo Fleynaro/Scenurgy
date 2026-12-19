@@ -1673,3 +1673,20 @@ residential catchments. The original storefront and road remain intact.
 park a real family court or a larger ball-practice and recovery compound.
 Both connect to the already admitted promenade without changing its route
 or borrowing land from an adjoining residential plot.
+
+### Walk-in houses on the edge of a dense ward
+
+Some small homes survive just across a local street from taller apartment
+blocks. The previously selected **house** keeps its signed address and
+land envelope; the new work is strictly for the plot and its actual footway.
+Only an unpainted, inferred low-rise bank near the apartment fabric can
+replace its generic paved pad with the native garden pad, front gate,
+fence, and eligible plantings. Allow either timber or metal, leave no
+motor opening, and keep the existing frontage path from the porch straight
+to the correct sidewalk. The road and any already signed parking lease
+always win. Native contact is regression-checked on both sides of page
+ownership, not just visually in the editor.
+
+![Seed 138, before: a detached house stranded on a generic paved pad](estate-edge-before.jpg)
+![Seed 138, Mid/HD: the same private address in context, with its own gate and sidewalk connection](estate-edge-138.jpg)
+![Seed 573, Mid/HD: a different home with its planted edge, across the local street from mid-rise housing](estate-edge-573.jpg)
