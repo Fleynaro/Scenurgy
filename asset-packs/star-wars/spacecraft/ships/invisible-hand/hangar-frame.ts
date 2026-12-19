@@ -2,6 +2,8 @@ import type { Vec3 } from "@scenurgy/contracts";
 import { metres } from "../cruiser/mesh";
 import { bay } from "./loft";
 
+import { shutterClearHalf } from "./shutter-plan";
+
 export interface HandHangarDimensions {
   readonly length: number;
   readonly beam: number;
@@ -36,7 +38,7 @@ export function handHangarFrame(p: HandHangarDimensions, side: -1 | 1) {
   return {
     threshold: metres(p, [97 * side, d.floor + h / 2, d.z]),
     outward: [side, 0, 0] as Vec3,
-    halfWidth: Math.min(d.aperture * d.halfWidth, 0.75 * p.bayOpening) * size,
+    halfWidth: Math.min(d.aperture * d.halfWidth, shutterClearHalf(p.bayOpening)) * size,
     halfHeight: (h / 2) * size,
     bevel:
       d.sourceHeight *
@@ -44,7 +46,7 @@ export function handHangarFrame(p: HandHangarDimensions, side: -1 | 1) {
       d.bevel *
       Math.max((2 * d.halfWidth) / d.sourceWidth, (d.top - d.floor) / d.sourceHeight) *
       size,
-    open: p.bayOpening > 0,
+    open: shutterClearHalf(p.bayOpening) > 0,
     touchdown: metres(p, [side * 48, d.floor, d.z]),
     walkMin: metres(p, [-d.halfDepth + 4, d.floor, d.z - d.halfWidth + 4]),
     walkMax: metres(p, [d.halfDepth - 4, d.floor + h, d.z + d.halfWidth - 4]),

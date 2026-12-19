@@ -6,7 +6,7 @@ import { parts } from "../cruiser/materials";
 import type { Part } from "../cruiser/materials";
 import { metres } from "../cruiser/mesh";
 import { bay, frames, frame } from "./loft";
-import { shutters } from "./hangar";
+import { shutters } from "./shutter-plan";
 import type { HandParameters } from "./parameters";
 import { slots } from "./materials";
 
@@ -92,8 +92,8 @@ function contacts(p: HandParameters): ColliderRecipe[] {
       body(bay.top, t);
     } else body(b, t);
   }
-  for (const { side, a, b } of shutters(p.bayOpening))
-    box("hangar", [97 * side, 3, (a + b) / 2], [2.8, 18, b - a]);
+  for (const { x, a, b, thickness } of shutters(p.bayOpening))
+    box("hangar", [x, 3, (a + b) / 2], [thickness, 18, b - a]);
   box("hull", [0, -6, 474], [7, 11, 52]);
   box("hull", [0, -21, 461], [9, 7, 26]);
   box("keel", [0, -46, 238], [75, 34, 210]);
