@@ -748,7 +748,9 @@ function exteriorFinish(
     return { ...original, color: base, colors };
   const { metallic, roughness } = shipStock(ordinaryStock[finish]);
   return {
-    ...original, color: base, colors, metallic, roughness,
+    ...original, color: base, colors,
+    ...(metallic === undefined ? {} : { metallic }),
+    ...(roughness === undefined ? {} : { roughness }),
     ...(coating && {
       surfaceMap: {
         ...coating,

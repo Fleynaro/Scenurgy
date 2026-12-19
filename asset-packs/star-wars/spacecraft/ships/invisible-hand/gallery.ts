@@ -171,7 +171,7 @@ export default {
     const hangar = await buildEmbeddedHandHangar(level, shape, dressedHangar === true);
     const { cameraAt, handBridgeLocations, handBridgeShellLocations } = await import("./camera-locations");
     const { buildHandRooms, handRoomStage, handSalonExterior } = await import("./embedded-rooms");
-    const rooms = await buildHandRooms(level, shape, shape.embeddedLevels);
+    const rooms = await buildHandRooms(level, shape, shape.embeddedLevels === true);
     const hangarLocation = cameraAt("main-hangar", "Main hangar", "Inside the port opening, facing across the main flight deck.", handHangarStage(shape), hangar);
     const { handSystems, handInitialLamps } = await import("./live-systems");
     const hull = {
