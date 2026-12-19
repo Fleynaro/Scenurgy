@@ -1,3 +1,4 @@
+import { releaseSpan } from "../../packages/asset-runtime/damage/span";
 import { describe, it, expect } from "vitest";
 import { breachStock, stockDistance, subtractStock, type StockBox } from "@scenurgy/asset-runtime";
 
@@ -54,4 +55,33 @@ describe("closed structural cuts", () => {
       expect(() => breachStock(wall, { ...hit, radius })).toThrow();
     expect(() => subtractStock(wall, hit.point, [1, 0, 1])).toThrow();
   });
+});
+
+it("partitions falling and retained volume in the same rotated frame and spares the footing", () => {
+  for (let i = 0; i < 50; i++) {
+    const yaw = 0.139 * i;
+    const plate = { ...wall, role: "FloorSlab", halfLength: 3, yaw, yMin: 3, yMax: 3.18 };
+    const span = {
+      ...plate,
+      yMin: 1,
+      yMax: 12,
+      halfWidth: 1.75,
+      halfLength: 2.2,
+      deck: 3,
+      yaw: yaw + ((i % 2) * Math.PI) / 2,
+    };
+    const lost: StockBox[] = [];
+    const rest = releaseSpan(plate, span, (b) => {
+      lost.push(b);
+    });
+    expect(lost).toHaveLength(1);
+    expect([...rest, ...lost].reduce((a, b) => a + volume(b), 0)).toBeCloseTo(volume(plate), 7);
+    expect(rest.every((b) => stockDistance(b, [12, 3.05, -4]) > 1.7)).toBe(true);
+    const anchor = { ...plate, role: "Footing" };
+    expect(
+      releaseSpan(anchor, span, () => {
+        throw Error("Lost footing");
+      })[0],
+    ).toBe(anchor);
+  }
 });

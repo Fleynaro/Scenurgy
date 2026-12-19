@@ -142,3 +142,25 @@ Run `npx vitest run tests/unit/structural-breach.test.ts` for [volume, repeated 
 [Building repacking](building-breach.ts) shares the [six-face stock reader](building-stock.ts) with the pedestrian solver. The input must be an unwrapped native building with complete material ranges. It reuses untouched batches, reconstructs the six faces of each closed remnant in the original axes and drops empty owners. New faces inherit the underlying procedural batch finish. The approximation does not expose distinct reinforcement or hidden layers. Thin decorative sheets release by centroid. Work stops at 50,000 members, 180,000 vertices per edited draw or 12 MiB of changed streams. Cancellation is checked between draws. Surviving contacts come from the result, never a texture mask or a second retained copy of the old plate.
 
 The [rotated room test](../../../tests/integration/vector/building-walk.test.ts) checks indexed stock before and after the edit, walks from a hall to a room through the new opening, then strikes the edge again. This test directly supplies a hit to the solver. It does not fire a weapon.
+
+### Bearing loss
+
+[Span survey](span.ts) tests only the current measured members. A hit within
+0.46 m of a load-bearing pier at the impact level nominates one bearing line.
+Project the surviving wall cross sections onto that line, including returns.
+The interval around the hit must have usable overhead stock within 5.5 m.
+Trim, glass, thin floors and short lips cannot supply a reaction. The design
+span decreases with the number of carried levels, from 5.75 m toward 4.1 m.
+The rule approximates bending demand in game units. It is not a structural
+safety calculation. Opposite supports and the next bearing line bound the
+depth of released floor. No randomness or asset names participate.
+
+The worker cuts each surviving orthogonal box against this tributary volume.
+Oblique trim and unmeasured sheets use centroid release. Footings remain
+fixed. Up to 48 substantial detached boxes are returned by volume, with
+bounded intermediate selection. These are clipped pieces of real source
+stock. The [rotation replay](../../../tests/unit/structural-breach.test.ts)
+checks volume conservation. The [native replay](../../../tests/integration/vector/building-walk.test.ts)
+cuts adjacent piers and probes the upper deck on both sides, distinguishing
+a local hole and a span failure. Isolated columns without an established
+bearing line, arch action and non-orthogonal floor clipping remain limited.

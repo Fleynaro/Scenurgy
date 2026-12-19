@@ -62,7 +62,11 @@ run at 920 by 566 took 2532 and 1784 ms from impact to publication with warm wor
 This is a responsiveness risk. Measure hardware frame time, peak worker memory
 and physical mobile latency before closing it. No device performance claim.
 The launcher checkpoint is 754f0d900. The room replay now removes a floor
-under stationary feet and checks the next surviving storey under gravity.
+under stationary feet and checks the next surviving storey under gravity
+(6552aa5be). [Bearing loss](../packages/asset-runtime/damage/span.ts) now removes
+front deck stock on loss of two adjacent piers and retains the rear landing.
+This remains a bounded, orthogonal gameplay model. Dynamic presentation and
+resource gates require separate checks.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).

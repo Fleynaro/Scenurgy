@@ -93,6 +93,7 @@ describe("walkable building packets", () => {
     const cut = breachBuilding(item.meshes, { point: [2.68, 2.1, 5.41 - 4.55], radius: 1.75 });
     expect(cut.changed).toBeGreaterThan(0);
     expect(cut.panes).toBe(0);
+    expect(cut.span).toBeUndefined();
     // Inspect the triangle coordinates, independently of the blocker solver.
     const crossing = (stock: Instance["meshes"]) =>
       stock.some((mesh) =>
@@ -168,6 +169,25 @@ describe("walkable building packets", () => {
     expect(pose.elevated).toBeUndefined();
     expect(pose.structural).toBe(true);
     expect(ground.sample(spot.x, spot.z, start.y)?.y).toBeCloseTo(pose.y);
+    ground.dispose();
+  }, 20000);
+  it("loses a loaded facade bay after adjacent pier cuts, keeping the back of the slab", async () => {
+    const { item, ground } = await fixture(0, false, 1);
+    const first = breachBuilding(item.meshes, { point: [1.58, 2.1, 5.7], radius: 1.75 });
+    expect(first.span).toBeUndefined();
+    const next = breachBuilding(first.meshes, { point: [4.55, 2.1, 5.7], radius: 2.12 });
+    expect(next.span).toBeDefined();
+    expect(next.debris.length).toBeGreaterThan(2);
+    expect(next.debris.length).toBeLessThanOrEqual(48);
+    const front = () => ground.sample(55.8, 69, 11.4)?.y;
+    const back = () => ground.sample(55.8, 61, 11.4)?.y;
+    expect(front()).toBeCloseTo(11.332, 2);
+    const rear = back();
+    const damaged = remnant(item, next.meshes);
+    ground.replace({ center: { x: 0, z: 0 }, radius: 0, instances: [damaged] });
+    expect(front()).toBeLessThan(8);
+    expect(back()).toBe(rear);
+    expect(measureBuilding(next.meshes, true).bytes).toBeLessThan(16 * 1024 * 1024);
     ground.dispose();
   }, 20000);
   it.each([

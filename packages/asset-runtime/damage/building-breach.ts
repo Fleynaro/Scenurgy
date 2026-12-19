@@ -1,4 +1,5 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { failedSpan, inSpan, releaseSpan, type LostSpan } from "./span";
 import { readStockBox } from "./building-stock";
 import { breachStock, type Breach, type StockBox } from "./structural";
 
@@ -8,6 +9,8 @@ export interface BuildingDelta {
   /** Native material batches retaining surviving semantic ranges. */ readonly meshes: readonly GalleryMesh[];
   /** Number of touched members before subdivision. */ readonly changed: number;
   /** Number of brittle panes lost to this hit. */ readonly panes: number;
+  /** A bearing failure supplies clipped debris instead of blast witnesses. */
+  readonly span?: LostSpan;
   /** Closed pieces available to a bounded debris presenter. */ readonly debris: readonly (StockBox & {
     readonly stock: string;
   })[];
@@ -15,9 +18,9 @@ export interface BuildingDelta {
 
 /** @param mesh - Geometry with a measured construction interval.
  * @param begin - First index. @param count - Number of consecutive indices.
- * @param hit - Local contact. @returns Whether the centre of a decorative
+ * @param hit - Local contact. @param span - Optional released tributary region. @returns Whether the centre of a decorative
  * sheet lies in the blast. Never promotes a sheet to supporting volume. */
-function loose(mesh: GalleryMesh, begin: number, count: number, hit: Breach) {
+function loose(mesh: GalleryMesh, begin: number, count: number, hit: Breach, span?: LostSpan) {
   let x = 0,
     y = 0,
     z = 0;
@@ -27,6 +30,7 @@ function loose(mesh: GalleryMesh, begin: number, count: number, hit: Breach) {
     y += Number(mesh.positions[k + 1]);
     z += Number(mesh.positions[k + 2]);
   }
+  if (span && inSpan(span, [x / count, y / count, z / count])) return true;
   return (
     Math.hypot(x / count - hit.point[0], y / count - hit.point[1], z / count - hit.point[2]) <
     hit.radius
@@ -127,12 +131,28 @@ export function breachBuilding(
 ): BuildingDelta {
   if (!hit.point.every(Number.isFinite) || !(hit.radius > 0 && hit.radius <= 8))
     throw RangeError("Invalid breach");
+  const span = failedSpan(input, hit, signal);
   let changed = 0,
     panes = 0,
     work = 0,
     bytes = 0;
   const meshes: GalleryMesh[] = [],
     debris: (StockBox & { stock: string })[] = [];
+  // Prefer substantial falling members over hundreds of tiny decorative
+  // chips. Periodic reduction bounds memory independently of storey count.
+  /** @param b - Detached prism. @returns Quarter-volume ranking for visual selection. */
+  const mass = (b: StockBox) => b.halfWidth * b.halfLength * (b.yMax - b.yMin);
+  /** Bound only the moving presentation, never the number of cuts applied. */
+  function reduce() {
+    debris.sort((a, b) => mass(b) - mass(a));
+    debris.length = Math.min(48, debris.length);
+  }
+  /** @param piece - Actual intersection. Glass uses its own shard presenter. */
+  function release(piece: StockBox & { stock: string }) {
+    if (mass(piece) < 0.001 || piece.stock === "glass") return;
+    debris.push(piece);
+    if (debris.length >= 96) reduce();
+  }
   for (const mesh of input) {
     signal?.throwIfAborted();
     if (!mesh.surfaces || mesh.surfaceMap) throw RangeError("Unbound or mapped building stock");
@@ -157,14 +177,16 @@ export function breachBuilding(
         if (++work > 50000) throw RangeError("Building member budget exceeded");
         const source = stride === 36 ? readStockBox(mesh, cursor) : undefined;
         if (!source) {
-          if (loose(mesh, cursor, stride, hit)) edits.set(cursor, { count: stride, rest: [] });
+          if (loose(mesh, cursor, stride, hit, span))
+            edits.set(cursor, { count: stride, rest: [] });
           continue;
         }
         const member = { ...source, role, stock };
-        const rest = breachStock(member, hit);
+        const local = breachStock(member, hit);
+        const rest = span ? local.flatMap((piece) => releaseSpan(piece, span, release)) : local;
         if (rest.length === 1 && rest[0] === member) continue;
         if (stock === "glass") panes++;
-        if (debris.length < 48) debris.push({ ...source, stock });
+        if (!span && debris.length < 48) debris.push({ ...source, stock });
         edits.set(cursor, { count: stride, source, rest });
       }
     }
@@ -197,5 +219,6 @@ export function breachBuilding(
       meshes.push(next);
     }
   }
-  return { changed, panes, meshes, debris };
+  if (span) reduce();
+  return { changed, panes, meshes, debris, ...(span && { span }) };
 }
