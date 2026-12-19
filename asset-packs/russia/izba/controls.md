@@ -122,3 +122,5 @@ All controls are independent construction settings, not preset IDs. The common g
 | `doorColour`     | Door             | sRGB8  | #73523c |
 | `roofColour`     | Roof covering    | sRGB8  | #838681 |
 | `chimneyColour`  | Chimney          | sRGB8  | #994f35 |
+
+The optional boolean `interior` defaults to false. See [timber rooms](README.md#timber-rooms) for clearance limits and the occupied lean-to threshold.

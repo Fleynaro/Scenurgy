@@ -160,7 +160,7 @@ export function windowBay(
     mid = y + h / 2,
     f = p.frame;
   d.group(id, "Window", e.at(x, mid), id.slice(0, id.lastIndexOf(".")));
-  e.box(id, id + ".pane", "WindowPane", "glass", x, mid, -0.054, w, h, 0.014);
+  e.box(id, id + ".pane", "WindowPane", "glass", x, mid, -0.054, w, h, 0.014, !!p.interior);
   for (const sign of [-1, 1]) {
     const key = id + (sign < 0 ? ".l" : ".r");
     e.box(

@@ -1,7 +1,7 @@
 import type { PackPin } from "@scenurgy/contracts";
 import { ShellBuilder, linkShell, type ShellFamily } from "../provider";
 import { decodeIzba, type Izba } from "./parameters";
-import { surveyIzba } from "./survey";
+import { surveyIzba, porchAccess } from "./survey";
 import { clouding, substances } from "./finishes";
 export { decodeIzba, type Izba, surveyIzba };
 export { izbaPalette, substances as izbaSubstances } from "./finishes";
@@ -18,6 +18,7 @@ export const izba = {
     ),
   decode: decodeIzba,
   survey: surveyIzba,
+  access:porchAccess,
   substances,
   abandonment: clouding,
 } satisfies ShellFamily<Izba>;

@@ -1,3 +1,4 @@
+import { timberRooms, annex, annexMouth } from "./interior";
 import { Draft, type V } from "@scenurgy/buildings-pack/houses/draft";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import { Elevation } from "../elevation";
@@ -6,6 +7,40 @@ import { layWall, type Bore } from "./wall";
 import { windowBay } from "./window";
 import { crown } from "./roof";
 import { porch } from "./porch";
+
+/** @param p - Fabrication controls. @param span - Full facade length in metres.
+ * @param count - Nominal opening count. @param hasDoor - Reserve a doorway first.
+ * @returns Fitted pitch and door index shared with the entry witness. */
+function grid(p: Izba, span: number, count: number, hasDoor: boolean) {
+  const available = span - 0.94;
+  const n = Math.max(
+    hasDoor ? 1 : 0,
+    Math.min(
+      Math.max(count, hasDoor ? 1 : 0),
+      Math.floor(available / Math.max(1.12, p.trim * 2.85 + 0.62)),
+    ),
+  );
+  const cell = available / Math.max(n, 1),
+    door = hasDoor ? Math.round(p.doorPosition * (n - 1)) : -1;
+  return { cell, n, door };
+}
+
+/** @param p - Resolved house. @returns Net entry dimensions for the surveyed porch. */
+export function porchAccess(p: Izba) {
+  if (!p.interior) return;
+  const side = p.entrance === "east";
+  const { cell } = grid(
+    p,
+    side ? p.depth : p.width,
+    side ? p.returns : p.entrance === "front" ? p.front : p.rear,
+    true,
+  );
+  return {
+    doorWidth: Math.min(p.doorWidth, cell - 0.21) - 0.012,
+    doorHeight: 2.08,
+    wallThickness: 0.24,
+  };
+}
 
 /** Lay out a complete aperture schedule before cutting *any* courses. Reserve
  * an entrance first, then partition the remaining frontage. A high bay count
@@ -29,17 +64,9 @@ function facade(
   const entrance = !floor && side === p.entrance;
   const stacked = side === "front" && p.entrance === "front" && p.balcony > 0 && p.floors === 2;
   const hasDoor = entrance || balcony;
-  const available = span - 0.94;
-  const n = Math.max(
-    hasDoor ? 1 : 0,
-    Math.min(
-      Math.max(count, hasDoor ? 1 : 0),
-      Math.floor(available / Math.max(1.12, p.trim * 2.85 + 0.62)),
-    ),
-  );
-  const cell = available / Math.max(n, 1),
-    door = hasDoor ? Math.round(p.doorPosition * (n - 1)) : -1;
+  const { cell, n, door } = grid(p, span, count, hasDoor);
   const openings: Bore[] = [];
+  if (p.interior && !floor && side === "west" && p.wing >= 1) openings.push(annexMouth(p));
   for (let i = 0; i < n; i++) {
     const x = cell * (i + 0.5 - n / 2);
     if (i === door) {
@@ -49,6 +76,22 @@ function facade(
         ? Math.max(w + 0.43, Math.min(p.balcony * span, span - 0.33 - 2 * Math.abs(x)))
         : Math.max(w + 0.38, Math.min(p.canopy, cell + 0.32));
       porch(e, p, o, width, balcony, stacked);
+      // The room floor stops at the inner log face and the balcony at
+      // the outer one. A timber threshold bridges the full 240 mm reveal.
+      if (p.interior && balcony)
+        e.box(
+          o.id,
+          o.id + ".sill",
+          "FloorSlab",
+          "beam",
+          x,
+          base - 0.07,
+          -0.12,
+          w,
+          0.14,
+          0.24,
+          true,
+        );
       openings.push(o);
     } else {
       const id = parent + ".w" + String(i);
@@ -69,9 +112,16 @@ function facade(
     }
   }
   layWall(e, p, parent, span, base, openings, masonry, side === "east" || side === "west");
+  if (entrance && p.interior)
+    return {
+      id: parent + ".threshold",
+      position: e.at(cell * (door + 0.5 - n / 2), base),
+      yaw: e.yaw,
+    };
+  return undefined;
 }
-/** The west return can carry a smaller service volume. Its interface is an
- * opaque wall, never a run of half-hidden windows or a fake interior passage. */
+/** @param d - Worker drawing. @param p - Current house.
+ * @returns Nothing. Lean-tos of a metre or more admit a service passage. */
 function wing(d: Draft, p: Izba) {
   const w = p.wing;
   if (!w) return;
@@ -90,10 +140,12 @@ function wing(d: Draft, p: Izba) {
     [w + 0.06, p.plinth, length + 0.08],
     { ...opts, solid: true },
   );
-  d.box("wing.core", "ExteriorWall", "panel", [x, p.plinth + h / 2, z], [w, h, length], {
-    ...opts,
-    solid: true,
-  });
+  if (p.interior && w >= 1) annex(d, p);
+  else
+    d.box("wing.core", "ExteriorWall", "panel", [x, p.plinth + h / 2, z], [w, h, length], {
+      ...opts,
+      solid: true,
+    });
   const n = d.level === 2 ? 0 : Math.floor(length / p.plank);
   for (let i = 0; i < n; i++)
     d.box(
@@ -142,7 +194,7 @@ function wing(d: Draft, p: Izba) {
       opts,
     );
   }
-  if (w > 1.22) {
+  if (w > 1.22 && !p.interior) {
     const id = "wing.window",
       u = x,
       v = y - h * 0.49,
@@ -189,6 +241,7 @@ export function surveyIzba(
 ): BuildingSurvey {
   signal?.throwIfAborted();
   const d = new Draft(level, seed, interactive);
+  const entries: BuildingSurvey["entries"][number][] = [];
   const bearings: { id: string; center: V; size: V }[] = [];
   d.box(
     "base",
@@ -202,16 +255,44 @@ export function surveyIzba(
     const masonry = f === 0 && p.floors === 2 && p.lower !== "timber";
     const id = "core" + String(f),
       center: V = [0, p.plinth + p.storeyHeight * (f + 0.5), 0];
-    d.box(id, "ExteriorWall", masonry ? "plaster" : "dark", center, [
-      p.width - 0.46,
-      p.storeyHeight,
-      p.depth - 0.46,
-    ]);
-    bearings.push({ id, center, size: [p.width, p.storeyHeight, p.depth] });
-    facade(new Elevation(d, 0, p.depth / 2), p, "front", p.width, p.front, f, masonry);
-    facade(new Elevation(d, Math.PI, p.depth / 2), p, "yard", p.width, p.rear, f, masonry);
+    if (!p.interior)
+      d.box(id, "ExteriorWall", masonry ? "plaster" : "dark", center, [
+        p.width - 0.46,
+        p.storeyHeight,
+        p.depth - 0.46,
+      ]);
+    if (!p.interior) bearings.push({ id, center, size: [p.width, p.storeyHeight, p.depth] });
+    const front = facade(
+      new Elevation(d, 0, p.depth / 2),
+      p,
+      "front",
+      p.width,
+      p.front,
+      f,
+      masonry,
+    );
+    if (front) entries.push(front);
+    const yard = facade(
+      new Elevation(d, Math.PI, p.depth / 2),
+      p,
+      "yard",
+      p.width,
+      p.rear,
+      f,
+      masonry,
+    );
+    if (yard) entries.push(yard);
     signal?.throwIfAborted();
-    facade(new Elevation(d, Math.PI / 2, p.width / 2), p, "east", p.depth, p.returns, f, masonry);
+    const east = facade(
+      new Elevation(d, Math.PI / 2, p.width / 2),
+      p,
+      "east",
+      p.depth,
+      p.returns,
+      f,
+      masonry,
+    );
+    if (east) entries.push(east);
     facade(
       new Elevation(d, -Math.PI / 2, p.width / 2),
       p,
@@ -221,21 +302,23 @@ export function surveyIzba(
       f,
       masonry,
     );
-    d.box(
-      "plate" + String(f),
-      "TieBeam",
-      "floor",
-      [0, p.plinth + (f + 1) * p.storeyHeight - 0.057, 0],
-      [p.width + 0.13, 0.115, p.depth + 0.13],
-    );
+    if (!p.interior || f + 1 === p.floors)
+      d.box(
+        "plate" + String(f),
+        "TieBeam",
+        "floor",
+        [0, p.plinth + (f + 1) * p.storeyHeight - 0.057, 0],
+        [p.width + 0.13, 0.115, p.depth + 0.13],
+      );
   }
   signal?.throwIfAborted();
+  if (p.interior) timberRooms(d, p, entries[0]?.position);
   wing(d, p);
   crown(d, p, p.plinth + p.floors * p.storeyHeight);
   return {
     d,
     bearings,
-    entries: [],
+    entries,
     area: p.width * p.depth * p.floors + p.wing * p.depth * p.wingLength,
   };
 }

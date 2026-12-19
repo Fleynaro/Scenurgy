@@ -279,55 +279,57 @@ export function porch(
       0.24,
     );
   e.box(id, id + ".head", "DoorLintel", "trim", x, y + h + 0.077, -0.012, w + 0.26, 0.16, 0.24);
-  const from = d.shapes.length;
-  e.box(id, id + ".leaf", "EntranceDoor", "tile", x, v, 0.079, w - 0.008, h - 0.018, 0.066);
-  e.box(
-    id,
-    id + ".pull",
-    "DoorHandle",
-    "metal",
-    x + w / 2 - 0.12,
-    y + 1.04,
-    0.151,
-    0.047,
-    0.21,
-    0.09,
-  );
-  if (d.level < 2)
-    for (const s of [-1, 1]) {
-      e.box(
-        id,
-        id + ".brace" + String(s),
-        "DoorPanel",
-        "dark",
-        x,
-        v + s * h * 0.334,
-        0.117,
-        w - 0.02,
-        0.095,
-        0.043,
-      );
-      if (!d.level)
+  if (!p.interior || d.interactive) {
+    const from = d.shapes.length;
+    e.box(id, id + ".leaf", "EntranceDoor", "tile", x, v, 0.079, w - 0.008, h - 0.018, 0.066);
+    e.box(
+      id,
+      id + ".pull",
+      "DoorHandle",
+      "metal",
+      x + w / 2 - 0.12,
+      y + 1.04,
+      0.151,
+      0.047,
+      0.21,
+      0.09,
+    );
+    if (d.level < 2)
+      for (const s of [-1, 1]) {
         e.box(
           id,
-          id + ".strap" + String(s),
-          "StrapHinge",
-          "metal",
-          x - w * 0.34,
+          id + ".brace" + String(s),
+          "DoorPanel",
+          "dark",
+          x,
           v + s * h * 0.334,
-          0.146,
-          w * 0.32,
-          0.052,
-          0.023,
+          0.117,
+          w - 0.02,
+          0.095,
+          0.043,
         );
-    }
-  bookGate(d, [id], balcony ? "Open balcony door" : "Open entrance", 0, [
-    {
-      from,
-      pivot: e.at(x - w / 2, y, 0.118),
-      radians: -Math.PI * 0.478,
-      parts: new Set(d.shapes.slice(from).map((s) => s.id)),
-    },
-  ]);
+        if (!d.level)
+          e.box(
+            id,
+            id + ".strap" + String(s),
+            "StrapHinge",
+            "metal",
+            x - w * 0.34,
+            v + s * h * 0.334,
+            0.146,
+            w * 0.32,
+            0.052,
+            0.023,
+          );
+      }
+    bookGate(d, [id], balcony ? "Open balcony door" : "Open entrance", p.interior ? 1 : 0, [
+      {
+        from,
+        pivot: e.at(x - w / 2, y, p.interior ? 0.079 : 0.118),
+        radians: -Math.PI * (p.interior ? 0.5 : 0.478),
+        parts: new Set(d.shapes.slice(from).map((s) => s.id)),
+      },
+    ]);
+  }
   landing(e, p, id, x, width, y, balcony, stacked);
 }

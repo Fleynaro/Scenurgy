@@ -149,6 +149,7 @@ export function layWall(
         b - a,
         hi - lo,
         0.24 - relief,
+        !!p.interior,
       );
   }
   if (masonry) return;
@@ -239,15 +240,18 @@ export function layWall(
         h,
         0.083,
       );
-  e.box(
+  // Terminate the projecting base course at thresholds, including the
+  // connecting door to the outshot. Retain the old uninterrupted sill outside.
+  const thresholds=p.interior?openings.filter(o=>o.y===base).map((o):[number,number]=>[o.x-o.w/2,o.x+o.w/2]):[];
+  for(const [lo,hi] of cut(-half-.02,half+.02,thresholds))e.box(
     parent,
     parent + ".skirt",
     "WallPlate",
     "floor",
-    0,
+    (lo+hi)/2,
     base + p.band / 2,
     0.012,
-    width + 0.04,
+    thresholds.length?hi-lo:width + 0.04,
     p.band,
     0.082,
   );

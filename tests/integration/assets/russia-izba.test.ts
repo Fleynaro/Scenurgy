@@ -199,3 +199,39 @@ it("seals the SDK envelope, stock and contact inventory without a fake passage",
     expect(measure(m).triangles).toBeGreaterThan(100);
   }
 }, 20000);
+
+it("keeps a clear SDK porch and real inter-storey stair even on a short return", async () => {
+  const p = decodeIzba({
+    interior: true,
+    width: 4.8,
+    depth: 5,
+    storeyHeight: 3.8,
+    floors: 2,
+    wing: 1,
+    doorWidth: 0.76,
+    entrance: "yard",
+    rear: 0,
+    balcony: 0.8,
+  });
+  const finishes = Object.fromEntries(
+    Object.entries(izbaPalette(p)).map(([r, v]) => ["russia:finish." + r, v]),
+  );
+  const ids = new Set(russiaManifest.symbols.map((s) => s.id));
+  await buildGalleryProvider(
+    russiaManifest,
+    linkIzba,
+    p,
+    2,
+    312,
+    finishes,
+    { min: [-25, 0, -25], max: [25, 25, 25] },
+    "assembly",
+    (c) => {
+      expect(c.attachments).toHaveLength(1);
+      expect(c.parts.every((part) => ids.has(part.type))).toBe(true);
+      expect(c.parts.some((part) => part.type === "russia:Partition")).toBe(true);
+    },
+  );
+  expect(surveyIzba(p, 312, 2).bearings).toHaveLength(0);
+  expect(() => decodeIzba({ interior: 1 })).toThrow();
+});

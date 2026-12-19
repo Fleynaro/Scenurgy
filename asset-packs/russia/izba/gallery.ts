@@ -1,3 +1,4 @@
+import {previousExterior} from "../interiors/controls";
 import {
   withGalleryFracture,
   type GalleryBuilder,
@@ -13,7 +14,7 @@ function preset(
   seed: number,
   pins: Partial<Izba>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeIzba(pins), seed, lod: "near" } };
+  return { name, description, values: { interior:false,...decodeIzba(pins), seed, lod: "near" } };
 }
 const presets = [
   preset(
@@ -245,7 +246,7 @@ async function build(values: GalleryValues, damage = false) {
     import("../architecture"),
   ]);
   const { d } = surveyIzba(p, seed, level, true);
-  return project(
+  const model=project(
     d,
     substances(p),
     izbaPalette(p),
@@ -264,20 +265,22 @@ async function build(values: GalleryValues, damage = false) {
       ),
     },
     pigment(d, p),
-    damage
+    damage && !p.interior
       ? new Set([
           ...Array.from({ length: p.floors }, (_, i) => "core" + String(i)),
           ...(p.wing ? ["wing.core"] : []),
         ])
       : undefined,
+    undefined,p.interior,
   );
+  return p.interior?{...model,cameraLocations:(await import("./interior")).views(p)}:model;
 }
 const card: GalleryBuilder = {
   id: "izba",
   name: "Izba · Деревянная изба",
   category: "Residential buildings",
   description:
-    "Timber houses, from interlocking village logs with carved surrounds to an urban wooden upper storey over masonry. Exterior only, with operable doors and optional shutters.",
+    "Timber houses, from interlocking village logs with carved surrounds to an urban wooden upper storey over masonry. Optional timber rooms, working doors and shutters.",
   tags: [
     "Изба",
     "Сруб",
@@ -320,4 +323,4 @@ const card: GalleryBuilder = {
   presets,
   build,
 };
-export default [withGalleryFracture(card, { buildEnabled: (values) => build(values, true) })];
+export default [withGalleryFracture(previousExterior(card), { buildEnabled: (values) => build(values, true) })];

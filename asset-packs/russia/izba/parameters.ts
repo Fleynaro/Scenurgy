@@ -2,7 +2,10 @@ import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { range, m, count, colour, choice } from "../fields";
 
+import {interiorControl,occupiedRecipe} from "../interiors/controls";
+
 const plan = {
+  interior:interiorControl,
   width: m("Street frontage", 7, 4.8, 15, 0.1),
   depth: m("Return depth", 9, 5, 17, 0.1),
   floors: count("Full storeys", 1, 1, 2),
@@ -102,7 +105,8 @@ const paint = {
 };
 const schema = { ...plan, ...walls, ...openings, ...roof, ...porch, ...condition, ...paint };
 /** Complete metre-based settings after validation. No presentation tiers in the survey. */
-export type Izba = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Pins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Izba = Omit<Pins,"interior"> & {readonly interior?:boolean};
 /** The prompt, inspection UI and sparse SDK assignments use the very same domains. */
 export const fields: readonly GalleryField[] = Object.entries({
   "House and extension": plan,
@@ -131,7 +135,7 @@ export function decodeIzba(source: unknown): Izba {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/russia/izba", "Expected a settings record");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...source })) as Izba;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Pins);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

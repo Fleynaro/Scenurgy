@@ -439,3 +439,80 @@ it.each(["historic", "civic-commercial"])(
   },
   30000,
 );
+
+it.each([
+  ["east", 0],
+  ["front", 1],
+  ["yard", 2],
+] as const)(
+  "walks from the %s izba porch to the outshot, upper floor and balcony at tier %s",
+  async (entrance, lod) => {
+    const tiny = entrance === "yard",
+      width = tiny ? 4.8 : 7,
+      depth = tiny ? 5 : 9,
+      rise = tiny ? 3.8 : 2.85;
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "pine",
+      classId: "house",
+      providerId: "russia.izba",
+      seed: 729,
+      lod,
+      context: { region: "russia", era: "modern" },
+      params: {
+        width,
+        depth,
+        storeyHeight: rise,
+        interior: true,
+        wing: 1.6,
+        wingOffset: 0.5,
+        entrance,
+        floors: 2,
+        plinth: 0.52,
+        balcony: 0.48,
+        front: 3,
+        rear: 3,
+        returns: 3,
+        doorPosition: 0.5,
+        doorWidth: 0.76,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "pine", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const half = depth / 2 - 0.24,
+      x = width / 2 - 0.72;
+    const at = (u: number, inward: number) => ({ x: 64 + u, z: 64 + half - inward });
+    const walk = route(ground, at);
+    const from = standAt(ground, {
+      ...(entrance === "east" ? at(width / 2 + 0.83, half) : at(0, tiny ? depth + 0.5 : -1)),
+      y: 0.52,
+      yaw: 0,
+    });
+    if (!from) throw Error("Missing izba porch");
+    let pos = from;
+    if (entrance === "east") {
+      pos = walk(pos, x, half);
+      pos = walk(pos, x, 0.43);
+    } else if (tiny) {
+      pos = walk(pos, 0, 2 * half - 0.39);
+      pos = walk(pos, -x, 2 * half - 0.39);
+    } else pos = walk(pos, 0, 0.43);
+    pos = walk(pos, -x, tiny ? 2 * half - 0.39 : 0.43);
+    pos = walk(pos, -x, half);
+    pos = walk(pos, -width / 2 - 0.72, half);
+    expect(pos.y).toBeCloseTo(0.52);
+    pos = walk(pos, -x, half);
+    pos = walk(pos, -x, 0.43);
+    pos = walk(pos, -0.515, 0.43);
+    const turn = tiny ? 3.22 : 4.04;
+    pos = walk(pos, -0.515, turn);
+    pos = walk(pos, 0.515, turn);
+    pos = walk(pos, 0.515, 0.43);
+    expect(pos.y).toBeCloseTo(0.52 + rise);
+    pos = walk(pos, 0, 0.43);
+    expect(walk(pos, 0, -0.8).y).toBeCloseTo(0.52 + rise);
+    ground.dispose();
+  },
+  20000,
+);

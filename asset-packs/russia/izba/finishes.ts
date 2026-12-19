@@ -73,6 +73,7 @@ export function izbaPalette(p: Izba): Record<Finish, GalleryFinish> {
     accent: pine(p.accentColour, false, true),
     glass: {
       rgb: p.glassColour,
+      ...(p.interior && {opacity:.15+.31*glass}),
       roughness: 0.1 + 0.35 * glass,
       stock: "glass",
       weathering: glass,
