@@ -1,6 +1,6 @@
 import type { Draft, V } from "@scenurgy/buildings-pack/houses/draft";
 import type { GalleryCameraLocation } from "@scenurgy/asset-sdk";
-import { fitWell, flight } from "../interiors/flight";
+import { fitWell, flight } from "@scenurgy/buildings-pack/architecture";
 import type { ShoppingCentre as P } from "./parameters";
 import { datum } from "./wings";
 

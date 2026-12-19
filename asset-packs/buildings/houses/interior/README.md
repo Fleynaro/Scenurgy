@@ -27,3 +27,11 @@ Work and storage scale linearly with storeys times rooms and rises per storey. I
 For close inspection of the default near mesh at seed 41017, look from (0, 1.90, 4.68) towards (0, 1.55, 0), from (4.17, 1.66, −0.48) towards (4.24, 1.47, −3.2), and from (4.1, 3.5, −4.54) towards (4.6, 2.89, −1.21). The corridor, first flight and turn were inspected in Chromium WebGL2 with diagnostic colours and a 1.25 radian vertical field of view. The parent provider owns whole-building visual and material review.
 
 **What if the footprint or supply changes?** A one-room bungalow and mirrored eight-level block use the same local construction. Blocking an opening still fails the sweep. A compatible supplier would register separately through the SDK. No scene dispatch or role inference lives in this helper. The shared plan assumes a rectangular shell and repeated room count on all storeys.
+
+[Independent flights](flight.ts) fit a measured well between any two level
+datums in one survey. The [architecture entry](../../architecture.ts)
+exports this operation to the [regional pack](../../../russia/interiors/README.md).
+The shaft width is shared by the two flights. Subtract the opening before
+installing horizontal decks. Use timber for period rooms and mineral treads
+for public buildings. [Route tests](../../../../tests/integration/vector/building-walk.test.ts)
+check the complete turn and the arrival on the upper floor at all tiers.

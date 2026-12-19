@@ -1,4 +1,4 @@
-import type { Draft, V } from "@scenurgy/buildings-pack/houses/draft";
+import type { Draft, V } from "../draft";
 
 /** Measured aperture, in metres from the mouth towards the half landing (+Z). */
 export interface Well {
@@ -30,6 +30,7 @@ export function fitWell(pitch: number, space: number, width = 2.32): Well {
 /** @param d - Current schedule. @param parent - Existing group for the occupied floor.
  * @param well - Fitted shaft. @param rise - Actual pitch in metres, absent on the last floor.
  * @param at - Rigid axis-aligned transformation from the mouth at finished floor level.
+ * @param timber - Use timber treads, stringers and guard rails for period stock.
  * @returns Nothing. Own only the well, guards and stairs. The calling floor
  * must cut its decks around the same rectangle and keep the mouth accessible. */
 export function flight(
@@ -38,6 +39,7 @@ export function flight(
   well: Well,
   rise: number | undefined,
   at: (x: number, y: number, t: number) => V,
+  timber = false,
 ) {
   const { steps: n, run, length, width } = well,
     half = width / 2;
@@ -67,7 +69,7 @@ export function flight(
     d.box(
       key + ".head",
       "Handrail",
-      "rail",
+      timber ? "beam" : "rail",
       at(-half / 2, 0.5, 0.04),
       [half - 0.16, 1, 0.08],
       opts,
@@ -87,7 +89,7 @@ export function flight(
   d.box(
     key + ".turn",
     "StairLanding",
-    "stone",
+    timber ? "wood" : "stone",
     at(0, rise / 2 - 0.08, (run + length - 0.08) / 2),
     [width - 0.16, 0.16, length - run - 0.08],
     opts,
@@ -100,19 +102,19 @@ export function flight(
       d.box(
         id + "." + String(i),
         "StairTread",
-        "stone",
+        timber ? "wood" : "stone",
         at(x, dy * (index + 0.5), pitch * (i + 0.5)),
         [half - 0.12, dy, pitch],
         opts,
       );
     }
-    // A continuous concrete waist meets the inside corners of the treads.
+    // A continuous sloping waist meets the inside corners of the treads.
     const inset = 0.068 * Math.hypot(1, rise / (2 * run));
     const a = s < 0 ? 0 : rise;
     d.beam(
       id + ".waist",
       "FloorSlab",
-      "stone",
+      timber ? "wood" : "stone",
       at(x, a - inset, 0),
       at(x, rise / 2 - inset, run),
       0.136,
@@ -124,7 +126,7 @@ export function flight(
     d.beam(
       id + ".grip",
       "Handrail",
-      "rail",
+      timber ? "beam" : "rail",
       at(edge, a + 0.92, 0),
       at(edge, rise / 2 + 0.92, run),
       0.069,

@@ -107,7 +107,7 @@ Set `interior: true` in Models or on an explicit `commercial` pin with
 `providerId: "russia.shopping-centre"`. Omission retains the original
 gallery, SDK and saved exterior recipe. [Retail floors](interior.ts) join
 the wings at the rear cross passage even when the street fronts are offset.
-The main hall and any taller wing receive a [paired flight](../interiors/flight.ts)
+The main hall and any taller wing receive a [paired flight](../../buildings/houses/interior/flight.ts)
 in a full-height well. Short or narrow wings keep the existing open sales
 area when there is too little space for separate tenants. Wider aisles have
 seeded door locations between individually breakable display panes.

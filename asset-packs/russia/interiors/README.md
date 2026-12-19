@@ -35,7 +35,7 @@ local opening count, capped at 128 per chart. Invalid stock is rejected.
 The [church](../church/README.md#occupied-sanctuary) uses this for passage
 and window clearances in rectangular and angled walls.
 
-[Independent flights](flight.ts) serve large open floors with a shared well
+[Independent flights](../../buildings/houses/interior/flight.ts) serve large open floors with a shared well
 but no surrounding apartment plan. Subtract the measured width and length
 from every upper deck. The chart begins at the mouth, with the ascending
 run on the left and a 0.88 m or deeper clear turning platform. Fit once to

@@ -12,3 +12,4 @@ export {
   industrialCourse,
   housingTier,
 } from "./courses";
+export { fitWell, flight } from "./houses/interior/flight";

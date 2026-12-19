@@ -2,7 +2,7 @@ import type { GalleryCameraLocation } from "@scenurgy/asset-sdk";
 import type { V } from "@scenurgy/buildings-pack/houses/draft";
 import { Bay } from "../elevation";
 import { lining, type Opening } from "../interiors/lining";
-import { fitWell, flight } from "../interiors/flight";
+import { fitWell, flight } from "@scenurgy/buildings-pack/architecture";
 import type { Datum } from "./datum";
 import type { Theatre } from "./parameters";
 

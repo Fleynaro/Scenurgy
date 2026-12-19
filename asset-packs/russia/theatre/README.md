@@ -96,7 +96,7 @@ ornament above each rectangular light retains its masonry backing.
 The front and two side balconies surround an open auditorium. The
 first landing follows the entrance storey, capped at 44% of hall height.
 Additional circles follow `storeys` while keeping 2.85 m of headroom under
-the roof. A [stair](../interiors/flight.ts) fits the common shaft. Each
+the roof. A [stair](../../buildings/houses/interior/flight.ts) fits the common shaft. Each
 occupied side room has its own opening onto the adjacent gallery. The
 stage rises 720 mm via four 180 mm risers and has a passage behind the
 acoustic wall. Attics, fly machinery and projecting ornaments are closed.

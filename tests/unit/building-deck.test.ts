@@ -47,3 +47,25 @@ it("keeps true deck area and wells under rectangular, chamfered and skew outline
     expect(actual).toBeCloseTo(area(ring) - 12, 4);
   }
 });
+
+it("fits timber and mineral stairs to identical holes without changing tread contacts", async () => {
+  const { fitWell, flight } = await import("@scenurgy/buildings-pack/architecture");
+  for (const [rise, depth] of [
+    [3.65, 3.8],
+    [4.4, 6],
+    [7.2, 4.65],
+  ] as const) {
+    const well = fitWell(rise, depth, 2.1);
+    const runs = [false, true].map((timber) => {
+      const d = new Draft(1);
+      flight(d, "landing", well, rise, (x, y, z) => [x, y, z], timber);
+      const treads = d.shapes.filter((s) => s.type === "StairTread");
+      expect(treads).toHaveLength(2 * well.steps);
+      expect(treads.every((t) => t.finish === (timber ? "wood" : "stone"))).toBe(true);
+      expect(Math.max(...treads.map((s) => s.center[1] + s.size[1] / 2))).toBeCloseTo(rise, 6);
+      return treads.map((t) => [t.center, t.size]);
+    });
+    expect(runs[0]).toEqual(runs[1]);
+  }
+  expect(() => fitWell(7.2, 3.2)).toThrow(RangeError);
+});
