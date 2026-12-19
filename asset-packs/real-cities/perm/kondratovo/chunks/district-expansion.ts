@@ -67,7 +67,8 @@ export function drawDistrictExpansion(s:Survey,id?:string,overview=false,showArc
  drawSlobodyNikolskayaPerimeter(s,id,overview);
  drawSuvorovaFrontagesWithCrossing(s,id,overview);
  drawSuvorovaFieldTail(s,id,overview);
- drawSuvorovaSouthSeam(s,id,overview);
+ // The new section keeps its full surveyed shape in streamed cells, not the global preview.
+ if(!overview)drawSuvorovaSouthSeam(s,id);
  if(!overview){drawSadovoeEastOuterMouth(s,id);drawSadovoeRetailApproach(s,id);drawSadovoeRetailForecourt(s,id);}
  drawCentralTownhouseApproach(s,id,overview);
  drawCentralGardenWalk(s,id,overview);
