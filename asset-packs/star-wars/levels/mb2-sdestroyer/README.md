@@ -13,6 +13,18 @@ The original survey archive has no ownership or license metadata and is not incl
 The builder does not load the GLB, other source meshes, original image
 textures, lightmaps, UVs, vertex colours, or animated controllers.
 
+## West hangar as an embedded ship room
+
+[Open an Imperial Star Destroyer](../../spacecraft/ships/star-destroyer/) for the host configuration. The room below is the original western working hangar rebuilt from this level's procedural stock, viewed from the new aperture in Babylon. There is no hidden copy of the complete map or original image texture.
+
+![Windows Babylon render through the hangar entrance; cargo, upper walks and ceiling strips are visible](embedded-west-hangar.jpg)
+
+- **Frame:** `buildMb2EmbeddedHangar(detail, prefix)` uses the mouth's floor centre as its origin. +Y is up, +Z goes into the room, and the outward Levels attachment faces -Z. Inside measurements are 42.8 m wide, 18.3 m tall and 45.1 m deep. The portal geometry and its 30 × 12 m opening share one measured-frame contract, `embedded-hangar-frame.ts`, with the host. This flight aperture replaces the survey's exterior window and sill; it is not presented as an original level opening.
+- **Contents:** original raised deck, piers, guarded transfer walks, three ladders, ramps, cargo, factory standards and long strips keep their positions in the level. The former corridor connections end at three recessed personnel hatches. These are fixed scenery; the only open route here is the new ship portal. The standalone draft above is unchanged.
+- **Identity and detail:** supply a stable occurrence ID per mount (for example `mb2Hangar.port`). Material batches retain surface-to-part ranges for each object. Near/mid/far produce 10,688/7,808/3,368 triangles and 16/15/14 material batches per room. Ladder/guard/cargo detail is reduced at distance without substituting a picture, sealing the threshold or changing contact triangles.
+- **Checks:** `tests/integration/assets/mb2-embedded-hangar.test.ts` ray-tests sampled opening positions, depth, sill, jambs, ceiling and rear wall at every tier. It also checks limits, semantic identity and a LOD-invariant contact stream. To repeat: `npx vitest run tests/integration/assets/mb2-embedded-hangar.test.ts`.
+
+
 ## Survey and units
 
 The source GLB 2.0 has 57 nodes and 54 meshes. The main scene is flattened
