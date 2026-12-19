@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { WorkspaceHeader } from "../ui/Workspace";
-import { curated, matches, packName } from "./catalog";
+import { animationCard, curated, matches, packName } from "./catalog";
 import type { Catalog } from "./catalog";
 import { presetIndex, presetCard } from "./preset-links";
 import { GallerySession } from "./session";
@@ -55,8 +55,7 @@ export default function GalleryScreen({ route }: { readonly route: string }) {
     };
   }, [round]);
   const items = visit?.catalog.items;
-  const rigged =
-    items?.find((item) => item.rigged && item.featured) ?? items?.find((item) => item.rigged);
+  const rigged = animationCard(items ?? []);
   const entry = items && presetCard(items, query);
   const categories = useMemo(
     () => Array.from(new Set(items?.map((i) => i.category))).sort(),

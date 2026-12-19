@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { composeOutfit } from "@scenurgy/asset-runtime";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
 import type { GalleryMesh, GalleryModel, OutfitPreset } from "@scenurgy/asset-sdk";
-import city, { outfits as commuter } from "@scenurgy/wardrobe-pack/wearables";
+import city, { outfits as commuter } from "@scenurgy/wardrobe-deprecated-pack/wearables";
 import patrol, { outfits as fleet } from "@scenurgy/star-wars-pack/wearables";
 
 const offers = [...city, ...patrol];

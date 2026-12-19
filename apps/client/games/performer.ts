@@ -1,12 +1,8 @@
+import { pigment } from "./wearable-tint";
 import type { AssetRig, MotionVec, GalleryMesh } from "@scenurgy/asset-sdk";
-import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
-import {
-  characterEyes,
-  charactersManifest,
-  linkHuman,
-  palette,
-  parameters,
-} from "@scenurgy/characters-pack";
+import { composeOutfit } from "@scenurgy/asset-runtime";
+import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
+import wardrobe from "@scenurgy/wardrobe-pack/wearables";
 
 /** One palette per body; structured clone retains repeated passenger references. */
 export interface Performer {
@@ -22,36 +18,34 @@ export interface Performer {
  * per garment. Preserve pigment in linear space; do not bake illumination or
  * upload the gallery's expressions / motion clip library into every passenger. */
 export async function performer(driver: boolean, level: number): Promise<Performer> {
-  const p = parameters({
+  const lod=["near","mid","far"][level];
+  if(!lod)throw Error("Unknown character LOD");
+  const parents = new Map<string, string | undefined>();
+  const body=await buildEquipmentBody("human",{
+    lod,
     height: driver ? 1.74 : 1.64,
     legLength: 0.58,
     armLength: 0.68,
-    top: driver ? "longSleeve" : "tee",
-    topColor: driver ? 0x497fba : 0xd78c45,
     hair: driver ? "swept" : "fringe",
     hairColor: driver ? 0x30251e : 0x80583e,
     femininity: driver ? 0.25 : 0.75,
-    bottom: "jeans",
-  });
-  // Follow the actual semantic hierarchy, not a vertex-height clip: a
-  // raised wrist may pass the chin. Teeth, hair and both eyeballs all
-  // belong to the same hidden subtree even if they share body materials.
-  const parents = new Map<string, string | undefined>();
-  const { meshes, rig } = await buildGalleryProvider(
-    charactersManifest,
-    linkHuman,
-    p,
-    level,
-    1,
-    palette(p, level),
-    undefined,
-    "standard",
-    driver
+  },undefined,driver
       ? ({ parts }) => {
           for (const { id, parent } of parts) parents.set(id, parent);
         }
-      : undefined,
-  );
+      : undefined);
+  // Both avatars wear the same source items. Proportions, joint placement,
+  // helper offsets and hidden body triangles are evaluated per occupant.
+  const outfit=[
+   {provider:"wardrobe.ara-male-casual01-shirt",values:{texture:"256",dye:driver?0x497fba:0xd78c45}},
+   {provider:"wardrobe.ara-male-casual01-jeans",values:{texture:"256"}},
+   {provider:"wardrobe.ara-shoes01",values:{texture:"256"}},
+  ];
+  const providers=wardrobe.filter(item=>item.tags?.includes("ara-original"));
+  const { meshes,rig }=composeOutfit(body,providers,outfit);
+  // Follow the actual semantic hierarchy, not a vertex-height clip: a
+  // raised wrist may pass the chin. Teeth, hair and both eyeballs all
+  // belong to the same hidden subtree even if they share body materials.
   if (!rig) throw Error("Character cannot be posed");
   const count = meshes.reduce((n, m) => n + m.positions.length / 3, 0);
   const positions = new Float32Array(3 * count),
@@ -86,24 +80,19 @@ export async function performer(driver: boolean, level: number): Promise<Perform
         indices[to++] = start + (m.indices[i] ?? 0);
       if (!hidden) cursor = to;
     }
-    const rgb = m.color.map((c) => Math.pow(c, 2.2));
+    const paint = pigment(m);
     for (let i = 0; i < m.positions.length / 3; i++) {
       crown = Math.max(crown, m.positions[i * 3 + 1] ?? 0);
-      for (let c = 0; c < 3; c++)
-        colors[4 * (start + i) + c] = (rgb[c] ?? 1) * (m.colors?.[4 * i + c] ?? 1);
-      colors[4 * (start + i) + 3] = 1;
+      paint(i, colors, 4 * (start + i));
     }
     start += m.positions.length / 3;
   }
   if (cursor !== tail || (driver && (tail === size || tail === 0)))
     throw Error("Missing driver face partition");
-  const eyes = driver && characterEyes(p);
-  const eye: MotionVec | undefined = eyes
-    ? [
-        (eyes.left[0] + eyes.right[0]) / 2,
-        (eyes.left[1] + eyes.right[1]) / 2,
-        (eyes.left[2] + eyes.right[2]) / 2,
-      ]
+  const left = body.anchors.leftEye?.at, right = body.anchors.rightEye?.at;
+  if(!left||!right)throw Error("Ara eye registration unavailable");
+  const eye: MotionVec | undefined = driver
+    ? [(left[0]+right[0])/2,(left[1]+right[1])/2,(left[2]+right[2])/2]
     : undefined;
   return {
     ...(eye && { firstPerson: { eye, bodyIndices: cursor } }),

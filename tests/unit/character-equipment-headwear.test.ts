@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 import { composeOutfit } from "@scenurgy/asset-runtime";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
-import gallery from "@scenurgy/characters-pack/gallery";
-import wearables from "@scenurgy/characters-pack/wearables";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
+import wearables from "@scenurgy/characters-deprecated-pack/wearables";
 
 /** @param model - An actual composed or standalone model.
  * @returns Pick owners, not common draw groups. */

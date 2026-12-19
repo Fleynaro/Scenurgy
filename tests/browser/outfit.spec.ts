@@ -33,14 +33,14 @@ test("a clothing card opens on a real character and survives refitting, pose, hi
   const { button, field, viewer, canvas, ready } = workbench(page);
   await page.goto("/models.html");
   await button("Wearables").click({ timeout: 30000 });
-  const jacket = page.locator('[data-builder="wardrobe/wear-wardrobe-jacket"]');
+  const jacket = page.locator('[data-builder="wardrobe-deprecated/wear-wardrobe-jacket"]');
   await jacket.getByRole("link").click();
   await ready();
   await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.jacket/u);
   await expect(button("Outfit")).toHaveAttribute("aria-pressed", "true");
   const original = await canvas.elementHandle();
-  await field("Character builder").selectOption("characters/species");
-  await expect(viewer).toHaveAttribute("data-character", "characters/species", {
+  await field("Character builder").selectOption("characters-deprecated/species");
+  await expect(viewer).toHaveAttribute("data-character", "characters-deprecated/species", {
     timeout: 30000,
   });
   await ready();
@@ -59,7 +59,7 @@ test("a clothing card opens on a real character and survives refitting, pose, hi
   // An explicit equip submits the whole pending body as well, even in manual mode.
   await field("Equipment slot").selectOption("body:back");
   await field("Wearable or outfit").selectOption(
-    "wardrobe/wear-wardrobe-backpack",
+    "wardrobe-deprecated/wear-wardrobe-backpack",
   );
   await button("Equip").click();
   await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.backpack/u, {
@@ -148,7 +148,7 @@ test("a complete patrol outfit renders independently inspectable helmet and ches
       { timeout: 30000 },
     );
   await ready();
-  await expect(viewer).toHaveAttribute("data-character", "characters/human-procedural");
+  await expect(viewer).toHaveAttribute("data-character", "characters-deprecated/human-procedural");
   await page.screenshot({ path: info.outputPath("patrol-outfit.png") });
   // Verify actual draw owners in the installed model, not just the submitted recipe.
   await button("Inspect").click();

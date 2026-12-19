@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import characters from "@scenurgy/characters-pack/gallery";
-import { defaults } from "@scenurgy/characters-pack/parameters";
+import characters from "@scenurgy/characters-deprecated-pack/gallery";
+import { defaults } from "@scenurgy/characters-deprecated-pack/parameters";
 import { checkedValues, discover, readSettings } from "../../apps/client/gallery/catalog";
 
 // Keep this 1.0 file independent of both installed and retained schemas.

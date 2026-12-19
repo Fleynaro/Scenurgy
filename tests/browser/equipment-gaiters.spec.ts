@@ -6,10 +6,10 @@ test("the trail outfit fits removable gaiters on a real character", async ({ pag
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const viewer = page.locator(".model-viewer");
   const canvas = page.getByLabel("3D model", { exact: true });
-  await page.goto("/models.html?model=characters%2Fhuman");
+  await page.goto("/models.html?model=characters-deprecated%2Fhuman-procedural");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
   await button("Outfit").click();
-  await page.getByLabel("Wearable or outfit").selectOption({ label: "Alpine trail · 5 items" });
+  await page.getByLabel("Wearable or outfit").selectOption({ label: "Alpine trail · 5 items · deprecated" });
   await button("Equip").click();
   await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.gaiters/u, {
     timeout: 30000,
@@ -44,13 +44,13 @@ test("the same trail set renders on a blended Ash drake body", async ({ page }, 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const viewer = page.locator(".model-viewer");
   const canvas = page.getByLabel("3D model", { exact: true });
-  await page.goto("/models.html?model=characters%2Fspecies");
+  await page.goto("/models.html?model=characters-deprecated%2Fspecies");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
   await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Ash drake" });
   await button("Outfit").click();
-  await page.getByLabel("Wearable or outfit").selectOption({ label: "Alpine trail · 5 items" });
+  await page.getByLabel("Wearable or outfit").selectOption({ label: "Alpine trail · 5 items · deprecated" });
   await button("Equip").click();
-  await expect(viewer).toHaveAttribute("data-character", "characters/species");
+  await expect(viewer).toHaveAttribute("data-character", "characters-deprecated/species");
   await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.gaiters/u, { timeout: 30000 });
   await expect(canvas).toHaveAttribute("data-ready", "true");
   await expect(page.getByRole("alert")).toHaveCount(0);

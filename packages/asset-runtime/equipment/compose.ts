@@ -5,6 +5,7 @@ import {
   wearableLayers,
   validateLocalPose,
   type EquipmentBody,
+  type GalleryMesh,
   type GalleryModel,
   type OutfitItem,
   type WearableProvider,
@@ -13,6 +14,8 @@ import {
 } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { indexSurfaces, maskBody } from "./surfaces";
+import { occlude } from "./occlusion";
+import { guardJoinOcclusion, joinsWith } from "./join-occlusion";
 import { inspectOutfit, isTriple } from "./inspect";
 import { rigidMounts } from "./occupied";
 
@@ -178,8 +181,16 @@ export function composeOutfit(
   const covered = new Set(
     hidden.flatMap((id) => (Object.hasOwn(body.regions, id) ? (body.regions[id] ?? []) : [])),
   );
-  const result = body.model.meshes.flatMap((mesh) => maskBody(mesh, covered));
+  const joins = ordered.some(({provider})=>provider.occlusionJoin&&
+    ordered.some(other=>joinsWith(provider,other.provider)));
+  const exposedBefore=joins?undefined:occlude(body,ordered);
+  const fitParts = new Map<WearableProvider, readonly GalleryMesh[]>();
+  const outfitDraws: GalleryMesh[] = [];
   const fit = rigidMounts(body, prepared, meshes);
+  // One-off support from an explicitly enrolled item, independent of
+  // build order. The short-lived cache never enters a model or a save.
+  let supports: Map<string, Pick<GalleryMesh, "positions" | "indices">> | undefined;
+  const worn = new Map<string, { order: number; draws: readonly GalleryMesh[] }[]>();
   for (const { provider, id, values, offsets, order } of prepared) {
     signal?.throwIfAborted();
     const rigid = fit(provider, id);
@@ -189,6 +200,29 @@ export function composeOutfit(
       values,
       joint,
       meshes,
+      rigidSupport(slot) {
+        if (!body.slots.includes(slot)) return [];
+        const result: Pick<GalleryMesh, "positions" | "indices">[] = [];
+        for (const neighbor of prepared) {
+          const other = neighbor.provider;
+          if (neighbor.id === id || !other.rigidSupport || !other.slots.includes(slot)) continue;
+          if (other.rigidSupportForTag && !provider.tags.includes(other.rigidSupportForTag)) continue;
+          supports ??= new Map();
+          const prior = supports.get(neighbor.id);
+          if (prior) { result.push(prior); continue; }
+          const view = other.rigidSupport(body, neighbor.values);
+          const { indices, positions } = view;
+          if (!positions.length || positions.length % 3 || !indices.length || indices.length % 3 ||
+              !positions.every(Number.isFinite) || indices.some(i => i >= positions.length / 3))
+            throw Error("Invalid wearable support from " + neighbor.id);
+          supports.set(neighbor.id, view);
+          result.push(view);
+        }
+        return result;
+      },
+      worn(slot) {
+        return (worn.get(slot) ?? []).flatMap(layer => layer.order < order ? layer.draws : []);
+      },
       shellScale(draw) {
         const factors = scale(draw, layers);
         if (factors?.some((k) => k < 1 - provider.fit.compression))
@@ -213,11 +247,18 @@ export function composeOutfit(
       return (masks.get(mesh.fitRegion) ?? -1) <= order;
     });
     rigid?.verify(visible);
+    if(joins)fitParts.set(provider,visible);
+    for (const slot of provider.slots) {
+      if (!body.slots.includes(slot)) continue;
+      const layers = worn.get(slot) ?? [];
+      layers.push({ order, draws: visible });
+      worn.set(slot, layers);
+    }
     for (const mesh of visible) {
       // Slots remain local to one item. Part keys qualify exact pick owners
       // and draw groups alike, even when independently authored names match.
       const prefix = id + "/";
-      result.push({
+      outfitDraws.push({
         ...mesh,
         part: prefix + mesh.part,
         ...(mesh.surfaces
@@ -226,9 +267,11 @@ export function composeOutfit(
       });
     }
   }
+  const guard=joins?guardJoinOcclusion(body,fitParts):undefined;
+  const exposed=exposedBefore??occlude(body,ordered,guard);
   return {
     ...body.model,
-    meshes: result,
+    meshes: [...exposed.flatMap(mesh=>maskBody(mesh,covered)), ...outfitDraws],
     facts: { ...body.model.facts, Equipped: ordered.length, "Hidden body parts": covered.size },
   };
 }

@@ -23,6 +23,7 @@
     "@scenurgy/star-wars-pack": "0.18.0",
     "@scenurgy/telemetry": "0.1.0",
     "@scenurgy/vehicles-pack": "0.1.0",
+    "@scenurgy/wardrobe-pack": "0.1.0",
     "@scenurgy/world": "0.1.0",
     "@scenurgy/world-host": "0.1.0",
     "react": "19.2.3",

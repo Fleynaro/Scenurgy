@@ -1,0 +1,19 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archive": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "entries": [
+    {
+      "id": "smart-jacket",
+      "source": "proxies/outfit_male_casualsuit05.pack",
+      "sha256": "284f3c3191c6e07e1f1818bf5505e3f5a5eaa2f3a112894956eb9382c9977853",
+      "moduleSha256": "c46f8500ac4aeda2809bca0144af8e5bc04697c50fe9fad513ee7af017ab4087",
+      "quads": 2142,
+      "omittedBottom": 856,
+      "mask": 1990,
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

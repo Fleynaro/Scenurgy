@@ -7,8 +7,8 @@ import {
   type GalleryModel,
   type WearablePoint as V,
 } from "@scenurgy/asset-sdk";
-import cards from "@scenurgy/characters-pack/gallery";
-import wardrobe, { outfits } from "@scenurgy/wardrobe-pack/wearables";
+import cards from "@scenurgy/characters-deprecated-pack/gallery";
+import wardrobe, { outfits } from "@scenurgy/wardrobe-deprecated-pack/wearables";
 
 const axes = [0, 1, 2] as const;
 const tee = [{ provider: "wardrobe.tee" }];

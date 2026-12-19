@@ -15,7 +15,7 @@ import {
   decodeSpecies,
   faceChannels,
   traitLabels,
-} from "@scenurgy/characters-pack";
+} from "@scenurgy/characters-deprecated-pack";
 import { characterFixture, control } from "./character-fixture";
 import { axisHit, draws, extents, geometryDigest, type Draw } from "./starship-probes";
 

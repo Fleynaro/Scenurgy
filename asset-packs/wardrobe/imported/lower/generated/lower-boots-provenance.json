@@ -1,0 +1,58 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archiveSha256": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "exactGeometryAliases": {
+    "shoes04": "shoes01",
+    "shoes05": "shoes02",
+    "shoes06": "shoes02"
+  },
+  "entries": [
+    {
+      "id": "shoes03",
+      "selector": "shoes03",
+      "source": "proxies/shoes_shoes03.pack",
+      "sourceSha256": "63f4bd49c3c5de6e6c9cb2d8ae5eb0e7f811f41d0e667ca5290c135bd30a093a",
+      "moduleSha256": "106ecbc3c1a818866574ae8178446adb8013978a880b7d1702a4347ecaf457dc",
+      "sourceQuads": 2064,
+      "quads": 2064,
+      "vertices": 2222,
+      "mask": 2286,
+      "roles": {
+        "sockFacesHalfOpen": [
+          [
+            0,
+            108
+          ],
+          [
+            1014,
+            1140
+          ],
+          [
+            2046,
+            2064
+          ]
+        ]
+      },
+      "boundsDecimetres": [
+        [
+          -2.88146,
+          2.88146
+        ],
+        [
+          -8.46417,
+          -5.8861
+        ],
+        [
+          -0.50941,
+          2.02035
+        ]
+      ],
+      "slot": "body:feet",
+      "shape": "lug-sole lace-up boot stock, not the optional procedural tall shaft",
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

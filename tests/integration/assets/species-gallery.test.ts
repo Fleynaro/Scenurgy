@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 import { checkedValues, measure } from "../../../apps/client/gallery/catalog";
 
 it("builds all species gallery presets with independent skin, clothing and animation streams", async () => {

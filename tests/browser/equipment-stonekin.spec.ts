@@ -6,7 +6,7 @@ test("Stonekin can wear the same sleeved trail outfit at middle detail", async (
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const canvas = page.getByLabel("3D model", { exact: true });
   const viewer = page.locator(".model-viewer");
-  await page.goto("/models.html?model=characters%2Fspecies");
+  await page.goto("/models.html?model=characters-deprecated%2Fspecies");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30000 });
   await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Stonekin" });
   await page.getByLabel("Parameter group").selectOption("Representation");
@@ -18,7 +18,7 @@ test("Stonekin can wear the same sleeved trail outfit at middle detail", async (
   await detail.selectOption("mid");
   await expect(detail).toHaveValue("mid");
   await button("Outfit").click();
-  await page.getByLabel("Wearable or outfit").selectOption({ label: "Alpine trail · 5 items" });
+  await page.getByLabel("Wearable or outfit").selectOption({ label: "Alpine trail · 5 items · deprecated" });
   await button("Equip").click();
   await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.tee/u, { timeout: 30000 });
   await expect(viewer).toHaveAttribute("data-equipped", /wardrobe\.gaiters/u);

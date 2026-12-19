@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 import type { GalleryValues } from "@scenurgy/asset-sdk";
 
 /** @param values - Admitted shape or pigment variations, on the same skeleton.

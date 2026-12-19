@@ -1,0 +1,54 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "source": "src/core/garments/beach.ts :: original BEACH.aviators.build",
+  "selector": "aviators",
+  "frame": "original neutral source mesh, left +X/up +Y/front +Z, metres",
+  "glbSha256": "d080fad345d6d2a5b4635e06dbfe98d25fcb20c8bb71ef849bc12ce3f8bf8483",
+  "components": [
+    {
+      "material": "Aviators frame",
+      "triangles": 1400
+    },
+    {
+      "material": "Aviators lenses",
+      "triangles": 768
+    }
+  ],
+  "reference": {
+    "ageYears": 25,
+    "eyeL": [
+      0.029357875138521197,
+      0.8041147708892823,
+      0.12642550170421601
+    ],
+    "eyeR": [
+      -0.029357875138521197,
+      0.8041147708892823,
+      0.12642550170421601
+    ],
+    "earL": [
+      0.08562499880790711,
+      0.7963420391082764,
+      0.03302700221538544
+    ],
+    "earR": [
+      -0.08562499880790711,
+      0.7963420391082764,
+      0.03302700221538544
+    ],
+    "bridge": [
+      0,
+      0.8041147708892823,
+      0.16410349756479264
+    ],
+    "sourceSkull": [
+      0,
+      0.7628494858741761,
+      0.04763050004839897
+    ]
+  },
+  "originalGeometryGenerated": true,
+  "bodyGeometryExported": false,
+  "textureImagesExported": false,
+  "note": "Pinned upstream accessory, independent exact core export. No Scenurgy-generated look-alike or upstream engine dependency."
+}

@@ -49,6 +49,7 @@ const byType = new Map<string, string>([
  * @param p - Resolved anatomical proportions; never raw inheritance weights.
  * @param level - Actual tessellation level.
  * @param identity - Actor identity and ancestry descriptor for admission.
+ * @param registeredEyes - Optional matched eye datums from a different current body chart.
  * @returns A worker-local view retaining the original skin, morphs and rig.
  * Region discovery visits surface ranges, not vertices or all levels of a mesh.
  * Only those exact ranges are measured for the admission target.
@@ -59,6 +60,7 @@ export function bindBody(
   p: Human,
   level: number,
   identity: { instanceId: string; species: string },
+  registeredEyes?: Readonly<Record<"left" | "right", Vec3>>,
 ): EquipmentBody {
   const { rig } = model;
   if (!rig || !rig.stature || rig.stature !== p.height)
@@ -125,7 +127,7 @@ export function bindBody(
     }
     return at;
   }
-  const sockets = anchors(rig, absolute, p);
+  const sockets = anchors(rig, absolute, registeredEyes ?? characterEyes(p));
   return {
     target: appearanceTarget(identity, rig, sockets, parts, ranges, regions, absolute, p),
     model: { ...model, rig },
@@ -144,15 +146,14 @@ export function bindBody(
 /**
  * @param rig - Palette shared with every material at the selected LOD.
  * @param absolute - Resolve a part origin in the asset bind frame.
- * @param p - The very same sculpt used for the eye and ear surfaces.
+ * @param eyes - Eye datums from the very same sculpt as the skin.
  * @returns Absolute right-handed bind-space anchors. No fixed head width,
  * inverse global scale, mesh sample ordinal or pose time enters a socket.
  */
-function anchors(rig: AssetRig, absolute: (id: string) => Vec3, p: Human) {
+function anchors(rig: AssetRig, absolute: (id: string) => Vec3, eyes: Readonly<Record<"left" | "right", Vec3>>) {
   const result: Record<string, EquipmentAnchor> = Object.fromEntries(
     rig.joints.map(({ id, at }) => [id, { joint: id, at }]),
   );
-  const eyes = characterEyes(p);
   for (const side of ["left", "right"] as const) {
     result[side + "Eye"] = { joint: "head", at: eyes[side] };
     result[side + "Ear"] = { joint: "head", at: absolute("ear." + side) };

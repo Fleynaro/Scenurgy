@@ -2,7 +2,14 @@ import { useMemo, useState } from "react";
 import { canonicalWearableSlots, wearableLayers } from "@scenurgy/asset-sdk";
 import type { Catalog } from "./catalog";
 import { matches, packName } from "./catalog";
-import { fitting, initialLook, withoutGarment } from "./wardrobe";
+import {
+  canWear,
+  fitting,
+  initialLook,
+  originalAraWearableTag,
+  starterOutfit,
+  withoutGarment,
+} from "./wardrobe";
 import type { Garment, Look } from "./wardrobe";
 import "./outfit.css";
 
@@ -32,17 +39,36 @@ export function OutfitPanel({
     [query, search] = useState("");
   const [choice, pick] = useState("");
   const bodies = catalog.items.filter((c) => c.acceptsEquipment);
-  const options = useMemo(() => [...cards.values()], [cards]);
+  const body = bodies.find((candidate) => candidate.key === look.key);
+  const archived = !!body?.deprecated;
+  // Only offer source-compatible pieces. Within an archived body prefer its
+  // own wardrobe over unrelated but compatible packages.
+  const options = useMemo(
+    () =>
+      [...cards.values()]
+        .filter((garment) => body && canWear(body, garment))
+        .sort(
+          (a, b) => Number(!!a.deprecated !== archived) - Number(!!b.deprecated !== archived),
+        ),
+    [body, cards, archived],
+  );
   const slots = useMemo(
     () => [...new Set(options.flatMap((c) => c.wearable.slots))].sort(),
     [options],
   );
   const layers = wearableLayers.filter((value) => options.some((c) => c.wearable.layer === value));
-  const sets = (catalog.outfits ?? []).map((s, i) => ({
-    key: "set-" + String(i),
-    label: s.name + " · " + String(s.providers.length) + " items",
-    pieces: s.providers.flatMap((p) => cards.get(p) ?? []),
-  }));
+  const sets = (catalog.outfits ?? [])
+    .map((s, i) => ({
+      key: "set-" + String(i),
+      label:
+        s.name +
+        " · " +
+        String(s.providers.length) +
+        " items" +
+        (s.providers.some((p) => cards.get(p)?.deprecated) ? " · deprecated" : ""),
+      pieces: s.providers.flatMap((p) => cards.get(p) ?? []),
+    }))
+    .filter((set) => body && set.pieces.length > 0 && set.pieces.every((part) => canWear(body, part)));
   const items = options
     .filter(
       (c) =>
@@ -51,14 +77,20 @@ export function OutfitPanel({
         (!query || matches(c, query)) &&
         !look.outfit.some((p) => p.provider === c.wearable.id),
     )
-    .map((c) => ({ key: c.key, label: c.name + " · " + packName(c.pack), pieces: [c] }));
+    .map((c) => ({
+      key: c.key,
+      label: c.name + " · " + (c.tags.includes(originalAraWearableTag) ? "Original Ara" : packName(c.pack)),
+      pieces: [c],
+    }));
   const available = [...items, ...(!slot && !layer && !query ? sets : [])];
   const selected = available.find((o) => o.key === choice) ?? available[0];
   const change = fitting(
     cards,
     look.outfit,
     selected?.pieces ?? [],
-    bodies.find((b) => b.key === look.key)?.equipmentDefaults,
+    // An opt-in editable starter recipe is installed at opening or by an explicit
+    // restore. Replacing a piece after Clear must not re-add unrelated garments.
+    body?.equipDefaultsOnOpen ? undefined : body?.equipmentDefaults,
   );
   const worn = look.outfit
     .flatMap((p) => cards.get(p.provider) ?? [])
@@ -73,8 +105,16 @@ export function OutfitPanel({
           aria-label="Character builder"
           value={look.key}
           onChange={(e) => {
-            const body = bodies.find((c) => c.key === e.currentTarget.value);
-            if (body) apply({ ...initialLook(catalog, body), outfit: look.outfit });
+            const next = bodies.find((c) => c.key === e.currentTarget.value);
+            if (!next) return;
+            const kept = look.outfit.filter(({ provider }) => {
+              const garment = cards.get(provider);
+              return garment && canWear(next, garment);
+            });
+            const replacement = initialLook(catalog, next);
+            // Preserve exact pins and values within a compatible family; if the
+            // user switches families, the new install owns its own starter set.
+            apply({ ...replacement, outfit: kept.length ? kept : replacement.outfit });
           }}
         >
           {bodies.map((b) => (
@@ -181,6 +221,11 @@ export function OutfitPanel({
       </div>
       <div className="outfit-heading">
         <h3>Equipped · {worn.length}</h3>
+        {body?.equipDefaultsOnOpen && !worn.length && (
+          <button onClick={() => apply({ ...look, outfit: starterOutfit(catalog, body) })}>
+            Restore starter outfit
+          </button>
+        )}
         {!!worn.length && (
           <button
             onClick={() => {
@@ -193,8 +238,9 @@ export function OutfitPanel({
       </div>
       {!worn.length ? (
         <p>
-          Pick a piece or a full set. Your character’s original clothing returns when you clear the
-          outfit.
+          {body?.equipDefaultsOnOpen
+            ? "No editable pieces are equipped. Restore the starter outfit or choose original pieces."
+            : "Pick a piece or a full set. Your character’s original clothing returns when you clear the outfit."}
         </p>
       ) : (
         <div className="outfit-list" role="group" aria-label="Equipped items">
@@ -208,8 +254,11 @@ export function OutfitPanel({
                     select(id);
                   }}
                 >
-                  <span>{c.name}</span>
+                  <span>
+                    {c.name} {c.deprecated && <span className="deprecated-badge">deprecated</span>}
+                  </span>
                   <small>
+                    {c.tags.includes(originalAraWearableTag) && "Original Ara · "}
                     {c.wearable.layer} · {c.wearable.slots.map(slotLabel).join(", ")}
                   </small>
                 </button>

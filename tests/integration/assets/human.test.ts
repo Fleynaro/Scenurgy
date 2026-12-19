@@ -13,8 +13,8 @@ import {
   faceChannels,
   defaults,
   fields,
-} from "@scenurgy/characters-pack";
-import gallery from "@scenurgy/characters-pack/gallery";
+} from "@scenurgy/characters-deprecated-pack";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 import {
   characterFixture as humanFixture,
   humanBudget as budget,

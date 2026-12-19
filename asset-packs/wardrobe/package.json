@@ -5,7 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./wearables.ts",
-    "./wearables": "./wearables.ts"
+    "./wearables": "./wearables.ts",
+    "./fit-checks": "./fit-checks.ts"
   },
-  "dependencies": { "@scenurgy/asset-sdk": "0.1.0" }
+  "dependencies": {
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/characters-pack": "0.1.0"
+  }
 }

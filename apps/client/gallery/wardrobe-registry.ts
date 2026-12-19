@@ -9,9 +9,9 @@ import type {
 import { wearableLayers } from "@scenurgy/asset-sdk";
 import type { RetainedWardrobe } from "./retained-wardrobe";
 import { composeOutfit } from "@scenurgy/asset-runtime";
-import { checkedValues } from "./catalog";
+import { archiveAliases, checkedValues, lifecycle } from "./catalog";
 import type { Card, Catalog, discover } from "./catalog";
-import { initialLook, occupied } from "./wardrobe";
+import { canWear, fittingBody, initialLook, isGarment, occupied } from "./wardrobe";
 import type { Garment, Look } from "./wardrobe";
 
 /** Only trusted worker modules can supply implementations. Presets refer to provider IDs. */
@@ -54,6 +54,7 @@ export async function discoverWardrobe(
       return;
     }
     const module: WardrobeModule = result.value;
+    const state = lifecycle(pack);
     for (const provider of module.default) {
       try {
         const { id, slots, layer, fields, defaults, name } = provider;
@@ -91,6 +92,7 @@ export async function discoverWardrobe(
           key,
           pack,
           id: slug,
+          ...state,
           category: "Wearables",
           name,
           description,
@@ -106,12 +108,13 @@ export async function discoverWardrobe(
             exclusiveGroups: provider.exclusiveGroups,
             ...(provider.exclusiveSlots ? { exclusiveSlots: provider.exclusiveSlots } : {}),
           },
-          heavy: !!body.heavy,
+          heavy: false,
         };
         reserved.add(key);
-        cards.set(id, card);
+        const withCost = { ...card, heavy: !!fittingBody(catalog, card)?.heavy };
+        cards.set(id, withCost);
         providers.set(id, provider);
-        items.push(card);
+        items.push(withCost);
       } catch (error) {
         warnings.push(pack + " · " + (error instanceof Error ? error.message : "Invalid wearable"));
       }
@@ -142,7 +145,8 @@ export async function discoverWardrobe(
     if (
       item.equipmentDefaults?.some((id) => {
         const card = cards.get(id);
-        if (!card || seen.some((c) => occupied(c.wearable, card.wearable))) return true;
+        if (!card || !canWear(item, card) || seen.some((c) => occupied(c.wearable, card.wearable)))
+          return true;
         seen.push(card);
         return false;
       })
@@ -150,14 +154,19 @@ export async function discoverWardrobe(
       warnings.push("Missing or conflicting starter outfit for " + item.name);
       const standalone = { ...item };
       delete standalone.acceptsEquipment;
+      delete standalone.equipDefaultsOnOpen;
       return standalone;
     }
     return item;
   });
-  const usable = verified.some((c) => c.acceptsEquipment)
-    ? verified
-    : verified.filter((c) => !c.wearable);
-  return { builders, providers, catalog: { items: usable, warnings, outfits } satisfies Catalog };
+  const usable = verified.filter(
+    (c) => !isGarment(c) || !!fittingBody({ items: verified, warnings }, c),
+  );
+  return {
+    builders,
+    providers,
+    catalog: { items: archiveAliases(usable), warnings, outfits } satisfies Catalog,
+  };
 }
 
 /** @param registry - Worker-local installation. @param key - Gallery key or requested body.
@@ -197,9 +206,14 @@ export async function buildPreview(
     (request && !card.acceptsEquipment)
   )
     throw Error("Unsupported outfit selection.");
+  const bodyCard = registry.catalog.items.find((c) => c.key === look.key);
   const providers = look.outfit.map((p) => {
     const provider = registry.providers.get(p.provider);
-    if (!provider) throw Error("Wearable not installed: " + p.provider);
+    const garment = registry.catalog.items.find((c) => c.wearable?.id === p.provider);
+    if (!provider || !garment || !isGarment(garment))
+      throw Error("Wearable not installed: " + p.provider);
+    if (!bodyCard || !canWear(bodyCard, garment))
+      throw Error("Wearable source is not available for this character: " + p.provider);
     if (
       provider.providerVersion !== p.providerVersion ||
       provider.parameterSchema !== p.parameterSchema

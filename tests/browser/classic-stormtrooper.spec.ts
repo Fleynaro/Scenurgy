@@ -61,7 +61,7 @@ test("classic armor removes only the helmet and reveals the original face", asyn
     },
   );
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
-  await expect(viewer).toHaveAttribute("data-character", "characters/human-procedural");
+  await expect(viewer).toHaveAttribute("data-character", "characters-deprecated/human-procedural");
   await expect(viewer).toHaveAttribute("data-fitting-actor", actor);
   await expect(viewer).toHaveAttribute("data-fitting-body", "reused");
   expect(await retainedCanvas?.evaluate((el) => el.isConnected)).toBe(true);

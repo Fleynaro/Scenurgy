@@ -159,7 +159,7 @@ test("single-detail cards expose no fake levels and keep the toolbar usable on n
 });
 
 test("viewport LOD retargets the retained Motion cursor", async ({ page }) => {
-  await page.goto("/models.html?model=characters%2Fhuman&motion=1");
+  await page.goto("/models.html?model=characters-deprecated%2Fhuman&motion=1");
   const cursor = page.getByLabel("Motion timeline", { exact: true });
   const status = page.locator(".stage-info");
   const toolbar = page.getByLabel("Mesh LOD", { exact: true });
@@ -177,7 +177,7 @@ test("viewport LOD retargets the retained Motion cursor", async ({ page }) => {
 });
 
 test("viewport LOD targets the body while an Outfit piece is selected", async ({ page }) => {
-  await page.goto("/models.html?model=wardrobe%2Fwear-wardrobe-backpack");
+  await page.goto("/models.html?model=wardrobe-deprecated%2Fwear-wardrobe-backpack");
   const status = page.locator(".stage-info");
   await expect(status).toContainText("triangles", { timeout: 30000 });
   const panel = page.getByRole("button", { name: "Outfit", exact: true });

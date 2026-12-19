@@ -1,0 +1,958 @@
+{
+  "viewport": [
+    1280,
+    720
+  ],
+  "renderer": "Babylon / Chromium 134.0.6998.35",
+  "lod": "near",
+  "material": "hd",
+  "lighting": "studio",
+  "model": "human",
+  "frames": [
+    {
+      "file": "sunglasses-sleek-160-slim.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.6,
+        "fat": 0.06,
+        "muscle": 0.08,
+        "femininity": 0,
+        "eyeSpacing": 0.43,
+        "earSize": 0.54,
+        "noseWidth": 0.53
+      },
+      "sha256": "2a47c7e95750cb25435b52e46eb6bffea8f547afbc801877b91e42145edfda43",
+      "camera": [
+        0.3199407725845825,
+        1.4979463942196911,
+        0.8534265938218759,
+        -5.9227415417567364e-05,
+        1.4729463942196912,
+        0.13342659382187605,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-174-reference.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "eyeSpacing": 0.5,
+        "earSize": 0.5,
+        "noseWidth": 0.5
+      },
+      "sha256": "e0f20cba521c84e4dd2938ae88c25ee149c12781eb116b82f4c0080def960341",
+      "camera": [
+        0.31993757205891754,
+        1.629108359619059,
+        0.8641973766502069,
+        -6.242794108252966e-05,
+        1.604108359619059,
+        0.1441973766502071,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-192-athlete.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.92,
+        "fat": 0.38,
+        "muscle": 0.99,
+        "femininity": 0,
+        "eyeSpacing": 0.57,
+        "earSize": 0.56,
+        "noseWidth": 0.59
+      },
+      "sha256": "4b67f6c598d9b4763ba877eaff9afed9a3526193acc44f76b83fe21172ba61ac",
+      "camera": [
+        0.3199340733190125,
+        1.7977435873479277,
+        0.8780712666925117,
+        -6.592668098756138e-05,
+        1.7727435873479278,
+        0.15807126669251176,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-148-petite.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.48,
+        "fat": 0.06,
+        "muscle": 0.1,
+        "femininity": 1,
+        "eyeSpacing": 0.46,
+        "earSize": 0.46,
+        "noseWidth": 0.45
+      },
+      "sha256": "e5055d40aa61a782b6053a6937d2e1b893f8c0608d85649c1002c26d73981782",
+      "camera": [
+        0.31993271018492486,
+        1.3811626889267756,
+        0.8424496385272668,
+        -6.728981507520199e-05,
+        1.3561626889267757,
+        0.12244963852726701,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-168-athletic.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.68,
+        "fat": 0.32,
+        "muscle": 0.83,
+        "femininity": 1,
+        "eyeSpacing": 0.55,
+        "earSize": 0.52,
+        "noseWidth": 0.56
+      },
+      "sha256": "bbf94b8608b71f6aab19d27a2687971c5371d8d6c6b1605bd181754570fb1979",
+      "camera": [
+        0.31992672646019077,
+        1.568491549881136,
+        0.8571929070171039,
+        -7.327353980926792e-05,
+        1.5434915498811361,
+        0.1371929070171041,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-182-full.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "eyeSpacing": 0.52,
+        "earSize": 0.53,
+        "noseWidth": 0.51
+      },
+      "sha256": "3e13dcc26bdbaee642eea0b01e39bd608bdabd5be0d0ba8e79b331d27bc7d163",
+      "camera": [
+        0.3199193123351707,
+        1.6992945970321174,
+        0.8677701237615273,
+        -8.068766482936346e-05,
+        1.6742945970321175,
+        0.14777012376152746,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-turn-174-reference.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "eyeSpacing": 0.5,
+        "earSize": 0.5,
+        "noseWidth": 0.5
+      },
+      "sha256": "b146d194872d0fab64bfc45e385f0be2ac0dc19ce0da1fdbe716c86c8382034e",
+      "camera": [
+        0.31993757205891754,
+        1.629108359619059,
+        0.8641973766502069,
+        -6.242794108252966e-05,
+        1.604108359619059,
+        0.1441973766502071,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": -0.57,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-profile-160-slim.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.6,
+        "fat": 0.06,
+        "muscle": 0.08,
+        "femininity": 0,
+        "eyeSpacing": 0.43,
+        "earSize": 0.54,
+        "noseWidth": 0.53
+      },
+      "sha256": "9a2991181edd92ddc85bf5c1d124b1f3ab976c3aa3d9a1e21652f719a1562d6f",
+      "camera": [
+        0.7799407725845825,
+        1.4959463942196911,
+        0.25842659382187627,
+        -5.9227415417567364e-05,
+        1.4729463942196912,
+        0.13342659382187605,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-profile-174-reference.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "eyeSpacing": 0.5,
+        "earSize": 0.5,
+        "noseWidth": 0.5
+      },
+      "sha256": "5358cfe443bc6f0a7ccdd4ef394ed7dd8dad503a101995d69022c4317c129ed8",
+      "camera": [
+        0.7799375720589174,
+        1.627108359619059,
+        0.2691973766502074,
+        -6.242794108252966e-05,
+        1.604108359619059,
+        0.1441973766502071,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-profile-192-athlete.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.92,
+        "fat": 0.38,
+        "muscle": 0.99,
+        "femininity": 0,
+        "eyeSpacing": 0.57,
+        "earSize": 0.56,
+        "noseWidth": 0.59
+      },
+      "sha256": "81b13a1e6c28abb1788fa907ce9dd981b7423580fac06808c81d2ff1e9fc61d6",
+      "camera": [
+        0.7799340733190124,
+        1.7957435873479277,
+        0.28307126669251204,
+        -6.592668098756138e-05,
+        1.7727435873479278,
+        0.15807126669251176,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-profile-148-petite.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.48,
+        "fat": 0.06,
+        "muscle": 0.1,
+        "femininity": 1,
+        "eyeSpacing": 0.46,
+        "earSize": 0.46,
+        "noseWidth": 0.45
+      },
+      "sha256": "9212d31748762e5bfca41ea41be85709c933e085f3175cf44729eb9ea4732edc",
+      "camera": [
+        0.7799327101849248,
+        1.3791626889267756,
+        0.24744963852726726,
+        -6.728981507520199e-05,
+        1.3561626889267757,
+        0.12244963852726701,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-profile-168-athletic.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.68,
+        "fat": 0.32,
+        "muscle": 0.83,
+        "femininity": 1,
+        "eyeSpacing": 0.55,
+        "earSize": 0.52,
+        "noseWidth": 0.56
+      },
+      "sha256": "61a01aa3d43bd1a3c5f4da646903df1860b94080dc70e125a2bfbea810cda2b5",
+      "camera": [
+        0.7799267264601908,
+        1.566491549881136,
+        0.26219290701710435,
+        -7.327353980926792e-05,
+        1.5434915498811361,
+        0.1371929070171041,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    },
+    {
+      "file": "sunglasses-sleek-profile-182-full.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "eyeSpacing": 0.52,
+        "earSize": 0.53,
+        "noseWidth": 0.51
+      },
+      "sha256": "43b2e7466fce7d572ab1d9bbd9719d0ac8329636efa372e542dd333d3661ee28",
+      "camera": [
+        0.7799193123351706,
+        1.6972945970321174,
+        0.2727701237615277,
+        -8.068766482936346e-05,
+        1.6742945970321175,
+        0.14777012376152746,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-sunglasses-sleek"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-sunglasses-sleek/frame",
+          "vertices": 763,
+          "triangles": 1248,
+          "material": "ara.sunglasses_sleek.frame",
+          "color": [
+            0.0784313725490196,
+            0.0784313725490196,
+            0.0784313725490196
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-sunglasses-sleek/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.sunglasses_sleek.lenses",
+          "color": [
+            0.09019607843137255,
+            0.06666666666666667,
+            0.054901960784313725
+          ],
+          "opacity": 0.96,
+          "head": true
+        }
+      },
+      "joints": 61
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { defineWearable, WearableMesh, type WearableLayer } from "@scenurgy/asset-sdk";
-import characters from "@scenurgy/characters-pack/gallery";
+import characters from "@scenurgy/characters-deprecated-pack/gallery";
 import { discover, measure } from "../../apps/client/gallery/catalog";
 import {
   fitting,

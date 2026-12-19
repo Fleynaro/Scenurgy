@@ -1,8 +1,8 @@
 import { it, expect } from "vitest";
 import { composeOutfit } from "@scenurgy/asset-runtime";
 import { outwardTriangle } from "@scenurgy/asset-sdk";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
-import city, { outfits as commuter } from "@scenurgy/wardrobe-pack/wearables";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
+import city, { outfits as commuter } from "@scenurgy/wardrobe-deprecated-pack/wearables";
 import patrol, { outfits as fleet } from "@scenurgy/star-wars-pack/wearables";
 
 for (const lod of ["near", "mid", "far"] as const)

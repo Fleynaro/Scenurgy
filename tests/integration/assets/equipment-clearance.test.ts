@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { composeOutfit } from "@scenurgy/asset-runtime";
 import { WearableMesh, type GalleryModel, type WearableProvider } from "@scenurgy/asset-sdk";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
-import city from "@scenurgy/wardrobe-pack/wearables";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
+import city from "@scenurgy/wardrobe-deprecated-pack/wearables";
 import patrol from "@scenurgy/star-wars-pack/wearables";
 
 /** @param key - Independently installed item. @returns Resolved public offer. */

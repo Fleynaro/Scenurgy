@@ -112,6 +112,7 @@ export function PreviewDialog({
   return (
     <dialog
       className="preview-dialog"
+      data-deprecated={item.deprecated}
       ref={dialog}
       aria-labelledby={label}
       onClose={onClose}
@@ -121,7 +122,10 @@ export function PreviewDialog({
     >
       <section className="preview-dialog-body">
         <header>
-          <h2 id={label}>{item.name} preview</h2>
+          <h2 id={label}>
+            {item.name} preview{" "}
+            {item.deprecated && <span className="deprecated-badge">deprecated</span>}
+          </h2>
           <button
             type="button"
             ref={close}

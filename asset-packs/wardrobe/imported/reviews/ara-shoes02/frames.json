@@ -1,0 +1,747 @@
+{
+  "baselineRevision": "9a2c01035dac8c236dc4a3f1619c11eee287ee0c",
+  "sourceSha256": "19d9cd5f66b65b0ec8b82369ec97dc51fa5588cbfa640828e8fd2b0648af97ed",
+  "geometrySha256": "8a1023086e635a54be2881d07c670f01517b65f9d186ae0d0f5a516babec8ede",
+  "bodyLods": [
+    "near",
+    "mid",
+    "far"
+  ],
+  "shoeTrianglesAllBodyLods": 3064,
+  "authoredShellTris": 2560,
+  "authoredSockTris": 504,
+  "poseRows": 34,
+  "statics": 18,
+  "activeCuffPoints": 6556,
+  "maxCuffProtrusionMmBefore": 3.5,
+  "maxCuffProtrusionMmAfter": 0,
+  "renderedSkinCutEvents": 0,
+  "fittedSockJeansCutEvents": 0,
+  "modelUiSequence": [
+    "starter-jeans-shoes01",
+    "same-jeans-shoes02",
+    "shorts-shoes02",
+    "shorts-without-footwear"
+  ],
+  "includedSheets": {
+    "jeans-shoes02-six.png": "ee847775e0fc813ad604929bcd798d896aadf53c5a13543eb5e33475baf8f397",
+    "same-dye-three-side-shoes.png": "9c0f85f323910690ca1abd712a72976bc84d47620ec427d9b05ec766fab24e97"
+  },
+  "viewFrames": [
+    {
+      "name": "jeans-1-slim.png",
+      "sha256": "e8aa2d533048af9c942a8a6fd42014640bafccf01d22ee9ab2567081890dde7c",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.6,
+        "fat": 0.06,
+        "muscle": 0.08,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "shorts-1-slim.png",
+      "sha256": "b00dcc7a09343c4a3b88acba463625710f87e5cad3b5308304be9dd7ae4074c0",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.6,
+        "fat": 0.06,
+        "muscle": 0.08,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "jeans-2-reference.png",
+      "sha256": "c50e9cf653330eb5306d0dbfa60d7a25448378c2cdce4e26670d179518d4ec0a",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "shorts-2-reference.png",
+      "sha256": "7c2442a8614064fbd3314c3f6df88f181d9758b6753639bb754fa30911585d34",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "jeans-3-athlete.png",
+      "sha256": "ee6026dbf331510626f5c5b3b6e4b5f0c33c735348b5b5388f868ce15d5b9188",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.92,
+        "fat": 0.38,
+        "muscle": 0.99,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "shorts-3-athlete.png",
+      "sha256": "6204173f08b7d8367c72315be7c958e20d9aff9a406effb2c789f491b1311b9a",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.92,
+        "fat": 0.38,
+        "muscle": 0.99,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "jeans-4-petite.png",
+      "sha256": "bb50b73d684ed50b02a2074b244c34a8f1d78deeecd1e6ed0761c6bf3484a37f",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.48,
+        "fat": 0.06,
+        "muscle": 0.1,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "shorts-4-petite.png",
+      "sha256": "f37f49cd567859db9188b7febddb109d4bb68ce8d06bbd896fa33b7e9759ef58",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.48,
+        "fat": 0.06,
+        "muscle": 0.1,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "jeans-5-sports.png",
+      "sha256": "f6be486a27e94dc1d8e9500c3b29cd32d02d5672259c21fd898d21ecdc7f2d27",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.68,
+        "fat": 0.32,
+        "muscle": 0.83,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "shorts-5-sports.png",
+      "sha256": "63a947bf814ba482029bf62cdf287ab9f7561bb7c5e86942e6e1767d95f5e073",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.68,
+        "fat": 0.32,
+        "muscle": 0.83,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "jeans-6-full.png",
+      "sha256": "dd3c4110c16a322180d957e77d7eff8b3cb406412b9d3ace93d47850ef5065ad",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "shorts-6-full.png",
+      "sha256": "f989aaad60f913bbfd2f2d58b9b1aeead4be62fc4a8da4b15a6ff4e68fae5ea8",
+      "camera": [
+        0.6800000000000002,
+        0.4300000000000001,
+        1.25,
+        0,
+        0.23,
+        0.04,
+        0.49
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "same-dye-shoes01.png",
+      "sha256": "a5413de8681b6b7c183967dd79a4c2f1a70257d3eb0a150756d1575ce4a1255f",
+      "camera": [
+        1.2399999999999998,
+        0.41999999999999993,
+        0.13000000000000175,
+        0,
+        0.24,
+        0.05,
+        0.48
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes01",
+        "triangles": 3320,
+        "shell": 2816,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes01"
+        ]
+      }
+    },
+    {
+      "name": "same-dye-shoes02.png",
+      "sha256": "2bed98fe8ec8f6d7ab2fcf9e6e1526d18265c6d20b57368eaa44e44df39e6e0b",
+      "camera": [
+        1.2399999999999998,
+        0.41999999999999993,
+        0.13000000000000175,
+        0,
+        0.24,
+        0.05,
+        0.48
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "same-dye-shoes03.png",
+      "sha256": "0779288146234491cba9c686d0f243f3350ad7768b2be179a833dd718380cce9",
+      "camera": [
+        1.2399999999999998,
+        0.41999999999999993,
+        0.13000000000000175,
+        0,
+        0.24,
+        0.05,
+        0.48
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes03",
+        "triangles": 4128,
+        "shell": 3624,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-casual02-shorts",
+          "wardrobe.ara-shoes03"
+        ]
+      }
+    },
+    {
+      "name": "reference-jeans-cuff-step.png",
+      "sha256": "322bcd5fcac31ab049f8667929cada427bc6992d22f506958f9f1adc3982e6ce",
+      "camera": [
+        1.01,
+        0.2899999999999999,
+        0.3600000000000001,
+        0,
+        0.16,
+        0.03,
+        0.42
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "walk",
+        "phase": 0.43,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    },
+    {
+      "name": "full-jeans-cuff-rear.png",
+      "sha256": "be1dc40cdcde5d4e7e7ba483cebb1f67a30383465471ecb8b9da044eeb677881",
+      "camera": [
+        -1.04,
+        0.31999999999999995,
+        -0.3699999999999999,
+        0,
+        0.16,
+        0.04,
+        0.43
+      ],
+      "values": {
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "lod": "near"
+      },
+      "footwear": {
+        "source": "wardrobe.ara-shoes02",
+        "triangles": 3064,
+        "shell": 2560,
+        "sock": 504,
+        "quality": "hd",
+        "bodyLod": "near",
+        "dye": 3486518,
+        "clip": "idle",
+        "phase": 0.24,
+        "equipped": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes02"
+        ]
+      }
+    }
+  ],
+  "rearControl": {
+    "shoe": "shoes01",
+    "roi": {
+      "roi": [
+        581,
+        320,
+        613,
+        338
+      ],
+      "pixels": 576,
+      "identical": 464,
+      "within2": 562,
+      "worstRGB": 9,
+      "meanMaxRGB": 0.3003
+    },
+    "comparisonFrameSha256": "4ce966722fd9e645aade33f939bd59b66928cbccdcd36a979e251b30df797c54",
+    "originalFrameSha256": "be1dc40cdcde5d4e7e7ba483cebb1f67a30383465471ecb8b9da044eeb677881"
+  }
+}

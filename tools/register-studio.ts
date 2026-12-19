@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { projectStudio } from "@scenurgy/characters-pack/studio-authoring";
+import { projectStudio } from "@scenurgy/characters-deprecated-pack/studio-authoring";
 
 // From the repository root: npx vite-node tools/register-studio.ts.
 // Scans the two embedded Studio endpoint meshes and no external files.

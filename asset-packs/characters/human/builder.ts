@@ -1,136 +1,107 @@
-import { hashAssetRecipe, sealAssetRecipe, validatePreparedAsset } from "@scenurgy/asset-sdk";
-import type {
-  BuildRequest,
-  BuiltAsset,
-  PreparedAsset,
-  Provider,
-  ProviderControl,
-  ProviderInput,
-  ProviderResult,
+import {standing} from "./standing";
+import {
+  canonicalAssetRecipe, hashAssetRecipe, linkAssetProvider, sealAssetRecipe, validatePreparedAsset,
+  type BuildRequest, type BuiltAsset, type PreparedAsset, type Provider,
+  type ProviderControl, type ProviderInput, type ProviderResult,
 } from "@scenurgy/asset-sdk";
-import { canonicalJson, ContractFault } from "@scenurgy/contracts";
-import { construction, draft, limits } from "./construction";
-import { proportions } from "./base/edition";
-import { motion } from "./motion";
-import { defaults, operation, outputType, parameters, type Human } from "./parameters";
+import { ContractFault, type PackPin } from "@scenurgy/contracts";
+import { construction, motion, speciesStock } from "@scenurgy/characters-deprecated-pack/kit";
+import {
+  parameters, resolveSpecies, defaults, operation, outputType, speciesOperation, speciesOutput, type Human,
+} from "./parameters";
+import { araDraft } from "./surface";
 
-/** The durable recipe holds neutral proportions and a fixed local inventory.
- * Neither animation time nor a Babylon object is a durable fact here. */
+/** Both operations admit the complete mix, so their budgets are the
+ * existing humanoid budgets (including tail, digits and head growths). */
+const standard = [
+  { maxTriangles: 50000, maxBytes: 8*1024*1024, deviation: 0 },
+  { maxTriangles: 24000, maxBytes: 4*1024*1024, deviation: 0.055 },
+  { maxTriangles: 10500, maxBytes: 2*1024*1024, deviation: 0.12 },
+] as const;
+const extended = [
+  { maxTriangles: 80000, maxBytes: 10*1024*1024, deviation: 0 },
+  { maxTriangles: 40000, maxBytes: 5*1024*1024, deviation: 0.08 },
+  { maxTriangles: 18000, maxBytes: 3*1024*1024, deviation: 0.17 },
+] as const;
 export interface HumanRecipe extends PreparedAsset {
-  /** Fully populated, with no implicit defaults at recovery time. */ readonly parameters: Human;
+  readonly parameters: Human;
+}
+export type SpeciesRecipe = HumanRecipe;
+
+/** @param record - SDK-validated recipe envelope.
+ * @param mixed - Verify operation and output together; selectors are not interchangeable. */
+function decode(record:PreparedAsset,mixed:boolean): HumanRecipe {
+  if (record.provider !== (mixed ? speciesOperation : operation) || record.outputType !== (mixed ? speciesOutput : outputType) ||
+      record.recipeVersion!==2 || !("parameters" in record) || typeof record.parameters!=="object" ||
+      !record.parameters || Object.keys(record.parameters).length!==Object.keys(defaults).length)
+    throw new ContractFault("InvalidAsset","/characters/recipe","Incomplete Ara recipe");
+  return {...record, parameters:parameters(record.parameters)};
+}
+export const decodeHuman=(r:PreparedAsset)=>decode(r,false);
+export const decodeSpecies=(r:PreparedAsset)=>decode(r,true);
+
+/** @param raw - All editor controls, before inheritance, in source-independent units.
+ * Preparation and restoration share this exact path. The render callbacks
+ * remain lazy until a single admitted distance level has been selected. */
+function assemble(raw: Human, mixed: boolean) {
+  const limits=mixed ? extended : standard;
+  const p=resolveSpecies(raw);
+  const d=araDraft(p);
+  const base=construction(d,p,speciesStock);
+  const h=p.height;
+  const inventory={
+    ...base, bounds:{min:[-0.46*h,0,-0.56*h] as const,max:[0.46*h,1.2*h,0.24*h] as const},
+    lods:base.lods.map(l=>({...l,...limits[l.level]})),
+  };
+  return { d, p, inventory };
 }
 
-/** @param record - Descriptor at a cold restore or worker boundary.
- * @returns A complete assignment from this edition. Refuse fields dropped
- * from a saved recipe rather than using potentially different new defaults. */
-export function decodeHuman(record: PreparedAsset): HumanRecipe {
-  if (
-    record.provider !== operation ||
-    record.outputType !== outputType ||
-    record.recipeVersion !== 1 ||
-    !("parameters" in record) ||
-    !record.parameters ||
-    typeof record.parameters !== "object" ||
-    Object.keys(record.parameters).length !== Object.keys(defaults).length
-  )
-    throw new ContractFault(
-      "InvalidAsset",
-      "/characters/recipe",
-      "Incomplete or incompatible human recipe",
-    );
-  return { ...record, parameters: parameters(record.parameters) };
-}
-
-/** One worker-local provider for all supported figures. No preset lookup,
- * mutable mesh cache or live character information enters the builder. */
-export class HumanBuilder implements Provider<Human, HumanRecipe, BuiltAsset> {
-  /** @param packageDigest - Manifest hash verified by the installation.
-   * @param studio - Choose the registered rest shape without changing the rig palette.
-   * @param legacyRig - Restore the exact pre-motion layout for a retained pin. */
-  constructor(
-    private readonly packageDigest: string,
-    private readonly legacyRig = false,
-    private readonly studio = !legacyRig,
-  ) {}
-
-  /** @param p - Verified appearance inputs. @returns The same deferred
-   * drawing for preparation and build. A gallery research edition may
-   * override this only behind a separate manifest digest. */
-  protected layout(p: Human) {
-    return draft(this.poseParameters(p), this.legacyRig);
-  }
-
-  /** @param p - Admitted shape controls. @returns The parameters used by the
-   * animation library for this geometry, including any body proportion mapping. */
-  protected poseParameters(p: Human): Human {
-    return proportions(p, this.studio);
-  }
-
-  /** @param input - Prevalidated sparse or complete assignments and lease.
-   * @param control - Cancellation and host telemetry.
-   * @returns A sealed inventory without a mesh. The two construction passes
-   * declare the body and portrait, then the SDK seals the combined result. */
-  async prepare(
-    input: ProviderInput<Human>,
-    control: ProviderControl,
-  ): Promise<ProviderResult<HumanRecipe>> {
+/** One native implementation for humans and hybrids; no Ara renderer or
+ * foreign animation tracks. Never open a historical pin via this class. */
+export class HumanBuilder implements Provider<Human,HumanRecipe,BuiltAsset>{
+  constructor(private readonly packageDigest:string,private readonly mixed=false){}
+  async prepare(input:ProviderInput<Human>,control:ProviderControl):Promise<ProviderResult<HumanRecipe>>{
     control.signal.throwIfAborted();
-    if (input.outputType !== undefined && input.outputType !== outputType)
-      return { kind: "Unknown", reason: "Unsupported" };
-    if (
-      input.budget.work < 3 ||
-      input.budget.bytes < limits[2].maxBytes ||
-      input.budget.triangles < limits[2].maxTriangles
-    )
-      return { kind: "Unknown", reason: "BudgetExceeded" };
-    const p = parameters(input.params);
-    const value = await sealAssetRecipe({
-      provider: operation,
-      outputType,
-      recipeVersion: 1,
-      packageDigest: this.packageDigest,
-      catalog: input.catalog,
-      dependencyFingerprint: input.dependencyFingerprint,
-      parameters: p,
-      construction: construction(this.layout(p), p),
+    const output = this.mixed ? speciesOutput : outputType;
+    if(input.outputType!==undefined&&input.outputType!==output)return {kind:"Unknown",reason:"Unsupported"};
+    const {budget}=input;
+    const limits=this.mixed ? extended : standard;
+    if(budget.work<3||budget.bytes<limits[2].maxBytes||budget.triangles<limits[2].maxTriangles)
+      return {kind:"Unknown",reason:"BudgetExceeded"};
+    const raw=parameters(input.params);
+    const value=await sealAssetRecipe({
+      provider:this.mixed?speciesOperation:operation, outputType:output,
+      recipeVersion:2, packageDigest:this.packageDigest, catalog:input.catalog,
+      dependencyFingerprint:input.dependencyFingerprint,parameters:raw,construction:assemble(raw,this.mixed).inventory,
     });
     control.signal.throwIfAborted();
-    return { kind: "Witness", value };
+    return {kind:"Witness", value};
   }
 
-  /** @param request - Sealed recipe, one selected level and a bounded lease.
-   * @param control - Per-job cancellation. @returns Independent transfer buffers.
-   * Verify identity and regenerate the logical landmarks before asking any
-   * draw to allocate positions. A rehashed but altered hierarchy is invalid. */
-  async build(
-    request: BuildRequest<HumanRecipe>,
-    control: ProviderControl,
-  ): Promise<ProviderResult<BuiltAsset>> {
-    const { budget, level } = request;
+  async build(request:BuildRequest<HumanRecipe>,control:ProviderControl):Promise<ProviderResult<BuiltAsset>>{
     control.signal.throwIfAborted();
-    if (level !== 0 && level !== 1 && level !== 2)
-      return { kind: "Unknown", reason: "Unsupported" };
-    if (
-      budget.work < 4 ||
-      budget.triangles < limits[level].maxTriangles ||
-      budget.bytes < limits[level].maxBytes
-    )
-      return { kind: "Unknown", reason: "BudgetExceeded" };
-    const { digest, ...record } = decodeHuman(validatePreparedAsset(request.prepared));
-    const d = this.layout(record.parameters);
-    if (
-      record.packageDigest !== this.packageDigest ||
-      (await hashAssetRecipe(record)) !== digest ||
-      canonicalJson(record.construction) !== canonicalJson(construction(d, record.parameters))
-    )
-      throw new ContractFault(
-        "InvalidAsset",
-        "/characters/recipe",
-        "Human construction does not match pinned recipe",
-      );
-    const geometry = d.render(level, control.signal);
-    const rig = motion(this.poseParameters(record.parameters), d.joints, this.legacyRig);
+    const {budget,level}=request;
+    const limits=this.mixed ? extended : standard;
+    if(level!==0&&level!==1&&level!==2)return {kind:"Unknown",reason:"Unsupported"};
+    if(budget.work<4||budget.bytes<limits[level].maxBytes||budget.triangles<limits[level].maxTriangles)
+      return {kind:"Unknown",reason:"BudgetExceeded"};
+    const {digest,...record}=decode(validatePreparedAsset(request.prepared),this.mixed);
+    const {d,p,inventory}=assemble(record.parameters,this.mixed);
+    if(record.packageDigest!==this.packageDigest||await hashAssetRecipe(record)!==digest||
+      canonicalAssetRecipe(record.construction)!==canonicalAssetRecipe(inventory))
+      throw new ContractFault("InvalidAsset","/characters/recipe","Invalid or changed Ara registration");
+    const geometry=d.render(level,control.signal);
+    const rig=standing(p,motion(p,d.joints));
     control.signal.throwIfAborted();
-    return { kind: "Witness", value: { schemaVersion: 1, recipe: digest, level, geometry, rig } };
+    return {kind:"Witness",value:{schemaVersion:1,recipe:digest,level,geometry,rig}};
   }
 }
+export class SpeciesBuilder extends HumanBuilder{
+  constructor(digest:string){super(digest,true);}
+}
+export const linkHuman = (pin:PackPin)=>linkAssetProvider({
+  pin,id:operation,params:parameters,prepared:decodeHuman,create:()=>new HumanBuilder(pin.digest),
+});
+export const linkSpecies = (pin:PackPin)=>linkAssetProvider({
+  pin,id:speciesOperation,params:parameters,prepared:decodeSpecies,create:()=>new SpeciesBuilder(pin.digest),
+});

@@ -1,0 +1,44 @@
+{
+  "pin": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "id": "gloves",
+  "label": "Leather gloves",
+  "slot": "acc",
+  "source": "src/core/garments/wrist.ts",
+  "sourceSha256": "a76bee3b7bc1a5af0165b9908670d7248d6b9af1c995f4bcb33ba5f45770b765",
+  "licenseSha256": "eb7c553424755856c7003c126019fe05bb3647e8d09e4b53cadff40edfe5739b",
+  "bodyLicenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "colors": [
+    "#121212",
+    "#000000"
+  ],
+  "sameDyeStock": true,
+  "wholeCharacter": false,
+  "images": false,
+  "rig": false,
+  "glb": "fd3af6754d451137176fd87fc06d58966347d543dde618366a2fa4ace0f08e2a",
+  "roles": [
+    {
+      "material": "Gloves",
+      "n": 3418,
+      "triangles": 6792,
+      "mask": 3356,
+      "vertexMask": 3338,
+      "polygons": [
+        0,
+        3396,
+        0
+      ],
+      "authored": "ref/between",
+      "fingerprints": {
+        "positions": "d6d2f66a5eefdd28b3d7523aa5e238cf454a84a13b0af4e7cb65d85ade00895d",
+        "faceVerts": "50b973eeddd3cdb93a11564b98868e3e7739563b1941647ba4b673a8f6da095d",
+        "faceUVs": "d4930ae1dbfe045a01f0c502297ed3c1d3ebf22ec1bb27bff0152c16fb5a7f4a",
+        "faceSizes": "4ceae5c14096a04927112dc9444fde9a7e112cade62d905c683a80b8c2022e0b",
+        "uvs": "b05bb78067c81c17a1fba76c0009bb59aa4a42f1e4b4efb64609038bfdb623a4",
+        "ref": "2a89aa678264c6975482b3ce3f3fbc5a3ef88d6126b69c8bba85d61ae7c8d893",
+        "hides": "aacdff1a6fc72ce205c24779c105048d4e2712892c8faff3ae4a22f6112398d0"
+      }
+    }
+  ],
+  "license": "Original character export use authorized in pinned LICENSE; reference body CC0-1.0. No upstream source, textures, skeleton, body, or GLB retained."
+}

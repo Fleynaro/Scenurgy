@@ -1,0 +1,43 @@
+{
+  "pin": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "id": "bangles",
+  "label": "Bangles",
+  "slot": "acc",
+  "source": "src/core/garments/wrist.ts",
+  "sourceSha256": "a76bee3b7bc1a5af0165b9908670d7248d6b9af1c995f4bcb33ba5f45770b765",
+  "licenseSha256": "eb7c553424755856c7003c126019fe05bb3647e8d09e4b53cadff40edfe5739b",
+  "bodyLicenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "colors": [
+    "#d9a441",
+    "#000000"
+  ],
+  "sameDyeStock": true,
+  "wholeCharacter": false,
+  "images": false,
+  "rig": false,
+  "glb": "915dec2f593ae0bf5dd5d26313a6d57ee7af0d99a6346a8463066b6f64e186a5",
+  "roles": [
+    {
+      "material": "Bangles",
+      "n": 984,
+      "triangles": 1920,
+      "mask": 0,
+      "vertexMask": 0,
+      "polygons": [
+        0,
+        960,
+        0
+      ],
+      "authored": "forearm source pose",
+      "fingerprints": {
+        "positions": "011f8ac3222c086bff4ab11a8ceee7814cdaf1eb61519336ae75ea821d8663d5",
+        "faceVerts": "91b179bd3a4b7b6a30723c14c554ed5141179d23ad11bede1534ee974292b5ea",
+        "faceUVs": "c101e2cbf813798ef0b2d04e1b155cd8cc6bf1b876c94050a00100f73dd562af",
+        "faceSizes": "1fd98e46c1205acb7a9cc74a006ac87c6a7a4679a3cdc3e2f3bf3abc495adf51",
+        "uvs": "a363d78245e2588805dded347d5a2411f47e2028aeadda3bb198939d3ecc3965"
+      }
+    }
+  ],
+  "support": "Three inverse-squared-distance reference vertices on the right lower arm in the pinned neutral adult, with exact XYZ residuals in native decimetres. The exporter emits unskinned loops. Native reference weights are not an exported rig.",
+  "license": "Original character export use authorized in pinned LICENSE; reference body CC0-1.0. No upstream source, textures, skeleton, body, or GLB retained."
+}
