@@ -72,10 +72,13 @@ export const stocks = {
   marker: "alloy",
   casing: "alloy",
   legend: "alloy",
+  guideGlow: "lens",
+  guideGlowAmber: "lens",
   fabric: "hand.vinyl",
   glass: "lens",
   cyan: "lens",
   amber: "lens",
+  jade: "lens",
   glow: "lens",
 } as const;
 export type Finish = keyof typeof stocks;

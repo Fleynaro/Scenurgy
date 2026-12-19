@@ -23,7 +23,9 @@ for (const model of ["a-wing", "naboo-n1-starfighter"]) {
           "screen.radar",
           "screen.systems",
           "screen.energy",
-          ...(model === "a-wing" ? ["screen.target", "lamp.brake", "lamp.fire"] : []),
+          ...(model === "a-wing"
+            ? ["screen.target", "lamp.brake", "lamp.fire", "lamp.power", "lamp.contact"]
+            : []),
           "lamp.threat",
           "lamp.damage",
           "lamp.boost",

@@ -7,7 +7,7 @@ type Face = (x: number, y: number, depth: number) => Vec3;
 /** Mechanical control groups go in vacant strips between the original
  * instruments and along the arm rails. The monitor recesses, control hinges
  * and panoramic sightline are inputs, not recalculated by the trim. */
-export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, rake: number) {
+export function controlPlates(put: Put, { at }: Frame, face: Face, rake: number) {
   function plate(id: string, x: number, y: number, dims: Vec3) {
     box(put, id, "panelBox", "console.service", "steel", face(x, y, 0.022), dims, 1, rake);
   }
@@ -27,61 +27,126 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
       );
     }
   }
-  // 3×5 panel stencils are relief-free cuts on the bezel, not glowing text.
-  // Distinct groups use letters AND location, rather than colour alone.
-  const glyphs: Record<string, string> = {
-    A: "010101111101101",
-    B: "110101110101110",
-    C: "011100100100011",
-    D: "110101101101110",
-    E: "111100110100111",
-    F: "111100110100100",
-    G: "011100101101011",
-    I: "111010010010111",
-    K: "101101110101101",
-    L: "100100100100111",
-    P: "110101110100100",
-    R: "110101110101101",
-    S: "011100010001110",
-    T: "111010010010010",
-    U: "101101101101111",
-    Y: "101101010010010",
-  };
-  function legend(id: string, host: string, words: string, x: number, y: number) {
-    const step = 0.00235;
-    put(
-      id,
-      "gauge",
-      host,
-      face(x, y, 0.031),
-      "legend",
-      (m) => {
-        for (const [i, letter] of Array.from(words).entries()) {
-          const stencil = glyphs[letter];
-          if (!stencil) continue;
-          for (let k = 0; k < 15; k++) {
-            if (stencil[k] !== "1") continue;
-            const u = x + ((i - (words.length - 1) / 2) * 4 + (k % 3) - 1) * step;
-            const v = y + (2 - Math.floor(k / 3)) * step;
-            const q = step * 0.48;
-            m.sheet(
-              out,
-              face(u - q, v - q, 0.032),
-              face(u + q, v - q, 0.032),
-              face(u + q, v + q, 0.032),
-              face(u - q, v + q, 0.032),
-            );
-          }
-        }
-      },
-      0,
-    );
-  }
   const rack = "console.breakerCassette",
     lock = "console.guardedBank";
   plate(rack, -0.095, -0.058, [0.158, 0.085, 0.014]);
-  plate(lock, 0.088, -0.058, [0.157, 0.085, 0.014]);
-  legend(rack + ".label", rack, "BUS A", -0.095, -0.028);
+  plate(lock, 0.088, -0.058, [0.173, 0.085, 0.014]);
+  // Three opal light conduits on a shielded relay cassette. Only the very
+  // thin windows emit; the housing remains a non-emissive cast part.
+  box(
+    put,
+    rack + ".supply.housing",
+    "bezel",
+    rack,
+    "dark",
+    face(-0.095, -0.027, 0.034),
+    [0.132, 0.012, 0.008],
+    1,
+    rake,
+  );
+  put(
+    "live.lamp.power.relay",
+    "led",
+    rack,
+    face(-0.1, -0.027, 0.04),
+    "cyan",
+    (m) => {
+      for (let i = 0; i < 4; i++)
+        m.box(face(-0.145 + i * 0.033, -0.027, 0.039), [0.021, 0.003, 0.003], rake);
+    },
+    1,
+  );
+  box(
+    put,
+    lock + ".track.housing",
+    "bezel",
+    lock,
+    "dark",
+    face(0.088, -0.027, 0.034),
+    [0.132, 0.012, 0.008],
+    1,
+    rake,
+  );
+  put(
+    "live.lamp.contact.guard",
+    "led",
+    lock,
+    face(0.088, -0.027, 0.04),
+    "amber",
+    (m) => {
+      for (let i = 0; i < 3; i++)
+        m.box(face(0.058 + i * 0.029, -0.027, 0.039), [0.014, 0.0038, 0.003], rake);
+    },
+    1,
+  );
+  // Squadrons pilot references show a dual vertical tape between the
+  // port dial and centre stack, plus tiny jewel lamps immediately above
+  // the lower switch banks. Recreate those separate physical shapes.
+  const tape = "console.flightTape";
+  box(
+    put,
+    tape,
+    "bezel",
+    "console.service",
+    "black",
+    face(-0.151, 0.006, 0.034),
+    [0.031, 0.066, 0.01],
+    1,
+    rake,
+  );
+  for (const [owner, x, tint] of [
+    ["power", -0.161, "cyan"],
+    ["threat", -0.151, "amber"],
+    ["boost", -0.141, "jade"],
+  ] as const) {
+    put(
+      "live.lamp." + owner + ".tape",
+      "led",
+      tape,
+      face(x, 0.006, 0.042),
+      tint,
+      (m) => {
+        for (let j = 0; j < 7; j++)
+          m.box(face(x, -0.018 + j * 0.008, 0.042), [0.0044, 0.004, 0.004], rake);
+      },
+      1,
+    );
+  }
+  const annunciator = "console.annunciator";
+  box(
+    put,
+    annunciator,
+    "bezel",
+    "console.service",
+    "black",
+    face(0.03, -0.007, 0.032),
+    [0.232, 0.013, 0.008],
+    1,
+    rake,
+  );
+  for (const [owner, offset, tint] of [
+    ["boost", -0.056, "cyan"],
+    ["damage", 0.078, "amber"],
+  ] as const) {
+    put(
+      "live.lamp." + owner + ".jewels",
+      "led",
+      annunciator,
+      face(offset, -0.007, 0.039),
+      tint,
+      (m) => {
+        for (let j = 0; j < 4; j++)
+          m.tube(
+            face(offset + j * 0.018, -0.007, 0.036),
+            face(offset + j * 0.018, -0.007, 0.043),
+            0.0025,
+            0.0019,
+            m.n(12, 9, 6),
+          );
+      },
+      1,
+    );
+  }
   // Fixed-row breaker hardware: shaped caps with the pale witness bar up
   // front. This is a service breaker bank, not unimplemented player inputs.
   for (const i of [0, 1, 2, 3]) {
@@ -113,9 +178,9 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
     box(
       put,
       id + ".index",
-      "gauge",
+      "led",
       id,
-      "legend",
+      "guideGlow",
       face(x, y + 0.008, 0.054),
       [0.011, 0.003, 0.0015],
       0,
@@ -123,12 +188,12 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
     );
   }
   for (const [name, x] of [
-    ["brake", 0.052],
-    ["fire", 0.126],
+    ["brake", 0.031],
+    ["fire", 0.088],
+    ["contact", 0.145],
   ] as const) {
     const y = -0.069,
       id = lock + "." + name;
-    legend(id + ".legend", lock, name === "brake" ? "BRAKE" : "FIRE", x, -0.028);
     box(
       put,
       id + ".well",
@@ -149,7 +214,7 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
       "live.lamp." + name,
       "led",
       id + ".collar",
-      name === "fire" ? "amber" : "cyan",
+      name === "fire" ? "amber" : name === "contact" ? "jade" : "cyan",
       face(x, y, 0.044),
       face(x, y, 0.048),
       0.0118,
@@ -162,6 +227,95 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
     const host = rail + (side === 1 ? ".isolator" : ".tuning");
     const x = side * 0.379;
     box(put, host, "panelBox", rail, "casing", at(x, 0.226, 0.399), [0.134, 0.028, 0.244], 1);
+    const mini = host + ".extension";
+    // A waist-high extension carries a different keyed bank on each side.
+    // The highest cap remains far below the near sight window.
+    box(put, mini, "panelBox", rail, "dark", at(x, 0.226, 0.55), [0.13, 0.027, 0.059], 1);
+    if (side === 1) {
+      // Three recessed strip keys. Individual slats carry light pipes rather
+      // than emitting the full button face or repeating the larger push caps.
+      for (let j = 0; j < 3; j++) {
+        const key = mini + ".strip" + j,
+          px = x + (j - 1) * 0.04;
+        box(put, key, "switch", mini, "black", at(px, 0.246, 0.549), [0.024, 0.012, 0.033], 1);
+        box(
+          put,
+          key + ".conduit",
+          "led",
+          key,
+          j === 1 ? "guideGlowAmber" : "guideGlow",
+          at(px, 0.253, 0.549),
+          [0.006, 0.002, 0.023],
+          1,
+        );
+      }
+    } else {
+      // Two protected bat toggles face the seat; their outer rails rise past
+      // the metal housing without reaching the wider rotary sweep.
+      for (let j = 0; j < 2; j++) {
+        const key = mini + ".bat" + j,
+          px = x + (j - 0.5) * 0.045,
+          z = 0.549;
+        rod(
+          put,
+          key + ".socket",
+          "rim",
+          mini,
+          "steel",
+          at(px, 0.239, z),
+          at(px, 0.244, z),
+          0.014,
+          1,
+        );
+        rod(
+          put,
+          key,
+          "switch",
+          mini,
+          "steel",
+          at(px, 0.242, z),
+          at(px, 0.263, z - 0.009),
+          0.0046,
+          1,
+        );
+        box(
+          put,
+          key + ".cap",
+          "switch",
+          key,
+          "dark",
+          at(px, 0.265, z - 0.01),
+          [0.013, 0.009, 0.009],
+          1,
+          -0.28,
+        );
+        rod(
+          put,
+          key + ".pilot",
+          "led",
+          mini,
+          "guideGlowAmber",
+          at(px, 0.24, z + 0.017),
+          at(px, 0.244, z + 0.017),
+          0.004,
+          1,
+        );
+      }
+      for (const row of [-1, 0, 1]) {
+        const px = x + row * 0.046;
+        rod(
+          put,
+          mini + ".wing" + row,
+          "brace",
+          mini,
+          "steel",
+          at(px, 0.26, 0.53),
+          at(px, 0.262, 0.567),
+          0.0025,
+          1,
+        );
+      }
+    }
     if (side === 1) {
       // Long removable fuse block, eight distinct wells and a thumb clearance
       // between the forward cartridge and the separate boost throttle.
@@ -180,6 +334,16 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
             [0.022, 0.018, 0.024],
             0,
             row * 0.19,
+          );
+          box(
+            put,
+            tag + ".lightPipe",
+            "led",
+            tag,
+            row < 0 ? "guideGlow" : "guideGlowAmber",
+            add(pos, [0, 0.022, 0.005]),
+            [0.01, 0.002, 0.005],
+            0,
           );
         }
     } else {
@@ -230,7 +394,7 @@ export function controlPlates(put: Put, { at }: Frame, face: Face, out: Vec3, ra
           tag + ".index",
           "gauge",
           tag,
-          "legend",
+          "guideGlow",
           at(x, 0.263, z + 0.008),
           [0.004, 0.003, 0.015],
           0,

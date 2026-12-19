@@ -281,7 +281,7 @@ export function interceptorDeck(p: ArrowControls, f: Frame, put: Put, quality: n
       rake,
     );
   }
-  controlPlates(put, f, face, out, rake);
+  controlPlates(put, f, face, rake);
   put(
     "console.airgap",
     "vent",

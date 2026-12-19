@@ -27,6 +27,7 @@ const engine = 2.62;
 const dashboard = {
   cyan: { rgb: 0x74eafe, emission: 1.37 },
   amber: { rgb: 0xffad46, emission: 1.12 },
+  jade: { rgb: 0x5fd2a8, emission: 1.08 },
 };
 /** @param p - Intrinsic artwork; no baked highlights or footprint shadows.
  * @returns Material swatches keyed by the same names as construction slots. */
@@ -75,6 +76,9 @@ export function arrowFinishes(p: P) {
     },
     cyan: lit(dashboard.cyan.rgb, dashboard.cyan.emission, p.instruments),
     amber: lit(dashboard.amber.rgb, dashboard.amber.emission, p.instruments),
+    jade: lit(dashboard.jade.rgb, dashboard.jade.emission, p.instruments),
+    guideGlow: lit(0x54aeb7, 0.31, p.instruments),
+    guideGlowAmber: lit(0xb1794a, 0.31, p.instruments),
     glow: lit(p.light, engine, p.power),
   };
   return Object.fromEntries(
@@ -184,6 +188,14 @@ async function build(values: GalleryValues, context?: GalleryBuildContext): Prom
       "live.lamp.damage",
       "live.lamp.brake",
       "live.lamp.fire",
+      "live.lamp.power.relay",
+      "live.lamp.contact.guard",
+      "live.lamp.power.tape",
+      "live.lamp.boost.tape",
+      "live.lamp.contact",
+      "live.lamp.threat.tape",
+      "live.lamp.boost.jewels",
+      "live.lamp.damage.jewels",
     );
   if (!p.detailedCockpit && level === 0 && p.displays)
     for (const side of ["port", "starboard"])
@@ -248,6 +260,7 @@ async function build(values: GalleryValues, context?: GalleryBuildContext): Prom
               ratings: [
                 { material: paint("cyan"), ...dashboard.cyan },
                 { material: paint("amber"), ...dashboard.amber },
+                { material: paint("jade"), ...dashboard.jade },
               ],
               parts: panels,
             },
