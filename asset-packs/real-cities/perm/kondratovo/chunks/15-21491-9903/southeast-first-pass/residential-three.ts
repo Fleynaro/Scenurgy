@@ -1,6 +1,7 @@
 import {Survey,type XZ} from "../../../../../construction/observed-model";
 import type {StudyHeightMode} from "../../../construction/surveyed-house";
 import {drawThreeEasternCourtRelief,drawThreeEasternCourtWall,threeEasternCourtEvidence} from "./residential-three-eastern-court";
+import {drawThreeWesternWing,threeWestWingStations} from "./residential-three-western-wing";
 import input from "./residential-three.source.json";
 import {observedFrontage,windows,type VerifiedSource} from "../../../construction/observed-frontage";
 
@@ -8,10 +9,10 @@ import {observedFrontage,windows,type VerifiedSource} from "../../../constructio
 const original=observedFrontage(input as unknown as VerifiedSource,{
  heading:"Дом №3 · юго-восток",category:"Дома",
  description:"Терракотовые панели, разные светлые лоджии и широкие белые входные порталы со ступенями сверены с двух наружных ракурсов. Отдельно восстановлен восточный дворовый ряд: два белых выступа, лестничные фрамуги и оттенок панелей по привязке MapToGame. Невидимые фасады схематичны.",
- witnesses:["1408449913_649042488_23_1691909451", "1408452078_649042073_23_1691909459", ...threeEasternCourtEvidence.stableLookupStations, ...threeEasternCourtEvidence.addedViewStations], mainInk:"salmonPanel",base:"seamConcrete",roof:"roof",
+ witnesses:["1408449913_649042488_23_1691909451", "1408452078_649042073_23_1691909459", ...threeEasternCourtEvidence.stableLookupStations, ...threeEasternCourtEvidence.addedViewStations,...threeWestWingStations], mainInk:"salmonPanel",base:"seamConcrete",roof:"roof",
  draw(w,mode){
   if(mode==="archive")return;
-  if(drawThreeEasternCourtWall(w))return;
+  if(drawThreeEasternCourtWall(w)||drawThreeWesternWing(w))return;
 
   // The repeated red panel and pale loggia bands are visible from two street stations. Keep all 98 jogs of the house; never flatten it to the envelope.
   const floorCount=5,step=w.top/floorCount;
