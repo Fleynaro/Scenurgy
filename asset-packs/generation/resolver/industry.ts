@@ -71,7 +71,7 @@ function register<P extends Values>(
         0,
         undefined,
         undefined,
-        model.outlets,
+        model.plumeOutlets,
       );
     },
   };

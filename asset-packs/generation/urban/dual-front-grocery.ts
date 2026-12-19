@@ -160,6 +160,7 @@ function courtExit(lot: Parcel, input: PageInput, survey: FuelSurvey, step: numb
       } };
     }
   }
+  return undefined;
 }
 
 /** @param lot - Owning parcel, not an adjoining frontage station.
@@ -205,6 +206,7 @@ function gableExit(
       options: [{ classId: "public-paving", params: { width: walk, depth: length, rise: step } }],
     } };
   }
+  return undefined;
 }
 
 /** @param lot - Ordinary terminal residential property. @param input - Canonical map and vetoes.

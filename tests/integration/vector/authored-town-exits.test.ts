@@ -80,7 +80,7 @@ for(const c of cases)it("resolves a real authored-town outlet in both owner orde
   for(const [i,p] of order.entries()){
     const page=owner(p),lod=2;
     const result=await run.page({page,lod});
-    const stamp={page,lod,epoch:i+1,revision:1};
+    const stamp={page,lod,epoch:i+1,revision:1} as const;
     const bytes=packetBytes(readPacket({stamp,result,elapsedMs:1},stamp));
     assert.deepEqual(result.issues,[]);
     assert(bytes<16*1024*1024);

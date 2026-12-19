@@ -96,7 +96,7 @@ export function siteModel(
       d,
       new Set(["Flue", "FlueLining", "ChimneyCrown", "InspectionRing", "TowerShell", "TowerRim"]),
     );
-  return outlets.length ? { ...model, outlets } : model;
+  return outlets.length ? { ...model, plumeOutlets: outlets } : model;
 }
 
 /** @param p - Decoded standalone stack. @param lod - 0 Near, 1 Mid, 2 Far.

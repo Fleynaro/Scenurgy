@@ -155,7 +155,7 @@ describe("real planted courses of Russian panel courtyards", () => {
     if (!blocked || !original) throw Error("This fixture requires a shift across the bed");
     const lamp: Instance = {
       ...pad, id: "retained-lamp", classId: "entry-path-light",
-      at: offset(pad.at, pad.yaw, blocked.x, blocked.z),
+      at: { ...offset(pad.at, pad.yaw, blocked.x, blocked.z), y: pad.at.y },
     };
     const previous = panelSward(lot, sparse, [], lamp, 176, 1);
     const current = panelSward(lot, pad, [], lamp, 176, 1);

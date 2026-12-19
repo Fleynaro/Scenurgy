@@ -29,7 +29,7 @@ function signature(model: IndustrialView) {
  * scales and repeated occurrences. No test reads the ring recipe to obtain
  * the expected centre; a stale nominal height or wrong parent yaw must fail. */
 function outlets(model: IndustrialView, count: number) {
-  const sources = model.outlets ?? [];
+  const sources = model.plumeOutlets ?? [];
   expect(sources).toHaveLength(count);
   expect(new Set(sources.map((s) => s.part)).size).toBe(count);
   for (const source of sources) {

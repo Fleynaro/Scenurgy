@@ -66,6 +66,7 @@ function carriageway(grid: SurfaceGrid, i:Instance, direction:1|-1) {
     const p=offset(i.at,i.yaw,0,direction*z), s=grid.sample(p.x,p.z);
     if(s?.kind==="road") return s;
   }
+  return undefined;
 }
 for(const ex of examples) it("settles signed local private addresses within "+ex.name, async()=>{
   const map=mapFor(ex), g=openVectorGeneration(map), receives=[];

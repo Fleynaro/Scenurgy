@@ -1146,7 +1146,7 @@ export function createViewer(
           ),
         );
         water.install(model);
-        outletSmoke.set(model.outlets ?? []);
+        outletSmoke.set(model.plumeOutlets ?? []);
         dimmers.install(model.emissionControls);
         for (const effect of model.lightControls ?? [])
           for (const owner of galleryLensOwners(effect)) lenses.set(owner, effect);

@@ -438,7 +438,7 @@ export function isGalleryPlumeOutlets(value: unknown): value is readonly Gallery
 
 export interface GalleryModel {
   /** Optional continuous gas outlets owned by the authored rim or vent. */
-  readonly outlets?: readonly GalleryPlumeOutlet[];
+  readonly plumeOutlets?: readonly GalleryPlumeOutlet[];
   /** Explicit local flow fields. Phase belongs to the observer, not the recipe. */
   readonly water?: readonly GalleryWater[];
   /** Optional instance-local interaction metadata for exact semantic mesh owners. */

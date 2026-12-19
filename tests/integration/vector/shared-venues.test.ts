@@ -49,8 +49,9 @@ describe("optional stadium reservation", () => {
   }
   function layout(seed: number, context: Context, side = 340, role: "road" | "tram" = "road", park = false) {
     const map = fixture(seed, context, side, role, park);
+    const authoredRoads = map.features.flatMap(f => f.kind === "line" && f.role === "road" ? [f] : []);
     return stadiumObligations({ map, contextAt: () => context, featuresFor: () => map,
-      forPage: () => map, obligations: [], zoningIssues: () => [] });
+      forPage: () => map, obligations: [], authoredRoads, zoningIssues: () => [] });
   }
   it("finds a real road-facing optional estate in both regions but not in every seed", () => {
     for (const region of ["russia", "american"] as const) {

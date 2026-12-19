@@ -165,7 +165,14 @@ const broadMill = (seed: number): VectorMap => ({
 });
 const centreOwner = { x: 0, z: 0 },
   eastBankOwner = { x: -2, z: -2 };
-const modes = [
+/** The fixture table speaks the full supported rest-shape vocabulary; this
+ * keeps its topology assertions reusable for every signed shape. */
+type GroveCase = readonly [
+  name: string, map: VectorMap, page: typeof centreOwner, bank: string,
+  purpose: "seat" | "through", seats: number,
+  shape: "shoulder" | "glade" | "sibling-pockets" | "woodland-rooms" | undefined,
+];
+const modes: readonly GroveCase[] = [
   [
     "River Town six seats and a cross-facing terminal gathering",
     riverTown,
@@ -620,7 +627,7 @@ const denials = [
     {
       ...unclosed,
       features: unclosed.features.map((f) =>
-        f.id === "Side-arc" ? { ...f, points: f.points.slice(0, -1) } : f,
+        f.kind === "line" && f.id === "Side-arc" ? { ...f, points: f.points.slice(0, -1) } : f,
       ),
     },
     centreOwner,
@@ -702,7 +709,7 @@ it("does not touch the existing signed service-court byte ceiling replay", async
     before,
     "Existing garage owner and its byte ceiling are not touched by woodland siting",
   );
-  const stamp = { page, lod, epoch: 1, revision: 1 };
+  const stamp = { page, lod, epoch: 1, revision: 1 } as const;
   const measure = (result: typeof after) =>
     packetBytes(readPacket({ stamp, result, elapsedMs: 0 }, stamp));
   assert.equal(measure(after), measure(before));

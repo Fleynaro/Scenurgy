@@ -60,6 +60,10 @@ function setup() {
     (part: ProjectedMesh) => CreateBox(part.part, { height: 4, width: 0.2, depth: 0.2 }, scene),
     {
       setQuality: () => {},
+      surfaceImage: () => undefined,
+      periodFlame: (part: ProjectedMesh) => part,
+      entryLens: (part: ProjectedMesh) => part,
+      entryAtlasCount: () => 0,
       sweep: function* () {
         yield;
       },

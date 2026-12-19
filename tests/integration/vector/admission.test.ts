@@ -56,10 +56,11 @@ describe("Vector input invariants", () => {
   });
 
   it("round-trips regional and seasonal overrides without stamping defaults", () => {
+    const districtContext = { region: "american", centrality: 0, winter: 0, cost: 0, wetness: 0 };
     const input = {
       ...exterior({
         ...ring([xz(0, 0), xz(100, 0), xz(100, 80), xz(0, 80)]),
-        context: { region: "american", centrality: 0, winter: 0, cost: 0, wetness: 0 },
+        context: districtContext,
       }),
       context: {
         era: "modern", region: "russia", cost: 0.2, winter: 0.9, snow: 0.6,
@@ -69,7 +70,7 @@ describe("Vector input invariants", () => {
     const result = validateMap(input);
     expect(result.issues).toEqual([]);
     expect(result.map?.context).toEqual(input.context);
-    expect(result.map?.features[0]?.context).toEqual(input.features[0].context);
+    expect(result.map?.features[0]?.context).toEqual(districtContext);
     expect(validateMap(JSON.parse(JSON.stringify(result.map)))).toEqual(result);
     const old = validateMap({ ...exterior(pin), context: { cost: 0 } });
     expect(old.map?.context).toEqual({ cost: 0 });

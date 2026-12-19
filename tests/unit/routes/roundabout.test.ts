@@ -57,6 +57,7 @@ for (const map of [roundabout, trio]) it("has a full drivable "+map.edges.length
 it("seals the editable preset with real route bounds and no central asphalt", async () => {
   const out=await buildInterchange(roundabout,p,1);
   assert(out.stats.triangles>1000);
+  assert(out.stats.bounds, "The sealed roundabout must publish native bounds");
   assert.equal(out.stats.bounds.max[1],Math.fround(.335));
   assert.equal(out.ports.length,12);
 });
