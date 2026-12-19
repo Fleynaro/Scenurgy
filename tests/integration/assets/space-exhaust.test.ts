@@ -14,6 +14,9 @@ const coverage = new Map([
   ["millennium-falcon", 20],
   ["hmp-droid-gunship", 16],
   ["cr90", 11],
+  ["mc80", 9],
+  ["mc75", 4],
+  ["ef76-nebulon-b", 7],
   ["venator", 8],
   ["star-destroyer", 3],
   ["invisible-hand", 3],
@@ -21,8 +24,8 @@ const coverage = new Map([
   ["munificent", 5],
   ["lucrehulk", 3],
   ["arclight-cruiser", 5],
-  ["vulture-droid", 0],
-  ["naboo-royal-starship", 0],
+  ["vulture-droid", 2],
+  ["naboo-royal-starship", 2],
 ]);
 it.each(flightProfiles)(
   "samples the actual engine circuits on $id",
@@ -53,7 +56,7 @@ it.each(flightProfiles)(
   30000,
 );
 
-it("uses the current wing pose, hot tint and only the player across the worker boundary", async () => {
+it("uses the current wing pose and hot tint for the player and other mounts across the worker boundary", async () => {
   const pilot = {
     model: "star-wars/x-wing",
     values: { opening: 0, exhaust: 0, glowColor: 0xff9300 },
@@ -67,7 +70,8 @@ it("uses the current wing pose, hot tint and only the player across the worker b
   });
   const patches = structuredClone(ships[0]?.exhausts);
   expect(patches).toHaveLength(4);
-  expect(ships[1]?.exhausts).toBeUndefined();
+  expect(ships[1]?.exhausts).toHaveLength(4);
+  expect(ships[1]?.engines[0]?.initial).toBe(0);
   expect(ships[0]?.engines[0]?.initial).toBe(0);
   for (const patch of patches ?? []) {
     expect(patch.rgb).toBe(0xff9300);
@@ -84,3 +88,26 @@ it("follows rotated installations and a variable row with a single semantic owne
     expect(row.exhausts).toHaveLength(engineCount);
   }
 }, 30000);
+
+it.each(["vulture-droid", "naboo-royal-starship"])(
+  "keeps $0 paired aft optical geometry separate from live sensors across detail",
+  async (id) => {
+    const byLod = await Promise.all((["near", "mid", "far"] as const).map((lod) => buildFlight(id, { lod })));
+    expect(byLod[0]?.model.meshes.length).toBeGreaterThan(0);
+    for (const { exhausts, engines, model } of byLod) {
+      expect(exhausts).toHaveLength(2);
+      expect(engines).toHaveLength(1);
+      const ids = engines[0]?.parts;
+      expect(ids).toHaveLength(2);
+      for (const e of exhausts) {
+        expect(e.direction).toEqual([0, 0, -1]);
+        expect(e.position[2]).toBeLessThan(0);
+      }
+      for (const id of ids ?? [])
+        expect(model.meshes.some((m) => m.surfaces?.some((q) => q.part === id))).toBe(true);
+    }
+    const plane = byLod.map(({ exhausts }) => exhausts[0]?.position[2] ?? NaN);
+    expect(Math.max(...plane) - Math.min(...plane)).toBeLessThan(0.001);
+  },
+  30000,
+);

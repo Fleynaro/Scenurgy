@@ -39,9 +39,11 @@ function run(...bodies: SpaceBody[]) {
   return { flight, events, tick };
 }
 
-it("holds scalar cruise speed while turning and brakes negative throttle to rest", () => {
+it("boosts only while held, coasts above cruise, and brakes to an exact stop", () => {
   const { flight, tick } = run(body("pilot"));
-  expect(tick(120, { throttle: 1 }).speed).toBeCloseTo(75, 5);
+  const spooled = tick(120, { throttle: 1 }).speed;
+  expect(spooled).toBeGreaterThan(69);
+  expect(spooled).toBeLessThan(75);
   const atLimit = tick(120, { throttle: 1 });
   expect(atLimit.speed).toBeCloseTo(90, 5);
   const faster = tick(120, { throttle: 1, boost: true });
@@ -49,9 +51,14 @@ it("holds scalar cruise speed while turning and brakes negative throttle to rest
   const turned = tick(120, { yaw: 1 });
   expect(turned.rotation.y).toBeGreaterThan(0.4);
   expect(turned.speed).toBeCloseTo(faster.speed, 7);
-  expect(turned.velocity.x).toBeGreaterThan(170);
+  expect(faster.drive?.mode).toBe("boost");
+  expect(turned.drive?.mode).toBe("cruise");
+  const turn = 2 * Math.atan2(turned.rotation.y, turned.rotation.w);
+  expect(turn).toBeGreaterThan(profile.turnRate * 0.92);
+  expect(turn).toBeLessThanOrEqual(profile.turnRate);
+  expect(turned.velocity.x).toBeCloseTo(faster.speed * Math.sin(turn), 7);
   expect(turned.position.x - faster.position.x).toBeGreaterThan(65);
-  const away = tick(120, { throttle: 1 });
+  const away = tick(120);
   expect(away.speed).toBeCloseTo(faster.speed, 5);
   expect(away.velocity.x).toBeGreaterThan(60);
   expect(tick(400, { brake: true }).speed).toBeLessThan(0.01);

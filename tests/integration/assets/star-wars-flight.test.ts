@@ -35,6 +35,9 @@ const exteriors = [
   "star-destroyer",
   "hmp-droid-gunship",
   "cr90",
+  "mc80",
+  "mc75",
+  "ef76-nebulon-b",
   "acclamator",
   "lucrehulk",
   "invisible-hand",
@@ -58,8 +61,21 @@ it("discovers the exact standalone cards, not similarly named fixtures", async (
     if (!entry || !selected) throw Error(p.id);
     expect(selected.name).toBe(entry.name);
     expect(p.name).toBe(entry.name);
-    expect(selected.presets).toEqual(entry.presets);
-    expect(selected.fields).toEqual(entry.fields);
+    if (p.id === "eta-2-jedi-starfighter") {
+      // v9 Models and the flight-ready procedural stock intentionally share an ID,
+      // not their default inspection finish or the live fracture control.
+      const { eta2FlightGallery } = await import("@scenurgy/star-wars-pack/spacecraft/eta-2-jedi-starfighter");
+      expect(selected.presets).toEqual(eta2FlightGallery.presets.map((preset) => ({
+        ...preset, values: { ...preset.values, destructible: false },
+      })));
+      expect(selected.fields.filter((field) => field.key !== "destructible")).toEqual(entry.fields);
+      expect(entry.fields.some((field) => field.key === "destructible")).toBe(false);
+      expect(selected.fields.some((field) => field.key === "destructible")).toBe(true);
+      expect(entry.presets[0]?.values).not.toEqual(eta2FlightGallery.presets[0]?.values);
+    } else {
+      expect(selected.presets).toEqual(entry.presets);
+      expect(selected.fields).toEqual(entry.fields);
+    }
     expect(
       [p.thrust, p.speedLimit, p.turnRate, p.mass, p.emission.period, p.emission.duration].every(
         (x) => Number.isFinite(x) && x > 0,
@@ -107,8 +123,8 @@ it.each(flightProfiles)(
       if (pilot.floor !== undefined) expect(pilot.floor).toBeLessThan(pilot.seat[1]);
       if (pilot.toeStop !== undefined) expect(pilot.toeStop).toBeGreaterThan(pilot.seat[2]);
     }
-    const noDrive = p.id === "vulture-droid" || p.id === "naboo-royal-starship";
-    expect(engines.length).toBe(noDrive ? 0 : 1);
+    // Every admitted drawing now supplies a bus, including Vulture and the royal transport.
+    expect(engines).toHaveLength(1);
     for (const c of engines) {
       expect(c.path).toEqual(["engines"]);
       expect(c.parts.length).toBeGreaterThan(0);

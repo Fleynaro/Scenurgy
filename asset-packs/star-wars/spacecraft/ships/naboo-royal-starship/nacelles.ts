@@ -142,6 +142,19 @@ export function nacelles(p: RoyalControls, add: Add) {
             },
           });
       } else {
+        // Reuse the thin annular space between the rear collar and root
+        // of the quill. No detached geometry or replacement finial.
+        const glowZ = base - 0.012;
+        add({
+          name: pod + ".drive",
+          role: "lamp",
+          parent: pod + ".aftBand",
+          finish: "light",
+          centre: [x, axis, glowZ],
+          draw: (m) => {
+            m.grid(m.steps(36, 24, 12), 1, (u, v) => ring(u, glowZ, mix(v, 0.698, 0.75)), true);
+          },
+        });
         add({
           name: pod + ".finial",
           role: "finial",

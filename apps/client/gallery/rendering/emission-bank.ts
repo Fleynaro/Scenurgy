@@ -10,6 +10,7 @@ interface Swatch {
   readonly base: Color3;
   readonly emission: number;
   readonly material: PBRMaterial;
+  readonly outlet?: number;
 }
 
 /** Scene-local, bounded dimmer state. No dynamic light, no texture writes,
@@ -35,7 +36,7 @@ export class EmissionBank {
     const rating = emissionRating(c, mesh, mesh.surfaces?.[0]?.slot);
     return JSON.stringify([this.ids.get(c), rating?.rgb, rating?.emission]);
   }
-  attach(c: GalleryEmissionControl, mesh: GalleryMesh, material: PBRMaterial) {
+  attach(c: GalleryEmissionControl, mesh: GalleryMesh, material: PBRMaterial, outlet?: number) {
     const rating = emissionRating(c, mesh, mesh.surfaces?.[0]?.slot);
     if (!rating) throw Error("Missing luminous stock");
     const rgb = rating.rgb;
@@ -43,7 +44,8 @@ export class EmissionBank {
       rgb === undefined
         ? Color3.FromArray(mesh.color)
         : Color3.FromInts(rgb >> 16, (rgb >> 8) & 255, rgb & 255);
-    const swatch = { base: hot.toLinearSpace(), emission: rating.emission, material };
+    const swatch = { base: hot.toLinearSpace(), emission: rating.emission, material,
+      ...(outlet !== undefined && { outlet }) };
     const list = this.swatches.get(c) ?? [];
     list.push(swatch);
     this.swatches.set(c, list);
@@ -54,9 +56,12 @@ export class EmissionBank {
     base.scaleToRef(cold + (1 - cold) * value, material.albedoColor);
     base.scaleToRef(value * emission, material.emissiveColor);
   }
-  set(c: GalleryEmissionControl, value: number) {
+  set(c: GalleryEmissionControl, value: number, failed = 0) {
     this.level.set(c, value);
-    for (const swatch of this.swatches.get(c) ?? []) this.apply(c, swatch, value);
+    // Failure is specific to the installed optical opening, not every lens
+    // sharing this editor circuit. Published controls keep their ordinary gain.
+    for (const swatch of this.swatches.get(c) ?? [])
+      this.apply(c, swatch, swatch.outlet !== undefined && (failed & (1 << swatch.outlet)) ? 0 : value);
   }
   clear() {
     this.level.clear();

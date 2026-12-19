@@ -13,6 +13,7 @@ test("real Space Flight spools up, boosts, then fades without an on/off jump", a
   await page.getByLabel("First nearby ship").selectOption("");
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("eco");
+  await page.getByLabel("Control scheme").selectOption("legacy");
   await page.getByRole("button", { name: "Start flight" }).click();
   const canvas = page.getByLabel("Space flight viewport", { exact: true });
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45_000 });
@@ -48,9 +49,18 @@ test("real Space Flight spools up, boosts, then fades without an on/off jump", a
   } finally {
     await page.keyboard.up("KeyW");
   }
-  await expect.poll(power, { timeout: 12_000 }).toBeLessThan(0.25);
-  type Trace = Window & { engineSamples: number[] };
-  const values = await canvas.evaluate(() => (window as Trace).engineSamples);
+  await page.keyboard.down("KeyS");
+  try {
+    await expect.poll(power, { timeout: 12_000 }).toBeLessThan(0.25);
+  } finally {
+    await page.keyboard.up("KeyS");
+  }
+  const values = await canvas.evaluate(() => {
+    // The observer is installed in the page realm by this test.
+    const trace: Window & { engineSamples?: number[] } = window;
+    if (!trace.engineSamples) throw Error("Missing exhaust sample observer");
+    return trace.engineSamples;
+  });
   const first = values.findIndex((v) => v > 0.18);
   const boosted = values.findIndex((v) => v > 0.94);
   expect(first).toBeGreaterThanOrEqual(0);

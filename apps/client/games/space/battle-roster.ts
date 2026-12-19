@@ -13,6 +13,7 @@ import type { SpaceSelection } from "../space-launch";
 /** Small, closed scalar request. Neither typed UI callers nor other tabs
  * can supply occurrence IDs, health or a hand-picked unsupported roster. */
 export interface BattleOptions {
+  readonly observe?: boolean;
   readonly era: BattleEra;
   readonly side: BattleSide;
   readonly fighters: number;
@@ -51,8 +52,8 @@ export const eras: Record<BattleEra, readonly [BattleSide, BattleSide]> = {
 export const defaultRules: BattleOptions = {
   era: "republic",
   side: "republic",
-  fighters: 6,
-  capitals: 1,
+  fighters: 8,
+  capitals: 2,
   support: true,
   scale: 1,
   difficulty: "standard",
@@ -76,11 +77,11 @@ export function battleOptions(value: unknown): BattleOptions {
     typeof value !== "object" ||
     Object.getPrototypeOf(value) !== Object.prototype ||
     Object.keys(value).some(
-      (x) => !["era", "side", "fighters", "capitals", "support", "scale", "difficulty"].includes(x),
+      (x) => !["era", "side", "fighters", "capitals", "support", "scale", "difficulty", "observe"].includes(x),
     )
   )
     throw RangeError("Invalid fleet settings.");
-  const { era, side, fighters, capitals, support, scale, difficulty } = value as Record<
+  const { era, side, fighters, capitals, support, scale, difficulty, observe } = value as Record<
     string,
     unknown
   >;
@@ -88,6 +89,7 @@ export function battleOptions(value: unknown): BattleOptions {
   const found = eras[era].find((s) => s === side);
   if (
     !found ||
+    (observe !== undefined && typeof observe !== "boolean") ||
     typeof fighters !== "number" ||
     !Number.isInteger(fighters) ||
     fighters < 2 ||
@@ -99,21 +101,25 @@ export function battleOptions(value: unknown): BattleOptions {
     (difficulty !== "relaxed" && difficulty !== "standard" && difficulty !== "intense")
   )
     throw RangeError("Invalid faction, wing size or battle settings.");
-  return { era, side: found, fighters, capitals, support, scale, difficulty };
+  return { era, side: observe ? eras[era][0] : found, fighters, capitals, support, scale, difficulty, ...(observe && {observe}) };
 }
 
 /** @param options - Admitted setup. @param seed - Same seed as simulation.
  * @param pilot - First occurrence, with the user's own selected look.
  * @returns Installed profiles in stable slot order. The first large craft
  * always has an active role; a support capital can join in the second row.
- * Limit distinct wing drawings per side so more bodies need no new cooks. */
-export function roster(options: BattleOptions, seed: number, pilot: SpaceSelection): BattleShip[] {
+ * Compact wings keep their three-model cooking budget. Larger wings use
+ * more eligible silhouettes before any of them repeats. */
+export function roster(options: BattleOptions, seed: number, pilot?: SpaceSelection): BattleShip[] {
   const { era, side, fighters, capitals, support } = options;
   const player = pilotRoster.find(
-    (p) => p.side === side && p.era === era && pilot.model === "star-wars/" + p.id,
+    (p) => p.side === side && p.era === era && pilot?.model === "star-wars/" + p.id,
   );
-  if (!player) throw RangeError("Choose a fighter assigned to this era and faction.");
-  const result = [player];
+  const result: BattleShip[] = [];
+  if (!options.observe) {
+    if (!player) throw RangeError("Choose a fighter assigned to this era and faction.");
+    result.push(player);
+  }
   for (const [slot, faction] of eras[era].entries()) {
     const pool = battleShips.filter(
       (p) => p.side === faction && p.era === era && supportsFlight("star-wars/" + p.id),
@@ -124,7 +130,12 @@ export function roster(options: BattleOptions, seed: number, pilot: SpaceSelecti
       const sorted = [...list.slice(first), ...list.slice(0, first)];
       if (role === "capital")
         sorted.sort((a, b) => Number(utility(a.duty)) - Number(utility(b.duty)));
-      const span = Math.min(role === "fighter" ? 3 : 2, sorted.length);
+      // A lower unit count still implies the old variety and assembly cost.
+      // Larger wings unlock at most one additional source for each added
+      // slot (seven → four, eight to ten → five), never a promised class
+      // without a qualified drawing in this faction.
+      const budget = role === "fighter" ? 3 + Math.min(2, Math.max(0, n - 6)) : 2;
+      const span = Math.min(budget, sorted.length);
       for (let j = 0; j < n; j++) {
         const next = sorted[j % span];
         if (!next) throw RangeError("This fleet is missing an installed " + role + ".");

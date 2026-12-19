@@ -11,10 +11,12 @@ import { airframe } from "./shared/fracture/card";
 import { liveSpacecraft } from "./shared/systems";
 import { astromechDefaults } from "./shared/astromech-well";
 import { flightDrawing } from "./flight-catalog";
+import { projectFixtures, type FlightFixture } from "./shared/flight-fixtures";
+export type { FlightFixture } from "./shared/flight-fixtures";
 import { projectedFlashes } from "./shared/flight-flashes";
 import { projectExhausts, type FlightExhaust } from "./shared/flight-exhausts";
-export type { FlightExhaust } from "./shared/flight-exhausts";
-import type { FlightGroup } from "./shared/flight-contract";
+export { retainedFlightDrives, type FlightExhaust } from "./shared/flight-exhausts";
+import type { ExhaustShape, FlightGroup } from "./shared/flight-contract";
 export type { FlightGroup } from "./shared/flight-contract";
 import { surveyFlight, type FlightBounds } from "./shared/flight-survey";
 import type { FlightProfile, PilotStation } from "./shared/flight-contract";
@@ -38,12 +40,16 @@ export interface FlightOptions {
 /** All locations refer to the same raw builder frame. A host that chooses to
  * fly around the box centre must also subtract it from the eye and seat. */
 export interface FlightAsset extends FlightBounds {
+  /** Optional, semantic and immutable. Mutable scores belong to each game piece. */
+  readonly fixtures?: readonly FlightFixture[];
   readonly groups: readonly FlightGroup[];
   readonly profile: FlightProfile;
   readonly model: GalleryModel;
   readonly pilot?: PilotStation;
   readonly exhausts: readonly FlightExhaust[];
   readonly engines: readonly GalleryEmissionControl[];
+  /** Exact authored profile for rebuilding surviving outlets after a cut. */
+  readonly exhaustShape?: ExhaustShape;
   readonly hits: readonly FlightBounds[];
 }
 /** @param id - Bare builder ID, not a module path.
@@ -124,14 +130,17 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   // to the throttle. Dormant or absent circuits produce no substitute mesh.
   const engines =
     model.emissionControls?.filter((e) => e.path?.length === 1 && e.path[0] === "engines") ?? [];
+  const exhaustShape = drawing.exhaust?.(values);
   return {
     profile: drawing.profile,
+    ...(drawing.fixtures && { fixtures: projectFixtures(model.meshes, await drawing.fixtures()) }),
     groups: projectedFlashes(model.meshes, drawing.flashes?.(values), drawing.profile.emission),
     model,
     center,
     half,
     hits,
-    exhausts: projectExhausts(model.meshes, engines, drawing.exhaust?.(values)),
+    exhausts: projectExhausts(model.meshes, engines, exhaustShape),
+    ...(exhaustShape && { exhaustShape }),
     engines,
     ...(pilot && {
       pilot: {

@@ -1,8 +1,15 @@
-import { battleLimit, debit, type Battle } from "./battle";
+import { pilotSlot, battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
 import { FlightSteering } from "./steering";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { FlightManeuver, type TrickControls, type TrickView } from "./maneuvers";
+import { FixtureLedger } from "./fixtures/ledger";
+import { StageFlight } from "./stage-flight";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import {
+  createDrive, driveTick, steerTick,
+  type DriveCommand, type DriveReadout,
+} from "./flight-motion";
 import { clipFlash, Hull, sweep, type Contact } from "./contacts";
 import { maxShips, type FlightTuning, type SpaceBody, type Vec3, type Quat } from "./formation";
 
@@ -15,14 +22,13 @@ export {
 } from "./formation";
 
 /** Signed stick demand, +yaw from +Z to +X, +pitch nose down, +roll right axis up. */
-export interface SpaceInput {
-  readonly throttle: number;
+export interface SpaceInput extends DriveCommand {
   readonly yaw: number;
   readonly pitch: number;
   readonly roll: number;
-  readonly boost: boolean;
-  readonly brake: boolean;
   readonly fire: boolean;
+  /** Fresh hardware/pointer edges for the fixed-clock arcade sequence. */
+  readonly trick?: TrickControls;
   /** Show a lateral decorative group without claiming a nose hit. */
   readonly visualOnly?: boolean;
 }
@@ -37,17 +43,25 @@ export interface SpacePose {
   readonly steering?: Quat;
   /** Unwrapped local roll in radians. The camera filters only this twist. */
   readonly bank?: number;
+  /** Presentation code reads the timing, never the stock curvature solver. */
+  readonly trick?: TrickView;
   readonly speed: number;
+  /** Unwrapped manual bank only. Powered roll affects the body, not the camera. */
+  readonly viewBank?: number;
+  /** Only the pilot exposes throttle and a boost reservoir. */
+  readonly drive?: Readonly<DriveReadout>;
   /** Only a capital ship in the fleet game carries a field. */
   readonly shield?: number;
+  /** Occurrence-local art roots, independent of the currently uploaded LOD. */
+  readonly offline?: readonly string[];
   readonly integrity: number;
   readonly disabled: boolean;
 }
 
-/** One presentation cue. Launch spans position→end; the remaining kinds
- * use the affected instance ID, world contact and its outward normal. */
+/** One presentation cue. Launch spans position→end; a pass has no impact.
+ * Other kinds use the affected instance ID, world contact and its normal. */
 export interface SpaceEvent {
-  readonly kind: "launch" | "hit" | "bump" | "disabled";
+  readonly kind: "launch" | "hit" | "bump" | "disabled" | "pass";
   readonly id: string;
   readonly position: Vec3;
   readonly direction: Vec3;
@@ -76,22 +90,46 @@ class Ship extends Hull {
   readonly invInertia: number;
   readonly spin = Vector3.Zero();
   readonly helm = Vector3.Zero();
+  /** World angular contribution of powered local +Z bank in radians/s. */
+  autoBankRate = 0;
+  private autoDirection = 1;
+  private readonly maneuver = new FlightManeuver();
   readonly previousPosition = this.position.clone();
   readonly previousVelocity = this.velocity.clone();
   private readonly steering = new FlightSteering(this.axes[2], this.rotation);
-  private readonly axis = Vector3.Zero();
-  private driveSpeed = 0;
+  private readonly pendingTurn = Vector3.Zero();
+  private readonly drive = createDrive();
+  private stagePilot: {
+    readonly motion: StageFlight;
+    readonly point: Vector3;
+    readonly tangent: Vector3;
+    readonly bank: Quaternion;
+  } | undefined;
+  private staged = false;
+  private stageWasAligned = false;
   private guided = false;
   private piloted = false;
   integrity = 1;
   shield = 0;
   capital = false;
+  fixtures?: FixtureLedger;
 
-  /** @param lanes - NPC choreography only. @param i - Non-player occurrence.
-   * @param tick - Current fixed step. Rejoin the animation after a contact. */
+  /** @param lanes - Authored NPC stage only. @param i - Non-player occurrence.
+   * @param tick - Current fixed step. Never read the pose of another ship. */
   stage(lanes: StageLanes, i: number, tick: number) {
-    this.spin.setAll(0);
-    lanes.pose(i, tick, this.velocity, this.rotation, this.position);
+    const { motion, point, tangent, bank } = this.stagePilot ??= {
+      motion: new StageFlight(),
+      point: Vector3.Zero(),
+      tangent: Vector3.Zero(),
+      bank: Quaternion.Identity(),
+    };
+    this.staged = true;
+    lanes.sample(i, tick, point, tangent, bank);
+    motion.step(
+      point.subtractInPlace(this.position), tangent, bank, this.rotation,
+      this.velocity, this.spin, this.tuning, this.capital, stepSeconds,
+      this.fixtures?.coda(tick),
+    );
     this.steering.stage(this.rotation);
     this.orient();
   }
@@ -117,46 +155,73 @@ class Ship extends Hull {
     this.invInertia = (this.invMass * 2.5) / Math.max(0.01, this.radius * this.radius);
   }
 
-  /** @param input - Only the live player has forward-only drive. Contacts
-   * and disabled hulls coast and tumble under the same collision solver. */
+  /** @param input - Local player commands; fleet actors stage separately.
+   * Contacts and disabled hulls can coast and tumble under the same solver. */
   begin(input?: SpaceInput) {
     this.previousPosition.copyFrom(this.position);
     this.previousVelocity.copyFrom(this.velocity);
     this.steering.begin();
+    this.stageWasAligned = this.staged && this.stagePilot?.motion.aligned === true && this.spin.lengthSquared() === 0;
+    this.staged = false;
     const uninterrupted = this.guided;
     this.guided = this.piloted = !!input;
     if (!input) {
       this.helm.setAll(0);
+      this.autoBankRate = 0;
+      this.drive.autoRoll = false;
+      this.maneuver.cancel();
       return;
     }
     const { turnRate } = this.tuning;
-    const demand = this.axis.set(signed(input.pitch), signed(input.yaw), 0);
-    demand.scaleInPlace(turnRate / Math.max(1, demand.length()));
-    // Bank is not a competing stick axis: simultaneous roll cannot steal steering.
-    demand.z = turnRate * signed(input.roll);
-    // A short response time keeps small relative mouse corrections precise
-    // without bypassing the builder-authored angular speed limit.
-    Vector3.LerpToRef(this.helm, demand, 1 - Math.exp(-16 * stepSeconds), this.helm);
-    const { speedLimit, thrust } = this.tuning;
-    // Keep only *forward* momentum after a contact. Taking length instead
-    // would turn a sideways impact or a rebound into free forward thrust.
-    const speed = uninterrupted
-      ? this.driveSpeed
-      : Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
-    if (input.brake || input.throttle < 0) {
-      const slower = speed * Math.exp(-7 * stepSeconds);
-      this.driveSpeed = slower < 0.05 ? 0 : slower;
-    } else {
-      // Fixed-tick power, not once per angular slice. Releasing boost may
-      // coast above cruise speed, but cannot accelerate beyond that speed.
-      const power = input.boost ? 2 : 1;
-      const limit = Math.max(speed, speedLimit * power);
-      this.driveSpeed = Math.min(
-        limit,
-        speed + thrust * power * signed(input.throttle) * stepSeconds,
-      );
+    const drive = this.drive;
+    if (!uninterrupted)
+      drive.speed = Math.max(0, Vector3.Dot(this.velocity, this.axes[2]));
+    const braking = input.brake || input.throttle < 0;
+    const manual = signed(input.roll);
+    if (input.trick)
+      this.maneuver.step(stepSeconds, { ...input.trick, blocked: braking || input.trick.blocked },
+        !!input.autoRoll, drive.speed, drive.charge, turnRate, manual);
+    driveTick(drive, input, this.tuning, stepSeconds, !!(input.pitch || input.yaw),
+      input.trick ? this.maneuver.power : undefined);
+    if (braking || drive.speed === 0) this.clearSteering();
+    else {
+      if (input.trick && this.maneuver.yawRate) {
+        // From the transported pre-roll frame; the body twist does not bank
+        // the drawn travel arc. The normal swept centre integrates each tick.
+        this.pendingTurn.setAll(0);
+        this.helm.x = this.helm.z = 0;
+        this.helm.y = this.maneuver.yawRate;
+      } else {
+        steerTick(
+          this.pendingTurn, this.helm, signed(input.pitch), signed(input.yaw),
+          turnRate, 1, stepSeconds,
+        );
+      }
+      const gain = -Math.expm1(-16 * stepSeconds);
+      // Only the slow stick bank feeds the camera. With Alt, A/D can
+      // choose the physical direction without adding a second, visible roll.
+      const stick = drive.autoRoll ? 0 : turnRate * 0.36 * manual;
+      this.helm.z = drive.autoRoll && input.trick ? 0 : this.helm.z + (stick - this.helm.z) * gain;
+      if (input.trick) this.autoBankRate = this.maneuver.rollRate;
+      else {
+        // Direct legacy replays still express their original held bank rate.
+        if (drive.autoRoll && manual) this.autoDirection = Math.sign(manual);
+        const powered = this.autoDirection * Math.min(5.6, turnRate * 2.2);
+        this.autoBankRate = drive.autoRoll ? this.autoBankRate + (powered - this.autoBankRate) * gain : 0;
+      }
     }
-    this.steering.drive(this.helm, stepSeconds, this.driveSpeed, this.velocity);
+
+    this.steering.drive(this.helm, stepSeconds, drive.speed, this.velocity);
+  }
+
+  /** Cancel stick momentum and a rest assist without altering attained speed. */
+  clearSteering() {
+    this.pendingTurn.setAll(0);
+    this.helm.setAll(0);
+    this.autoBankRate = 0;
+    this.maneuver.cancel();
+    this.drive.autoRoll = false;
+    this.drive.assistLeft = 0;
   }
 
   /** Allow separation for the remainder of this swept tick. Preserve the
@@ -164,32 +229,43 @@ class Ship extends Hull {
    * instead of acquiring a permanent turn rate after clipping a wing. */
   impact() {
     this.guided = false;
-    if (this.piloted) this.spin.setAll(0);
+    if (this.staged) this.stagePilot?.motion.contact(this.velocity, this.axes[2]);
+    if (this.piloted) {
+      this.spin.setAll(0);
+      this.clearSteering();
+      this.drive.mode = "cruise";
+    }
   }
 
   /** @param arm - Cross product of the world contact offset and normal.
    * @returns The angular part of contact speed, including commanded turns. */
   spinAt(arm: Vector3) {
-    return Vector3.Dot(this.spin, arm) + this.steering.contribution(this.helm, arm);
+    return Vector3.Dot(this.spin, arm) + this.steering.contribution(this.helm, arm) +
+      this.autoBankRate * Vector3.Dot(this.axes[2], arm);
   }
 
   /** @param dt - One angular substep; inertial spin remains in world space. */
   turn(dt: number) {
-    if (this.spin.lengthSquared() > 1e-16 || this.helm.lengthSquared() > 1e-14) {
-      this.steering.turn(this.rotation, this.helm, this.spin, dt);
+    if (this.autoBankRate || this.spin.lengthSquared() > 1e-16 || this.helm.lengthSquared() > 1e-14) {
+      this.steering.turn(this.rotation, this.helm, this.spin, dt, this.autoBankRate);
       this.orient();
     }
   }
 
-  /** @param t - Previous to current tick fraction. @returns Independent display data. */
-  sample(t: number): SpacePose {
+  /** @param t - Previous to current tick fraction.
+   * @param pilot - Whether to expose the piloted drive snapshot.
+   * @returns Independent display data with the swept velocity. */
+  sample(t: number, pilot = false): SpacePose {
     const frame = this.steering.sample(t);
+    const trick = pilot ? this.maneuver.sample(t) : undefined;
     const v = Vector3.Lerp(this.previousVelocity, this.velocity, t);
-    if (this.guided) {
+    const stagedForward = this.staged && this.stageWasAligned && this.stagePilot?.motion.aligned && this.spin.lengthSquared() === 0;
+    if (this.guided || stagedForward) {
       // A display sample may lie between ticks. Interpolating world
       // components would bend its travel away from the interpolated nose.
       const from = this.previousVelocity.length();
-      const speed = from + (this.driveSpeed - from) * t;
+      const to = stagedForward ? this.velocity.length() : this.drive.speed;
+      const speed = from + (to - from) * t;
       const { x, y, z, w } = frame.steering;
       v.set(2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)).scaleInPlace(speed);
     }
@@ -197,10 +273,16 @@ class Ship extends Hull {
       id: this.id,
       position: plain(Vector3.Lerp(this.previousPosition, this.position, t)),
       ...frame,
+      ...(trick && { trick }),
       velocity: plain(v),
       speed: v.length(),
+      ...(pilot && { drive: {
+        throttle: this.drive.throttle, charge: this.drive.charge,
+        mode: this.drive.mode, autoRoll: this.drive.autoRoll,
+      } }),
       integrity: this.integrity,
       ...(this.capital && { shield: this.shield }),
+      ...(this.fixtures && { offline: this.fixtures.disabled }),
       disabled: this.integrity === 0,
     };
   }
@@ -246,6 +328,9 @@ export class SpaceFlight {
   private readonly events: SpaceEvent[] = [];
   private readonly cooldown = new Map<string, number>();
   private ships: Ship[] = [];
+  private pilot: Ship | undefined;
+  /** Match time advances only with the actual fixed clock. */
+  get elapsed() { return this.tick / 120; }
   private tick = 0;
   private nextFlash = 0;
   private clock: BattleClock | undefined;
@@ -282,7 +367,9 @@ export class SpaceFlight {
       return {
         ...ship.sample(1),
         profile: ship.tuning,
+        ...(body.fixtures?.length && { fixtures: body.fixtures }),
         half: plain(ship.half),
+        ...(body.contactShell && { contactShell: body.contactShell }),
         hits: ship.cells.map((c) => ({ center: plain(c.local), half: plain(c.half) })),
       };
     });
@@ -292,21 +379,31 @@ export class SpaceFlight {
   /** Restore the owned, unmodified formation, including cue phase and damage. */
   reset(): void {
     this.ships = this.initial.map((s) => new Ship(s));
+    const index = pilotSlot(this.battle);
+    this.pilot = index === undefined ? undefined : this.ships[index];
     this.clock = this.battle ? new BattleClock(this.battle, this.initial) : undefined;
     for (const [i, ship] of this.ships.entries()) {
       ship.capital = !!this.battle?.parts[i]?.capital;
       ship.shield = ship.capital ? 1 : 0;
+      const labels = this.initial[i]?.fixtures;
+      if (this.battle && ship.capital && labels?.length)
+        ship.fixtures = new FixtureLedger(labels, this.battle.seed, i);
     }
     this.cooldown.clear();
     this.tick = this.nextFlash = 0;
     this.events.length = 0;
   }
 
+  /** Pause discards unpublished pilot steering, not physical motion or charge. */
+  clearSteering() {
+    this.pilot?.clearSteering();
+  }
+
   /** @param alpha - Display fraction from the host's fixed clock.
    * @returns Poses in input order, including retired bodies for display cleanup. */
   sample(alpha = 1): readonly SpacePose[] {
     if (!(alpha >= 0 && alpha <= 1)) throw RangeError("Invalid space interpolation");
-    return this.ships.map((s) => s.sample(alpha));
+    return this.ships.map((s) => s.sample(alpha, s === this.pilot));
   }
 
   /** @param dt - Exactly 1/120 s. @param input - Held local controls.
@@ -320,17 +417,20 @@ export class SpaceFlight {
       !Number.isFinite(input.roll) ||
       typeof input.brake !== "boolean" ||
       typeof input.boost !== "boolean" ||
+      (input.boostHeld !== undefined && typeof input.boostHeld !== "boolean") ||
+      (input.autoRoll !== undefined && typeof input.autoRoll !== "boolean") ||
+      (input.trick !== undefined && (typeof input.trick.blocked !== "boolean" ||
+        !Number.isSafeInteger(input.trick.presses) || input.trick.presses < 0 || input.trick.presses > 2)) ||
       typeof input.fire !== "boolean"
     )
       throw RangeError("Invalid flight step");
-    const pilot = this.ships[0];
-    if (!pilot) throw Error("Flight has no pilot");
+    const pilot = this.pilot;
     this.clock?.lanes.advance(this.tick, this.ships);
     let slices = 1;
     for (const [i, ship] of this.ships.entries()) {
       ship.begin(ship === pilot && ship.integrity > 0 && !this.verdict ? input : undefined);
-      if (i > 0 && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
-      const sweepAngle = (ship.helm.length() + ship.spin.length()) * dt;
+      if (ship !== pilot && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
+      const sweepAngle = (ship.helm.length() + ship.spin.length() + Math.abs(ship.autoBankRate)) * dt;
       slices = Math.max(slices, Math.min(4, Math.ceil(sweepAngle / 0.012)));
     }
     for (let i = 0; i < slices; i++) {
@@ -338,7 +438,7 @@ export class SpaceFlight {
       this.translate(dt / slices);
     }
     this.clock?.step(this.tick, this.ships, this.announce, this.settle);
-    if (!this.verdict && pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
+    if (pilot && !this.verdict && pilot.integrity > 0 && input.fire && this.tick >= this.nextFlash)
       this.flash(pilot, input.visualOnly === true);
     this.tick++;
     if (this.events.length) {
@@ -371,6 +471,16 @@ export class SpaceFlight {
       slot = this.battle?.parts[cue.to];
     if (!actor?.integrity || !slot) return;
     const point = mark(actor, slot.mark);
+    if (cue.pass) {
+      // A terminal story marker, not an impact. Preserve the original HP
+      // and leave cut, field, spark, smoke and debris code entirely alone.
+      const at = plain(point);
+      this.events.push({
+        kind: "pass", id: actor.id, position: at, end: at,
+        direction: { x: 0, y: 0, z: 0 }, exchange: cue,
+      });
+      return;
+    }
     const normal = point.subtract(actor.position).normalize();
     this.damage(actor, "hit", point, normal, cue.loss, cue);
   };
@@ -384,7 +494,7 @@ export class SpaceFlight {
       for (const [i, a] of this.ships.entries()) {
         // Wing lanes are animated set pieces, not an N² crowd solver.
         // Keep the exact same swept contact with each player-facing body.
-        if (this.clock && i > 0) break;
+        if (this.clock && a !== this.pilot) break;
         if (!a.integrity) continue;
         for (let j = i + 1; j < this.ships.length; j++) {
           const b = this.ships[j];
@@ -453,29 +563,33 @@ export class SpaceFlight {
 
   /** @param index - Approved remote occurrence.
    * @param position - Exact current rendered point. @param normal - Surface normal.
+   * @param owner - Already picked semantic surface owner (battle only).
    * The accepted event goes through the same post-step queue as a bump.
    * No frame-bound mesh edits or state changes inside worker callbacks. */
-  confirm(index: number, position: Vector3, normal: Vector3) {
+  confirm(index: number, position: Vector3, normal: Vector3, owner?: string) {
     const body = this.ships[index];
-    if (this.contactMode !== "surfaces" || index < 1 || !body?.integrity || this.verdict) return;
+    if (!this.pilot || this.contactMode !== "surfaces" || index < 1 || !body?.integrity || this.verdict) return;
     if (this.battle?.parts[index]?.ally) return;
-    this.surfaceLoss(body, position, normal);
+    this.surfaceLoss(body, position, normal, owner);
   }
 
-  private surfaceLoss(body: Ship, end: Vector3, normal: Vector3) {
+  /** @param body - Existing occurrence. @param end - Confirmed game contact.
+   * @param normal - Display normal. @param owner - Exact source part, if known. */
+  private surfaceLoss(body: Ship, end: Vector3, normal: Vector3, owner?: string) {
     // A capital model must not vanish after a fighter-sized handful of
     // game cues. The pack's mass is an authored relative class, not kg.
     const grade = Math.max(0, Math.log2(body.tuning.mass / 4));
     const durability = 1 + Math.min(20, grade * grade * 0.6);
     // Battle damage has its own explicit shield and class instead of using
     // mass a second time (which would make heavy profiles practically immortal).
-    this.damage(body, "hit", end, normal, this.battle ? 0.22 : 0.2 / durability);
+    this.damage(body, "hit", end, normal, this.battle ? 0.22 : 0.2 / durability, undefined, owner);
   }
 
   /** @param ship - Affected occurrence. @param kind - Effect origin.
    * @param at - World contact. @param n - Outward surface direction.
    * @param loss - Arcade fraction, not fracture energy. Disable once.
-   * @param exchange - Optional NPC turn, used to distinguish HUD feedback. */
+   * @param exchange - Optional NPC turn, used to distinguish HUD feedback.
+   * @param owner - Existing surface label. Never inferred from a score or position. */
   private damage(
     ship: Ship,
     kind: "hit" | "bump",
@@ -483,6 +597,7 @@ export class SpaceFlight {
     n: Vector3,
     loss: number,
     exchange?: Exchange,
+    owner?: string,
   ) {
     if (this.verdict || !ship.integrity) return;
     const part = this.battle?.parts[this.ships.indexOf(ship)];
@@ -490,6 +605,9 @@ export class SpaceFlight {
     if (charge) {
       ship.shield = charge.shield;
       loss = charge.hull;
+      // Read the receipt, not the resulting shield: the last shield event
+      // is still fully absorbed. The optional mesh worker is not a second turn.
+      if (owner && kind === "hit") ship.fixtures?.apply(owner, charge, this.tick);
     }
     const position = plain(at);
     const event = {

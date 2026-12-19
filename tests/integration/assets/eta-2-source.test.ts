@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { astromechRecipes, placeDroid } from "../../../asset-packs/star-wars/props/droids";
+import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { eta2Gallery, eta2FlightGallery } from "@scenurgy/star-wars-pack/spacecraft/eta-2-jedi-starfighter";
 import { measure, readSettings, type Card } from "../../../apps/client/gallery/catalog";
 import { validGalleryAnalyticPaint } from "@scenurgy/asset-sdk";
@@ -6,17 +8,38 @@ import { compileDirectMechanismRig } from "@scenurgy/asset-runtime/mechanisms";
 import { mechanismAddressKey } from "@scenurgy/asset-sdk/mechanisms";
 import flight from "../../../asset-packs/star-wars/spacecraft/ships/eta-2-jedi-starfighter/flight";
 
-const limits = {near:[18399,20000],mid:[9000,9500],far:[3430,3800]} as const;
+// Counts measured through the actual builder, with separate accounting for
+// the optional standalone resident. Other model/provider caps are unchanged.
+const limits = {
+  near:{withResident:38417,empty:15955,max:45000,seat:812,native:0},
+  mid:{withResident:18846,empty:7850,max:21500,seat:20,native:1},
+  far:{withResident:6320,empty:2984,max:7000,seat:10,native:2},
+} as const;
+const tris=(meshes:readonly GalleryMesh[])=>meshes.reduce((n,m)=>n+m.indices.length/3,0);
+const surfaces=(meshes:readonly GalleryMesh[])=>meshes.flatMap(m=>m.surfaces??[]);
 const tiers=["near","mid","far"] as const;
 const actions=["canopy","upper-radiators","lower-radiators"];
 
 /** Published Models builder runs actual source kit mathematics, not the old provider envelope. */
-describe("Eta-2 exact v9 Models edition",()=>{
+describe("Eta-2 source Models edition with original Near chair and stand-alone resident",()=>{
  for(const lod of tiers)it(`${lod}: exact presets, semantic droid/cover and independent hinge endpoints`,async()=>{
    const defaults = await eta2Gallery.build({lod});
-   const [count,cap]=limits[lod];
+   const {withResident,empty,max:cap,seat,native}=limits[lod];
+   const vacant = await eta2Gallery.build({lod,astromech:false});
+   expect(measure(vacant).triangles).toBe(empty);
+   expect(tris(defaults.meshes.filter(m=>m.part==="cockpit.seat"))).toBe(seat);
+   const stock:GalleryMesh[]=[];
+   placeDroid(stock,native,"astromech",{id:"resident",at:[0,0,0],yaw:0},{
+     ...astromechRecipes[0][2],headTurn:51,thirdFoot:false,
+   });
+   const details=surfaces(defaults.meshes).filter(s=>s.part.startsWith("resident."));
+   expect(details.map(s=>[s.part,s.slot,s.indexCount])).toEqual(
+     surfaces(stock).map(s=>[s.part,s.slot,s.indexCount]),
+   );
+   expect(details.some(s=>s.part.endsWith(".head.eye"))).toBe(true);
+   expect(details.some(s=>s.part.endsWith(".head.up.lens"))).toBe(lod!=="far");
    expect(eta2Gallery.fields).toEqual(eta2FlightGallery.fields);
-   expect(measure(defaults).triangles).toBe(count);
+   expect(measure(defaults).triangles).toBe(withResident);
    expect(defaults.meshes.every(m=>!m.surfaceMap)).toBe(true);
    expect(defaults.emissionControls?.[0]).toMatchObject({id:"power",initial:0,
      parts:["port.exhaust","starboard.exhaust"]});

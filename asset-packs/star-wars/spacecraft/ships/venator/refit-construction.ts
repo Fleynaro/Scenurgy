@@ -14,7 +14,7 @@ import { slots } from "./materials";
 import { mountedAft, venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
 import { leafEdge, takeUp, upperStations, well } from "./refit-deck";
 import type { VenatorRefitParameters } from "./refit-parameters";
-import { local, refitParts, socketNames, fineShoulderParts } from "./refit-skin";
+import { local, refitParts, socketNames } from "./refit-skin";
 import { bellyY, dock, pocketY, trench } from "./ventral";
 
 /** Inside the ordinary 50k-triangle Models lease, even with both leaves fully
@@ -227,9 +227,9 @@ export function refitConstruction(p: VenatorRefitParameters): AssetConstruction 
       ...limit,
       level,
       // At fleet distance the bank's fascia and flange details are omitted.
-      // Its eight shafts and central spine remain individually addressable.
+      // Its eight shafts, central spine and turret proxy owners remain individually addressable.
       exactParts: refitParts
-        .filter((c) => level < 2 || (c.id !== "engines" && !fineShoulderParts.has(c.id)))
+        .filter((c) => level < 2 || c.id !== "engines")
         .map((c) => local(c.id)),
       ports: ports.map((c) => c.id),
       deviation:

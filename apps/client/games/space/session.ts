@@ -1,3 +1,7 @@
+import { bindBroadcast } from "./broadcast/keys";
+import { Director } from "./broadcast/director";
+import { CameraRig } from "./broadcast/framing";
+import { television } from "./broadcast/overlay";
 import { TargetCamera } from "@babylonjs/core/Cameras/targetCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -19,8 +23,10 @@ import {
 import type { CutResult } from "./damage-stock";
 import { FlightCamera } from "./camera";
 import { bindFlight, FlightInputs } from "./controls";
-import { flightEffects } from "./effects";
+import { flightEffects, type ExhaustFrame } from "./effects";
 import { flightDetails } from "./flight-detail";
+import { failedDriveMask } from "./drive-smoke/policy";
+import { fighterDriveSmoke } from "./drive-smoke/view";
 import { DamageView, localScar } from "./damage-view";
 import type { Fleet } from "./fleet.worker";
 import type { SpaceHandle, SpaceOptions } from "./host";
@@ -31,7 +37,7 @@ import { battleHud } from "./battle-hud";
 import { deployment } from "./battle-fleet";
 import { SpaceFlight, type SpaceEvent, type SpacePose } from "./physics";
 import { Signals } from "./signals";
-import { exhaustTarget, idleExhaust, spoolExhaust } from "./propulsion-light";
+import { exhaustTarget, idleExhaust, runningExhaust, spoolExhaust } from "./propulsion-light";
 
 /** @param canvas - The flight viewport. Its GL context belongs to this session.
  * @param options - Abortable UI lifetime, render budgets and HUD sink.
@@ -44,15 +50,16 @@ export async function fly(
 ): Promise<SpaceHandle> {
   const { request, signal } = options;
   const { ships, battle } = fleet,
-    player = ships[0];
-  if (!player) throw Error("Flight requires a player.");
+    lead = ships[0];
+  const observing = battle?.observe;
+  if (!lead) throw Error("Flight requires a ship.");
   const cues = new Signals(ships, !!battle);
   const formation = deployment(ships, request.seed, battle);
   const titles = ships.map((ship) => ship.profile.name);
   const names = battle ? fleetLabels(titles) : titles;
   let target = -1;
   let emissionIndex = 0;
-  const allEmitters = player.groups ?? [];
+  const allEmitters = observing ? [] : lead.groups ?? [];
   const currentEmitter = () => allEmitters[emissionIndex];
   const muzzle = new Vector3(),
     muzzleRotation = Quaternion.Identity();
@@ -92,7 +99,9 @@ export async function fly(
       const i = formation.findIndex((body) => body.id === event.id);
       const hull = ships[i];
       const burst = event.kind === "disabled";
-      if (hull)
+      // Capital flashes alone do not prove a hole. A real edited mount owns
+      // its attached effects, while the terminal effect keeps its own cue.
+      if (hull && (burst || hull.profile.lore?.role !== "capital"))
         smoke?.emit({
           position: event.position,
           direction: event.direction,
@@ -117,7 +126,7 @@ export async function fly(
         }
         const emitter = currentEmitter();
         if (!emitter) return;
-        const { rotation, position } = playerPose(physics.sample());
+        const { rotation, position } = firstPose(physics.sample());
         const contact = emitter.directions?.every((n) => n[2] <= 0.5)
           ? undefined
           : cast?.(e.direction);
@@ -125,7 +134,7 @@ export async function fly(
         const end = contact?.end ?? e.end;
         muzzleRotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
         const bolts = emitter.anchors.map(([x, y, z], index) => {
-          muzzle.set(x - player.center[0], y - player.center[1], z - player.center[2]);
+          muzzle.set(x - lead.center[0], y - lead.center[1], z - lead.center[2]);
           muzzle.rotateByQuaternionToRef(muzzleRotation, muzzle);
           const start = {
             x: muzzle.x + position.x,
@@ -136,7 +145,7 @@ export async function fly(
           if (!direction || direction[2] > 0.5) return { start, end };
           // Side banks remain distinct on screen. These display-only vectors
           // do not create an extra hit or a gameplay targeting solution.
-          const displayReach = Math.max(100, player.half[2] * 2.5);
+          const displayReach = Math.max(100, lead.half[2] * 2.5);
           muzzle.set(...direction).rotateByQuaternionToRef(muzzleRotation, muzzle);
           return {
             start,
@@ -163,9 +172,9 @@ export async function fly(
     battle,
   );
   signal.throwIfAborted();
-  function playerPose(samples: ReturnType<typeof physics.sample>) {
+  function firstPose(samples: ReturnType<typeof physics.sample>) {
     const p = samples[0];
-    if (!p) throw Error("Missing player pose.");
+    if (!p) throw Error("Empty session.");
     return p;
   }
   const engine = new Engine(canvas, false, { stencil: false, preserveDrawingBuffer: false });
@@ -192,7 +201,11 @@ export async function fly(
     environment.light("studio", battle ? 1.35 : 1.14);
     mounts = await sliced<FlightMount[]>(mountFleet(scene, quality, fleet), signal);
     signal.throwIfAborted();
-    const detail = flightDetails(scene, quality, request, fleet, mounts, signal);
+    const engineLight = new Float64Array(ships.length).fill(idleExhaust);
+    const detail = flightDetails(
+      scene, quality, request, fleet, mounts, signal, undefined,
+      (i) => engineLight[i] ?? idleExhaust,
+    );
     damage = new DamageView(
       scene,
       quality,
@@ -229,7 +242,7 @@ export async function fly(
       const site = mounts[index]?.surfaces.pick(ray.origin, ray.direction, ray.reach);
       if (!site) return;
       const { position, direction } = worldContact(sample, ship.center, site.point, site.normal);
-      physics.confirm(index, position, direction);
+      physics.confirm(index, position, direction, site.part);
       // The game score already settled on the visible surface. An optional
       // expensive visual revision can never cause a second health change.
       if (!sample.shield && damage?.free) damage.enqueue(contact);
@@ -238,27 +251,43 @@ export async function fly(
     // indexed pages on accepted launch ticks, never every rendered frame.
     cast = (axis) => surfaceContact(physics.sample(), ships, mounts, camera.position, axis);
     const pilot = mounts[0]?.pilot;
-    const eyes = new FlightCamera(camera, player.half, player.center, pilot?.eye);
+    const reduceCameraMotion = canvas.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const eyes = new FlightCamera(camera, lead.half, lead.center, pilot?.eye, !reduceCameraMotion);
+    let insidePilot = false;
+    // Conservative extent of the additional side shot, not a contact body.
+    const extraView = 5.2*Math.max(...lead.half, .5);
+    const otherRadii = ships.map(ship => Math.hypot(...ship.half));
     const input = new FlightInputs(),
       clock = new FixedClock();
-    const effects = flightEffects(scene, battle);
-    const overlay = battle && battleHud(canvas, battle, ships, request, names);
-    scene.onDisposeObservable.addOnce(() => overlay?.dispose());
-    // A single envelope drives both hot metal and the detached plume.
-    let engineLight = idleExhaust;
+    const effects = flightEffects(scene, battle, ships.length);
+    const director = battle?.observe && request.battle ? {
+      edit: new Director(battle,ships.map(ship=>ship.profile.id)),
+      rig: new CameraRig(camera,ships,mounts),
+      screen: television(canvas,battle,request.battle,names,planet?.name??"Orbit"),
+    } : undefined;
+    const overlay = battle && !director ? battleHud(canvas, battle, ships, request, names) : undefined;
+    scene.onDisposeObservable.addOnce(() => {
+      overlay?.dispose();
+      director?.screen.dispose();
+    });
+    // Each occurrence owns one envelope shared by hot materials and its
+    // independent outlet plumes. A duplicate model can move at another speed.
+    const engineFrames: ExhaustFrame[] = [];
+    const fighterSmoke = fighterDriveSmoke(scene);
     smoke = impactResidue(scene);
     const sightPoint = new Vector3(),
       sightRotation = Quaternion.Identity();
-    const sightDistance = Math.max(500, player.half[2] * 6);
+    const sightDistance = Math.max(500, lead.half[2] * 6);
     const queue = new PresentationQueue(
       engine.webGLVersion >= 2 ? canvas.getContext("webgl2") : null,
     );
     const data = canvas.dataset;
     data.seat = String(!!pilot);
-    data.player = player.profile.id;
+    data.player = observing ? "" : lead.profile.id;
+    data.mode = observing ? "observe" : battle ? "battle" : "practice";
     data.planet = planet?.id ?? "default";
     data.era = request.battle?.era ?? "practice";
-    data.faction = request.battle?.side ?? "";
+    data.faction = observing ? "" : request.battle?.side ?? "";
     data.cast = ships.map((s) => s.profile.id).join(",");
     data.bodies = String(ships.length);
     data.ready = "false";
@@ -276,7 +305,7 @@ export async function fly(
         skipped = 0,
         fps = 0;
       let samples = physics.sample(),
-        pose = playerPose(samples);
+        pose = firstPose(samples);
       function resetTime() {
         clock.reset();
         last = visualDt = epoch = count = skipped = 0;
@@ -284,10 +313,6 @@ export async function fly(
       function hud(at: number, force = false) {
         if (!force && at - hudAt < 100) return;
         hudAt = at;
-        const { x, y, z } = pose.position;
-        data.position = [x, y, z].map((v) => v.toFixed(3)).join(",");
-        data.speedMps = pose.speed.toFixed(3);
-        data.integrity = pose.integrity.toFixed(3);
         data.events = String(cues.events);
         if (battle) {
           data.npcTurns = String(cues.npcTurns);
@@ -303,17 +328,50 @@ export async function fly(
         data.launches = String(cues.launches);
         data.hits = String(cues.hits);
         data.disabled = String(cues.disabled);
-        data.camera = eyes.name;
-        data.attitude = [pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w]
-          .map((n) => n.toFixed(5))
-          .join(",");
         data.displayLods = detail.labels();
         data.cuts = String(damage?.cuts ?? 0);
         data.cutStatus = damage?.status ?? "";
         data.fragments = String(damage?.fragments ?? 0);
-        data.view = eyes.view;
+        data.breachVents = String(damage?.vents ?? 0);
+        data.breachClouds = String(damage?.breachClouds ?? 0);
         data.fps = fps.toFixed(1);
         data.paused = String(paused);
+        if (director) {
+          const shot = director.edit.shot;
+          data.camera = shot?.angle ?? "Fleet";
+          data.subject = String(shot?.subject ?? -1);
+          data.shotAt = (shot?.at ?? 0).toFixed(3);
+          data.elapsed = physics.elapsed.toFixed(3);
+          // Same read-only HUD diagnostics as camera/elapsed; participants
+          // and presentation clocks let a capture distinguish missed edits.
+          data.observePasses = JSON.stringify(director.edit.passReceipts);
+          director.screen.frame(shot, samples, physics.elapsed, paused, physics.verdict);
+          options.onObservePause?.(paused);
+          return;
+        }
+        if (!pose.drive) throw Error("Missing player drive.");
+        data.view = eyes.view;
+        const { x, y, z } = pose.position;
+        data.position = [x, y, z].map((v) => v.toFixed(3)).join(",");
+        data.speedMps = pose.speed.toFixed(3);
+        data.velocity = [pose.velocity.x, pose.velocity.y, pose.velocity.z]
+          .map((v) => v.toFixed(3)).join(",");
+        data.throttle = pose.drive.throttle.toFixed(4);
+        data.boostCharge = pose.drive.charge.toFixed(4);
+        data.driveMode = pose.disabled ? "disabled" : pose.drive.mode;
+        data.autoRoll = String(pose.drive.autoRoll);
+        data.trick = pose.trick?.kind ?? "";
+        data.trickPhase = (pose.trick?.phase ?? 0).toFixed(4);
+        data.maneuverCamera = eyes.cinematicMix.toFixed(4);
+        data.cameraOffset = [camera.position.x, camera.position.y, camera.position.z]
+          .map((n) => n.toFixed(4)).join(",");
+        data.hullBank = (pose.bank ?? 0).toFixed(5);
+        data.screenBank = eyes.screenBank.toFixed(5);
+        data.integrity = pose.integrity.toFixed(3);
+        data.camera = eyes.name;
+        data.attitude = [pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w]
+          .map((n) => n.toFixed(5))
+          .join(",");
         const targetName = names[target],
           contact = samples[target];
         const targetHealth = contact ? Math.max(0, Math.min(1, contact.integrity)) : undefined;
@@ -344,6 +402,7 @@ export async function fly(
           ...(sight && { sight }),
           ...(targetName && targetHealth !== undefined && { targetName, targetHealth }),
           speed: pose.speed,
+          drive: pose.drive,
           health: pose.integrity,
           camera: eyes.name,
           paused,
@@ -357,6 +416,7 @@ export async function fly(
           if (disposed || !ready || paused === value) return;
           paused = value;
           gestures.reset();
+          physics.clearSteering();
           resetTime();
           gestures.paused(value);
           overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
@@ -369,12 +429,14 @@ export async function fly(
         },
         cycleCamera() {
           if (!enabled()) return;
+          if (director) { director.edit.next();return; }
           eyes.cycle();
-          pilot?.cockpit(eyes.name === "Cockpit");
+          insidePilot = eyes.inCockpit;
+          pilot?.cockpit(insidePilot);
           hud(performance.now(), true);
         },
         press(action, held) {
-          if (enabled() || !held) input.press(action, held);
+          if (!director && (enabled() || !held)) input.press(action, held);
         },
         reset() {
           if (disposed) return;
@@ -385,22 +447,26 @@ export async function fly(
           delete data.cutPart;
           lastImpact = undefined;
           smoke?.reset();
+          fighterSmoke.reset();
           damage?.reset();
           detail.reset();
           physics.reset();
           for (const mount of mounts) mount.clearField?.();
-          engineLight = idleExhaust;
+          engineLight.fill(idleExhaust);
+          director?.rig.clear();
+          director?.edit.reset();
+          director?.screen.reset();
           eyes.reset();
           resetTime();
           target = -1;
           options.onStatus("");
           samples = physics.sample();
-          pose = playerPose(samples);
+          pose = firstPose(samples);
           dirty = true;
           hud(performance.now(), true);
         },
       };
-      const gestures = bindFlight(canvas, input, eyes, handle, enabled);
+      const gestures = director ? bindBroadcast(handle,enabled) : bindFlight(canvas, input, eyes, handle, enabled);
       const timer = setTimeout(() => {
         fail(Error("The flight view did not become ready."));
       }, 60000);
@@ -419,8 +485,10 @@ export async function fly(
         window.removeEventListener("resize", changed);
         canvas.removeEventListener("webglcontextlost", lost);
         gestures.dispose();
+        director?.rig.clear();
         queue.dispose();
         effects.dispose();
+        fighterSmoke.dispose();
         smoke?.dispose();
         damage?.dispose();
         detail.dispose();
@@ -450,7 +518,6 @@ export async function fly(
         try {
           const at = performance.now();
           queue.poll(at);
-          const controls = input.sample();
           if (enabled()) {
             const seconds = last ? Math.max(0, (at - last) / 1000) : 0;
             last = at;
@@ -484,7 +551,7 @@ export async function fly(
                     physics.confirm(index, position, direction);
                   }
                 }
-                const sample = input.sample(dt, player.profile.turnRate);
+                const sample = input.sample(dt, lead.profile.turnRate);
                 const group = currentEmitter();
                 physics.step(
                   dt,
@@ -511,47 +578,73 @@ export async function fly(
           }
           dirty = false;
           samples = physics.sample(enabled() ? Math.max(0, Math.min(1, clock.alpha)) : 1);
-          const next = playerPose(samples);
+          const next = firstPose(samples);
           if (!battle && next.disabled && !pose.disabled)
             options.onStatus("Hull disabled · R to reset");
           pose = next;
-          engineLight = spoolExhaust(
-            engineLight,
-            exhaustTarget(controls.throttle, controls.boost, controls.brake),
-            visualDt,
-          );
-          data.exhaustPower = engineLight.toFixed(4);
+          engineFrames.length = 0;
+          let litMoving = 0;
+          const failedCraft: string[] = [];
+          const darkLensCraft: string[] = [];
           for (let i = 0; i < mounts.length; i++) {
-            const sample = samples[i];
-            if (sample)
-              mounts[i]?.frame(
-                sample,
-                pose.position,
-                i === 0
-                  ? engineLight
-                  : battle
-                    ? Math.min(0.82, idleExhaust + sample.speed / 130)
-                    : idleExhaust,
-                visualDt,
-              );
+            const sample = samples[i], ship = ships[i], mount = mounts[i];
+            if (!sample || !ship || !mount) continue;
+            const moving = runningExhaust(sample.speed, ship.profile.speedLimit);
+            // Display accepted thrust, not a held or already exhausted button.
+            const boost = sample.drive?.mode === "boost";
+            const target = sample.drive
+              ? Math.max(moving, exhaustTarget(boost ? 1 : sample.drive.throttle, boost, sample.drive.mode === "braking"))
+              : moving;
+            const power = sample.disabled ? 0
+              : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
+            engineLight[i] = power;
+            const failed = failedDriveMask(ship.profile, sample, mount.exhausts, request.seed, battle?.parts[i]?.capital);
+            mount.frame(sample, pose.position, power, visualDt, failed);
+            // The mount may retire a named outlet on this very frame.
+            const outlets = mount.exhausts;
+            if (!sample.disabled && outlets?.length) {
+              engineFrames.push({ outlets, pose: sample, centre: ship.center, power, ...(failed && { failed }) });
+              if (failed) failedCraft.push(i + ":" + failed);
+              if (mount.darkLensMask) darkLensCraft.push(i + ":" + mount.darkLensMask);
+              if (sample.speed > 0.035 && power > idleExhaust) litMoving++;
+            }
           }
+          data.exhaustPower = (engineLight[0] ?? idleExhaust).toFixed(4);
+          data.engineCraft = String(engineFrames.length);
+          data.litMovingCraft = String(litMoving);
+          if (battle)
+            data.capitalOffsets = samples
+              .flatMap((s) => s.shield === undefined ? [] : [s.position.x.toFixed(3)])
+              .join(",");
           damage?.frame(samples, pose.position, visualDt);
-          eyes.frame(pose, visualDt);
+          if (director) {
+            const shot = director.edit.frame(physics.elapsed, samples, cues.active, director.rig.cabin, !!physics.verdict, director.rig.twoShot);
+            director.rig.frame(shot, physics.elapsed, samples, pose.position);
+          } else {
+            // Like the existing chase view, the shot is not a physical
+            // object. Skip its wider excursion near an actual large hull.
+            const clearView = !pose.disabled && (!pose.trick || samples.every((body, i) =>
+              body.id === pose.id || body.disabled || Math.hypot(body.position.x-pose.position.x,
+                body.position.y-pose.position.y,body.position.z-pose.position.z) >
+                (otherRadii[i] ?? 0)+extraView));
+            eyes.frame(pose, visualDt, clearView);
+            if (pilot && insidePilot !== eyes.inCockpit) {
+              insidePilot = eyes.inCockpit;
+              pilot.cockpit(insidePilot);
+            }
+          }
           detail.frame(samples, pose.position, camera);
           smoke?.frame(camera, pose.position, visualDt);
+          fighterSmoke.frame(engineFrames, camera, pose.position, visualDt);
+          data.fighterSmoke = String(fighterSmoke.active);
+          data.fighterVaporVisible = String(fighterSmoke.visible);
+          data.fighterSparks = String(fighterSmoke.sparks);
+          data.failedOutlets = failedCraft.join(",");
+          data.darkLensOutlets = darkLensCraft.join(",");
           visualDt = 0;
-          const outlets = player.exhausts;
-          data.exhausts = String(outlets?.length ?? 0);
+          data.exhausts = String(mounts[0]?.exhausts?.length ?? 0);
           data.residue = String(smoke?.active ?? 0);
-          effects.frame(
-            cues,
-            camera,
-            pose.position,
-            outlets?.length
-              ? { outlets, pose, centre: player.center, power: engineLight }
-              : undefined,
-            samples,
-          );
+          effects.frame(cues, camera, pose.position, engineFrames, samples);
           environment.visibility(camera.position, camera.maxZ, true, false);
           scene.render();
           overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);

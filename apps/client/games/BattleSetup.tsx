@@ -18,7 +18,10 @@ interface Setup {
 export function BattleSetup({ options, change, seed, model }: Setup) {
   const { era, side } = options;
   const sides = eras[era];
-  const [pilot, ...rows] = roster(options, Number.isInteger(seed) ? seed : 0, { model });
+  const fleet = roster(options, Number.isInteger(seed) ? seed : 0, { model });
+  const pilot = options.observe ? undefined : fleet[0];
+  const rows = pilot ? fleet.slice(1) : fleet;
+  const distinct = new Set(fleet.map((member) => member.id)).size;
   function selectEra(next: BattleEra) {
     change({ ...options, era: next, side: eras[next][0] });
   }
@@ -38,7 +41,7 @@ export function BattleSetup({ options, change, seed, model }: Setup) {
             <option value="empire">Empire · Civil War</option>
           </select>
         </label>
-        <label>
+        {!options.observe && <label>
           Your faction
           <select
             value={side}
@@ -55,7 +58,7 @@ export function BattleSetup({ options, change, seed, model }: Setup) {
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <label>
           Fighters per side
           <select
@@ -66,7 +69,7 @@ export function BattleSetup({ options, change, seed, model }: Setup) {
           >
             {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
               <option key={n} value={n}>
-                {n}
+                {n === 2 ? "2 · Performance" : n === 6 ? "6 · Compact" : n === 8 ? "8 · Standard" : n}
               </option>
             ))}
           </select>
@@ -84,7 +87,7 @@ export function BattleSetup({ options, change, seed, model }: Setup) {
           </select>
         </label>
         <label>
-          Difficulty
+          {options.observe ? "Intensity" : "Difficulty"}
           <select
             value={options.difficulty}
             onChange={(e) => {
@@ -124,7 +127,7 @@ export function BattleSetup({ options, change, seed, model }: Setup) {
         Include support craft
       </label>
       <details className="battle-roster">
-        <summary>{rows.length + 1} ships · View both fleets</summary>
+        <summary>{fleet.length} ships · {distinct} models · View both fleets</summary>
         {sides.map((s) => {
           const members = rows.filter((row) => row.side === s);
           const manifest = new Map(members.map((p) => [p.id, p]));

@@ -12,12 +12,14 @@ import type { Pilot, PilotStation } from "./pilot-asset";
  * already carries the origin correction; never subtract bounds twice.
  * @param station - Authored seat support and viewpoint, +Y up / +Z forward.
  * @param pilot - Pose buffer from the ship worker, in cushion-local metres.
+ * @param panes - This hull's cabin glass and its authored exterior alpha.
  * @returns A single pilot and its actual corneal centre in authored space. */
 export function mountPilot(
   scene: Scene,
   parent: TransformNode,
   station: PilotStation,
   pilot: Pilot,
+  panes?: ReadonlyMap<PBRMaterial, number>,
 ) {
   const { seat, eye: marker } = station;
   const size = (marker[1] - seat[1]) / pilot.eye[1];
@@ -66,9 +68,16 @@ export function mountPilot(
     if (!draw || mesh.subMeshes.length !== 1) throw Error("Invalid pilot draw");
     return {
       eye,
-      /** @param active - True only while inside the pilot's head. */
+      /** @param active - Hide the entire seated avatar only in cockpit view. */
       cockpit(active: boolean) {
-        draw.indexCount = active ? pilot.bodyIndices : pilot.indices.length;
+        mesh.setEnabled(!active);
+        // Paired front/back faces at exterior opacity can absorb most
+        // of the orbital view. Reduce optical depth inside the canopy:
+        // two faces still transmit at least 70% of incident colour.
+        // Always start from the original, including repeated transitions.
+        if (panes)
+          for (const [glass, exterior] of panes)
+            glass.alpha = active ? Math.min(0.16, 1 - (1 - exterior) ** 0.2) : exterior;
       },
       dispose,
     };

@@ -34,9 +34,12 @@ class Follow {
   }
 }
 
-/** Keep the centre ray parallel to the exact flight heading. Ease only roll
- * about this ray and the boom length, never yaw, pitch or world position.
- * The near eye belongs to the actual person, not a point above the hull. */
+const unit = (v: number) => Math.max(0, Math.min(1, v));
+const ramp = (v: number) => { const t = unit(v); return t*t*t*(10+t*(-15+6*t)); };
+
+/** Normal framing keeps the centre ray parallel to flight. The short
+ * authored reverse shot borrows the transported heading, never hull roll.
+ * It leaves the selected lens in place for uninterrupted return. */
 export class FlightCamera {
   private readonly orientation = Quaternion.Identity();
   private readonly gaze = Quaternion.Identity();
@@ -45,6 +48,16 @@ export class FlightCamera {
   private readonly twist = Quaternion.Identity();
   private readonly roll = new Follow();
   private readonly pull = new Follow();
+  private readonly reveal = new Follow();
+  private readonly classicEye = Vector3.Zero();
+  private readonly externalEye = Vector3.Zero();
+  private readonly exitEye = Vector3.Zero();
+  private readonly lookRay = Vector3.Zero();
+  private readonly shotUp = Vector3.Up();
+  private readonly shotRight = Vector3.Right();
+  private readonly shot = Quaternion.Identity();
+  private story = { phase: 0, side: 1 };
+  private cinematic = 0;
   private presentedBank = 0;
   private fresh = true;
   private readonly mount = new Vector3();
@@ -60,6 +73,7 @@ export class FlightCamera {
     private readonly half: Vec3,
     center: Vec3,
     eye?: Vec3,
+    private readonly revealMotion = true,
   ) {
     if (eye) this.eye = new Vector3(eye[0] - center[0], eye[1] - center[1], eye[2] - center[2]);
     this.distance = Math.max(half[0] * 2.8, half[1] * 3.6, half[2] * 3.45, 1.5);
@@ -75,6 +89,8 @@ export class FlightCamera {
   get name() {
     return this.mode;
   }
+  get cinematicMix() { return this.cinematic; }
+  get inCockpit() { return this.mode === "Cockpit" && this.cinematic < .55; }
   get view() {
     return [this.bearing, this.tilt, this.zoomScale].map((n) => n.toFixed(4)).join(",");
   }
@@ -91,6 +107,7 @@ export class FlightCamera {
   }
   reset() {
     this.fresh = true;
+    this.cinematic = this.reveal.track(0, 0, 12, true);
     this.bearing = this.tilt = 0;
     this.zoomScale = 1;
   }
@@ -112,8 +129,13 @@ export class FlightCamera {
     this.zoomScale = Math.max(0.68, Math.min(2.15, this.zoomScale * Math.exp(amount)));
   }
   /** @param pose - Interpolated vehicle orientation. The ship is the GL
-   * origin even after a very long flight. @param dt - Presented seconds. */
-  frame(pose: Pick<SpacePose, "rotation" | "speed" | "steering" | "bank">, dt: number) {
+   * origin even after a very long flight. @param dt - Presented seconds.
+   * @param canReveal - Do not lever the camera through nearby ship geometry. */
+  frame(
+    pose: Pick<SpacePose, "rotation" | "speed" | "steering" | "bank" | "viewBank" | "trick">,
+    dt: number,
+    canReveal = true,
+  ) {
     if (!this.held && (this.bearing || this.tilt)) {
       // Releasing free look hands the mouse back to steering even at rest.
       // Return without snapping or waiting for the ship to build speed.
@@ -127,12 +149,18 @@ export class FlightCamera {
     this.body.set(q.x, q.y, q.z, q.w);
     this.scratch.set(x, y, z, w);
     const { camera } = this;
+    const progress = this.revealMotion && canReveal && !this.held && pose.trick?.kind === "reverse"
+      ? pose.trick : undefined;
+    const want = progress ? ramp(progress.phase / .23) * ramp((1 - progress.phase) / .27) : 0;
+    if (progress) this.story = progress;
+    this.cinematic = unit(this.reveal.track(want, dt, 18, this.fresh));
     const inside = this.mode === "Cockpit" && this.eye;
     const chase = this.mode === "Chase";
     // A one-axis follower cannot change the forward vector. Use unwrapped
-    // bank from the pilot, not Euler extraction or shortest-path smoothing
-    // across ±π. A cockpit remains rigidly connected to its pilot.
-    const bank = pose.bank ?? 0;
+    // manual bank from the pilot, not Euler extraction or a shortest-angle
+    // reconstruction. Fast powered roll never enters this screen frame,
+    // including local mouse axes; the occupied seat still moves with its hull.
+    const bank = pose.viewBank ?? pose.bank ?? 0;
     this.presentedBank = this.roll.track(bank, dt, 15, this.fresh || !chase);
     this.twist.set(0, 0, Math.sin(this.presentedBank * 0.5), Math.cos(this.presentedBank * 0.5));
     this.scratch.multiplyToRef(this.twist, this.scratch);
@@ -162,5 +190,47 @@ export class FlightCamera {
       // The eye anchor rotates with the actual seat, not the chase boom.
       this.mount.rotateByQuaternionToRef(this.body, camera.position);
     }
+    if (this.cinematic > 1e-5) this.revealManeuver(pose, this.cinematic, chase, extension);
+  }
+
+  /** An orbit relative to the transport frame, not a pivot copy from the
+   * hull. From a cockpit/nose start, rise forward out of the shell first,
+   * then move from above its roof out to the side boom. The exact same
+   * blend runs backwards to return to the user's original camera. */
+  private revealManeuver(pose: Pick<SpacePose, "rotation" | "steering">, blend: number, chase: boolean, extension: number) {
+    const {camera} = this, {phase, side} = this.story;
+    const q = pose.steering ?? pose.rotation;
+    this.gaze.set(q.x, q.y, q.z, q.w);
+    const a = side * (.78 + .74 * Math.sin(Math.PI * phase));
+    const radius = Math.max(this.distance, this.half[0] * 3.3) * (1.27 + extension * .5);
+    this.externalEye.set(Math.sin(a) * radius, radius * .36, -Math.cos(a) * radius);
+    this.externalEye.rotateByQuaternionToRef(this.gaze, this.externalEye);
+    this.classicEye.copyFrom(camera.position);
+    if (chase) Vector3.LerpToRef(this.classicEye, this.externalEye, blend, camera.position);
+    else {
+      this.exitEye.set(0, radius * .46, radius * .47);
+      this.exitEye.rotateByQuaternionToRef(this.gaze, this.exitEye);
+      const shoulder = .37;
+      if (blend <= shoulder)
+        Vector3.LerpToRef(this.classicEye, this.exitEye, ramp(blend / shoulder), camera.position);
+      else Vector3.LerpToRef(this.exitEye, this.externalEye, ramp((blend - shoulder) / (1 - shoulder)), camera.position);
+    }
+    // Only the realized exterior camera composes the scene. A point just
+    // ahead of the measured centre follows the turn, independent of bank.
+    this.lookRay.set(0, this.half[1] * .12, Math.min(this.half[2] * .39, radius * .14));
+    this.lookRay.rotateByQuaternionToRef(this.gaze, this.lookRay);
+    this.lookRay.subtractInPlace(camera.position).normalize();
+    this.shotUp.set(0, 1, 0).rotateByQuaternionToRef(this.gaze, this.shotUp);
+    Vector3.CrossToRef(this.shotUp, this.lookRay, this.shotRight);
+    if (this.shotRight.lengthSquared() > 1e-8) {
+      this.shotRight.normalize();
+      Vector3.CrossToRef(this.lookRay, this.shotRight, this.shotUp);
+      // TargetCamera computes its target from local +Z, including in the
+      // RightHanded world used by SpaceSim. Preserve that exact convention.
+      Quaternion.FromLookDirectionRHToRef(this.lookRay, this.shotUp, this.shot);
+      Quaternion.SlerpToRef(this.orientation, this.shot, ramp(blend), this.orientation);
+    }
+    camera.fov += (.91 - camera.fov) * blend;
+    camera.minZ += (Math.max(.06, radius * .004) - camera.minZ) * blend;
   }
 }

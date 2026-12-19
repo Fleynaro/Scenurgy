@@ -2,7 +2,10 @@ import type { SpaceRequest } from "../space-launch";
 import { assembleOnce } from "../worker-assembly";
 import type { Response } from "./fleet.worker";
 import { fly } from "./session";
-export type SpaceAction = "forward" | "rollLeft" | "rollRight" | "boost" | "brake" | "fire";
+import type { DriveReadout } from "./flight-motion";
+import type { FlightScheme } from "./scheme";
+export type SpaceAction =
+  | "forward" | "rollLeft" | "rollRight" | "boost" | "autoRoll" | "brake" | "fire";
 export interface SpaceHandle {
   pause(value: boolean): void;
   reset(): void;
@@ -12,11 +15,15 @@ export interface SpaceHandle {
   dispose(): void;
 }
 export interface SpaceOptions {
+  /** @deprecated Old caller option. Classic bindings are always active. */
+  readonly scheme?: FlightScheme;
   readonly request: SpaceRequest;
   readonly signal: AbortSignal;
   onStatus(message: string): void;
+  onObservePause?(paused: boolean): void;
   onFrame(data: {
     speed: number;
+    drive: Readonly<DriveReadout>;
     health: number;
     camera: string;
     paused: boolean;
@@ -36,7 +43,7 @@ export async function startSpace(
   options: SpaceOptions,
 ): Promise<SpaceHandle> {
   options.signal.throwIfAborted();
-  options.onStatus("Assembling spacecraft and crew…");
+  options.onStatus(options.request.battle?.observe ? "Assembling both fleets…" : "Assembling spacecraft and crew…");
   const result = await assembleOnce<Response>(
     () => new Worker(new URL("./fleet.worker.ts", import.meta.url), { type: "module" }),
     options.request,

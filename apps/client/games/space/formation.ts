@@ -1,3 +1,6 @@
+import type { FixtureLabel } from "./fixtures/ledger";
+import type { ContactShell } from "./contact-shell";
+
 /** Immutable game units, local +Y up and +Z forward. */
 export interface Vec3 {
   readonly x: number;
@@ -23,6 +26,10 @@ export interface FlightTuning {
 
 /** Unscaled rigid proxy. The pivot is the measured centre, not the authoring origin. */
 export interface SpaceBody {
+  /** Optional identity binding from the battle launch survey. Not a collision proxy. */
+  readonly fixtures?: readonly FixtureLabel[];
+  /** Shared stable local contact drawing for a large vessel. */
+  readonly contactShell?: ContactShell;
   readonly id: string;
   readonly half: Vec3;
   readonly position: Vec3;
@@ -37,6 +44,8 @@ type Triple = readonly [number, number, number];
 
 /** Pack-side coordinates are raw triples in the mesh authoring frame. */
 export interface FormationAsset {
+  /** Shared stable local contact drawing for a large vessel. */
+  readonly contactShell?: ContactShell;
   readonly id: string;
   readonly center: Triple;
   readonly half: Triple;
@@ -102,6 +111,7 @@ export function flightFormation(
     const yaw = index === 0 ? 0 : side * (Math.PI / 2 + (((seed >>> 1) % 9) - 4) * 0.04);
     return {
       id: ship.id,
+      ...(ship.contactShell && { contactShell: ship.contactShell }),
       half: vector(ship.half),
       position,
       rotation: { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },

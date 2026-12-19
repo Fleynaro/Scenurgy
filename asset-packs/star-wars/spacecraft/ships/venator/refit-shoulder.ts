@@ -108,7 +108,17 @@ function pedestal(m: RefitSkin, z: number) {
  * for both ends. Alternating flutes use sectors, not individual boxes. */
 function drum(m: RefitSkin, z: number, head: ShoulderId) {
   if (m.level === 2) {
-    m.box("steel", [x - 6, y - 6, z - 11], [x + 6, y + 6, z + 11]);
+    // Same healthy outer box, now with an artist-owned cut line above
+    // the still-mounted foot. Cheeks and inner backing ride the compact
+    // outer housing: existing stock removal can release that assembly
+    // while the original footprint remains on the wing.
+    m.box("steel", [x - 6, y - 6, z - 11], [x + 6, y - 2, z + 11]);
+    m.use(`${head}Slide`);
+    m.box("steel", [x - 6, y - 2, z - 11], [x + 6, y + 6, z - 6]);
+    m.box("steel", [x - 6, y - 2, z + 6], [x + 6, y + 6, z + 11]);
+    m.box("steel", [x - 6, y - 2, z - 6], [x - 2, y + 6, z + 6]);
+    m.use(`${head}Tilt`);
+    m.box("steel", [x - 2, y - 2, z - 6], [x + 6, y + 6, z + 6]);
     m.face(
       "window",
       out,

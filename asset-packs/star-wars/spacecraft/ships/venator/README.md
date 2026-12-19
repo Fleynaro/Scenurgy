@@ -371,3 +371,8 @@ Time is linear in emitted panel sites, ribs and radial segments. Only one reques
 - `npm run test:builder -- --provider venator` runs the [public registry probes](../../../../../tests/integration/assets/venator.test.ts). They measure single-prow sections, all eight exit discs, bridge separation, dimensions, door clearance and contact, visibility of all five stripes on the swept wing, seeded rebuilds, budgets and unsupported inputs.
 - `npx vitest run tests/integration/assets/arclight-catalog.test.ts tests/unit/pack-gallery.test.ts` checks alias scope, the retained Arclight recipe, manifest hashes and edited models.
 - `npm run test:browser -- venator.spec.ts` opens the card, checks the physical size, switches presets and saves seven native views under both Chromium profiles. The [six-view sheet](views.jpg) uses the Studio rig with grid hidden. The three oblique review images use the same Babylon geometry and lighting with a dark background, hidden floor and a closer camera. They are inspection evidence. No pixel-perfect baseline or physical mobile frame rate is asserted.
+
+[Flight fixtures](flight-fixtures.ts) reuse the eight drive names and eight
+rigid shoulder heads. Tilt and slide picks report the same head, even
+though their separate surfaces disappear in the fleet proxy. No new
+collision or model geometry is generated.

@@ -3,9 +3,13 @@
 The [Profundity](https://www.starwars.com/databank/profundity) is an MC75,
 the flagship of the Rebel fleet at Scarif. Its nominal preset length rounds
 the 1,204.44 m reference to 1,200 m. Its broad rounded bow and long lower
-command structure distinguish it from the more elongated MC80. This **gallery asset** models the exterior and a
-single empty inspection bay. The field is an optical toggle; the model does
-not advertise a flight, collision, docking, tactical or damage implementation.
+command structure distinguish it from the more elongated MC80. The cruiser began as a civic tower beneath Mon Cala’s polar ice.
+At Scarif Admiral Raddus commanded the ship that received the Death Star plans.
+
+The [Rebel fleet](../../battle/README.md#rebel-alliance) uses this same drawing
+as its MC75 flagship, with four real aft outlets and a port bay. The fleet shield
+is independent of the bay film. Hull sections preserve the empty inspection
+chamber, which is not a playable interior or docking station.
 
 ![Fleet standard in the Models orbit stage, Near](./previews/mc75-reference.png)
 

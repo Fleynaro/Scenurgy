@@ -18,6 +18,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("eco");
   await page.getByLabel("Materials").selectOption("standard");
+  await expect(page.getByLabel("Control scheme")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start flight" });
   await expect(start).toBeEnabled();
   await start.click();
@@ -29,7 +30,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await expect(canvas).toHaveAttribute("data-bodies", "2");
   await expect(canvas).toHaveAttribute("data-exhausts", "4");
   await expect(canvas).toHaveAttribute("data-display-lods", "near,near");
-  await expect(page.locator(".space-emitter")).toHaveText("All emitters · V");
+  await expect(page.locator(".space-emitter")).toHaveText("All emitters · B");
   await expect(page.locator(".space-sight")).toBeVisible();
   const startPosition = await canvas.getAttribute("data-position");
   expect(startPosition).toBeTruthy();
@@ -62,9 +63,6 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   } finally {
     await page.keyboard.up("KeyF");
   }
-  await expect
-    .poll(async () => Number(await canvas.getAttribute("data-cuts")), { timeout: 25000 })
-    .toBeGreaterThan(0);
   // Boost does not require a second key, and Space can cancel all drift.
   const speed = () => canvas.getAttribute("data-speed-mps").then(Number);
   const cruise = await speed();
@@ -109,7 +107,7 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
   await page.keyboard.press("KeyR");
   await expect(canvas).toHaveAttribute("data-launches", "0");
   await expect(canvas).toHaveAttribute("data-emitter", "all");
-  await page.keyboard.press("KeyV");
+  await page.keyboard.press("KeyB");
   await expect(canvas).toHaveAttribute("data-emitter", "upper");
   await page.keyboard.down("KeyF");
   try {
@@ -117,7 +115,14 @@ test("launches a selected ship, displays the pilot, and pauses one visible space
     await expect.poll(() => anything("data-bolts"), { timeout: 20000 }).toBeGreaterThan(1);
     await capture("space-red-bolts");
     await expect.poll(() => anything("data-hits"), { timeout: 20000 }).toBeGreaterThan(5);
-    await expect.poll(() => anything("data-residue"), { timeout: 12000 }).toBeGreaterThan(0);
+    await expect.poll(() => anything("data-contact-integrity")).toBeLessThan(1);
+    // A finite emitter budget must not stop further actual cuts.
+    expect(await anything("data-cuts")).toBeGreaterThan(3);
+    await expect(canvas).toHaveAttribute("data-residue", "0");
+    const visibleVents = await anything("data-breach-vents");
+    expect(visibleVents).toBeLessThanOrEqual(3);
+    if (visibleVents > 0)
+      await expect.poll(() => anything("data-breach-clouds")).toBeGreaterThan(0);
 
     expect(await anything("data-contact-integrity")).toBeGreaterThan(0.8);
     await expect(canvas).toHaveAttribute("data-disabled", "0");

@@ -32,6 +32,9 @@ const tiers = [
 ] as const;
 const cache = new Map<0|1|2, Promise<Kit>>();
 const sizes = [865000, 485000, 225000] as const;
+// The Near chair retains its small original semantic components. The
+// existing Mid/Far envelopes are unchanged; no budget is raised there.
+const indexLimits = [49200, 45600, 45600] as const;
 const coatNames = new Set<string>([
   "hull", "shell", "liner", "foil", "bearing", "glass", "frame",
   "cushion", "collar", "lamp", "amber", "glow",
@@ -116,7 +119,7 @@ async function decodeKit(data: Packed, level: 0|1|2): Promise<Kit> {
     const vertices = view.getUint16(h+6, true), indices = view.getUint32(h+8, true);
     const identity = i + ":" + g;
     if (![0, 1, 3, 4].includes(i) || identities.has(identity) ||
-        !vertices || !indices || indices % 3 || vertices > indices || total + indices > 45600)
+        !vertices || !indices || indices % 3 || vertices > indices || total + indices > indexLimits[level])
       throw Error("Invalid compact Eta-2 island");
     identities.add(identity);
     total += indices;

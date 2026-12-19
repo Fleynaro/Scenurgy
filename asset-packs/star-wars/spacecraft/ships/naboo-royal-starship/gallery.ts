@@ -1,9 +1,10 @@
-import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder, GalleryEmissionControl } from "@scenurgy/asset-sdk";
 import { levels } from "../../shared/carrier-gallery";
 import { royalDefaults, royalFields } from "./parameters";
 import { royalFinishes } from "./assembly";
 import { decodeRoyalParameters } from "./parameters";
 import { linkNabooRoyalStarship } from "./builder";
+import { paint } from "./identity";
 import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 
 const parked = { ...royalDefaults, lod: "near" } as const;
@@ -81,7 +82,7 @@ export default {
     const { lod, ...params } = values;
     const p = decodeRoyalParameters(params);
     const { starWarsManifest } = await import("../../../worker-assets");
-    return buildGalleryProvider(
+    const model = await buildGalleryProvider(
       starWarsManifest,
       linkNabooRoyalStarship,
       p,
@@ -93,5 +94,12 @@ export default {
         max: [30, 16, 50],
       },
     );
+    const power: GalleryEmissionControl = {
+      kind: "emission", id: "power", path: ["engines"], label: "Engine power",
+      durationTicks: 40, initial: 0.16, coldReflectance: 0.065,
+      parts: ["port.pod.drive", "starboard.pod.drive"],
+      ratings: [{ material: paint("light"), emission: 2.6, rgb: p.lightColor }],
+    };
+    return { ...model, emissionControls: [...(model.emissionControls ?? []), power] };
   },
 } satisfies GalleryBuilder;

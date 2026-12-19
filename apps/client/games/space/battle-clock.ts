@@ -1,6 +1,7 @@
 import { Vector3, type Quaternion } from "@babylonjs/core/Maths/math.vector";
-import { acting, draw, utility, type Battle } from "./battle";
+import { pilotSlot, acting, draw, utility, type Battle } from "./battle";
 import { StageLanes } from "./battle-lanes";
+import { StagePasses } from "./stage-pass";
 import type { SpaceBody, Vec3 } from "./formation";
 
 /** Only the stage state needed by the fixed clock; no draw calls or scene queries. */
@@ -15,6 +16,8 @@ export interface Exchange {
   readonly to: number;
   readonly loss: number;
   readonly duration: number;
+  /** This one already-queued fictional cue does not score a hit. */
+  readonly pass?: true;
 }
 export type Verdict = "victory" | "defeat" | "draw";
 const limit = 24;
@@ -36,6 +39,7 @@ export class BattleClock {
   private readonly recent: Int16Array;
   private readonly pendingAt: Uint8Array;
   private playerAgain = 0;
+  private readonly passGate = new StagePasses();
   private readonly voices: { cue: Exchange; due: number }[] = [];
   verdict: Verdict | undefined;
   constructor(
@@ -78,7 +82,8 @@ export class BattleClock {
     }
     const alive = (ally: boolean) =>
       parts.some((p, i) => p.ally === ally && p.capital && !!actors[i]?.integrity);
-    const left = alive(true) && !!actors[0]?.integrity,
+    const player = pilotSlot(this.battle);
+    const left = alive(true) && (player === undefined || !!actors[player]?.integrity),
       right = alive(false);
     if (!left || !right) {
       this.verdict = left ? "victory" : right ? "defeat" : "draw";
@@ -86,7 +91,7 @@ export class BattleClock {
       this.pendingAt.fill(0);
       return;
     }
-    for (let i = 1; i < parts.length && this.voices.length < limit; i++) {
+    for (let i = player === undefined ? 0 : 1; i < parts.length && this.voices.length < limit; i++) {
       const p = parts[i],
         actor = actors[i];
       if (
@@ -119,7 +124,7 @@ export class BattleClock {
           !q ||
           q.ally === p.ally ||
           !recipient?.integrity ||
-          (k === 0 && tick < this.playerAgain)
+          (k === player && tick < this.playerAgain)
         )
           continue;
         const busy = this.pendingAt[k] ?? 0;
@@ -143,18 +148,25 @@ export class BattleClock {
       }
       this.recent[i] = to;
       this.pendingAt[to] = (this.pendingAt[to] ?? 0) + 1;
-      if (to === 0) this.playerAgain = tick + 108;
+      if (to === player) this.playerAgain = tick + 108;
       const duration = p.capital ? 0.92 : 0.7;
       const multiplier = difficulty === "relaxed" ? 0.58 : difficulty === "intense" ? 1.36 : 1;
-      const cue = {
+      const q = parts[to];
+      // The assignment, timing and normal debit above stay authoritative.
+      // Only two active NPC wings may get an authored no-score flourish.
+      const at = tick / 120;
+      const pass = !p.capital && !!q && !q.capital && to !== player && !utility(q.duty)
+        && this.passGate.admit(to, at, this.lanes.flourish(to, at), this.lanes.flourish(to, at + duration));
+      const cue: Exchange = {
         from: i,
         to,
         duration,
+        ...(pass && { pass: true }),
         loss:
           profile.weight *
           (p.capital ? 0.16 : 0.11) *
-          (to === 0 ? 0.41 : 1) *
-          (p.ally ? 1 : multiplier),
+          (to === player ? 0.41 : 1) *
+          (player !== undefined && p.ally ? 1 : multiplier),
       };
       start(cue);
       this.voices.push({ cue, due: tick + Math.round(duration * 120) });

@@ -1,14 +1,18 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
+import { lightDrawing } from "./fixtures/lights";
 import type { sampling } from "../../gallery/rendering/quality";
 import { sliced } from "../drive/stream";
 import type { SpaceRequest } from "../space-launch";
 import { assembleOnce } from "../worker-assembly";
 import type { Appearance, DetailRequest, Fleet } from "./fleet";
 import type { DetailResponse } from "./fleet.worker";
+import { pilotSlot } from "./battle";
 import { contactLod, type FlightLod } from "./flight-lod";
 import { mountHull, type FlightMount } from "./mount";
 import type { SpacePose, Vec3 } from "./physics";
+
+type Drives = Pick<Appearance, "engines" | "exhausts">;
 
 /** Each slot belongs to an occurrence; duplicate hulls never share damage or lamps. */
 interface Slot {
@@ -30,7 +34,7 @@ export interface FlightDetails {
   labels(): string;
   /** @param index - Contact occurrence. @param meshes - Edited provider streams. @param lod - Actual sampled drawing.
    * @returns True only when published; false for a stale or terminal revision. */
-  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod): Promise<boolean>;
+  replace(index: number, meshes: readonly GalleryMesh[], lod?: FlightLod, drives?: Drives): Promise<boolean>;
   reset(): void;
   dispose(): void;
 }
@@ -53,6 +57,7 @@ async function prepare(request: DetailRequest, signal: AbortSignal): Promise<App
  * @param fleet - Immutable authority for pivots, physical bounds and contacts.
  * @param mounts - Mutable presentation slots shared with the session's draw loop.
  * @param signal - Abort on leaving flight. @param build - Asynchronous drawing provider.
+ * @param power - Current occurrence spool for atomic LOD handoffs, if mounted.
  * @returns A one-job LOD scheduler. No camera-driven changes to game state. */
 export function flightDetails(
   scene: Scene,
@@ -62,9 +67,11 @@ export function flightDetails(
   mounts: FlightMount[],
   signal: AbortSignal,
   build = prepare,
+  power: (index: number) => number = () => 0,
 ): FlightDetails {
+  const occupied = pilotSlot(fleet.battle);
   const slots: Slot[] = fleet.ships.map((ship, index) => {
-    const shown = ship.lod ?? (index === 0 ? "near" : "far");
+    const shown = ship.lod ?? (index === occupied ? "near" : "far");
     return {
       index,
       radius: Math.hypot(...ship.half),
@@ -84,10 +91,11 @@ export function flightDetails(
    * uncut Far after damage would resurrect destroyed parts.
    * @returns Whether an entire new drawing replaced the former drawing.
    */
-  async function install(slot: Slot, lod: FlightLod, scar?: readonly GalleryMesh[]) {
+  async function install(slot: Slot, lod: FlightLod,
+    scar?: { readonly meshes: readonly GalleryMesh[]; readonly drives: Drives }) {
     const { index } = slot;
     const ship = fleet.ships[index],
-      selection = request.contacts[index - 1];
+      selection = index === 0 ? request.pilot : request.contacts[index - 1];
     if (closed || !ship || !selection || samples[index]?.disabled) return false;
     slot.job?.abort();
     const job = new AbortController();
@@ -96,20 +104,22 @@ export function flightDetails(
     let pending: FlightMount | undefined;
     try {
       const visual: Appearance = scar
-        ? { meshes: scar, engines: [] }
-        : await build({ selection, lod, quality: request.quality }, job.signal);
+        ? { ...scar.drives, ...lightDrawing(scar.meshes, scar.drives.engines, ship.fixtures) }
+        : await build({
+            selection, lod, quality: request.quality, ...(ship.fixtures && { namedDrives: true }),
+          }, job.signal);
       job.signal.throwIfAborted();
       if (!visual.meshes.length) return false;
       // Slicing keeps uploads off the simulation tick. The candidate is hidden
       // through every yield; retain the old drawing until all meshes arrive.
       pending = await sliced(
-        mountHull(scene, quality, { ...ship, ...visual, lod }, index),
+        mountHull(scene, quality, { ...ship, ...visual, lod }, index, undefined, false),
         job.signal,
       );
       const pose = samples[index],
         old = mounts[index];
       if (job.signal.aborted || !origin || !pose || pose.disabled || !old) return false;
-      pending.frame(pose, origin, 0, 0);
+      pending.frame(pose, origin, power(index), 0);
       if (scar && !slot.intact) {
         old.hide();
         slot.intact = { mount: old, lod: slot.shown };
@@ -158,10 +168,10 @@ export function flightDetails(
     reset,
     dispose,
     labels: () => slots.map((s) => s.shown).join(","),
-    replace(index, meshes, lod = "near") {
+    replace(index, meshes, lod = "near", drives = { engines: [] }) {
       const slot = slots[index];
-      return index > 0 && slot && meshes.length
-        ? install(slot, lod, meshes)
+      return index !== occupied && slot && meshes.length
+        ? install(slot, lod, { meshes, drives })
         : Promise.resolve(false);
     },
     frame(poses, base, camera) {
@@ -171,7 +181,8 @@ export function flightDetails(
       let next: Slot | undefined;
       for (const slot of slots) {
         const pose = samples[slot.index];
-        if (!slot.index || !pose) continue;
+        if (slot.index === occupied || !pose) continue;
+        if (fleet.battle?.observe && fleet.ships[slot.index]?.station) continue;
         if (pose.disabled) {
           slot.job?.abort();
           continue;

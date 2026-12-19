@@ -4,8 +4,10 @@ The Models card `star-wars/eta-2-jedi-starfighter` loads only the selected
 Near/Mid/Far kit, then applies the same seven presets and 48 individual
 controls. The raised canopy and two independently linked radiator pairs
 are authored hinges; no motion data was present in the source file.
-R2–R9 are generated using the shared astromech builder, not the source
-droid. An empty socket has a real aperture and floor; its cover and the
+R2–R9 use the same workshop recipes and native detail levels as the standalone
+Models droid, fitted to the removable socket at a fixed floor datum. The
+source droid is never used. Existing ship mounts retain their previous
+policy. An empty socket has a real aperture and floor; its cover and the
 resident collar are mutually exclusive. The original v1 World recipe,
 older refit provider, SpaceSim entry, and cockpit and contact contracts
 stay on their previous implementation.
@@ -42,29 +44,56 @@ native meshes.
 
 ## Verification
 
-The scoped TypeScript check and 14 tests pass across the original signed
-builder, the earlier flight-oriented refit, and this Models edition.
-Seven presets and all eight R-series residents on both sides are
-exercised at all three LODs, with removable caps and live hinge owners.
-The earlier saved damage field is validated and retired when imported.
+The prior v9 release was checked with scoped TypeScript, 14 tests and
+a Chromium Models walkthrough. Those results describe that release,
+not this change; the earlier cosmetic exhaust check is unchanged.
 
-In actual Chromium Models with HD rendering, the card admitted all three
-triangle counts below. The canopy, two radiator banks and cosmetic
-engine power reached their live endpoints without page or shader errors.
-The screenshot of the live open pose was taken with the unchanged
-camera and clips part of the canopy and right leaf. That is a framing
-limit, not a missing mesh. No SpaceSim or fracture behavior is claimed by
-this Models verification. The cosmetic dimmer works on the exact native
-exhaust finish only.
+This revision was checked against the actual Models builder at all
+three mesh tiers. It exercised seven presets, all eight R-series
+residents in both sockets, and separate installed/open/covered states
+where applicable. Eighteen combinations of canopy angle, cabin rise
+and seat slide passed a chair-to-canopy geometry intersection check.
+
+In the Windows Chromium Models app the Anakin yellow preset was
+captured at Near geometry and HD rendering, using matching before/after
+cameras. The live canopy opened and closed, and both independent
+radiator banks reached their deployed endpoints. The chair and installed
+astromech were inspected in the revised frames. Mid/Far visuals and
+SpaceSim behavior were not re-verified in this browser run.
 
 ## Scope
 
-Default v9 reference model with R2: 18,399 / 9,000 / 3,430 triangles.
-These are measurement targets, not permission to exceed the v9
-20,000 / 9,500 / 3,800 caps. Installation is a detachable assembly
+The earlier v9 model with R2 measured 18,399 / 9,000 / 3,430 triangles.
+It used the standalone provider’s Far stock even at Near. The updated Near
+airframe source contains 15,883 triangles before procedural fittings, of
+which 812 belong to the original chair (126 previously). The pre-existing
+Mid/Far airframe archives remain byte-identical. Use separate budgets for the
+airframe and the detachable native resident; the latter is no longer
+reduced a second time after selection.
+
+| Models Mesh LOD | Default with R2 | Empty socket | Detached R2 stock | Tested variant ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| Near | 38,417 | 15,955 | 22,192 | 45,000 |
+| Mid | 18,846 | 7,850 | 10,816 | 21,500 |
+| Far | 6,320 | 2,984 | 3,240 | 7,000 |
+
+The same stock receives the optional Eta-only workshop mount. No other
+carrier tier policy changes. Tests compare the actual named index ranges
+to the standalone builder and exercise every R-series on both sides. The
+crown optic is preserved at Near and Mid; the main lens remains named at
+Far. The socket geometry and material IDs are unchanged.
+
+To reproduce the near-seat restoration without copying source maps, use
+the released pre-chair Near data and the exact private owner-supplied GLB:
+```sh
+python3 tools/eta2-local/restore-seat.py old-near.ts original-eta2.glb new-near.ts
+```
+Only 36 connected chair groups from Skin primitive 1 are admitted; all 167
+other Near records remain byte-identical. No vertices are moved, and no
+UV, texture, glTF container, or source-droid payload is shipped.
+Installation is a detachable assembly
 switch, not a lowering animation. Do not claim a seamless transition
 from silhouette metrics alone: at full-frame Far magnification the
-canopy lip and droid are visibly simpler, and the near droid crown
-shows intentional faceted segments. Exact source mechanical motion,
+canopy lip and droid are visibly simpler, and the droid crown retains the standalone recipe’s selected resolution. Exact source mechanical motion,
 near shaping and historical flight integration are separate checks.
 

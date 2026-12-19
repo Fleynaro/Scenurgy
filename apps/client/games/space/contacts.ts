@@ -1,3 +1,5 @@
+import { sweepShell } from "./contact-sweep";
+import type { ContactShell } from "./contact-shell";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { SpaceBody, Vec3 } from "./formation";
 import { maxCells } from "./formation";
@@ -33,6 +35,7 @@ type Axes = [Vector3, Vector3, Vector3];
 
 /** Measured oriented boxes in one rigid frame, not a triangle soup in the hot path. */
 export class Hull {
+  readonly contactShell: ContactShell | undefined;
   readonly cells: Cell[];
   readonly axes: Axes = [Vector3.Right(), Vector3.Up(), new Vector3(0, 0, 1)];
   readonly position: Vector3;
@@ -43,6 +46,7 @@ export class Hull {
 
   /** @param body - One builder occurrence. Reject invalid data before any tick. */
   constructor(body: SpaceBody) {
+    this.contactShell = body.contactShell;
     this.position = vector(body.position);
     this.velocity = body.velocity ? vector(body.velocity) : Vector3.Zero();
     const q = body.rotation;
@@ -96,14 +100,20 @@ function extent(h: Vector3, axes: Axes, n: Vector3): number {
 }
 
 /** @param a - First hull. @param b - Second hull. @param seconds - Remaining translation.
- * @returns Earliest overlap of the relative motion interval with all 15 box
- * axes, or no contact. Each orientation is constant within one substep.
+ * @returns First simultaneous interval on 15 box/box or 13 box/face axes.
+ * Each orientation is constant within one substep.
  * Cells of the same body share the candidate directions. */
 export function sweep(a: Hull, b: Hull, seconds: number): Contact | undefined {
   // Most formation pairs are always outside contact. Reject them before
   // allocating the two relative vectors and candidate axes.
   const travel = Vector3.Distance(a.velocity, b.velocity) * seconds;
   if (Vector3.DistanceSquared(a.position, b.position) > (a.radius + b.radius + travel) ** 2) return;
+  // Sweep actual stock over the entire remaining interval, not a time
+  // guessed from a false envelope. Similar-scale pairs stay compound.
+  if (b.contactShell && b.half.lengthSquared() >= 16 * a.half.lengthSquared())
+    return sweepShell(a, b, b.contactShell, seconds, false);
+  if (a.contactShell && a.half.lengthSquared() >= 16 * b.half.lengthSquared())
+    return sweepShell(b, a, a.contactShell, seconds, true);
   const delta = b.position.subtract(a.position);
   const dv = b.velocity.subtract(a.velocity);
   const axes = [...a.axes, ...b.axes];

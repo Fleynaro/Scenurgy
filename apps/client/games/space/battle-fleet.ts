@@ -1,6 +1,7 @@
 import { battleFormation, type Battle, type Part } from "./battle";
 import { roster } from "./battle-roster";
 import { flightFormation, type Vec3 } from "./formation";
+import { centreFixtures } from "./fixtures/ledger";
 import { occurrence } from "./signals";
 import type { Hull } from "./fleet";
 import type { SpaceRequest } from "../space-launch";
@@ -68,24 +69,30 @@ export function castBattle(request: SpaceRequest, hulls: readonly Hull[]): Battl
       }),
     };
   });
-  return { parts, seed, difficulty: battle.difficulty, scale: battle.scale };
+  return { parts, seed, ...(battle.observe && {observe:true}), difficulty: battle.difficulty, scale: battle.scale };
 }
 
 /** @param ships - Player first. @param seed - Same salt as the worker.
  * @param battle - Optional scripted mode. @returns Identical poses for the
  * LOD survey and first game frame, without loosening the legacy body limit. */
 export function deployment(ships: readonly Hull[], seed: number, battle?: Battle) {
-  const frames = ships.map(({ profile, center, half, hits }, i) => ({
+  const frames = ships.map(({ profile, center, half, hits, contactShell }, i) => ({
     id: occurrence(i),
+    ...(contactShell && { contactShell }),
     profile,
     center,
     half,
     hits,
   }));
   if (!battle) return flightFormation(frames, seed);
-  return battleFormation(battle, frames, (ship) => {
+  const bodies = battleFormation(battle, frames, (ship) => {
     const body = flightFormation([ship], seed)[0];
     if (!body) throw Error("Missing fleet occurrence.");
     return body;
+  });
+  return bodies.map((body, i) => {
+    const source = ships[i];
+    if (!source?.fixtures?.length || !battle.parts[i]?.capital) return body;
+    return { ...body, fixtures: centreFixtures(source.fixtures, source.center) };
   });
 }

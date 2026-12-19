@@ -16,9 +16,13 @@ import {
   type BattlePlanetId,
 } from "@scenurgy/star-wars-pack/spacecraft/battle-catalog";
 import { BattleSetup, OrbitSetup } from "./BattleSetup";
-import { defaultRules, pilotRoster, type BattleOptions } from "./space/battle-roster";
+import { defaultRules, eras, factions, pilotRoster, type BattleOptions } from "./space/battle-roster";
 import { resolutionModes, type ResolutionMode } from "./drive/graphics";
 import { SpaceSession } from "./SpaceSession";
+import { clearRetiredFlightScheme, flightHints } from "./space/scheme";
+
+import "./space/broadcast/style.css";
+import { broadcastHints } from "./space/broadcast/keys";
 
 const key = (id: string) => "star-wars/" + id;
 
@@ -31,6 +35,7 @@ export function entry(game: GameDescriptor) {
 }
 
 function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typeof readSpace> }) {
+  useEffect(clearRetiredFlightScheme, []);
   const [model, choose] = useState(
     staged?.pilot.model ??
       key(flightProfiles.find((p) => p.cockpit)?.id ?? flightProfiles[0]?.id ?? ""),
@@ -43,7 +48,9 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
     supportsFlight("star-wars/venator") ? "star-wars/venator" : "",
   );
   const [second, setSecond] = useState("");
-  const [battle, setBattle] = useState(false);
+  const [mode, setMode] = useState<"practice" | "battle" | "observe">("practice");
+  const battle = mode !== "practice", observing = mode === "observe";
+  const [broadcast, setBroadcast] = useState<BattleOptions>({...defaultRules, observe:true});
   const [rules, setRules] = useState<BattleOptions>(() => {
     const stagedRole = pilotRoster.find((p) => key(p.id) === staged?.pilot.model);
     return stagedRole
@@ -74,6 +81,7 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
     let current = true;
     setCard(undefined);
     fail("");
+    if (observing) return;
     void import("@scenurgy/star-wars-pack/spacecraft/flight")
       .then(({ flightCard }) => flightCard(id))
       .then((item) => {
@@ -87,7 +95,7 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, observing]);
   if (run)
     return (
       <SpaceSession
@@ -119,9 +127,9 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
         <a href="/games.html">
           <Icon name="back" size={17} /> Games
         </a>
-        <a href={"/models.html?model=" + encodeURIComponent(model)}>
+        {!observing && <a href={"/models.html?model=" + encodeURIComponent(model)}>
           Customize this ship <Icon name="diagonal" size={16} />
-        </a>
+        </a>}
       </header>
       <h1>{game.title}</h1>
       <div className="battle-mode" role="group" aria-label="Flight mode">
@@ -129,27 +137,37 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
           type="button"
           aria-pressed={!battle}
           onClick={() => {
-            setBattle(false);
+            setMode("practice");
           }}
         >
           Free flight
         </button>
         <button
           type="button"
-          aria-pressed={battle}
+          aria-pressed={mode === "battle"}
           onClick={() => {
             const preferred = pilotRoster.find((p) => p.id === id);
             changeRules(preferred ? { ...rules, era: preferred.era, side: preferred.side } : rules);
-            setBattle(true);
+            setMode("battle");
           }}
         >
           Fleet battle
+        </button>
+        <button type="button" aria-pressed={observing} onClick={()=>setMode("observe")}>
+          Observe
         </button>
       </div>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           try {
+            if (!seed.trim()) throw RangeError("Enter a seed.");
+            if (observing) {
+              launch(admitSpaceRequest({
+                battle:broadcast, contacts:[], planet, resolution, quality, materials, seed:Number(seed),
+              }));
+              return;
+            }
             if (!selected || !profile) throw Error("Choose an installed ship first.");
             const pilot =
               preset === "current" && staged?.pilot.model === model
@@ -167,7 +185,6 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
                       model,
                       preset: selected.presets[Number(preset)]?.name ?? "",
                     };
-            if (!seed.trim()) throw RangeError("Enter a seed.");
             const contacts = battle
               ? []
               : [contact, second].filter(Boolean).map((name) => {
@@ -192,7 +209,21 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
           }
         }}
       >
-        <section className="game-car space-hangar" aria-label="Spacecraft">
+        {observing ? (
+          <section className="game-car space-hangar tv-preview" aria-label="Broadcast">
+            <div className="tv-poster">
+              <span>ORBITAL / LIVE</span>
+              <strong>{factions[eras[broadcast.era][0]]}</strong>
+              <em>VS</em>
+              <strong>{factions[eras[broadcast.era][1]]}</strong>
+            </div>
+            <h2>Watch the fleet battle</h2>
+            <small>Both fleets fly on their own. Follow live exchanges from fleet, wing and
+            cockpit cameras, or skip to the next shot with V.</small>
+            <small>The last side with a capital ship wins. The score shows surviving craft
+            and the remaining hull and shields of each capital fleet.</small>
+          </section>
+        ) : <section className="game-car space-hangar" aria-label="Spacecraft">
           {picture && !picture.tile ? (
             <div className="space-cover">
               <img src={picture.url} alt={profile?.name ?? ""} />
@@ -266,10 +297,10 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
               take their hulls down. You have one life.
             </small>
           )}
-        </section>
+        </section>}
         <section className="game-car space-hangar" aria-label="Scenario">
           {battle ? (
-            <BattleSetup options={rules} change={changeRules} seed={Number(seed)} model={model} />
+            <BattleSetup options={observing ? broadcast : rules} change={observing ? setBroadcast : changeRules} seed={Number(seed)} model={model} />
           ) : (
             <>
               <label>
@@ -366,13 +397,13 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
             </label>
           </div>
           {error && <p role="alert">{error}</p>}
-          <button ref={start} type="submit" className="game-go" disabled={!selected}>
-            {battle ? "Start battle" : "Start flight"} <Icon name="arrow" />
+          <button ref={start} type="submit" className="game-go" disabled={!observing && !selected}>
+            {observing ? "Watch battle" : battle ? "Start battle" : "Start flight"} <Icon name="arrow" />
           </button>
         </section>
       </form>
       <ul className="game-keys" aria-label="Controls">
-        {game.controls.map((hint) => (
+        {(observing ? broadcastHints : flightHints()).map((hint) => (
           <li key={hint}>{hint}</li>
         ))}
       </ul>

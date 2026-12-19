@@ -171,7 +171,7 @@ function assemble(
 
 export const mc80Gallery: GalleryBuilder = {
   id: "mc80",
-  name: "MC80 � Liberty",
+  name: "MC80 · Liberty",
   category: "Vehicles",
   featured: true,
   description:

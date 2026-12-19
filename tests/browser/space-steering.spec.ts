@@ -16,6 +16,7 @@ test("a fast coasting turn follows the sight through a roll, then S stops withou
   await page.getByLabel("Second nearby ship").selectOption("");
   await page.getByLabel("Ship geometry").selectOption("eco");
   await page.getByLabel("Materials").selectOption("standard");
+  await page.getByLabel("Control scheme").selectOption("legacy");
   await page.getByRole("button", { name: "Start flight" }).click();
   const canvas = page.getByLabel("Space flight viewport", { exact: true });
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 65000 });

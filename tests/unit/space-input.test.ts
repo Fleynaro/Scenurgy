@@ -14,7 +14,7 @@ const step = 1 / 120;
 /** @param turnRate - Radians/second from a simulated fast or slow hull.
  * @returns The same fixed-tick input-to-flight boundary as the viewport. */
 function flight(turnRate = profile.turnRate) {
-  const input = new FlightInputs();
+  const input = new FlightInputs("legacy");
   const world = new SpaceFlight([
     {
       id: "player",
@@ -73,7 +73,9 @@ describe("flight controls through the fixed clock", () => {
       input.press(action, true);
       input.key(key, false);
       expect(input.sample().roll).toBe(sign);
-      const after = tick(45).rotation;
+      // Manual roll is intentionally slower than powered Alt. Wait for
+      // the same meaningful local twist to test the axis, not its duration.
+      const after = tick(140).rotation;
       // Relative attitude isolates the local twist even after pitching and
       // yawing away from world axes. Its forward axis must be unchanged.
       const local = new Quaternion(before.x, before.y, before.z, before.w)
@@ -122,7 +124,10 @@ describe("flight controls through the fixed clock", () => {
     expect(tick(60).velocity.z).toBe(0);
     input.key("KeyS", false);
     input.key("KeyW", true);
-    expect(tick(60).velocity.z).toBeCloseTo(80, 5);
+    // Half a second at requested boost includes a finite spool ramp.
+    const accelerating = tick(60).velocity.z;
+    expect(accelerating).toBeGreaterThan(67);
+    expect(accelerating).toBeLessThan(80);
     input.key("KeyS", true);
     expect(input.sample()).toMatchObject({ boost: false, throttle: 0, brake: true });
     const atRest = tick(240);
@@ -162,10 +167,10 @@ describe("flight controls through the fixed clock", () => {
       eyes.hold(true);
       eyes.turn(-0.1, 0.1);
       eyes.frame(pose, 1);
-      expect(camera.rotationQuaternion.y).toBeGreaterThan(0.2);
+      expect(camera.rotationQuaternion?.y ?? Number.NaN).toBeGreaterThan(0.2);
       eyes.hold(false);
       eyes.frame(pose, 1);
-      expect(camera.rotationQuaternion.y).toBeCloseTo(0);
+      expect(camera.rotationQuaternion?.y ?? Number.NaN).toBeCloseTo(0);
     } finally {
       engine.dispose();
     }
@@ -181,7 +186,8 @@ it("preserves a queued turn and path through 90° and inverted roll", () => {
     const { input, tick } = flight();
     input.key("KeyW", true);
     if (bank) input.key("KeyD", true);
-    const rolled = tick(152);
+    // Cross 90 degrees even at the reduced manual bank rate.
+    const rolled = tick(430);
     if (bank) expect(rolled.rotation.z).toBeGreaterThan(Math.SQRT1_2);
     input.steer(-0.11, 0.087);
     const turning = tick(40);
@@ -301,7 +307,8 @@ it("lags then catches up through multiple rolls, and maps the next mouse flick t
     input.key("KeyD", true);
     input.key("KeyW", true);
     let prior = 0;
-    for (let i = 0; i < 650; i++) {
+    // Keep the full orbit assertion despite the slower Classic A/D rate.
+    for (let i = 0; i < 1700; i++) {
       const pose = tick(1);
       eyes.frame(pose, step);
       expect(eyes.screenBank).toBeGreaterThan(prior);

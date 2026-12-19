@@ -25,3 +25,14 @@ export function spoolExhaust(value: number, target: number, dt: number): number 
   const transition = target > value ? 0.28 : 0.48;
   return value + (target - value) * -Math.expm1((-Math.log(9) * dt) / transition);
 }
+
+/** @param speed - Current game speed (m/s). @param ceiling - Builder drive scale.
+ * @returns A nonzero running tail even without a new acceleration command.
+ * The scale is relative to ship size/role: a slow capital crossing must
+ * not look parked next to a fast passing fighter. Not thrust or gameplay. */
+export function runningExhaust(speed: number, ceiling: number): number {
+  if (!(speed > 0.035) || !Number.isFinite(speed)) return idleExhaust;
+  const reference = Math.max(14, Math.min(95, ceiling * 0.18));
+  const progress = Math.max(0, speed) / (Math.max(0, speed) + reference * 0.55);
+  return idleExhaust + 0.57 * progress;
+}

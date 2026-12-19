@@ -82,3 +82,6 @@ Only the requested level is generated. Mid removes hairline joins, far also omit
 Run `npx vitest run tests/integration/assets/naboo-royal-starship.test.ts` from the repository root. The suite checks the real catalog, cold rebuilds, SDK geometry and budget rejection, actual first-hit rays from both sides and skids against the datum, named presets, and field extrema. Run the client locally and choose `/models.html?model=star-wars%2Fnaboo-royal-starship`. Select **Theed · Royal hangar**, disable Grid for the close-up or leave it on for the sheets, then use **Camera angle** and **Save PNG**. The images here are actual workbench captures from Chromium/SwiftShader, framed and compressed for the repository; no imported ship mesh or texture.
 
 ![Perspective, front, overhead, port, stern and underside inspection](views.jpg)
+
+
+A separate drive circuit controls the small optical annuli around the existing aft finial roots. This preserves the chrome nacelle silhouettes and does not attach engine output to the optional forward navigation lamps.

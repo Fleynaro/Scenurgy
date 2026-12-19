@@ -4,24 +4,46 @@ import type { SpaceAction, SpaceHandle } from "./host";
 import type { FlightCamera } from "./camera";
 import type { SpaceInput } from "./physics";
 
+import { classicKeys, type FlightScheme } from "./scheme";
+
+// Prevent browser Alt shortcuts; accept only the manoeuvre bindings that
+// have meaning during a held roll. Focus guarding still leaves normal
+// browser shortcuts alone when the user is outside the flight viewport.
+const manoeuvre = new Set<string>([
+  "KeyW", "KeyA", "KeyD", "KeyF", "KeyB", "KeyC", "KeyV", classicKeys.look,
+  ...classicKeys.brake, ...classicKeys.boost,
+]);
 const mapping = new Map<string, SpaceAction>([
   ["KeyW", "forward"],
-  ["KeyS", "brake"],
   // Roll around local +Z; keep mouse pitch and yaw active during a bank.
   ["KeyA", "rollLeft"],
   ["KeyD", "rollRight"],
-  ["Space", "brake"],
-  ["ShiftLeft", "boost"],
-  ["ShiftRight", "boost"],
   ["KeyF", "fire"],
 ]);
 
 /** Never reuse a pedal release for a touch or captured pointer. In a
  * right-handed +Z-forward camera, screen left is the model's +X. */
 export class FlightInputs {
+  /** @param _legacyScheme - Accepted for old callers; always Classic now. */
+  constructor(_legacyScheme?: FlightScheme) {}
+
+  get lookKey() {
+    return classicKeys.look;
+  }
+  private action(code: string): SpaceAction | undefined {
+    for (const key of classicKeys.boost) if (key === code) return "boost";
+    for (const key of classicKeys.autoRoll) if (key === code) return "autoRoll";
+    for (const key of classicKeys.brake) if (key === code) return "brake";
+    return mapping.get(code);
+  }
+
   private readonly physical = new Set<string>();
   private readonly touch = new Set<SpaceAction>();
   private mouse = false;
+  private trickPresses = 0;
+  private trickBlocked = false;
+  private trickBrakeEdge = false;
+  private readonly trick = { presses: 0, blocked: false };
   // Relative motion is a bounded angular displacement, not a sticky axis.
   // RAF can present several ticks or none; only fixed ticks spend the delta.
   private yawRemaining = 0;
@@ -41,7 +63,9 @@ export class FlightInputs {
   centre() {
     this.yawRemaining = this.pitchRemaining = 0;
   }
-  private readonly state = {
+  private readonly state: {
+    -readonly [K in keyof SpaceInput]: SpaceInput[K];
+  } = {
     throttle: 0,
     pitch: 0,
     yaw: 0,
@@ -52,16 +76,35 @@ export class FlightInputs {
   };
   /** @param code - Hardware key, independent of locale. @param held - Key edge. */
   key(code: string, held: boolean) {
-    const action = mapping.get(code);
+    const action = this.action(code);
     if (!action) return false;
+    const before = this.rolling;
     if (held) this.physical.add(code);
     else this.physical.delete(code);
+    if (action === "autoRoll") this.rollEdge(before);
+    if (held && action === "brake") this.cancelTrickEdge();
     return true;
   }
   /** @param action - One on-screen button. @param held - Pointer state. */
   press(action: SpaceAction, held: boolean) {
+    const before = this.rolling;
     if (held) this.touch.add(action);
     else this.touch.delete(action);
+    if (action === "autoRoll") this.rollEdge(before);
+    if (held && action === "brake") this.cancelTrickEdge();
+  }
+  private cancelTrickEdge() {
+    this.trickPresses = 0;
+    this.trickBrakeEdge = true;
+  }
+  private rollEdge(before: boolean) {
+    if (!before && this.rolling && !this.trickBlocked && !this.held("brake"))
+      this.trickPresses = Math.min(2, this.trickPresses + 1);
+  }
+  /** View-only input cannot arm or replay a scripted roll. */
+  blockTricks(blocked: boolean) {
+    this.trickBlocked = blocked;
+    this.trickPresses = 0;
   }
   /** @param held - Primary mouse button, only inside pointer lock. */
   click(held: boolean) {
@@ -70,16 +113,23 @@ export class FlightInputs {
   clearKeys() {
     this.centre();
     this.mouse = false;
+    this.trickPresses = 0;
+    this.trickBrakeEdge = false;
     this.physical.clear();
   }
   clear() {
     this.clearKeys();
     this.touch.clear();
+    this.trickBlocked = false;
   }
   private held(action: SpaceAction) {
     if (this.touch.has(action)) return true;
-    for (const key of this.physical) if (mapping.get(key) === action) return true;
+    for (const key of this.physical) if (this.action(key) === action) return true;
     return false;
+  }
+  /** @returns Whether the powered roll button is physically or virtually held. */
+  get rolling() {
+    return this.held("autoRoll");
   }
   /** @param dt - Admitted simulation seconds; omit to peek without consuming input.
    * @param turnRate - This hull's maximum radians/second, matching Ship.begin.
@@ -87,14 +137,22 @@ export class FlightInputs {
   sample(dt = 0, turnRate = 1): SpaceInput {
     const s = this.state;
     s.brake = this.held("brake");
-    s.boost = !s.brake && this.held("boost");
-    // Only a pointer can change course. Holding either brake wins even if
-    // boost or thrust is held by a different finger or input device.
-    s.throttle = Number(!s.brake && (s.boost || this.held("forward")));
+    // Keep the held boost key visible to the reserve even while braking.
+    // Holding brake must not accidentally make the gauge start charging.
+    s.boostHeld = this.held("boost");
+    s.boost = !s.brake && s.boostHeld;
+    s.autoRoll = this.rolling;
+    this.trick.presses = s.brake || this.trickBlocked ? 0 : this.trickPresses;
+    this.trick.blocked = this.trickBlocked || this.trickBrakeEdge;
+    s.trick = this.trick;
+    if (s.brake || dt > 0) this.trickPresses = 0;
+    if (dt > 0) this.trickBrakeEdge = false;
+    s.throttle = Number(!s.brake && this.held("forward"));
     s.yaw = s.pitch = 0;
     s.roll = Number(this.held("rollRight")) - Number(this.held("rollLeft"));
     const delta = Math.hypot(this.yawRemaining, this.pitchRemaining);
-    if (delta > 0 && dt > 0 && turnRate > 0) {
+    if (s.brake) this.centre();
+    else if (delta > 0 && dt > 0 && turnRate > 0) {
       const step = turnRate * dt;
       // A large flick on a slow capital ship must not leave seconds of
       // uncommanded rotation. Keep at most 0.42 s of queued stick motion.
@@ -127,6 +185,7 @@ export function bindFlight(
   function freeLook(held: boolean) {
     looking = held;
     input.centre();
+    input.blockTricks(held);
     view.hold(held);
   }
   const look = bindLook(
@@ -160,15 +219,23 @@ export function bindFlight(
       (doc.activeElement === canvas ||
         doc.activeElement === doc.body ||
         doc.activeElement === null);
-    if (down && (!active || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)) return;
-    if (e.code === "KeyZ") {
-      if (!e.repeat && looking !== down) freeLook(down);
+    const altButton = classicKeys.autoRoll.some((code) => code === e.code);
+    const manoeuvring = input.rolling && manoeuvre.has(e.code);
+    if (down && (!active || e.ctrlKey || e.metaKey || e.isComposing ||
+      (e.altKey && !altButton && !manoeuvring))) return;
+    if (down && e.repeat) {
+      if (e.code === "Space" || altButton || manoeuvring) e.preventDefault();
+      return;
+    }
+    if (e.code === input.lookKey) {
+      if (looking !== down) freeLook(down);
       if (active) e.preventDefault();
       return;
     }
     if (!input.key(e.code, down)) {
-      if (!down || e.repeat) return;
-      if (e.code === "KeyC") actions.cycleCamera();
+      if (!down) return;
+      if (e.code === "KeyC" || e.code === "KeyV") actions.cycleCamera();
+      else if (e.code === "KeyB") actions.cycleEmitter();
       else if (e.code === "KeyR") actions.reset();
       else return;
     }
