@@ -67,9 +67,10 @@ async function picture(model: GalleryModel, spin: boolean): Promise<Blob> {
  * @returns Geometry using the already uploaded source material. Never send
  * shared atlas bytes per section or transfer the worker's live stock. */
 function resident(mesh: GalleryMesh): GalleryMesh {
-  return mesh.surfaceMap
-    ? { ...mesh, surfaceMap: { ...mesh.surfaceMap, rgba: new Uint8Array(0) } }
-    : mesh;
+  if (!mesh.surfaceMap) return mesh;
+  // All pixel fields are already GPU-resident; preserve the UVs for the new surface.
+  const { physical: _alreadyUploaded, ...chart } = mesh.surfaceMap;
+  return { ...mesh, surfaceMap: { ...chart, rgba: new Uint8Array(0) } };
 }
 
 /** @param task - A single bounded build. The owner serializes requests and drops stale replies. */

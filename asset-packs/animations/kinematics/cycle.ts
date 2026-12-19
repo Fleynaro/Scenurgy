@@ -9,13 +9,20 @@ import { Kinematics } from "./solver";
  * @returns The same in-place cycle for previews and distance-driven actors.
  * Solve the middle of three strides so the route never clamps a plant to
  * an endpoint, subtracting travel exactly once. Only local sway remains.
- * No solver or capture data is needed during playback. */
-export function compileLevelStride(joints: readonly RigJoint[], run: boolean, pace?: number) {
+ * No solver or capture data is needed during playback.
+ * @param joints - Standing, parent-first native joint palette.
+ * @param run - Select the running rather than walking convention.
+ * @param pace - Optional stride velocity in metres per second.
+ * @param minimumStanceWidth - Minimum sole centre separation, in metres; zero preserves the standard plant.
+ * @returns A reusable cycle sampled in place, with native metre root sway and joint rotations. */
+export function compileLevelStride(joints: readonly RigJoint[], run: boolean, pace?: number, minimumStanceWidth = 0) {
   const height = (id: string) => joints.find((j) => j.id === id)?.at[1];
   const leg = (height("leftThigh") ?? 0) - (height("leftFoot") ?? 0);
   if (!(leg > 0)) throw RangeError("Expected a standing biped");
   const { step, duration, controls } = levelStride(leg, run, pace);
-  const path = compileGait(3 * duration, () => controls);
+  // Optional physical width is in metres between sole centres, not an angle added after foot planting.
+  const gaitControls = minimumStanceWidth > controls.width ? { ...controls, width: minimumStanceWidth } : controls;
+  const path = compileGait(3 * duration, () => gaitControls);
   const solver = new Kinematics({ joints, channels: [] });
   type Pose = Pick<MotionFrame, "rotations" | "translations" | "face">;
   const frames = Array.from({ length: 32 }, (_, i): Pose => {

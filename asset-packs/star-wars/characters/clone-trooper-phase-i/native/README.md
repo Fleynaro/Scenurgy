@@ -1,0 +1,11 @@
+# Native intact Draa assembly
+
+[Character builder and provenance](../README.md) · [Rig contract](../../../../../packages/asset-sdk/rig.ts)
+
+- [geometry.ts](geometry.ts) is the typed geometry-only table. Coordinates are normalized to 1.82 m in the neutral A pose with +Y up, +Z forward and +X anatomical left. Indices and normal splits distinguish physical subassemblies; skin rows and source pivot landmarks are separate from the public 61-joint runtime palette. No original UVs, raster channels or animations are included.
+- [build.ts](build.ts) scales the source and writes a single native model. It retains all Near triangles, uses the shared character draw simplifier for Mid and Far, generates per-assembly coordinates and splits UV wrap seams without changing triangle ownership. Each hit resolves to a named material range, not a generic armour label. Meshes share the same rig.
+- [semantics.ts](semantics.ts) exposes a rooted tree: character, anatomical region, physical assembly and named surface. Local IDs persist as LOD changes, but a simplified draw never reports a triangle that it omitted.
+- [retarget.ts](retarget.ts) binds named source pivots to Scenurgy's parent-first humanoid hierarchy. Outer armour rides a single structural joint; gloves and undersuit blend up to four influences. Local quaternion conjugation carries the shared motion from its relaxed working stance back into the reference bind pose. The sole offset and wider plant spacing preserve armor clearance. The turn uses the existing gait and IK solver.
+- [paint.ts](paint.ts), [weather.ts](weather.ts) and [physical.ts](physical.ts) author new charts, procedural stencils, bounded wear and different microrelief for enamel, optic, rubber, textile and alloy. Pigments contain no directional scene lighting. The worker retains only one tile set for a given recipe and regenerates detached buffers.
+
+See the [builder README](../README.md#reproduce) for verification and limits. Desktop preview evidence is not mobile performance evidence.

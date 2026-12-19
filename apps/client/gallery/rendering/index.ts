@@ -269,9 +269,13 @@ export function createViewer(
   const aspect = () => Math.max(1, engine.getRenderWidth()) / Math.max(1, engine.getRenderHeight());
   const selectedPart = () => (selected === null ? undefined : parts.byId.get(selected));
 
-  /** @param map - Validated preview color stream. @returns A scene-owned,
-   * mipmapped texture shared by draws that refer to the same pixel data. */
-  function surfaceMap(map: GallerySurfaceMap) {
+  /** @param map - Validated preview texture stream and wrapping convention.
+   * @param linear - Keep physical channel values unmodified by sRGB decoding.
+   * @returns A scene-owned mipmapped texture shared by compatible pixel data. */
+  function surfaceMap(
+    map: Pick<GallerySurfaceMap, "rgba" | "width" | "height" | "repeatV" | "alpha">,
+    linear = false,
+  ) {
     const existing = maps.get(map.rgba);
     if (existing) return existing;
     // Row 0 is v=0. Babylon converts the authored sRGB channels in its PBR shader.
@@ -284,7 +288,7 @@ export function createViewer(
       false,
       Texture.TRILINEAR_SAMPLINGMODE,
     );
-    texture.gammaSpace = true;
+    texture.gammaSpace = !linear;
     texture.hasAlpha = !!map.alpha;
     texture.wrapU = Texture.WRAP_ADDRESSMODE;
     texture.wrapV = map.repeatV ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
@@ -301,6 +305,11 @@ export function createViewer(
   function material(source: GalleryMesh, receiver = false): PBRMaterial {
     const analytic=source.analyticPaint;
     const map = source.surfaceMap && surfaceMap(source.surfaceMap);
+    const physical = source.surfaceMap?.physical;
+    const uploadLinear = (rgba: Uint8Array, width: number, height: number) =>
+      surfaceMap({ rgba, width, height, ...(source.surfaceMap?.repeatV && { repeatV: true }) }, true);
+    const tangent = physical && uploadLinear(physical.normal, physical.width, physical.height);
+    const finish = physical && uploadLinear(physical.roughMetal, physical.width, physical.height);
     const grain =
       source.surfaceMap?.repeatV &&
       !source.surfaceMap.alpha &&
@@ -342,7 +351,7 @@ export function createViewer(
       source.scatteringShell?.density ?? "-",
       !!source.unlit,
       !!source.background,
-      map?.id ?? "-",
+      map?.id ?? "-", tangent?.id ?? "-", finish?.id ?? "-",
       source.surfaceMap?.alphaCutoff ?? "-",
       !!source.surfaceMap?.emissionMask,
     ].join("/") + (receiver ? "/planarReceiver" : "");
@@ -364,9 +373,18 @@ export function createViewer(
           if (cutoff !== undefined) result.alphaCutOff = cutoff;
         }
       }
+      if (tangent) result.bumpTexture = tangent.texture;
+      if (finish) {
+        result.metallicTexture = finish.texture;
+        // The procedural stream uses the glTF rough-G / metallic-B convention,
+        // not an authored image or Babylon's legacy roughness-in-alpha channel.
+        result.useRoughnessFromMetallicTextureAlpha = false;
+        result.useRoughnessFromMetallicTextureGreen = true;
+        result.useMetallnessFromMetallicTextureBlue = true;
+      }
       result.unlit = !!source.unlit;
       result.disableDepthWrite = !!source.background;
-      result.metallic = source.metallic ?? 0;
+      result.metallic = finish ? 1 : source.metallic ?? 0;
       if (source.detail?.strength) {
         const detail = new Microstructure(result, source.detail, highDetail(quality.tier));
         if (
@@ -392,7 +410,7 @@ export function createViewer(
         finishLeases.push(new StockGrain(result, grain, highDetail(quality.tier)));
       result.enableSpecularAntiAliasing =
         highDetail(quality.tier) && engine.getCaps().standardDerivatives;
-      result.roughness = source.roughness ?? 0.7;
+      result.roughness = finish ? 1 : source.roughness ?? 0.7;
       result.alpha = source.opacity ?? 1;
       // Thin open sheets are legitimate gallery geometry and can be inspected from underneath.
       result.backFaceCulling = !!source.frontFacesOnly;

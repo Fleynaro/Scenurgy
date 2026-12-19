@@ -163,6 +163,8 @@ export class RetainedWardrobe {
         mesh.colors,
         mesh.flow,
         mesh.surfaceMap?.rgba,
+        mesh.surfaceMap?.physical?.normal,
+        mesh.surfaceMap?.physical?.roughMetal,
         mesh.surfaceMap?.uv,
       ])
         if (array?.buffer instanceof ArrayBuffer) buffers.add(array.buffer);

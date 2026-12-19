@@ -17,3 +17,5 @@ settings, animation compatibility, unsupported older controls and evidence.
 `builder.ts` generates body, facial geometry and materials. Hair, appendages and
 motion remain Scenurgy providers; original Ara clothing is fitted through
 [Wardrobe](../../wardrobe/README.md) rather than built into the character mesh.
+
+Independent native humanoids can bind authored pivot positions to the same parent order via [skeleton.ts](skeleton.ts), without importing a body mesh.

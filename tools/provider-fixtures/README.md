@@ -4,6 +4,10 @@
 
 Use the pinned Node version with `npm ci`. This test-side harness runs existing production providers through their public registry; it is not a second builder, a scene dispatcher, a release decision, or an asset generator for the client.
 
+## Phase I Draa visual probe
+
+After starting the development or production-preview server, run `node tools/provider-fixtures/clone-phase-one-capture.mjs http://127.0.0.1:4356` to capture all four sides, helmet detail, three-quarter and locomotion from the real Models canvas. It checks the complete Near triangle count and rejects GLB/GLTF requests. The [builder documentation](../../asset-packs/star-wars/characters/clone-trooper-phase-i/README.md) lists the separate geometry and skin tests.
+
 ## Headless geometry
 
     npm run test:builder -- --list

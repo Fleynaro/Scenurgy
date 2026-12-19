@@ -81,3 +81,38 @@ describe("gallery texture transport and presentation", () => {
     expect(hidden.some((value, i) => i % 4 !== 3 && value > 0)).toBe(false);
   });
 });
+
+describe("linear gallery finish channels", () => {
+  it("charges shared backing stores once and rejects a conflicting slot interpretation", () => {
+    const shared = new Uint8Array(24);
+    const normal = shared.subarray(0, 4),
+      roughMetal = shared.subarray(16, 20);
+    const map = { ...quad.surfaceMap!, physical: { width: 1, height: 1, normal, roughMetal } };
+    const budget = new GallerySurfaceMapBudget();
+    expect(budget.bytes(map, 4)).toBe(paint.byteLength + uv.byteLength + shared.byteLength);
+    expect(budget.bytes(map, 4)).toBe(0);
+    expect(() =>
+      budget.bytes(
+        { ...map, physical: { ...map.physical, normal: roughMetal, roughMetal: normal } },
+        4,
+      ),
+    ).toThrow(/reuse/u);
+    expect(() => budget.bytes({ width: 1, height: 1, rgba: normal, uv }, 4)).toThrow(/albedo/u);
+  });
+
+  it("rejects physical maps on coverage stock and malformed physical dimensions", () => {
+    const map = {
+      ...quad.surfaceMap!,
+      physical: { width: 1, height: 1, normal: new Uint8Array(4), roughMetal: new Uint8Array(4) },
+    };
+    const budget = new GallerySurfaceMapBudget();
+    expect(() => budget.bytes({ ...map, alpha: true }, 4)).toThrow(/physical/u);
+    expect(() => budget.bytes({ ...map, physical: { ...map.physical, width: 4 } }, 4)).toThrow(
+      /physical/u,
+    );
+    expect(() => budget.bytes({ ...map, physical: { ...map.physical, normal: paint } }, 4)).toThrow(
+      /physical/u,
+    );
+    expect(budget.bytes(map, 4)).toBe(56);
+  });
+});

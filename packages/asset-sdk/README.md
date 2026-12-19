@@ -77,6 +77,10 @@ Gallery finishes can request a studio highlight with `clearFinish` from zero to 
 
 The [gallery contract](gallery.ts) supports data-only conditional controls as described in the [editor guide](../../apps/client/gallery/README.md). For settings migration, a builder can declare `previousSettings` with each complete earlier field schema and defaults for exactly the added keys. Each schema needs a distinct field count. Only file import accepts historical values. Import validates the old schema before dropping explicitly named `retired` keys. Both old and current domains must admit each retained choice. The [preview adapter](gallery-provider.ts) defaults to 50,000 triangles and 8 MiB. Trusted multipart providers can select the assembly profile (250,000 triangles, 16 MiB) up to the ordinary SDK validation ceiling. Neither editor data nor a saved recipe can raise the profile.
 
+### Procedural physical surface charts
+
+A [gallery surface map](gallery-surface-map.ts) always has an sRGB pigment map and its vertex UV chart. Opaque samples may supply a second, less dense pair of linear RGBA streams on that same chart: signed tangent-space normals encoded in RGB and roughness/metallic in G/B. These are new parameters for live lighting, not a way to include baked light or a replacement for optical material ownership. The model budget validates dimensions and rejects incompatible aliasing of albedo, normal and finish arrays. Each backing buffer is charged once. Missing physical charts preserve conventional scalar preview finishes.
+
 ## Articulated geometry
 
 A [rig](rig.ts) is an optional part of a built representation, shared by its skinned draws. Bind coordinates are absolute right-handed metres. Parent indices precede children. Each draw has four bone influences per vertex and sparse additive XYZ displacements applied before skinning. A corrective can use the product of two controls, such as lip closure on a displaced jaw. Morph IDs, expression shortcuts and uniformly sampled cyclic tracks travel with the built resource. Runtime selection, timing and weights remain local to the consuming instance.

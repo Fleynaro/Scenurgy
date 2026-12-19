@@ -91,9 +91,10 @@ function leg(c: ReturnType<typeof choreography>, side: string) {
 
 /** @param joints - Current body landmarks.
  * @param retained - Restore pre-Studio clip bytes for an old provider.
+ * @param minimumStanceWidth - Minimum distance in metres between sole centres in native locomotion. Default zero retains existing gait.
  * @returns In-place cycles for the generated skeleton. The player controls
  * time. Displacement across the World and terrain IK are separate concerns. */
-export function previewClips(joints: readonly RigJoint[], retained = false): readonly MotionClip[] {
+export function previewClips(joints: readonly RigJoint[], retained = false, minimumStanceWidth = 0): readonly MotionClip[] {
   const c = choreography(joints),
     { track } = c;
   const sides = ["left", "right"] as const;
@@ -198,7 +199,7 @@ export function previewClips(joints: readonly RigJoint[], retained = false): rea
    * @returns Alternating steps rescaled to this figure's leg length. */
   function gait(run: boolean): MotionClip {
     if (retained) return retainedGait(run);
-    const { frames, duration } = compileLevelStride(joints, run);
+    const { frames, duration } = compileLevelStride(joints, run, undefined, minimumStanceWidth);
     const tracks: JointTrack[] = [];
     for (const [joint, bone] of joints.entries()) {
       // Keep the sparse transfer format. Zero-weight support roles and the
