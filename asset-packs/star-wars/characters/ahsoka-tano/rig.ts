@@ -41,12 +41,13 @@ export function torso(y: number): Skin {
   if (y < 1120) return join("spine", "lumbar", ease(1020, 1120, y));
   if (y < 1250) return join("lumbar", "chest", ease(1120, 1250, y));
   if (y < 1420) return join("chest", "neck", ease(1360, 1420, y));
-  if (y < 1470) return join("neck", "cervical", ease(1420, 1470, y));
-  return join("cervical", "head", ease(1470, 1510, y));
+  if (y < 1461) return join("neck", "cervical", ease(1420, 1461, y));
+  return join("cervical", "head", ease(1461, 1530, y));
 }
 
-/** The upper and lower shafts have twist leaves. At a hinge, the two
- * distributions factor into proximal/distal and shaft/roll fractions.
+/** The upper and lower shafts have twist leaves. Use a longer blend on
+ * broad hinges than on the wrist. The inner knee must accommodate a
+ * longer arc than the elbow, so its gradient extends into the boot.
  * @param s - Anatomical side. @param y - Height in millimetres.
  * @param arm - Select forearm vs shin. @returns A partition of unity with
  * at most four influences, including a clavicle transition above the arm. */
@@ -56,20 +57,21 @@ export function limb(s: Side, y: number, arm: boolean): Skin {
     b = key + (arm ? "Forearm" : "Shin");
   const hinge = arm ? 1088 : 516,
     end = arm ? 850 : 85;
-  if (arm && y > 1300) return join(a, key + "Shoulder", ease(1300, 1430, y));
-  if (!arm && y > 852) return join(a, "hips", ease(852, 985, y));
+  if (arm && y > 1256) return join(a, key + "Shoulder", 0.38 * ease(1256, 1440, y));
+  if (!arm && y > 765) return join(a, "hips", ease(765, 1005, y));
   const tip = key + (arm ? "Hand" : "Foot");
-  const w = ease(end + 45, end - 27, y);
+  const w = ease(end + 77, end - 49, y);
   if (w === 1) return tip;
   // A little roll at midshaft distributes twisting, tapering to zero
   // before each bend so the elbow and ankle retain a well-defined pivot.
+  const radius = arm ? 103 : 153;
   const r =
-    0.56 *
-    ease(44, 125, Math.abs(y - hinge)) *
-    ease(end + 45, end + 104, y) *
-    ease(arm ? 1300 : 852, arm ? 1230 : 784, y);
+    0.53 *
+    ease(radius, radius + 42, Math.abs(y - hinge)) *
+    ease(end + 77, end + 117, y) *
+    ease(arm ? 1256 : 765, arm ? 1213 : 705, y);
   if (w > 0) return join(b, tip, w);
-  const t = ease(hinge + 46, hinge - 46, y);
+  const t = ease(hinge + radius, hinge - radius, y);
   if (t === 0 || t === 1) {
     const bone = t === 0 ? a : b;
     return join(bone, bone + "Roll", r);
@@ -110,8 +112,9 @@ export function bind(d: Draft, height: number): AssetRig {
   const k = height / crown;
   /** @param id - Stable joint. @param parent - Earlier joint or root.
    * @param at - Absolute design position, converted exactly once to metres. */
-  const put = (id: string, parent: string | null, [x, y, z]: V) =>
+  const put = (id: string, parent: string | null, [x, y, z]: V) => {
     d.joint(id, parent, [x * k, y * k, z * k]);
+  };
   // Back of the neck lies slightly behind the rib cage. The head pivot
   // belongs at the base of the skull, well below eye height.
   put("hips", null, [0, 936, -3]);

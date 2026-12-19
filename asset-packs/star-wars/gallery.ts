@@ -1,3 +1,4 @@
+import { ahsokaGallery } from "./characters/ahsoka-tano/gallery";
 import { localStormtrooper } from "./characters/stormtrooper/gallery";
 import { airframe } from "./spacecraft/shared/fracture/card";
 import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
@@ -143,6 +144,7 @@ const cards: readonly GalleryBuilder[] = [
   ...terrainCards,
   ...mustafarCards,
   mb2StarDestroyerCard,
+  ahsokaGallery,
   ...localStormtrooper(),
   powerHallGallery,
   theedPalaceGallery,
