@@ -3,9 +3,9 @@
 **Models → Star Wars → Levels → Venator: Surveyed Command Bridge**
 Direct route: `models.html?model=star-wars%2Fvenator-replacement-bridge`. This is a standalone interior for reviewing the new geometry; opening this card does not spawn the external Venator. The older bridge card remains available separately.
 
-![Forward windows, raised command walkway, operator bays and actual star field in the Models renderer](review-forward.jpg)
+![From the forward walkway: raised deck reflects the physical white lights under the glazing; operator bays below and a star field beyond](review-forward.jpg)
 
-![Reverse view from the aft compartment facing the holotable and vestibule](review-aft.jpg)
+![From the holotable compartment: the ceiling lights and illuminated rear grille appear both directly and reflected across the deck](review-aft.jpg)
 
 ![Open-roof overview of the stepped deck and the three compartments](review-section.jpg)
 
@@ -30,9 +30,11 @@ Near/Mid/Far use different authored geometry. The coarse room keeps physical ope
 - **Mesh LOD / Detail level:** Near (0), Mid (1), Far (2). Build one representation at a time.
 - **Presets:** Command watch (intact), Open-roof survey, Cool night watch. With Live update off, click **Regenerate** after changing the preset.
 - **Camera locations:** Forward glazing, Aft holotable and Operator pit are available on generated rooms. **Open-roof overview** appears only after generating the cutaway.
-- **Surface:** `roughness` controls the three finish families without polishing the walls like the floor. `wear`, `grainPitch` and `seed` adjust the procedural stock; `polish` controls coating and `deckReflection` (0–1) requests a live reflection on the actual upper floor. Zero or Far LOD uses ordinary PBR; pit floors and cabinet faces are not receiver planes. The renderer may fall back to PBR under device/quality limits. `glow` controls only the emissive strength.
+- **Surface:** `roughness` controls the three finish families without polishing the walls like the floor. `wear`, `grainPitch` and `seed` adjust the procedural stock; `polish` controls coating and `deckReflection` (0–1) requests a live reflection on the actual upper floor. Zero or Far LOD uses ordinary PBR; pit floors and cabinet faces are not receiver planes. The standalone Models viewer uses a bounded view-dependent render of the real room: Standard uses a 256-pixel target and HD uses 512 when supported. Eco, wireframe, an underside view or hardware without support falls back to ordinary PBR; the moving ship does not use this static room-only mirror. `glow` controls only the emissive strength.
 - **Palette:** Independent shell, deck, rib, panel, trim, lamp, display, signal and glazing pigments. Glazing opacity is independent of the exterior star context; stars disappear when the context is disabled, not because photons are painted on the window.
 
 ## Validation
 
 [Integration checks](../../../../../tests/integration/assets/venator-replacement-bridge.test.ts) traverse actual buffers and all LODs. They test finite nondegenerate triangles, true contacted floors and clear central aisle, correct opt-in camera ownership, separation of the upper-floor reflection receiver, independent pigment seeds, invalid settings and unobscured front-console caps. [The browser test](../../../../../tests/browser/venator-replacement-bridge.spec.ts) opens the production Models route, moves through the actual authored eyes, then explicitly builds the cutaway. These sampled probes do not assert universal collision freedom or a usable externally connected ship.
+
+On Windows, a same-camera **0.52 / 0 / 0.52** comparison in Standard showed the grille and light banks disappear and return on the deck; mean RGB differences in the sampled front and aft floor regions were 22.8 and 24.8 levels out of 255. A ceiling control stayed unchanged. The two interior images above were captured in HD.

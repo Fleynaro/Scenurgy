@@ -46,6 +46,23 @@ For visual review, hold the model, pose, lens, resolution and light fixed. Compa
 
 Run `npx vitest run tests/unit/gallery-quality.test.ts tests/unit/gallery-stars.test.ts` for [sampling, supported hints, measured framing and UV repeats](../../../../tests/unit/gallery-quality.test.ts) and [sky ownership](../../../../tests/unit/gallery-stars.test.ts). Run `npm run test:browser -- gallery-quality.spec.ts` for the [real Models controls and retained canvas](../../../../tests/browser/gallery-quality.spec.ts).
 
+### Opt-in floor reflection
+
+A standalone, opaque and rigid gallery model can flag one horizontal upward
+finish with `planarReflection: { y, strength }`. Keep its floor skin in a
+separate draw; the validator rejects any indexed face above/below the
+declared plane or wound towards its underside. The Models scene's [reflection
+lease](floor-reflection.ts) renders the actual resident room through a Babylon
+mirror camera. It never uses the floor itself, selection, background, or grid
+as reflected stock. The other model finishes and world materials are unchanged;
+a provider's ordinary PBR finish is the fallback where this is unavailable.
+
+Standard uses one 256-pixel target; HD and Ultra use at most one 512-pixel target.
+Eco, unsupported devices and non-perspective/underside/wireframe views do not
+draw a reflection pass. Unlabelled models use none. The target is released
+when its projection is replaced. Reflection is appearance only and doesn't
+make a material or its construction interactive.
+
 ## Physical stock for built surfaces
 
 Providers can put a small `stock` hint on a finish. It describes the exposed substance,

@@ -270,6 +270,45 @@ export function validGalleryOpticalBeam(value: unknown): value is GalleryOptical
   );
 }
 
+/** Opt-in planar incident radiance for one upward opaque floor draw.
+ * Independent of visual LOD, part/contact/placement and world materials. */
+export interface GalleryPlanarReflection {
+  /** Root-local horizontal elevation in metres. Only on the receiver draw. */
+  readonly y: number;
+  /** Relative reflected radiance in [0,1]; zero allocates nothing. */
+  readonly strength: number;
+}
+
+/** @param mesh - Authored floor draw; even direct Models callers can send malformed metadata.
+ * @returns The admitted plane if every indexed corner lies on it and each face is upward.
+ * Restrict to a dedicated top skin. Shared wall, underside or coplanar inverted ranges
+ * cannot sample a projection intended for the visible face of the deck. */
+export function galleryPlanarReflection(mesh: GalleryMesh): GalleryPlanarReflection | undefined {
+  const hint = mesh.planarReflection;
+  if (!hint || typeof hint !== "object" || Array.isArray(hint)
+    || !Number.isFinite(hint.y) || !Number.isFinite(hint.strength)
+    || hint.strength < 0 || hint.strength > 1
+    || mesh.background || mesh.skin || mesh.nonSolid || mesh.unlit
+    || mesh.opticalBeam || mesh.scatteringShell || mesh.surfaceMap?.alpha
+    || (mesh.opacity ?? 1) !== 1
+    || mesh.colors?.some((v, i) => i % 4 === 3 && v < 1)
+    || !mesh.indices.length || mesh.indices.length % 3
+  ) return undefined;
+  const p = mesh.positions;
+  for (let i=0; i<mesh.indices.length; i+=3) {
+    // Every indexed vertex is checked rather than raw stored bounds: a
+    // properly compacted receiver may still borrow an atlas vertex stream.
+    const a=mesh.indices[i]! * 3, b=mesh.indices[i+1]! * 3, c=mesh.indices[i+2]! * 3;
+    if (!(Math.abs((p[a + 1] ?? Infinity) - hint.y) <= .002 &&
+      Math.abs((p[b + 1] ?? Infinity) - hint.y) <= .002 &&
+      Math.abs((p[c + 1] ?? Infinity) - hint.y) <= .002)) return undefined;
+    const ax=(p[b] ?? Infinity)-(p[a] ?? Infinity), az=(p[b+2] ?? Infinity)-(p[a+2] ?? Infinity);
+    const bx=(p[c] ?? Infinity)-(p[a] ?? Infinity), bz=(p[c+2] ?? Infinity)-(p[a+2] ?? Infinity);
+    if (!(az*bx-ax*bz > 1e-10)) return undefined;
+  }
+  return hint;
+}
+
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Fixed analytic pigment field; allowed only on admitted rigid opaque surfaces. */
@@ -347,6 +386,8 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   readonly metallic?: number;
   /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
   readonly weathering?: number;
+  /** Optional actual local reflection, on one rigid upward receiver per gallery model. */
+  readonly planarReflection?: GalleryPlanarReflection;
   /** Optional reflected studio light on polished surfaces from 0 to 1. */
   readonly clearFinish?: number;
   /** Positive frequency multiplier for object-space wear. One keeps the original metre pitch. */

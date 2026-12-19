@@ -64,6 +64,8 @@ export {
   isWindowRoom,
   validGalleryStock,
   validGalleryOpticalBeam,
+  galleryPlanarReflection,
+  type GalleryPlanarReflection,
   type GalleryOpticalBeam,
   type GalleryStock,
   type WindowRoom,
