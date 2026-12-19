@@ -39,3 +39,5 @@ export { createGalleryDamageSession } from "./damage/session";
 export type { DetachedSection } from "./damage/types";
 
 export { installAssetPacks, type AssetPackRegistration } from "./installation";
+
+export {breachStock,subtractStock,stockDistance,type StockBox,type Breach} from "./damage/structural";

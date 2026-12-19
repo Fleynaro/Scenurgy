@@ -130,3 +130,11 @@ Work is on **cuts only**, not frames. A structural edit can examine the entire d
 The fallback has a separate ceiling of 160k triangle witnesses including affected historical surfaces, and 12M candidate visits per BVH. Exhaustion refuses the whole private edit; no intermediate draw, tag or stale revision is published. All earlier visible-group caps still apply. This geometry-based fallback does not infer an invisible hinge or distinguish an intentional sub-tolerance gap from a fitted joint. Author precise attachment semantics where the drawing cannot convey them.
 
 [Independent regression fixtures](../../../tests/unit/gallery-passengers.test.ts) cover folded brackets, alternate routes, detached plates across draws, missing annotations, independent trim and a distant coincident stack.
+
+## Physical building stock
+
+[Structural cuts](structural.ts) are a renderer-independent primitive for upright wall, floor and pane boxes, including already damaged pieces. They operate in a single metre frame, with yaw around +Y. The radius is a game response parameter in (0, 8] m. Concrete and metallic skins resist more than partitions. A touched brittle pane releases in full. Foundation and footing members remain fixed.
+
+The cut uses five chord bands for upright stock and a single depth-limited rectangle on a deck. Subtracting a box leaves at most six disjoint closed boxes per band operation. The 65 or 70 mm dust threshold only applies to the new strip dimension, so uncut thin panes and coatings survive. This is a geometric approximation, without structural certification or simulated crack propagation. Hosts must cap aggregate remnant counts, own support resolution, atomically replace both drawing and contact, and dispose debris. It does not change the Gallery triangle session.
+
+Run `npx vitest run tests/unit/structural-breach.test.ts` for [volume, repeated cuts, through-clearance, remote glass and rejection checks](../../../tests/unit/structural-breach.test.ts).

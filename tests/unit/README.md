@@ -70,3 +70,5 @@ viewport controls and Worker gateway checks. The integration suite separately
 requires real provider buffers, not placeholder meshes.
 
 [Regional sections](regional-section.test.ts) checks walking clearance and slab holes in [regional floor plans](../../asset-packs/russia/interiors/README.md).
+
+[Structural cuts](structural-breach.test.ts) checks rotated volume conservation, walk-sized voids and brittle pane isolation in the [asset runtime](../../packages/asset-runtime/damage/README.md#physical-building-stock).
