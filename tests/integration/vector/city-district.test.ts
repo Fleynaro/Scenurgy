@@ -1,7 +1,12 @@
 import { packetBytes } from "../../../apps/client/generation/packet";
 import { expect, it } from "vitest";
 import { openVectorGeneration } from "@scenurgy/generation-pack";
-import { district, mixedStreet, oldTown } from "../../../apps/client/games/city/district";
+import {
+  district,
+  mixedStreet,
+  oldTown,
+  theatreSquare,
+} from "../../../apps/client/games/city/district";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
 import { citySpawn, standAt, stepWalk } from "../../../apps/client/games/city/walk";
 
@@ -52,6 +57,7 @@ it.each([0, 1, 2] as const)(
 for (const [map, addresses] of [
   [mixedStreet, 6],
   [oldTown, 5],
+  [theatreSquare, 3],
 ] as const)
   it.each([0, 1, 2] as const)(
     "walks from the grade into " + String(addresses) + " distinct neighbours at tier %s",
@@ -69,10 +75,21 @@ for (const [map, addresses] of [
       expect(homes).toHaveLength(addresses);
       const ground = new ResidentGround({ instances: page.instances, center, radius: 0 });
       for (const home of homes) {
+        // Measure the intended portal datum independently of its meshes.
+        // The twist reservation includes the diagonal swing and plaza.
         const sign = Math.sign(home.yaw),
-          width = Number(home.params?.depth) / 2;
+          hotel = home.id === "pin:Hotel",
+          theatre = home.id === "pin:Theatre",
+          arcade = home.id === "pin:Arcade",
+          width = hotel
+            ? 11 * Math.SQRT2 + 2
+            : theatre
+              ? 0
+              : arcade
+                ? 10
+                : Number(home.params?.depth) / 2;
         let pose = standAt(ground, {
-          x: home.at.x + sign * (width + 5),
+          x: home.at.x + sign * (width + (theatre ? 7 : 5)),
           z: home.at.z,
           y: home.at.y,
           yaw: home.yaw + Math.PI,
@@ -81,7 +98,7 @@ for (const [map, addresses] of [
         // The pine porch faces the middle of the two stair flights.
         // Follow the cross passage and turn into the room beside the well.
         const pine = home.id === "pin:Pine";
-        for (let j = 0; j < (pine ? 625 : 485); j++) {
+        for (let j = 0; j < (pine ? 625 : theatre ? 650 : 485); j++) {
           const cross =
             pine && (pose.x - home.at.x) * sign < width - 0.87 && pose.z - home.at.z < 1.83;
           const next = stepWalk(
@@ -97,7 +114,7 @@ for (const [map, addresses] of [
         expect((pose.x - home.at.x) * sign).toBeLessThan(width - 1.6);
         expect(pose.y).toBeCloseTo(
           home.at.y +
-            Number(home.params?.plinth ?? home.params?.slab ?? 0) +
+            (hotel ? 0.54 : Number(home.params?.plinth ?? home.params?.slab ?? 0)) +
             (home.id.includes("Church") ? 0.018 : pine ? 0.012 : 0),
           2,
         );

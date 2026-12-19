@@ -100,6 +100,23 @@ filtered by `-g "old town"`, at the Mixed street viewport above.
 
 ![Merchant row after the RPG impact](old-town-impact.png)
 
+### Theatre square
+
+The [editable district](district.ts) reserves three modern commercial plots.
+The theatre and bowed shopping arcade face a hotel with an eight-storey
+twisted shaft over its retail podium. Enter the theatre from the broad steps.
+The passage to the stage is straight ahead. Cross the road for the hotel
+stair, or follow the street towards the arcade's curved windows.
+
+The [grade replay](../../../../tests/integration/vector/city-district.test.ts)
+uses the three different native portal positions. Near/Mid/Far page costs
+are 9,991,394 / 6,448,828 / 4,850,780 bytes on the fixed map. To reproduce the
+[launcher view](square-sight.png), run the [browser replay](../../../../tests/browser/city-rpg.spec.ts)
+with `-g "theatre square"` at 920 by 566. The shot must publish a remnant
+on the theatre occurrence. A hit counter does not verify each curved trim surface.
+
+![Theatre portico from the starting group](square-sight.png)
+
 ### Projectile contact
 
 [Projectile integration](projectile.ts) advances one rocket on the same fixed

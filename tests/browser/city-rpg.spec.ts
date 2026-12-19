@@ -65,6 +65,7 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
 
 for (const [label, prefix, target] of [
   ["Mixed street", "mixed", "pin:Office"],
+  ["Theatre square", "square", "pin:Theatre"],
   ["Old town", "old-town", "pin:MerchantRow"],
 ] as const)
   test(

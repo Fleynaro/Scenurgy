@@ -158,6 +158,12 @@ adding the arcade and reducing finish cost. The twin example fell from 30.82 to
 26.73 MB of Near geometry, still over a vector page even at Far. Full large-group
 gameplay needs a staged floor representation. Physical device timings remain open.
 
+The occupied tower checkpoint is 61b2eacf1. [Theatre square](../apps/client/games/city/README.md#theatre-square)
+adds three real leases. All twelve district checks passed across three tiers.
+Playwright selected the new map and hit the theatre. Inspection showed a curved
+column sleeve surviving a pedestal hit. Verify positive removal of the rounded
+stock and its obstruction before considering that case covered.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

@@ -265,3 +265,72 @@ export const oldTown: VectorMap = {
     }),
   ],
 };
+
+/** A hotel opposite the theatre and arcade. The theatre is surveyed from
+ * its stage-side entrance plane, the other two lots from their plate centres.
+ * The tower has one setback so the common stair crosses a transfer deck. */
+export const theatreSquare: VectorMap = {
+  ...district,
+  features: [
+    ...district.features.filter((f) => f.kind !== "point"),
+    lot("Theatre", 81, 59, {
+      classId: "commercial",
+      providerId: "russia.theatre",
+      params: {
+        width: 24,
+        depth: 21,
+        height: 13,
+        wing: 5,
+        setback: 3,
+        plinth: 0.6,
+        porch: 4,
+        axes: 6,
+        doors: 3,
+        baseHeight: 4,
+        storeys: 2,
+      },
+    }),
+    lot("Hotel", 34, 65, {
+      classId: "commercial",
+      providerId: "russia.skyscrapers",
+      params: {
+        use: "hotel",
+        width: 22,
+        depth: 22,
+        height: 45,
+        podium: 5,
+        projection: 2,
+        canopy: 2,
+        lobby: 1,
+        crown: 4,
+        slope: 0,
+        tiers: 2,
+        floors: 8,
+        twist: 45,
+        waist: 0,
+        taper: 0,
+        setback: 0.1,
+      },
+    }),
+    lot("Arcade", 85, 101, {
+      classId: "commercial",
+      providerId: "russia.shopping-centre",
+      params: {
+        depth: 14,
+        span: 12,
+        bay: 6,
+        leftBays: 1,
+        rightBays: 1,
+        levels: 2,
+        base: 4.8,
+        storey: 4.4,
+        eastRecess: 10,
+        rightStep: 1,
+        projection: 1,
+        bow: 2,
+        plinth: 0.18,
+        podium: 1.5,
+      },
+    }),
+  ],
+};

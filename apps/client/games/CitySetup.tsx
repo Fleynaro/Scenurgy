@@ -1,7 +1,7 @@
 import { useState } from "react";
 import gallery from "@scenurgy/vehicles-pack/gallery";
 import { DriveSession } from "./DriveSession";
-import { district, mixedStreet, oldTown } from "./city/district";
+import { district, mixedStreet, oldTown, theatreSquare } from "./city/district";
 import { terrainOptions } from "./terrain-options";
 import type { GameDescriptor } from "./registry";
 import type { DriveRequest } from "./launch";
@@ -12,10 +12,46 @@ export function entry(game: GameDescriptor) {
 
 function CitySetup({ game }: { readonly game: GameDescriptor }) {
   const [running, run] = useState(false);
-  const maps = { district, mixed: mixedStreet, oldTown };
-  const [neighbourhood, choose] = useState<keyof typeof maps | "city">("district");
+  const choices = [
+    {
+      id: "district",
+      label: "Walk-up district",
+      map: district,
+      description:
+        "Explore the brick and concrete apartment blocks across the street. Open entrances lead to stairs and flats.",
+    },
+    {
+      id: "mixed",
+      label: "Mixed street",
+      map: mixedStreet,
+      description:
+        "Explore the office and shops across the road. Follow the street to a workshop, a wooden house and two apartment buildings.",
+    },
+    {
+      id: "oldTown",
+      label: "Old town",
+      map: oldTown,
+      description:
+        "Explore the shopfronts and upstairs flats opposite the institute. Visit the timber house, church and garage row.",
+    },
+    {
+      id: "square",
+      label: "Theatre square",
+      map: theatreSquare,
+      description:
+        "Walk onto the theatre stage, visit the shops or climb eight floors of the glass hotel across the street.",
+    },
+    {
+      id: "city",
+      label: "Metropolis",
+      map: undefined,
+      description: "Drive the original downtown streets and crossings.",
+    },
+  ] as const;
+  const [neighbourhood, choose] = useState<(typeof choices)[number]["id"]>("district");
+  const selection = choices.find((c) => c.id === neighbourhood) ?? choices[0];
   const city = terrainOptions().find((row) => row.name === "City")?.world;
-  const world = city && neighbourhood !== "city" ? { ...city, map: maps[neighbourhood] } : city;
+  const world = city && selection.map ? { ...city, map: selection.map } : city;
   const sedan = gallery.find((entry) => entry.id === "modern-car")?.presets[0];
   if (!world || !sedan) throw Error("The city and garage assets must be installed.");
   if (running) {
@@ -48,52 +84,23 @@ function CitySetup({ game }: { readonly game: GameDescriptor }) {
       </p>
       <div>
         <div className="battle-mode" role="group" aria-label="Neighbourhood">
-          <button
-            type="button"
-            aria-pressed={neighbourhood === "district"}
-            onClick={() => {
-              choose("district");
-            }}
-          >
-            Walk-up district
-          </button>
-          <button
-            type="button"
-            aria-pressed={neighbourhood === "mixed"}
-            onClick={() => {
-              choose("mixed");
-            }}
-          >
-            Mixed street
-          </button>
-          <button
-            type="button"
-            aria-pressed={neighbourhood === "oldTown"}
-            onClick={() => {
-              choose("oldTown");
-            }}
-          >
-            Old town
-          </button>
-          <button
-            type="button"
-            aria-pressed={neighbourhood === "city"}
-            onClick={() => {
-              choose("city");
-            }}
-          >
-            Metropolis
-          </button>
+          {choices.map(({ id, label }) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={neighbourhood === id}
+              onClick={() => {
+                choose(id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
       <p>
-        {neighbourhood === "oldTown"
-          ? "Explore the shopfronts and upstairs flats opposite the institute. Visit the timber house, church and garage row. Press Q to equip the RPG and V to fire."
-          : neighbourhood === "mixed"
-            ? "Explore the office and shops across the road. Follow the street to a workshop, a wooden house and two apartment buildings. Press Q to equip the RPG and V to fire."
-            : neighbourhood === "district"
-              ? "Explore the brick and concrete apartment blocks across the street. Open entrances lead to stairs and flats."
-              : "Drive the original downtown streets and crossings."}
+        {selection.description}
+        {selection.map && " Press Q to equip the RPG and V to fire."}
       </p>
       <button
         type="button"
