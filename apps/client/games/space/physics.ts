@@ -1,6 +1,7 @@
 import { pilotSlot, battleLimit, debit, type Battle } from "./battle";
 import { BattleClock, mark, type Exchange } from "./battle-clock";
 import type { StageLanes } from "./battle-lanes";
+import { cockpitLocal, restingControls, type CockpitControls, type CockpitDamage } from "./instruments/telemetry";
 import { FlightSteering } from "./steering";
 import { FlightManeuver, type TrickControls, type TrickView } from "./maneuvers";
 import { FixtureLedger } from "./fixtures/ledger";
@@ -50,6 +51,14 @@ export interface SpacePose {
   readonly viewBank?: number;
   /** Only the pilot exposes throttle and a boost reservoir. */
   readonly drive?: Readonly<DriveReadout>;
+  /** Accepted player stick/buttons at the last simulation boundary, not visual key animation. */
+  readonly controls?: CockpitControls;
+  /** Destination occurrence of an active scored NPC exchange. */
+  readonly attackingSlot?: number;
+  /** Delayed stage follower, when a wing is assigned to trail the player. */
+  readonly pursuingSlot?: number;
+  /** Actual hull contact; fully absorbed shield events do not set it. */
+  readonly lastDamage?: CockpitDamage;
   /** Only a capital ship in the fleet game carries a field. */
   readonly shield?: number;
   /** Occurrence-local art roots, independent of the currently uploaded LOD. */
@@ -109,6 +118,11 @@ class Ship extends Hull {
   private stageWasAligned = false;
   private guided = false;
   private piloted = false;
+  controls = restingControls;
+  lastDamage?: CockpitDamage;
+  attackingSlot: number | undefined;
+  attackingUntil = 0;
+  pursuingSlot: number | undefined;
   integrity = 1;
   shield = 0;
   capital = false;
@@ -165,6 +179,11 @@ class Ship extends Hull {
     this.staged = false;
     const uninterrupted = this.guided;
     this.guided = this.piloted = !!input;
+    if(input) {
+      const a=this.controls, pitch=signed(input.pitch), yaw=signed(input.yaw), roll=signed(input.roll), throttle=Math.max(0,signed(input.throttle));
+      if (a.pitch!==pitch || a.yaw!==yaw || a.roll!==roll || a.throttle!==throttle || a.brake!==input.brake || a.fire!==input.fire)
+        this.controls={pitch,yaw,roll,throttle,brake:input.brake,fire:input.fire};
+    } else this.controls=restingControls;
     if (!input) {
       this.helm.setAll(0);
       this.autoBankRate = 0;
@@ -276,7 +295,10 @@ class Ship extends Hull {
       ...(trick && { trick }),
       velocity: plain(v),
       speed: v.length(),
-      ...(pilot && { drive: {
+      ...(this.lastDamage && {lastDamage:this.lastDamage}),
+      ...(this.attackingSlot!==undefined && {attackingSlot:this.attackingSlot}),
+      ...(this.pursuingSlot!==undefined && {pursuingSlot:this.pursuingSlot}),
+      ...(pilot && {controls:this.controls, drive: {
         throttle: this.drive.throttle, charge: this.drive.charge,
         mode: this.drive.mode, autoRoll: this.drive.autoRoll,
       } }),
@@ -397,6 +419,7 @@ export class SpaceFlight {
   /** Pause discards unpublished pilot steering, not physical motion or charge. */
   clearSteering() {
     this.pilot?.clearSteering();
+    if(this.pilot)this.pilot.controls=restingControls;
   }
 
   /** @param alpha - Display fraction from the host's fixed clock.
@@ -428,6 +451,7 @@ export class SpaceFlight {
     this.clock?.lanes.advance(this.tick, this.ships);
     let slices = 1;
     for (const [i, ship] of this.ships.entries()) {
+      if (this.tick >= ship.attackingUntil) ship.attackingSlot=undefined;
       ship.begin(ship === pilot && ship.integrity > 0 && !this.verdict ? input : undefined);
       if (ship !== pilot && this.clock && ship.integrity) ship.stage(this.clock.lanes, i, this.tick);
       const sweepAngle = (ship.helm.length() + ship.spin.length() + Math.abs(ship.autoBankRate)) * dt;
@@ -454,6 +478,8 @@ export class SpaceFlight {
     const a = this.battle?.parts[cue.from],
       b = this.battle?.parts[cue.to];
     if (!actor || !receiver || !a || !b) return;
+    actor.attackingSlot = cue.to;
+    actor.attackingUntil = this.tick + Math.round(cue.duration * 120);
     const position = plain(mark(actor, a.light ?? a.mark));
     this.events.push({
       kind: "launch",
@@ -618,6 +644,11 @@ export class SpaceFlight {
       ...(charge?.field && { field: true }),
       ...(exchange && { exchange }),
     };
+    if(loss>0){
+      const p=cockpitLocal(at.subtract(ship.position),ship.rotation);
+      ship.lastDamage={local:{x:signed(p.x/ship.half.x),y:signed(p.y/ship.half.y),z:signed(p.z/ship.half.z)},
+        ...(owner && {part:owner}), time:this.elapsed};
+    }
     ship.integrity = Math.max(0, ship.integrity - loss);
     if (ship.integrity < 1e-8) ship.integrity = 0;
     this.events.push({ ...event, kind });

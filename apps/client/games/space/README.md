@@ -17,6 +17,8 @@ In [**Observe**](broadcast/README.md) the same battle runs without a player.
 to the next view. The two numbers are surviving craft; the blue and team-color
 bars show capital shield and hull reserves. Escape pauses and R restarts.
 
+The [cockpit instrument feed](instruments/README.md) reads actual fleet poses, controls and localized damage receipts.
+
 ## Invisible Hand boarding (free flight)
 
 Select **Approach Invisible Hand hangar** in setup to start an X-wing lined
