@@ -84,5 +84,5 @@ export function buildDressedLevel(
   const contact=new Float32Array(fix.contact.length+props.contact.length);
   contact.set(fix.contact); contact.set(props.contact,fix.contact.length);
   return {...fix,contact,meshes:[...fix.meshes,...props.meshes],tri:fix.tri+props.triangles,
-    shellTriangles:fix.tri,dressingTriangles:props.triangles};
+    shellTriangles:fix.tri,dressingTriangles:props.triangles,shellContactElements:fix.contact.length};
 }

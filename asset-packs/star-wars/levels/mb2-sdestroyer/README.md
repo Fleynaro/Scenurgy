@@ -218,6 +218,29 @@ not a claim that all vertical circulation or every wall is reconstructed.
   bounded single-LOD geometry with a contact digest. The vocabulary is
   intentionally not registered in the public pack at this checkpoint.
 
+## Private owned walkthrough
+
+[Walkthrough preparation](walkthrough.ts) uses the same original-position
+shell and stationary cargo dressing, with all 13 fixed-stock openings
+unactuated. It removes the two moving preview-leaf draws from this
+presentation only: it neither promises an open mechanism nor changes the
+original level projection. Rendering has no authority over contact.
+
+The complete authored shell (including its original static fixtures) and
+the separately instanced cargo-dressing contact are partitioned at triangle
+boundaries. Each portion has a stable, framed native owner and a digest over
+both numeric envelopes. Independent claimant buffers are revalidated by
+the existing player contact lease before movement. Coverage is asserted
+only for those authored static solids in this private scene, not for
+unmodeled areas of the source; there is no public registration or save.
+
+[Native owned-walk tests](../../../../tests/integration/assets/mb2-sdestroyer-owned-walk.test.ts)
+check byte preservation, detached ownership, partial or modified payload
+rejection, disposal and a continuous lower-deck itinerary. The tests use
+Havok with NullEngine, not a browser or a controller for the real doors.
+Visual/navigable upper areas and a complete live playthrough remain
+separate acceptance gates.
+
 ## Completion checklist
 
 | Original group | Evidence in this private branch | Still needed before accepting the whole level |
