@@ -343,3 +343,14 @@ recovers the same inscribed heart for the obstruction and for fracture. Facet
 count or fluting changes no longer remove the post from the contact survey.
 
 The [circus](../../../../asset-packs/buildings/circus/README.md) exposes structural wall chords and jambs, glazing and both column types as obstructions. Its apron and curved banks share the existing slab and tread queries. The [pedestrian replay](../../../../tests/integration/vector/building-walk.test.ts) tests the centre seam and the backstage wall.
+
+### Impact scheduling
+
+[Window edits](stream.ts) share a single immutable remnant between two
+cancellable readers. The contact grid and the hidden renderer may finish
+in either order. The existing commit runs only after both readers succeed
+and the cancellation token is still valid. Failure discards both candidates.
+The [handoff regression](../../../../tests/integration/physics/drive-residency.test.ts)
+forces a late indexing error after the draw is ready. The latest accepted
+[stage timings](../city/README.md) include task and frame waits, so they
+can be substantially higher than the time spent in the upload loop.

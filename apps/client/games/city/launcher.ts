@@ -80,6 +80,7 @@ export function launcher(host: {
         panes += delta.panes;
         data.brokenPanes = String(panes);
         data.breachMs = (performance.now() - started).toFixed(1);
+        if (region.lastBreach) data.breachStages = JSON.stringify(region.lastBreach);
       }
     } catch (error) {
       if (!signal.aborted)
@@ -162,6 +163,7 @@ export function launcher(host: {
         "buildingHits",
         "brokenPanes",
         "breachMs",
+        "breachStages",
         "toppledColumns",
         "collapsedColumns",
         "collapsedBays",

@@ -775,3 +775,11 @@ The new picking table points at the replacement occurrence. A rebase still
 updates retained world transforms. Test with `npx vitest run tests/unit/vector-streaming.test.ts tests/unit/vector-gateway.test.ts tests/integration/physics/drive-residency.test.ts tests/integration/vector/building-walk.test.ts`.
 The [RPG browser replay](../../../tests/browser/city-rpg.spec.ts) records
 the elapsed time between contact and committed visibility on each hit.
+
+[Interactive edits](residency.ts) may request a single initial upload slice
+at job handoff, with the same step, time and transfer bounds. The first
+shader query still requires a clear draw queue. If there is spare time in
+the slice and the queue is already clear, no extra frame is reserved solely
+for a drain. Exhaustion of the current slice revokes that clearance.
+[Streaming tests](../../../tests/unit/vector-streaming.test.ts) exercise
+both a busy queue and the ordinary non-interactive scheduling path.

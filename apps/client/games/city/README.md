@@ -145,7 +145,11 @@ at emission and do not obstruct actors. Each admitted strike reuses the
 The worker pool stays warm on an initial interior window. Only actual surveyed
 members accept damage. Cars, soil and unsurveyed exteriors stop rockets.
 The HUD canvas exposes `data-building-hits`, `data-broken-panes` and
-`data-breach-ms` for the latest publication. One worker or slow GPU readiness
+`data-breach-ms` for the latest publication. The matching `data-breach-stages`
+JSON records the worker round trip, contact staging, graphics staging and
+synchronous publication in milliseconds. Contacts and graphics both start
+after the worker result, so their times overlap. Upload work is the CPU
+portion of the graphics interval, with the slice count recorded separately. One worker or slow GPU readiness
 can delay the visible hole past the immediate flash.
 
 Run [the browser replay](../../../../tests/browser/city-rpg.spec.ts) with

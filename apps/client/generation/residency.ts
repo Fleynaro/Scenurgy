@@ -408,8 +408,10 @@ export class WindowStream {
 
   /** @param request - Work already dispatched to the bounded Worker pool.
    * @param from - The still visible presentation.
-   * @returns Flight's acceptance signal, after staging, NOT upon Worker delivery. */
-  async prepare(request: Promise<FrameData>, from: WindowLease): Promise<FrameData> {
+   * @param immediate - Start one normal bounded slice at worker handoff. Only
+   * used for interactive building edits. Never issue shader queries here.
+   * @returns Acceptance signal after staging and shader readiness. */
+  async prepare(request: Promise<FrameData>, from: WindowLease, immediate = false): Promise<FrameData> {
     this.cancel();
     const stamp = this.ticket;
     const frame = await request;
@@ -445,6 +447,9 @@ export class WindowStream {
         resolve,
         reject,
       };
+      // A slow frame can be hundreds of milliseconds away. Spend at most
+      // the usual 3 ms admission budget now, with the GPU fence closed.
+      if (immediate) this.pump(false, false);
     });
   }
 
@@ -519,14 +524,18 @@ export class WindowStream {
               return;
             }
             if (step.value === "drain") {
+              // No older draw is outstanding when the queue is already
+              // clear. Stay in this slice, retaining the time and step caps.
               pending.needsDrain = true;
-              return;
-            }
-            if (step.value === "wait") {
+              if (!clear || i + 1 >= SLICE_STEPS || this.now() >= until) return;
+              // Consume the clearance in this task only. If the slice ended
+              // above, the next task must check the presentation queue anew.
+              pending.needsDrain = false;
+              continue;
+            } else if (step.value === "wait") {
               pending.waiting = true;
               return;
-            }
-            bytes += step.value;
+            } else bytes += step.value;
           } catch (error) {
             pending.preview?.restore();
             this.pending = undefined;

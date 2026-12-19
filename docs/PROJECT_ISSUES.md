@@ -195,6 +195,16 @@ at 2.9 and 2.8 fps. This is slower than the earlier sample. Worker upload,
 host scheduling, shader waits and resident hardware still need profiling.
 The reduction in returned bytes alone makes no claim about frame rate.
 
+The sparse transport checkpoint is 51bd0b840. Interactive staging now
+overlaps the contact reader and the hidden renderer. The [delayed failure
+probe](../tests/integration/physics/drive-residency.test.ts) kept the original
+ground and graphics after a ready upload. All 28 handoff and drive tests
+passed serially, including the foliage test that exceeded five seconds
+under concurrent load. Chromium published three shots and two spans at
+920 by 566 in 6278.4 / 2562 / 1587.8 ms. The graphics interval accounted for
+5466 / 2178.8 / 1274.3 ms over 15 / 8 / 6 slices. Upload CPU work alone was
+98.9 / 26.6 / 18.8 ms. First-hit and software-renderer latency remain open.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

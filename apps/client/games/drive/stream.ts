@@ -67,6 +67,18 @@ export function rollingWindow(
   initial: WindowLease,
 ) {
   const { stream, gateway, ground, notify } = args;
+  // Keep the latest accepted edit only. These timings include event-loop
+  // gaps, so a slow software renderer is distinguishable from upload CPU.
+  let lastBreach:
+    | Readonly<{
+        workerMs: number;
+        contactMs: number;
+        uploadMs: number;
+        uploadWorkMs: number;
+        uploadSlices: number;
+        commitMs: number;
+      }>
+    | undefined;
   // Session mutations never enter the shared page/template cache. Bound the total
   // separately so that driving away cannot grant unlimited historical storage.
   const cuts = new Map<string, { item: Instance; bytes: number }>();
@@ -194,7 +206,9 @@ export function rollingWindow(
       range.close();
       const controller = (cook = new AbortController());
       try {
+        const start = performance.now();
         const { delta, bytes } = await gateway.breach(target, hit, controller.signal);
+        const returned = performance.now();
         controller.signal.throwIfAborted();
         if (!delta.changed) return delta;
         const total = charge + bytes - (cuts.get(target.id)?.bytes ?? 0);
@@ -209,11 +223,28 @@ export function rollingWindow(
           ...frame,
           instances: frame.instances.map((prior) => (prior === target ? item : prior)),
         };
-        await sliced(ground.prepareBreach(next, item), controller.signal);
         args.graphics.prepareSky?.(next);
-        const staged = await stream.prepare(Promise.resolve(next), lease);
+        // Both readers consume the same immutable output. A contact yield
+        // need not delay GPU staging. Cancellation below revokes *both*
+        // when either reader fails, including a late budget rejection.
+        const render = stream
+          .prepare(Promise.resolve(next), lease, true)
+          .then((frame) => ({ frame, elapsed: performance.now() - returned }));
+        const contacts = sliced(ground.prepareBreach(next, item), controller.signal).then(
+          () => performance.now() - returned,
+        );
+        const [staged, contactMs] = await Promise.all([render, contacts]);
         controller.signal.throwIfAborted();
-        publish(staged);
+        const ready = performance.now();
+        publish(staged.frame);
+        lastBreach = {
+          workerMs: returned - start,
+          contactMs,
+          uploadMs: staged.elapsed,
+          uploadWorkMs: stream.stats?.workMs ?? 0,
+          uploadSlices: stream.stats?.slices ?? 0,
+          commitMs: performance.now() - ready,
+        };
         charge = total;
         cuts.set(item.id, { item, bytes });
         args.invalidate();
@@ -226,6 +257,10 @@ export function rollingWindow(
         updating = false;
         if (!closed) range = followCurrent();
       }
+    },
+    /** Last successful occurrence edit, measured in wall milliseconds. */
+    get lastBreach() {
+      return lastBreach;
     },
     get updating() {
       return updating;

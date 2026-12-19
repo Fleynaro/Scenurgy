@@ -19,6 +19,10 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
     const ms = Number(await canvas.getAttribute("data-breach-ms"));
     expect(ms).toBeGreaterThan(0);
     info.annotations.push({ type: "contact-to-publication-ms", description: String(ms) });
+    const stages = await canvas.getAttribute("data-breach-stages");
+    if (!stages) throw Error("Missing impact stage timings");
+    expect(stages).toMatch(/"uploadSlices":[1-9]/u);
+    info.annotations.push({ type: "impact-stages", description: stages });
   };
   const capture = async (name: string) => {
     const path = info.outputPath(name + ".png");

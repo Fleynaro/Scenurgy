@@ -262,7 +262,10 @@ it("updates materials in place and atomically replaces a paused signed page even
     expect(committed).toMatchObject({ ...settings, horizon: 0, hour: request.hour });
     expect(committed.lighting).toBeDefined();
     expect(ground.sample(x, z)?.y).toBe(0);
-    expect(generate).toHaveBeenLastCalledWith({ ...request, lod: 0, horizon: 0 }, expect.any(Function));
+    expect(generate).toHaveBeenLastCalledWith(
+      { ...request, lod: 0, horizon: 0 },
+      expect.any(Function),
+    );
     await expect(region.graphics.setGraphics(settings)).rejects.toThrow();
     for (let i = 0; i < 100 && region.updating; i++) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -297,6 +300,76 @@ it("updates materials in place and atomically replaces a paused signed page even
   } finally {
     end?.();
     readiness.mockRestore();
+    ground.dispose();
+    gateway.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+it("never publishes a ready impact when its delayed contact pass fails", async () => {
+  const request: WindowRequest = {
+    center: { x: 0, z: 0 },
+    radius: 0,
+    lod: 2,
+    hour: 15,
+    map: { version: 1, mode: "exterior", seed: 110, features: [] },
+  };
+  const engine = new NullEngine(),
+    scene = new Scene(engine),
+    gateway = new VectorGateway(1, producer),
+    ground = new ResidentGround();
+  const create = surfaces(scene, sampling("standard", engine.getCaps(), 600, 400, 1));
+  const stream = new WindowStream(create);
+  const publish = vi.fn();
+  const regionArgs = {
+    ground,
+    stream,
+    gateway,
+    request,
+    notify: () => undefined,
+    publish,
+    graphics: { current: () => ({ materials: "hd", resolution: "auto" }) as const, apply: vi.fn() },
+    invalidate: vi.fn(),
+  };
+  let dispose: (() => void) | undefined;
+  try {
+    const packet = await gateway.generate(request, () => undefined);
+    const target = packet.instances[0];
+    if (!target) throw Error("No simulated occurrence");
+    ground.replace(packet);
+    const before = ground.stats;
+    const initial = install(packet, create);
+    const region = rollingWindow(regionArgs, initial);
+    dispose = () => {
+      region.dispose();
+    };
+    // This schedule uses real handoff and publication. Only the worker result
+    // and delayed failure inside the contact iterator are injected.
+    vi.spyOn(gateway, "breach").mockResolvedValue({
+      delta: { meshes: target.meshes, changed: 1, panes: 0, debris: [] },
+      bytes: 24,
+    });
+    vi.spyOn(ground, "prepareBreach").mockImplementation(function* () {
+      for (let i = 0; i < 130; i++) yield;
+      throw Error("Rejected contact grid");
+    });
+    vi.spyOn(Mesh.prototype, "isReady").mockReturnValue(true);
+    const staging = vi.spyOn(stream, "prepare");
+    const result = region.breach(packet, target, { point: [0, 1, 0], radius: 1.75 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(staging).toHaveBeenCalledOnce();
+    for (let i = 0; i < 8; i++) stream.pump(true, true);
+    expect(publish).not.toHaveBeenCalled();
+    await expect(result).rejects.toThrow("Rejected contact grid");
+    expect(publish).not.toHaveBeenCalled();
+    expect(region.lastBreach).toBeUndefined();
+    expect(ground.stats).toEqual(before);
+    expect(Array.from(initial.binding.keys()).every((m) => m.isEnabled())).toBe(true);
+  } finally {
+    vi.restoreAllMocks();
+    dispose?.();
     ground.dispose();
     gateway.dispose();
     scene.dispose();

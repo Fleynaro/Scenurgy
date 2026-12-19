@@ -646,3 +646,21 @@ it("reuses untouched draws only at the identical occupied placement and replaces
  expect(draw.isDisposed()).toBe(true);
  scene.dispose();
 });
+
+it("starts an interactive replacement immediately but still respects the draw fence",async()=>{
+ const {stream,old,next,readiness,lookup}=sceneForTest();
+ const ready=stream.prepare(Promise.resolve(next),old,true);
+ await Promise.resolve();
+ // The deterministic clock charges four milliseconds per operation.
+ // One immediate slice can allocate the first draw but never warm it.
+ expect(stream.canUseSpareTime).toBe(true);
+ expect(lookup("new")?.isEnabled()).toBe(false);
+ expect(readiness).not.toHaveBeenCalled();
+ for(let i=0;i<32;i++)stream.pump(false,false);
+ expect(stream.needsDrain).toBe(true);
+ expect(readiness).not.toHaveBeenCalled();
+ for(let i=0;i<32;i++)stream.pump(false,true);
+ stream.commit(await ready);
+ expect(readiness).toHaveBeenCalledTimes(2);
+ expect(stream.stats?.slices).toBeGreaterThan(1);
+});
