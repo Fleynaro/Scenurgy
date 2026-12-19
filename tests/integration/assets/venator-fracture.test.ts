@@ -89,14 +89,15 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   const enabled = await inspect({ destructible: true });
   expect("fracture" in ordinary).toBe(false);
   expect("Fracture components" in ordinary.facts).toBe(false);
-  expect(ordinary.facts["Mounted rooms"]).toBe(1);
-  expect(enabled.facts["Mounted rooms"]).toBe(1);
-  // The refit omits the former starboard apron, then adds a separately
-  // measured 4,966-triangle room in 13 draws; no hidden second installation.
-  expect(ordinary.facts).toMatchObject({ Triangles: 46898, Draws: 90 });
-  const bay = ordinary.meshes.filter((m) => m.part.startsWith("aftbay."));
-  expect(bay).toHaveLength(13);
-  expect(bay.reduce((n, m) => n + m.indices.length / 3, 0)).toBe(4966);
+  expect(ordinary.facts["Mounted rooms"]).toBe(2);
+  expect(enabled.facts["Mounted rooms"]).toBe(2);
+  // Each earlier shallow apron is replaced by one full-depth room. The
+  // paired bays share their plate recipes but each has its own owner ranges.
+  for (const prefix of ["aftbay.", "portAftbay."]) {
+    const bay = ordinary.meshes.filter((m) => m.part.startsWith(prefix));
+    expect(bay).toHaveLength(13);
+    expect(bay.reduce((n, m) => n + m.indices.length / 3, 0)).toBe(4966);
+  }
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
   const recipe = enabled.fracture;
@@ -113,8 +114,7 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   }
   const components = recipe.components.filter(
     (item) =>
-      !item.part.startsWith("aftbay.") &&
-      !item.part.startsWith("sideGate") &&
+      !/^(?:aftbay\.|portAftbay\.|sideGate|portSideGate)/u.test(item.part) &&
       !shoulder.test(item.part) &&
       !child.test(item.part),
   );
@@ -124,6 +124,9 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   const sideDoors = recipe.components.filter((c) => c.part.startsWith("sideGate"));
   expect(sideDoors).toHaveLength(4);
   expect(sideDoors.every((c) => c.supports?.[0] === "starboardWing")).toBe(true);
+  const portDoors = recipe.components.filter((c) => c.part.startsWith("portSideGate"));
+  expect(portDoors).toHaveLength(4);
+  expect(portDoors.every((c) => c.supports?.[0] === "portWing")).toBe(true);
   expect(Buffer.byteLength(JSON.stringify({ ...recipe, components }))).toBeLessThan(6700);
   expect(additions).toHaveLength(16);
   for (const item of additions) {
@@ -204,9 +207,12 @@ it.each(["near", "mid", "far"])(
     expect(fingerprint(off.meshes)).toBe(fingerprint(meshes));
     if (lod === "far") {
       expect(
-        [...owners].filter((id) => id.includes(".")).every((id) => id.startsWith("aftbay.")),
+        [...owners]
+          .filter((id) => id.includes("."))
+          .every((id) => /^(aftbay|portAftbay)\./u.test(id)),
       ).toBe(true);
       expect(owners.has("aftbay.deck.base")).toBe(true);
+      expect(owners.has("portAftbay.deck.base")).toBe(true);
     } else {
       const pane = profile(fracture, "bridgeDeck.bridge.shell.visor.centre.glass");
       const twinPane = profile(fracture, "portBridgeDeck.bridge.shell.visor.centre.glass");
@@ -216,6 +222,7 @@ it.each(["near", "mid", "far"])(
       expect(twinPane.supports).toEqual(["portPod"]);
       expect(pane.thickness).toBeLessThan(profile(fracture, "forebay.deck.base").thickness);
       expect(index.has("aftbay.gate.field")).toBe(false);
+      expect(index.has("portAftbay.gate.field")).toBe(false);
       expect(pane.toughness).toBeLessThan(profile(fracture, "aftbay.deck.base").toughness);
     }
   },

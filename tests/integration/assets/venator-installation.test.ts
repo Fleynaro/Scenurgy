@@ -45,7 +45,7 @@ it("mounts owned triangle and material streams using actual rig-independent tran
   expect(mesh.part).toBe("leaf");
 });
 
-it("keeps the side hangar at every LOD; only optional decks and their cameras switch off", async () => {
+it("keeps both side hangars at every LOD; only optional decks and their cameras switch off", async () => {
   const all = await buildVenatorInspection({
     length: 1060,
     beam: 107,
@@ -54,13 +54,16 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
     includeInteriors: true,
     bayOpening: 57,
   });
-  expect(all.facts["Mounted rooms"]).toBe(4);
+  expect(all.facts["Mounted rooms"]).toBe(5);
   const cameras = all.cameraLocations ?? [];
   expect(cameras.map((camera) => camera.id)).toEqual([
     "forebay",
     "aftbay",
     "aftbay-approach",
     "aftbay-context",
+    "portAftbay",
+    "portAftbay-approach",
+    "portAftbay-context",
     "bridgeDeck",
     "bridgeDeck-bow",
     "bridgeDeck-exterior",
@@ -68,41 +71,48 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
     "portBridgeDeck-bow",
   ]);
   for (const { id, eye, target, owners } of cameras) {
+    const [prefix] = id.split("-");
+    if (!prefix) throw Error("Missing mounted room owner");
     const parts = all.meshes
-      .filter((mesh) => mesh.part.startsWith(id.split("-")[0] + "."))
+      .filter((mesh) => mesh.part.startsWith(prefix + "."))
       .flatMap((mesh) => mesh.surfaces?.map((range) => range.part) ?? []);
     expect(owners).toHaveLength(1);
-    expect(parts).toContain(owners?.[0]);
+    expect(parts).toContain(owners[0]);
     expect(eye.every(Number.isFinite) && target.every(Number.isFinite)).toBe(true);
-    // Rooms do not share an axis: the waist mouth visibly faces +X.
-    const forwardAxis = id.startsWith("aftbay") ? 0 : 2;
-    expect(
-      (target[forwardAxis] - eye[forwardAxis]) *
-        (id.startsWith("aftbay-") || id.endsWith("-exterior") ? -1 : 1),
-    ).toBeGreaterThan(0);
+    // Side rooms have opposite outward directions; the approach and context
+    // views look back into their respective openings from outside the hull.
+    const lateral = /^(aftbay|portAftbay)/u.test(id);
+    const bearing = id.startsWith("portAftbay") ? -1 : 1;
+    const axis = lateral ? 0 : 2;
+    const looksIn = (lateral && id.includes("-")) || id.endsWith("-exterior");
+    expect((target[axis] - eye[axis]) * bearing * (looksIn ? -1 : 1)).toBeGreaterThan(0);
   }
   const mounted = all.meshes.filter((m) =>
-    /^(forebay|aftbay|bridgeDeck|portBridgeDeck)\./.test(m.part),
+    /^(forebay|aftbay|portAftbay|bridgeDeck|portBridgeDeck)\./.test(m.part),
   );
-  for (const prefix of ["forebay", "aftbay", "bridgeDeck", "portBridgeDeck"])
+  for (const prefix of ["forebay", "aftbay", "portAftbay", "bridgeDeck", "portBridgeDeck"])
     expect(mounted.some((m) => m.part.startsWith(prefix + ".") && m.indices.length > 0)).toBe(true);
   const [plain, far, bareFar] = await Promise.all([
     buildVenatorInspection({ lod: "mid", includeInteriors: false, bayOpening: 57 }),
     buildVenatorInspection({ lod: "far", includeInteriors: true, bayOpening: 57 }),
     buildVenatorInspection({ lod: "far", includeInteriors: false, bayOpening: 57 }),
   ]);
-  expect(plain.facts["Mounted rooms"]).toBe(1);
-  expect(far.facts["Mounted rooms"]).toBe(1);
+  expect(plain.facts["Mounted rooms"]).toBe(2);
+  expect(far.facts["Mounted rooms"]).toBe(2);
   for (const ship of [plain, far]) {
     expect((ship.cameraLocations ?? []).map((c) => c.id)).toEqual([
       "aftbay",
       "aftbay-approach",
       "aftbay-context",
+      "portAftbay",
+      "portAftbay-approach",
+      "portAftbay-context",
     ]);
     expect(
       ship.meshes.filter((m) => /^(forebay|bridgeDeck|portBridgeDeck)\./.test(m.part)),
     ).toHaveLength(0);
-    expect(ship.meshes.filter((m) => m.part.startsWith("aftbay.")).length).toBeGreaterThan(0);
+    for (const prefix of ["aftbay.", "portAftbay."])
+      expect(ship.meshes.filter((m) => m.part.startsWith(prefix)).length).toBeGreaterThan(0);
   }
   expect(far.meshes).toEqual(bareFar.meshes);
   expect(far.facts.Triangles).toBeLessThan(Number(all.facts.Triangles));
@@ -110,23 +120,25 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
   expect(venatorInspectionCard.previousSettings?.[0]?.additions.includeInteriors).toBe(false);
 }, 30000);
 
-it("retains the hangar on the actual space-sim drawing, without a gallery preset", async () => {
+it("retains both side hangars on the actual space-sim drawing, without a gallery preset", async () => {
   const { default: drawing } = await import(
     "../../../asset-packs/star-wars/spacecraft/ships/venator/flight"
   );
   const card = await drawing.load();
   const ship = await card.build({ ...card.presets[0]?.values, lod: "far" });
-  expect(
-    ship.meshes.some((mesh) => mesh.surfaces?.some((r) => r.part === "aftbay.deck.base")),
-  ).toBe(true);
+  for (const prefix of ["aftbay", "portAftbay"])
+    expect(
+      ship.meshes.some((mesh) => mesh.surfaces?.some((r) => r.part === prefix + ".deck.base")),
+    ).toBe(true);
   expect(
     ship.meshes.some((mesh) => mesh.surfaces?.some((r) => r.part.startsWith("bridgeDeck."))),
   ).toBe(false);
-  expect(
-    ship.meshes
-      .filter((mesh) => mesh.nonSolid)
-      .some((m) => m.surfaces?.every((r) => r.part === "aftbay.gate.field")),
-  ).toBe(true);
+  for (const prefix of ["aftbay", "portAftbay"])
+    expect(
+      ship.meshes
+        .filter((mesh) => mesh.nonSolid)
+        .some((m) => m.surfaces?.every((r) => r.part === prefix + ".gate.field")),
+    ).toBe(true);
 });
 
 it("looks through the installed dorsal and lateral mouths rather than through hull walls", async () => {
@@ -196,45 +208,43 @@ it("keeps one continuous aperture on both waists with and without the mounted ro
       for (const z of [-151, -87]) expect(hit(116, z, 4)).toBe(true);
       // Same 18 m clear height, with a closed face immediately beyond
       // each edge. An omitted or doubled lower/upper strip fails here.
-      const occupied = s > 0;
       for (const sign of [-1, 1]) {
         // The installed room has its own 0.4 m metal trim at the seal.
-        expect(hit(116, -119, 4, sign * (occupied ? 8.5 : 8.95))).toBe(false);
+        expect(hit(116, -119, 4, sign * 8.5)).toBe(false);
         expect(hit(116, -119, 4, sign * 9.57)).toBe(true);
         expect(hit(116, -119, 4, sign * 15)).toBe(true);
       }
-      expect(hit(93, -119, 0.7)).toBe(!occupied);
-      if (occupied) {
-        // Long, held-out samples span the exterior recess, former false back
-        // and occupied room. A hole without a floor or bulkhead must also fail.
-        for (const z of [-131.1, -119.4, -107.7])
-          for (const y of [-3.4, 0.6, 3.2]) expect(hit(94, z, 32, y)).toBe(false);
-        const deck = ship.meshes.filter((m) => m.part.startsWith("aftbay."));
-        const field = deck.filter((m) => m.surfaces?.some((r) => r.part === "aftbay.gate.field"));
-        expect(field).toHaveLength(1);
-        expect(field[0]?.nonSolid).toBe(true);
-        const physical = ship.meshes.filter((m) => !m.background && !m.nonSolid);
-        expect(
-          blocked(
-            physical,
-            [94 * transverse, (centre + 1.4) * scale, -119.4 * scale],
-            [1, 0, 0],
-            32 * transverse,
-          ),
-        ).toBe(false);
-        expect(hit(41, -108.2, 1.7)).toBe(true);
-        expect(
-          blocked(
-            deck,
-            [78 * transverse, (centre - 9) * scale, -119 * scale],
-            [0, 1, 0],
-            0.15 * scale,
-          ),
-        ).toBe(true);
-        expect(
-          blocked(deck, [78 * transverse, -9 * scale, -119 * scale], [0, 1, 0], 0.15 * scale),
-        ).toBe(false);
-      }
+      expect(hit(93, -119, 0.7)).toBe(false);
+      // Long, held-out samples span the exterior recess, former false back
+      // and occupied room. A hole without a floor or bulkhead must also fail.
+      for (const z of [-131.1, -119.4, -107.7])
+        for (const y of [-3.4, 0.6, 3.2]) expect(hit(94, z, 32, y)).toBe(false);
+      const bay = s < 0 ? "portAftbay" : "aftbay";
+      const deck = ship.meshes.filter((m) => m.part.startsWith(bay + "."));
+      const field = deck.filter((m) => m.surfaces?.some((r) => r.part === bay + ".gate.field"));
+      expect(field).toHaveLength(1);
+      expect(field[0]?.nonSolid).toBe(true);
+      const physical = ship.meshes.filter((m) => !m.background && !m.nonSolid);
+      expect(
+        blocked(
+          physical,
+          [s * 94 * transverse, (centre + 1.4) * scale, -119.4 * scale],
+          [1, 0, 0],
+          32 * transverse,
+        ),
+      ).toBe(false);
+      expect(hit(41, -108.2, 1.7)).toBe(true);
+      expect(
+        blocked(
+          deck,
+          [s * 78 * transverse, (centre - 9) * scale, -119 * scale],
+          [0, 1, 0],
+          0.15 * scale,
+        ),
+      ).toBe(true);
+      expect(
+        blocked(deck, [s * 78 * transverse, -9 * scale, -119 * scale], [0, 1, 0], 0.15 * scale),
+      ).toBe(false);
     }
   }
 }, 30000);
@@ -258,7 +268,7 @@ it("keeps cladding batched and bounded at maximum panel and shutter density", as
     const { meshes: complete } = await buildVenatorInspection(input);
     // This budget belongs to ship cladding, not the separately budgeted room.
     const meshes = complete.filter(
-      (m) => !m.part.startsWith("aftbay.") && !m.part.startsWith("sideGate"),
+      (m) => !/^(?:aftbay\.|portAftbay\.|sideGate|portSideGate)/u.test(m.part),
     );
     expect(meshes.length).toBeLessThanOrEqual(draws);
     expect(meshes.reduce((n, m) => n + m.indices.length / 3, 0)).toBeLessThan(cap);

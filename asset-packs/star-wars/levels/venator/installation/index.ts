@@ -15,6 +15,7 @@ import { metres } from "../../../spacecraft/ships/cruiser/mesh";
 import previous from "../../../spacecraft/ships/venator/gallery";
 import {
   pairedBridgeMount,
+  sideHangarMount,
   venatorMounts,
   type VenatorMount,
 } from "../../../spacecraft/ships/venator/mounts";
@@ -28,7 +29,7 @@ import {
 import type { VenatorRoom } from "./fracture";
 import { installRoom } from "./placement";
 import { flightDeckDoors } from "./shutters";
-import { starboardBayDoors } from "./side-doors";
+import { sideBayDoors } from "./side-doors";
 import { buildVenatorInspectionHull } from "./hull";
 import { bridgeFrames } from "../replacement-bridge/cameras";
 import { flightStudy } from "../study";
@@ -80,7 +81,7 @@ const refitFields: readonly GalleryField[] = [
     kind: "toggle",
     key: "includeInteriors",
     label: "Generate interiors",
-    help: "Add the dorsal main hangar and both surveyed command bridges at Near/Mid detail. The starboard side hangar is already installed on every ship.",
+    help: "Add the dorsal main hangar and both surveyed command bridges at Near/Mid detail. Both side hangars are already installed on every ship.",
     group: "Interiors",
   },
 ];
@@ -165,7 +166,8 @@ function installed(
     // asset shares neither that camera nor its single plane, so it only keeps
     // the authored PBR finish. No texture reflects from ship-space y=0.
     if (!("planarReflection" in draw)) return draw;
-    const { planarReflection: _localOnly, ...solid } = draw;
+    const solid = { ...draw };
+    Reflect.deleteProperty(solid, "planarReflection");
     return solid;
   });
   // Apply local scaling before rotating the eye and target, as for room vertices.
@@ -191,11 +193,12 @@ function installed(
   // on a gallery model. This camera is not a gameplay spawn or teleport.
   // This oblique exterior approach shares the occurrence frame: changing
   // ship length or beam never leaves the camera pointed at the old location.
+  const side = id === "aftbay" ? "Starboard" : id === "portAftbay" ? "Port" : undefined;
   const approach: GalleryCameraLocation | undefined =
-    id === "aftbay" && witness
+    side && witness
       ? {
-          id: "aftbay-approach",
-          label: "Starboard hangar approach",
+          id: id + "-approach",
+          label: side + " hangar approach",
           description:
             "Outside the waist below the command island, looking through the side entrance.",
           eye: point([-30, 21, 100]),
@@ -204,23 +207,24 @@ function installed(
           owners: [witness.part],
         }
       : undefined;
-  const flank: GalleryCameraLocation | undefined = approach
-    ? {
-        ...approach,
-        id: "aftbay-context",
-        label: "Starboard hangar · hull context",
-        description:
-          "The side entrance sits below the twin towers between the forward shoulder and the flared aft wing.",
-        eye: point([-145, 128, 337]),
-        target: point([-18, 19, 0]),
-        fov: 0.97,
-      }
-    : undefined;
+  const flank: GalleryCameraLocation | undefined =
+    approach && side
+      ? {
+          ...approach,
+          id: id + "-context",
+          label: side + " hangar · hull context",
+          description:
+            "The side entrance sits below the twin towers between the forward shoulder and the flared aft wing.",
+          eye: point([-145, 128, 337]),
+          target: point([-18, 19, 0]),
+          fov: 0.97,
+        }
+      : undefined;
   return { id, meshes, parts: room.construction.parts, camera, approach, flank, point };
 }
 
 /** @param input - Validated Models assignments, also accepted as sparse overrides.
- * @returns The actual refit hull and its permanent depth-placed side hangar, plus optional deck
+ * @returns The actual refit hull and its two permanent depth-placed side hangars, plus optional deck
  * modules. The separately walkable level is not the exterior draw packet. */
 export async function buildVenatorInspection(input: GalleryValues = {}) {
   const first = previous.presets[0];
@@ -236,14 +240,19 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     ...requested,
     includeInteriors: enabled,
     reserveSideHangar: true,
+    reservePortHangar: true,
     pairedBridge: enabled,
   };
   const exterior = await buildVenatorInspectionHull(lod, adjusted, Number(seed));
 
   const rooms = await buildInteriors(lod, adjusted, enabled);
-  const sideDoors = starboardBayDoors(adjusted, lod);
+  const sideDoors = ([1, -1] as const).map((side) => sideBayDoors(adjusted, lod, side));
   const dorsal = flightDeckDoors(adjusted);
-  const meshes = [...exterior.meshes, ...rooms.flatMap((room) => room.meshes), ...sideDoors.meshes];
+  const meshes = [
+    ...exterior.meshes,
+    ...rooms.flatMap((room) => room.meshes),
+    ...sideDoors.flatMap(({ meshes }) => meshes),
+  ];
   // Ribs belong to the original model, never a patch spawned by an impact.
   // Keep draw order identical to the worker's temporary destructible rebuild.
   const frame = frameDensity
@@ -261,7 +270,10 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     : undefined;
   return {
     ...exterior,
-    mechanisms: { ...dorsal, controls: [...dorsal.controls, sideDoors.control] },
+    mechanisms: {
+      ...dorsal,
+      controls: [...dorsal.controls, ...sideDoors.map(({ control }) => control)],
+    },
     ...(fracture && { fracture }),
     presentation: "space" as const,
     cameraLocations: rooms.flatMap((room) => {
@@ -307,20 +319,21 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
       "Resident bytes": bytes,
       "Mounted rooms": rooms.length,
       "Starboard hangar": "Installed in side waist",
+      "Port hangar": "Installed in side waist",
       "Command bridges": enabled ? "Port + starboard, in upper pods" : "Closed exterior shells",
       Interiors: enabled
         ? "Mounted"
         : requested.includeInteriors
-          ? "Side hangar only at far LOD"
-          : "Side hangar only",
+          ? "Side hangars only at far LOD"
+          : "Side hangars only",
     },
   };
 }
 
 async function buildInteriors(lod: 0 | 1 | 2, parameters: VenatorRefitParameters, decks: boolean) {
   const mounts = venatorMounts(parameters);
-  // One side bay, fixed to its machined opening at every distance. The Far
-  // module keeps the aperture, working floor and back wall without fine stock.
+  // Build once, then mount at both machined openings with opposite proper
+  // rotations. At Far, the full working floor and crew bulkhead still exist.
   const { buildVenatorAftHangar, buildVenatorMainHangar } = await import("../hangars");
   const aft = await buildVenatorAftHangar(lod);
   const bay = installed(
@@ -331,7 +344,15 @@ async function buildInteriors(lod: 0 | 1 | 2, parameters: VenatorRefitParameters
     "Starboard hangar · inside",
     "On the landing deck below the command island, looking out through the starboard waist.",
   );
-  if (!decks || lod === 2) return [bay];
+  const portBay = installed(
+    "portAftbay",
+    aft,
+    sideHangarMount(parameters, -1),
+    flightStudy(aft.plan),
+    "Port hangar · inside",
+    "On the landing deck below the command island, looking out through the port waist.",
+  );
+  if (!decks || lod === 2) return [bay, portBay];
   const { buildVenatorReplacementBridge } = await import("../replacement-bridge");
   // Generate one procedural room at the requested detail and mount it twice.
   // Immutable material and index buffers are shared; transformed positions,
@@ -350,6 +371,7 @@ async function buildInteriors(lod: 0 | 1 | 2, parameters: VenatorRefitParameters
       "Inside the dorsal flight deck, looking ahead along the flight lane.",
     ),
     bay,
+    portBay,
     installed(
       "bridgeDeck",
       bridge,
@@ -372,7 +394,7 @@ async function buildInteriors(lod: 0 | 1 | 2, parameters: VenatorRefitParameters
 export const venatorInspectionCard: GalleryBuilder = {
   ...previous,
   description:
-    "Inspect the permanent starboard side hangar below the command island. The dorsal flight deck and both upper bridge interiors are optional.",
+    "Inspect both permanent side hangars below the command island. The dorsal flight deck and both upper bridge interiors are optional.",
   fields,
   previewImage: new URL("../../../spacecraft/ships/venator/refit-flight.jpg", import.meta.url).href,
   previousSettings: [

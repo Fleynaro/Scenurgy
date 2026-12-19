@@ -15,6 +15,7 @@ import {
   mountedAft,
   pairedBridgeDatum,
   pairedBridgeMount,
+  sideHangarMount,
   venatorDatums,
   venatorMounts,
   venatorSockets,
@@ -58,6 +59,8 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
   const [aftX, aftY, aftZ] = mountedAft;
   const { width: aftWidth, depth: aftDepth, height: aftHeight } = venatorSockets.aft;
   const edge = leafEdge(p.bayOpening);
+  const portFitted = p.reservePortHangar === true;
+  const starboardFitted = p.includeInteriors || p.reserveSideHangar === true;
   // Split at all real interfaces before generating any proxy. A whole-hull
   // solid, even if invisible, would block both entrances and the open bay.
   const stations = Array.from(
@@ -89,14 +92,21 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
           : undefined;
     const bottom = pocket ? pocketY(pocket, p.ventralRecess) : bellyY(s);
     const fore = s > well.back && s < well.front;
-    const lateral = p.includeInteriors && Math.abs(s - aftZ) < aftWidth / 2;
+    const lateral = (portFitted || starboardFitted) && Math.abs(s - aftZ) < aftWidth / 2;
     const key = "station" + String(i);
-    const low = (lateral ? aftY : floorY) - (p.includeInteriors ? 0.24 : 0);
+    // Match the room's physical floor base 0.24 m below the usable landing surface.
+    const low = lateral ? aftY - 0.24 : floorY - (p.includeInteriors ? 0.24 : 0);
     box("hull", key, [-w, bottom, z], [w, fore || lateral ? low : h, f]);
     if (lateral) {
       const inset = aftX - aftDepth / 2;
-      box("hull", "back" + key, [-w, low, z], [inset, h, f]);
-      box("hull", "top" + key, [inset, aftY + aftHeight, z], [w, h, f]);
+      // Only the occupied side voids cut into the centre section. Preserve the
+      // central web between them; it also separates independently damaged bays.
+      const portBack = portFitted ? -inset : -w;
+      const starboardBack = starboardFitted ? inset : w;
+      box("hull", "back" + key, [portBack, low, z], [starboardBack, h, f]);
+      if (portFitted) box("hull", "portTop" + key, [-w, aftY + aftHeight, z], [portBack, h, f]);
+      if (starboardFitted)
+        box("hull", "top" + key, [starboardBack, aftY + aftHeight, z], [w, h, f]);
     }
     for (const sign of [-1, 1]) {
       const part = sign < 0 ? "portWing" : "starboardWing";
@@ -104,12 +114,12 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       const side = (owner: string, id: string, x: number, X: number, y: number, Y: number) => {
         box(owner, id, [sign < 0 ? -X : x, y, z], [sign < 0 ? -x : X, Y, f]);
       };
-      if (lateral && sign > 0) {
+      if (lateral && (sign > 0 ? starboardFitted : portFitted)) {
         side(part, "lower" + key, w, r, -e, low);
         side(part, "upper" + key, w, r, aftY + aftHeight, crown);
       } else if (Math.abs(s - aftZ) < venatorSockets.aft.clearWidth / 2) {
-        // The shallow recess is also empty in the physical proxy. The starboard
-        // installation above instead continues all the way through the wing.
+        // An unfitted shell still has an empty shallow reveal. Actual room
+        // clearance above extends through the wing to the inboard crew bulkhead.
         side(part, key, inset, waistBack, -e, crown);
         side(part, "sill" + key, waistBack, r, -e, aftY);
         side(part, "lintel" + key, waistBack, r, aftY + venatorSockets.aft.clearHeight, crown);
@@ -187,9 +197,9 @@ function attachments(p: VenatorRefitParameters): AttachmentPort[] {
       tolerance: 0.001,
     },
   ];
-  if (!p.includeInteriors) return ports;
   const mounts = venatorMounts(p);
   for (const name of ["main", "aft", "bridge"] as const) {
+    if (!p.includeInteriors && !(name === "aft" && p.reserveSideHangar)) continue;
     const { position, yaw } =
       name === "bridge" && p.pairedBridge ? pairedBridgeMount(p, 1) : mounts[name];
     ports.push({
@@ -210,7 +220,21 @@ function attachments(p: VenatorRefitParameters): AttachmentPort[] {
       },
     });
   }
-  if (p.pairedBridge) {
+  if (p.reservePortHangar) {
+    ports.push({
+      id: local("portAftMount"),
+      part: local("portWaistFrame"),
+      contract: starKey(socketNames.aft),
+      version: 1,
+      required: true,
+      tolerance: 0.001,
+      pose: {
+        position: sideHangarMount(p, -1).position,
+        rotation: [0, -Math.SQRT1_2, 0, Math.SQRT1_2],
+      },
+    });
+  }
+  if (p.includeInteriors && p.pairedBridge) {
     ports.push({
       id: local("portBridgeMount"),
       part: local("portPod"),

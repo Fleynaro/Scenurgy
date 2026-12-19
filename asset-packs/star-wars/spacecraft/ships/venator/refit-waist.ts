@@ -99,7 +99,7 @@ function services(m: RefitSkin, start: number, stop: number, seed: number, tier:
   }
 }
 
-/** @param m - Selected wing. @param fitted - Only the actual starboard room
+/** @param m - Selected wing. @param fitted - An occupied side room
  * owns the return past the seal. Otherwise draw a shallow, open-ended reveal
  * with a real deck, overhead and rear service wall; never a flat split grille.
  */
@@ -203,14 +203,17 @@ function collar(m: RefitSkin, fitted: boolean) {
 
 /** @param m - Refit hull writer. @param seed - Stable panel addresses.
  * @param side - Mirror indicator supplied by the assembly job. The reflected
- * wing carries the same opening, not a second instance of the occupied room.
+ * wing carries the same collar; the corresponding recipe reserves its own room.
  */
 export function refitWing(m: RefitSkin, seed: number, side: number) {
   const port = side < 0,
     owner = port ? "portWing" : "starboardWing";
-  // The composite always mates the side room at this notch, independently
-  // of the bridge and dorsal shutters. A bare v2 shell retains its own reveal.
-  const fitted = !port && (m.fitted || m.params.reserveSideHangar === true);
+  // A reserved bay has its own floor, roof and chamfered threshold. Stop the
+  // exterior here: the historical deep apron would become a false bulkhead
+  // inside the installed room, even at Far. Unreserved v2 shells keep it.
+  const fitted = port
+    ? m.params.reservePortHangar === true
+    : m.fitted || m.params.reserveSideHangar === true;
   const bank = (a: number, b: number, tier: -1 | 0 | 1 = 0) => {
     m.use(port ? "portServiceBank" : "starboardServiceBank");
     services(m, a, b, seed ^ (port ? 0xe9dc : 0x27ca), tier);

@@ -189,6 +189,7 @@ bind([0.06, 0.025, 0.1, 0, [0.12, 0.23, 0.29]], "field");
 const roomAnchors = {
   forebay: ["hull"],
   aftbay: ["starboardWing"],
+  portAftbay: ["portWing"],
   bridgeDeck: ["starboardPod"],
   portBridgeDeck: ["portPod"],
 } as const satisfies Record<string, readonly ShellPart[]>;
@@ -284,7 +285,9 @@ export function venatorFracture(
 
   for (const [part, [stock, support]] of Object.entries(shellStock(p))) add(part, stock, support);
   for (const part of driveParts) add(part, drive, ["hull", "engines"]);
-  for (const part of sideDoorParts) add(part, casing, "starboardWing");
+  for (const side of [-1, 1] as const)
+    for (const part of sideDoorParts(side))
+      add(part, casing, side < 0 ? "portWing" : "starboardWing");
   for (const room of rooms) {
     const anchor = roomAnchors[room.id];
     if (!visible.has(anchor[0])) throw Error("Missing Venator room mount: " + room.id);
@@ -320,7 +323,8 @@ export function venatorFracture(
   const clearances = [
     { min: metres(p, [-width, mainY, mainZ - depth]), max: metres(p, [width, 100, mainZ + depth]) },
     ...([-1, 1] as const).map((side) => {
-      const fitted = side === 1 && rooms.some((room) => room.id === "aftbay");
+      const id: VenatorRoom = side < 0 ? "portAftbay" : "aftbay";
+      const fitted = rooms.some((room) => room.id === id);
       const limit = fitted ? aftX - aft.depth / 2 : waistBack;
       const half = (fitted ? aft.width : aft.clearWidth) / 2;
       return {

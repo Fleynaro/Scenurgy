@@ -107,6 +107,7 @@ it.each([
     expect(base.mechanisms.controls.map((c) => c.id)).toEqual([
       "mainHangarDoors",
       "starboardHangarDoors",
+      "portHangarDoors",
     ]);
     expect(base.mechanisms.controls[0]).toMatchObject({ ...address, initial: initial / 100 });
     const drive = createMechanismState(base.mechanisms);
@@ -118,6 +119,8 @@ it.each([
       drive.setTarget(address, target / 100, tick);
       tick += 240;
       expect(drive.read(address, tick)).toMatchObject({ current: target / 100, moving: false });
+      for (const id of ["portHangarDoors", "starboardHangarDoors"])
+        expect(drive.read({ id }, tick)).toMatchObject({ current: 1, moving: false });
       const reference = target === initial ? base : await build(target);
       expect(fingerprint(reference.meshes)).toEqual(before);
       const doors = project(

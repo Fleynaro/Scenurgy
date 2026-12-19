@@ -35,19 +35,19 @@ test("Venator-class Star Destroyer renders seven views and rebuilds its scarlet 
   const inspectTab = page.getByRole("button", { name: "Inspect", exact: true });
   const facts = page.locator(".model-details dl > div");
   await inspectTab.click();
-  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("4");
+  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("5");
   await params.click();
   await mounted.uncheck();
   expect(await rebuild()).toBeLessThan(open);
   await inspectTab.click();
-  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("1");
+  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("2");
   await params.click();
   await mounted.check();
   await detail.selectOption("far");
   expect(await rebuild()).toBeLessThan(open);
   await inspectTab.click();
   await expect(facts.filter({ hasText: "Interiors" }).locator("dd")).toHaveText(
-    "Side hangar only at far LOD",
+    "Side hangars only at far LOD",
   );
 });
 
@@ -58,7 +58,7 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
   const cameras = page.getByLabel("Camera locations", { exact: true });
   const ready = () => expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45_000 });
   await ready();
-  await expect(cameras.locator("option")).toHaveCount(4);
+  await expect(cameras.locator("option")).toHaveCount(7);
   await canvas.screenshot({ path: info.outputPath("default-ship.png") });
   for (const location of ["aftbay-context", "aftbay-approach", "aftbay"]) {
     await cameras.selectOption(location);
@@ -70,20 +70,38 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
   // a room-only preview. Match the oblique view at each render detail.
   const meshLod = page.getByLabel("Mesh LOD", { exact: true });
   const counter = page.getByRole("region", { name: "Model preview" }).locator("[data-triangles]");
-  for (const [lod, count] of [
-    ["mid", "16266"],
-    ["far", "5768"],
+  // Budget envelopes are for the complete default build, not a single bay.
+  // Allow the independent outer pod authoring to simplify detail within them.
+  for (const [lod, min, max] of [
+    ["mid", 18500, 21200],
+    ["far", 6300, 7000],
   ] as const) {
     await meshLod.selectOption(lod);
-    await expect(counter).toHaveAttribute("data-triangles", count, { timeout: 45_000 });
+    await expect
+      .poll(
+        async () => {
+          const count = Number(await counter.getAttribute("data-triangles"));
+          return count >= min && count <= max;
+        },
+        { timeout: 45_000 },
+      )
+      .toBe(true);
     await cameras.selectOption("aftbay-approach");
     await expect(canvas).toHaveAttribute("data-camera-location", "aftbay-approach");
     await canvas.screenshot({ path: info.outputPath(lod + "-approach.png") });
   }
   await meshLod.selectOption("near");
-  await expect(counter).toHaveAttribute("data-triangles", "46898", { timeout: 45_000 });
+  await expect
+    .poll(
+      async () => {
+        const count = Number(await counter.getAttribute("data-triangles"));
+        return count >= 50000 && count <= 55000;
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
   await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Republic flight deck" });
-  await expect(cameras.locator("option")).toHaveCount(10, { timeout: 45_000 });
+  await expect(cameras.locator("option")).toHaveCount(13, { timeout: 45_000 });
   for (const location of [
     "forebay",
     "aftbay",

@@ -98,9 +98,8 @@ class Girders extends PanelWriter<VenatorRefitParameters, Finish> {
   }
 }
 
-// The side room is rotated into the starboard wing; keep its complete
-// width free of ribs on BOTH sides, including the shallow port entrance.
-// No structure may pass across the mouth or through the crew passage.
+// Both full side rooms are rotated into the wings. Keep their complete
+// width free of ribs; no structure may pass across either mouth or crew passage.
 const sideRoom = venatorSockets.aft.width / 2 + 5;
 const waist = venatorDatums.aft[2];
 const inner = venatorSockets.main.width / 2 + 3.5;

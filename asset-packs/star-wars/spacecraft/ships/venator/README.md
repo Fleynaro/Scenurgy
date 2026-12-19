@@ -40,7 +40,7 @@ camera with just starboard station 3 changed (rotation 0.79, elevation
 The [refit hull](refit.ts) corrects the keel plating and red recognition
 strip, inset belly openings and the dorsal shutter assembly against the
 [new reference set](https://github.com/Fleynaro/WorldGen/tree/ec24fa26addc8b4c02138ca23afe01235c11b667/model_references/star_wars/Venator-class%20Star%20Destroyer).
-The starboard waist mouth and command window band accept the corresponding
+Both waist mouths and the command window bands accept the corresponding
 [interior modules](../../../levels/venator/README.md).
 
 ![Four separate shoulder mounts and blue inset deck fixtures above the waist](refit-shoulder-hd.jpg)
@@ -66,8 +66,10 @@ walkable Levels route retain their own original floor datums.
 
 ![Port flank with a single uninterrupted bay, chamfered rim and recessed equipment runs](refit-waist-hd.jpg)
 
-Both flanks have one clear entrance apiece. On the exterior-only model,
-a shallow deck and recessed service wall give the opening depth. The
+Both flanks have one clear entrance apiece. A bare refit hull without
+room reservations retains shallow decks and recessed service walls. In Models
+and the flight visual asset, [both hangars are permanently fitted](../../../levels/venator/installation/README.md).
+The
 [waist builder](refit-waist.ts) preserves the chamfered frame, guiding
 lights and continuous lips. It removes the repeated full-height dividers
 along the entire service run, including the aft slopes.
@@ -80,7 +82,7 @@ sleeves, louvers, stepped hatches and clusters of separate lenses to
 each change of sweep. **Seed** changes their addresses. **Panel density**
 controls extra fittings. **Running lights** switches the actual emissive
 lenses, not a painted halo: [same camera with lights off](refit-quiet.jpg).
-The visible front remains open to the side hangar throughout.
+The visible fronts remain open to their respective side hangars throughout.
 
 [Medium](refit-mid.jpg) drops the returns and fine seams.
 [Far](refit-far.jpg) keeps the silhouette and recess without service
@@ -89,9 +91,11 @@ patches. Exterior-only Medium and Far use 12,620 and 4,566 triangles in
 domains). A stationary plate and a retracting rib may share paint; the
 renderer may not move both by transforming their original material batch.
 
-In Models, **Generate interiors** mounts both hangars and the bridge at
-Near or Medium. Far retains the exterior only. **Initial hangar opening** sets
-the initial percentage of both red leaves, with or without mounted rooms. **Ventral receiver depth**, **Ventral insignia** and
+In Models, **Generate interiors** adds the dorsal flight deck and both upper
+bridge interiors at Near or Medium. Both lateral hangars remain mounted at
+all LODs, even when the toggle is off. Their individual door drives are under
+**Interact**. **Initial hangar opening** sets the initial position of the red
+dorsal leaves only. **Ventral receiver depth**, **Ventral insignia** and
 **Dorsal door ribs** are independent exterior controls. Scale changes
 move the installation datums with the hull; the standalone level remains
 a separate builder in its own metres.

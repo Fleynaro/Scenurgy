@@ -5,7 +5,8 @@ import type { VenatorParameters } from "./parameters";
 
 /** Reference drawing in metres at length 1000, +Z forward, +Y up. All origins
  * are finished floor centres, not the centres of the bounding volumes. The
- * second bay faces the starboard waist, not the stern drive bank. */
+ * original lateral datum is the positive-X mount below the starboard tower.
+ * The port room uses the opposite flank, not the stern drive bank. */
 export const venatorDatums = {
   main: [0, -9, 218],
   aft: [78, -9, -119],
@@ -32,6 +33,9 @@ const [waistX, , waistZ] = venatorDatums.aft;
 export const waistCentreY = waistRise(waistZ) / 2;
 export const mountedAft: Vec3 = [waistX, waistCentreY - venatorSockets.aft.clearHeight / 2, waistZ];
 
+/** Port (-1) and starboard (+1), following the ship's transverse axis. */
+export type SideHangarSide = -1 | 1;
+
 /** Drawing-space bulkhead of the exterior-only service recess. The lightweight
  * reveal ends before the wing root. It is not another occupied hangar. */
 export const waistBack = venatorDatums.aft[0] + venatorSockets.aft.depth / 2 - 22;
@@ -43,7 +47,7 @@ export const waistBack = venatorDatums.aft[0] + venatorSockets.aft.depth / 2 - 2
 export interface VenatorMount {
   /** Finished floor centre in physical ship metres. */ readonly position: Vec3;
   /** Dimensionless local XYZ stretch relative to the reference ship. */ readonly scale: Vec3;
-  /** Front bearing in degrees about +Y. */ readonly yaw: 0 | 90 | 180;
+  /** Front bearing in degrees about +Y. */ readonly yaw: -90 | 0 | 90 | 180;
 }
 
 type Dimensions = Pick<VenatorParameters, "length" | "beam" | "bridgeHeight">;
@@ -92,6 +96,18 @@ export function pairedBridgeMount(p: Dimensions, side: -1 | 1): VenatorMount {
   return { position: metres(p, [cx, 44 + (cy - 44) * k, cz]), scale: [x, y * k, z], yaw: 180 };
 }
 
+/** @param p - Physical hull proportions.
+ * @param side - Port (-1) or starboard (+1).
+ * @returns A proper right-handed side room transform, with its local +Z gate
+ * facing that flank and its original markings, normals and winding intact. */
+export function sideHangarMount(p: Dimensions, side: SideHangarSide): VenatorMount {
+  const [x, y, z] = metres(p, [1, 1, 1]);
+  const [cx, cy, cz] = mountedAft;
+  // Local width is along ship Z after the quarter-turn. Apply the beam
+  // factor to room depth, not width. A negative scale would mirror labels.
+  return { position: metres(p, [side * cx, cy, cz]), scale: [z, y, x], yaw: side < 0 ? -90 : 90 };
+}
+
 /** @param p - Validated exterior proportions, shared with the skin writer.
  * @returns Physical mounts. The paired pylons stretch above their common
  * Y=44 shoulder, rather than stretching the entire ship about its origin.
@@ -102,7 +118,7 @@ export function venatorMounts(p: Dimensions) {
   const k = p.bridgeHeight / 100;
   return {
     main: { position: metres(p, venatorDatums.main), scale: [x, y, z], yaw: 0 },
-    aft: { position: metres(p, mountedAft), scale: [z, y, x], yaw: 90 },
+    aft: sideHangarMount(p, 1),
     bridge: { position: metres(p, [bx, 44 + (by - 44) * k, bz]), scale: [x, y * k, z], yaw: 0 },
   } as const satisfies Record<keyof typeof venatorSockets, VenatorMount>;
 }
