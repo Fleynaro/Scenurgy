@@ -120,7 +120,9 @@ export function pilotDeck(
     // windshield. No emissive surface is introduced if lamps are absent.
     const centre: Vec3 = [k * 0.304, 1.127, -0.372];
     const face = panelFrame(centre, add(centre, [-k * 0.012, 0.018, -0.032]));
-    const readout = sculpt
+    // The replacement deck supplies independent glass. Omitting the obsolete
+    // dial here prevents its shared metal casting from covering the live face.
+    const readout = sculpt && !fit.replacementDeck
       ? dial(
           centre,
           face.at(0, 0, 0.022),

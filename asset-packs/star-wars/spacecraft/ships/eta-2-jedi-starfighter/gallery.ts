@@ -158,7 +158,7 @@ const stockFlightCard = {
  * @param context - Optional mesh quality; kept out of the airframe recipe.
  * @returns A single furnished model. The same control and socket pass runs
  * on every tier, so installing a finer fascia cannot drop live mechanisms. */
-async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
+async function buildShip(values: GalleryValues, context?: GalleryBuildContext, replaceDeck=false) {
   const { lod = "near", ...raw } = values,
     resident = { ...astromechDefaults },
     airframe: Record<string, string | number | boolean> = {};
@@ -171,7 +171,7 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
   // to close through a mounted chassis. A vacant bay is open by default.
   airframe.cover = !resident.astromech && (airframe.cover ?? false);
   airframe.collar = resident.astromech && (airframe.collar ?? true);
-  const p = decodeActis(airframe),
+  const p = decodeActis(replaceDeck?{...airframe,replacementDeck:true}:airframe),
     k = p.length / 5.47,
     level = levels.findIndex((v) => v.value === lod);
   const motion = galleryArticulation([
@@ -248,7 +248,7 @@ function withLiveDeck(stock:GalleryBuilder, frame:"source"|"flight"):GalleryBuil
   const run=async(values:GalleryValues,context?:GalleryBuildContext)=>{
     const {detailedCockpit=false,...legacy}=values;
     if(typeof detailedCockpit!=="boolean")throw Error("Invalid detailed cockpit selection");
-    const model=await (stock.buildGeometry&&context?stock.buildGeometry(legacy,context):stock.build(legacy));
+    const model=detailedCockpit && frame==="flight" ? await buildShip(legacy,context,true) : await (stock.buildGeometry&&context?stock.buildGeometry(legacy,context):stock.build(legacy));
     if(!detailedCockpit)return model;
     const valuesAtBuild={...stock.presets[0]?.values,...legacy};
     const p={length:Number(valuesAtBuild.length),upholstery:valuesAtBuild.upholstery===true,

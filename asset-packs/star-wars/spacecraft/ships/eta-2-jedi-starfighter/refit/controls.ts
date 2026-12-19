@@ -35,6 +35,7 @@ const controls = {
 } as const;
 export type Refinement = { readonly [K in keyof typeof controls]: number } & {
   readonly collar: boolean;
+  readonly replacementDeck?: true;
 };
 export type ActisParameters = Eta2Controls & Refinement & { readonly design: typeof actisDesign };
 const keys = Object.keys(controls) as (keyof typeof controls)[];
@@ -68,6 +69,9 @@ export function decodeActis(raw: unknown): ActisParameters {
   if (Object.hasOwn(body, "design") && body.design !== actisDesign)
     throw new ContractFault("InvalidRequirement", "/actis/design", "Wrong Eta-2 edition");
   delete body.design;
+  const replacementDeck=Object.hasOwn(body,"replacementDeck");
+  if(replacementDeck && body.replacementDeck!==true)throw new ContractFault("InvalidRequirement","/actis/replacementDeck","Expected an installed replacement");
+  delete body.replacementDeck;
   const fit = { ...defaults };
   const collar = Object.hasOwn(body, "collar") ? body.collar : false;
   if (typeof collar !== "boolean" || (collar && body.cover !== false))
@@ -88,5 +92,5 @@ export function decodeActis(raw: unknown): ActisParameters {
   const base = Object.fromEntries(
     Object.entries(body).filter(([key]) => !Object.hasOwn(controls, key)),
   );
-  return { ...decodeEta2Parameters(base), ...fit, collar, design: actisDesign };
+  return { ...decodeEta2Parameters(base), ...fit, collar, ...(replacementDeck ? {replacementDeck:true as const} : {}), design: actisDesign };
 }
