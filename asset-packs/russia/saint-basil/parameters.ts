@@ -1,11 +1,13 @@
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { colour, count, m, range } from "../fields";
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { decodeChurch } from "../church/parameters";
 
 // Relative dimensions belong to this particular ground plan. They are not
 // an architectural style switch; every preset is made from these same pins.
 const plan = {
+  interior: interiorControl,
   spacing: m("Principal chapel axis", 15, 14, 19, 0.25),
   diagonal: range("Diagonal radius / axis", 0.94, 0.84, 1.09),
   breadth: range("Chapel wall breadth", 1, 0.82, 1.12),
@@ -65,7 +67,8 @@ const finishes = {
   haze: range("Glass haze", 0.11),
 };
 const all = { ...plan, ...entry, ...heads, ...finishes };
-export type SaintBasil = { readonly [K in keyof typeof all]: (typeof all)[K]["initial"] };
+type Pins = { readonly [K in keyof typeof all]: (typeof all)[K]["initial"] };
+export type SaintBasil = Omit<Pins, "interior"> & { readonly interior?: boolean };
 const groups = {
   "Plan and towers": plan,
   "Porches and galleries": entry,
@@ -88,9 +91,7 @@ export function decodeSaintBasil(source: unknown): SaintBasil {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/saint-basil", "Expected cathedral controls");
   try {
-    return Object.freeze(
-      checkedGalleryValues({ fields }, { ...defaults, ...source }),
-    ) as SaintBasil;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Pins);
   } catch (e) {
     throw new ContractFault(
       "InvalidAsset",
@@ -104,6 +105,7 @@ export function decodeSaintBasil(source: unknown): SaintBasil {
  * church survey is embedded in this building or used to choose its plan. */
 export function stonePins(p: SaintBasil) {
   return decodeChurch({
+    interior: p.interior ?? false,
     finish: "brick",
     wallColour: p.red,
     stoneColour: p.lime,

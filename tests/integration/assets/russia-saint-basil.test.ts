@@ -231,3 +231,45 @@ it("keeps the bell loft open but seals the occupied octagons; repeated local cut
   expect(test.impact(breach, 1, 0.77).removed).toBeGreaterThan(0);
   expect(pick()?.distance).toBeGreaterThan(breach.distance);
 }, 30000);
+
+it("surveys both porches, a detached vestibule and a clear undercroft at the narrow limit", async () => {
+  expect(decodeSaintBasil({ interior: false })).toEqual(decodeSaintBasil({}));
+  expect(() => decodeSaintBasil({ interior: 1 })).toThrow();
+  const p = decodeSaintBasil({
+    interior: true,
+    spacing: 14,
+    diagonal: 1.09,
+    breadth: 0.82,
+    bays: 15,
+    stairs: 0.14,
+    portal: 2,
+    plinth: 4.8,
+    arcade: 4.8,
+  });
+  const survey = surveySaintBasil(p, 1561, 2);
+  expect(survey.entries).toHaveLength(3);
+  expect(survey.d.shapes.some((s) => s.id === "podium.core")).toBe(false);
+  expect(
+    survey.d.shapes.filter((s) => s.id.startsWith("oratory") && s.id.endsWith(".star")),
+  ).toHaveLength(128);
+  const stock = Object.fromEntries(
+    Object.entries(saintBasilPalette(p)).map(([k, v]) => ["russia:finish." + k, v]),
+  );
+  await buildGalleryProvider(
+    russiaManifest,
+    linkSaintBasil,
+    p,
+    2,
+    1561,
+    stock,
+    { min: [-100, 0, -100], max: [100, 130, 100] },
+    "assembly",
+    (c) => {
+      expect(c.parts.every((part) => known.has(part.type))).toBe(true);
+      expect(c.attachments).toHaveLength(3);
+      expect(c.colliders.some((o) => o.part === "podium.core")).toBe(false);
+    },
+  );
+  const asset = await card.build({ ...defaults, interior: true, destructible: true, lod: "far" });
+  expect(asset.fracture).toBeDefined();
+}, 20000);

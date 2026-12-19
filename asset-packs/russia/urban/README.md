@@ -88,3 +88,5 @@ The [high-rise](../skyscrapers/README.md#occupied-high-rise) uses a common
 street podium with independent stair shafts. Its commercial placement is
 explicit even for residential or hotel upper floors. Inspect large groups
 in Models before attempting a budgeted lease.
+
+The [Intercession Cathedral](../saint-basil/README.md#occupied-gallery) is available by explicit church pin. The native origin remains underneath the central octagon. Check both stairs and the detached bell stand when reserving clearance.

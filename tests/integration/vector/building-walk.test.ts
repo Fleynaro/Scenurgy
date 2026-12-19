@@ -1101,3 +1101,54 @@ it.each([0, 1, 2] as const)(
   },
   20000,
 );
+
+it.each([0, 1, 2] as const)(
+  "follows the cathedral porch through the central octagon into the crypt at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "cathedral",
+      classId: "church",
+      providerId: "russia.saint-basil",
+      lod,
+      seed: 1561,
+      context: { region: "russia", era: "modern" },
+      params: { interior: true, breadth: 1, spacing: 15, plinth: 4.2, stairs: 0.18 },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "square", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+    const ground = new ResidentGround({ center: { x: 0, z: 0 }, radius: 0, instances: [item] });
+    const at = (x: number, z: number) => ({ x: 64 + x, z: 64 + z });
+    const walk = route(ground, at);
+    const half = 15 + 5.83 * 0.958,
+      gate = half * 0.66;
+    const approach = standAt(ground, { ...at(gate + 1.35, half + 9.47), y: 0.175, yaw: Math.PI });
+    if (!approach) throw Error("No cathedral stair toe");
+    let pose = walk(approach, gate + 1.35, half + 4);
+    // Re-centre after the middle pier, before the open portal leaves.
+    pose = walk(pose, gate, half + 4);
+    pose = walk(pose, gate, half + 1.15);
+    pose = walk(pose, gate, half - 1.42);
+    expect(pose.y).toBeCloseTo(4.2, 3);
+    pose = walk(pose, 6.65, half - 1.42);
+    for (const z of [12, 5.9]) pose = walk(pose, 6.65, z);
+    pose = walk(pose, 0, 5.9);
+    pose = walk(pose, 0, 0);
+    pose = walk(pose, -5.46, 0);
+    pose = walk(pose, -5.46, 3.18);
+    pose = walk(pose, -7.62, 3.18);
+    pose = walk(pose, -7.62, -1.56);
+    expect(pose.y).toBeCloseTo(2.19, 3);
+    pose = walk(pose, -8.88, -1.56);
+    pose = walk(pose, -8.88, 3.18);
+    expect(pose.y).toBeCloseTo(0.18, 3);
+    pose = walk(pose, -3, 3.18);
+    expect(walk(pose, 0, 0).y).toBeCloseTo(0.18, 3);
+    const tower = -half - 4.43 - 2.5;
+    const bell = standAt(ground, { ...at(tower, -half * 0.62 + 5.25), y: 0.84, yaw: Math.PI });
+    if (!bell) throw Error("No bell tower landing");
+    expect(walk(bell, tower, -half * 0.62).y).toBeCloseTo(0.84, 3);
+    ground.dispose();
+  },
+  25000,
+);

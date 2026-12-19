@@ -1,6 +1,7 @@
 import { rotation } from "@scenurgy/buildings-pack/houses/mesh";
 import type { Finish, V } from "@scenurgy/buildings-pack/houses/draft";
 import { arch, Bay, medallion, orbit, turn } from "../church/stonework";
+import { bellVestibule } from "./interior";
 import { lancet } from "../church/openings";
 import { onion, tent, type Cathedral, type Enamel } from "./crowns";
 
@@ -534,7 +535,10 @@ export function bell(s: Cathedral, c: V) {
     parent: id,
     solid: true,
   });
-  arcade(s, id, orbit(c, 0, 0, 0.84), r, h - 0.84, "bell");
+  // The sleeve above the vestibule retains its horizontal bands. Starting
+  // it at ground level would place a solid cornice across the entrance.
+  const shaftBase = p.interior ? bellVestibule(s, c, r) : 0.84;
+  arcade(s, id, orbit(c, 0, 0, shaftBase), r, h - shaftBase, "bell");
   const origin = orbit(c, 0, 0, h);
   d.group(id + ".loft", "Belfry", origin, id);
   turn(

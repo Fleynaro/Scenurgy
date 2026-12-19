@@ -3,6 +3,8 @@ import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import { Draft, type V } from "@scenurgy/buildings-pack/houses/draft";
 import { arch, Bay, orbit, medallion, hip } from "../church/stonework";
 import { lancet, steps, portal } from "../church/openings";
+import { galleryFloor } from "./interior";
+import { lining, type Opening } from "../interiors/lining";
 import { type SaintBasil, stonePins } from "./parameters";
 import { central, bell, chapel, compass } from "./chapels";
 import { tent, type Cathedral } from "./crowns";
@@ -17,7 +19,10 @@ function approach(s: Cathedral, e: Bay, id: string, run: number) {
     h = p.plinth + p.arcade + 0.41,
     w = 7.2;
   d.group(id, "Narthex", e.origin, "building");
-  portal(s, e.offset(0, p.plinth), id, id + ".portal", w, p.arcade);
+  const mouth = e.offset(0, p.plinth);
+  const clear = portal(s, mouth, id, id + ".portal", w, p.arcade);
+  if (p.interior)
+    s.entries?.push({ id: id + ".threshold", position: mouth.origin, yaw: mouth.yaw });
   steps(s, e, id, id + ".stairs", w - 0.46, p.plinth, 1.8);
   // Tie horizontal shares to the actual stair pitch. A small overlap down
   // into the stock avoids a floating fillet when a riser is inserted.
@@ -134,6 +139,7 @@ function approach(s: Cathedral, e: Bay, id: string, run: number) {
   const center = e.at(0, h, run / 2);
   d.box(id + ".lid", "RoofDeck", "light", center, [w + 0.7, 0.33, run + 1.1], { parent: id });
   tent(s, id, orbit(center, 0, 0, 0.17), Math.SQRT1_2 * (w + 0.72), p.porch, "roof", 4);
+  return clear;
 }
 
 /** @param e - Outside face of the stone plinth. The stair occupies an
@@ -144,8 +150,26 @@ function elevation(s: Cathedral, e: Bay, id: string, width: number, entry: numbe
   d.group(id, "Facade", e.origin, "podium");
   const y = p.plinth,
     z = p.arcade;
+  const holes: Opening[] = [];
   for (const t of [y - 0.29, y + 0.26, y + z - 0.36])
-    e.box(id, id + ".belt", "Cornice", "light", 0, t, 0.092, width, 0.23, 0.35);
+    if (p.interior && entry !== null && t === y + 0.26) {
+      // The lime belt runs at shin height. Stop it at both porch jambs.
+      for (const sign of [-1, 1]) {
+        const len = width / 2 - sign * entry - 2;
+        e.box(
+          id,
+          id + ".belt",
+          "Cornice",
+          "light",
+          (sign * (width - len)) / 2,
+          t,
+          0.092,
+          len,
+          0.23,
+          0.35,
+        );
+      }
+    } else e.box(id, id + ".belt", "Cornice", "light", 0, t, 0.092, width, 0.23, 0.35);
   for (let i = 0; i < p.bays; i++) {
     const x = (i + 0.5 - p.bays / 2) * bay,
       root = id + ".bay" + String(i);
@@ -195,7 +219,17 @@ function elevation(s: Cathedral, e: Bay, id: string, width: number, entry: numbe
         0.3,
       );
     }
-    lancet(s, v.offset(0, y + z * 0.27), root, root + ".window", r * 1.88, z * 0.58, true);
+    const clear = r * 1.88,
+      height = z * 0.58;
+    lancet(s, v.offset(0, y + z * 0.27), root, root + ".window", clear, height, true);
+    // Only the rectangular stem is clear under the ceramic fan.
+    if (p.interior)
+      holes.push({
+        x,
+        y: z * 0.27,
+        w: clear,
+        h: height - Math.min(clear * 0.5 * (1 + p.arch * 0.65), height * 0.39),
+      });
     if (q >= 2) {
       v.box(
         root,
@@ -245,12 +279,15 @@ function elevation(s: Cathedral, e: Bay, id: string, width: number, entry: numbe
       );
     }
   }
+  return holes;
 }
 
 /** @param p - Complete validated dimensional drawing, +Y up and +Z at the
  * blue and ivory head. Rotating an asset places the whole compass at once.
  * @param level - Distance, never a material or frame-level quality setting.
- * @returns Separate sealed external masses, openings and inspection controls. */
+ * @param seed - Deterministic stock variation. @param interactive - Enable movable leaves.
+ * @param signal - Worker cancellation. @param quality - Inspection tessellation.
+ * @returns Measured chambers or the sealed exterior with its inspection controls. */
 export function surveySaintBasil(
   p: SaintBasil,
   seed: number,
@@ -265,7 +302,8 @@ export function surveySaintBasil(
   const d = new Draft(level, seed, interactive),
     q = level ? 2 - level : tier;
   const bearings: BuildingSurvey["bearings"][number][] = [];
-  const s: Cathedral = { d, controls: p, q, p: stonePins(p), bearings };
+  const entries: BuildingSurvey["entries"][number][] = [];
+  const s: Cathedral = { d, controls: p, q, p: stonePins(p), bearings, entries };
   const floor = p.plinth + p.arcade;
   // A major tower and its diagonal neighbour are 45° apart. Reserve
   // both projecting hood courses and the widest part of a low chapel
@@ -283,12 +321,15 @@ export function surveySaintBasil(
   const core: V = [0, p.plinth + p.arcade / 2, 0],
     size: V = [width, p.arcade, width];
   d.group("podium", "GalleryWing", [0, 0, 0], "building");
-  d.box("podium.base", "Foundation", "floor", [0, p.plinth / 2, 0], [width, p.plinth, width], {
-    parent: "podium",
-    solid: true,
-  });
-  d.box("podium.core", "ExteriorWall", "wall", core, size, { parent: "podium" });
-  bearings.push({ id: "podium.core", center: core, size });
+  if (p.interior) galleryFloor(s, half);
+  else {
+    d.box("podium.base", "Foundation", "floor", [0, p.plinth / 2, 0], [width, p.plinth, width], {
+      parent: "podium",
+      solid: true,
+    });
+    d.box("podium.core", "ExteriorWall", "wall", core, size, { parent: "podium" });
+    bearings.push({ id: "podium.core", center: core, size });
+  }
   hip(s, "podium", square, width, width, 1.49);
   // Two successive western approaches: one faces the long northern facade
   // with the white-chevron tower; the other turns the corner onto its return.
@@ -296,8 +337,16 @@ export function surveySaintBasil(
     const angle = (i * Math.PI) / 2,
       e = new Bay(d, orbit([0, 0, 0], angle, half, 0), angle);
     const gate = i === 0 ? half * 0.66 : i === 1 ? -half * 0.66 : null;
-    elevation(s, e, "gallery" + String(i), width, gate);
-    if (gate !== null) approach(s, e.offset(gate, 0), "porch" + String(i), 6.7);
+    const wall = "gallery" + String(i);
+    const holes = elevation(s, e, wall, width, gate);
+    if (gate !== null) {
+      const door = approach(s, e.offset(gate, 0), "porch" + String(i), 6.7);
+      holes.push({ ...door, x: gate });
+    }
+    if (p.interior) {
+      lining(e, wall, width, p.plinth - 0.16, 0.44, []);
+      lining(e.offset(0, p.plinth), wall, width, p.arcade, 0.36, holes);
+    }
   }
   central(s, square);
   for (let i = 0; i < compass.length; i++) {
@@ -327,5 +376,5 @@ export function surveySaintBasil(
     );
   if (p.belfry) bell(s, [-half - 4.43 - p.bellGap, 0, -half * 0.62]);
   signal?.throwIfAborted();
-  return { d, bearings, entries: [], area: width * width };
+  return { d, bearings, entries, area: width * width };
 }

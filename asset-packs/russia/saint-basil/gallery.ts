@@ -15,7 +15,7 @@ const example = (
 ): GalleryPreset => ({
   name,
   description,
-  values: { ...decodeSaintBasil(pins), seed, lod: "near", destructible: false },
+  values: { interior: false, ...decodeSaintBasil(pins), seed, lod: "near", destructible: false },
 });
 const presets = [
   example(
@@ -54,7 +54,7 @@ const presets = [
 /** The close inspection budget is resolved before contact/damage. Never
  * attach the standard fracture ranges to a separately tessellated cap. */
 async function build(values: GalleryValues, quality: GalleryGeometryQuality = "standard") {
-  const { seed, lod, destructible, ...pins } = values,
+  const { seed, lod, destructible = false, ...pins } = values,
     level = ["near", "mid", "far"].indexOf(String(lod));
   if (
     typeof seed !== "number" ||
@@ -97,10 +97,13 @@ async function build(values: GalleryValues, quality: GalleryGeometryQuality = "s
       Crosses: new Set(d.shapes.filter((a) => a.type === "Cross").map((a) => a.id)).size,
     },
     churchTint(d, stonePins(p)),
-    destructible ? new Set(["podium.core"]) : undefined,
+    destructible && !p.interior ? new Set(["podium.core"]) : undefined,
+    undefined,
+    p.interior,
   );
   if (!level && quality !== "eco") smoothGores(result, false);
-  return destructible ? roundCores(d, result) : result;
+  const model = destructible ? roundCores(d, result) : result;
+  return p.interior ? { ...model, cameraLocations: (await import("./interior")).views(p) } : model;
 }
 const card: GalleryBuilder = {
   id: "saint-basil",
@@ -152,4 +155,11 @@ const card: GalleryBuilder = {
   build,
   buildGeometry: (v, c) => build(v, c.geometryQuality),
 };
-export default [card];
+export default [
+  {
+    ...card,
+    previousSettings: [
+      { fields: card.fields.filter((f) => f.key !== "interior"), additions: { interior: false } },
+    ],
+  },
+] satisfies GalleryBuilder[];

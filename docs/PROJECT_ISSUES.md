@@ -178,6 +178,13 @@ resolved all three failures. All 52 focused probes passed, including crossing
 a cut through the dressing-room wall. Two HD sets were inspected again
 after separating the ceiling lining from the exterior roof.
 
+The arena and interval checkpoints are 000a352e8 and b7a51e55e.
+All 57 targeted probes passed for the [cathedral](../asset-packs/russia/saint-basil/README.md#occupied-gallery)
+and shared walking. The test passes between open leaves, goes through the
+central room, descends the dogleg stair and enters the bell vestibule at
+all three tiers. Reviewed two sets of HD views before and after the
+ceramic detail pass. The upper ornament and bell loft stay inaccessible.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

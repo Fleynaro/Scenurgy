@@ -14,3 +14,4 @@ export type { PanelRecipe, EntranceApproach } from "./measure";
 export {decodeShoppingCentre} from "../shopping-centre/parameters";
 export {decodeTheatre} from "../theatre/parameters";
 export { decodeSkyscrapers } from "../skyscrapers/parameters";
+export { decodeSaintBasil } from "../saint-basil/parameters";

@@ -16,6 +16,8 @@ export const saintBasil = {
   parts: church.parts,
   decode: decodeSaintBasil,
   survey: surveySaintBasil,
+  access: (p: SaintBasil) =>
+    p.interior ? { doorWidth: 1.06, doorHeight: 2, wallThickness: 0.28 } : undefined,
   substances,
   abandonment: (p: SaintBasil) => p.haze,
 } satisfies ShellFamily<SaintBasil>;

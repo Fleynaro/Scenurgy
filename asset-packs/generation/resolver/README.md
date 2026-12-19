@@ -86,3 +86,5 @@ covers a rejected narrow plot and an occupied stepped parcel at every tier.
 the tower's independent programme control. Landmarks whose unique source
 buffers alone exceed the page budget fail during resolution. The final page
 check remains authoritative for metadata, terrain and neighbouring owners.
+
+A modern church pin may explicitly select [russia.saint-basil](../../russia/saint-basil/README.md#occupied-gallery). No parish chosen by automatic nomination becomes a landmark. The envelope includes the porches and optional detached bell stand.

@@ -6,6 +6,8 @@ All entries are editable. Distances are in metres, counts are integral, colours 
 
 ## Representation
 
+The optional Boolean `interior` defaults to false. Enable it for the [two occupied levels](README.md#occupied-gallery) and the bell vestibule when installed.
+
 | Parameter | Meaning         | Default | Domain            |
 | --------- | --------------- | ------- | ----------------- |
 | `lod`     | Geometry detail | `near`  | near, mid, far    |

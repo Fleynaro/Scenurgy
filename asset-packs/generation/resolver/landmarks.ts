@@ -4,6 +4,7 @@ import {
   decodeShoppingCentre,
   decodeTheatre,
   decodeSkyscrapers,
+  decodeSaintBasil,
 } from "@scenurgy/russia-pack/urban/parameters";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import type { Provider, Values } from "../contracts";
@@ -72,6 +73,7 @@ function landmark(
 
 /** Large special-purpose structures retain the native frame of their models. */
 export const landmarkProviders: readonly Provider[] = [
+  landmark("russia.saint-basil", "church", decodeSaintBasil, (c) => c.saintBasilCards),
   landmark("russia.skyscrapers", "commercial", decodeSkyscrapers, (c) => c.skyscrapersCards),
   landmark("russia.theatre", "commercial", decodeTheatre, (c) => c.theatreCards),
   landmark(
