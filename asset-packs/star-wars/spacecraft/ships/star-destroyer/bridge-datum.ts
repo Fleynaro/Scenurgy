@@ -1,4 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
+import { bridgeServiceHalfWidth } from "../../../levels/venator/replacement-bridge/decks";
 
 /** Unscaled drawing coordinates, in metres at the 1,600 m class length.
  * The arrow in the head-on reference points to the dark upper-centre
@@ -22,6 +23,13 @@ export const commandSocket = {
 export function commandFasciaZ(x: number): number {
   const d = commandSocket;
   return d.centreFaceZ + (d.edgeFaceZ - d.centreFaceZ) * (Math.abs(x) / d.centrePanelHalfWidth);
+}
+
+/** Largest allowable exterior reach of the installed ceiling service stock.
+ * Include the widest collar and leave a small engineering clearance behind
+ * the sloping original exterior. The native aft service stations do not move. */
+export function imperialBridgeServiceLead(): number {
+  return commandSocket.roomZ - commandFasciaZ(bridgeServiceHalfWidth) + 0.13;
 }
 
 /** @param local - Measured room metres (nose is -Z in the surveyed donor).

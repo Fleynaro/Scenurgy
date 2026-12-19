@@ -17,9 +17,16 @@ export const referenceFrame = {
   aftEndZ: 18.91,
 } as const;
 
+/** An installation can end its forward overhead services under the ship's
+ * own roof. This is a physical closed endpoint, not a cutaway or renderer mask. */
+export interface BridgeInstallationFit {
+  readonly serviceLeadZ: number;
+}
+
 /** @param yard - A single sizing/write pass, not an engine or Babylon scene.
- * @param seed - Deterministic surface or dressing variation, never a spatial offset. */
-export type BridgeModule = (yard: TowerStock, seed: number) => void;
+ * @param seed - Deterministic surface or dressing variation, never a spatial offset.
+ * @param fit - Optional forward-clearance constraint from an actual host envelope. */
+export type BridgeModule = (yard: TowerStock, seed: number, fit?: BridgeInstallationFit) => void;
 
 const finishControls = controls({
   ...metals,

@@ -1,3 +1,4 @@
+import type { BridgeInstallationFit } from "./contract";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { BridgeRole, Paint } from "../bridge/identity";
 import type { TowerStock } from "../bridge/stock";
@@ -471,7 +472,13 @@ function lens(yard: TowerStock, id: string, x: number, z: number, y: number, w: 
 
 /** Crown sheet, dropped outboard soffits, transverse light cassettes, axial coolant trunks
  * and visible joints. All descendants share the overhead prefix for a real inspection peel. */
-export function buildOverhead(yard: TowerStock) {
+/** Transverse width of the assembly including the largest ring at ±2.52 m.
+ * An installed hull's local setback must clear the full width, not its axis. */
+const serviceAxis = 2.52,
+  serviceCollarRadius = 0.405;
+export const bridgeServiceHalfWidth = serviceAxis + serviceCollarRadius;
+
+export function buildOverhead(yard: TowerStock, fit?: BridgeInstallationFit) {
   yard.name(overhead, "roof", [0, 2.88, 5.4]);
   const crown: Bay[] = [
     ...roundBow(3.92),
@@ -584,20 +591,26 @@ export function buildOverhead(yard: TowerStock) {
         j === 0 || j === 4 ? 0.46 : 0.57,
       );
     const pipe = overhead + ".services." + sideName(s),
-      x = s * 2.52;
-    // Trunks are continuous in every LOD, with detachable collars rather than a single box.
+      x = s * serviceAxis;
+    // The survey's loose services can run to the original visor on a standalone
+    // study. An actual ship may end them under its roof, with cap geometry at
+    // the new endpoint and the original aft station untouched.
+    const lead = fit?.serviceLeadZ ?? -3.5;
     yard.drum(
       pipe + ".trunk",
       "pipe",
       "rib",
-      [x, 2.64, -3.5],
+      [x, 2.64, lead],
       "z",
-      16.77,
+      fit ? 13.27 - lead : 16.77,
       [0.373, 0.373],
       yard.lod === 0 ? 16 : yard.lod === 1 ? 10 : 8,
     );
     if (yard.lod < 2) {
-      for (const [j, z] of [-3.34, -1.91, 0.54, 2.6, 4.56, 6.3, 8.02, 10.81, 12.99].entries()) {
+      for (const [j, home] of [-3.34, -1.91, 0.54, 2.6, 4.56, 6.3, 8.02, 10.81, 12.99].entries()) {
+        // Keep the terminal collar and stable IDs of the surviving supports.
+        const z = fit && j === 0 ? Math.max(home, lead + 0.16) : home;
+        if (fit && z < lead) continue;
         yard.drum(
           pipe + ".collar." + String(j),
           "collar",
@@ -605,18 +618,19 @@ export function buildOverhead(yard: TowerStock) {
           [x, 2.64, z],
           "z",
           0.087,
-          [0.405, 0.405],
+          [serviceCollarRadius, serviceCollarRadius],
           yard.lod === 0 ? 12 : 8,
         );
       }
+      const lineLead = fit ? Math.max(-3.38, lead + 0.12) : -3.38;
       for (const t of [-1, 1])
         yard.drum(
           pipe + ".line." + (t === 1 ? "upper" : "lower"),
           "pipe",
           "panel",
-          [x + s * t * 0.272, 2.401, -3.38],
+          [x + s * t * 0.272, 2.401, lineLead],
           "z",
-          16.58,
+          fit ? 13.2 - lineLead : 16.58,
           [0.022, 0.022],
           yard.lod === 0 ? 6 : 5,
         );
@@ -660,11 +674,12 @@ export function buildOverhead(yard: TowerStock) {
 
 /** Build only this standalone deck system, in the unscaled GLB-world room frame.
  * @param yard - Module-owned two-pass stock allocator; no global renderer state.
- * @param seed - Cosmetic latch orientation seed, independent of structural LOD. */
-export function buildDecks(yard: TowerStock, seed = 1): void {
+ * @param seed - Cosmetic latch orientation seed, independent of structural LOD.
+ * @param fit - Terminates the local service trunks behind the host's outer skin. */
+export function buildDecks(yard: TowerStock, seed = 1, fit?: BridgeInstallationFit): void {
   yard.name(root, "deck", [0, 0, 0]);
   buildPressureDeck(yard);
   buildWatchWalk(yard, seed);
   floorTrim(yard);
-  buildOverhead(yard);
+  buildOverhead(yard, fit);
 }

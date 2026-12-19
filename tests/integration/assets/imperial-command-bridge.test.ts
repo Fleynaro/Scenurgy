@@ -11,6 +11,7 @@ import { buildVenatorReplacementBridge } from "../../../asset-packs/star-wars/le
 import {
   commandBridgePoint,
   commandFasciaZ,
+  imperialBridgeServiceLead,
 } from "../../../asset-packs/star-wars/spacecraft/ships/star-destroyer/bridge-datum";
 import { blocked } from "./triangle-contact-fixture";
 import { axisHit, draws, fixture } from "./starship-probes";
@@ -98,6 +99,23 @@ it.each([
       ).toBe(true);
       return;
     }
+    // The two service trunks must end behind the physical exterior plane,
+    // including the upper exposed radius and the terminal collar. Inspect
+    // indexed mounted stock rather than hiding it using an exterior camera.
+    const sets = new Set<string>();
+    for (const m of room) {
+      for (const r of m.surfaces ?? []) {
+        if (!r.part.includes(".overhead.services.")) continue;
+        sets.add(r.part);
+        for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i++) {
+          const k = 3 * m.indices[i]!;
+          const x = m.positions[k]! / scale,
+            z = m.positions[k + 2]! / scale;
+          expect(z).toBeLessThan(commandFasciaZ(x) - 0.11);
+        }
+      }
+    }
+    expect([...sets].filter((p) => p.endsWith(".trunk"))).toHaveLength(2);
     const exterior = indexing(host);
     const bow = cameras.find((c) => c.id === "imperial-bridge-bow");
     if (!bow) throw Error("Missing geometry-owned forward observation pose");
@@ -139,7 +157,10 @@ it.each([
 it("installs the same authored mesh counts, transforms every coordinate, and retains the native UV and palette streams", async () => {
   const [ship, surveyed, lightsOff] = await Promise.all([
     inspect("near", 1600),
-    buildVenatorReplacementBridge({ deckReflection: 0 }),
+    buildVenatorReplacementBridge(
+      { deckReflection: 0 },
+      { serviceLeadZ: imperialBridgeServiceLead() },
+    ),
     inspect("near", 1600, false),
   ]);
   const mounted = ship.meshes.filter((m) => m.part.startsWith(prefix));
@@ -171,6 +192,29 @@ it("installs the same authored mesh counts, transforms every coordinate, and ret
     expect(error, actual.material).toBeLessThan(0.00004);
   }
 }, 30000);
+
+it("keeps the original terminal caps on the unmounted donor, with no change to the windows or aft service stations", async () => {
+  const options = { deckReflection: 0 };
+  const full = await buildVenatorReplacementBridge(options);
+  const fit = await buildVenatorReplacementBridge(options, {
+    serviceLeadZ: imperialBridgeServiceLead(),
+  });
+  const ends = (mesh: typeof full.meshes) => {
+    const z: number[] = [];
+    for (const m of mesh)
+      for (const r of m.surfaces ?? [])
+        if (r.part.endsWith(".trunk"))
+          for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i++)
+            z.push(m.positions[3 * m.indices[i]! + 2]!);
+    return [Math.min(...z), Math.max(...z)];
+  };
+  expect(ends(full.meshes)[0]).toBeCloseTo(-3.5, 5);
+  expect(ends(fit.meshes)[0]).toBeCloseTo(imperialBridgeServiceLead(), 5);
+  expect(ends(fit.meshes)[1]).toBeCloseTo(ends(full.meshes)[1]!, 5);
+  const glass = (m: typeof full.meshes) => m.find((draw) => draw.material.endsWith(".glass"));
+  expect(glass(full.meshes)?.positions).toEqual(glass(fit.meshes)?.positions);
+  await expect(buildVenatorReplacementBridge(options, { serviceLeadZ: -4 })).rejects.toThrow();
+});
 
 it("does not retrofit the historical World provider that still replays the original command block", async () => {
   const historical = await fixture("imperial");

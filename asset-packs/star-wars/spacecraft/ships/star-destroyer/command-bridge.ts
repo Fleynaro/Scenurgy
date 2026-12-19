@@ -8,7 +8,7 @@ import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
 import { key } from "../../../levels/venator/bridge/identity";
 import { bridgeFrames } from "../../../levels/venator/replacement-bridge/cameras";
 import type { InteriorCamera } from "../../../levels/shared/interior-stage";
-import { commandBridgePoint } from "./bridge-datum";
+import { commandBridgePoint, imperialBridgeServiceLead } from "./bridge-datum";
 
 const classLength = 1600;
 export const imperialBridgeOwner = "imperialBridge";
@@ -85,11 +85,10 @@ export async function mountImperialBridge(
   const room =
     lod === 2
       ? await source.buildVenatorBridgeFrontage(glow)
-      : await source.buildVenatorReplacementBridge({
-          lod,
-          deckReflection: 0,
-          ...(glow === undefined ? {} : { glow }),
-        });
+      : await source.buildVenatorReplacementBridge(
+          { lod, deckReflection: 0, ...(glow === undefined ? {} : { glow }) },
+          { serviceLeadZ: imperialBridgeServiceLead() },
+        );
   const meshes = room.meshes.map((draw) => mounted(draw, scale));
   const present = meshes.flatMap((m) => m.surfaces ?? []);
   const cameraLocations = [...(model.cameraLocations ?? [])];
