@@ -159,11 +159,12 @@ export class VectorGateway {
         key: "breach/" + target.id, priority: 3, portable: true,
         reserveBytes: 3 * LIMITS.pageBytes, input, signal,
         decode(value) {
+          if (!value || typeof value !== "object") throw Error("Missing building replacement");
           const delta = value as BuildingDelta;
-          if (!delta || !Array.isArray(delta.meshes) || !Array.isArray(delta.debris) ||
+          if (!Array.isArray(delta.meshes) || !Array.isArray(delta.debris) ||
               delta.debris.length > 48 || !Number.isSafeInteger(delta.changed) || delta.changed < 0 ||
               !Number.isSafeInteger(delta.panes) || delta.panes < 0 || delta.panes > delta.changed ||
-              delta.debris.some(b => typeof b.stock !== "string" ||
+              delta.debris.some((b:BuildingDelta["debris"][number]) => typeof b.stock !== "string" ||
                 ![b.x,b.z,b.yMin,b.yMax,b.halfWidth,b.halfLength,b.yaw].every(Number.isFinite) ||
                 b.halfWidth <= 0 || b.halfLength <= 0 || b.yMax <= b.yMin))
             throw Error("Invalid building replacement");
@@ -249,7 +250,7 @@ export class VectorGateway {
               pageLod,
               key,
               extra ? [pageKey(center), radius].join(":") : "",
-              ...(this.horizonEntries ? ["entries-v1"] : ""),
+              ...(this.horizonEntries ? ["entries-v1"] : []),
             ].join("/");
             let packet = this.cache.get(id);
             const sample = observer && !light;

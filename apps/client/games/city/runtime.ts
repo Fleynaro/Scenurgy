@@ -353,9 +353,9 @@ export function streetPlay(
     return !next.waiting;
   }
 
-  function draw(origin: Vec2) {
-    avatar.root.setEnabled(mode !== "driving");
-    if (mode === "driving") return;
+  function draw(origin: Vec2, firstPerson = false) {
+    avatar.root.setEnabled(mode !== "driving" && !firstPerson);
+    if (mode === "driving" || firstPerson) return;
     if (transition) {
       const { index, clip, elapsed, entering } = transition;
       const u = Math.max(0, Math.min(1, elapsed / clip.duration));

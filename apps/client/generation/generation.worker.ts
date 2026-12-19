@@ -181,7 +181,7 @@ function isBreach(input: unknown): input is BreachWork {
     isWorkerTrace(trace) &&
     !!hit &&
     Array.isArray(hit.point) &&
-    hit.point.length === 3 &&
+    (hit.point as readonly unknown[]).length === 3 &&
     hit.point.every(Number.isFinite) &&
     hit.radius > 0 &&
     hit.radius <= 8

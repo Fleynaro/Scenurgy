@@ -171,13 +171,15 @@ export class DriveCamera {
 
   /** @param p - Interpolated global pose, before floating origin reduction.
    * @param origin - The actual visible lease, never the requested next page.
-   * @param terrain - Only active contacts may hide a boom. @param dt - Visual delta. */
+   * @param terrain - Only active contacts may hide a boom. @param dt - Visual delta.
+   * @param onFootSight - Use pedestrian eye height for the launcher. */
   frame(
     p: Pick<DrivePose, "x" | "y" | "z" | "pitch" | "yaw" | "speed"> &
       Partial<Pick<DrivePose, "roll">>,
     origin: Vec2,
     terrain: DriveGround,
     dt: number,
+    onFootSight = false,
   ) {
     // Inspect a parked car indefinitely. During travel, ease into the
     // forward view after a short grace period; never pull against a drag.
@@ -202,7 +204,12 @@ export class DriveCamera {
     const localX = p.x - origin[0],
       localZ = p.z - origin[1];
     camera.fov = hood ? Math.min(1.45, 1.14 * this.magnification) : high ? 0.83 : 0.94;
-    if (this.mode === 3 && this.eye) {
+    if (onFootSight) {
+      // The projectile starts at this eye, including while jumping or climbing.
+      camera.position.set(localX, p.y + h * 0.923, localZ);
+      camera.fov = Math.min(1.3, 1.02 * this.magnification);
+      this.look(angle, this.pitch(0));
+    } else if (this.mode === 3 && this.eye) {
       // Both eye offset and gaze are local to the vehicle. Banking and
       // rebasing therefore cannot move the wheel relative to the viewer.
       Quaternion.RotationYawPitchRollToRef(p.yaw, p.pitch, p.roll ?? 0, this.chassis);
@@ -242,13 +249,18 @@ export class DriveCamera {
         // Reserve room for the subject, not just the pivot: at ground
         // level the nearest bumper or the walker's feet otherwise fill
         // the entire frame. Leave some orbit even at manual maximum zoom.
+        // A standing subject fits a shorter orbit than a broad chassis.
+        // Widen the lens as the boom approaches the soles so the whole
+        // silhouette stays visible while inspecting upper floors.
+        upright = bodyRadius < h * 0.5,
         near = Math.max(
           bodyRadius + 0.28,
-          Math.min(distance * 0.86, bodyRadius + Math.max(bodyRadius, h * 1.5)),
+          Math.min(distance * 0.86, bodyRadius + Math.max(bodyRadius, h * (upright ? 1 : 1.5))),
         ),
         low = -Math.acos(Math.min(1, near / distance)),
         elevation = this.pitch(Math.atan2(lift, base), low),
         back = distance * Math.cos(elevation);
+      if (upright) camera.fov += 0.36 * Math.max(0, -elevation);
       this.dx = -viewX * back;
       this.dz = -viewZ * back;
       this.dy = distance * Math.sin(elevation) + this.kick;

@@ -938,3 +938,34 @@
 @media (max-width: 375px) {
   .drive-pause .drive-light-sliders { grid-template-columns: minmax(0, 1fr); }
 }
+
+.city-reticle,
+.drive-tools .city-fire { display: none; }
+.drive-session canvas:is([data-rpg="ready"],[data-rpg="loading"],[data-rpg="updating"]) {
+  cursor: none;
+}
+.drive-session canvas:is([data-rpg="ready"],[data-rpg="loading"],[data-rpg="updating"]) ~ .city-reticle {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  color: #ffba68;
+  filter: drop-shadow(0 1px 2px #111);
+  background: radial-gradient(circle, currentColor 1.5px, transparent 2px),
+    linear-gradient(currentColor,currentColor) center top / 2px 7px,
+    linear-gradient(currentColor,currentColor) center bottom / 2px 7px,
+    linear-gradient(currentColor,currentColor) left center / 7px 2px,
+    linear-gradient(currentColor,currentColor) right center / 7px 2px;
+  background-repeat: no-repeat;
+}
+.drive-session canvas[data-rpg="ready"] ~ .city-reticle { color: #fff; }
+.drive-session canvas[data-rpg="ready"] ~ .drive-tools .city-fire {
+  display: block;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.drive-session canvas:is([data-rpg="ready"],[data-rpg="loading"],[data-rpg="updating"]) ~ #drive-hints { display: none; }

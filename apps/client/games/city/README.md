@@ -78,3 +78,34 @@ lies inside it. Inverse placement maps the closest hit to builder space.
 The grade endpoint is a short-step approximation. Unsupported proxies stop
 the shot without authorizing structural cuts. See
 [the rotation and boundary tests](../../../../tests/unit/city-projectile.test.ts).
+
+### RPG
+
+Use **Q** or **RPG** on foot. The sight switches to eye height and hides
+the local avatar. Use **V**, captured left click or **Fire**. Dragging to
+aim on touch never launches a shot. The white sight turns amber until the
+single flight, 1.15 s reload and worker transaction have cleared. Walking
+and driving share one simulation clock. Boarding holsters the launcher.
+Avatar reset clears input and pending flight, while leaving committed holes
+in the session. Leaving the game releases the history.
+
+[Launcher](launcher.ts) reads the last presented camera ray. [Presentation](launcher-view.ts)
+owns a camera-local model, reusable flash and a fixed ring of 44 instanced
+chips with gravity and damped bounces. Chips use the surface height sampled
+at emission and do not obstruct actors. Each admitted strike reuses the
+[generation pool](../../generation/gateway.ts) and the [lease transaction](../drive/stream.ts).
+The worker pool stays warm on an initial interior window. Only actual surveyed
+members accept damage. Cars, soil and unsurveyed exteriors stop rockets.
+The HUD canvas exposes `data-building-hits`, `data-broken-panes` and
+`data-breach-ms` for the latest publication. One worker or slow GPU readiness
+can delay the visible hole past the immediate flash.
+
+Run [the browser replay](../../../../tests/browser/city-rpg.spec.ts) with
+`npx playwright test city-rpg.spec.ts --project chromium-reference` on a
+prepared build. It uses the default district, daylight and initial camera,
+keeps both shots on the same line and attaches sight and breach images.
+
+Inspected 920 x 566 Chromium software captures on district seed 476, default
+Mid, Standard, 15:00, from the parked group at heading 2 radians. Compare
+[before](sight.png) and [after two hits](breach.png). Adaptive resolution and
+debris timing can vary with GPU throughput.

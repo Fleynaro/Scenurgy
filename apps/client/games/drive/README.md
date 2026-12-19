@@ -315,3 +315,13 @@ stock, subject to the resident limit. The current remnant stays at its hit
 detail when revisiting a parcel. A changed identity or over-budget candidate
 is rejected. Closing the game discards this history. See the [walk integration
 test](../../../../tests/integration/vector/building-walk.test.ts).
+
+### Pedestrian sights
+
+When the [launcher](../city/launcher.ts) is equipped, [the camera](camera.ts)
+uses a standing eye at 92.3% of actor height and the current orbit heading.
+The actor is hidden only in this mode. A narrow upright subject in external
+view can use a shorter low orbit with a progressively wider lens. The
+[corner projection checks](../../../../tests/unit/drive-pitch.test.ts) still
+require the whole body in the frame. The city input replay also exercises
+the upper pitch limit, boarding, driving and return to walking.

@@ -178,6 +178,9 @@ arcade visual pulse.
 
 Open **Games → City sandbox** for the pedestrian version of Test drive.
 The generated city uses the same streamed terrain and collider leases.
+The default [walk-up district](city/README.md) includes open flats and stairs.
+Press **Q** on foot to equip the RPG and **V** or captured left click to fire.
+Metropolis remains available in setup.
 At most three cars are parked within 18 m of the initial road position; other pages
 do not spawn traffic. If space is tight the garage uses fewer bays rather
 than overlapping obstacles. It starts with Standard materials and adaptive

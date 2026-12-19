@@ -42,8 +42,9 @@ it("sweeps thin moving-window glass before masonry at arbitrary signed bearings"
 it("clears an overhead slab, hits grade and expires at an unloaded edge", () => {
   const ground: DriveGround = {
     sample: (x, z) => ({ x, z, y: 0, nx: 0, ny: 1, nz: 0, kind: "terrain" }),
-    nearby: (_x, _z, _radius, visit) =>
-      visit({ id: "roof", x: 0, z: 0, yMin: 2, yMax: 2.1, halfWidth: 4, halfLength: 4, yaw: 0 }),
+    nearby: (_x, _z, _radius, visit) => {
+      visit({ id: "roof", x: 0, z: 0, yMin: 2, yMax: 2.1, halfWidth: 4, halfLength: 4, yaw: 0 });
+    },
   };
   const shot: Rocket = { point: [0, 0.2, 0], velocity: [0, -2, 3], life: 2 };
   expect(flyRocket(ground, shot, 0.05)).toBeUndefined();

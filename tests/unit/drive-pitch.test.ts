@@ -235,3 +235,25 @@ describe("City sandbox and Test drive pitch", () => {
     }
   });
 });
+
+it("keeps a rebased standing sight on the movement heading and above the soles", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  try {
+    const eye = new TargetCamera("Sight", Vector3.Zero(), scene);
+    const camera = new DriveCamera(eye, pedestrian);
+    const p = { x: 255, y: 7.4, z: -129, yaw: 2, pitch: 0, speed: 0 };
+    camera.turn(0.09, -0.15);
+    camera.frame(p, [256, -128], street, 1 / 60, true);
+    expect(eye.position.x).toBe(-1);
+    expect(eye.position.z).toBe(-1);
+    expect(eye.position.y - p.y).toBeCloseTo(1.606, 3);
+    const direction = eye.getDirection(new Vector3(0, 0, -1));
+    expect(Math.atan2(direction.x, direction.z)).toBeCloseTo(camera.heading(p.yaw), 5);
+    expect(direction.y).toBeGreaterThan(0.32);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

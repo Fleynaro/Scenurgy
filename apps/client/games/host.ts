@@ -30,6 +30,10 @@ export interface DriveHandle extends DriveGraphicsControls {
   cycleCamera(): void;
   press(input: Action, held: boolean): void;
   interact?(): void;
+  /** Pedestrian equipment only. */
+  toggleRpg?(): void;
+  /** Fire along the displayed sight when ready. */
+  fireRpg?(): void;
   dispose(): void;
 }
 
@@ -136,7 +140,11 @@ export async function startDrive(
       firstWindow(),
     ]);
     signal.throwIfAborted();
-    if (options.city) gateway.releaseIdleWorkers();
+    // Keep the existing pool warm only when this window can submit an
+    // interactive cut. Recreating the complete planner on first hit stalls
+    // damage feedback even though the simulation continues to advance.
+    if (options.city && !frame.instances.some(item => item.params?.interior === true))
+      gateway.releaseIdleWorkers();
     canvas.dataset.vehicleModel = options.model ?? "vehicles/modern-car";
     canvas.dataset.occupants = String(vehicle.crew.length);
     notify("Finding a clear starting point…");

@@ -198,6 +198,7 @@ export function DriveSession({
         aria-label="Driving viewport"
         aria-describedby="drive-hints"
       />
+      {city && !paused && <div className="city-reticle" aria-hidden="true" />}
       <div className="drive-tools">
         <button onClick={back}>
           <Icon name="back" size={17} />
@@ -214,6 +215,29 @@ export function DriveSession({
             >
               <Icon name="camera" size={17} /> Camera
             </button>
+            {mode === "walking" && handle.toggleRpg && (
+              <>
+                <button
+                  disabled={busy || paused}
+                  onClick={() => {
+                    handle.toggleRpg?.();
+                    focus();
+                  }}
+                >
+                  RPG
+                </button>
+                <button
+                  className="city-fire"
+                  disabled={busy || paused}
+                  onClick={() => {
+                    handle.fireRpg?.();
+                    focus();
+                  }}
+                >
+                  Fire
+                </button>
+              </>
+            )}
             {(city || handle.interact) && (
               <button
                 className="city-interact"

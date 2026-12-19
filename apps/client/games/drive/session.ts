@@ -15,6 +15,7 @@ import { mountDriveVehicle } from "./mount";
 import type { DriveImpact } from "./physics";
 import type { createDriveStage } from "./stage";
 import { rollingWindow } from "./stream";
+import { launcher } from "../city/launcher";
 import { streetPlay, type FleetCar, type MountedDrive } from "../city/runtime";
 import type { WalkPose } from "../city/walk";
 
@@ -41,7 +42,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   const { runtime, ground, gateway, canvas, signal, notify, own } = session;
   const { scene, engine, camera, queue, stream } = runtime;
   const fleet: readonly MountedDrive[] = session.fleet.map((entry, i) => {
-    const body = new TransformNode("Drive rig " + i, scene);
+    const body = new TransformNode("Drive rig " + String(i), scene);
     body.rotationQuaternion = Quaternion.Identity();
     const car = mountDriveVehicle(scene, body, entry.vehicle);
     own(() => {
@@ -80,7 +81,11 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     ? streetPlay(scene, camera, ground, fleet, session.walker, pedals, notify)
     : undefined;
   if (city) own(city.dispose);
-  const current = () => fleet[city?.active ?? 0]!;
+  const current = () => {
+    const active = fleet[city?.active ?? 0];
+    if (!active) throw Error("No active vehicle");
+    return active;
+  };
   const port = !city && current().vehicle.rig.passage;
   const passage = port ? new DeckPassage(port) : undefined;
   const view = () => city?.eye() ?? current().eyes;
@@ -108,16 +113,41 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
   const look = bindLook(
     canvas,
     {
-      hold: (active) => view().hold(active),
-      turn: (x, y) => view().turn(x, y),
-      zoom: (delta) => view().zoom(delta),
-      reset: () => view().reset(),
+      hold: (active) => {
+        view().hold(active);
+      },
+      turn: (x, y) => {
+        view().turn(x, y);
+      },
+      zoom: (delta) => {
+        view().zoom(delta);
+      },
+      reset: () => {
+        view().reset();
+      },
     },
     () => started && !paused && !signal.aborted,
   );
   own(() => {
     look.dispose();
   });
+  const rpg =
+    city &&
+    launcher({
+      canvas,
+      camera,
+      region,
+      signal,
+      notify,
+      ground: city.presentation(),
+      frame: () => runtime.frame,
+      enabled: () => started && !paused && !signal.aborted,
+      walking: () => city.mode === "walking",
+    });
+  if (rpg)
+    own(() => {
+      rpg.dispose();
+    });
   let damageHits = 0;
   let lastCar = current();
   const damageByCar = new Map<MountedDrive, number>();
@@ -165,6 +195,10 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     data.position = [p.x, p.y, p.z].map((v) => v.toFixed(4)).join(",");
     data.heading = p.yaw.toFixed(5);
     data.camera = city && city.mode !== "driving" ? "On foot" : eyes.name;
+    if (rpg) {
+      data.rpg = rpg.state;
+      if (rpg.armed()) data.camera = "RPG";
+    }
     data.view = eyes.view;
     data.follow = held ? "hold" : region.status;
     data.fps = fps.toFixed(1);
@@ -203,6 +237,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     dirty = true;
   }
   const handle: DriveHandle = {
+    ...(rpg && { toggleRpg: rpg.toggle, fireRpg: rpg.fire }),
     getGraphics: () => region.graphics.getGraphics(),
     setGraphics(settings, progress) {
       if (!paused) return Promise.reject(Error("Pause before changing graphics."));
@@ -237,6 +272,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
     reset() {
       if (signal.aborted) return;
       if (city) {
+        rpg?.reset();
         city.reset();
         damageHits = 0;
         damageByCar.clear();
@@ -317,6 +353,7 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
       tick.blocked = false;
       return true;
     }
+    rpg?.step(dt);
     tick.blocked = !(city ? city.step(dt) : current().physics.step(dt, pedals.read(), ground));
     return !tick.blocked;
   };
@@ -384,24 +421,27 @@ export function drive(session: Session, initial: WindowLease): Promise<DriveHand
         for (const item of fleet) {
           const p = riding && item === selected ? focus : item.physics.sample();
           item.body.position.set(p.x - ox, p.y, p.z - oz);
+          if (!item.body.rotationQuaternion) throw Error("Missing drive rig orientation");
           Quaternion.RotationYawPitchRollToRef(
             p.yaw,
             p.pitch,
             p.roll,
-            item.body.rotationQuaternion!,
+            item.body.rotationQuaternion,
           );
           item.car.sample(p);
           // Advance debris in the same committed origin as the car and ground.
           item.car.frameDamage(ox, oz, visualElapsed, ground);
         }
-        city?.draw(origin);
+        city?.draw(origin, rpg?.armed());
         props.tick(visualElapsed);
         view().frame(
           city?.viewPose(focus) ?? focus,
           origin,
           city?.presentation() ?? ground,
           visualElapsed,
+          rpg?.armed(),
         );
+        rpg?.draw(visualElapsed);
         visualElapsed = 0;
         runtime.draw();
         queue.submit(at);

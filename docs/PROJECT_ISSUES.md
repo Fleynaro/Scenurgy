@@ -55,7 +55,12 @@ the replacement in the existing worker pool and stages only changed contacts.
 Cancellation and matching full vs incremental grid counts pass the walk replay.
 Remnants are session-only (d3fa4d3cb). The [sandbox map](../apps/client/games/city/district.ts)
 now passes the [street approach replay](../tests/integration/vector/city-district.test.ts)
-on both sides at all three tiers. Visual handoff and mobile latency need gameplay evidence.
+on both sides at all three tiers (f67ceec5e). The [projectile](../apps/client/games/city/projectile.ts)
+(cbd7432df) strikes panes before backing walls. The [browser replay](../tests/browser/city-rpg.spec.ts)
+has exercised two live publications and two lost panes. A development SwiftShader
+run at 920 by 566 took 2532 and 1784 ms from impact to publication with warm workers.
+This is a responsiveness risk. Measure hardware frame time, peak worker memory
+and physical mobile latency before closing it. No device performance claim.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
