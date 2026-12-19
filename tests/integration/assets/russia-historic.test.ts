@@ -366,3 +366,14 @@ it("separates ordinary glazing and occupancy through a real Models pick", async 
   expect(point()?.part).not.toBe(pane.part);
   expect(createGalleryDamageSession(m).pick([-3.46, 2.24, 10], [0, 0, -1], 12)).toEqual(pane);
 }, 20000);
+
+it("replaces occupied backing with entrances and stair witnesses",async()=>{
+ const p=decode({interior:true,bays:3,endBays:3,depth:12,floors:2,westBays:1,eastBays:0,entrancePeriod:0,upperUse:"office"});
+ const finishes=Object.fromEntries(Object.entries(palette(p)).map(([k,v])=>["russia:finish."+k,v]));
+ const model=await buildGalleryProvider(russiaManifest,linkHistoric,p,2,312,finishes,{min:[-80,0,-50],max:[80,60,50]},"assembly",c=>{
+   expect(c.attachments).toHaveLength(1);
+   expect(c.parts.some(part=>part.type==="russia:OfficeSuite")).toBe(true);
+   expect(c.parts.every(part=>known.has(part.type))).toBe(true);
+ });
+ expect(measure(model).triangles).toBeGreaterThan(300);
+});

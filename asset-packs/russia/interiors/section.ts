@@ -10,6 +10,8 @@ export interface Section {
   readonly groundRise?: number;
   /** A narrow return may use a communicating gallery beside its stair. */
   readonly gallery?: boolean;
+  /** Keep a full-width lobby clear for off-centre and repeated street entrances. */
+  readonly publicHall?: boolean;
   /** Number of occupied levels above the foundation. */ readonly floors: number;
   /** Left and right programme in the entrance chart, per floor. */
   readonly use: (floor: number, hand: -1 | 1) => "flat" | "office" | "shop";
@@ -38,13 +40,15 @@ const slab = 0.16,
   clear = 2.08;
 
 /** @param rise - Floor pitch in metres. @param depth - Available inside length.
- * @returns Common stair and lining stations. A short stair gets a 260 mm going
+ * @returns Common stair and lining stations. A short stair uses up to 260 mm of run per tread
  * and a full-depth landing instead of a sealed sliver behind its fire wall. */
 export function stairStations(rise: number, depth: number) {
   const steps = Math.ceil(rise / 0.36);
   const compact = depth < 1.84 + steps * 0.29 + 1.24 + 1.28;
   const start = compact ? 1.65 : 1.84,
-    run = steps * (compact ? 0.26 : 0.29);
+    run = compact
+      ? Math.max(steps * 0.215, Math.min(steps * 0.26, depth - start - 1.14))
+      : steps * 0.29;
   const turn = start + run,
     end = compact ? depth - 0.06 : turn + 1.24;
   return { steps, run, start, turn, end, compact };
@@ -70,11 +74,11 @@ export function planSection(p: Section): readonly Member[] {
     floors < 1 ||
     floors > 100 ||
     Math.min(first, p.rise) < 2.5 ||
-    Math.max(first, p.rise) > 6 ||
+    Math.max(first, p.rise) > 7 ||
     core < 2.32 ||
     core > 8 ||
     wing < (p.gallery ? 1.4 : 2.3) ||
-    width > 120 ||
+    width > 192 ||
     depth < 5.1 ||
     end - turn < 1.06 ||
     depth > 90
@@ -200,11 +204,16 @@ export function planSection(p: Section): readonly Member[] {
       }
       // A rear doorway gives access to the strip beyond the landing, separated
       // from the well by a full-height fire partition.
-      divide("entry", true, shaft, 0, end, 0.93);
+      if (p.publicHall) divide("entry", true, shaft, start, end);
+      else divide("entry", true, shaft, 0, end, 0.93);
       if (!compact) divide("back", true, shaft, end, depth, (depth + end) / 2);
       divide("fire", false, end, 0, shaft - wall / 2);
       if (use === "shop") continue;
-      const bays = Math.max(2, Math.floor(depth / (use === "flat" ? 3.8 : 3.1)));
+      const origin = p.publicHall ? start : 0;
+      const bays = Math.max(
+        p.publicHall ? 1 : 2,
+        Math.floor((depth - origin) / (use === "flat" ? 3.8 : 3.1)),
+      );
       const passage = 1.28;
       // Narrow single-bay apartments use communicating rooms. In wider
       // wings a separate hall serves each room without crossing another.
@@ -212,8 +221,8 @@ export function planSection(p: Section): readonly Member[] {
         inner = shaft + (separate ? passage : 0);
       for (let k = 0; k < bays; k++) {
         const key = "room" + String(k),
-          a = (k * depth) / bays,
-          b = ((k + 1) * depth) / bays;
+          a = origin + (k * (depth - origin)) / bays,
+          b = origin + ((k + 1) * (depth - origin)) / bays;
         const u = p.sample(owner + "." + key);
         if (separate)
           divide(
@@ -236,6 +245,22 @@ export function planSection(p: Section): readonly Member[] {
         // Long frontages need extra rooms. The connecting opening faces
         // the primary room, keeping the hall and entry reservation intact.
         const count = Math.ceil((half - inner) / (use === "flat" ? 5.4 : 4.3));
+        // Each front room addresses the public gallery directly. The narrow
+        // communicating plan already opens into it alongside the stair.
+        if (p.publicHall && !k && separate) {
+          const pitch = (half - inner) / count;
+          for (let j = 0; j < count; j++) {
+            const lo = inner + j * pitch;
+            divide(
+              key + "Front" + String(j),
+              false,
+              origin,
+              lo + wall / 2,
+              lo + pitch - wall / 2,
+              lo + pitch * 0.5,
+            );
+          }
+        }
         for (let j = 1; j < count; j++)
           divide(
             key + "Bay" + String(j),

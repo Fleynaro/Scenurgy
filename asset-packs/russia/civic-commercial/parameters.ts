@@ -1,3 +1,4 @@
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { count, m, choice, range, colour, windowUse } from "../fields";
@@ -70,6 +71,7 @@ const shared = [
 // The upper stack is referenced to the site origin. The podium wraps it
 // asymmetrically so moving a terrace never slides windows around on the tower.
 const mass = {
+  interior: interiorControl,
   bays: count("Upper front bays", 8, 3, 32),
   endBays: count("Upper end bays", 4, 2, 9),
   bayWidth: m("Bay pitch", 3.8, 2.8, 6, 0.05),
@@ -152,7 +154,7 @@ const rooftop = {
 };
 const schema = { ...mass, ...envelope, ...screen, ...rooftop };
 type Values = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
-export type Civic = Values & Pick<Historic, (typeof shared)[number]>;
+export type Civic = Omit<Values,"interior"> & { readonly interior?:boolean } & Pick<Historic, (typeof shared)[number]>;
 const kit = decodeHistoric({}),
   paints: Partial<Civic> = {
     wallColour: 0xe4dcd3,
@@ -177,7 +179,7 @@ const kit = decodeHistoric({}),
     glassHaze: 0.08,
     rust: 0.12,
   };
-const defaults = Object.fromEntries<string | number>([
+const defaults = Object.fromEntries<string | number | boolean>([
   ...Object.entries(schema).map(([k, f]) => [k, f.initial] as const),
   ...shared.map((k) => [k, paints[k] ?? kit[k]] as const),
 ]);
@@ -217,7 +219,7 @@ export function decodeCivic(input: unknown): Civic {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new ContractFault("InvalidAsset", "/civic-commercial", "Invalid urban building");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...input })) as Civic;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...input }) as Values & Pick<Historic, (typeof shared)[number]>);
   } catch (err) {
     throw new ContractFault(
       "InvalidAsset",

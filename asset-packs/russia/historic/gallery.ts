@@ -1,3 +1,5 @@
+import { previousExterior } from "../interiors/controls";
+import { publicViews } from "../interiors/public";
 import {
   withGalleryFracture,
   type GalleryBuilder,
@@ -18,7 +20,7 @@ function example(
 ): GalleryPreset {
   // Editable cards present every field, including an off selector. The
   // native decoder still omits optional zero values from persisted recipes.
-  return { name, description, values: { displayWidth: 0, ...decodeHistoric(pins), lod: "near", seed } };
+  return { name, description, values: { interior: false, displayWidth: 0, ...decodeHistoric(pins), lod: "near", seed } };
 }
 const presets = [
   example("Mint mansion", "Ivory shafts and cast relief around a tall arched light.", 1123, {
@@ -314,7 +316,7 @@ async function build(
   const [{ surveyHistoric }, { historicPalette, substances, tint }, { project }] =
     await Promise.all([import("./survey"), import("./finishes"), import("../architecture")]);
   const { d, bearings, area } = surveyHistoric(p, seed, level, true, undefined, quality);
-  return project(
+  const model = project(
     d,
     substances(p),
     historicPalette(p),
@@ -334,16 +336,18 @@ async function build(
       "Gross area (m²)": Math.round(area),
     },
     tint(d, p),
-    damage ? new Set(bearings.map((b) => b.id)) : undefined,
+    damage && !p.interior ? new Set(bearings.map((b) => b.id)) : undefined,
     p,
+    p.interior,
   );
+  return p.interior ? { ...model, cameraLocations: publicViews(p) } : model;
 }
 const card: GalleryBuilder = {
   id: "historic",
   name: "Historic town house · Исторический городской дом",
   category: "Residential buildings",
   description:
-    "Design a historic masonry house with recessed fanlights, pilasters, balustrades, domed bays and independent glaze and plaster damage. Exterior only.",
+    "Design a historic masonry house with recessed fanlights, pilasters, balustrades, domed bays and independent glaze and plaster damage. Optional rooms and connected wings.",
   tags: [
     "Russia",
     "Исторический дом",
@@ -388,7 +392,7 @@ const card: GalleryBuilder = {
 // is not interchangeable with the actual stonework on an Ultra facade.
 const at = (quality: GalleryGeometryQuality) =>
   withGalleryFracture(
-    { ...card, geometryQuality: true, build: (v) => build(v, false, quality) },
+    { ...previousExterior(card), geometryQuality: true, build: (v) => build(v, false, quality) },
     { buildEnabled: (v) => build(v, true, quality) },
   );
 const base = at("standard");

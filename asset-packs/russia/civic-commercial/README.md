@@ -2,7 +2,7 @@
 
 [Russia](../README.md) / Public and commercial buildings / [Civic-commercial card](gallery.ts) · [SDK provider](index.ts)
 
-Start with an example in **Models → Russia → Public and commercial buildings**. The geometry depends on measured components, not a choice between hotel, administration and office. This family covers a public podium and a regular upper slab with different facade systems. It does not place tenants or generate interior rooms. For speculative mixed-use plans with interior options see [Commercial](../../buildings/commercial/README.md); for a lower masonry house with full classical ornament see [Historic](../historic/README.md).
+Start with an example in **Models → Russia → Public and commercial buildings**. The geometry depends on measured components, not a choice between hotel, administration and office. This family covers a public podium and a regular upper slab with different facade systems. The interior switch adds circulation and empty rooms. For speculative mixed-use plans with interior options see [Commercial](../../buildings/commercial/README.md); for a lower masonry house with full classical ornament see [Historic](../historic/README.md).
 
 For example, keep the _Institute slab_ mass and set `screenFirst` to 2, `screenWidth` to 3 and `screenPeriod` to 0. A glazed strip is not a single pane: each occupied storey retains its own panel, pressure caps and opaque thermal band. Set `endDecks` to 2 for two side galleries. Neither change determines what happens inside the building.
 
@@ -50,7 +50,7 @@ All eight [camera recipes](views.json) are real Babylon captures at Near, Ultra 
 - A bow projects on each `bowEvery`-th bay from `bowStart` upward. Its three facets are separate, so each light has its own normal, glazing, breakage and local address. Column and blade faces are measured at pier lines. The raised end volumes clip to less than half the total number of bays per edge. `blankReturns` counts from the yard; a front gallery takes priority over a blind return.
 - [Terraces and roof](terraces.ts): end galleries only occur above the podium. `deckBays` fits the available side length. A smoked glass guard is physical brittle stock without an apartment chart. The service attic above the last room is not counted as a floor. The operator can combine corner domes, vents, an overrun and metal letters. `header` chooses one of five supported words, not free text, and the rack fits the roof. It never changes the building use or proportions.
 - [Finishes](finishes.ts): mineral facings, metal pressure caps, painted units, timber, glass and enamel remain distinct. Coating wear, pigmentation and finish roughness are intrinsic. `glassColour` specifies the curtain coating. `filterContrast` dims ordinary punched panes relative to it, up to 80% at full strength. Both keep the shared, angle-dependent optical effect. Lighting, reflections and the HD/Ultra virtual room depth belong to the renderer. `abandonment` affects wear, pigment, haze and oxidation, not `cracks`, `missing` or `shattered`. Cracks and repairs belong to masonry, not unsupported decals across glass. Missing glass takes precedence; shattering applies to remaining panes. Boards apply only to damaged lights. These controls describe independent incidence, not guaranteed incident counts.
-- [Runtime](../architecture.ts): `destructible` is an optional Models inspection mode, off by default. The two occupied volumes meet at the transfer plane, with neither a fictitious room nor an access port. The grade and real steps anchor the building. A damaged window has an opaque stop and surviving glass, if present, is distinct from that stop. Door motion and local damage do not change signed SDK recipes. `russia:civic-commercial` is an installable provider, not automatic vector-city placement.
+- [Runtime](../architecture.ts): `destructible` is an optional Models inspection mode, off by default. In exterior-only mode the two occupied volumes meet at the transfer plane, with neither a fictitious room nor an access port. The grade and real steps anchor the building. A damaged exterior-only window has an opaque stop and surviving glass, if present, is distinct from that stop. Door motion and local damage do not change signed SDK recipes. `russia:civic-commercial` is an installable provider, not automatic vector-city placement.
 
 ## Detail and device choice
 
@@ -265,3 +265,33 @@ Each complete sash, including its transoms, shares one room. The two occupancy c
 npx vitest run tests/integration/assets/russia-civic-commercial.test.ts
 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1280 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs .civic-review asset-packs/russia/civic-commercial/views.json
 ```
+
+## Street galleries
+
+Set `interior: true` (boolean, off by default) in Models or in the Russia
+1.1 recipe. All street portals land on a common passage facing a 3.2 m
+dogleg stair. The [public plan](../interiors/public.ts) reads `streetUse` on
+the first floor and `upperUse` above. Retail and ground civic halls stay open.
+Residential and hotel suites have wider rooms. Other uses subdivide at
+office spacing. The [section rules](../interiors/README.md) size the stair
+for the taller pitch and preserve the well through every occupied floor.
+The [survey](survey.ts) divides the podium around the upper slab.
+Four edge strips include the terrace fascia at the transfer floor and keep
+the landing open. [Curtain and bow panels](frontage.ts) have brittle panes,
+separate spandrels and side returns. Interior paint picks up the enamel
+colour. Lift machinery on the roof has no operational passenger car.
+
+The SDK keeps clear entry frames. Models retains the opened hinges.
+Broken apertures have no opaque stop in this mode. Openings, floors and
+partitions survive all three distance tiers. The [walk replay](../../../tests/integration/vector/building-walk.test.ts)
+exercises the changed footprint at each tier. Run `npx vitest run tests/integration/vector/building-walk.test.ts tests/integration/assets/russia-civic-commercial.test.ts` from the root.
+
+![Entrance hall](lobby.png)
+![Upper gallery](gallery.png)
+
+With Vite on port 5186 run
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia civic-commercial 0`
+and repeat with index 1. Both HD studio sheets were inspected. Preset 0
+uses 126,650 / 55,026 / 43,620 triangles and 8,498,012 / 4,312,716 / 2,854,104
+bytes of geometry streams in Near / Mid / Far. Page and SDK limits apply
+independently to larger authored combinations.

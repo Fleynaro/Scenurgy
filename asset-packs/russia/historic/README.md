@@ -2,7 +2,7 @@
 
 [Russia](../README.md) / Residential buildings / **Historic town house** · [Card](gallery.ts) · [SDK](index.ts)
 
-Pick an example in **Models → Russia → Residential buildings**. The examples are editable combinations of the same 123 controls, not a switch on architectural style or reproductions of named monuments.
+Pick an example in **Models → Russia → Residential buildings**. The examples are editable combinations of the same construction controls, not a switch on architectural style or reproductions of named monuments.
 
 To make a restrained corner house from _Copper lantern_, reduce `floors` to 3, turn off `spire` and `lantern`, lower `dome` and keep the projecting `oriel`. To see damage without changing its paint, set `abandonment` and `cracks` to 0, `missing` to 0.25 and `shattered` to 0.5. Change the seed to vary which bays are affected.
 
@@ -46,11 +46,11 @@ To make a restrained corner house from _Copper lantern_, reduce `floors` to 3, t
 
 - [Survey](survey.ts): the main volume is centred in X/Z with its street elevation facing +Z. +Y is up. Street width is `bays × bayWidth`. The cornice datum above grade is `plinth + groundHeight + (floors − 1) × storeyHeight`. Floor numbering starts at 1. The entrance axis starts at `floor(bays / 2)` (zero-based), shifts by `entranceOffset` and stops at the outer bays. A positive `entrancePeriod` repeats that doorway on both sides. `returnOrder` extends the decorated front along +X, −Z and −X in turn.
 - [Wings](wing.ts): west and east extensions contribute their own foundations, bearings, windows and hipped roofs. Each uses the main floor datums; wing storeys and depth cannot exceed the main storey and end-bay counts. Setback ranges from the yard to the street. A shared wall suppresses windows where the wing meets the main body.
-- [Windows and portals](joinery.ts): `groundWidth` and `axisWidth` are fractions of a bay, whereas `openingWidth` is in metres. The builder fits clear spans, arch rises and surrounds to the remaining pier and storey. Deck lights receive a lowered sill. Entrance portals reuse the [measured doorway](../stalinka/openings.ts). In Models, select an entrance leaf to move it after building. This is an exterior, not a walkable interior: door motion does not create a room or a traversable passage.
+- [Windows and portals](joinery.ts): `groundWidth` and `axisWidth` are fractions of a bay, whereas `openingWidth` is in metres. The builder fits clear spans, arch rises and surrounds to the remaining pier and storey. Deck lights receive a lowered sill. Entrance portals reuse the [measured doorway](../stalinka/openings.ts). In Models, select an entrance leaf to move it after building. Only the occupied recipe opens into a physical room.
 - [Columns and relief](relief.ts): a balcony needs an upper storey, so `balconyFloor` below 2 or above the roof produces no deck. The main slab is limited by the facade edge and adjacent deck stacks, including when their repeat periods differ. Ground supports need a storey-2 balcony at a portal: a portico takes precedence over the cast pair and both respect the door clearance. Sculpted pilaster brackets use their own control. `baseFloors` takes precedence when the lower and upper colour bands overlap.
 - [Crown](crown.ts): cupolas occupy the street +X corner first, then the opposite street corner, then the rear pair. Radius fits the footprint. Only the first dome can extend into a projecting oriel. An attached east wing disables that projection, not the dome. An entrance at that corner reserves the ground floor. The oriel replaces the corresponding wall openings, and its own sashes use the same loss and breakage rules.
 - [Finishes](finishes.ts): pigment, substrate, oxidation, weathering, glass and roughness vary without baking sunlight. Neglect compounds fading, grime, erosion, haze and rust. It never chooses a cracked pier or removes a window. `missing` is tested first; `shattered` applies to surviving panes; `boards` can cover damaged openings. These are seeded rates, not exact counts. A damaged opening has a separate opaque recess, not an intact virtual room. Close non-Eco fragments remain physical glass. Cracks, stains and repair lots are separately addressed.
-- [Projection](../architecture.ts): the main body and each attached wing declare supported occupied cores for the optional Models damage mode. Masonry, doors and glass retain semantic ranges across material batches. Neither opt-in flight damage nor Models controls mutate the signed SDK recipe. `russia:historic` supplies a provider, not automatic city placement.
+- [Projection](../architecture.ts): the exterior-only main body and each attached wing declare supported occupied cores for the optional Models damage mode. Masonry, doors and glass retain semantic ranges across material batches. Neither opt-in flight damage nor Models controls mutate the signed SDK recipe. `russia:historic` supplies a provider, not automatic city placement.
 
 ## Cost and distance
 
@@ -255,3 +255,32 @@ The [integration tests](../../../tests/integration/assets/russia-historic.test.t
 npx vitest run tests/integration/assets/russia-historic.test.ts
 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_WIDTH=1280 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs .historic-review asset-packs/russia/historic/views.json
 ```
+
+## Street galleries
+
+Set `interior: true` (boolean, off by default) in Models or in the Russia
+1.1 recipe. All street portals land on a common passage facing a 3.2 m
+dogleg stair. The [public plan](../interiors/public.ts) reads `streetUse` on
+the first floor and `upperUse` above. Retail and ground civic halls stay open.
+Residential and hotel suites have wider rooms. Other uses subdivide at
+office spacing. The [section rules](../interiors/README.md) size the stair
+for the taller pitch and preserve the well through every occupied floor.
+The [side wings](wing.ts) bridge the reveal at every common storey.
+Each return wall clips to the wing depth and setback, including partial
+bay intersections. Longer wings have communicating rooms. Lime plaster
+and painted lower panels use the plinth pigment and timber caps.
+
+The SDK keeps clear entry frames. Models retains the opened hinges.
+Broken apertures have no opaque stop in this mode. Openings, floors and
+partitions survive all three distance tiers. The [walk replay](../../../tests/integration/vector/building-walk.test.ts)
+exercises the changed footprint at each tier. Run `npx vitest run tests/integration/vector/building-walk.test.ts tests/integration/assets/russia-historic.test.ts` from the root.
+
+![Entrance hall](lobby.png)
+![Upper gallery](gallery.png)
+
+With Vite on port 5186 run
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia historic 0`
+and repeat with index 1. Both HD studio sheets were inspected. Preset 0
+uses 25,280 / 10,918 / 5,999 triangles and 1,568,928 / 788,580 / 428,738
+bytes of geometry streams in Near / Mid / Far. Page and SDK limits apply
+independently to larger authored combinations.

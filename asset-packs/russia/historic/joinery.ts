@@ -131,7 +131,7 @@ function streetDisplay(
   trim("upper-mullion", u, (upperLo + upperHi) / 2, rail, upperHi - upperLo);
   const light = (suffix: string, x: number, lo: number, hi: number, width: number) => {
     const key = id + ".display." + suffix + ".pane", y = (lo + hi) / 2;
-    if (e.d.level === 0) e.box(id, key, "WindowPane", "glass", x, y, pane, width, hi - lo, 0.016);
+    if (!e.d.level || p.interior) e.box(id, key, "WindowPane", "glass", x, y, pane, width, hi - lo, 0.016, !!p.interior);
     else e.face(id, key, "WindowPane", "glass", x, y, pane, width, hi - lo);
   };
   light("lower", u, lowerLo, lowerHi, inner);
@@ -188,9 +188,9 @@ export function light(
     frame = d.random(id + ".sash") < p.replacement ? "trim" : "wood";
   d.group(id, "Window", e.at(u, cy, pane), parent);
   const fill = (x: number, y: number, W: number, H: number) => {
-    if (d.level && z === 0) e.face(parent, o.id + ".wall", "ExteriorWall", wall, x, y, z, W, H);
+    if (d.level && !p.interior && z === 0) e.face(parent, o.id + ".wall", "ExteriorWall", wall, x, y, z, W, H);
     else
-      e.box(parent, o.id + ".wall", "ExteriorWall", wall, x, y, z - (0.28 + z) / 2, W, H, 0.28 + z);
+      e.box(parent, o.id + ".wall", "ExteriorWall", wall, x, y, z - (0.28 + z) / 2, W, H, 0.28 + z, !!p.interior);
   };
   for (const s of [-1, 1]) fill(u + (s * (w + strip)) / 2, y + h / 2, strip, h);
   fill(u, y + sill / 2, w, sill);
@@ -487,12 +487,12 @@ export function glazing(
   const { d } = e,
     near = d.level === 0;
   if (!absent && !broken) {
-    if (near) e.box(id, id + ".pane", "WindowPane", "glass", u, cy, pane, w, height, 0.016);
+    if (near || p.interior) e.box(id, id + ".pane", "WindowPane", "glass", u, cy, pane, w, height, 0.016, !!p.interior);
     else e.face(id, id + ".pane", "WindowPane", "glass", u, cy, pane, w, height);
   } else {
     // The rear stop is opaque stock. Broken panes have actual triangular
     // remnants attached to the sash, never a second intact polygon below.
-    e.face(id, id + ".stop", "OpeningBack", "worn", u, cy, stop, w, height);
+    if (!p.interior) e.face(id, id + ".stop", "OpeningBack", "worn", u, cy, stop, w, height);
     if (broken) {
       // Each surviving patch starts on an edge of the sash. Two or
       // three triangles share the uneven tip rather than repeating a row

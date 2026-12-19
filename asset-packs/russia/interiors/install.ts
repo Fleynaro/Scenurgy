@@ -31,7 +31,7 @@ export function installSection(
     const partition = m.type === "Partition" || m.type === "DoorLintel";
     const finish: Finish = partition ? "worn" : m.type === "Handrail" ? "rail" : "stone";
     d.box(part, m.type, finish, center, m.size, { parent, solid: true });
-    if (m.type === "DoorLintel" && d.level < 2) {
+    if (m.type === "DoorLintel" && d.level < (p.publicHall ? 1 : 2)) {
       // A jamb pair and a head sleeve follow the opening axis. The head
       // itself spans the full thickness so no trim hangs over the clear route.
       const [x, y, z] = center,
@@ -65,6 +65,10 @@ export function installSection(
     // They terminate at the actual door returns. The thin coatings do not
     // change the structural contact plane or the rise of the stairs.
     if (m.type !== "Partition" || d.level === 2 || m.id.endsWith(".divider")) continue;
+    // At Mid only the continuous lobby dado survives. All openings and
+    // walls remain measured stock even after small trim has been culled.
+    const arcade = p.publicHall && (m.id.endsWith(".entry") || m.id.includes("Front"));
+    if (p.publicHall && d.level && !arcade) continue;
     const [x, y, z] = center,
       [w, h, t] = m.size;
     const side = w < t,
@@ -73,7 +77,9 @@ export function installSection(
     for (const sign of [-1, 1]) {
       const suffix = sign < 0 ? ".a" : ".b";
       const publicSide =
-        m.owner.endsWith(".hall") || (m.id.includes(".entry.") && (x - at(0, 0, 0)[0]) * sign < 0);
+        arcade ||
+        m.owner.endsWith(".hall") ||
+        (m.id.includes(".entry.") && (x - at(0, 0, 0)[0]) * sign < 0);
       const colour = publicSide ? "panel" : "wood";
       const height = publicSide ? 1.06 : 0.095;
       d.box(

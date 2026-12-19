@@ -1,3 +1,4 @@
+import { publicRooms } from "../interiors/public";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { Draft, type V, type Finish } from "@scenurgy/buildings-pack/houses/draft";
@@ -31,6 +32,7 @@ export function surveyCivic(
   if (!Number.isInteger(detail) || !Number.isInteger(level) || level < 0 || level > 2)
     throw Error("Invalid built detail");
   signal?.throwIfAborted();
+  const entries: BuildingSurvey["entries"][number][] = [];
   const d = new Draft(level, seed, interactive),
     kit = fittings(p),
     threshold = (f: number) => p.plinth + (f > 0 ? p.groundHeight + (f - 1) * p.storeyHeight : 0),
@@ -38,6 +40,7 @@ export function surveyCivic(
     upperWidth = p.bays * p.bayWidth,
     bearings: BuildingSurvey["bearings"][number][] = [],
     roofline = threshold(p.floors);
+  if (p.interior) publicRooms(d,p);
   let area = 0;
   for (const podium of [true, false]) {
     const id = podium ? "podium" : "main",
@@ -66,7 +69,24 @@ export function surveyCivic(
       });
       // A roof only below the transfer datum. Its fascia is outside the stock,
       // so it cannot cut into the first upper windows or cover a balcony door.
-      d.box(
+      if(p.interior){
+        // Four disjoint returns bridge the lobby around the through stair.
+        // On the transfer floor the outside edge continues to the fascia.
+        const a=upperWidth/2-.28,b=p.depth/2-.28;
+        for(let f=1;f<=transfer;f++){
+          const cap=f===transfer, offset=cap?.18:-.28;
+          const left=x-width/2-offset,right=x+width/2+offset;
+          const rear=z-depth/2-offset,front=z+depth/2+offset;
+          const thickness=cap?p.terrace:.16;
+          for(const [edge,x0,x1,z0,z1] of [
+            ["west",left,-a,rear,front],["east",a,right,rear,front],
+            ["fore",-a,a,b,front],["rear",-a,a,rear,-b]
+          ] as const){
+            if(x1-x0<1e-6 || z1-z0<1e-6)continue;
+            d.box(id+".f"+String(f)+"."+edge,"FloorSlab","stone",[(x0+x1)/2,threshold(f)-thickness/2,(z0+z1)/2],[x1-x0,thickness,z1-z0],{parent:id,solid:true});
+          }
+        }
+      } else d.box(
         id + ".terrace",
         "TransferSlab",
         "stone",
@@ -75,11 +95,11 @@ export function surveyCivic(
         { parent: id },
       );
     }
-    d.box(id + ".core", "ExteriorWall", "panel", center, [width - 0.56, hi - lo, depth - 0.56], {
+    if (!p.interior) d.box(id + ".core", "ExteriorWall", "panel", center, [width - 0.56, hi - lo, depth - 0.56], {
       parent: id,
     });
     area += width * depth * (end - start);
-    bearings.push({ id: id + ".core", center, size: [width, hi - lo, depth] });
+    if (!p.interior) bearings.push({ id: id + ".core", center, size: [width, hi - lo, depth] });
     for (let side = 0; side < 4; side++) {
       const yaw = (side * Math.PI) / 2,
         nx = Math.sin(yaw),
@@ -140,6 +160,7 @@ export function surveyCivic(
             wall: Finish = podium ? "beam" : pier ? "accent" : "wall",
             b = { id: address, parent: bayKey, u, y, z: relief, bay: pitch, h, wall, f };
           if (entry && !f) {
+            if(p.interior) entries.push({id:address+".threshold",position:e.at(u,y,relief),yaw:0});
             portal(e, { ...kit, joint: detail ? kit.joint : 0 }, b);
             const w = Math.min(
               (2 * Math.min(i, count - i - 1) + 1) * pitch - 0.17,
@@ -232,5 +253,5 @@ export function surveyCivic(
   topStock(d, p, upperWidth, roofline, detail);
   for (let i = 0; i < p.cupolas; i++)
     cupola(d, kit, i, upperWidth, roofline + p.attic + 0.12, detail);
-  return { d, bearings, area, entries: [] };
+  return { d, bearings, area, entries };
 }

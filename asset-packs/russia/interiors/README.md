@@ -4,7 +4,7 @@
 
 [Section planner](section.ts) consumes measured clear spans in metres. The origin is at the threshold on the finished ground floor, X across the front and Z inward. The provider transforms the members into its elevation frame. It owns the exterior, foundation, roof, finish mapping and seed. Planning has no renderer, global state, worker creation or furniture.
 
-Each stair interval rises in pairs of equal flights. Rounding the half-rise up to a whole number of 180 mm risers keeps the actual riser at most 180 mm. Treads are normally 290 mm deep. A [lift block](../brezhnevka/README.md#occupied-sections) with deep recessed balconies can leave less than 1.28 m for the rear stores. In this case a 260 mm going, a 1.65 m front landing and an extended turn replace the stores. A turn narrower than 1.06 m is rejected. Four nonoverlapping strips leave a shaft through every upper slab. The rear stores are separated. A 1.02 m by 2.08 m clear opening joins each side to the landing. Narrow flats use communicating rooms. Wider spans use an internal hall, seeded door positions and extra rooms across broad bays. Offices subdivide sooner and a shop has an open sales floor.
+Each stair interval rises in pairs of equal flights. Rounding the half-rise up to a whole number of 180 mm risers keeps the actual riser at most 180 mm. Treads are normally 290 mm deep. A [lift block](../brezhnevka/README.md#occupied-sections) with deep recessed balconies can leave less than 1.28 m for the rear stores. In this case a 215 to 260 mm going, a 1.65 m front landing and an extended turn replace the stores. A turn narrower than 1.06 m is rejected. Four nonoverlapping strips leave a shaft through every upper slab. The rear stores are separated. A 1.02 m by 2.08 m clear opening joins each side to the landing. Narrow flats use communicating rooms. Wider spans use an internal hall, seeded door positions and extra rooms across broad bays. Offices subdivide sooner and a shop has an open sales floor.
 
 Work and stock scale with storeys times room and stair count. The planner refuses invalid dimensions and out-of-range spans before allocation. Callers must still enforce their packet and SDK budgets. It does not infer a floor from a facade, provide a lift or establish access in a game by itself.
 
@@ -17,3 +17,11 @@ compact native recipe when occupancy is off. The [masonry adapter](../stalinka/i
 sets an independent ground rise. Stair geometry and waist beams use a single
 well sized for the taller pitch, with level-specific risers and floor heights.
 An explicit narrow gallery can reduce the minimum side span to 1.4 metres.
+
+[Street galleries](public.ts) serve both [historic](../historic/README.md#street-galleries)
+and [civic](../civic-commercial/README.md#street-galleries) stock. A clear
+cross passage along the street accepts multiple shifted entrances. The
+rearward hall alongside each flight serves cellular suites with openings
+at seeded stations. Each broad front room has a second door on the cross
+passage. At Mid the continuous protective band survives and local casing
+drops out. See [production walk probes](../../../tests/integration/vector/building-walk.test.ts).

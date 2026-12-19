@@ -1,3 +1,4 @@
+import { publicRooms } from "../interiors/public";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { Draft, type Finish } from "@scenurgy/buildings-pack/houses/draft";
@@ -30,6 +31,7 @@ export function surveyHistoric(
   if (!Number.isInteger(detail) || !Number.isInteger(level) || level < 0 || level > 2)
     throw Error("Invalid architecture schedule");
   signal?.throwIfAborted();
+  const entries: BuildingSurvey["entries"][number][] = [];
   const d = new Draft(level, seed, interactive),
     width = p.bays * p.bayWidth,
     top = p.plinth + p.groundHeight + (p.floors - 1) * p.storeyHeight,
@@ -47,7 +49,8 @@ export function surveyHistoric(
     parent: "main",
     solid: true,
   });
-  d.box("main.core", "ExteriorWall", "panel", mid, [width - 0.56, occupied, p.depth - 0.56], {
+  if (p.interior) publicRooms(d,p);
+  else d.box("main.core", "ExteriorWall", "panel", mid, [width - 0.56, occupied, p.depth - 0.56], {
     parent: "main",
   });
   roof(d, p, "main", [0, top, 0], width, p.depth);
@@ -103,6 +106,7 @@ export function surveyHistoric(
             (f === first ||
               (!!p.balconyRepeat && f > first && (f - first) % p.balconyRepeat === 0));
         if (!f && entrance) {
+          if (p.interior) entries.push({id:cell.id+".threshold",position:e.at(u,y,z),yaw:0});
           const w = Math.min(bay - 0.42, p.doorWidth);
           portal(e, { ...p, doorWidth: w, joint: detail ? p.joint : 0 }, cell);
         } else if (
@@ -111,6 +115,17 @@ export function surveyHistoric(
             f < other.floors &&
             Math.abs((side === 1 ? -u : u) - other.z) < (other.depth + bay) / 2 - 0.281)
         ) {
+          // A setback can straddle bay boundaries. Clip each bay against the
+          // SAME clear wing interval so their shared seam never becomes a post.
+          if(p.interior && other && f < other.floors) {
+            const centre=side===1?-other.z:other.z;
+            const start=Math.max(u-bay/2,centre-other.depth/2+.28);
+            const end=Math.min(u+bay/2,centre+other.depth/2-.28);
+            for(const [suffix,lo,hi,base] of [["left",u-bay/2,start,0],["right",end,u+bay/2,0],["head",start,end,2.38]] as const) {
+              if(hi-lo>1e-6)e.box(id,cell.id+"."+suffix,"ExteriorWall",wall,(lo+hi)/2,y+(base+h)/2,-.14,hi-lo,h-base,.28,true);
+            }
+            continue;
+          }
           // The occupied stack hides its backing wall. Do not double-book
           // windows behind the curved masonry, even in the distant schedule.
           e.box(
@@ -284,12 +299,12 @@ export function surveyHistoric(
   for (let i = 0; i < p.cupolas; i++) cupola(d, { ...p, orielStart }, i, width, top, detail);
   return {
     d,
-    bearings: [
+    bearings: p.interior ? [] : [
       { id: "main.core", center: mid, size: [width, occupied, p.depth] },
       ...(west ? [west.bearing] : []),
       ...(east ? [east.bearing] : []),
     ],
     area: p.floors * width * p.depth + (west?.area ?? 0) + (east?.area ?? 0),
-    entries: [],
+    entries,
   };
 }

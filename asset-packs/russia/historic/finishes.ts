@@ -16,9 +16,10 @@ export function historicPalette(p: Historic) {
   });
   return {
     ...common,
+    ...(p.interior && { panel:{...common.panel,rgb:p.baseColour} }),
     // A damaged opening is capped in worn, neutral lime stock. Reusing
     // the accent would stamp exterior brick courses into every broken light.
-    worn: { ...common.worn, rgb: 0x675f58, roughness: 0.96, weathering: 0.1, stockStrength: 0.06 },
+    worn: p.interior ? common.worn : { ...common.worn, rgb: 0x675f58, roughness: 0.96, weathering: 0.1, stockStrength: 0.06 },
     plaster: { ...common.plaster, rgb: 0x8e8268, weathering: 0.83 },
     brick: { ...common.brick, rgb: 0xad5940 },
   };

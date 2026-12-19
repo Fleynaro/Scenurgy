@@ -1,3 +1,5 @@
+import { previousExterior } from "../interiors/controls";
+import { publicViews } from "../interiors/public";
 import {
   withGalleryFracture,
   type GalleryBuilder,
@@ -16,7 +18,7 @@ function example(
   seed: number,
   pins: Partial<Civic>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeCivic(pins), lod: "near", seed } };
+  return { name, description, values: { interior: false, ...decodeCivic(pins), lod: "near", seed } };
 }
 const presets = [
   example(
@@ -432,7 +434,7 @@ async function build(
     import("../architecture"),
   ]);
   const { d, bearings, area } = surveyCivic(p, seed, level, true, undefined, quality);
-  return project(
+  const model = project(
     d,
     substances(p),
     civicPalette(p),
@@ -453,15 +455,18 @@ async function build(
       "Gross area (m²)": Math.round(area),
     },
     tint(d, p),
-    damage ? new Set(bearings.map((b) => b.id)) : undefined,
+    damage && !p.interior ? new Set(bearings.map((b) => b.id)) : undefined,
+    undefined,
+    p.interior,
   );
+  return p.interior ? { ...model, cameraLocations: publicViews(p) } : model;
 }
 const card: GalleryBuilder = {
   id: "civic-commercial",
   name: "Urban civic and commercial buildings · Городские общественно-деловые здания",
   category: "Public and commercial buildings",
   description:
-    "Office, administration and hotel exteriors. Combine a podium and upper slab with selective curtain walls, end galleries, round bays, roof lettering, window damage and exposure.",
+    "Office, administration and hotel buildings with optional interiors. Combine a podium and upper slab with selective curtain walls, end galleries, round bays, roof lettering, window damage and exposure.",
   tags: [
     "Russia",
     "Администрация",
@@ -507,7 +512,7 @@ const card: GalleryBuilder = {
 // is not interchangeable with the actual stonework on an Ultra facade.
 const at = (quality: GalleryGeometryQuality) =>
   withGalleryFracture(
-    { ...card, geometryQuality: true, build: (v) => build(v, false, quality) },
+    { ...previousExterior(card), geometryQuality: true, build: (v) => build(v, false, quality) },
     { buildEnabled: (v) => build(v, true, quality) },
   );
 const base = at("standard");

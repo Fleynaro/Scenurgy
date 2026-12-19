@@ -92,6 +92,9 @@ export const civic = {
     "VerticalBlade",
   ],
   survey: surveyCivic,
+  access: (p:Civic) => p.interior ? {
+    doorWidth:Math.min(p.bayWidth-.42,p.doorWidth)-.15,doorHeight:Math.min(p.groundHeight-.53,p.doorHeight),wallThickness:.28+p.projection
+  } : undefined,
   decode: decodeCivic,
   substances,
   abandonment: (p: Civic) => Math.max(p.glassHaze, 0.72 * p.abandonment),

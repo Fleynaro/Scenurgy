@@ -85,6 +85,9 @@ export const historic = {
     "ChimneyCap",
   ],
   survey: surveyHistoric,
+  access: (p:Historic) => p.interior ? {
+    doorWidth:Math.min(p.bayWidth-.42,p.doorWidth)-.15,doorHeight:Math.min(p.groundHeight-.53,p.doorHeight),wallThickness:.28+p.projection
+  } : undefined,
   decode: decodeHistoric,
   substances,
   abandonment: (p: Historic) => Math.max(p.glassHaze, 0.72 * p.abandonment),

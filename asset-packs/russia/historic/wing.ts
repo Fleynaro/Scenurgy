@@ -37,12 +37,30 @@ export function wing(
     parent: id,
     solid: true,
   });
-  d.box(id + ".core", "ExteriorWall", "panel", center, [run - 0.56, height, depth - 0.56], {
+  if(p.interior) {
+    // Bridge the 28 cm party reveal at the inner edge. The far end
+    // terminates against the return wall at the same inset.
+    for(let f=0;f<floors;f++) {
+      const y=p.plinth+(f?p.groundHeight+(f-1)*p.storeyHeight:0), h=f?p.storeyHeight:p.groundHeight;
+      const key=id+".f"+String(f);
+      if(f)d.box(key+".deck","FloorSlab","stone",[x-sign*.28,y-.08,z],[run,.16,depth-.56],{parent:id,solid:true});
+      // Narrow one-bay wings remain communicating galleries.
+      const count=Math.ceil(run/5.5);
+      if(depth<2)continue;
+      for(let j=1;j<count;j++){
+        const axis=sign*(width/2+j*run/count), part=key+".suite"+String(j);
+        for(const s of [-1,1]){
+          const len=(depth-.56-1.14)/2;
+          d.box(part+String(s),"Partition","worn",[axis,y+(h-.16)/2,z+s*(.57+len/2)],[.12,h-.16,len],{parent:id,solid:true});
+        }
+        d.box(part+".head","DoorLintel","worn",[axis,y+(h-.16+2.18)/2,z],[.12,h-.16-2.18,1.14],{parent:id,solid:true});
+      }
+    }
+  } else d.box(id + ".core", "ExteriorWall", "panel", center, [run - 0.56, height, depth - 0.56], {
     parent: id,
   });
-  // A real partition closes the shared west/east wall, not an implied access
-  // door. Two occupied cores do not cross the lease boundary.
-  d.box(
+  // The exterior-only recipe retains a solid party wall.
+  if (!p.interior) d.box(
     id + ".party",
     "ExteriorWall",
     "wall",

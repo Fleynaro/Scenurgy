@@ -22,10 +22,13 @@ export function curtain(e: Elevation, p: Civic, kit: Historic, b: Bay, detail: n
   // Each panel returns to the core. No empty shaft remains between glass
   // and a stepped adjacent bay when inspected from a grazing angle.
   const back = 0.28 + z - 0.125;
-  e.box(key, key + ".back", "ExteriorWall", "panel", u, mid, z - 0.125 - back / 2, w, h, back);
+  if(p.interior) {
+    // Retain solid returns even when adjacent screens project by different amounts.
+    for(const s of [-1,1]) e.box(key,key+".edge"+String(s),"WallPier","metal",u+s*(w/2-g/4),mid,(z-.28)/2,g/2,h,z+.28,true);
+  } else e.box(key, key + ".back", "ExteriorWall", "panel", u, mid, z - 0.125 - back / 2, w, h, back);
   for (const s of [-1, 1]) {
     const name = key + (s < 0 ? ".low" : ".high");
-    if (d.level)
+    if (d.level && !p.interior)
       e.face(key, name, "Spandrel", "rail", u, mid + s * (h * 0.5 - t * 0.25), z, w, t * 0.5);
     else
       e.box(
@@ -35,10 +38,11 @@ export function curtain(e: Elevation, p: Civic, kit: Historic, b: Bay, detail: n
         "rail",
         u,
         mid + s * (h * 0.5 - t * 0.25),
-        z - 0.066,
+        p.interior?(z-.28)/2:z - 0.066,
         w,
         t * 0.5,
-        0.132,
+        p.interior?z+.28:0.132,
+        !!p.interior,
       );
   }
   glazing(e, kit, key, u, mid, z - 0.034, z - 0.113, w - g, clear, full, lost, broken);
@@ -91,7 +95,12 @@ export function bow(e: Elevation, p: Civic, kit: Historic, b: Bay, detail: numbe
     H = Math.min(p.openingHeight, y + h - base - 0.38),
     rise = y + h;
   d.group(id, "ProjectingBay", e.at(u, y, 0), parent);
-  e.box(id, id + ".stock", "ExteriorWall", wall, u, y + h / 2, -0.14, w, h, 0.28);
+  if(p.interior){
+    // The sill and head close the hollow oriel against the floor edges.
+    for(const s of [-1,1])e.box(id,id+".return"+String(s),"WallPier",wall,u+s*(span+w)/4,y+h/2,-.14,(w-span)/2,h,.28,true);
+    e.box(id,id+".base","ExteriorWall",wall,u,(y+base)/2,-.14,span,base-y,.28,true);
+    e.box(id,id+".top","ExteriorWall",wall,u,(rise+base+H)/2,-.14,span,rise-base-H,.28,true);
+  }else e.box(id, id + ".stock", "ExteriorWall", wall, u, y + h / 2, -0.14, w, h, 0.28);
   const pts = [
     [-0.5, 0],
     [-0.207, 0.89],
@@ -114,7 +123,11 @@ export function bow(e: Elevation, p: Civic, kit: Historic, b: Bay, detail: numbe
       ww = W * 0.72,
       cy = base + H / 2;
     d.group(face, "Window", facade.at(U, cy), id);
-    facade.box(face, face + ".pier", "WallPier", wall, U, y + h / 2, -0.055, W, h, 0.11);
+    if(p.interior){
+      for(const s of [-1,1])facade.box(face,face+".side"+String(s),"WallPier",wall,U+s*(W+ww)/4,y+h/2,-.055,(W-ww)/2,h,.11,true);
+      facade.box(face,face+".sill","ExteriorWall",wall,U,(y+base)/2,-.055,ww,base-y,.11,true);
+      facade.box(face,face+".head","ExteriorWall",wall,U,(rise+base+H)/2,-.055,ww,rise-base-H,.11,true);
+    }else facade.box(face, face + ".pier", "WallPier", wall, U, y + h / 2, -0.055, W, h, 0.11);
     const absent = d.random(face + ".loss") < p.missing;
     glazing(
       facade,

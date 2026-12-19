@@ -9,6 +9,13 @@ export function civicPalette(p: Civic) {
   const materials = historicPalette(fittings(p));
   return {
     ...materials,
+    // Auditorium and office walls use washable light plaster and a lower
+    // impact-resistant concrete band keyed to the facade enamel pigment.
+    ...(p.interior && {
+      panel: {...materials.panel, rgb:p.enamelColour,roughness:.48},
+      worn: {...materials.worn,rgb:0xe6eae9,weathering:.15*p.wear},
+      floor: {...materials.floor,rgb:0x949c9e,roughness:.34},
+    }),
     rail: {
       ...materials.rail,
       rgb: p.enamelColour,

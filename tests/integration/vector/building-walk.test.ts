@@ -382,3 +382,60 @@ it.each([
   },
   20000,
 );
+
+it.each(["historic", "civic-commercial"])(
+  "connects offset portals, transfers and public rooms in %s",
+  async (family) => {
+    const civic = family === "civic-commercial";
+    const resolve = createResolver([], { domain: "exterior" });
+    for (const lod of [0, 1, 2] as const) {
+      const { asset, issue } = await resolve({
+        id: "row",
+        classId: "commercial",
+        providerId: "russia." + family,
+        lod,
+        seed: 1234,
+        context: { region: "russia", era: "modern" },
+        params: {
+          interior: true,
+          bays: 5,
+          bayWidth: 3.2,
+          depth: 12,
+          plinth: 0.5,
+          floors: 3,
+          groundHeight: 4.2,
+          storeyHeight: 3.5,
+          entranceOffset: 1,
+          entrancePeriod: 2,
+          westBays: 1,
+          eastBays: 2,
+          streetUse: "retail",
+          upperUse: "office",
+          ...(civic
+            ? { podiumFloors: 1, forecourt: 3, yard: 1, screenFirst: 1, screenWidth: 2 }
+            : { wingDepth: 4, endBays: 4, wingFloors: 2 }),
+        },
+      });
+      if (!asset) throw Error(JSON.stringify(issue));
+      const item: Instance = { ...asset, id: "row", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+      const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+      const at = (x: number, inward: number) => ({ x: 64 + x, z: 64 + 5.72 - inward });
+      const walk = route(ground, at);
+      const from = standAt(ground, { ...at(3.2, civic ? -4 : -1), y: 0.5, yaw: Math.PI });
+      if (!from) throw Error("Missing raised porch");
+      let pos = walk(from, 3.2, 0.92);
+      pos = walk(pos, 9.12, 0.92);
+      expect(pos.y).toBeCloseTo(0.5);
+      pos = walk(pos, 3.2, 0.92);
+      pos = walk(pos, -0.8, 0.92);
+      pos = walk(pos, -0.8, 5.88);
+      pos = walk(pos, 0.8, 5.88);
+      pos = walk(pos, 0.8, 0.92);
+      expect(pos.y).toBeCloseTo(4.7);
+      pos = walk(pos, 2.24, 0.92);
+      expect(walk(pos, 2.24, 6).y).toBeCloseTo(4.7);
+      ground.dispose();
+    }
+  },
+  30000,
+);

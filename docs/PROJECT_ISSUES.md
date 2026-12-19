@@ -92,6 +92,11 @@ now measures the three-tier union on explicit occupied recipes. All six
 grade approaches and a live office impact have been exercised. The combined
 16 MiB reservation cap can still reject large stock.
 
+The mixed street checkpoint is 266848aa7. [Public galleries](../asset-packs/russia/interiors/public.ts)
+now connect offset street entrances to a shared well through podium and
+wing changes. The pedestrian probes exercise these paths at three tiers.
+Large glazed office stock remains subject to packet and SDK budgets.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

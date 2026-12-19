@@ -1,9 +1,11 @@
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { colour, count, m, choice, range, windowUse } from "../fields";
 
 // Street and yard share the grid; the side walls have their own divisions.
 const mass = {
+  interior: interiorControl,
   westBays: count("West wing bays · 0 off", 0, 0, 6),
   eastBays: count("East wing bays · 0 off", 0, 0, 6),
   wingDepth: count("Wing depth in end bays", 3, 1, 7),
@@ -156,7 +158,7 @@ const schema = {
 };
 /** A fully resolved housing recipe. No example identifier reaches the survey. */
 type HistoricPins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
-export type Historic = Omit<HistoricPins, "displayWidth"> &
+export type Historic = Omit<HistoricPins, "displayWidth" | "interior"> & { readonly interior?:boolean } &
   Readonly<{ /** Optional requested clear street glazing span, in metres. */ displayWidth?: number }>;
 /** One source of truth for discrete fabrication options, ranges, units and seed defaults. */
 export const fields: readonly GalleryField[] = Object.entries({
@@ -188,7 +190,7 @@ export function decodeHistoric(source: unknown): Historic {
     const { displayWidth, ...pins } = checkedGalleryValues({ fields }, { ...defaults, ...source }) as HistoricPins;
     // Zero means the original sash, so old serialized recipes retain the same
     // keys and order as before the optional display width was introduced.
-    return Object.freeze(displayWidth === 0 ? pins : { ...pins, displayWidth });
+    return occupiedRecipe(displayWidth === 0 ? pins : { ...pins, displayWidth });
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",
