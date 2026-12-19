@@ -128,6 +128,8 @@ export class HangarStock extends Facets<HangarPlan, Coating> {
         part: "main",
         material: key("finish." + coat),
         ...palette[coat],
+        // Atmosphere is visible but is not a wall in the space simulation.
+        ...(coat === "field" && { nonSolid: true as const }),
         ...(coat === "brass"
           ? {
               color: [

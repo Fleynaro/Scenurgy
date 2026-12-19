@@ -211,6 +211,9 @@ export function venatorFracture(
 ): FractureRecipe {
   const visible = new Set<string>();
   for (const mesh of meshes) {
+    // Match the runtime's contact survey: a visible optical membrane has no
+    // physical stock, therefore must not create an unbound fracture owner.
+    if (mesh.background || mesh.nonSolid || mesh.fractureStatic) continue;
     if (mesh.surfaces?.length) {
       for (const { part } of mesh.surfaces) visible.add(part);
     } else visible.add(mesh.part);
@@ -314,7 +317,7 @@ export function venatorFracture(
   const clearances = [
     { min: metres(p, [-width, mainY, mainZ - depth]), max: metres(p, [width, 100, mainZ + depth]) },
     ...([-1, 1] as const).map((side) => {
-      const fitted = side === 1 && p.includeInteriors;
+      const fitted = side === 1 && rooms.some((room) => room.id === "aftbay");
       const limit = fitted ? aftX - aft.depth / 2 : waistBack;
       const half = (fitted ? aft.width : aft.clearWidth) / 2;
       return {

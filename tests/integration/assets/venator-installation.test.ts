@@ -45,7 +45,7 @@ it("mounts owned triangle and material streams using actual rig-independent tran
   expect(mesh.part).toBe("leaf");
 });
 
-it("uses real per-module mesh draws only for the selected ship level and never at far LOD", async () => {
+it("keeps the side hangar at every LOD; only optional decks and their cameras switch off", async () => {
   const all = await buildVenatorInspection({
     length: 1060,
     beam: 107,
@@ -55,18 +55,26 @@ it("uses real per-module mesh draws only for the selected ship level and never a
     bayOpening: 57,
   });
   expect(all.facts["Mounted rooms"]).toBe(3);
-  const cameras = all.cameraLocations;
-  expect(cameras.map((camera) => camera.id)).toEqual(["forebay", "aftbay", "bridgeDeck"]);
+  const cameras = all.cameraLocations ?? [];
+  expect(cameras.map((camera) => camera.id)).toEqual([
+    "forebay",
+    "aftbay",
+    "aftbay-approach",
+    "aftbay-context",
+    "bridgeDeck",
+  ]);
   for (const { id, eye, target, owners } of cameras) {
     const parts = all.meshes
-      .filter((mesh) => mesh.part.startsWith(id + "."))
+      .filter((mesh) => mesh.part.startsWith(id.split("-")[0] + "."))
       .flatMap((mesh) => mesh.surfaces?.map((range) => range.part) ?? []);
     expect(owners).toHaveLength(1);
     expect(parts).toContain(owners?.[0]);
     expect(eye.every(Number.isFinite) && target.every(Number.isFinite)).toBe(true);
     // Rooms do not share an axis: the waist mouth visibly faces +X.
-    const forwardAxis = id === "aftbay" ? 0 : 2;
-    expect(target[forwardAxis] - eye[forwardAxis]).toBeGreaterThan(0);
+    const forwardAxis = id.startsWith("aftbay") ? 0 : 2;
+    expect(
+      (target[forwardAxis] - eye[forwardAxis]) * (id.startsWith("aftbay-") ? -1 : 1),
+    ).toBeGreaterThan(0);
   }
   const mounted = all.meshes.filter((m) => /^(forebay|aftbay|bridgeDeck)\./.test(m.part));
   for (const prefix of ["forebay", "aftbay", "bridgeDeck"])
@@ -76,15 +84,41 @@ it("uses real per-module mesh draws only for the selected ship level and never a
     buildVenatorInspection({ lod: "far", includeInteriors: true, bayOpening: 57 }),
     buildVenatorInspection({ lod: "far", includeInteriors: false, bayOpening: 57 }),
   ]);
-  expect(plain.facts["Mounted rooms"]).toBe(0);
-  expect(far.facts["Mounted rooms"]).toBe(0);
-  expect(plain.cameraLocations).toEqual([]);
-  expect(far.cameraLocations).toEqual([]);
+  expect(plain.facts["Mounted rooms"]).toBe(1);
+  expect(far.facts["Mounted rooms"]).toBe(1);
+  for (const ship of [plain, far]) {
+    expect((ship.cameraLocations ?? []).map((c) => c.id)).toEqual([
+      "aftbay",
+      "aftbay-approach",
+      "aftbay-context",
+    ]);
+    expect(ship.meshes.filter((m) => /^(forebay|bridgeDeck)\./.test(m.part))).toHaveLength(0);
+    expect(ship.meshes.filter((m) => m.part.startsWith("aftbay.")).length).toBeGreaterThan(0);
+  }
   expect(far.meshes).toEqual(bareFar.meshes);
   expect(far.facts.Triangles).toBeLessThan(Number(all.facts.Triangles));
   expect(venatorInspectionCard.presets[2]?.values.includeInteriors).toBe(true);
   expect(venatorInspectionCard.previousSettings?.[0]?.additions.includeInteriors).toBe(false);
 }, 30000);
+
+it("retains the hangar on the actual space-sim drawing, without a gallery preset", async () => {
+  const { default: drawing } = await import(
+    "../../../asset-packs/star-wars/spacecraft/ships/venator/flight"
+  );
+  const card = await drawing.load();
+  const ship = await card.build({ ...card.presets[0]?.values, lod: "far" });
+  expect(
+    ship.meshes.some((mesh) => mesh.surfaces?.some((r) => r.part === "aftbay.deck.base")),
+  ).toBe(true);
+  expect(
+    ship.meshes.some((mesh) => mesh.surfaces?.some((r) => r.part.startsWith("bridgeDeck."))),
+  ).toBe(false);
+  expect(
+    ship.meshes
+      .filter((mesh) => mesh.nonSolid)
+      .some((m) => m.surfaces?.every((r) => r.part === "aftbay.gate.field")),
+  ).toBe(true);
+});
 
 it("looks through the installed dorsal and lateral mouths rather than through hull walls", async () => {
   const [open, closed] = await Promise.all([
@@ -151,7 +185,7 @@ it("keeps one continuous aperture on both waists with and without the mounted ro
       for (const z of [-151, -87]) expect(hit(116, z, 4)).toBe(true);
       // Same 18 m clear height, with a closed face immediately beyond
       // each edge. An omitted or doubled lower/upper strip fails here.
-      const occupied = includeInteriors && lod !== "far" && s > 0;
+      const occupied = s > 0;
       for (const sign of [-1, 1]) {
         // The installed room has its own 0.4 m metal trim at the seal.
         expect(hit(116, -119, 4, sign * (occupied ? 8.5 : 8.95))).toBe(false);
@@ -160,7 +194,24 @@ it("keeps one continuous aperture on both waists with and without the mounted ro
       }
       expect(hit(93, -119, 0.7)).toBe(!occupied);
       if (occupied) {
+        // Long, held-out samples span the exterior recess, former false back
+        // and occupied room. A hole without a floor or bulkhead must also fail.
+        for (const z of [-131.1, -119.4, -107.7])
+          for (const y of [-3.4, 0.6, 3.2]) expect(hit(94, z, 32, y)).toBe(false);
         const deck = ship.meshes.filter((m) => m.part.startsWith("aftbay."));
+        const field = deck.filter((m) => m.surfaces?.some((r) => r.part === "aftbay.gate.field"));
+        expect(field).toHaveLength(1);
+        expect(field[0]?.nonSolid).toBe(true);
+        const physical = ship.meshes.filter((m) => !m.background && !m.nonSolid);
+        expect(
+          blocked(
+            physical,
+            [94 * transverse, (centre + 1.4) * scale, -119.4 * scale],
+            [1, 0, 0],
+            32 * transverse,
+          ),
+        ).toBe(false);
+        expect(hit(41, -108.2, 1.7)).toBe(true);
         expect(
           blocked(
             deck,
@@ -193,7 +244,9 @@ it("keeps cladding batched and bounded at maximum panel and shutter density", as
       bayOpening: 73,
       runningLights: false,
     };
-    const { meshes } = await buildVenatorInspection(input);
+    const { meshes: complete } = await buildVenatorInspection(input);
+    // This budget belongs to ship cladding, not the separately budgeted room.
+    const meshes = complete.filter((m) => !m.part.startsWith("aftbay."));
     expect(meshes.length).toBeLessThanOrEqual(draws);
     expect(meshes.reduce((n, m) => n + m.indices.length / 3, 0)).toBeLessThan(cap);
     const guides = meshes.filter(

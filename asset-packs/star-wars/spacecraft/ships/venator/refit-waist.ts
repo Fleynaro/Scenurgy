@@ -208,7 +208,9 @@ function collar(m: RefitSkin, fitted: boolean) {
 export function refitWing(m: RefitSkin, seed: number, side: number) {
   const port = side < 0,
     owner = port ? "portWing" : "starboardWing";
-  const fitted = !port && m.fitted;
+  // The composite always mates the side room at this notch, independently
+  // of the bridge and dorsal shutters. A bare v2 shell retains its own reveal.
+  const fitted = !port && (m.fitted || m.params.reserveSideHangar === true);
   const bank = (a: number, b: number, tier: -1 | 0 | 1 = 0) => {
     m.use(port ? "portServiceBank" : "starboardServiceBank");
     services(m, a, b, seed ^ (port ? 0xe9dc : 0x27ca), tier);

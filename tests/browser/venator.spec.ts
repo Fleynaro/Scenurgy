@@ -40,14 +40,14 @@ test("Venator-class Star Destroyer renders seven views and rebuilds its scarlet 
   await mounted.uncheck();
   expect(await rebuild()).toBeLessThan(open);
   await inspectTab.click();
-  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("0");
+  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("1");
   await params.click();
   await mounted.check();
   await detail.selectOption("far");
   expect(await rebuild()).toBeLessThan(open);
   await inspectTab.click();
   await expect(facts.filter({ hasText: "Interiors" }).locator("dd")).toHaveText(
-    "Omitted at far LOD",
+    "Side hangar only at far LOD",
   );
 });
 
@@ -58,9 +58,32 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
   const cameras = page.getByLabel("Camera locations", { exact: true });
   const ready = () => expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45_000 });
   await ready();
-  await expect(cameras).toHaveCount(0);
+  await expect(cameras.locator("option")).toHaveCount(4);
+  await canvas.screenshot({ path: info.outputPath("default-ship.png") });
+  for (const location of ["aftbay-context", "aftbay-approach", "aftbay"]) {
+    await cameras.selectOption(location);
+    await ready();
+    await expect(canvas).toHaveAttribute("data-camera-location", location);
+    await canvas.screenshot({ path: info.outputPath("default-" + location + ".png") });
+  }
+  // The aperture must remain recognizable at fleet distance, not just in
+  // a room-only preview. Match the oblique view at each render detail.
+  const meshLod = page.getByLabel("Mesh LOD", { exact: true });
+  const counter = page.getByRole("region", { name: "Model preview" }).locator("[data-triangles]");
+  for (const [lod, count] of [
+    ["mid", "16138"],
+    ["far", "5656"],
+  ] as const) {
+    await meshLod.selectOption(lod);
+    await expect(counter).toHaveAttribute("data-triangles", count, { timeout: 45_000 });
+    await cameras.selectOption("aftbay-approach");
+    await expect(canvas).toHaveAttribute("data-camera-location", "aftbay-approach");
+    await canvas.screenshot({ path: info.outputPath(lod + "-approach.png") });
+  }
+  await meshLod.selectOption("near");
+  await expect(counter).toHaveAttribute("data-triangles", "46770", { timeout: 45_000 });
   await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Open hangar" });
-  await expect(cameras.locator("option")).toHaveCount(4, { timeout: 45_000 });
+  await expect(cameras.locator("option")).toHaveCount(6, { timeout: 45_000 });
   for (const location of ["forebay", "aftbay", "bridgeDeck"]) {
     await cameras.selectOption(location);
     await ready();

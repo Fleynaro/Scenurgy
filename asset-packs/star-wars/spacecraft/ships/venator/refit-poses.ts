@@ -36,10 +36,11 @@ export function shoulderPoses(model: GalleryModel, p: GalleryValues): GalleryMod
       });
       const tilt = head + "Tilt",
         slide = head + "Slide";
-      links.push({ part: tilt, parent: head }, { part: slide, parent: tilt });
-      // Carry the Far proxy housing and cheeks with the base. Do not
-      // advertise fine-grained motions on that compact drawing.
+      // The Far drawing has no child controls. Registering their parent
+      // links anyway rejects the entire ship (including its physical side
+      // bay) in Models as an invalid rigid mount. Keep only resident links.
       if (p.lod === "far") continue;
+      links.push({ part: tilt, parent: head }, { part: slide, parent: tilt });
       controls.push(
         {
           path,

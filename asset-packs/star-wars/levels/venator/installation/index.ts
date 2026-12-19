@@ -72,7 +72,7 @@ const refitFields: readonly GalleryField[] = [
     kind: "toggle",
     key: "includeInteriors",
     label: "Generate interiors",
-    help: "Install the main hangar, aft hangar and command bridge in their hull openings. Far detail uses the plain exterior.",
+    help: "Add the dorsal main hangar and command bridge at Near/Mid detail. The starboard side hangar is already installed on every ship.",
     group: "Interiors",
   },
 ];
@@ -174,12 +174,39 @@ function installed(
       : undefined;
   // Borrow the role table during assembly only; do not retain room colliders
   // on a gallery model. This camera is not a gameplay spawn or teleport.
-  return { id, meshes, parts: room.construction.parts, camera };
+  // This oblique exterior approach shares the occurrence frame: changing
+  // ship length or beam never leaves the camera pointed at the old location.
+  const approach: GalleryCameraLocation | undefined =
+    id === "aftbay" && witness
+      ? {
+          id: "aftbay-approach",
+          label: "Starboard hangar approach",
+          description:
+            "Outside the waist below the command island, looking through the side entrance.",
+          eye: point([-30, 21, 100]),
+          target: point([0, 7, 27]),
+          fov: 0.94,
+          owners: [witness.part],
+        }
+      : undefined;
+  const flank: GalleryCameraLocation | undefined = approach
+    ? {
+        ...approach,
+        id: "aftbay-context",
+        label: "Starboard hangar · hull context",
+        description:
+          "The side entrance sits below the twin towers between the forward shoulder and the flared aft wing.",
+        eye: point([-145, 128, 337]),
+        target: point([-18, 19, 0]),
+        fov: 0.97,
+      }
+    : undefined;
+  return { id, meshes, parts: room.construction.parts, camera, approach, flank };
 }
 
 /** @param input - Validated Models assignments, also accepted as sparse overrides.
- * @returns The actual production refit hull plus opt-in, depth-placed gallery
- * draws. The separately walkable level is not the exterior draw packet. */
+ * @returns The actual refit hull and its permanent depth-placed side hangar, plus optional deck
+ * modules. The separately walkable level is not the exterior draw packet. */
 export async function buildVenatorInspection(input: GalleryValues = {}) {
   const first = previous.presets[0];
   if (!first) throw Error("Missing default Venator");
@@ -190,10 +217,10 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
   const lod = name === "near" ? 0 : name === "mid" ? 1 : 2;
   const requested = decodeVenatorRefitParameters({ ...parameters, design: venatorRefitDesign });
   const enabled = requested.includeInteriors && lod !== 2;
-  const adjusted = { ...requested, includeInteriors: enabled };
+  const adjusted = { ...requested, includeInteriors: enabled, reserveSideHangar: true };
   const exterior = await buildVenatorInspectionHull(lod, adjusted, Number(seed));
 
-  const rooms = enabled ? await buildInteriors(lod, venatorMounts(adjusted)) : [];
+  const rooms = await buildInteriors(lod, venatorMounts(adjusted), enabled);
   const meshes = [...exterior.meshes, ...rooms.flatMap((room) => room.meshes)];
   // Ribs belong to the original model, never a patch spawned by an impact.
   // Keep draw order identical to the worker's temporary destructible rebuild.
@@ -215,7 +242,9 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     mechanisms: flightDeckDoors(adjusted),
     ...(fracture && { fracture }),
     presentation: "space" as const,
-    cameraLocations: rooms.flatMap(({ camera }) => (camera ? [camera] : [])),
+    cameraLocations: rooms.flatMap(({ camera, approach, flank }) =>
+      [camera, approach, flank].filter((c): c is GalleryCameraLocation => c !== undefined),
+    ),
     meshes,
     facts: {
       ...exterior.facts,
@@ -226,23 +255,38 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
       Triangles: triangles,
       Draws: meshes.length,
       "Resident bytes": bytes,
-      "Mounted rooms": enabled ? 3 : 0,
+      "Mounted rooms": rooms.length,
+      "Starboard hangar": "Installed in side waist",
       Interiors: enabled
         ? "Mounted"
         : requested.includeInteriors
-          ? "Omitted at far LOD"
-          : "Disabled",
+          ? "Side hangar only at far LOD"
+          : "Side hangar only",
     },
   };
 }
 
-async function buildInteriors(lod: 0 | 1, mounts: ReturnType<typeof venatorMounts>) {
-  // Far and disabled builds neither construct nor import the architecture.
-  const [{ buildVenatorMainHangar, buildVenatorAftHangar }, { buildVenatorBridge }] =
-    await Promise.all([import("../hangars"), import("../bridge")]);
-  const [main, aft, bridge] = await Promise.all([
+async function buildInteriors(
+  lod: 0 | 1 | 2,
+  mounts: ReturnType<typeof venatorMounts>,
+  decks: boolean,
+) {
+  // One side bay, fixed to its machined opening at every distance. The Far
+  // module keeps the aperture, working floor and back wall without fine stock.
+  const { buildVenatorAftHangar, buildVenatorMainHangar } = await import("../hangars");
+  const aft = await buildVenatorAftHangar(lod);
+  const bay = installed(
+    "aftbay",
+    aft,
+    mounts.aft,
+    flightStudy(aft.plan),
+    "Starboard hangar · inside",
+    "On the landing deck below the command island, looking out through the starboard waist.",
+  );
+  if (!decks || lod === 2) return [bay];
+  const { buildVenatorBridge } = await import("../bridge");
+  const [main, bridge] = await Promise.all([
     buildVenatorMainHangar(lod, { shutters: false }),
-    buildVenatorAftHangar(lod),
     buildVenatorBridge(lod),
   ]);
   return [
@@ -254,14 +298,7 @@ async function buildInteriors(lod: 0 | 1, mounts: ReturnType<typeof venatorMount
       "Main hangar",
       "Inside the dorsal flight deck, looking ahead along the flight lane.",
     ),
-    installed(
-      "aftbay",
-      aft,
-      mounts.aft,
-      flightStudy(aft.plan),
-      "Aft hangar",
-      "Inside the waist bay, looking toward its starboard entrance.",
-    ),
+    bay,
     installed(
       "bridgeDeck",
       bridge,
@@ -276,7 +313,7 @@ async function buildInteriors(lod: 0 | 1, mounts: ReturnType<typeof venatorMount
 export const venatorInspectionCard: GalleryBuilder = {
   ...previous,
   description:
-    "Inspect the corrected keel, red flight shutters and optional full-size hangars and upper bridge inside the hull.",
+    "Inspect the permanent starboard side hangar below the command island. Dorsal flight deck and bridge interiors are optional.",
   fields,
   previewImage: new URL("../../../spacecraft/ships/venator/refit-flight.jpg", import.meta.url).href,
   previousSettings: [

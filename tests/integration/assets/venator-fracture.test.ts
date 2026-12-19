@@ -89,9 +89,14 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   const enabled = await inspect({ destructible: true });
   expect("fracture" in ordinary).toBe(false);
   expect("Fracture components" in ordinary.facts).toBe(false);
-  expect(ordinary.facts["Mounted rooms"]).toBe(0);
-  expect(enabled.facts["Mounted rooms"]).toBe(0);
-  expect(ordinary.facts).toMatchObject({ Triangles: 41922, Draws: 73 });
+  expect(ordinary.facts["Mounted rooms"]).toBe(1);
+  expect(enabled.facts["Mounted rooms"]).toBe(1);
+  // The refit omits the former starboard apron, then adds a separately
+  // measured 4,966-triangle room in 13 draws; no hidden second installation.
+  expect(ordinary.facts).toMatchObject({ Triangles: 46770, Draws: 86 });
+  const bay = ordinary.meshes.filter((m) => m.part.startsWith("aftbay."));
+  expect(bay).toHaveLength(13);
+  expect(bay.reduce((n, m) => n + m.indices.length / 3, 0)).toBe(4966);
   expect(enabled.facts).toMatchObject(ordinary.facts);
   expect(fingerprint(ordinary.meshes)).toBe(fingerprint(enabled.meshes));
   const recipe = enabled.fracture;
@@ -107,7 +112,8 @@ it("adds no render buffers or triangles and omits all fracture data by default",
     ]);
   }
   const components = recipe.components.filter(
-    (item) => !shoulder.test(item.part) && !child.test(item.part),
+    (item) =>
+      !item.part.startsWith("aftbay.") && !shoulder.test(item.part) && !child.test(item.part),
   );
   // Keep the original 39-owner budget intact. Each rigid shoulder fitting
   // has its own small response and can only depend on the adjacent wing.
@@ -135,7 +141,11 @@ it.each(["near", "mid", "far"])(
     const { meshes, fracture } = await inspect({ ...values, destructible: true });
     if (!fracture) throw Error("Missing recipe");
     const { components } = fracture;
-    const owners = new Set(meshes.flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]));
+    const owners = new Set(
+      meshes
+        .filter((m) => !m.nonSolid && !m.fractureStatic && !m.background)
+        .flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]),
+    );
     const index = new Map(components.map((c) => [c.part, c]));
     expect(index.size).toBe(components.length);
     expect(index.size).toBe(owners.size);
@@ -173,14 +183,17 @@ it.each(["near", "mid", "far"])(
     expect("fracture" in off).toBe(false);
     expect(fingerprint(off.meshes)).toBe(fingerprint(meshes));
     if (lod === "far") {
-      expect([...owners].some((id) => id.includes("."))).toBe(false);
+      expect(
+        [...owners].filter((id) => id.includes(".")).every((id) => id.startsWith("aftbay.")),
+      ).toBe(true);
+      expect(owners.has("aftbay.deck.base")).toBe(true);
     } else {
       const pane = profile(fracture, "bridgeDeck.bridge.visor.bay.0.pane");
       expect(pane.breakaway).toBe(true);
       expect(pane.dent ?? 0).toBe(0);
       expect(pane.supports).toEqual(["starboardPod"]);
       expect(pane.thickness).toBeLessThan(profile(fracture, "forebay.deck.base").thickness);
-      expect(profile(fracture, "aftbay.gate.field").toughness).toBeLessThan(pane.toughness);
+      expect(index.has("aftbay.gate.field")).toBe(false);
       expect(pane.toughness).toBeLessThan(profile(fracture, "aftbay.deck.base").toughness);
     }
   },

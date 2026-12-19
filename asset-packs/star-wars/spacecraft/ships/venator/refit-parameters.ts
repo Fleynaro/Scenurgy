@@ -13,6 +13,9 @@ export const venatorRefitDesign = starKey("venator-v2");
 export interface VenatorRefitParameters extends VenatorParameters {
   /** Reserve the three optical openings for separately rendered modules. */
   readonly includeInteriors: boolean;
+  /** The composite hull reserves the starboard socket even when other rooms are absent.
+   * Omit for historical standalone shell recipes; these keep their shallow reveal. */
+  readonly reserveSideHangar?: boolean;
   /** Depth of the dock pocket in 1000-unit drawing metres, before length scaling. */
   readonly ventralRecess: number;
   /** Transverse moving stiffeners down each leaf. */ readonly doorRibs: number;
@@ -23,6 +26,7 @@ export interface VenatorRefitParameters extends VenatorParameters {
 export const refitDefaults = {
   ...defaults,
   includeInteriors: false,
+  reserveSideHangar: false,
   ventralRecess: 9,
   doorRibs: 24,
   keelMarkings: true,
@@ -59,7 +63,7 @@ export function decodeVenatorRefitParameters(input: unknown): VenatorRefitParame
       "Invalid Venator refit setting",
     );
   }
-  function toggle(key: "includeInteriors" | "keelMarkings") {
+  function toggle(key: "includeInteriors" | "keelMarkings" | "reserveSideHangar") {
     const value = Object.hasOwn(fields, key) ? fields[key] : refitDefaults[key];
     if (typeof value !== "boolean") reject(key);
     return value;
@@ -80,6 +84,7 @@ export function decodeVenatorRefitParameters(input: unknown): VenatorRefitParame
   return {
     ...common,
     includeInteriors: toggle("includeInteriors"),
+    ...(toggle("reserveSideHangar") && { reserveSideHangar: true }),
     keelMarkings: toggle("keelMarkings"),
     ventralRecess: measurement("ventralRecess"),
     doorRibs: measurement("doorRibs"),

@@ -21,7 +21,7 @@ it("retains a single Venator card and the original exterior-only settings migrat
   const plain = await project(false, "mid"),
     close = await project(true, "mid"),
     distant = await project(true, "far");
-  expect([plain, close, distant].map((m) => m.facts?.["Mounted rooms"])).toEqual([0, 3, 0]);
+  expect([plain, close, distant].map((m) => m.facts?.["Mounted rooms"])).toEqual([1, 3, 1]);
   for (const m of [plain, close, distant]) expect(m.stage?.profile).toBe("orbit");
 }, 25000);
 
