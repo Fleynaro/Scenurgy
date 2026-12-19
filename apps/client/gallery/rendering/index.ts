@@ -4,9 +4,11 @@ import {
   availableCameraLocations,
   galleryFlowStride,
   galleryLensOwners,
+  galleryPlanarGroup,
   type GalleryLightControl,
 } from "@scenurgy/asset-sdk";
 import { EmissionBank } from "./emission-bank";
+import { FloorReflection } from "./floor-reflection";
 import type { FlightHost, FlightLayer } from "../range/host";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -149,6 +151,8 @@ export interface Viewer {
     readonly anisotropy: number;
     readonly drawCalls: number;
     readonly largestMap: number;
+    /** Edge of the optional live floor reflection pass, zero when inactive. */
+    readonly floorReflectionEdge: number;
     readonly mapBytes: number;
     readonly maps: number;
   };
@@ -240,6 +244,7 @@ export function createViewer(
     | WaterSurface
   )[] = [];
   const finishes = new Map<string, PBRMaterial>();
+  let floorReflection: FloorReflection | undefined;
   const maps = new Map<Uint8Array, { id: number; texture: RawTexture }>();
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
   let selected: string | null = null,
@@ -290,9 +295,10 @@ export function createViewer(
   }
 
   /** @param source - Authored appearance including sRGB base and linear vertex modulation.
-   * @returns A shared scene-local PBR material, unaffected by any part selection.
+   * @param receiver - Keep reflective PBR stock separate from any nonreceiving batch.
+   * @returns A scene-local PBR material, unaffected by any part selection.
    */
-  function material(source: GalleryMesh): PBRMaterial {
+  function material(source: GalleryMesh, receiver = false): PBRMaterial {
     const analytic=source.analyticPaint;
     const map = source.surfaceMap && surfaceMap(source.surfaceMap);
     const grain =
@@ -339,7 +345,7 @@ export function createViewer(
       map?.id ?? "-",
       source.surfaceMap?.alphaCutoff ?? "-",
       !!source.surfaceMap?.emissionMask,
-    ].join("/");
+    ].join("/") + (receiver ? "/planarReceiver" : "");
     let result = finishes.get(key);
     if (!result) {
       result = new PBRMaterial(source.material, scene);
@@ -451,8 +457,16 @@ export function createViewer(
     camera.target.addInPlace(anchor);
   });
 
+  /** Only the opt-in floor pays for a second pass. Orthographic, underside,
+   * transient and wireframe inspections keep the ordinary material. */
+  function syncFloorReflection(): void {
+    floorReflection?.set(quality.tier, camera.position.y,
+      !options.wireframe && !flight && !layer && camera.mode === Camera.PERSPECTIVE_CAMERA);
+  }
+
   scene.onBeforeRenderObservable.add(() => {
     ortho();
+    syncFloorReflection();
     if (layer) stage.follow(travel);
     stage.visibility(
       camera.position,
@@ -778,6 +792,8 @@ export function createViewer(
   }
   /** Release only the installed projection; scene and camera survive a parameter rebuild. */
   function clearModel(): void {
+    floorReflection?.dispose();
+    floorReflection = undefined;
     flight?.dispose();
     interactions?.dispose();
     interactions = undefined;
@@ -976,6 +992,7 @@ export function createViewer(
   /** @returns The same preserved buffer for screenshots and contact sheets. */
   async function draw(): Promise<HTMLCanvasElement> {
     if (!alive) throw new Error("Viewer disposed");
+    syncFloorReflection();
     // isReady includes the shadow pass. Disposal also resolves the listener, so a
     // closing dialog cannot strand a capture awaiting shader compilation.
     if (!scene.isReady(true))
@@ -1205,13 +1222,29 @@ export function createViewer(
           );
         stage.frame(box);
         treatment();
+        // Direct viewer callers do not all traverse the catalog worker. An
+        // unsupported or malformed request keeps the original PBR finish.
+        const reflection = galleryPlanarGroup(model);
+        const receivers = new Set<PBRMaterial>();
         for (const { source, mesh } of items) {
-          mesh.material = material(source);
+          const receives = !!reflection?.plane.strength && reflection.receivers.has(source);
+          const finish = material(source, receives);
+          if (receives) receivers.add(finish);
+          mesh.material = finish;
           const wet = water.domain(ownerOf(source));
           if (wet !== undefined && wet % 2 === 1) water.clock(wet).jets.push(mesh);
           const lens = lenses.get(ownerOf(source));
           if (lens) setLensEmission(mesh, lens);
         }
+        if (reflection && receivers.size)
+          floorReflection = new FloorReflection(
+            scene,
+            [...receivers],
+            reflection.plane,
+            items
+              .filter(({ source }) => !reflection.receivers.has(source) && !source.background && !source.opticalBeam)
+              .map(({ mesh }) => mesh),
+          );
         stage.shadows.getShadowMap()?.resetRefreshCounter();
         water.step(0, marks);
         if (fit) frameView(context() ? "scene" : player ? "front" : "perspective");
@@ -1235,6 +1268,7 @@ export function createViewer(
           camera.panningSensibility /= ratio;
           ortho();
         }
+        syncFloorReflection();
         present();
         return player;
       } catch (error) {
@@ -1297,6 +1331,7 @@ export function createViewer(
         maps: maps.size,
         mapBytes,
         largestMap,
+        floorReflectionEdge: floorReflection?.edge ?? 0,
       };
     },
     camera: frameView,

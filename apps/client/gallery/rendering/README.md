@@ -46,6 +46,25 @@ For visual review, hold the model, pose, lens, resolution and light fixed. Compa
 
 Run `npx vitest run tests/unit/gallery-quality.test.ts tests/unit/gallery-stars.test.ts` for [sampling, supported hints, measured framing and UV repeats](../../../../tests/unit/gallery-quality.test.ts) and [sky ownership](../../../../tests/unit/gallery-stars.test.ts). Run `npm run test:browser -- gallery-quality.spec.ts` for the [real Models controls and retained canvas](../../../../tests/browser/gallery-quality.spec.ts).
 
+### Opt-in floor reflection
+
+A static gallery model can flag up to eight opaque, horizontal, upward draws
+with `planarReflection: { y, strength }`, all on one root-local plane and
+with one strength. Keep each receiver skin in a separate draw; the validator
+rejects walls, undersides, multiple elevations and conflicting reflectance.
+A mounted room must transform its plane into the ship frame just as it
+transforms its vertices. The [reflection lease](floor-reflection.ts) renders
+actual resident geometry through one Babylon mirror camera, excluding all
+receivers and presentation effects (selection, background, grid). Shared or
+distinct PBR receiver finishes use the same target. Range, rig and space
+projections keep their ordinary materials; there is no gameplay effect.
+
+Standard uses one 256-pixel target; HD and Ultra use at most one 512-pixel target.
+Eco, unsupported devices and non-perspective/underside/wireframe views do not
+draw a reflection pass. Unlabelled models use none. The target is released
+when its projection is replaced. Reflection is appearance only and doesn't
+make a material or its construction interactive.
+
 ## Physical stock for built surfaces
 
 Providers can put a small `stock` hint on a finish. It describes the exposed substance,

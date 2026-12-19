@@ -270,6 +270,84 @@ export function validGalleryOpticalBeam(value: unknown): value is GalleryOptical
   );
 }
 
+/** Opt-in planar incident radiance for an upward opaque floor draw.
+ * Within one projection, tagged draws must share a plane and intensity.
+ * Independent of visual LOD, part/contact/placement and world materials. */
+export interface GalleryPlanarReflection {
+  /** Root-local horizontal elevation in metres. Only on the receiver draw. */
+  readonly y: number;
+  /** Relative reflected radiance in [0,1]; zero allocates nothing. */
+  readonly strength: number;
+}
+
+/** @param mesh - Authored floor draw; even direct Models callers can send malformed metadata.
+ * @returns The admitted plane if every indexed corner lies on it and each face is upward.
+ * Restrict to a dedicated top skin. Shared wall, underside or coplanar inverted ranges
+ * cannot sample a projection intended for the visible face of the deck. */
+export function galleryPlanarReflection(mesh: GalleryMesh): GalleryPlanarReflection | undefined {
+  const hint = mesh.planarReflection;
+  if (!hint || typeof hint !== "object" || Array.isArray(hint)
+    || !Number.isFinite(hint.y) || !Number.isFinite(hint.strength)
+    || hint.strength < 0 || hint.strength > 1
+    || mesh.background || mesh.skin || mesh.nonSolid || mesh.unlit
+    || mesh.opticalBeam || mesh.scatteringShell || mesh.surfaceMap?.alpha
+    || (mesh.opacity ?? 1) !== 1
+    || mesh.colors?.some((v, i) => i % 4 === 3 && v < 1)
+    || !mesh.indices.length || mesh.indices.length % 3
+  ) return undefined;
+  const p = mesh.positions;
+  for (let i=0; i<mesh.indices.length; i+=3) {
+    // Every indexed vertex is checked rather than raw stored bounds: a
+    // properly compacted receiver may still borrow an atlas vertex stream.
+    const a=mesh.indices[i]! * 3, b=mesh.indices[i+1]! * 3, c=mesh.indices[i+2]! * 3;
+    if (!(Math.abs((p[a + 1] ?? Infinity) - hint.y) <= .002 &&
+      Math.abs((p[b + 1] ?? Infinity) - hint.y) <= .002 &&
+      Math.abs((p[c + 1] ?? Infinity) - hint.y) <= .002)) return undefined;
+    const ax=(p[b] ?? Infinity)-(p[a] ?? Infinity), az=(p[b+2] ?? Infinity)-(p[a+2] ?? Infinity);
+    const bx=(p[c] ?? Infinity)-(p[a] ?? Infinity), bz=(p[c+2] ?? Infinity)-(p[a+2] ?? Infinity);
+    if (!(az*bx-ax*bz > 1e-10)) return undefined;
+  }
+  return hint;
+}
+
+/** An admitted single plane, with at most eight dedicated receiving draws. */
+export interface GalleryPlanarGroup {
+  readonly plane: GalleryPlanarReflection;
+  readonly receivers: ReadonlySet<GalleryMesh>;
+}
+
+/** @param model - The already mounted model, in one root coordinate system.
+ * @returns One shared plane, undefined for ordinary/unsupported projections,
+ * or null for a malformed rigid request. No second plane or intensity is
+ * silently chosen. Animated, range and SpaceSim input retain ordinary PBR:
+ * their world transform can change independently of the declared plane. */
+export function galleryPlanarGroup(model: GalleryModel): GalleryPlanarGroup | null | undefined {
+  if (
+    model.presentation ||
+    model.rig ||
+    model.fracture ||
+    model.mechanisms?.controls.length ||
+    model.motionParents?.length
+  )
+    return undefined;
+  let plane: GalleryPlanarReflection | undefined;
+  let receivers: Set<GalleryMesh> | undefined;
+  let count = 0;
+  for (const mesh of model.meshes) {
+    if (mesh.planarReflection === undefined) continue;
+    const hint = galleryPlanarReflection(mesh);
+    if (!hint || ++count > 8) return null;
+    // A one-micrometre tolerance admits harmless arithmetic rounding on a
+    // scene-local mount, not the next stair tread or another ship deck.
+    if (plane && (Math.abs(plane.y - hint.y) > 1e-6 || plane.strength !== hint.strength))
+      return null;
+    plane ??= hint;
+    receivers ??= new Set();
+    receivers.add(mesh);
+  }
+  return plane && receivers ? { plane, receivers } : undefined;
+}
+
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
 export interface GalleryMesh extends GallerySurfaceSemantics {
   /** Fixed analytic pigment field; allowed only on admitted rigid opaque surfaces. */
@@ -347,6 +425,8 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   readonly metallic?: number;
   /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
   readonly weathering?: number;
+  /** Optional actual local reflection, shared by co-planar rigid upward receivers only. */
+  readonly planarReflection?: GalleryPlanarReflection;
   /** Optional reflected studio light on polished surfaces from 0 to 1. */
   readonly clearFinish?: number;
   /** Positive frequency multiplier for object-space wear. One keeps the original metre pitch. */

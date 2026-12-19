@@ -5,6 +5,7 @@ import {
   isWindowRoom,
   validGalleryStock,
   validGalleryOpticalBeam,
+  galleryPlanarGroup,
   validGalleryAnalyticPaint,
   rigBuffers,
 } from "@scenurgy/asset-sdk";
@@ -432,6 +433,9 @@ export function measure(model: GalleryModel, ultra = false): Summary {
     for (const index of t) if (index >= count) throw Error("Triangle outside vertex stream.");
     if (p.some((value) => !Number.isFinite(value))) throw Error("Non-finite position.");
   }
+  // The actual indexed stream was checked above. A rigid room can admit
+  // several coplanar finishes, but the runtime never submits a second plane.
+  if (galleryPlanarGroup(model) === null) throw Error("Invalid planar reflection receiver.");
   // rigBuffers also charges shared vertex colours, including on rigid
   // models. Count their backing store once here, not per view above.
   for (const buffer of rigBuffers(model.rig, model.meshes, 64 * 1024 * 1024 - bytes))
