@@ -83,6 +83,144 @@ export function torrentInstruments(put: Register, d: Detail) {
       m.box([s * 0.363, 0.052, 0.44], [0.12, 0.071, 0.42], 0.03);
     }
   });
+  // Swept shell liners hide the slab faces of the exterior keel from the
+  // seated pilot without changing its exterior, canopy opening or seat travel.
+  for (const s of [-1, 1]) {
+    const key = "sidewall." + (s < 0 ? "port" : "starboard");
+    const wall = (y: number, z: number, inset = 0): Vec3 => [
+      s * (0.46 + 0.039 * ((y + 0.35) / 0.67) - inset),
+      y,
+      z,
+    ];
+    put(
+      key,
+      "panel",
+      "bath",
+      wall(-0.012, 0.51),
+      "liner",
+      (m) => {
+        for (let j = 0; j < 4; j++) {
+          const a = 0.125 + j * 0.246,
+            b = a + 0.238;
+          m.sheet([-s, 0, 0], wall(-0.36, a), wall(-0.36, b), wall(0.315, b), wall(0.315, a));
+          m.tube(wall(0.299, a, 0.001), wall(0.299, b, 0.001), 0.009, 0.009, m.n(12, 7, 5));
+        }
+      },
+      1,
+    );
+    put(
+      key + ".loom",
+      "tube",
+      key,
+      wall(0.19, 0.62),
+      "iron",
+      (m) => {
+        for (let i = 0; i < 3; i++) {
+          const y = 0.183 + i * 0.014;
+          m.tube(wall(y, 0.26, 0.012), wall(y, 0.877, 0.012), 0.005, 0.005, m.n(10, 6, 4));
+          m.tube(wall(y, 0.877, 0.012), wall(y - 0.045, 1.016, 0.012), 0.005, 0.005, m.n(10, 6, 4));
+        }
+        for (let j = 0; j < 5; j++) {
+          const z = 0.31 + j * 0.131;
+          m.tube(wall(0.177, z, 0.015), wall(0.216, z, 0.015), 0.006, 0.006, m.n(8, 5, 4));
+        }
+      },
+      0,
+    );
+    // Quarter-turn access covers and a louvred duct occupy the narrow
+    // triangular spandrel behind each screen.
+    const inset = station([s * 0.294, 0.304, 0.975], 0.13, s * 0.08);
+    put(
+      key + ".upper",
+      "hatch",
+      key,
+      inset.c,
+      "liner",
+      (m) => {
+        m.box(inset.at(0, 0, -0.018), [0.196, 0.115, 0.038], 0.07);
+        for (let j = 0; j < 6; j++) {
+          const x = -0.072 + j * 0.028;
+          m.tube(
+            inset.at(x, -0.034, 0.006),
+            inset.at(x + 0.017, 0.035, 0.006),
+            0.006,
+            0.005,
+            m.n(10, 5, 4),
+          );
+        }
+      },
+      1,
+    );
+  }
+  put(
+    "instrument.backplane",
+    "panel",
+    "bath",
+    [0, 0.128, 0.999],
+    "liner",
+    (m) => {
+      // Backplane below the coaming, open at both sides over the foot pedals.
+      const p = station([0, 0.148, 0.997], 0.13);
+      m.sheet(
+        p.n,
+        p.at(-0.435, 0.167),
+        p.at(0.435, 0.167),
+        p.at(0.397, -0.195),
+        p.at(-0.397, -0.195),
+      );
+      for (const x of [-0.3, -0.13, 0.13, 0.3])
+        m.tube(p.at(x, -0.128, 0.012), p.at(x, -0.162, 0.014), 0.018, 0.012, m.n(12, 6, 4));
+    },
+    1,
+  );
+  put(
+    "republic.saddle.scale",
+    "bezel",
+    "republic.saddle",
+    c,
+    "buff",
+    (m) => {
+      // Debossed radial scale inlays and six captive fasteners follow the
+      // actual casting instead of a colour gradient painted on the monitor.
+      for (let i = 0, N = d.fine ? 26 : 14; i <= N; i++) {
+        const a = (i * Math.PI) / N,
+          x = Math.cos(a),
+          y = Math.sin(a);
+        const r1 = 0.159,
+          r2 = i % 3 === 0 ? 0.178 : 0.168;
+        const at = (r: number) => face.at(x * r, y * r, -0.016);
+        m.tube(at(r1), at(r2), 0.0014, 0.0014, m.n(8, 4, 3));
+      }
+      for (let i = 0; i <= 6; i++) {
+        const a = (i * Math.PI) / 6,
+          x = 0.186 * Math.cos(a),
+          y = 0.18 * Math.sin(a);
+        m.tube(face.at(x, y, -0.021), face.at(x, y, -0.012), 0.0042, 0.0038, m.n(8, 5, 4));
+      }
+    },
+    0,
+  );
+  put(
+    "republic.safetyplate",
+    "panel",
+    "republic.saddle",
+    [0, -0.003, 0.868],
+    "liner",
+    (m) => {
+      const f = station([0, 0.003, 0.878], 0.25);
+      m.box(f.at(0, 0, -0.012), [0.23, 0.05, 0.025], 0.2);
+      for (let i = 0; i < 11; i++)
+        m.tube(
+          f.at(-0.094 + i * 0.018, -0.012, 0.01),
+          f.at(-0.085 + i * 0.018, 0.012, 0.01),
+          0.0025,
+          0.0025,
+          6,
+        );
+    },
+    0,
+  );
+
   // Unlike the X/Y, contacts share one round repeater, while a narrow left
   // bus meter and wider right-hand schematic occupy separate angled cheeks.
   glassModule(emit, "radar", "republic.saddle", face, 0.208, 0.208, q, true);

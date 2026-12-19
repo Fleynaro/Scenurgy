@@ -65,7 +65,9 @@ export function torrentFinishes(p: P) {
     rim: alloy(p.rim),
     iron: alloy(0x45424a),
     black: { rgb: 0x1a1c23, metallic: 0.23, roughness: 0.61 },
-    cast: { ...alloy(0x584e46), roughness: 0.62, stockStrength: 0.30 },
+    cast: { ...alloy(0x817567), roughness: 0.62, stockStrength: 0.30 },
+    liner: { ...alloy(0x5c6366), roughness:0.72, metallic:0.26, stockStrength:0.32 },
+    buff: { ...alloy(0xcbbd9b), roughness:0.49 },
     scopeGlass: {rgb:0x10201e, clearFinish:0.65, roughness:0.23, metallic:0.08},
     seat: { rgb: p.seat, roughness: 0.83 },
     glass: {
