@@ -246,7 +246,9 @@ it("keeps cladding batched and bounded at maximum panel and shutter density", as
     };
     const { meshes: complete } = await buildVenatorInspection(input);
     // This budget belongs to ship cladding, not the separately budgeted room.
-    const meshes = complete.filter((m) => !m.part.startsWith("aftbay."));
+    const meshes = complete.filter(
+      (m) => !m.part.startsWith("aftbay.") && !m.part.startsWith("sideGate"),
+    );
     expect(meshes.length).toBeLessThanOrEqual(draws);
     expect(meshes.reduce((n, m) => n + m.indices.length / 3, 0)).toBeLessThan(cap);
     const guides = meshes.filter(

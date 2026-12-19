@@ -93,7 +93,7 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   expect(enabled.facts["Mounted rooms"]).toBe(1);
   // The refit omits the former starboard apron, then adds a separately
   // measured 4,966-triangle room in 13 draws; no hidden second installation.
-  expect(ordinary.facts).toMatchObject({ Triangles: 46770, Draws: 86 });
+  expect(ordinary.facts).toMatchObject({ Triangles: 46898, Draws: 90 });
   const bay = ordinary.meshes.filter((m) => m.part.startsWith("aftbay."));
   expect(bay).toHaveLength(13);
   expect(bay.reduce((n, m) => n + m.indices.length / 3, 0)).toBe(4966);
@@ -113,11 +113,17 @@ it("adds no render buffers or triangles and omits all fracture data by default",
   }
   const components = recipe.components.filter(
     (item) =>
-      !item.part.startsWith("aftbay.") && !shoulder.test(item.part) && !child.test(item.part),
+      !item.part.startsWith("aftbay.") &&
+      !item.part.startsWith("sideGate") &&
+      !shoulder.test(item.part) &&
+      !child.test(item.part),
   );
   // Keep the original 39-owner budget intact. Each rigid shoulder fitting
   // has its own small response and can only depend on the adjacent wing.
   expect(components).toHaveLength(39);
+  const sideDoors = recipe.components.filter((c) => c.part.startsWith("sideGate"));
+  expect(sideDoors).toHaveLength(4);
+  expect(sideDoors.every((c) => c.supports?.[0] === "starboardWing")).toBe(true);
   expect(Buffer.byteLength(JSON.stringify({ ...recipe, components }))).toBeLessThan(6700);
   expect(additions).toHaveLength(16);
   for (const item of additions) {

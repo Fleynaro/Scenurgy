@@ -22,6 +22,7 @@ import {
 import type { VenatorRoom } from "./fracture";
 import { installRoom } from "./placement";
 import { flightDeckDoors } from "./shutters";
+import { starboardBayDoors } from "./side-doors";
 import { buildVenatorInspectionHull } from "./hull";
 import { bridgeStudy, flightStudy } from "../study";
 
@@ -221,7 +222,9 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
   const exterior = await buildVenatorInspectionHull(lod, adjusted, Number(seed));
 
   const rooms = await buildInteriors(lod, venatorMounts(adjusted), enabled);
-  const meshes = [...exterior.meshes, ...rooms.flatMap((room) => room.meshes)];
+  const sideDoors = starboardBayDoors(adjusted, lod);
+  const dorsal = flightDeckDoors(adjusted);
+  const meshes = [...exterior.meshes, ...rooms.flatMap((room) => room.meshes), ...sideDoors.meshes];
   // Ribs belong to the original model, never a patch spawned by an impact.
   // Keep draw order identical to the worker's temporary destructible rebuild.
   const frame = frameDensity
@@ -239,7 +242,7 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     : undefined;
   return {
     ...exterior,
-    mechanisms: flightDeckDoors(adjusted),
+    mechanisms: { ...dorsal, controls: [...dorsal.controls, sideDoors.control] },
     ...(fracture && { fracture }),
     presentation: "space" as const,
     cameraLocations: rooms.flatMap(({ camera, approach, flank }) =>

@@ -71,8 +71,8 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
   const meshLod = page.getByLabel("Mesh LOD", { exact: true });
   const counter = page.getByRole("region", { name: "Model preview" }).locator("[data-triangles]");
   for (const [lod, count] of [
-    ["mid", "16138"],
-    ["far", "5656"],
+    ["mid", "16266"],
+    ["far", "5768"],
   ] as const) {
     await meshLod.selectOption(lod);
     await expect(counter).toHaveAttribute("data-triangles", count, { timeout: 45_000 });
@@ -81,7 +81,7 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
     await canvas.screenshot({ path: info.outputPath(lod + "-approach.png") });
   }
   await meshLod.selectOption("near");
-  await expect(counter).toHaveAttribute("data-triangles", "46770", { timeout: 45_000 });
+  await expect(counter).toHaveAttribute("data-triangles", "46898", { timeout: 45_000 });
   await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Open hangar" });
   await expect(cameras.locator("option")).toHaveCount(6, { timeout: 45_000 });
   for (const location of ["forebay", "aftbay", "bridgeDeck"]) {
@@ -91,4 +91,39 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
     await expect(page.getByLabel("Camera location description")).toBeVisible();
     await canvas.screenshot({ path: info.outputPath(location + ".png") });
   }
+});
+
+test("operates the separate starboard doors from Interact and sees the diamond open", async ({
+  page,
+}, info) => {
+  test.setTimeout(75_000);
+  await page.goto("/models.html?model=star-wars%2Fvenator");
+  const canvas = page.getByLabel("3D model");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45_000 });
+  await page.getByLabel("Camera locations", { exact: true }).selectOption("aftbay-approach");
+  await page.getByRole("button", { name: "Interact", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Live controls" });
+  const selector = panel.getByLabel("Control", { exact: true });
+  await selector.selectOption({ label: "Starboard hangar doors" });
+  const now = panel.getByLabel("Current position");
+  await expect(now).toHaveAttribute("data-current", "1");
+  await panel.getByRole("button", { name: "Closed", exact: true }).click();
+  await expect(now).toHaveAttribute("data-current", "0", { timeout: 12_000 });
+  await canvas.screenshot({ path: info.outputPath("side-doors-closed.png") });
+  const slider = panel.getByLabel("Target position"),
+    box = await slider.boundingBox();
+  if (!box) throw Error("Missing door slider");
+  await slider.click({ position: { x: box.width * 0.25, y: box.height * 0.5 } });
+  const goal = Number(await slider.inputValue()) / 100;
+  expect(goal).toBeGreaterThan(0.19);
+  expect(goal).toBeLessThan(0.31);
+  await expect
+    .poll(async () => Number(await now.getAttribute("data-current")), { timeout: 12_000 })
+    .toBeCloseTo(goal, 4);
+  await canvas.screenshot({ path: info.outputPath("side-doors-part.png") });
+  await panel.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(now).toHaveAttribute("data-current", "1", { timeout: 12_000 });
+  await canvas.screenshot({ path: info.outputPath("side-doors-open.png") });
+  await selector.selectOption({ label: "Main hangar doors" });
+  await expect(now).toHaveAttribute("data-current", "0");
 });

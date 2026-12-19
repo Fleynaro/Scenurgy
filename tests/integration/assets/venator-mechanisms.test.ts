@@ -104,7 +104,11 @@ it.each([
     const base = await build(initial);
     const owners = new Set(base.meshes.flatMap((m) => ranges(m).map((r) => r.part)));
     validateMechanismManifest(base.mechanisms, owners);
-    expect(base.mechanisms.controls).toMatchObject([{ ...address, initial: initial / 100 }]);
+    expect(base.mechanisms.controls.map((c) => c.id)).toEqual([
+      "mainHangarDoors",
+      "starboardHangarDoors",
+    ]);
+    expect(base.mechanisms.controls[0]).toMatchObject({ ...address, initial: initial / 100 });
     const drive = createMechanismState(base.mechanisms);
     const before = fingerprint(base.meshes);
     const sc = params.length / 1000,
@@ -116,7 +120,11 @@ it.each([
       expect(drive.read(address, tick)).toMatchObject({ current: target / 100, moving: false });
       const reference = target === initial ? base : await build(target);
       expect(fingerprint(reference.meshes)).toEqual(before);
-      const doors = project(base.meshes, reference.meshes, drive.poses(tick));
+      const doors = project(
+        base.meshes,
+        reference.meshes,
+        drive.poses(tick).filter((pose) => moving.has(pose.part)),
+      );
       // Just either side of the moving stop at four distinct loft slopes,
       // plus a witness on each side of the rigid-to-rolling seam.
       for (const z of [19.3, 188.2, 305.8, 417.7])

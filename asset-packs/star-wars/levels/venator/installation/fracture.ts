@@ -17,6 +17,7 @@ import {
   waistBack,
 } from "../../../spacecraft/ships/venator/mounts";
 import type { FrameMember } from "./framing";
+import { sideDoorParts } from "./side-doors";
 import { scopedLevelId } from "../../shared/assembly";
 
 // Art direction in the same 1,000-unit drawing frame as the hull writer.
@@ -282,6 +283,7 @@ export function venatorFracture(
 
   for (const [part, [stock, support]] of Object.entries(shellStock(p))) add(part, stock, support);
   for (const part of driveParts) add(part, drive, ["hull", "engines"]);
+  for (const part of sideDoorParts) add(part, casing, "starboardWing");
   for (const room of rooms) {
     const anchor = roomAnchors[room.id];
     if (!visible.has(anchor[0])) throw Error("Missing Venator room mount: " + room.id);
