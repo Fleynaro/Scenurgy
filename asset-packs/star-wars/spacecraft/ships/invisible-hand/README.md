@@ -53,7 +53,9 @@ Six supplied views establish the silhouette and two different paint schemes. The
 
 ## Inspect the fitted Levels
 
-In Models, choose **Embedded decks**. In the **Interior** group, **Embed bridge and escape-pod levels** mounts the command bridge in its bow blister, the observation salon in the top of the aft tower and the pod hatches under the dorsal spine. The two installed rooms coexist in every view, including the exterior and Flight inspection. Each actual Level supplies its own roof, glass and viewport frames at the corresponding opening; the original non-walkable shell remains elsewhere. With the embedding switch off, both original stock fairings are retained. The external hangar is part of every configuration.
+In Models, choose **Embedded decks**. The switch **Interior → Embed bridge and escape-pod levels** adds the furnished Grievous and Dooku rooms and the pod gallery. The two ship representations use the same mounted outer shells, glazing and procedural finishes. The permanent Levels hangar is independent of this switch.
+
+The Grievous bridge mates its aft entrance to the original forward rib at the measured portal plane. The threshold and the adjacent short passage share a continuous floor with separate jamb and header contacts. The shell's low aft superstructure retains its silhouette at every detail level. The Dooku salon sits inside the upper tower's continuous gray crown and lower fairing, with actual glazing in the opening. The fairings do not enter the surveyed room volume.
 
 Open **Camera locations** beside **Views**. Choose **Dooku salon**, **Dooku: bow**, **Dooku: outside windows** or **Dooku: rear door**. The selector switches only the live camera. You can also pick **Grievous bridge**, **Grievous: bow** and **Escape-pod gallery**. The regular **Views** dropdown still sets model-wide angles. The hull visible through the glass is the same full ship: the forward bridge sees the short tapered nose; the much higher tower sees the forward hull and its emblems. All views and apertures follow edits to ship length, beam and tower height. Inspection viewpoints do not imply walkable connections: this revision has no lift or corridor between the hangar, bridges and pod deck.
 
@@ -83,7 +85,7 @@ Where the keel and dorsal fittings overlap the filled side shells, their buried 
 
 ![After the spire separates, only the deck windows on the lower structure remain](flight-spire.jpg)
 
-The inlaid windows keep their own glass response while following their local metal owner. The [regressions](../../../../../tests/integration/assets/providence-fracture.test.ts) count the actual moving upper panes (36/12/8 triangles on Near/Mid/Far), check that none remain above the severed pylon, and strike a window directly without removing its opposite partner.
+The installed glazing keeps its own response while following each local frame. The [regressions](../../../../../tests/integration/assets/providence-fracture.test.ts) strike a real upper pane, verify that its opposite partner remains, and check that all upper glazing leaves with the separated pylon.
 
 **Capture notes.** Native Babylon Flight renderer, local Chromium, Near + HD, seed 1729, 1360 × 768, Orbit context, fixed 1/60 s presentation ticks. These are deterministic in-process renderer captures, not measurements of input or Worker latency. Replay the test's ordered waist contacts from the port side, holding the camera at `[-482,64,338]` looking at `[-29,0,174]` (FOV 0.69). The close view uses `[-219,2,270]` toward `[-40,3,250]` (0.79); the spire uses `[-373,193,-290]` toward `[0,150,-362]` (0.72). The first two openings were inspected after a further 211 ticks and the spire after 322.
 

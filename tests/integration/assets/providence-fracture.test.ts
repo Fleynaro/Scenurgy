@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 import { createGalleryDamageSession } from "@scenurgy/asset-runtime";
 import { checkedGalleryValues, type GalleryModel } from "@scenurgy/asset-sdk";
 import cards from "@scenurgy/star-wars-pack/gallery";
+import { handRoomPoint } from "../../../asset-packs/star-wars/spacecraft/ships/invisible-hand/room-mounts";
 
 const detail = ["near", "mid", "far"] as const;
 async function hand(lod: string, length = 1088, beam = 100) {
@@ -92,17 +93,21 @@ it("scales the protected opening with beam and length rather than caching the de
   expect(bay?.max).toEqual([141.625, 15, -115]);
 });
 
+const pressurePane = /^bridgeShell\.dooku\.bay\.\d+\.pane$/;
+
 function tower(meshes: GalleryModel["meshes"], offsetY = 0) {
   const counts = { glass: 0, metal: 0, lowGlass: 0 };
   for (const mesh of meshes) {
     if (mesh.detail?.kind === "section") continue;
     for (const r of mesh.surfaces ?? []) {
-      if (r.part !== "bridge" && r.part !== "bridge#pane") continue;
+      const glass = r.part === "bridge#pane" || pressurePane.test(r.part);
+      const metal = r.part === "bridge" || r.part.startsWith("bridge.salon.");
+      if (!metal && !glass) continue;
       for (let i = r.firstIndex; i < r.firstIndex + r.indexCount; i += 3) {
         const point = mesh.indices[i];
         if (point === undefined) throw Error("Missing bridge vertex");
         const y = (mesh.positions[point * 3 + 1] ?? NaN) + offsetY;
-        if (y > 165) counts[r.part === "bridge" ? "metal" : "glass"]++;
+        if (y > 165) counts[glass ? "glass" : "metal"]++;
         else if (r.part === "bridge#pane") counts.lowGlass++;
       }
     }
@@ -129,21 +134,32 @@ it.each(detail)(
   15000,
 );
 
-it.each([
-  ["near", 216.73, -435.54],
-  ["mid", 216.8, -391.91],
-  ["far", 216.98, -369.5],
-] as const)(
-  "Providence %s: striking a lit pane still removes only the local glazing",
-  async (lod, y, z) => {
-    const s = createGalleryDamageSession(await hand(lod));
-    const front = across(s, y, z),
-      rear = across(s, y, z, -1);
-    if (front?.part !== "bridge#pane" || rear?.part !== "bridge#pane")
-      throw Error("Missing window pair");
+it.each(detail)(
+  "Providence %s: a cut through a real salon pane leaves the other aperture intact",
+  async (lod) => {
+    const m = await hand(lod);
+    const s = createGalleryDamageSession(m);
+    // Pick the middle of the second straight window on each side, away
+    // from the structural mullions and independent of exterior highlights.
+    const [, y, z] = handRoomPoint("dooku", [0, 4.7, -5], {
+      length: 1088,
+      beam: 100,
+      bridgeHeight: 100,
+    });
+    const front = across(s, y, z);
+    const rear = across(s, y, z, -1);
+    if (!front || !rear || !pressurePane.test(front.part) || !pressurePane.test(rear.part))
+      throw Error("Missing actual pressure pane pair");
+    expect(front.part).not.toBe(rear.part);
+    const actual = m.fracture?.components.find((p) => p.part === front.part);
+    expect(actual).toMatchObject({
+      breakaway: true,
+      coreKind: "glass",
+      supports: [front.part.replace(/\.pane$/, ".jamb.left")],
+    });
     const cut = s.impact(front, 0.2, 0.25);
     expect(cut.debris.length).toBeGreaterThan(0);
-    expect(across(s, y, z)?.part).toBe("bridge");
+    expect(across(s, y, z)?.part).not.toBe(front.part);
     expect(across(s, y, z, -1)?.point).toEqual(rear.point);
   },
   15000,

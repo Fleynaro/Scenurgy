@@ -169,14 +169,19 @@ export default {
     const shape = decodeHandParameters(params);
     const { buildEmbeddedHandHangar, handHangarStage } = await import("./embedded-hangar");
     const hangar = await buildEmbeddedHandHangar(level, shape, dressedHangar === true);
-    const { cameraAt, handBridgeLocations } = await import("./camera-locations");
+    const { cameraAt, handBridgeLocations, handBridgeShellLocations } = await import("./camera-locations");
+    const { buildHandRooms, handRoomStage, handSalonExterior } = await import("./embedded-rooms");
+    const rooms = await buildHandRooms(level, shape, shape.embeddedLevels);
     const hangarLocation = cameraAt("main-hangar", "Main hangar", "Inside the port opening, facing across the main flight deck.", handHangarStage(shape), hangar);
     const { handSystems, handInitialLamps } = await import("./live-systems");
     const hull = {
       ...exterior,
       ...handSystems(exterior, shape),
-      cameraLocations: hangarLocation ? [hangarLocation] : [],
-      meshes: [...handInitialLamps(exterior, shape.runningLights), ...hangar],
+      cameraLocations: [
+        ...(hangarLocation ? [hangarLocation] : []),
+        ...handBridgeShellLocations(shape, rooms.shell),
+      ],
+      meshes: [...handInitialLamps(exterior, shape.runningLights), ...hangar, ...rooms.shell],
       ...(dressedHangar === true && {
         facts: {
           ...exterior.facts,
@@ -186,12 +191,10 @@ export default {
       ...(interiorView === "hangar" && { stage: handHangarStage(shape) }),
     };
     if (!shape.embeddedLevels) return hull;
-    const { buildHandRooms, handRoomStage, handSalonExterior } = await import("./embedded-rooms");
-    const rooms = await buildHandRooms(level, shape);
     return {
       ...hull,
-      meshes: [...hull.meshes, ...rooms],
-      cameraLocations: [...hull.cameraLocations, ...handBridgeLocations(shape, rooms)],
+      meshes: [...hull.meshes, ...rooms.interiors],
+      cameraLocations: [...hull.cameraLocations, ...handBridgeLocations(shape, rooms.interiors)],
       facts: { ...hull.facts, "Embedded rooms": 3 },
       ...(view === "grievous" || view === "dooku" || view === "escape"
         ? { stage: handRoomStage(view, shape, view !== interiorView) }

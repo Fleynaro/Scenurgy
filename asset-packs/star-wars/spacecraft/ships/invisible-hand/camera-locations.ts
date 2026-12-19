@@ -1,6 +1,6 @@
 import type { GalleryCameraLocation, GalleryMesh, GalleryStage } from "@scenurgy/asset-sdk";
 import type { HandParameters } from "./parameters";
-import { handRoomPoint, handRoomStage, handSalonExterior } from "./embedded-rooms";
+import { handGrievousExterior, handRoomPoint, handRoomStage, handSalonExterior } from "./embedded-rooms";
 
 /** Bind authored points to real geometry from the corresponding installed room, not
  * to a configuration flag. A different LOD may witness the same point with different owners. */
@@ -19,6 +19,18 @@ export function cameraAt(
 }
 
 type Shape = Pick<HandParameters, "length" | "beam" | "bridgeHeight">;
+/** @param p - Ship proportions. @param meshes - The installed exterior envelopes.
+ * @returns Exterior cameras available in either representation of the ship. */
+export function handBridgeShellLocations(p: Shape, meshes: readonly GalleryMesh[]): GalleryCameraLocation[] {
+  return [
+    cameraAt("grievous-exterior", "Grievous: outside windows",
+      "Above the forward rib, facing the mounted command bridge.", handGrievousExterior(p),
+      meshes.filter((m) => m.part.startsWith("bridgeShell.grievous."))),
+    cameraAt("dooku-exterior", "Dooku: outside windows",
+      "Outside the upper tower, facing the fitted observation glass.", handSalonExterior(p),
+      meshes.filter((m) => m.part.startsWith("bridgeShell.dooku."))),
+  ].filter((location): location is GalleryCameraLocation => location !== undefined);
+}
 /** Ship-specific camera authoring belongs here; the workbench never knows these IDs. */
 export function handBridgeLocations(
   p: Shape,
@@ -57,13 +69,6 @@ export function handBridgeLocations(
       "Dooku: bow",
       "At the upper glazing, looking across the actual ship.",
       handRoomStage("dooku", p, true),
-      dooku,
-    ),
-    cameraAt(
-      "dooku-exterior",
-      "Dooku: outside windows",
-      "Outside the upper tower, looking through the fitted observation glass.",
-      handSalonExterior(p),
       dooku,
     ),
     cameraAt(

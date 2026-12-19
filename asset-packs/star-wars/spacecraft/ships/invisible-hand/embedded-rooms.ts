@@ -1,6 +1,10 @@
 import type { GalleryMesh, GalleryStage } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { HandParameters } from "./parameters";
+import {
+  grievousBowCamera,
+  grievousCrossDeckCamera,
+} from "../../../levels/invisible-hand/grievous-bridge/cameras";
 
 type Detail = 0 | 1 | 2;
 type Shape = Pick<HandParameters, "beam" | "length" | "bridgeHeight">;
@@ -11,7 +15,7 @@ export { handRoomPoint } from "./room-mounts";
 /** Rigid Levels have indexed positions and normals in room coordinates.
  * Inverse transpose is essential on the shallow nose installation. Never
  * mutate source buffers: the standalone level can be open at the same time. */
-function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
+function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape, outer = false): GalleryMesh {
   const [x, y, z] = mounts[room].scale;
   const scale = [(x * p.beam) / 100, y * (room === "dooku" ? p.bridgeHeight / 100 : 1), z] as const;
   const at = handRoomPoint(room, [0, 0, 0], p),
@@ -31,7 +35,7 @@ function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
       normals[i + 1] = b / h;
       normals[i + 2] = c / h;
     }
-  const prefix = "interior." + room + ".";
+  const prefix = (outer ? "bridgeShell." : "interior.") + room + ".";
   return {
     ...source,
     part: prefix + source.part,
@@ -49,27 +53,45 @@ function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
       : {}),
   };
 }
-/** Install each room once for this ship. An orbit preset only controls the
- * eye and stage; it cannot unload a different room or resurrect stock panes. */
-export async function buildHandRooms(lod: Detail, p: Shape): Promise<GalleryMesh[]> {
+/** @param lod - Render detail. @param p - Fitted ship dimensions.
+ * @param includeInteriors - Whether to install furnishings, decks and escape-pod gallery.
+ * @returns Common external shells and optional interiors in the same ship coordinates. */
+export async function buildHandRooms(lod: Detail, p: Shape, includeInteriors: boolean) {
   const [grievous, dooku, pods] = await Promise.all([
-    import("../../../levels/invisible-hand/command-bridge/scene").then((m) =>
-      m.buildCommandBridgeScene(lod, {
-        shell: { cutaway: false, spaceView: false, sealed: true },
-      }),
-    ),
-    import("../../../levels/invisible-hand/generals-quarters/assemble").then((m) =>
-      m.buildGeneralsQuarters(lod, { ...handSalonFixture, approach: false, cutaway: false, stars: false }),
-    ),
-    import("../../../levels/invisible-hand/escape-pod-gallery/scene").then((m) =>
-      m.buildEscapePodScene(lod, { corridor: { bays: 3 }, cutaway: false }),
-    ),
+    import("../../../levels/invisible-hand/grievous-bridge"),
+    import("../../../levels/invisible-hand/generals-quarters/assemble"),
+    includeInteriors
+      ? import("../../../levels/invisible-hand/escape-pod-gallery/scene").then((m) =>
+          m.buildEscapePodScene(lod, { corridor: { bays: 3 }, cutaway: false }),
+        )
+      : undefined,
   ]);
-  return [
-    ...grievous.meshes.map((m) => mountMesh("grievous", m, p)),
-    ...dooku.meshes.map((m) => mountMesh("dooku", m, p)),
-    ...pods.meshes.map((m) => mountMesh("escape", m, p)),
-  ];
+  const salon = { ...handSalonFixture, approach: false, cutaway: false, stars: false };
+  const full = includeInteriors ? await dooku.buildGeneralsQuarters(lod, salon) : undefined;
+  const upperShell = full
+    ? full.meshes.filter(dooku.isQuartersEnvelopePart)
+    : dooku.buildGeneralsQuartersEnvelope(lod, salon);
+  return {
+    shell: [
+      ...grievous.buildGrievousEnvelope(lod).meshes.map((m) => mountMesh("grievous", m, p, true)),
+      ...upperShell.map((m) => mountMesh("dooku", m, p, true)),
+    ],
+    interiors: includeInteriors
+      ? [
+          ...grievous.buildGrievousCabin(lod).meshes.map((m) => mountMesh("grievous", m, p)),
+          ...(full?.meshes ?? []).filter((m) => !dooku.isQuartersEnvelopePart(m))
+            .map((m) => mountMesh("dooku", m, p)),
+          ...(pods?.meshes ?? []).map((m) => mountMesh("escape", m, p)),
+        ]
+      : [],
+  };
+}
+
+/** @param p - Ship proportions. @returns A three-quarter view of the forward shell and its saddle. */
+export function handGrievousExterior(p: Shape): GalleryStage {
+  const eye = handRoomPoint("grievous", [31, 16, 29], p);
+  const target = handRoomPoint("grievous", [0, -0.5, 1], p);
+  return { profile: "interior", sky: "stars", floor: "none", camera: [...eye, ...target, 0.78] };
 }
 
 /** Exterior orbit close to the fitted upper viewport. It uses the geometry
@@ -96,6 +118,18 @@ const views: Record<HandRoom, [Vec3, Vec3]> = {
 };
 /** Both ends are room-relative; this also follows edited flagship dimensions. */
 export function handRoomStage(room: HandRoom, p: Shape, bow = false): GalleryStage {
+  if (room === "grievous") {
+    const [x, y, z, a, b, c, fov] = bow ? grievousBowCamera : grievousCrossDeckCamera;
+    const eye = handRoomPoint(room, [x, y, z], p);
+    const target = handRoomPoint(room, [a, bow ? -22.6 : b, c], p);
+    return {
+      profile: "interior",
+      sky: "stars",
+      floor: "none",
+      camera: [...eye, ...target, fov],
+      lights: [{ at: eye, color: 0xbbccea, range: 20, intensity: 0.6 }],
+    };
+  }
   const forward: [Vec3, Vec3] =
     room === "dooku"
       ? [

@@ -9,7 +9,7 @@ import { bay, frames, frame } from "./loft";
 import { shutters } from "./shutter-plan";
 import type { HandParameters } from "./parameters";
 import { slots } from "./materials";
-import { salonJunction as j } from "./room-mounts";
+import { grievousSpinePortal as g, salonJunction as j } from "./room-mounts";
 
 /** Three unshared vertices and three short indices cost at most 78 bytes per triangle. */
 export const limits = [
@@ -26,9 +26,9 @@ const origin: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
  */
 function contacts(p: HandParameters): ColliderRecipe[] {
   const result: ColliderRecipe[] = [];
-  const box = (part: string, centre: Vec3, size: Vec3) => {
+  const box = (part: string, centre: Vec3, size: Vec3, stableKey?: string) => {
     result.push({
-      id: id(part + "." + String(result.length)),
+      id: id(part + "." + (stableKey ?? String(result.length))),
       part: id(part),
       response: "solid",
       shape: { kind: "box", size: metres(p, size) },
@@ -109,18 +109,31 @@ function contacts(p: HandParameters): ColliderRecipe[] {
     box("bridge", [0, 68 + (11 + 21 * i) * k, -323 - i * 11], [17, 21 * k, 44 - i * 3.4]);
   const podCentre: Vec3 = [0, 68 + 135 * k, -380],
     podSize: Vec3 = [32, 16 * k, 89];
-  if (p.embeddedLevels)
-    hollow(
+  hollow(
       "bridge",
       podCentre,
       podSize,
       [-14, 68 + (j.floor - 68) * k, j.z - 2.0],
       [14, 68 + (206.2 - 68) * k, -333],
     );
-  else box("bridge", podCentre, podSize);
   for (const s of [-1, 0, 1]) box("engines", [s * 52, s ? -3 : 5, -425], [37, 37, 90]);
   box("engines", [0, 26, -440], [114, 10, 104]);
   box("engines", [0, -41, -408], [90, 6, 59]);
+
+  // At Grievous's physical coupling only the four sides of the actual
+  // throat are solid. A filled contact box across the old cap would turn
+  // the open passage into an invisible wall. Keep the collider IDs
+  // independent of optional cabin or escape-pod stock.
+  const coupling = "bridge.grievous-seat";
+  const z = (g.back + g.front) / 2, depth = g.front - g.back;
+  const y = (g.floor + g.head) / 2, height = g.head - g.floor;
+  const panel = 0.16; // Sub-floor and jamb backing thickness in drawing metres.
+  const outer = 2 * (g.halfWidth + panel);
+  box(coupling, [0, g.floor - panel / 2, z], [outer, panel, depth], "floor");
+  box(coupling, [0, g.head + panel / 2, z], [outer, panel, depth], "head");
+  for (const side of [-1, 1] as const)
+    box(coupling, [side * (g.halfWidth + panel / 2), y, z], [panel, height, depth],
+      side < 0 ? "port" : "starboard");
   return result;
 }
 
@@ -129,7 +142,12 @@ export function construction(p: HandParameters): AssetConstruction {
   const port = id("dock"),
     names = Object.keys(parts) as Part[],
     leaves = shutters(p.bayOpening).map((leaf) => id(leaf.id)),
-    exactParts = [...names.map(id), ...leaves];
+    portablePlates = [
+      { name: "bridge.grievous-seat", parent: "hull", palette: "hull" },
+      { name: "bridge.salon.visor", parent: "bridge", palette: "bridge" },
+      { name: "bridge.salon.chin", parent: "bridge", palette: "bridge" },
+    ] as const,
+    exactParts = [...names.map(id), ...leaves, ...portablePlates.map((plate) => id(plate.name))];
   const baseSlots = slots(p);
   const leafSlots = baseSlots.filter((slot) =>
     /^hangar\.(slate|ash|steel|trench|carbon|shell)$/.test(slot.id),
@@ -148,6 +166,12 @@ export function construction(p: HandParameters): AssetConstruction {
         pose: origin,
         ...(name === "hull" ? {} : { parent: id("hull") }),
       })),
+      ...portablePlates.map(({ name, parent }) => ({
+        id: id(name),
+        type: starKey(parts[parent]),
+        pose: origin,
+        parent: id(parent),
+      })),
       ...leaves.map((leaf) => ({
         id: leaf,
         parent: id("hangar"),
@@ -157,6 +181,13 @@ export function construction(p: HandParameters): AssetConstruction {
     ],
     slots: [
       ...baseSlots,
+      ...portablePlates.flatMap(({ name, palette }) =>
+        baseSlots.filter((slot) => slot.part === palette).map((slot) => ({
+          ...slot,
+          part: id(name),
+          id: id(name + slot.id.slice(palette.length)),
+        })),
+      ),
       ...leaves.flatMap((leaf) =>
         leafSlots.map((slot) => ({
           ...slot,
