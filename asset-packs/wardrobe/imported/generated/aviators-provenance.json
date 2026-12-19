@@ -1,0 +1,119 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "source": "d080fad345d6d2a5b4635e06dbfe98d25fcb20c8bb71ef849bc12ce3f8bf8483",
+  "compacted": "10ef8e5add3700bef4ea4926f4873038b77e62a725e31a88291298c48898d572",
+  "reference": "2de0208e450a03e9affdfc9e6cabe476fa56a0a544940e615257dcf26d1577b3",
+  "license": "Ara MIT source and upstream character-export grant",
+  "visibleTriangles": {
+    "frame": 1368,
+    "lenses": 672
+  },
+  "droppedZeroArea": {
+    "frame": 32,
+    "lenses": 96
+  },
+  "copiedTextures": false,
+  "copiedBody": false,
+  "parts": [
+    {
+      "material": "Aviators frame",
+      "components": [
+        {
+          "id": "rim.left",
+          "vertex": 0,
+          "vertices": 343,
+          "start": 0,
+          "count": 1728,
+          "authoredTriangles": 576,
+          "degenerateIgnored": 0
+        },
+        {
+          "id": "rim.right",
+          "vertex": 343,
+          "vertices": 343,
+          "start": 1728,
+          "count": 1728,
+          "authoredTriangles": 576,
+          "degenerateIgnored": 0
+        },
+        {
+          "id": "temple.left",
+          "vertex": 686,
+          "vertices": 28,
+          "start": 3456,
+          "count": 108,
+          "authoredTriangles": 36,
+          "degenerateIgnored": 0
+        },
+        {
+          "id": "temple.right",
+          "vertex": 714,
+          "vertices": 28,
+          "start": 3564,
+          "count": 108,
+          "authoredTriangles": 36,
+          "degenerateIgnored": 0
+        },
+        {
+          "id": "bridge",
+          "vertex": 742,
+          "vertices": 21,
+          "start": 3672,
+          "count": 72,
+          "authoredTriangles": 24,
+          "degenerateIgnored": 0
+        },
+        {
+          "id": "top.bar",
+          "vertex": 763,
+          "vertices": 21,
+          "start": 3744,
+          "count": 72,
+          "authoredTriangles": 24,
+          "degenerateIgnored": 0
+        },
+        {
+          "id": "nose.pad.left",
+          "vertex": 784,
+          "vertices": 40,
+          "start": 3816,
+          "count": 144,
+          "authoredTriangles": 64,
+          "degenerateIgnored": 16
+        },
+        {
+          "id": "nose.pad.right",
+          "vertex": 824,
+          "vertices": 40,
+          "start": 3960,
+          "count": 144,
+          "authoredTriangles": 64,
+          "degenerateIgnored": 16
+        }
+      ]
+    },
+    {
+      "material": "Aviators lenses",
+      "components": [
+        {
+          "id": "lens.left",
+          "vertex": 0,
+          "vertices": 245,
+          "start": 0,
+          "count": 1008,
+          "authoredTriangles": 384,
+          "degenerateIgnored": 48
+        },
+        {
+          "id": "lens.right",
+          "vertex": 245,
+          "vertices": 245,
+          "start": 1008,
+          "count": 1008,
+          "authoredTriangles": 384,
+          "degenerateIgnored": 48
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@ test("an independently fitted crest helmet equips and removes on the Basalt drak
   const viewer = page.locator(".model-viewer");
   const canvas = page.getByLabel("3D model", { exact: true });
   const helmet = "star-wars.patrol.crest";
-  await page.goto("/models.html?model=characters%2Fspecies");
+  await page.goto("/models.html?model=characters-deprecated%2Fspecies");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
   await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Basalt drake" });
   await button("Outfit").click();

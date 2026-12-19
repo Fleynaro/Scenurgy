@@ -1,0 +1,70 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "source": "src/core/garments/beach.ts :: original BEACH.sunglasses.build",
+  "selector": "sunglasses",
+  "originalMaterials": [
+    {
+      "name": "Sunglasses frame",
+      "color": "#c9963a",
+      "roughness": 0.25,
+      "metalness": 0.85,
+      "opacity": 1
+    },
+    {
+      "name": "Sunglasses lenses",
+      "color": "#1a1410",
+      "roughness": 0.04,
+      "metalness": 0.3,
+      "opacity": 0.88
+    }
+  ],
+  "frame": "original neutral source mesh, left +X/up +Y/front +Z, metres",
+  "glbSha256": "a33e4251f40afe963939d72460187bded5e4b8be5203e328f0b5d7d4b1281ae0",
+  "components": [
+    {
+      "material": "Sunglasses frame",
+      "triangles": 1056
+    },
+    {
+      "material": "Sunglasses lenses",
+      "triangles": 640
+    }
+  ],
+  "reference": {
+    "ageYears": 25,
+    "eyeL": [
+      0.029357875138521197,
+      0.8041147708892823,
+      0.12642550170421601
+    ],
+    "eyeR": [
+      -0.029357875138521197,
+      0.8041147708892823,
+      0.12642550170421601
+    ],
+    "earL": [
+      0.08562499880790711,
+      0.7963420391082764,
+      0.03302700221538544
+    ],
+    "earR": [
+      -0.08562499880790711,
+      0.7963420391082764,
+      0.03302700221538544
+    ],
+    "bridge": [
+      0,
+      0.8041147708892823,
+      0.16410349756479264
+    ],
+    "sourceSkull": [
+      0,
+      0.7628494858741761,
+      0.04763050004839897
+    ]
+  },
+  "originalGeometryGenerated": true,
+  "bodyGeometryExported": false,
+  "textureImagesExported": false,
+  "note": "Pinned upstream accessory, independent exact core export. No Scenurgy-generated look-alike or upstream engine dependency."
+}

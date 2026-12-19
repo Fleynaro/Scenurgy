@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
 
 /** @param model - SDK-validated gallery output. @returns A set of visible

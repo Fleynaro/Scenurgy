@@ -1,0 +1,944 @@
+{
+  "viewport": [
+    1280,
+    720
+  ],
+  "lod": "near",
+  "material": "hd",
+  "lighting": "studio",
+  "model": "human",
+  "frames": [
+    {
+      "file": "160-slim.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.6,
+        "fat": 0.06,
+        "muscle": 0.08,
+        "femininity": 0,
+        "eyeSpacing": 0.43,
+        "earSize": 0.54,
+        "noseWidth": 0.53
+      },
+      "sha256": "d656dfb1c1fc0228ec6dacf70440880af87d9e17a689cb1360b9ac9dec27726a",
+      "camera": [
+        0.31994535515113376,
+        1.4964446549512909,
+        0.8534265942476233,
+        -5.464484886631213e-05,
+        1.471444654951291,
+        0.13342659424762343,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "174-reference.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "eyeSpacing": 0.5,
+        "earSize": 0.5,
+        "noseWidth": 0.5
+      },
+      "sha256": "b36892edabe8996858b3a33f247072b95d85e06a8d6e832f4439175344b19f7a",
+      "camera": [
+        0.31994258976788553,
+        1.6275524645435557,
+        0.8641973770759543,
+        -5.741023211454733e-05,
+        1.6025524645435558,
+        0.1441973770759545,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "192-athlete.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.92,
+        "fat": 0.38,
+        "muscle": 0.99,
+        "femininity": 0,
+        "eyeSpacing": 0.57,
+        "earSize": 0.56,
+        "noseWidth": 0.59
+      },
+      "sha256": "1fceeff207cf7c66b8aa1f02a86fc088fdab7902c6e491df2dd31eb70c99d9fb",
+      "camera": [
+        0.31993966110383304,
+        1.7961167569063186,
+        0.8780712671182591,
+        -6.033889616704324e-05,
+        1.7711167569063186,
+        0.15807126711825925,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "148-petite.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.48,
+        "fat": 0.06,
+        "muscle": 0.1,
+        "femininity": 1,
+        "eyeSpacing": 0.46,
+        "earSize": 0.46,
+        "noseWidth": 0.45
+      },
+      "sha256": "fb12bfcd1c39d9faf36c54518a3b6f6e5389703e92caa22d890e4c01e1a4a21c",
+      "camera": [
+        0.3199371850943878,
+        1.3796743611900177,
+        0.8424496389530143,
+        -6.281490561224633e-05,
+        1.3546743611900178,
+        0.12244963895301442,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "168-athletic.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.68,
+        "fat": 0.32,
+        "muscle": 0.83,
+        "femininity": 1,
+        "eyeSpacing": 0.55,
+        "earSize": 0.52,
+        "noseWidth": 0.56
+      },
+      "sha256": "1d87b36d4604d3ec501b52dfba8bbb40a06eca5d90242819239a9c54b7075707",
+      "camera": [
+        0.3199318674577363,
+        1.5669203373850604,
+        0.8571929074428515,
+        -6.813254226379839e-05,
+        1.5419203373850605,
+        0.13719290744285167,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "182-full.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "eyeSpacing": 0.52,
+        "earSize": 0.53,
+        "noseWidth": 0.51
+      },
+      "sha256": "627c0d104f18f8598210f2a7b937662c0caec8596ff3adbb153e320fbea00e0c",
+      "camera": [
+        0.3199248592040445,
+        1.697672886751136,
+        0.8677701241872746,
+        -7.51407959555688e-05,
+        1.672672886751136,
+        0.1477701241872748,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "turn-174-reference.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "eyeSpacing": 0.5,
+        "earSize": 0.5,
+        "noseWidth": 0.5
+      },
+      "sha256": "ea6c050b25aa34f29185e6852e9e96f0f14a7220b37b0a6d0c8edfee87643774",
+      "camera": [
+        0.31994258976788553,
+        1.6275524645435557,
+        0.8641973770759543,
+        -5.741023211454733e-05,
+        1.6025524645435558,
+        0.1441973770759545,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": -0.57,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "profile-160-slim.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.6,
+        "fat": 0.06,
+        "muscle": 0.08,
+        "femininity": 0,
+        "eyeSpacing": 0.43,
+        "earSize": 0.54,
+        "noseWidth": 0.53
+      },
+      "sha256": "e30f847a6c81132ed51a5ef2d73970758765d0bb2c65da5a102ac5e7a7630c0b",
+      "camera": [
+        0.7799453551511337,
+        1.4944446549512909,
+        0.2584265942476237,
+        -5.464484886631213e-05,
+        1.471444654951291,
+        0.13342659424762343,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "profile-174-reference.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.74,
+        "fat": 0.46,
+        "muscle": 0.5,
+        "femininity": 0,
+        "eyeSpacing": 0.5,
+        "earSize": 0.5,
+        "noseWidth": 0.5
+      },
+      "sha256": "b9abb98cc8164c735bd973a09fa6eff2157046a0e8b4f5138b4191dd13241af5",
+      "camera": [
+        0.7799425897678854,
+        1.6255524645435557,
+        0.26919737707595476,
+        -5.741023211454733e-05,
+        1.6025524645435558,
+        0.1441973770759545,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "profile-192-athlete.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.92,
+        "fat": 0.38,
+        "muscle": 0.99,
+        "femininity": 0,
+        "eyeSpacing": 0.57,
+        "earSize": 0.56,
+        "noseWidth": 0.59
+      },
+      "sha256": "a997db547f8d97a4b8c2326bd1c610829c2d26c61d842132ac0c5f5d49f8fc38",
+      "camera": [
+        0.779939661103833,
+        1.7941167569063186,
+        0.2830712671182595,
+        -6.033889616704324e-05,
+        1.7711167569063186,
+        0.15807126711825925,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "profile-148-petite.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.48,
+        "fat": 0.06,
+        "muscle": 0.1,
+        "femininity": 1,
+        "eyeSpacing": 0.46,
+        "earSize": 0.46,
+        "noseWidth": 0.45
+      },
+      "sha256": "a1a60ed225bf7d475367411a394e7d4be128b8157769ed44c0acfb31e69f43fc",
+      "camera": [
+        0.7799371850943878,
+        1.3776743611900177,
+        0.24744963895301467,
+        -6.281490561224633e-05,
+        1.3546743611900178,
+        0.12244963895301442,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "profile-168-athletic.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.68,
+        "fat": 0.32,
+        "muscle": 0.83,
+        "femininity": 1,
+        "eyeSpacing": 0.55,
+        "earSize": 0.52,
+        "noseWidth": 0.56
+      },
+      "sha256": "519ceebac1c7259d164e19b894d245f56b3d6f700e9d1abae3424fb40eb9913c",
+      "camera": [
+        0.7799318674577362,
+        1.5649203373850604,
+        0.26219290744285195,
+        -6.813254226379839e-05,
+        1.5419203373850605,
+        0.13719290744285167,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    },
+    {
+      "file": "profile-182-full.png",
+      "values": {
+        "lod": "near",
+        "hair": "crop",
+        "maturity": 0,
+        "african": 0.25,
+        "asian": 0.25,
+        "caucasian": 0.25,
+        "height": 1.82,
+        "fat": 0.94,
+        "muscle": 0.15,
+        "femininity": 1,
+        "eyeSpacing": 0.52,
+        "earSize": 0.53,
+        "noseWidth": 0.51
+      },
+      "sha256": "3b9abbd572d71de748e0bc73b7a36bba640ffcb547e82f86ae888d50861fd108",
+      "camera": [
+        0.7799248592040444,
+        1.695672886751136,
+        0.2727701241872751,
+        -7.51407959555688e-05,
+        1.672672886751136,
+        0.1477701241872748,
+        0.39
+      ],
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-aviators"
+      ],
+      "pose": {
+        "clip": "idle",
+        "speed": 1,
+        "playing": false,
+        "weights": {},
+        "look": {
+          "joint": "head",
+          "yaw": 0,
+          "pitch": 0.12
+        },
+        "phase": 0.24
+      },
+      "draws": {
+        "frame": {
+          "part": "wardrobe.ara-aviators/frame",
+          "vertices": 864,
+          "triangles": 1368,
+          "material": "ara.aviators.frame",
+          "color": [
+            0.8470588235294118,
+            0.6980392156862745,
+            0.35294117647058826
+          ],
+          "opacity": 1,
+          "head": true
+        },
+        "lenses": {
+          "part": "wardrobe.ara-aviators/lenses",
+          "vertices": 490,
+          "triangles": 672,
+          "material": "ara.aviators.lenses",
+          "color": [
+            0.23137254901960785,
+            0.16470588235294117,
+            0.10980392156862745
+          ],
+          "opacity": 0.88,
+          "head": true
+        }
+      }
+    }
+  ]
+}

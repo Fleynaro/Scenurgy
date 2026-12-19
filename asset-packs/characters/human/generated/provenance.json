@@ -1,0 +1,713 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "source": "https://github.com/olatunde85/3d-gen/releases/download/cli-data/ara3d-data-148b8dc2f639.zip",
+  "releaseSha256": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "membersSha256": {
+    "catalog.json": "1bddfa1c401c26f7c59896420626940198e656048ae20302d430bc569eaddf6c",
+    "LICENSE.txt": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+    "base.pack": "5601a457a91e76c20ae11e02623724bcbf4d81dce58a3e039ae50decd67f296e",
+    "targets.pack": "295500ca4d477cf74f0d2e39a85f2b090543005c591459032a1bf4384191ab12"
+  },
+  "license": "CC0-1.0",
+  "credits": "MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier",
+  "sourceVertices": 19158,
+  "visibleVertices": 13380,
+  "quads": 13378,
+  "triangles": [
+    26756,
+    12400,
+    4800
+  ],
+  "joints": 61,
+  "channels": {
+    "african:female:young": [
+      "macrodetails/african-female-young"
+    ],
+    "asian:female:young": [
+      "macrodetails/asian-female-young"
+    ],
+    "caucasian:female:young": [
+      "macrodetails/caucasian-female-young"
+    ],
+    "female:young:min:min": [
+      "macrodetails/universal-female-young-minmuscle-minweight"
+    ],
+    "female:young:min:average": [
+      "macrodetails/universal-female-young-minmuscle-averageweight"
+    ],
+    "female:young:min:max": [
+      "macrodetails/universal-female-young-minmuscle-maxweight"
+    ],
+    "female:young:average:min": [
+      "macrodetails/universal-female-young-averagemuscle-minweight"
+    ],
+    "female:young:average:max": [
+      "macrodetails/universal-female-young-averagemuscle-maxweight"
+    ],
+    "female:young:max:min": [
+      "macrodetails/universal-female-young-maxmuscle-minweight"
+    ],
+    "female:young:max:average": [
+      "macrodetails/universal-female-young-maxmuscle-averageweight"
+    ],
+    "female:young:max:max": [
+      "macrodetails/universal-female-young-maxmuscle-maxweight"
+    ],
+    "african:female:old": [
+      "macrodetails/african-female-old"
+    ],
+    "asian:female:old": [
+      "macrodetails/asian-female-old"
+    ],
+    "caucasian:female:old": [
+      "macrodetails/caucasian-female-old"
+    ],
+    "female:old:min:min": [
+      "macrodetails/universal-female-old-minmuscle-minweight"
+    ],
+    "female:old:min:average": [
+      "macrodetails/universal-female-old-minmuscle-averageweight"
+    ],
+    "female:old:min:max": [
+      "macrodetails/universal-female-old-minmuscle-maxweight"
+    ],
+    "female:old:average:min": [
+      "macrodetails/universal-female-old-averagemuscle-minweight"
+    ],
+    "female:old:average:max": [
+      "macrodetails/universal-female-old-averagemuscle-maxweight"
+    ],
+    "female:old:max:min": [
+      "macrodetails/universal-female-old-maxmuscle-minweight"
+    ],
+    "female:old:max:average": [
+      "macrodetails/universal-female-old-maxmuscle-averageweight"
+    ],
+    "female:old:max:max": [
+      "macrodetails/universal-female-old-maxmuscle-maxweight"
+    ],
+    "african:male:young": [
+      "macrodetails/african-male-young"
+    ],
+    "asian:male:young": [
+      "macrodetails/asian-male-young"
+    ],
+    "caucasian:male:young": [
+      "macrodetails/caucasian-male-young"
+    ],
+    "male:young:min:min": [
+      "macrodetails/universal-male-young-minmuscle-minweight"
+    ],
+    "male:young:min:average": [
+      "macrodetails/universal-male-young-minmuscle-averageweight"
+    ],
+    "male:young:min:max": [
+      "macrodetails/universal-male-young-minmuscle-maxweight"
+    ],
+    "male:young:average:min": [
+      "macrodetails/universal-male-young-averagemuscle-minweight"
+    ],
+    "male:young:average:max": [
+      "macrodetails/universal-male-young-averagemuscle-maxweight"
+    ],
+    "male:young:max:min": [
+      "macrodetails/universal-male-young-maxmuscle-minweight"
+    ],
+    "male:young:max:average": [
+      "macrodetails/universal-male-young-maxmuscle-averageweight"
+    ],
+    "male:young:max:max": [
+      "macrodetails/universal-male-young-maxmuscle-maxweight"
+    ],
+    "african:male:old": [
+      "macrodetails/african-male-old"
+    ],
+    "asian:male:old": [
+      "macrodetails/asian-male-old"
+    ],
+    "caucasian:male:old": [
+      "macrodetails/caucasian-male-old"
+    ],
+    "male:old:min:min": [
+      "macrodetails/universal-male-old-minmuscle-minweight"
+    ],
+    "male:old:min:average": [
+      "macrodetails/universal-male-old-minmuscle-averageweight"
+    ],
+    "male:old:min:max": [
+      "macrodetails/universal-male-old-minmuscle-maxweight"
+    ],
+    "male:old:average:min": [
+      "macrodetails/universal-male-old-averagemuscle-minweight"
+    ],
+    "male:old:average:max": [
+      "macrodetails/universal-male-old-averagemuscle-maxweight"
+    ],
+    "male:old:max:min": [
+      "macrodetails/universal-male-old-maxmuscle-minweight"
+    ],
+    "male:old:max:average": [
+      "macrodetails/universal-male-old-maxmuscle-averageweight"
+    ],
+    "male:old:max:max": [
+      "macrodetails/universal-male-old-maxmuscle-maxweight"
+    ],
+    "faceWidth:min": [
+      "head/head-scale-horiz-decr"
+    ],
+    "faceWidth:max": [
+      "head/head-scale-horiz-incr"
+    ],
+    "faceDepth:min": [
+      "head/head-scale-depth-decr"
+    ],
+    "faceDepth:max": [
+      "head/head-scale-depth-incr"
+    ],
+    "jawWidth:min": [
+      "chin/chin-bones-decr"
+    ],
+    "jawWidth:max": [
+      "chin/chin-bones-incr"
+    ],
+    "chinLength:min": [
+      "chin/chin-height-decr"
+    ],
+    "chinLength:max": [
+      "chin/chin-height-incr"
+    ],
+    "chinWidth:min": [
+      "chin/chin-width-decr"
+    ],
+    "chinWidth:max": [
+      "chin/chin-width-incr"
+    ],
+    "chinProjection:min": [
+      "chin/chin-prominent-decr"
+    ],
+    "chinProjection:max": [
+      "chin/chin-prominent-incr"
+    ],
+    "cheekbones:min": [
+      "cheek/l-cheek-bones-decr",
+      "cheek/r-cheek-bones-decr"
+    ],
+    "cheekbones:max": [
+      "cheek/l-cheek-bones-incr",
+      "cheek/r-cheek-bones-incr"
+    ],
+    "cheeks:min": [
+      "cheek/l-cheek-volume-decr",
+      "cheek/r-cheek-volume-decr"
+    ],
+    "cheeks:max": [
+      "cheek/l-cheek-volume-incr",
+      "cheek/r-cheek-volume-incr"
+    ],
+    "earSize:min": [
+      "ears/r-ear-scale-decr",
+      "ears/l-ear-scale-decr"
+    ],
+    "earSize:max": [
+      "ears/r-ear-scale-incr",
+      "ears/l-ear-scale-incr"
+    ],
+    "earAngle:min": [
+      "ears/r-ear-wing-decr",
+      "ears/l-ear-wing-decr"
+    ],
+    "earAngle:max": [
+      "ears/r-ear-wing-incr",
+      "ears/l-ear-wing-incr"
+    ],
+    "eyeSize:min": [
+      "eyes/r-eye-scale-decr",
+      "eyes/l-eye-scale-decr"
+    ],
+    "eyeSize:max": [
+      "eyes/r-eye-scale-incr",
+      "eyes/l-eye-scale-incr"
+    ],
+    "eyeSpacing:min": [
+      "eyes/r-eye-trans-in",
+      "eyes/l-eye-trans-in"
+    ],
+    "eyeSpacing:max": [
+      "eyes/r-eye-trans-out",
+      "eyes/l-eye-trans-out"
+    ],
+    "eyeTilt:min": [
+      "eyes/r-eye-corner1-down",
+      "eyes/l-eye-corner1-down"
+    ],
+    "eyeTilt:max": [
+      "eyes/r-eye-corner1-up",
+      "eyes/l-eye-corner1-up"
+    ],
+    "eyeOpening:min": [
+      "eyes/r-eye-height2-decr",
+      "eyes/l-eye-height2-decr"
+    ],
+    "eyeOpening:max": [
+      "eyes/r-eye-height2-incr",
+      "eyes/l-eye-height2-incr"
+    ],
+    "browHeight:min": [
+      "eyebrows/eyebrows-trans-down"
+    ],
+    "browHeight:max": [
+      "eyebrows/eyebrows-trans-up"
+    ],
+    "browArch:min": [
+      "eyebrows/eyebrows-angle-down"
+    ],
+    "browArch:max": [
+      "eyebrows/eyebrows-angle-up"
+    ],
+    "lidFold:min": [
+      "eyes/r-eye-eyefold-concave",
+      "eyes/l-eye-eyefold-concave"
+    ],
+    "lidFold:max": [
+      "eyes/r-eye-eyefold-convex",
+      "eyes/l-eye-eyefold-convex"
+    ],
+    "noseWidth:min": [
+      "nose/nose-scale-horiz-decr"
+    ],
+    "noseWidth:max": [
+      "nose/nose-scale-horiz-incr"
+    ],
+    "noseLength:min": [
+      "nose/nose-scale-vert-decr"
+    ],
+    "noseLength:max": [
+      "nose/nose-scale-vert-incr"
+    ],
+    "noseBridge:min": [
+      "nose/nose-scale-depth-decr"
+    ],
+    "noseBridge:max": [
+      "nose/nose-scale-depth-incr"
+    ],
+    "noseTip:min": [
+      "nose/nose-point-down"
+    ],
+    "noseTip:max": [
+      "nose/nose-point-up"
+    ],
+    "mouthWidth:min": [
+      "mouth/mouth-scale-horiz-decr"
+    ],
+    "mouthWidth:max": [
+      "mouth/mouth-scale-horiz-incr"
+    ],
+    "mouthHeight:min": [
+      "mouth/mouth-trans-down"
+    ],
+    "mouthHeight:max": [
+      "mouth/mouth-trans-up"
+    ],
+    "lipVolume:min": [
+      "mouth/mouth-lowerlip-volume-decr",
+      "mouth/mouth-upperlip-volume-decr"
+    ],
+    "lipVolume:max": [
+      "mouth/mouth-lowerlip-volume-incr",
+      "mouth/mouth-upperlip-volume-incr"
+    ],
+    "chestSize:min": [
+      "torso/torso-scale-depth-decr"
+    ],
+    "chestSize:max": [
+      "torso/torso-scale-depth-incr"
+    ],
+    "hipWidth:min": [
+      "hip/hip-scale-horiz-decr"
+    ],
+    "hipWidth:max": [
+      "hip/hip-scale-horiz-incr"
+    ],
+    "handSize:min": [
+      "armslegs/r-hand-scale-decr",
+      "armslegs/l-hand-scale-decr"
+    ],
+    "handSize:max": [
+      "armslegs/r-hand-scale-incr",
+      "armslegs/l-hand-scale-incr"
+    ],
+    "footSize:min": [
+      "armslegs/r-foot-scale-decr",
+      "armslegs/l-foot-scale-decr"
+    ],
+    "footSize:max": [
+      "armslegs/r-foot-scale-incr",
+      "armslegs/l-foot-scale-incr"
+    ],
+    "armLength:min": [
+      "armslegs/r-upperarm-scale-vert-decr",
+      "armslegs/l-upperarm-scale-vert-decr",
+      "armslegs/r-lowerarm-scale-vert-decr",
+      "armslegs/l-lowerarm-scale-vert-decr"
+    ],
+    "armLength:max": [
+      "armslegs/r-upperarm-scale-vert-incr",
+      "armslegs/l-upperarm-scale-vert-incr",
+      "armslegs/r-lowerarm-scale-vert-incr",
+      "armslegs/l-lowerarm-scale-vert-incr"
+    ],
+    "armSize:min": [
+      "armslegs/r-upperarm-scale-horiz-decr",
+      "armslegs/l-upperarm-scale-horiz-decr",
+      "armslegs/r-upperarm-scale-depth-decr",
+      "armslegs/l-upperarm-scale-depth-decr",
+      "armslegs/r-lowerarm-scale-horiz-decr",
+      "armslegs/l-lowerarm-scale-horiz-decr",
+      "armslegs/r-lowerarm-scale-depth-decr",
+      "armslegs/l-lowerarm-scale-depth-decr"
+    ],
+    "armSize:max": [
+      "armslegs/r-upperarm-scale-horiz-incr",
+      "armslegs/l-upperarm-scale-horiz-incr",
+      "armslegs/r-upperarm-scale-depth-incr",
+      "armslegs/l-upperarm-scale-depth-incr",
+      "armslegs/r-lowerarm-scale-horiz-incr",
+      "armslegs/l-lowerarm-scale-horiz-incr",
+      "armslegs/r-lowerarm-scale-depth-incr",
+      "armslegs/l-lowerarm-scale-depth-incr"
+    ],
+    "thighSize:min": [
+      "armslegs/r-upperleg-scale-horiz-decr",
+      "armslegs/l-upperleg-scale-horiz-decr",
+      "armslegs/r-upperleg-scale-depth-decr",
+      "armslegs/l-upperleg-scale-depth-decr"
+    ],
+    "thighSize:max": [
+      "armslegs/r-upperleg-scale-horiz-incr",
+      "armslegs/l-upperleg-scale-horiz-incr",
+      "armslegs/r-upperleg-scale-depth-incr",
+      "armslegs/l-upperleg-scale-depth-incr"
+    ],
+    "calfSize:min": [
+      "armslegs/r-lowerleg-scale-horiz-decr",
+      "armslegs/l-lowerleg-scale-horiz-decr",
+      "armslegs/r-lowerleg-scale-depth-decr",
+      "armslegs/l-lowerleg-scale-depth-decr"
+    ],
+    "calfSize:max": [
+      "armslegs/r-lowerleg-scale-horiz-incr",
+      "armslegs/l-lowerleg-scale-horiz-incr",
+      "armslegs/r-lowerleg-scale-depth-incr",
+      "armslegs/l-lowerleg-scale-depth-incr"
+    ],
+    "legLength:min": [
+      "armslegs/upperlegs-height-decr",
+      "armslegs/lowerlegs-height-decr"
+    ],
+    "legLength:max": [
+      "armslegs/upperlegs-height-incr",
+      "armslegs/lowerlegs-height-incr"
+    ],
+    "african:eyeBlinkLeft": [
+      "expression/units/african/eye-left-closure"
+    ],
+    "african:eyeBlinkRight": [
+      "expression/units/african/eye-right-closure"
+    ],
+    "african:eyeWideLeft": [
+      "expression/units/african/eye-left-opened-up"
+    ],
+    "african:eyeWideRight": [
+      "expression/units/african/eye-right-opened-up"
+    ],
+    "african:eyeSquintLeft": [
+      "expression/units/african/eye-left-slit"
+    ],
+    "african:eyeSquintRight": [
+      "expression/units/african/eye-right-slit"
+    ],
+    "african:browDownLeft": [
+      "expression/units/african/eyebrows-left-down"
+    ],
+    "african:browDownRight": [
+      "expression/units/african/eyebrows-right-down"
+    ],
+    "african:browOuterUpLeft": [
+      "expression/units/african/eyebrows-left-extern-up"
+    ],
+    "african:browOuterUpRight": [
+      "expression/units/african/eyebrows-right-extern-up"
+    ],
+    "african:noseSneerLeft": [
+      "expression/units/african/nose-left-elevation"
+    ],
+    "african:noseSneerRight": [
+      "expression/units/african/nose-right-elevation"
+    ],
+    "african:browInnerUp": [
+      "expression/units/african/eyebrows-left-inner-up",
+      "expression/units/african/eyebrows-right-inner-up"
+    ],
+    "african:mouthPucker": [
+      "expression/units/african/mouth-pursing"
+    ],
+    "african:mouthFunnel": [
+      "expression/units/african/mouth-protusion"
+    ],
+    "asian:eyeBlinkLeft": [
+      "expression/units/asian/eye-left-closure"
+    ],
+    "asian:eyeBlinkRight": [
+      "expression/units/asian/eye-right-closure"
+    ],
+    "asian:eyeWideLeft": [
+      "expression/units/asian/eye-left-opened-up"
+    ],
+    "asian:eyeWideRight": [
+      "expression/units/asian/eye-right-opened-up"
+    ],
+    "asian:eyeSquintLeft": [
+      "expression/units/asian/eye-left-slit"
+    ],
+    "asian:eyeSquintRight": [
+      "expression/units/asian/eye-right-slit"
+    ],
+    "asian:browDownLeft": [
+      "expression/units/asian/eyebrows-left-down"
+    ],
+    "asian:browDownRight": [
+      "expression/units/asian/eyebrows-right-down"
+    ],
+    "asian:browOuterUpLeft": [
+      "expression/units/asian/eyebrows-left-extern-up"
+    ],
+    "asian:browOuterUpRight": [
+      "expression/units/asian/eyebrows-right-extern-up"
+    ],
+    "asian:noseSneerLeft": [
+      "expression/units/asian/nose-left-elevation"
+    ],
+    "asian:noseSneerRight": [
+      "expression/units/asian/nose-right-elevation"
+    ],
+    "asian:browInnerUp": [
+      "expression/units/asian/eyebrows-left-inner-up",
+      "expression/units/asian/eyebrows-right-inner-up"
+    ],
+    "asian:mouthPucker": [
+      "expression/units/asian/mouth-pursing"
+    ],
+    "asian:mouthFunnel": [
+      "expression/units/asian/mouth-protusion"
+    ],
+    "caucasian:eyeBlinkLeft": [
+      "expression/units/caucasian/eye-left-closure"
+    ],
+    "caucasian:eyeBlinkRight": [
+      "expression/units/caucasian/eye-right-closure"
+    ],
+    "caucasian:eyeWideLeft": [
+      "expression/units/caucasian/eye-left-opened-up"
+    ],
+    "caucasian:eyeWideRight": [
+      "expression/units/caucasian/eye-right-opened-up"
+    ],
+    "caucasian:eyeSquintLeft": [
+      "expression/units/caucasian/eye-left-slit"
+    ],
+    "caucasian:eyeSquintRight": [
+      "expression/units/caucasian/eye-right-slit"
+    ],
+    "caucasian:browDownLeft": [
+      "expression/units/caucasian/eyebrows-left-down"
+    ],
+    "caucasian:browDownRight": [
+      "expression/units/caucasian/eyebrows-right-down"
+    ],
+    "caucasian:browOuterUpLeft": [
+      "expression/units/caucasian/eyebrows-left-extern-up"
+    ],
+    "caucasian:browOuterUpRight": [
+      "expression/units/caucasian/eyebrows-right-extern-up"
+    ],
+    "caucasian:noseSneerLeft": [
+      "expression/units/caucasian/nose-left-elevation"
+    ],
+    "caucasian:noseSneerRight": [
+      "expression/units/caucasian/nose-right-elevation"
+    ],
+    "caucasian:browInnerUp": [
+      "expression/units/caucasian/eyebrows-left-inner-up",
+      "expression/units/caucasian/eyebrows-right-inner-up"
+    ],
+    "caucasian:mouthPucker": [
+      "expression/units/caucasian/mouth-pursing"
+    ],
+    "caucasian:mouthFunnel": [
+      "expression/units/caucasian/mouth-protusion"
+    ]
+  },
+  "streamsSha256": {
+    "basis": "b81d1a6c689a57897bb8692055626f29e88eae65ed1943b532a3d1840b3bc3b8",
+    "region": "b954835455c5ff2e9bad2e14163486a74522a570e327fcf88cb267b798142260",
+    "skin": "827805db1316e681763da8227572b81743ab195f60aab6ae356592435a386450",
+    "level0": "389ebfacdbd0cb563555d37e099f3f04f2d0ee5a35227fb063ba0d0235095ac2",
+    "level1": "8b78449405d6d06ef32e49a262355f4ee1ce60e019e0c9f325dbfb6187bd485f",
+    "level2": "7fc74bc459a0a8d3331e1ba6aaa90a2a4626ab35536e4614ab0a7cd40c59965f",
+    "african:female:young": "071f20b8b8b69c82eb3115d334f683ab7bf8b3910a88d4526d9fd0f8d31a053d",
+    "asian:female:young": "7f8cd17f0c80f7d3c23c6c303069aec3b7765f780e7f8c2407664a61d10a1034",
+    "caucasian:female:young": "ed4a2a2a2e87ce588422cc35ff20a157a46f73e8b0ba8fa9fbecef356b5c89a4",
+    "female:young:min:min": "aacb90052b2c2626ae39a87c90828ee707476e38af3499c2158d9a02e8cd8148",
+    "female:young:min:average": "f61279610e616d550f02d26c406d49b4f2aff58d506cfcb90b45326d2bf372a6",
+    "female:young:min:max": "09e5694c9afc3abd201f557c4dfa029b609472cfcc98528dfc19b0d63a0efa74",
+    "female:young:average:min": "90f0a15a54c0268d200769bef8b4ef1d452215fc211639e8cc689be1577dc85c",
+    "female:young:average:max": "f25bc4f68c747666116af16accc60bf1af2f103ac5bfc7cb074567d92c67dc8a",
+    "female:young:max:min": "e934dac1be420af8cf7a0920b2f83b4fc6cd923c74e87ffc1c00dca22f0ca5e4",
+    "female:young:max:average": "d16be680b1a92787e7f36a48f7c08790e53daff85b4e4025db8d720ef8d3afca",
+    "female:young:max:max": "f449acb46ba1827fe5fce5692df0a13d8de39cd526956188d66c53a6ef00d5e2",
+    "african:female:old": "d0c4cd92723952def66b42c089058d31ec052679bb308a760e8e3094f2989d04",
+    "asian:female:old": "ccdd1847b60eea8ef9e93c4e12794e4c9140d75d2724d63e2942f50360889507",
+    "caucasian:female:old": "9122a0fb7f5d4da9fbd6c5add83a3057672286e1be2db9dc8e00e0cc1a8b4535",
+    "female:old:min:min": "1843371d342623a291b64f6b7350fc463f16b86fbad3d75cb3513fe146b120a6",
+    "female:old:min:average": "b9d4692aaf26893cf01d40c4711bdda1fe5be15bd44a23a0f34b0e679b99f900",
+    "female:old:min:max": "e69184bc1ecf05fc5655db169baf8b114b405bf21c67554b76eed89664994e3b",
+    "female:old:average:min": "5915b28a980c6e19d38c45ca433428c577e1b1a36a1f2999f4146cbb89021856",
+    "female:old:average:max": "4c913610df5128fce1bd7c2cfb3ca1638abac0ba58e66f42d1e53efc48b3bd98",
+    "female:old:max:min": "77825156cfc5cd9fe6c609f24fdc496903ba50ab98ee935a6916082d8ea3ca80",
+    "female:old:max:average": "a9f15b6304a95c62c99fba32350e98d548b3392419b2bad87df560c320b12774",
+    "female:old:max:max": "3dd2d97676b595d80d96cddf763fcd56d60cc74b6f1f3fba7eaef6e185c89eac",
+    "african:male:young": "96d1b1b5398b39ed8f4951a064a1ee6fcf39df6eac963fbc50322e1fb83c10a1",
+    "asian:male:young": "fb0aca02e8870dc69b82962c285b8e5a72ca9cdbd2dc66bbb546fff474abc802",
+    "caucasian:male:young": "22048719edbd7accf3d051b32a0a966e55a293111c541d6ac4940826011d27cd",
+    "male:young:min:min": "1c43383799b1b3e778aab20e1884d5b435f3f57f25b24cc5f3b3d67a4c44f3e7",
+    "male:young:min:average": "7ecf524c591394be868dfec3a9829836e3800deec20f8962f36ea59394c5dcdf",
+    "male:young:min:max": "70b9e3ffd67d5623a6d25e7f292469b9a3a3c97a3ce0ecec0cd1ff5f7e3d0125",
+    "male:young:average:min": "4043d43c420d5f9b3798f19490a515bc0774ea61004961219fbbd6b8bc4eee02",
+    "male:young:average:max": "aea563efce4018356962b28ded8c86809487705d4d77dc1f3235fd674dc01385",
+    "male:young:max:min": "c91d24592f1db4ddafde36f097dd279a12775b80457ef037e4c79cba55665301",
+    "male:young:max:average": "8824f4a6b85310be0c31c47bd574aaf29b37940779164b363ba3e37a1ec23553",
+    "male:young:max:max": "048c4157d24abf14b4e2648aaa3c9a017af547a5681dd2e27074ac7f93217830",
+    "african:male:old": "0db4a3cf33f43ee4b8028477795fa12df534e0720a4931a7eea6b520866e61f8",
+    "asian:male:old": "7139891b6db048e11a8cdd7ba88b94f013d7ba1062bb2b32dc8a7da4e82b8afb",
+    "caucasian:male:old": "03a984223941a7271ce6bd68821fd61578ad3b509949a44bbd168ae9db315715",
+    "male:old:min:min": "0be12a76b01fcbf4ea40db78d706fef7b5139ba2cdf3311e1bf34e9fe121c793",
+    "male:old:min:average": "e6c71212788b6f4f409cef461a92123f8f280f735e9a05c0a361ede4629da125",
+    "male:old:min:max": "bf1157e60dd9dfae1dea9f1f247f2f7d61c355d489e4034eb34bf626c4c9d814",
+    "male:old:average:min": "2c0170de79dfd29e298cdecf61969430904801f00deaa20c969fa235608ff03c",
+    "male:old:average:max": "c8aeedd29107addd58e6933210c898a9696df65ddfa94f6d061fb8abb32f8bca",
+    "male:old:max:min": "06523d4324dd17fa1595b6c96925f9ff113e8393184ba00c84a1f76fa790d1ed",
+    "male:old:max:average": "854bc62bc5e8199128e56ed43727d8f4805916ea7be835e4b05be1ba7b2d17f7",
+    "male:old:max:max": "01f989edd83994d9da26817d91932807539b14cdf13c2c946203356b47d4bed6",
+    "faceWidth:min": "769e39ebf069560be818d0e08fdcb057e41c9a486456efed6545c3d493b67816",
+    "faceWidth:max": "3c4415bd8dda52146627cefc9e6afb6525714716cd8001a7c02448fbb064f586",
+    "faceDepth:min": "36aef0486e3ca778a9f2d36fd2cfc4141a3c0de762b4b1229c165bbf3cdb1129",
+    "faceDepth:max": "ac0bc04e4050ced8b492dcbddd4a3a91d69136f5aa24017b69b4954eb4d76608",
+    "jawWidth:min": "bb3a2afee90b0ba516408dbb5d772f3ef28cb3f7505d2703895ccdfcfd3d6fe5",
+    "jawWidth:max": "b8f876c94c97e67d24361c56deb7b72c0d412ec845e87b794b737119cb5170d0",
+    "chinLength:min": "8067b288a17f6dddc359309fe4c7c92488ec640947f1c449b0214d876c143379",
+    "chinLength:max": "850fe30e9512c02571fd5a1aa5bb7aa4dddee8d1be4afe94ccf89be26cb4b2c0",
+    "chinWidth:min": "bc145e63f5cbc37383f272bd911ccb31ed860a577f396284c023e2698b98c1a4",
+    "chinWidth:max": "b0428dd69b1bd36baf9e749dc6b7e3f61607f22abb6bad9e56fcc8eb3a6a6e0a",
+    "chinProjection:min": "9ef6e6e1b2f3b30fbfd2e652fb67c321976e5ec53f9b4a03c9d6afc9533fd085",
+    "chinProjection:max": "c47237766531598b766f01a7248a1a98225c0ab5e0f6f943bc31a343243f036e",
+    "cheekbones:min": "3ae45b5ffe59ddffec03e4fde8b0d634f943deb2fbf87b9607dd3da8f8578134",
+    "cheekbones:max": "27ee5aafa1d69097e3396c45e72d7a27660287ed9d0fcd67b67f25fefe46a130",
+    "cheeks:min": "1b6c54b4d234b76e2c89489e16c1be21b53e6fbb988125efb3f61cb28366a0a0",
+    "cheeks:max": "db21f7727c6287d2ef9ea5fd2fdef0621e41dc5756b9173b43e5a50f3876c84a",
+    "earSize:min": "8a8ca2228d850ba698ddd625e1cbd231c8c9ec8218b412edb14bb32eb61bd8a1",
+    "earSize:max": "4e83e6cb66285477c277d9ca1bcfcda952ea50b93b473a93d95b4286ecdbe27b",
+    "earAngle:min": "0b3636ce4bf7ad97aa2b32fd980c01dc7708c91b137183742f251d16e4207093",
+    "earAngle:max": "4e490a9a4651938ded975fbe0e0b46d490b0f74c37a37a927ea1842cad085fe5",
+    "eyeSize:min": "1044b1d19c2732e486920a596e6566603545399104843585bfeb73092e4a0d4e",
+    "eyeSize:max": "107d3e5c3cac2780ad8fd2c325e165faa785c45c09a2142948c97d7afe2d6005",
+    "eyeSpacing:min": "50ece7a240d4daad727965d6e2644441fd2f5c14432adbf1acab7cd0c6aeba4b",
+    "eyeSpacing:max": "d7090c754d20df18a1ca64b4fcbc81b63a89cca045bc006586c73d6339767f75",
+    "eyeTilt:min": "7ef38d2f2e3f92f6204b217fa4d2c3965ad932d5dfa1c0c1a8f7ae3f10ec6115",
+    "eyeTilt:max": "7bf9d7268d5c856d966b1f957c0b0e044061e99f688fff23979ea2d00f1ef257",
+    "eyeOpening:min": "eb2864177e29aa238a0d8c87f726ebfb211e9cc3a04cb925a7a9be72ec0a7a9b",
+    "eyeOpening:max": "fc03ab1c5ba2275276e296c67a6837cc98b74e01d17ed97c9180b303ba9fff5a",
+    "browHeight:min": "f46eeb27592e42d100c17bfa814eb0c15d33793f5613bae5deeeff6e2a4a9785",
+    "browHeight:max": "818cefbdb5913b8f1e2c654a00ca4f248d4b016d2f5956561db2f3039a480bf3",
+    "browArch:min": "16772f772ea65ec1ea0f55073ced091fece8b1439e979e45f15f7a9121d6ab72",
+    "browArch:max": "99fb380ca7f669ff4a4ed5726fea81eb7d2f893b45aebf94ba1736594b24c572",
+    "lidFold:min": "66bdc75469cb6d9ec1c715bc2fe281e889cbfb6989336faf2d24128d68e21bb1",
+    "lidFold:max": "516fc4191d9462f10bea3df3ce872cb55366a6b042f872b061f50bbf02149a43",
+    "noseWidth:min": "0646fcdbcfd774476f3030918c503b817922921fab06b058002ff45596d14281",
+    "noseWidth:max": "c8633ccc9f92a912bac067a8cedcb23280a71e256edc6cd71b798a22603356c3",
+    "noseLength:min": "b5cf5c1948e5f939e2042005846a191aa23c2c54c8c52c06e73a44b6ed11466f",
+    "noseLength:max": "3807dbb8d8d220aa7a6f1ba7062fe22bb52eb7dd45f2616c14c8f7e3d317de2d",
+    "noseBridge:min": "80fb0b14f2a0fb64d9fec718c90801ef257cfe3e614eab3dd9c22be8b7a395d2",
+    "noseBridge:max": "659d757d91d3718f1939c3a60a1d3aa1a3956c0597a512f0323ab6c16910a8cf",
+    "noseTip:min": "27224509ed80c8dedc401bdb1beef031f4e1be984d8a355502d75d09faa880cb",
+    "noseTip:max": "8365616b3c2f28646958a3173c42050b14a16f330e3f3104e14614b48a37bb78",
+    "mouthWidth:min": "5e2de1c9231de2e641cb0cffd4fe867cab7aa417690b32149736b48d7e67ae9a",
+    "mouthWidth:max": "0462abd70c33a1829b464fdfd5ea278d031130e12b0a206fb3ebb8444cadbfa5",
+    "mouthHeight:min": "6c74c2feed5f21ddc0e0e96dd5e5379723d59ef1cd0cd92bf49524d0272c4780",
+    "mouthHeight:max": "e34957cadb9954885282cc45b6fa37b477b493e32a5e4d5c06b00e6be864d749",
+    "lipVolume:min": "83cf7d52549bc95698608930aef0c0856ab50e6cccf9093f982369eceb9bd9a0",
+    "lipVolume:max": "09a402fb867d648d353b0963baa6e503ea13ffe4541357bb95ece5aa0a19acbf",
+    "chestSize:min": "303e46f10c4f719204d04202f350d4d00970bba39a03e9e664aaf857a660f67d",
+    "chestSize:max": "3983ed0c7bcf53466b7452515ab4f8bd2eea9e046fe79803f87b40772127fe9b",
+    "hipWidth:min": "494380e9026e42671b750057ae8616a97a616ee7f187211eb69a0a740b62ff06",
+    "hipWidth:max": "b09733a7a505cbac70a2ad8e912e5caa15be269126adcce44fa0d490f267c6db",
+    "handSize:min": "dde1b14b1f17c0fdcaed1230b38ab2d2089aad1c7c97925546cbfb402a7b4817",
+    "handSize:max": "b40840f06bfabd3b542a52194bc9c8e6cbe62b1b332706cd6db6407b52d541fa",
+    "footSize:min": "722425d5817be5ddf8074877f52388028edd4d4bd13601b3e06cc38777574e4f",
+    "footSize:max": "928600955352b68a836ffcb1895969125a19dcea693398e3e1e27dc18c67edb6",
+    "armLength:min": "7d7fe797ea6f9853ca81a0e38734e6bdcf08b03e12f3b25caff601c5e4260514",
+    "armLength:max": "f838e84862dd7be7309104b7059507e4f70644c35838de7a4d23e1eec158af0d",
+    "armSize:min": "ba78f89ee4c338c9c85fc46abc77be00c4d9130f9d1ecae62344c3fa26fc1ecb",
+    "armSize:max": "04b6a02c15be797403dbeca63bcdefc54edbe202c92a7d9f415a5b036f48e24e",
+    "thighSize:min": "c198df9e3ef96a596b676c7cbfbb87e72f7c744eef7dad4654753f58b3516510",
+    "thighSize:max": "9e569b25da387811ec98f79d3adcc92ed6db5587bd87a85e88044242f6a12c92",
+    "calfSize:min": "014011274ba8a01130eef2d2ad3297637bea7a7ce69df8c7c102eaba0be8f9cf",
+    "calfSize:max": "4658972f30c5dbd5600cca67bf0d8bf0016b42e28fa79f581a12146d3b7ca7e2",
+    "legLength:min": "7431df412328e18fb5c60f27e40a56ba746b64ec8652bdb61317896af89a2f74",
+    "legLength:max": "d53ae1daf192f489ff130919d500b8160a86038a1c8ed4be3bde0bec704c70bb",
+    "african:eyeBlinkLeft": "a2bd65703386f7ffede398c791a28de5120e0ba24c171c408ad04ef1086aeaa4",
+    "african:eyeBlinkRight": "b6b5daa08cdb5085db85ae2c8ad210a95ab26b3f74a7262a081a48cc4507893b",
+    "african:eyeWideLeft": "454ca42ef8d44734abfa3b0f1f07f87c85280c5b7348ef91b21afa933ceb7cfd",
+    "african:eyeWideRight": "1191a76544f89b5b65211f5ebc871929701c60e3bf69d843daadacdafa1880e3",
+    "african:eyeSquintLeft": "bcced94df771e6fe46eabb8588a843371a6ad74d68eab58a0b5b42855324addd",
+    "african:eyeSquintRight": "a34bcd4f21155ea78967a83e78741d084ddcec16057771d39bbd3777d35cb7f8",
+    "african:browDownLeft": "c6c5b3cb449fc8a98d185747a63191b814e4e4c19334f08296baf3d6e89e9a2d",
+    "african:browDownRight": "cbe6009b203f3b1aa4590b1413c859f247c200934e7b9a427d48b0ef60c87d01",
+    "african:browOuterUpLeft": "5afc9a08cf2480204df520870c730a47846449a5b3d2dd470c40a76ed4bb0337",
+    "african:browOuterUpRight": "84e715b177664fde1e1f0cc59d6660ea6325150397e6e26105c484b0622e0236",
+    "african:noseSneerLeft": "260164dc9954c9a345f545bc56d8d1866da3e62e1b7a7ee9667a093bed12777a",
+    "african:noseSneerRight": "82764a190e0b1676b5007f71464daa2c57737cf33e4c0951c4285b60be8aaed0",
+    "african:browInnerUp": "5ec2bad42e2b61c9d08b9ff83c1f2afa7143c70bf3b7dbf58dada7cca92bda1d",
+    "african:mouthPucker": "c1304e653fd2f79db5f78bdd2578f9ec8542eb60eb5e7eff7ead45f32fdce06b",
+    "african:mouthFunnel": "0d1d5df879430c6bf3f40a095f97d62f9aefd8f669d4612039cbb1732ded3765",
+    "asian:eyeBlinkLeft": "48ea33cbf96597e1e9e16cf583927debc56853947c8ace80b75446a1c8d65c10",
+    "asian:eyeBlinkRight": "c27c94d9d87f736d987b71c48907cf6e52bd43a32560428869924dc1c82b16b2",
+    "asian:eyeWideLeft": "454ca42ef8d44734abfa3b0f1f07f87c85280c5b7348ef91b21afa933ceb7cfd",
+    "asian:eyeWideRight": "1191a76544f89b5b65211f5ebc871929701c60e3bf69d843daadacdafa1880e3",
+    "asian:eyeSquintLeft": "94afd24d5867fbf2bafed028089dfd9073086fd808b6b6621f0c215d2b8dfbb0",
+    "asian:eyeSquintRight": "d22205b5ec6e6807de287d7d574a56d6738420fbb16efe3c60bd5b66c2ac0749",
+    "asian:browDownLeft": "c6c5b3cb449fc8a98d185747a63191b814e4e4c19334f08296baf3d6e89e9a2d",
+    "asian:browDownRight": "cbe6009b203f3b1aa4590b1413c859f247c200934e7b9a427d48b0ef60c87d01",
+    "asian:browOuterUpLeft": "60cf71ac3160e8b68ed53c6fec46feca9059de3c3699e68ac206dc994468e88c",
+    "asian:browOuterUpRight": "fd4249dfd06860c26f927d0f29847230b0d4efa14b0e88071ef7afe498cc85e0",
+    "asian:noseSneerLeft": "abd26911426799f23f7ec012e55ef56ce4b770662527ba157afccae87db3c4a4",
+    "asian:noseSneerRight": "41522ae68de7d27ddec64360b89a9963b8bf2e4624bef33e1e9fa07d4c931d22",
+    "asian:browInnerUp": "5ec2bad42e2b61c9d08b9ff83c1f2afa7143c70bf3b7dbf58dada7cca92bda1d",
+    "asian:mouthPucker": "242384aba1209712496674375cc4c6ea911a4cc7ac6b3f0dc9345f20f8b6ef05",
+    "asian:mouthFunnel": "f8190484496ffa9b0d7e4bb8f0242e302edf02e4ea88e80c58894afb29f173c4",
+    "caucasian:eyeBlinkLeft": "64814f2583ed3e8b85af3250b62ca16397164240ba8139b942d5bd0e6ca38db8",
+    "caucasian:eyeBlinkRight": "41fa6e1d782692687d2da2c1aa08dd82f7a109925523fe4489473236bfe3b986",
+    "caucasian:eyeWideLeft": "454ca42ef8d44734abfa3b0f1f07f87c85280c5b7348ef91b21afa933ceb7cfd",
+    "caucasian:eyeWideRight": "1191a76544f89b5b65211f5ebc871929701c60e3bf69d843daadacdafa1880e3",
+    "caucasian:eyeSquintLeft": "bcced94df771e6fe46eabb8588a843371a6ad74d68eab58a0b5b42855324addd",
+    "caucasian:eyeSquintRight": "a34bcd4f21155ea78967a83e78741d084ddcec16057771d39bbd3777d35cb7f8",
+    "caucasian:browDownLeft": "c6c5b3cb449fc8a98d185747a63191b814e4e4c19334f08296baf3d6e89e9a2d",
+    "caucasian:browDownRight": "cbe6009b203f3b1aa4590b1413c859f247c200934e7b9a427d48b0ef60c87d01",
+    "caucasian:browOuterUpLeft": "60cf71ac3160e8b68ed53c6fec46feca9059de3c3699e68ac206dc994468e88c",
+    "caucasian:browOuterUpRight": "fd4249dfd06860c26f927d0f29847230b0d4efa14b0e88071ef7afe498cc85e0",
+    "caucasian:noseSneerLeft": "abd26911426799f23f7ec012e55ef56ce4b770662527ba157afccae87db3c4a4",
+    "caucasian:noseSneerRight": "41522ae68de7d27ddec64360b89a9963b8bf2e4624bef33e1e9fa07d4c931d22",
+    "caucasian:browInnerUp": "5ec2bad42e2b61c9d08b9ff83c1f2afa7143c70bf3b7dbf58dada7cca92bda1d",
+    "caucasian:mouthPucker": "df1538ae593080138a81846d70804a88961f4eb55cf77eb533451e3379887dc9",
+    "caucasian:mouthFunnel": "e7a95d0695144682c11dbf9f3b3e95085a1fb2114a07e52f5f5045534cf13964"
+  }
+}

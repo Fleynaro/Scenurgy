@@ -6,6 +6,7 @@ import { PreviewDialog, PreviewImage, TurntableFrame } from "./PreviewDialog";
 import { mayOrbit, packagedPicture, pointerAngle } from "./preview-picture";
 import type { PreviewImages } from "./preview-picture";
 import { usePreviewImage } from "./use-preview-image";
+import { originalAraWearableTag } from "./wardrobe";
 
 /** @param element - A card slot. @returns Whether the slot currently needs decoded pixels. */
 function useVisible(element: React.RefObject<HTMLElement | null>) {
@@ -80,11 +81,12 @@ export function ModelCard({
   function imageError() {
     if (bundled && !still.url) fail(bundled.url);
   }
+  const label = item.deprecated ? item.name + " (deprecated)" : item.name;
   return (
-    <article className="model-card" data-builder={item.key}>
+    <article className="model-card" data-builder={item.key} data-deprecated={item.deprecated}>
       <a
         href={"/models.html?model=" + encodeURIComponent(item.key)}
-        aria-label={item.name}
+        aria-label={label}
         onClick={(event) => {
           if (!event.ctrlKey && !event.metaKey) remember();
         }}
@@ -130,10 +132,17 @@ export function ModelCard({
         </div>
         <div className="card-text">
           <div className="model-taxonomy">
-            <span>{packName(item.pack)}</span>
+            <span>
+              {item.wearable && item.tags.includes(originalAraWearableTag)
+                ? "Original Ara"
+                : packName(item.pack)}
+            </span>
             <span>{item.category}</span>
           </div>
-          <h2>{item.name}</h2>
+          <h2>
+            {item.name}
+            {item.deprecated && <span className="deprecated-badge">deprecated</span>}
+          </h2>
           <p>{item.description}</p>
           <div className="model-stats">
             <span>
@@ -150,7 +159,7 @@ export function ModelCard({
           ref={opener}
           type="button"
           className="preview-enlarge"
-          aria-label={"Enlarge preview for " + item.name}
+          aria-label={"Enlarge preview for " + label}
           aria-haspopup="dialog"
           title="Enlarge preview"
           onClick={() => {
@@ -164,7 +173,7 @@ export function ModelCard({
           <button
             className="load-cover"
             type="button"
-            aria-label={(still.error ? "Retry preview for " : "Generate preview for ") + item.name}
+            aria-label={(still.error ? "Retry preview for " : "Generate preview for ") + label}
             title={still.error || "Generate this preview"}
             disabled={still.pending}
             onClick={still.generate}
@@ -177,7 +186,7 @@ export function ModelCard({
       <button
         type="button"
         className="card-star compact-btn"
-        aria-label={"Favorite " + item.name}
+        aria-label={"Favorite " + label}
         aria-pressed={favorite}
         onClick={toggle}
       >

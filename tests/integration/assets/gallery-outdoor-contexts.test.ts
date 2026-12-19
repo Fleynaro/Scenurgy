@@ -6,7 +6,7 @@ import {
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
 import animals from "@scenurgy/animals-pack/gallery";
-import characters from "@scenurgy/characters-pack/gallery";
+import characters from "@scenurgy/characters-deprecated-pack/gallery";
 import cosmos from "@scenurgy/cosmos-pack/gallery";
 import vehicles from "@scenurgy/vehicles-pack/gallery";
 import { stageFor } from "../../../apps/client/gallery/rendering/quality";

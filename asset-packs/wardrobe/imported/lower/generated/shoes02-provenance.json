@@ -1,0 +1,169 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archiveSha256": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "source": "proxies/shoes_shoes02.pack",
+  "sourceSha256": "19d9cd5f66b65b0ec8b82369ec97dc51fa5588cbfa640828e8fd2b0648af97ed",
+  "geometrySha256": "8a1023086e635a54be2881d07c670f01517b65f9d186ae0d0f5a516babec8ede",
+  "roleSha256": "7c6d5f2b76dc90d9a2a928d4762416df9ed3196a3f63971966e62c2407c3698a",
+  "exactMaterialAliases": {
+    "shoes05": "shoes02",
+    "shoes06": "shoes02"
+  },
+  "authoredTopology": {
+    "quads": 1532,
+    "vertices": 1594,
+    "shellTris": 2560,
+    "sockTris": 504,
+    "originalSockFaceRuns": [
+      [
+        1280,
+        1532
+      ]
+    ],
+    "visibleOriginalMaskIDs": 2286,
+    "originalMaskIDs": 3206,
+    "sockNeutralVsPublishedShoes01MaxNearestMm": 7.6529
+  },
+  "profiles": {
+    "shoes02": {
+      "shellBoundsDecimetres": [
+        [
+          1.648298,
+          2.89108
+        ],
+        [
+          -8.357586,
+          -7.178853
+        ],
+        [
+          -0.541918,
+          2.019894
+        ]
+      ],
+      "sections": {
+        "-8.2": {
+          "widthXmm": 101.66,
+          "minZmm": -44.19,
+          "maxZmm": 195.69
+        },
+        "-8.05": {
+          "widthXmm": 121.43,
+          "minZmm": -54.07,
+          "maxZmm": 201.57
+        },
+        "-7.9": {
+          "widthXmm": 118.97,
+          "minZmm": -52.5,
+          "maxZmm": 195.83
+        },
+        "-7.6": {
+          "widthXmm": 101.49,
+          "minZmm": -47.61,
+          "maxZmm": 129.29
+        },
+        "-7.3": {
+          "widthXmm": 78.48,
+          "minZmm": -42.07,
+          "maxZmm": 78.26
+        },
+        "-7.15": null
+      }
+    },
+    "shoes01": {
+      "shellBoundsDecimetres": [
+        [
+          1.652683,
+          2.828536
+        ],
+        [
+          -8.238823,
+          -7.075275
+        ],
+        [
+          -0.57075,
+          1.948723
+        ]
+      ],
+      "sections": {
+        "-8.2": {
+          "widthXmm": 26.07,
+          "minZmm": 68.44,
+          "maxZmm": 155.69
+        },
+        "-8.05": {
+          "widthXmm": 111.06,
+          "minZmm": -57.07,
+          "maxZmm": 194.87
+        },
+        "-7.9": {
+          "widthXmm": 104.47,
+          "minZmm": -56.97,
+          "maxZmm": 187.4
+        },
+        "-7.6": {
+          "widthXmm": 92.23,
+          "minZmm": -48.73,
+          "maxZmm": 146.12
+        },
+        "-7.3": {
+          "widthXmm": 82.06,
+          "minZmm": -43.8,
+          "maxZmm": 78.59
+        },
+        "-7.15": {
+          "widthXmm": 57.65,
+          "minZmm": 48.84,
+          "maxZmm": 63.87
+        }
+      }
+    },
+    "shoes03": {
+      "shellBoundsDecimetres": [
+        [
+          1.628222,
+          2.881463
+        ],
+        [
+          -8.464173,
+          -7.21416
+        ],
+        [
+          -0.503073,
+          2.020351
+        ]
+      ],
+      "sections": {
+        "-8.2": {
+          "widthXmm": 119.78,
+          "minZmm": -49.77,
+          "maxZmm": 200.29
+        },
+        "-8.05": {
+          "widthXmm": 111.4,
+          "minZmm": -48.81,
+          "maxZmm": 200.57
+        },
+        "-7.9": {
+          "widthXmm": 103.0,
+          "minZmm": -45.71,
+          "maxZmm": 191.53
+        },
+        "-7.6": {
+          "widthXmm": 89.55,
+          "minZmm": -46.9,
+          "maxZmm": 102.45
+        },
+        "-7.3": {
+          "widthXmm": 55.29,
+          "minZmm": 48.22,
+          "maxZmm": 70.83
+        },
+        "-7.15": null
+      }
+    }
+  },
+  "authoredUV": true,
+  "importedTexture": false
+}

@@ -1,4 +1,4 @@
-import type { Card } from "./catalog";
+import { priorPackKey, type Card } from "./catalog";
 import { defaultCover } from "./default-preview-catalog";
 import type { Output } from "./jobs";
 import { columns, frames, rows } from "./jobs";
@@ -49,16 +49,19 @@ export function authoredPicture(
  * exact current identity. @returns A packaged still without invoking a job. */
 export function packagedPicture(
   item: Pick<Card, "previewImage" | "presetSheet" | "presets"> &
-    Partial<Pick<Card, "key" | "name" | "heavy">>,
+    Partial<Pick<Card, "key" | "name" | "heavy" | "id" | "pack" | "previousKeys">>,
 ): PreviewPicture | undefined {
   const supplied = authoredPicture(item);
   if (supplied || !item.key || !item.name || !item.heavy) return supplied;
-  const cover = defaultCover({
-    key: item.key,
-    name: item.name,
-    heavy: item.heavy,
-    presets: item.presets,
-  });
+  // Before retirement this same first preset may have had a generated
+  // still. Only a verified, unclaimed alias can recover that exact picture.
+  const previous = item.pack && item.id && priorPackKey({ pack: item.pack, id: item.id });
+  const card = { key: item.key, name: item.name, heavy: item.heavy, presets: item.presets };
+  const cover =
+    defaultCover(card) ??
+    (previous && item.previousKeys?.includes(previous)
+      ? defaultCover({ ...card, key: previous })
+      : undefined);
   if (!cover) return undefined;
   return {
     url: cover.url,

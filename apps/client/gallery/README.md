@@ -4,6 +4,25 @@
 
 Choose **Asset Browser** from the main menu or open `/models.html`. The [catalog](GalleryScreen.tsx) and [viewer](ModelViewer.tsx) share a session. For example, `/models.html?model=buildings%2Fhouses` opens the house directly. Save settings separately to reproduce edited values.
 
+**Deprecated** is a lifecycle label, not a disabled action. A `GalleryBuilder` can opt in with
+`deprecated: true`; moving a pack under a `-deprecated` suffix marks both its gallery and its
+wearable cards. Search for `deprecated` to see the archived models. The card, expanded preview
+and live stage are faded in CSS only; controls, the captured PNG and real materials remain intact.
+Current models lead Featured and the Animations shortcut. Opening a clothing card prefers a
+wearer of the same generation. Changing wearer is explicit and still goes through normal fit checks.
+
+Active Ara cards open with installed **Original Ara** wardrobe pieces, including the first
+preview. This label identifies garments taken from Ara's source assets. The picker, settings loader
+and preview worker reject unrelated clothing on these bodies; archived characters retain their
+own editable outfits. Clearing an outfit does not re-add editable pieces on save or load. Use
+**Restore starter outfit** to explicitly restore its pinned set.
+
+After a pack move, an unclaimed old URL or favorite resolves to the archived card; e.g.
+`characters/human-procedural` can still open `characters-deprecated/human-procedural`.
+A live key like `characters/human` always wins for normal navigation. Open the archived Human
+editor before loading a pre-move file to edit that exact old body. New saves contain the selected
+editor's actual key. Provider IDs, versions and field validation are never rewritten.
+
 Choose **Buildings → [Houses](../../../asset-packs/buildings/houses/README.md)** or open `/models.html?model=buildings%2Fhouses`. Old `houses/residential` bookmarks, favorites and settings still work. Combine independent style sliders and try **Near → Cutaway storey** with **Top** to see empty rooms and stair openings. The interior switch also applies to the detailed view.
 
 Choose **Vehicles → Modular motorcycle** or open `/models.html?model=vehicles%2Fmotorcycle`. Browse [48 presets](../../../asset-packs/vehicles/motorcycles/thumbnails.jpg), change the engine and add a sidecar independently. The [motorcycle guide](../../../asset-packs/vehicles/motorcycles/README.md) covers clearance rules, optical parts and the three geometry levels.

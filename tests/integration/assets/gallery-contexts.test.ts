@@ -192,12 +192,12 @@ it("covers all registered indoor, level and outfit cards with reproducible HD pl
     discover({
       "asset-packs/furniture/gallery.ts": () => import("@scenurgy/furniture-pack/gallery"),
       "asset-packs/indoor-props/gallery.ts": () => import("@scenurgy/indoor-props-pack/gallery"),
-      "asset-packs/characters/gallery.ts": () => import("@scenurgy/characters-pack/gallery"),
+      "asset-packs/characters/gallery.ts": () => import("@scenurgy/characters-deprecated-pack/gallery"),
       "asset-packs/levels/gallery.ts": () => import("@scenurgy/levels-pack/gallery"),
     }),
     {
-      "asset-packs/characters/wearables.ts": () => import("@scenurgy/characters-pack/wearables"),
-      "asset-packs/wardrobe/wearables.ts": () => import("@scenurgy/wardrobe-pack/wearables"),
+      "asset-packs/characters/wearables.ts": () => import("@scenurgy/characters-deprecated-pack/wearables"),
+      "asset-packs/wardrobe/wearables.ts": () => import("@scenurgy/wardrobe-deprecated-pack/wearables"),
       "asset-packs/star-wars/wearables.ts": () => import("@scenurgy/star-wars-pack/wearables"),
     },
   );

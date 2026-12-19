@@ -1,0 +1,53 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archive": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "entries": [
+    {
+      "id": "male-casual01-shirt",
+      "source": "proxies/outfit_male_casualsuit01.pack",
+      "sha256": "b4d58f202cfcfd3468f362cc15b89731a0a6dd06d79740593b2a94b3bf3ffdce",
+      "quads": 4006,
+      "mask": 2058,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "male-casual01-jeans",
+      "source": "proxies/outfit_male_casualsuit01.pack",
+      "sha256": "b4d58f202cfcfd3468f362cc15b89731a0a6dd06d79740593b2a94b3bf3ffdce",
+      "quads": 4330,
+      "mask": 1236,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "toigo-halter-midi",
+      "source": "proxies/outfit_toigo_halter_dress_midi.pack",
+      "sha256": "94497ca9a260f9a52d83421b72060a3d569e773022d932a9539bfe1a41b7634b",
+      "quads": 2592,
+      "mask": 1405,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "shoes01",
+      "source": "proxies/shoes_shoes01.pack",
+      "sha256": "42a44adcfc72c6d14082a31eabea8641adb7fc1253e0ed53d4e02355c2e4a21f",
+      "quads": 1660,
+      "mask": 2286,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "fedora01",
+      "source": "proxies/hat_fedora01.pack",
+      "sha256": "15448dc2a4a12713e16e90ef59578b1e882d0ea686b87506940d113fcae15291",
+      "quads": 622,
+      "mask": 0,
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

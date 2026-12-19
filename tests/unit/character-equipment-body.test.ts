@@ -6,9 +6,9 @@ import {
   charactersManifest1_1,
   charactersManifest1_2Motion,
   charactersManifest1_2Species,
-} from "@scenurgy/characters-pack";
-import { buildEquipmentBody, equipmentOmitFields } from "@scenurgy/characters-pack/equipment";
-import gallery from "@scenurgy/characters-pack/gallery";
+} from "@scenurgy/characters-deprecated-pack";
+import { buildEquipmentBody, equipmentOmitFields } from "@scenurgy/characters-deprecated-pack/equipment";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 
 /** @param model - Real gallery output. @returns Drawn owners of single
  * and batched surfaces; no logical groups or detail-omitted parts. */

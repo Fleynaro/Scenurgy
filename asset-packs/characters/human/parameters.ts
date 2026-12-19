@@ -1,141 +1,78 @@
-import { paintDefaults, paintFields } from "./head/paint-options";
+import {
+  speciesDefaults as base,
+  neutralWardrobe,
+  speciesPalette as pigments,
+  speciesParameters as legacy,
+  resolveSpecies as heritage,
+  fields as bodyFields,
+  mixFields,
+  type Species as Channels,
+} from "@scenurgy/characters-deprecated-pack/appearance";
+import { ContractFault } from "@scenurgy/contracts";
 import type { GalleryField } from "@scenurgy/asset-sdk";
-import { ContractFault, parseSymbol } from "@scenurgy/contracts";
-import { bodyDefaults, bodyFields } from "./body/parameters";
-import { headDefaults, headFields } from "./head/parameters";
 
-/** @param local - Human vocabulary term. @returns Its catalog identity. */
-export const key = (local: string) => parseSymbol("characters:" + local, "/characters");
-export const operation = key("human");
-export const outputType = key("Human");
+export { headHeight, operation, outputType, key, speciesIds, profiles, speciesOperation, speciesOutput, mixDefaults, mixFields } from "@scenurgy/characters-deprecated-pack/appearance";
 
-/** The same neutral shape supplies omitted fields to both worker and gallery.
- * No body control implies a wardrobe, hairstyle, pigmentation or expression. */
-export const defaults = {
-  height: 1.76,
-  femininity: 0.24,
-  fat: 0.25,
-  muscle: 0.36,
-  headSize: 0.5,
-  skinColor: 0xc48b6d,
-  // The broad colour field survives simplification. Fine grain is a
-  // separate near material parameter and does not alter the face chart.
-  skinDetail: 0.38,
-  complexion: 0.52,
-  asymmetry: 0.36,
-  browArch: 0.47,
-  lidFold: 0.53,
-  ...bodyDefaults,
-  ...headDefaults,
-  ...paintDefaults,
-};
-/** All dimensions and colours resolved, even when a layer is hidden. */
+/** These are the names in the CC0 Ara blend lattice, *not* inferred
+ * attributes. They affect the morph basis only. Human pigment, costume,
+ * sex and fictional profile weights are completely independent. */
+// 0.25 is exactly representable and a hundredth step. Each normalized
+// contribution is exactly 1/3 in floating point (as in all-zero fallback).
+const blend = { african: 0.25, asian: 0.25, caucasian: 0.25 };
+/** @param input - The historical appearance schema includes fabricated
+ * clothes. New body recipes do not. The only entry point for clothing is
+ * an independent source-backed article with its own validated controls. */
+function anatomyOnly(input:Channels) {
+  return Object.fromEntries(Object.entries(input).filter(([key])=>!Object.hasOwn(neutralWardrobe,key))) as Omit<Channels,keyof typeof neutralWardrobe>;
+}
+export const defaults = { ...anatomyOnly(base), ...blend };
 export type Human = Readonly<typeof defaults>;
-
-/** @param p - Resolved stature and head slider.
- * @returns Crown-to-chin distance in metres. The adult figure spans roughly
- * 6.9–8.1 heads. Hair volume and footwear never feed back into the rig. */
-export function headHeight(p: Pick<Human, "height" | "headSize">): number {
-  return p.height * (0.123 + 0.022 * p.headSize);
-}
-
-const group = "Build";
-/** @param name - Recipe key. @param label - Slider caption. @param help - Effect.
- * @returns Normalized slider metadata. */
-function slider(name: keyof Human, label: string, help: string): GalleryField {
-  return { group, key: name, label, help, kind: "range", min: 0, max: 1, step: 0.01 };
-}
-
-/** Domain shared by sparse provider assignments and the complete editor. */
+export type Species = Human;
+export const speciesDefaults = defaults;
 export const fields: readonly GalleryField[] = [
-  {
-    group,
-    key: "height",
-    label: "Height",
-    kind: "range",
-    unit: "m",
-    min: 1.45,
-    max: 2.1,
-    step: 0.01,
-  },
-  slider("fat", "Body fat", "Soft tissue volume independent of muscle."),
-  slider("muscle", "Muscle", "Muscular development independent of body fat."),
-  slider(
-    "femininity",
-    "Body shape",
-    "Blend from masculine to feminine anatomy. Clothing is independent.",
-  ),
-  slider("headSize", "Head size", "Crown to chin, relative to total height."),
-  {
-    group,
-    key: "skinColor",
-    label: "Skin colour",
-    kind: "range",
-    min: 0,
-    max: 0xffffff,
-    step: 1,
-    display: "color",
-  },
-  {
-    ...slider("skinDetail", "Skin detail", "Strength of close-range skin grain."),
-    group: "Complexion",
-  },
-  { ...slider("complexion", "Skin flush", "Warm cheek and nose variation."), group: "Complexion" },
-  {
-    ...slider(
-      "asymmetry",
-      "Facial asymmetry",
-      "Small left/right deviations of the nose, cheeks and lips.",
-    ),
-    group: "Head shape",
-  },
-  {
-    ...slider("browArch", "Brow arch", "Lift the outer third of the brow."),
-    group: "Eyes & brows",
-  },
-  {
-    ...slider("lidFold", "Lid fold", "Definition of the upper lid crease."),
-    group: "Eyes & brows",
-  },
-  ...bodyFields,
-  ...headFields,
-  ...paintFields,
+  ...bodyFields.filter(field=>!Object.hasOwn(neutralWardrobe,field.key)),
+  ...Object.keys(blend).map((key): GalleryField => ({
+    key, label: key[0]?.toUpperCase() + key.slice(1),
+    help: "Ara morph weight, normalized with the other two. All zero means an equal mix.",
+    kind:"range", group: "Ara · head and frame", min: 0, max: 1, step: 0.01,
+  })),
+  ...mixFields,
 ];
 
-const schema = new Map(fields.map((field) => [field.key, field]));
-/** @param input - Sparse first request or a fully populated saved assignment.
- * @returns Fresh validated controls. Unknown keys are faults, including live
- * expressions accidentally submitted as permanent shape parameters. Floats
- * are continuous in the provider even between the editor's hundredths. */
+/** @param input - Sparse settings or an entire stored, unscaled recipe.
+ * @returns One strict set of controls accepted by all current entrances. */
 export function parameters(input: unknown): Human {
-  if (!input || typeof input !== "object" || Array.isArray(input))
-    throw new ContractFault(
-      "InvalidAsset",
-      "/characters/parameters",
-      "Expected a human parameter record",
-    );
-  const result = { ...defaults };
-  for (const name of Object.keys(input)) {
-    const field = schema.get(name);
-    const value: unknown = Reflect.get(input, name);
-    if (
-      !field ||
-      !(field.kind === "range"
-        ? typeof value === "number" &&
-          Number.isFinite(value) &&
-          value >= field.min &&
-          value <= field.max &&
-          (field.step !== 1 || Number.isInteger(value))
-        : field.kind === "select"
-          ? field.options.some(({ value: option }) => value === option)
-          : typeof value === "boolean")
-    )
-      throw new ContractFault(
-        "InvalidAsset",
-        "/characters/parameters/" + name,
-        "Unknown human control or value outside its domain",
-      );
-    Reflect.set(result, name, value);
+  if (typeof input !== "object" || !input || Array.isArray(input))
+    throw new ContractFault("InvalidAsset","/characters","Expected a parameter record");
+  const weights = {...blend};
+  const channels = Object.create(null) as Record<string, unknown>;
+  for (const [key, value] of Object.entries(input)) {
+    if(Object.hasOwn(neutralWardrobe,key))
+      throw new ContractFault("InvalidAsset","/characters/"+key,"Select a source wardrobe provider, not a body costume");
+    if (!Object.hasOwn(blend,key)) channels[key] = value;
+    else {
+      if (typeof value!=="number" || !Number.isFinite(value) || value<0 || value>1)
+        throw new ContractFault("InvalidAsset","/characters/"+key,"Expected a unit morph weight");
+      Reflect.set(weights,key,value);
+    }
   }
-  return result;
+  return { ...anatomyOnly(legacy(channels)), ...weights };
 }
+
+/** @param input - Validated raw pins. Resolve once, *before* anchors,
+ * body rig or a wearable measures the actor, never after skinning. */
+export function resolveSpecies(input: Human) {
+  const {african, asian, caucasian, ...controls} = input;
+  const checked: Channels = {...controls,...neutralWardrobe};
+  return { ...heritage(checked), african, asian, caucasian };
+}
+export const speciesParameters = parameters;
+export type Measurements = ReturnType<typeof resolveSpecies>;
+
+/** @param input - Non-clothing controls. @param level - Body LOD.
+ * Shared pigmentation logic consumes a neutral registration, never an
+ * installed garment or saved wardrobe slot from a deprecated character. */
+export function palette(input:Human,level=0){
+ return pigments({...input,...neutralWardrobe},level);
+}
+export const speciesPalette=palette;

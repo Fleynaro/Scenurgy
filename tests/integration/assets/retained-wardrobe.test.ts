@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildEquipmentBody } from "@scenurgy/characters-pack/equipment";
+import { buildEquipmentBody } from "@scenurgy/characters-deprecated-pack/equipment";
 import type {
   EquipmentBody,
   GalleryBuilder,
@@ -17,10 +17,10 @@ import {
 import { buildPreview, discoverWardrobe } from "../../../apps/client/gallery/wardrobe-registry";
 
 const installation = discoverWardrobe(
-  discover({ "./characters/gallery.ts": () => import("@scenurgy/characters-pack/gallery") }),
+  discover({ "./characters/gallery.ts": () => import("@scenurgy/characters-deprecated-pack/gallery") }),
   {
-    "./characters/wearables.ts": () => import("@scenurgy/characters-pack/wearables"),
-    "./wardrobe/wearables.ts": () => import("@scenurgy/wardrobe-pack/wearables"),
+    "./characters/wearables.ts": () => import("@scenurgy/characters-deprecated-pack/wearables"),
+    "./wardrobe/wearables.ts": () => import("@scenurgy/wardrobe-deprecated-pack/wearables"),
     "./star-wars/wearables.ts": () => import("@scenurgy/star-wars-pack/wearables"),
   },
 );

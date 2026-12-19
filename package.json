@@ -13,6 +13,9 @@
   ],
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "ara:setup": "node tools/ara/launcher.mjs setup",
+    "ara:viewer": "node tools/ara/launcher.mjs viewer",
+    "test:ara": "node --test tools/ara/launcher.test.mjs",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

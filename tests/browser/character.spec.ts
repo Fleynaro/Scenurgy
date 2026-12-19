@@ -49,7 +49,7 @@ test("a built human combines motion and expression and keeps both across detail 
       .digest("hex");
   }
 
-  await page.goto("/models.html?model=characters%2Fhuman");
+  await page.goto("/models.html?model=characters-deprecated%2Fhuman");
   const near = await ready();
   const initialBuilds = await builds();
   await button("Browse 15 presets").click();

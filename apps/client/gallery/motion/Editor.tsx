@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { GalleryValues, MotionProvider } from "@scenurgy/asset-sdk";
+import type { GalleryMesh, GalleryValues, MotionProvider } from "@scenurgy/asset-sdk";
 import { installation } from "../../assets/installed-packs";
 import { Icon } from "../../ui/Icon";
 import type { Card } from "../catalog";
@@ -20,6 +20,7 @@ interface Props {
   readonly viewer: Viewer;
   readonly player: RigPlayer;
   readonly session: GallerySession;
+  readonly surfaces: readonly GalleryMesh[];
   readonly capture: boolean;
   readonly saved: RefObject<{ draft: Draft; time: number } | null>;
   readonly item: Card;
@@ -48,6 +49,7 @@ export default function Editor({
   viewer,
   player,
   session,
+  surfaces,
   capture,
   saved,
   item,
@@ -74,7 +76,7 @@ export default function Editor({
   /** @param draft - Full requirements. @param time - Restore absolute cursor after a rig edit.
    * @returns The installed projection. Validation or compilation can fail before takeover. */
   function install(draft: Draft, time = 0) {
-    const current = new Playback(viewer, player.rig, session, draft, time, capture);
+    const current = new Playback(viewer, player.rig, session, draft, time, capture, surfaces);
     live.current?.dispose();
     live.current = current;
     play(false);
@@ -150,7 +152,7 @@ export default function Editor({
         live.current = null;
       }
     };
-  }, [player, viewer, session, capture, saved]);
+  }, [player, viewer, session, capture, saved, surfaces]);
 
   const provider = active?.draft.provider ?? providers[0];
   const selected = provider?.presets.find((p) => p.id === active?.draft.preset);

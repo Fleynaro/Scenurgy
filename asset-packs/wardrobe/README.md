@@ -1,32 +1,86 @@
-# Wardrobe
+# Ara wardrobe · original proxy pieces
 
-[All asset packs](../README.md) · [Public providers and outfits](wearables.ts) · [Geometry checks](../../tests/integration/assets/equipment-packs.test.ts)
+Five initial fit records from the pinned [Ara / MakeHuman CC0 dataset](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/LICENSE). The Quick Build recipe that displays **in casual clothes** selects
+original proxies `male_casualsuit01` with `shoes01`; similar styles from the original catalog are not treated as additional release cuts ([upstream recipe](https://github.com/olatunde85/3d-gen/blob/dffcad4e301f887a38b9631360f476deb87a7da3/src/app/ui/quick-data.ts#L99-L104)). The fitted cut is shared across builds and both human anatomy controls; alternate garments are styles, not pre-baked sizes. Exact original seams and shape do not imply a copy of the upstream diffuse JPG. Native procedural materials preserve the original UV chart and are adjustable.
 
-Choose **City commuter** on a human for all six pieces or **Off duty** for the tee, trousers and trainers. Both presets expand into independent selections. Remove a jacket without changing the tee; swap the trainers for a boot from another provider. Each builder declares its controls and material defaults at source.
+The male shirt and jeans are two authored UV island groups. Their 84 coinciding boundary vertices retain exact original position references and skin weights. No replacement panels or triangles were made. Toigo’s halter midi dress is the intact original one-piece proxy with below-waist articulated drape. The boots retain original left/right and sock geometry as one paired item. Fedora has no native skin-deletion mask; standalone preview hides hair for this style and rejects crowns it cannot accommodate.
 
-In [Outfit](../../apps/client/gallery/README.md#retained-outfit-body), **Remove** drops the selected provider, not the actor. While any layer remains, an unchanged body reuses its neutral rig and refits the remaining layers. The [installed-provider matrix](../../tests/integration/assets/retained-wardrobe.test.ts) checks the actual indexed skin draws before and after removing each piece.
+The pinned converter is `tools/ara-wardrobe/convert.py`. Only licensed local proxy meshes and their original per-corner UVs, per-axis deformation rulers, original face IDs and body masks are repacked, not the Ara editor or its texture files. Runtime imports a native binding interface of the character package, not Ara's code. Each of a garment vertex's source points is read from the current 19,158-sample morphed body cage. Its residual offsets follow the corresponding current measured scales. Authored geometry is retained in all three character LODs in this initial import; do not report a garment-specific simplification where none has been approved.
 
-- [City](city/README.md): skinned textiles, garment openings and footwear.
-- [Gaiters](gaiters/README.md): open calf sleeves over exposed skin or trousers, with independent bindings and inlaid tape.
-- [Travel](travel/README.md): a fitted daypack and shoulder straps.
-- [Eyewear](eyewear/README.md): glasses with separate frame and lens surfaces.
+Masks are the pinned outfit's protected interior deletion set, partitioned between top and bottom by their original covered body geometry. Shoe masks stay with their own items. Removing items recomposes the saved body; it does not delete vertices permanently. Garment material controls do not change occupation or source shape. Changes in pose use the already fitted SDK 61-joint rig; fit is called by outfit/appearance builds, not per animation frame.
 
-The package imports only the SDK. Its registration surface is `@scenurgy/wardrobe-pack/wearables`. No body implementation or gallery registry is involved. Fit inputs use metres in the body's bind frame, +X towards the wearer's left, +Y up, +Z forward. [Notions](notions.ts) holds the shared cloth finishes and geometry queries. Skin weights stay on the caller's rig. Rigid additions follow declared joints. The runtime namespaces individual surface ranges by item ID; material batches are not picking identities.
+## Additional upper cuts
 
-Run `npx vitest run tests/integration/assets/equipment-packs.test.ts` at the repository root. A five-view bind-pose review of the assembled City commuter human measured 49,572 / 24,175 / 7,384 triangles including the body at near / mid / far. These are reference samples, not ceilings for all morphologies or mobile performance claims. The tests inspect emitted triangle winding and pick ranges, not animated cloth collisions or optical visibility in World.
+Use `python3 -B tools/ara-wardrobe/tops.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`
+with the same signed archive as the base importer. Compare the output against
+[the generated upper cuts](imported/tops/generated/provenance.json). Each
+cut uses its authored upper island, not a complete outfit, alternate
+sizes, texture files or a second copy of the same silhouette. Lower
+islands are not added again. Coverage follows actual sleeve length.
+These cuts use the mid channel so a previously fitted base trouser can
+contribute its exact support. Only the inner torso group is exclusive;
+outerwear remains a separate layer. Positive clearance is measured against finite, similarly oriented local triangles
+on visible skin and the lower garment. No skin-deletion mask is expanded.
+The long sleeve shares the C2 wrist correction; the cut's own original
+source mask, UVs and current actor's 61-joint binding remain in effect.
 
-## Native Models review
+The short sports hem deliberately shows the waist. Its medial sleeve can
+borrow at most 48 percentage points from adjacent moving arm skin where
+chest cage weights would let the exposed arm penetrate during a swing.
+The authored bind shape and every other layer stay unchanged.
 
-Each card uses the registered, fitted body. The daypack is seen from behind, eyewear at eye level and footwear near the floor. These camera poses belong to the capture plan only; they do not pin a pose or replace the independent outfit controls.
+## Outerwear
 
-![Passage • daypack · Fjord in the shared studio](travel/context-backpack.jpg)
+`wardrobe.ara-smart-jacket` uses an original jacket and an optional front
+panel from one authored outfit. It is a separate outer torso/arms layer,
+not a replacement T-shirt. Use **Collar and shirt front** to remove or
+restore the separate sewn insert; an independent sleeved shirt is not
+admitted under this narrow cut. Other garments keep their existing rules.
+Rebuild the original source record with
+`python3 -B tools/ara-wardrobe/outer.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
+See the [review](imported/reviews/ara-smart-jacket/README.md).
 
-[7 capture recipes](context-review.json) · 7 cards. The frames use Chromium and Babylon at 1536 × 864, HD, live lighting and the selected geometry LOD. The largest subject in this set has 43,356 triangles. The maximum observed scene draw count was 24. These are still-frame observations on a software GPU, not a device frame-rate guarantee.
+## Workwear
 
-From the repository root, pass a **new** output directory:
+`wardrobe.ara-work-bib` is one original pair of full-length bib overalls
+with an attached short-sleeve insert. Edit the cloth, insert, side
+fasteners and optional blank tag separately. The two previously verified boot pairs (Shoes 01 and Shoes 03)
+may be selected for this workwear setup. The hard shoe upper can support the trouser cuff
+before the soft socks follow it; without shoes there is no boot correction.
+The procedure creates no extra rendered garment. Rebuild the signed
+source with `python3 -B tools/ara-wardrobe/workwear.py PINNED_ARA_ZIP NEW_OUTPUT_DIR`.
+See [the comparison and receipt](imported/reviews/ara-work-bib/README.md).
 
-```sh
-node tools/provider-fixtures/asset-review.mjs review-wardrobe asset-packs/wardrobe/context-review.json
-```
+## Wrist accessories
 
-Inspect each resulting image before replacing the corresponding documentation image. The generated report records the actual camera, geometry and renderer settings. HD controls sampling and material detail independently from geometry. Only the HD captures in this section and the corresponding builder reviews use this setup. Documentation images are never model textures.
+- [Right wrist bangles](imported/reviews/ara-bangles/README.md) keep the original three-loop cut.
+- [Leather gloves](imported/reviews/ara-gloves/README.md) use the original two-hand cut as one removable item.
+
+Both use the signed Ara exports as fitting stock and procedural finish
+controls. They occupy separate channels but are alternative exposed-wrist
+looks: Models replaces one explicitly rather than stacking both. Neither
+is added to the starter outfit. The linked sheets show the same six
+body profiles and two recorded movement frames for each piece.
+
+## Fit comparison and source evidence
+
+See [the same-item comparison READMEs](imported/reviews/README.md).
+Every comparison runs the original item on the six agreed different adult bodies
+at one world scale. The [source test](../../tests/integration/assets/ara-wardrobe-source.test.ts),
+[shoe layering test](../../tests/integration/assets/ara-wardrobe-shaft.test.ts) and
+[contact audit](../../tests/integration/assets/ara-wardrobe-contact.test.ts) are
+separate from visual acceptance. The contact audit measures actual indexed
+triangles in both directions, including posed body and clothing. Its bounded
+open-cuff tolerance is not a claim of full cloth simulation.
+
+[Original Ara Aviators](imported/reviews/ara-aviators/README.md) is a sixth optional item. It uses the separate Ara character-export grant and is not a MakeHuman proxy. It does not change starter outfits.
+
+[Shared eyewear registration](imported/OPTICAL_FIT.md) preserves the three source styles.
+
+[Tailored shorts](imported/lower/README.md) is a separate waist/legs choice with a six-body fit and a joint coverage correction.
+
+[Original lug-sole lace-up boots](imported/lower/FOOTWEAR.md) is an independent footwear choice, with separately verified shorts and jeans cuff combinations.
+
+[Wide-sole shoes (Shoes 02)](imported/reviews/ara-shoes02/README.md) are an independent original pair, verified with shorts and the starter jeans. Workwear was not requalified for this pair.
+
+[Original Toigo formal trousers](imported/reviews/ara-toigo-formal-trousers/README.md) are an independent lower cut. It retains the signed trouser panels, not the original jacket or textures.

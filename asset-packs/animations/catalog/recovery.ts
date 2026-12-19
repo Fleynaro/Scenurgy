@@ -43,6 +43,10 @@ export const recovery = group("Effort and recovery", [
     events: [{ id: "seated", time: 2.5 }],
     props: [
       prop("cushion", "box", [0.549, 0.102, 0.419], paint.teal, world(0, 0.395, -0.354)),
+      // Invisible, non-solid observation fallback. Only the native
+      // Models seat contact host may measure and override this target.
+      {...prop("seat-left-thigh-surface", "sphere", [.001,.001,.001], "#000000",
+        world(0.18,0.772,-0.068)),solid:false,opacity:0},
       prop("back", "box", [0.527, 0.65, 0.052], paint.wood, world(0, 0.727, -0.563)),
       ...[-0.217, 0.217].map((x, i) =>
         prop("leg" + String(i), "box", [0.048, 0.354, 0.35], paint.wood, world(x, 0.177, -0.352)),
@@ -57,7 +61,7 @@ export const recovery = group("Effort and recovery", [
         move: [0, lower, arc([0, 0], [0.49, -0.321], [1, -0.324])],
       },
       { kind: "pose", id: "pitch", rotations: { spine: [tilt, 0, 0], neck: [-0.092, 0, 0] } },
-      reach("rest", "leftHand", world(0.18, 0.694, -0.068), {
+      reach("rest", "leftHand", local("seat-left-thigh-surface",0,0,0), {
         turn: [-1.27, 0, -1.208],
         start: 1.37,
         duration: 3.43,

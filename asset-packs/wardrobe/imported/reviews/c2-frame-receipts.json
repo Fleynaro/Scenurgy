@@ -1,0 +1,911 @@
+{
+  "engine": "Babylon / Chromium 134.0.6998.35",
+  "viewport": [
+    1280,
+    720
+  ],
+  "sheets": [
+    {
+      "id": "ara-male-casual01-shirt",
+      "reviewed": true,
+      "sheetSha256": "18ca196a28d6757ddbba6dbd1c7b0ff5ffc8b919b3672de2ca74f2a7d3fd9e81",
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "camera": [
+        1.06,
+        1.1,
+        3.45,
+        0,
+        0.96,
+        0,
+        0.65
+      ],
+      "frames": [
+        {
+          "file": "set-1-1-slim.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.6,
+            "fat": 0.06,
+            "muscle": 0.08,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "bc5c767285b8e44d1c786de50811bbb2cec94593702e10df241f5ca1194cc60c"
+        },
+        {
+          "file": "set-1-2-reference.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.74,
+            "fat": 0.46,
+            "muscle": 0.5,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "3025c675d1cba30e577f7e079d6fb656a782041aefc85a7db5b86ae02bfec183"
+        },
+        {
+          "file": "set-1-3-athlete.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.92,
+            "fat": 0.38,
+            "muscle": 0.99,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "142f6b04790c5b516f0d4c33ffa2d12858cb7b02b38ddcad3bf125234af60ce8"
+        },
+        {
+          "file": "set-1-4-petite.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.48,
+            "fat": 0.06,
+            "muscle": 0.1,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "dcb2b99c760043e43c2a937171d3220cbec2795a3e3e0fff730d7d4b6fa838b7"
+        },
+        {
+          "file": "set-1-5-sports.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.68,
+            "fat": 0.32,
+            "muscle": 0.83,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "7756e4aff769d89c160849c31e6fbdc97029001fdfa6d0837654d1215a405259"
+        },
+        {
+          "file": "set-1-6-full.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.82,
+            "fat": 0.94,
+            "muscle": 0.15,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "f752c8d2b152ae1faa3810281a1680c323e020182807548535ffc329b004bb9a"
+        }
+      ]
+    },
+    {
+      "id": "ara-male-casual01-jeans",
+      "reviewed": true,
+      "sheetSha256": "2bb5cf7dfba619470d0937453997176ea76c873f6f7800920242550d2e9ab175",
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "camera": [
+        1.06,
+        1.1,
+        3.45,
+        0,
+        0.96,
+        0,
+        0.65
+      ],
+      "frames": [
+        {
+          "file": "set-1-1-slim.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.6,
+            "fat": 0.06,
+            "muscle": 0.08,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "bc5c767285b8e44d1c786de50811bbb2cec94593702e10df241f5ca1194cc60c"
+        },
+        {
+          "file": "set-1-2-reference.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.74,
+            "fat": 0.46,
+            "muscle": 0.5,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "3025c675d1cba30e577f7e079d6fb656a782041aefc85a7db5b86ae02bfec183"
+        },
+        {
+          "file": "set-1-3-athlete.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.92,
+            "fat": 0.38,
+            "muscle": 0.99,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "142f6b04790c5b516f0d4c33ffa2d12858cb7b02b38ddcad3bf125234af60ce8"
+        },
+        {
+          "file": "set-1-4-petite.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.48,
+            "fat": 0.06,
+            "muscle": 0.1,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "dcb2b99c760043e43c2a937171d3220cbec2795a3e3e0fff730d7d4b6fa838b7"
+        },
+        {
+          "file": "set-1-5-sports.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.68,
+            "fat": 0.32,
+            "muscle": 0.83,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "7756e4aff769d89c160849c31e6fbdc97029001fdfa6d0837654d1215a405259"
+        },
+        {
+          "file": "set-1-6-full.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.82,
+            "fat": 0.94,
+            "muscle": 0.15,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "f752c8d2b152ae1faa3810281a1680c323e020182807548535ffc329b004bb9a"
+        }
+      ]
+    },
+    {
+      "id": "ara-shoes01",
+      "reviewed": true,
+      "sheetSha256": "2732be141ff2e0b60a34ecba899757f6c0f0c200fd9fba1de61344c1d1dead90",
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01"
+      ],
+      "camera": [
+        1.06,
+        1.1,
+        3.45,
+        0,
+        0.96,
+        0,
+        0.65
+      ],
+      "frames": [
+        {
+          "file": "set-1-1-slim.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.6,
+            "fat": 0.06,
+            "muscle": 0.08,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "bc5c767285b8e44d1c786de50811bbb2cec94593702e10df241f5ca1194cc60c"
+        },
+        {
+          "file": "set-1-2-reference.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.74,
+            "fat": 0.46,
+            "muscle": 0.5,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "3025c675d1cba30e577f7e079d6fb656a782041aefc85a7db5b86ae02bfec183"
+        },
+        {
+          "file": "set-1-3-athlete.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.92,
+            "fat": 0.38,
+            "muscle": 0.99,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "142f6b04790c5b516f0d4c33ffa2d12858cb7b02b38ddcad3bf125234af60ce8"
+        },
+        {
+          "file": "set-1-4-petite.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.48,
+            "fat": 0.06,
+            "muscle": 0.1,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "dcb2b99c760043e43c2a937171d3220cbec2795a3e3e0fff730d7d4b6fa838b7"
+        },
+        {
+          "file": "set-1-5-sports.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.68,
+            "fat": 0.32,
+            "muscle": 0.83,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "7756e4aff769d89c160849c31e6fbdc97029001fdfa6d0837654d1215a405259"
+        },
+        {
+          "file": "set-1-6-full.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.82,
+            "fat": 0.94,
+            "muscle": 0.15,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "f752c8d2b152ae1faa3810281a1680c323e020182807548535ffc329b004bb9a"
+        }
+      ]
+    },
+    {
+      "id": "ara-fedora01",
+      "reviewed": true,
+      "sheetSha256": "da371a162530f6dab0723bb1ae14b5ccc43f5bc89b1daee02c579a383777e86e",
+      "outfit": [
+        "wardrobe.ara-male-casual01-shirt",
+        "wardrobe.ara-male-casual01-jeans",
+        "wardrobe.ara-shoes01",
+        "wardrobe.ara-fedora01"
+      ],
+      "camera": [
+        1.06,
+        1.1,
+        3.45,
+        0,
+        0.96,
+        0,
+        0.65
+      ],
+      "frames": [
+        {
+          "file": "set-2-1-slim.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.6,
+            "fat": 0.06,
+            "muscle": 0.08,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "a80d8947e911b57f696ef31dcab1adfd9ef23ef463f78f28454f9b55819f2e66"
+        },
+        {
+          "file": "set-2-2-reference.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.74,
+            "fat": 0.46,
+            "muscle": 0.5,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "4cc4fdcab2aa21a19ebd90cc9eb61d11587be2b24af7d4d90aebfdd7bf80ce33"
+        },
+        {
+          "file": "set-2-3-athlete.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.92,
+            "fat": 0.38,
+            "muscle": 0.99,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "92a1768e9214e2951f1fbbc8034d367c44802221e726754ef5e2a415177e49f4"
+        },
+        {
+          "file": "set-2-4-petite.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.48,
+            "fat": 0.06,
+            "muscle": 0.1,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "9a89efd5e9fb2f8751882c717df6fa4df76641db3715db6168c0bf0e5119ab62"
+        },
+        {
+          "file": "set-2-5-sports.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.68,
+            "fat": 0.32,
+            "muscle": 0.83,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "0a86d31b3ee3a01d4b934bf44f9307e1c84649d2357ae312297565db4b1c16fe"
+        },
+        {
+          "file": "set-2-6-full.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.82,
+            "fat": 0.94,
+            "muscle": 0.15,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "dc613da43e93fab7c773582f52af8509846738567b2334c6ec94b18c66b66623"
+        }
+      ]
+    },
+    {
+      "id": "ara-toigo-halter-midi",
+      "reviewed": true,
+      "sheetSha256": "13135796323c84307d901846c94df830be2da8990cc9bd2a357573a618f2c007",
+      "outfit": [
+        "wardrobe.ara-toigo-halter-midi",
+        "wardrobe.ara-shoes01"
+      ],
+      "camera": [
+        1.06,
+        1.1,
+        3.45,
+        0,
+        0.96,
+        0,
+        0.65
+      ],
+      "frames": [
+        {
+          "file": "set-3-1-slim.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.6,
+            "fat": 0.06,
+            "muscle": 0.08,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "71fb0f067de612bddd6955327a85c207d4eef68b88d67e2dad469f6c1bb63942"
+        },
+        {
+          "file": "set-3-2-reference.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.74,
+            "fat": 0.46,
+            "muscle": 0.5,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "09b2cc339d206124fea5d3636f96855c040a8ad6a86d94411804ca354e4171ee"
+        },
+        {
+          "file": "set-3-3-athlete.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.92,
+            "fat": 0.38,
+            "muscle": 0.99,
+            "femininity": 0,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "8d3d451a46adb1430cc0c0c0fe594fc7ef36e7f182a0f1db6be7a7e8bb584023"
+        },
+        {
+          "file": "set-3-4-petite.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.48,
+            "fat": 0.06,
+            "muscle": 0.1,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "6d9e22bdd725c1d269987bbf15db9124534c64d54690be2156187a428f1e72ea"
+        },
+        {
+          "file": "set-3-5-sports.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.68,
+            "fat": 0.32,
+            "muscle": 0.83,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "5835fce15663026ed5e3aff08e25d7c45d23ad2ae17b461ebf22ea85665c1b0c"
+        },
+        {
+          "file": "set-3-6-full.png",
+          "values": {
+            "hair": "crop",
+            "maturity": 0,
+            "african": 0.25,
+            "asian": 0.25,
+            "caucasian": 0.25,
+            "height": 1.82,
+            "fat": 0.94,
+            "muscle": 0.15,
+            "femininity": 1,
+            "lod": "near"
+          },
+          "state": "captured-review-required",
+          "imageSha256": "a9c5d8c2e4c3c041336cdd0e4ee8564184e0883809e709e704f9d92ed5d47f96"
+        }
+      ]
+    }
+  ],
+  "rightCuffChecks": [
+    {
+      "frame": {
+        "pack": "characters",
+        "model": "human",
+        "preset": 0,
+        "file": "right-cuff-near-slim.png",
+        "light": "studio",
+        "quality": "hd",
+        "context": false,
+        "values": {
+          "hair": "crop",
+          "maturity": 0,
+          "african": 0.25,
+          "asian": 0.25,
+          "caucasian": 0.25,
+          "height": 1.6,
+          "fat": 0.06,
+          "muscle": 0.08,
+          "femininity": 0,
+          "lod": "near"
+        }
+      },
+      "applied": {
+        "ids": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes01"
+        ],
+        "pose": {
+          "clip": "idle",
+          "speed": 1,
+          "playing": false,
+          "weights": {},
+          "phase": 0.24
+        }
+      },
+      "summary": {
+        "vertices": 31493,
+        "triangles": 43188,
+        "bytes": 7060964,
+        "size": [
+          1.0471937656402588,
+          1.606947848056734,
+          0.4576205015182495
+        ]
+      },
+      "geometryDraws": 12,
+      "effective": {
+        "profile": "neutral",
+        "context": false,
+        "pointLights": 0,
+        "stageDraws": 1,
+        "skyBytes": 0,
+        "probeBytes": 0,
+        "shadowSize": 2048,
+        "shadowEnabled": true,
+        "quality": "hd",
+        "width": 1280,
+        "height": 720,
+        "drawCalls": 13,
+        "anisotropy": 8,
+        "maps": 4,
+        "mapBytes": 5592400,
+        "largestMap": 512
+      },
+      "visibleLights": 3,
+      "camera": [
+        -0.7156758767366409,
+        1.035550033569336,
+        0.5664836364984512,
+        -0.24567587673664093,
+        0.933550033569336,
+        0.18648363649845123,
+        0.53
+      ],
+      "request": {
+        "quality": "hd",
+        "context": false,
+        "values": {
+          "hair": "crop",
+          "maturity": 0,
+          "african": 0.25,
+          "asian": 0.25,
+          "caucasian": 0.25,
+          "height": 1.6,
+          "fat": 0.06,
+          "muscle": 0.08,
+          "femininity": 0,
+          "lod": "near"
+        },
+        "preset": 0
+      },
+      "imageSha256": "0c2fb493525f7270ce363284a5073bcf9277baab9949d0c0e4abd83c52299c02",
+      "state": "captured-review-required"
+    },
+    {
+      "frame": {
+        "pack": "characters",
+        "model": "human",
+        "preset": 0,
+        "file": "right-cuff-far-athlete.png",
+        "light": "studio",
+        "quality": "hd",
+        "context": false,
+        "values": {
+          "hair": "crop",
+          "maturity": 0,
+          "african": 0.25,
+          "asian": 0.25,
+          "caucasian": 0.25,
+          "height": 1.92,
+          "fat": 0.38,
+          "muscle": 0.99,
+          "femininity": 0,
+          "lod": "far"
+        }
+      },
+      "applied": {
+        "ids": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes01"
+        ],
+        "pose": {
+          "clip": "idle",
+          "speed": 1,
+          "playing": false,
+          "weights": {},
+          "phase": 0.24
+        }
+      },
+      "summary": {
+        "vertices": 16004,
+        "triangles": 22870,
+        "bytes": 5414112,
+        "size": [
+          1.2503596544265747,
+          1.932147583225742,
+          0.5578738749027252
+        ]
+      },
+      "geometryDraws": 12,
+      "effective": {
+        "profile": "neutral",
+        "context": false,
+        "pointLights": 0,
+        "stageDraws": 1,
+        "skyBytes": 0,
+        "probeBytes": 0,
+        "shadowSize": 2048,
+        "shadowEnabled": true,
+        "quality": "hd",
+        "width": 1280,
+        "height": 720,
+        "drawCalls": 13,
+        "anisotropy": 8,
+        "maps": 4,
+        "mapBytes": 5592400,
+        "largestMap": 512
+      },
+      "visibleLights": 3,
+      "camera": [
+        -0.7909177553653717,
+        1.2207600231170654,
+        0.6030942845344544,
+        -0.3209177553653717,
+        1.1187600231170653,
+        0.22309428453445435,
+        0.53
+      ],
+      "request": {
+        "quality": "hd",
+        "context": false,
+        "values": {
+          "hair": "crop",
+          "maturity": 0,
+          "african": 0.25,
+          "asian": 0.25,
+          "caucasian": 0.25,
+          "height": 1.92,
+          "fat": 0.38,
+          "muscle": 0.99,
+          "femininity": 0,
+          "lod": "far"
+        },
+        "preset": 0
+      },
+      "imageSha256": "d2a9f8bdc5604b1dce6ec41488901fef95fadf5284c7aea832603e76c33a57b3",
+      "state": "captured-review-required"
+    },
+    {
+      "frame": {
+        "pack": "characters",
+        "model": "human",
+        "preset": 0,
+        "file": "right-cuff-far-petite.png",
+        "light": "studio",
+        "quality": "hd",
+        "context": false,
+        "values": {
+          "hair": "crop",
+          "maturity": 0,
+          "african": 0.25,
+          "asian": 0.25,
+          "caucasian": 0.25,
+          "height": 1.48,
+          "fat": 0.06,
+          "muscle": 0.1,
+          "femininity": 1,
+          "lod": "far"
+        }
+      },
+      "applied": {
+        "ids": [
+          "wardrobe.ara-male-casual01-shirt",
+          "wardrobe.ara-male-casual01-jeans",
+          "wardrobe.ara-shoes01"
+        ],
+        "pose": {
+          "clip": "idle",
+          "speed": 1,
+          "playing": false,
+          "weights": {},
+          "phase": 0.24
+        }
+      },
+      "summary": {
+        "vertices": 15962,
+        "triangles": 22870,
+        "bytes": 5409392,
+        "size": [
+          0.8986549973487854,
+          1.483691930770874,
+          0.35040444880723953
+        ]
+      },
+      "geometryDraws": 12,
+      "effective": {
+        "profile": "neutral",
+        "context": false,
+        "pointLights": 0,
+        "stageDraws": 1,
+        "skyBytes": 0,
+        "probeBytes": 0,
+        "shadowSize": 2048,
+        "shadowEnabled": true,
+        "quality": "hd",
+        "width": 1280,
+        "height": 720,
+        "drawCalls": 13,
+        "anisotropy": 8,
+        "maps": 4,
+        "mapBytes": 5592400,
+        "largestMap": 512
+      },
+      "visibleLights": 3,
+      "camera": [
+        -0.676849068403244,
+        0.9686278457641602,
+        0.5226308453083038,
+        -0.20684906840324402,
+        0.8666278457641602,
+        0.14263084530830383,
+        0.53
+      ],
+      "request": {
+        "quality": "hd",
+        "context": false,
+        "values": {
+          "hair": "crop",
+          "maturity": 0,
+          "african": 0.25,
+          "asian": 0.25,
+          "caucasian": 0.25,
+          "height": 1.48,
+          "fat": 0.06,
+          "muscle": 0.1,
+          "femininity": 1,
+          "lod": "far"
+        },
+        "preset": 0
+      },
+      "imageSha256": "f920accb42910e4fde28b2fbe233e234e4d936a08764e34bd056467addcfa235",
+      "state": "captured-review-required"
+    }
+  ]
+}

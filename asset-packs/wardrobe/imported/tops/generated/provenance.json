@@ -1,0 +1,41 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "archive": "148b8dc2f63977d4f9264d190b672499e2fa9a75ba4dd8ffa1cc68de5fdcfe5d",
+  "license": "CC0-1.0",
+  "licenseSha256": "be48c8a008d5e7c4e7d6a4a8c8155cbf65c417af4dc02c89014640bb1e975dc1",
+  "entries": [
+    {
+      "id": "sport-crop",
+      "source": "proxies/outfit_female_sportsuit01.pack",
+      "sha256": "eb9f15c553465057d1f2719feb114836bf07d9ca1540e3e691c8981b86d2fe16",
+      "moduleSha256": "d0daa88bdcfb0ac5c41961ae424cb1ad4b586c9c834cbc1b5d5b5e210663787d",
+      "quads": 862,
+      "omittedBottom": 856,
+      "mask": 620,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "crew-tee",
+      "source": "proxies/outfit_male_casualsuit04.pack",
+      "sha256": "e58f1a51bce30b66f147f180374d57e061798ac8950c12dba76da4204bb6877c",
+      "moduleSha256": "fcba6b96b9726735fae5d1fd3e5e364125019be33ceb66da46b67a47133639d3",
+      "quads": 764,
+      "omittedBottom": 856,
+      "mask": 1272,
+      "authoredUV": true,
+      "textureCopied": false
+    },
+    {
+      "id": "long-sleeve",
+      "source": "proxies/outfit_male_casualsuit02.pack",
+      "sha256": "b18b4dd21c7c1123722fe579237d1b4cca403e6db7d647ab813034f19d058348",
+      "moduleSha256": "abd628d2792eadb802152eb9f63d63fb14dd4261dec88c0c148ae785f625195f",
+      "quads": 1204,
+      "omittedBottom": 856,
+      "mask": 1990,
+      "authoredUV": true,
+      "textureCopied": false
+    }
+  ]
+}

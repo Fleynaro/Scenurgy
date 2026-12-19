@@ -1,0 +1,26 @@
+{
+  "name": "@scenurgy/characters-deprecated-pack",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./manifest": "./historical-manifest.ts",
+    "./wearables": "./wearables.ts",
+    "./equipment": "./equipment/index.ts",
+    "./gallery": "./gallery.ts",
+    "./parameters": "./human/parameters.ts",
+    "./studio-native": "./human/native/index.ts",
+    "./studio-authoring": "./human/base/projection.ts",
+    "./species": "./species/index.ts",
+    "./kit": "./kit.ts",
+    "./appearance": "./appearance.ts",
+    "./editions": "./worker-assets.ts"
+  },
+  "dependencies": {
+    "@scenurgy/animations-pack": "0.1.0",
+    "@scenurgy/asset-sdk": "0.1.0",
+    "@scenurgy/contracts": "0.1.0",
+    "@scenurgy/asset-runtime": "0.1.0"
+  }
+}

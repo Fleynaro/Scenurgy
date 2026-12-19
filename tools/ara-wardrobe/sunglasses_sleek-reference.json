@@ -1,0 +1,70 @@
+{
+  "upstream": "dffcad4e301f887a38b9631360f476deb87a7da3",
+  "source": "src/core/garments/beach.ts :: original BEACH.sunglasses_sleek.build",
+  "selector": "sunglasses_sleek",
+  "originalMaterials": [
+    {
+      "name": "Sleek sunglasses frame",
+      "color": "#141414",
+      "roughness": 0.12,
+      "metalness": 0,
+      "opacity": 1
+    },
+    {
+      "name": "Sleek sunglasses lenses",
+      "color": "#17110e",
+      "roughness": 0.04,
+      "metalness": 0.3,
+      "opacity": 0.96
+    }
+  ],
+  "frame": "original neutral source mesh, left +X/up +Y/front +Z, metres",
+  "glbSha256": "c9364e640cfad55719933fa64430b662946a37fdfd485e40e6ca1b813a6d5cab",
+  "components": [
+    {
+      "material": "Sleek sunglasses frame",
+      "triangles": 1248
+    },
+    {
+      "material": "Sleek sunglasses lenses",
+      "triangles": 768
+    }
+  ],
+  "reference": {
+    "ageYears": 25,
+    "eyeL": [
+      0.029357875138521197,
+      0.8041147708892823,
+      0.12642550170421601
+    ],
+    "eyeR": [
+      -0.029357875138521197,
+      0.8041147708892823,
+      0.12642550170421601
+    ],
+    "earL": [
+      0.08562499880790711,
+      0.7963420391082764,
+      0.03302700221538544
+    ],
+    "earR": [
+      -0.08562499880790711,
+      0.7963420391082764,
+      0.03302700221538544
+    ],
+    "bridge": [
+      0,
+      0.8041147708892823,
+      0.16410349756479264
+    ],
+    "sourceSkull": [
+      0,
+      0.7628494858741761,
+      0.04763050004839897
+    ]
+  },
+  "originalGeometryGenerated": true,
+  "bodyGeometryExported": false,
+  "textureImagesExported": false,
+  "note": "Pinned upstream accessory, independent exact core export. No Scenurgy-generated look-alike or upstream engine dependency."
+}

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { defaults, fields, headHeight, parameters } from "@scenurgy/characters-pack/parameters";
+import { defaults, fields, headHeight, parameters } from "@scenurgy/characters-deprecated-pack/parameters";
 
 it("admits independent body controls, every editor endpoint and exact packed colours", () => {
   expect(fields.map((x) => x.key).sort()).toEqual(Object.keys(defaults).sort());

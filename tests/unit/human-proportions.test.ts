@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { GalleryModel } from "@scenurgy/asset-sdk";
-import gallery from "@scenurgy/characters-pack/gallery";
+import gallery from "@scenurgy/characters-deprecated-pack/gallery";
 
 /** @param model - Real gallery build. @param part - Construction owner.
  * @returns Referenced triangles of this owner, even when the GPU draw

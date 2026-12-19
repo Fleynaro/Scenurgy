@@ -641,3 +641,34 @@
 .gallery .animation-shortcut:hover {
   text-decoration: underline;
 }
+
+/* Dim the pictures, not controls or text. This is a browser cue, not mesh transparency:
+   the live material, PNG export and hit-testing remain untouched. */
+.gallery .deprecated-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 0.36em;
+  padding: 0.26em 0.55em;
+  border: 1px solid #d9af65;
+  border-radius: 5px;
+  color: #ffdf9f;
+  background: #392b19;
+  font: 650 0.7rem/1.2 var(--mono);
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+}
+
+.model-card[data-deprecated="true"] .model-cover,
+.preview-dialog[data-deprecated="true"] .preview-stage {
+  opacity: 0.5;
+}
+
+.model-card[data-deprecated="true"] .model-taxonomy {
+  flex-wrap: wrap;
+}
+
+.model-viewer[data-deprecated="true"]:not([data-capture="true"], [data-range="true"])
+  .model-stage
+  > canvas {
+  opacity: 0.62;
+}
