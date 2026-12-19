@@ -1,0 +1,4 @@
+# Podlesnaya outside footway crossing
+- The real marked crossing is 17355714, with unpainted east verge segment 701371, exact connector 9756574, and western sidewalk 5128865. The east endpoint of 9756574 is the exact mapped start of the adjacent already rendered 6287136.
+- A local passage on the original class-4 16819621 axis supports the marked bars; its asymmetric curbs and paint spacing are approximate from three aligned public panorama positions. It does not claim the full width or course of the arterial beyond the two caps, or the crossing on the opposite carriageway.
+- Width, striping sizes and heights are illustrative, no added traffic signal, sign position, buildings, vehicles, people, protected land, or panorama textures.
