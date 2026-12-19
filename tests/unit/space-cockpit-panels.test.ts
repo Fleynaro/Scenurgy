@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { driveIndication } from "../../apps/client/games/space/instruments/panel-drive";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId } from "@scenurgy/contracts";
 import {
@@ -74,6 +75,20 @@ describe("cockpit face binding", () => {
     expect(u).toBeCloseTo(0.40625);
     expect(v).toBeCloseTo(0.96875);
     expect(impactUV(narrow, { x: 0, z: 0 })).toEqual([0.5, 0.5]);
+  });
+  it("does not describe six nozzles as six engines, and flags a partially running core", () => {
+    const nozzles = { online: 5, total: 6 };
+    expect(driveIndication(nozzles)).toEqual({ label: "NOZZLES  5 / 6", warning: true, units: [] });
+    const states = [
+      { id: "port", state: "running" },
+      { id: "starboard", state: "partial" },
+    ] as const;
+    expect(driveIndication(nozzles, { online: 2, total: 2, units: states })).toEqual({
+      label: "ENGINES  2 / 2",
+      warning: true,
+      units: states,
+    });
+    expect(driveIndication({ online: 0, total: 0 }).label).toBe("NOZZLES  N/A");
   });
   it("nose and tail are not conflated, independent of distance", () => {
     expect(scopePoint({ x: 0, y: 0, z: 100 })).toEqual([128, 133]);

@@ -1,4 +1,5 @@
 import type { CockpitTelemetry } from "./telemetry";
+import { driveIndication } from "./panel-drive";
 import { impactUV, scopeResolution as n, type HullIcon } from "./panel-silhouette";
 import type { ScreenKind } from "./panel-geometry";
 export const faceSize = 256;
@@ -184,14 +185,14 @@ export function drawInstrument(
       c.fillRect(x - 2, y - 2, 4, 4);
     }
     gauge(c, 174, "HULL", s.hull, accent);
-    text(
-      c,
-      s.engines.total ? `NOZZLES  ${s.engines.online} / ${s.engines.total}` : `NOZZLES  N/A`,
-      15,
-      226,
-      20,
-      s.engines.online < s.engines.total ? "#ffac72" : accent,
-    );
+    const drive = driveIndication(s.engines, s.driveUnits);
+    text(c, drive.label, 15, 226, 20, drive.warning ? "#ffac72" : accent);
+    for (const [i, unit] of drive.units.entries()) {
+      // Compact core state markers: one per actual authored engine, not its plume count.
+      c.fillStyle =
+        unit.state === "offline" ? "#da6654" : unit.state === "partial" ? "#f6b85f" : accent;
+      c.fillRect(15 + i * 13, 200, 9, 4);
+    }
     if (s.damage?.part) text(c, s.damage.part.slice(-25), 12, 246, 11, "#ff9b72");
   } else {
     gauge(c, 60, "BOOST CELL", s.energy, accent);

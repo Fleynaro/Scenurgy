@@ -167,6 +167,8 @@ export class PanelView {
       aft: !!value.threat && value.threat.local.z < 0,
       pursuing: value.threat?.pursuing ?? false,
       damagePart: value.damage?.part,
+      nozzles: value.engines,
+      engines: value.driveUnits,
       installedDrives: value.engines.total,
       damage: value.damage?.local,
       drives: value.engines.online,
