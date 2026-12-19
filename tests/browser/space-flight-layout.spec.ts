@@ -22,6 +22,10 @@ test("live fleet does not spin in place and preserves the cockpit and pause cont
   await page.getByLabel("Era", { exact: true }).selectOption("republic");
   await page.getByLabel("Your faction").selectOption("republic");
   await page.getByLabel("Pilot ship").selectOption("star-wars/arc-170");
+  const fighters = page.getByLabel("Fighters per side");
+  await expect(fighters).toHaveValue("8");
+  // Run the frame-sensitive cockpit checks on the explicitly compact fleet.
+  await fighters.selectOption("6");
   await page.getByLabel("Ship geometry").selectOption("standard");
   await page.getByLabel("Materials").selectOption("hd");
   await page.getByLabel("Resolution").selectOption("100");

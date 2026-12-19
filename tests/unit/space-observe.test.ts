@@ -249,13 +249,13 @@ it("only reports new scoreboard transitions and clears its memory on reset", () 
   const poses = fixture().flight.sample();
   expect(marks.observe(poses)).toBeUndefined();
   const gone = poses.map((p, i) => (i === 0 ? { ...p, shield: 0 } : p));
-  expect(marks.observe(gone)?.message).toBe("Shield down");
+  expect(marks.observe(gone)).toMatchObject({ kind: "single", message: "Shield down" });
   expect(marks.observe(gone)).toBeUndefined();
   const loss = gone.map((p, i) =>
     i === 0 ? { ...p, integrity: 0, disabled: true } : i === 1 ? { ...p, integrity: 0.24 } : p,
   );
-  expect(marks.observe(loss)?.message).toBe("Ship lost");
+  expect(marks.observe(loss)).toMatchObject({ kind: "single", message: "Ship lost" });
   expect(marks.observe(loss)).toBeUndefined();
   marks.reset();
-  expect(marks.observe(gone)?.message).toBe("Shield down");
+  expect(marks.observe(gone)).toMatchObject({ kind: "single", message: "Shield down" });
 });

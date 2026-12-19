@@ -86,7 +86,7 @@ it("cancels stale revisions before and during publication and never revives a re
       rigid,
       failed,
     );
-    const message = {
+    const message: { data: CutResult } = {
       data: {
         status: "cut",
         lod: "near",
@@ -95,7 +95,7 @@ it("cancels stale revisions before and during publication and never revives a re
         draws: [],
         drives: { engines: [], exhausts: [] },
       },
-    } as const;
+    };
     const bump = { ...cue, kind: "bump" } as const;
     view.accept({ ...cue, id: "flight-0" }, samples);
     expect(workers.at(-1)).toBeUndefined();

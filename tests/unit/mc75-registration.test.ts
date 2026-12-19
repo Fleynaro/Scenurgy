@@ -29,4 +29,4 @@ it("exposes MC75 through the public subpath and the Models orbit gallery", async
     expect(open.meshes.some((mesh) => mesh.part === "bay")).toBe(true);
   }
   expect(() => checkedValues(card, { ...stock, length: 1801 })).toThrow();
-}, 30_000);
+}, 90_000); // Includes a cold import of the entire Models catalogue on Windows.
