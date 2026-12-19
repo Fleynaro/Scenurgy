@@ -13,7 +13,40 @@ const contains=([a,b,c]:number[][],p:number[])=>{
  const signs=[cross(a!,b!,p),cross(b!,c!,p),cross(c!,a!,p)],area=Math.abs(cross(a!,b!,c!));
  return area>1e-8&&(signs.every(v=>v/area>=-.00001)||signs.every(v=>v/area<=.00001));
 };
+// Intersection of the *indexed faces* in XZ. Vertex-in-triangle tests alone
+// cannot see two long strips crossing with all original corners outside.
+type Point=readonly [number,number];
+type Tri=readonly [Point,Point,Point];
+const side=(a:Point,b:Point,p:Point)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+const triOverlap=(a:Tri,b:Tri):number=>{
+ for(const k of [0,1] as const){
+  const A=a.map(p=>p[k]),B=b.map(p=>p[k]);
+  if(Math.max(...A)<=Math.min(...B)||Math.max(...B)<=Math.min(...A))return 0;
+ }
+ const wind=Math.sign(side(b[0],b[1],b[2]));if(!wind)return 0;
+ let poly:Point[]=[...a];
+ for(let i=0;i<3&&poly.length;i++){
+  const L=b[i]!,R=b[(i+1)%3]!,out:Point[]=[];
+  let P=poly.at(-1)!,sp=wind*side(L,R,P);
+  for(const Q of poly){
+   const sq=wind*side(L,R,Q);
+   if((sp<0)!==(sq<0)){const t=sp/(sp-sq);out.push([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t]);}
+   if(sq>=0)out.push(Q);P=Q;sp=sq;
+  }
+  poly=out;
+ }
+ let area=0;for(let i=2;i<poly.length;i++)area+=side(poly[0]!,poly[i-1]!,poly[i]!);
+ return Math.abs(area)*.5;
+};
 describe("west Kamskaya continuation across its archive seam",()=>{
+ it("detects an edge-only crossing and permits two faces to share just an edge",()=>{
+  const slab=(x:number,z:number,X:number,Z:number):Tri[]=>[[[x,z],[X,z],[X,Z]],[[x,z],[X,Z],[x,Z]]];
+  const a=slab(-3,-.25,3,.25),b=slab(-.25,-3,.25,3);
+  const sum=(x:Tri[],y:Tri[])=>x.flatMap(t=>y.map(v=>triOverlap(t,v))).reduce((m,v)=>m+v,0);
+  expect(sum(a,b)).toBeCloseTo(.25,10);
+  expect(sum(a,b.map(([p,q,r])=>[r,q,p]))).toBeCloseTo(.25,10);
+  expect(sum(a,slab(-3,.25,3,.75))).toBe(0);
+ });
  it("keeps the photographed kerbless frontage clear of the signed carriageway and in its one stream cell",()=>{
   const counts:number[]=[];
   for(const lod of ["near","mid","far"] as const){
@@ -28,6 +61,16 @@ describe("west Kamskaya continuation across its archive seam",()=>{
     expect(p[0]).toBeGreaterThan(-288);expect(p[0]).toBeLessThan(-192);expect(p[1]).toBeGreaterThan(960);expect(p[1]).toBeLessThan(1056);
     expect(ev.cells["x-3-z10"].some(t=>contains(t,p))).toBe(false);
    }
+   let overlap=0,checked=0;
+   for(const mesh of meshes)for(const r of mesh.surfaces??[]){
+    if(r.partType!=="real-cities:observedUnkerbedRoadside")continue;
+    const pos=(i:number):Point=>{const off=3*mesh.indices[i]!;return [mesh.positions[off]!,mesh.positions[off+2]!];};
+    for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+     const t:Tri=[pos(i),pos(i+1),pos(i+2)];checked++;
+     for(const road of ev.cells["x-3-z10"])overlap+=triOverlap(t,road as unknown as Tri);
+    }
+   }
+   expect(checked).toBeGreaterThan(0);expect(overlap).toBeLessThan(1e-8);
    counts.push(meshes.reduce((acc,m)=>acc+m.indices.length/3,0));
   }
   expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
