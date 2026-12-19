@@ -145,6 +145,10 @@ now tests actual pane triangles. The 43 passing projectile, damage and walking c
 include a twisted corner miss, direct edge release, and a second ray after publication.
 Only independently addressed quads receive this treatment. Grouped sheets remain coarse.
 
+The inclined pane checkpoint is 20a44a2c8. The [high-rise fitter](../asset-packs/russia/skyscrapers/fit.ts)
+passed eight checks including all seven authored tower groups, discontinuous
+setbacks and a negative clearance case. This is planning evidence only.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

@@ -55,3 +55,4 @@ export class SkyscrapersBuilder extends ShellBuilder<Skyscrapers> {
 /** @returns A stateless factory for this version of the Russia pack. */
 export const linkSkyscrapers = (pin: PackPin) =>
   linkShell(pin, skyscrapers, () => new SkyscrapersBuilder(pin.digest));
+export { towerPlan, type TowerPlan } from "./fit";

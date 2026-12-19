@@ -32,6 +32,28 @@ Names and nominal elevations were cross-checked against the [Moscow City tower d
 - **Appearance.** [PBR stock](finishes.ts) keeps the masonry, enamel, metal, spandrel and vision glass separate. Per-panel variation is a stable seed-based lot difference, never a painted light source. Intact upright quads can use the shared renderer's room projection; steep faces and destruction inspections do not invent rooms. Material quality is independent of tessellation and distance.
 - **Limits.** This is an exterior. No operable door, interiors, elevator travel or through-port are advertised. SDK contact proxies are block boxes, not navigation meshes of the curved walls. Detailed pane addresses are for Models; the static provider and opted-in damage path group thin surfaces by floor. Flight damage keeps foundation stock fixed, treats enclosed masonry as solid and lets glass break separately from the metal edges. The open crown and spaces between shafts are outside the solid stock. There is no persistent simulation or automatic World placement.
 
+## Fitting a vertical stair
+
+The [plate solver](fit.ts) fits a straight core through *all* the shifted blocks
+of a shaft. Its input is a range-checked survey in metres. Work is bounded by
+the number of floor bands times four sides, corner stations and 49 candidate
+depths. The solver has no mesh or renderer dependencies beyond the common
+[stair dimension rule](../../buildings/houses/interior/flight.ts). Each outward
+unit normal imposes a linear bound on the stair centre after subtracting the
+required landing rectangle, 380 mm of service clearance and the possible
+atrium indentation. Empty intersections explicitly reject the request.
+The resulting rectangular inner envelopes can vary on either side of the
+stair, leaving a ventilated cavity between the glazing layers. Only the
+lower eave is usable for the ceiling. Inclined shoulders transfer at the same
+height in adjoining blocks. Exceptionally high bays gain intermediate levels
+and short roof bands combine to retain at least 2.39 m of structural pitch.
+The solver alone provides no playable geometry.
+
+Run `npx vitest run tests/unit/tower-fit.test.ts` for the
+[seven authored shapes and adverse controls](../../../tests/unit/tower-fit.test.ts).
+The test independently checks every fitted corner against finer curtain chords,
+as well as shaft clearance, transfer continuity, steepness and cancellation.
+
 ## Drawing budgets
 
 Eco uses fewer glazing modules and curve stations. Standard adds mullions and roof detailing. High adds projecting sills, finer rims and guards. Ultra adds folded returns, gaskets and crown bracing. Mid and Far ignore the selected Near budget. Counts below are geometry triangles from the actual Models projection, without optional damage. Bytes are the measured Ultra mesh payload; they exclude scene, texture and GPU overhead.

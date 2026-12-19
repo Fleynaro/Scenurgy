@@ -128,6 +128,9 @@ export function block(p: Skyscrapers, s: Shaft, k: number) {
     end,
     bottom,
     top,
+    /** Signed roof gradient fraction and intersection depth of the preceding shoulder. */
+    fall,
+    overlap,
     x,
     w,
     d,
