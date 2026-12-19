@@ -34,6 +34,7 @@
     "./levels/venator/installation": "./levels/venator/installation/index.ts",
     "./levels/venator/hangars": "./levels/venator/hangars/index.ts",
     "./levels/venator/bridge": "./levels/venator/bridge/index.ts",
+    "./levels/venator/replacement-bridge": "./levels/venator/replacement-bridge/index.ts",
     "./levels/venator/lift": "./levels/venator/lift/index.ts",
     "./levels/venator/passages": "./levels/venator/passages/index.ts",
     "./levels/venator/rooms": "./levels/venator/rooms/index.ts",

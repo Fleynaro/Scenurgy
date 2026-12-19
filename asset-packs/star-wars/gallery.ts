@@ -95,6 +95,7 @@ import { liveSpacecraft } from "./spacecraft/shared/systems";
 import { venatorInspectionCard } from "./levels/venator/installation";
 import { venatorHangarCards } from "./levels/venator/hangars";
 import { venatorBridgeCards } from "./levels/venator/bridge";
+import { replacementBridgeCard } from "./levels/venator/replacement-bridge/gallery";
 import { venatorLiftCards } from "./levels/venator/lift";
 import { venatorPassageCards } from "./levels/venator/passages";
 import { venatorRoomCards } from "./levels/venator/rooms";
@@ -165,6 +166,7 @@ const cards: readonly GalleryBuilder[] = [
   venatorLayoutCard,
   ...venatorHangarCards,
   ...venatorBridgeCards,
+  replacementBridgeCard,
   ...venatorLiftCards,
   ...venatorPassageCards,
   ...venatorRoomCards,
