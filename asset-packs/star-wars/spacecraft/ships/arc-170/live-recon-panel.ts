@@ -23,8 +23,8 @@ export function liveReconPanel(
   // recessed instruments, NOT three stickers on a shared beige panel. Their centres fit the old 1.018m sill.
   const plates = [
     { role: "radar", x: 0, w: 0.356, h: 0.213, cy: -0.12 },
-    { role: "systems", x: -0.35, w: 0.215, h: 0.174, cy: -0.123 },
-    { role: "target", x: 0.35, w: 0.215, h: 0.174, cy: -0.123 },
+    { role: "systems", x: -0.307, w: 0.201, h: 0.174, cy: -0.123 },
+    { role: "target", x: 0.307, w: 0.201, h: 0.174, cy: -0.123 },
   ] as const;
   const normal: Vec3 = [0, Math.sin(0.14), -Math.cos(0.14)];
   for (const p of plates) {
@@ -77,10 +77,10 @@ export function liveReconPanel(
       "pilot.live.screen." + p.role,
       "instrument",
       id,
-      face.at(0, 0, 0.03),
+      face.at(0, 0, 0.039),
       "display",
       (m) => {
-        face.strip(m, 0, 0, 0.03, p.w - 0.009, p.h - 0.009);
+        face.strip(m, 0, 0, 0.039, p.w - 0.015, p.h - 0.015);
       },
       0,
     );
@@ -112,8 +112,8 @@ export function liveReconPanel(
     "panel",
     "pilot.port.bank",
     "dark",
-    axis,
-    [0.199, 0.042, 0.357],
+    add(axis, [0, -0.015, 0]),
+    [0.199, 0.03, 0.357],
     0,
   );
   put(

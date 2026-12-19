@@ -194,6 +194,7 @@ export function furniture(
   const { at } = f,
     { id, y, z, seat } = s,
     pilot = id === "pilot",
+    live = !!p.detailedCockpit && pilot,
     pad = id + ".pad",
     consoleId = id + ".console",
     plane = z + 0.63;
@@ -208,7 +209,22 @@ export function furniture(
     [0.49, 0.32, 0.49],
     1,
   );
-  block(put, pad, "seat", id + ".plinth", "pad", local(0, -0.075, 0), [0.66, 0.15, 0.61], 1);
+  if (live) {
+    // At full forward rail travel the column swings between the pilot's knees. The installed pad has
+    // separate forward thigh bolsters, not a solid rectangle filling the mechanism's sweep.
+    put(
+      pad,
+      "seat",
+      id + ".plinth",
+      local(0, -0.075, 0),
+      "pad",
+      (m) => {
+        m.box(local(0, -0.075, -0.105), [0.66, 0.15, 0.4]);
+        for (const side of sides) m.box(local(side * 0.289, -0.075, 0.2), [0.082, 0.15, 0.21]);
+      },
+      1,
+    );
+  } else block(put, pad, "seat", id + ".plinth", "pad", local(0, -0.075, 0), [0.66, 0.15, 0.61], 1);
   block(
     put,
     id + ".back",
@@ -292,7 +308,6 @@ export function furniture(
     0,
   );
   const width = pilot ? 0.345 : 0.624;
-  const live = !!p.detailedCockpit && pilot;
   if (live) liveReconPanel(put, f, s, close, fine);
   else if (close) crewDisplay(put, id, at(0, y - 0.11, plane - 0.163), width, pilot, fine);
   else {
@@ -545,14 +560,15 @@ export function furniture(
     }
   }
   if (pilot) {
-    const handle = at(0, y - 0.253, z + 0.27);
+    // The working column stops below the CRT even at full combined pitch/yaw/roll.
+    const handle = at(0, y - (live ? 0.37 : 0.253), z + (live ? 0.208 : 0.27));
     pipe(
       put,
       id + (live ? ".live.stick" : ".column"),
       "control",
       consoleId,
       "steel",
-      at(0, y - 0.696, z + 0.313),
+      at(0, y - (live ? 0.65 : 0.696), z + (live ? 0.258 : 0.313)),
       handle,
       0.032,
       1,
