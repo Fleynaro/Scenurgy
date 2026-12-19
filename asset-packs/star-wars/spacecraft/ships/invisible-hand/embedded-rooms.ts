@@ -34,13 +34,13 @@ function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
   const pos = new Float32Array(source.positions.length);
   for (let i = 0; i < pos.length; i += 3)
     for (const j of [0, 1, 2] as const)
-      pos[i + j] = at[j] + source.positions[i + j]! * scale[j] * k;
+      pos[i + j] = at[j] + (source.positions[i + j] ?? NaN) * scale[j] * k;
   const normals = source.normals?.slice();
   if (normals)
     for (let i = 0; i < normals.length; i += 3) {
-      const a = normals[i]! / scale[0],
-        b = normals[i + 1]! / scale[1],
-        c = normals[i + 2]! / scale[2];
+      const a = (normals[i] ?? NaN) / scale[0],
+        b = (normals[i + 1] ?? NaN) / scale[1],
+        c = (normals[i + 2] ?? NaN) / scale[2];
       const h = Math.hypot(a, b, c) || 1;
       normals[i] = a / h;
       normals[i + 1] = b / h;

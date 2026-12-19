@@ -508,7 +508,8 @@ function openSalonBelt(d: Drawing): Drawing {
   const clip = (pts: readonly Vec3[], plane: Plane): Vec3[] => {
     const out: Vec3[] = [];
     for (const [i, a] of pts.entries()) {
-      const b = pts[(i + 1) % pts.length]!;
+      const b = pts[(i + 1) % pts.length];
+      if (!b) throw Error("Incomplete clipping boundary");
       const u = plane(a),
         v = plane(b);
       if (u >= 0) out.push(a);
@@ -532,7 +533,12 @@ function openSalonBelt(d: Drawing): Drawing {
         return;
       }
       const emit = (q: Vec3[]) => {
-        for (let i = 1; i + 1 < q.length; i++) d.face(paint, axis, q[0]!, q[i]!, q[i + 1]!);
+        const [start, ...rest] = q;
+        if (!start) return;
+        for (const [i, vertex] of rest.entries()) {
+          const next = rest[i + 1];
+          if (next) d.face(paint, axis, start, vertex, next);
+        }
       };
       for (const triangle of e
         ? [

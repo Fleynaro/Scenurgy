@@ -38,31 +38,34 @@ function contacts(p: HandParameters): ColliderRecipe[] {
   // the carrier box intersecting an occupied room; a viewport cut in the
   // mesh must not leave the entire room filled with a solid collider.
   const hollow = (part: Part, centre: Vec3, size: Vec3, voidLo: Vec3, voidHi: Vec3) => {
-    const lo = centre.map((v, i) => v - size[i]! / 2),
-      hi = centre.map((v, i) => v + size[i]! / 2);
-    const a = lo.map((v, i) => Math.max(v, voidLo[i]!)),
-      b = hi.map((v, i) => Math.min(v, voidHi[i]!));
-    if (a.some((v, i) => v >= b[i]!)) {
+    type Triple = [number, number, number];
+    const axes = [0, 1, 2] as const;
+    const tuple = (fn: (i: 0 | 1 | 2) => number): Triple => [fn(0), fn(1), fn(2)];
+    const lo = tuple((i) => centre[i] - size[i] / 2),
+      hi = tuple((i) => centre[i] + size[i] / 2);
+    const a = tuple((i) => Math.max(lo[i], voidLo[i])),
+      b = tuple((i) => Math.min(hi[i], voidHi[i]));
+    if (axes.some((i) => a[i] >= b[i])) {
       box(part, centre, size);
       return;
     }
-    const block = (l: number[], h: number[]) => {
-      if (!l.every((v, i) => h[i]! > v)) return;
-      box(
-        part,
-        [(l[0]! + h[0]!) / 2, (l[1]! + h[1]!) / 2, (l[2]! + h[2]!) / 2],
-        [h[0]! - l[0]!, h[1]! - l[1]!, h[2]! - l[2]!],
-      );
+    const block = (l: Triple, h: Triple) => {
+      if (axes.every((i) => h[i] > l[i]))
+        box(
+          part,
+          tuple((i) => (l[i] + h[i]) / 2),
+          tuple((i) => h[i] - l[i]),
+        );
     };
-    for (let i = 0; i < 3; i++) {
-      const left = [...hi],
-        right = [...lo];
-      left[i] = a[i]!;
-      right[i] = b[i]!;
+    for (const i of axes) {
+      const left: Triple = [...hi],
+        right: Triple = [...lo];
+      left[i] = a[i];
+      right[i] = b[i];
       block(lo, left);
       block(right, hi);
-      lo[i] = a[i]!;
-      hi[i] = b[i]!;
+      lo[i] = a[i];
+      hi[i] = b[i];
     }
   };
   for (const [i, [z0]] of frames.entries()) {
