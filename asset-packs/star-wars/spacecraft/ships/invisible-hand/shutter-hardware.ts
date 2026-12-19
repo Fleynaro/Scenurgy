@@ -1,47 +1,72 @@
+import type { Vec3 } from "@scenurgy/contracts";
 import { bay } from "./loft";
 import type { Skin, Paint } from "./skin";
 import { shutterTrackRadius, type HandShutter } from "./shutter-plan";
 
-/** Stamp the two outward-facing skins on each fixed-width door leaf. */
+type Zone = readonly [number, number, number, number];
+
+/** Form both sides of each steel cassette. The tall dividers, dark waist and
+ * the paired stamped grip wells continue across the moving row of doors.
+ * Profiles are modelled in metres; neither highlights nor the photo are baked. */
 export function drawShutter(m: Skin, leaf: HandShutter) {
   const { x, a, b, thickness, end } = leaf;
   const half = thickness / 2;
-  m.box("carbon", [x - half, bay.floor, a], [x + half, bay.top, b]);
-  if (m.level === 2) return;
-  // Both faces are visible: a pilot outside and one standing on the deck see
-  // the same moving leaves. Add stamped armour on both sides, inside each
-  // leaf's fixed silhouette rather than letting mouldings block the aperture.
+  m.box("slate", [x - half, bay.floor, a], [x + half, bay.top, b]);
   for (const dir of [-1, 1]) {
-    const plane = x + dir * (half + 0.016);
-    const panel = (
-      paint: Paint,
-      lift: number,
-      zs: [number, number, number, number],
-      ys: [number, number, number, number],
-    ) => {
-      const px = plane + dir * lift;
+    const point = (z: number, y: number, depth: number): Vec3 => [x + dir * (half + depth), y, z];
+    const quad = (paint: Paint, z: Zone, y: Zone, depth: number | Zone) => {
+      const d: Zone = typeof depth === "number" ? [depth, depth, depth, depth] : depth;
       m.face(
         paint,
         [dir, 0, 0],
-        [px, ys[0], zs[0]],
-        [px, ys[1], zs[1]],
-        [px, ys[2], zs[2]],
-        [px, ys[3], zs[3]],
+        point(z[0], y[0], d[0]),
+        point(z[1], y[1], d[1]),
+        point(z[2], y[2], d[2]),
+        point(z[3], y[3], d[3]),
       );
     };
-    const lo = a + 0.8,
-      hi = b - 0.8;
-    panel("steel", 0, [lo, lo, hi - 1.6, hi], [-4.7, 2.1, 2.1, -4.7]);
-    panel("slate", 0, [lo + 1.6, lo, hi, hi], [2.65, 10.6, 10.6, 2.65]);
+    const rect = (paint: Paint, l: number, r: number, bot: number, top: number, depth: number) =>
+      quad(paint, [l, l, r, r], [bot, top, top, bot], depth);
+    const l = a + 0.38,
+      r = b - 0.38,
+      mid = (l + r) / 2;
+    // The true recess is behind the stepped alloy shoulders. Its broad horizontal
+    // stripe has no emissive/black paint tricks and is present even at fleet LOD.
+    rect("carbon", l, r, -0.45, 3.53, 0.036);
+    if (m.level === 2) continue;
+    rect("ash", l, r, -5.58, -0.58, 0.087);
+    rect("ash", l, r, 3.66, 11.56, 0.087);
+    quad(
+      "slate",
+      [l, l + 0.68, r - 1.1, r],
+      [-1.42, -0.5, -0.5, -1.42],
+      [0.09, 0.047, 0.047, 0.09],
+    );
+    quad("slate", [l + 0.68, l, r, r - 1.1], [3.57, 4.47, 4.47, 3.57], [0.047, 0.09, 0.09, 0.047]);
+    const rib = end === 1 ? a + 0.04 : b - 0.36;
+    rect("steel", rib, rib + 0.34, -5.91, 11.89, 0.113);
     if (m.level === 1) continue;
-    const seam = end === 1 ? a + 0.28 : b - 0.8;
-    panel("ash", 0.04, [seam, seam, seam + 0.52, seam + 0.52], [-5.65, 11.35, 11.35, -5.65]);
-    for (let j = 0; j < 3; j++) {
-      const k = lo + 1.55 + j * 1.38;
-      panel("trench", 0.04, [k, k + 0.25, k + 0.89, k + 0.64], [7.2, 9.12, 9.12, 7.2]);
+    // The top and bottom wells are opposed trapezoids. Their interior faces
+    // and bevel lips lie at different depths so they catch the scene light.
+    for (const sign of [-1, 1]) {
+      const yc = sign === 1 ? 5.67 : -3.22;
+      const shape: Zone = [mid - 3.74, mid - 2.85, mid + 2.85, mid + 3.74];
+      quad(
+        "steel",
+        shape,
+        [yc + sign * 0.44, yc - sign * 0.62, yc - sign * 0.62, yc + sign * 0.44],
+        [0.119, 0.1, 0.1, 0.119],
+      );
+      quad(
+        "trench",
+        [mid - 3.39, mid - 2.7, mid + 2.7, mid + 3.39],
+        [yc + sign * 0.3, yc - sign * 0.4, yc - sign * 0.4, yc + sign * 0.3],
+        0.122,
+      );
+      rect("slate", l + 0.12, mid - 3.79, yc + sign * 0.36 - 0.065, yc + sign * 0.36 + 0.065, 0.12);
     }
-    const p = hi - 3.05;
-    panel("carbon", 0.04, [p, p, hi - 0.65, hi - 0.65], [-3.4, -1.7, -1.7, -3.4]);
+    for (const y of [-4.75, 0.65, 2.4, 8.75])
+      rect("ash", rib + 0.075, rib + 0.255, y, y + 0.16, 0.135);
   }
 }
 
@@ -67,8 +92,11 @@ export function drawShutterTracks(m: Skin) {
       [ends[0], bay.aft],
       [bay.fore, ends[1]],
     ] as const) {
-      box("trench", 89.8, 102.8, 10.65, 12.05, z0, z1);
-      box("trench", 89.8, 102.8, -6.12, -5.75, z0, z1);
+      // At fleet distance the hull already supplies both sills. Retain the pocket back and every solid leaf.
+      if (m.level !== 2) {
+        box("trench", 89.8, 102.8, 10.65, 12.05, z0, z1);
+        box("trench", 89.8, 102.8, -6.12, -5.75, z0, z1);
+      }
       box("carbon", 90.2, 91.05, -5.75, 10.65, z0, z1);
     }
     if (m.level === 2) continue;
