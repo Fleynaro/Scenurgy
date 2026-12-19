@@ -32,6 +32,9 @@ export const swatches = {
   // Paint derived from the two public 2026 Yablokova facade views, not foliage or baked lighting.
   yablokovaMuralOlive:[0x777951,"plaster",.87,0,"concrete"],yablokovaMuralOutline:[0xb6b593,"plaster",.81,0,"paint"],
   yablokovaMuralGold:[0xcaa740,"plaster",.83,0,"paint"],
+  // Opaque pigments of the 21 m Yablokova gable, without photographed shadows.
+  yablokovaGableOlive:[0x777a46,"plaster",.91,0,"paint"],yablokovaGableOxide:[0xa35b36,"plaster",.91,0,"paint"],
+  yablokovaGableOrange:[0xb66b42,"plaster",.91,0,"paint"],yablokovaGableDeepOlive:[0x3f4b32,"plaster",.91,0,"paint"],
   warmBand:[0xab865e,"brick",.83,0,"masonry"], deepBrick:[0x715249,"brick",.84,0,"masonry"],
   darkBrick:[0x664a43,"brick",.84,0,"masonry"], terra:[0x9b491f,"metal",.72,.38,"metal"],
   bloom:[0xc2c9b6,"plaster",.91,0,"foliage"], soil:[0x62574b,"stone",.97,0,"soil"],
