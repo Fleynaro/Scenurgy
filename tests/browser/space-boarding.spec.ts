@@ -6,6 +6,10 @@ test("flies through Invisible Hand's opening and walks beside the landed X-wing"
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // This route uses keyboard input only. Do not lock the real cursor on a shared Windows host.
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, "requestPointerLock", { value: undefined });
+  });
   await page.goto("/games.html");
   await page.getByRole("link", { name: "Space flight" }).click();
   await page.getByRole("button", { name: "Approach Invisible Hand hangar" }).click();
