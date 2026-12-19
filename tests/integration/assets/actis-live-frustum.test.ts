@@ -129,55 +129,68 @@ function articulated(moving: Surface[], angles: readonly number[]): Surface[] {
     tris: r.tris.map((t) => [rotate(t[0]), rotate(t[1]), rotate(t[2])] as const),
   }));
 }
-for (const [name, card, count] of [
-  ["actis-source", eta2Gallery, 2],
-  ["actis-flight", eta2FlightGallery, 2],
-  ["aethersprite", delta7Gallery, 3],
-  ["nimbus", nimbusGallery, 3],
+// The four installation cards expose different seat scales. Keep the actual eye
+// and articulated controls aligned at both rail end stops as well as at centre.
+for (const [name, card, count, seatParameter, positions] of [
+  ["actis-source", eta2Gallery, 2, "seatSlide", [-35, 0, 55]],
+  ["actis-flight", eta2FlightGallery, 2, "seatSlide", [-35, 0, 55]],
+  ["aethersprite", delta7Gallery, 3, "slide", [-0.09, 0, 0.1]],
+  ["nimbus", nimbusGallery, 3, "slide", [-55, 0, 55]],
 ] as const)
-  it(
-    "keeps all complete illuminated faces clear for " + name,
-    async () => {
-      const m = await card.buildGeometry!(
-          { ...card.presets[0]!.values, detailedCockpit: true, lod: "near" },
-          { geometryQuality: "ultra" },
-        ),
-        eye = m.cameraLocations!.find((c) => c.id.endsWith("-instruments"))!.eye,
-        all = surfaces(m),
-        faces = glass(all);
-      expect(faces.size).toBe(count);
-      const optics = [...faces].map(([label, rows]) => ({ label, blocks: aperture(rows, eye) }));
-      for (const { label, blocks } of optics) {
-        const hits = all.filter((r) => r.name !== label && r.tris.some(blocks)).map((r) => r.name);
-        expect([...new Set(hits)], label).toEqual([]);
-      }
-      // Looking about changes the projection, not the eye. Test the swept handle
-      // envelope at neutral and opposing, simultaneous full input combinations.
-      const reports = new Set<string>();
-      for (const kind of ["stick", "throttle"] as const) {
-        const moving = all.filter((r) => r.name.includes(".live." + kind));
-        expect(moving.length).toBeGreaterThan(0);
-        const collisions = controlContacts(
-          surfaces(m, true).filter((r) => !r.name.includes(".live." + kind)),
-          moving,
-        );
-        const angles: number[][] = [];
-        if (kind === "stick")
-          for (const pitch of [-1, 0, 1])
-            for (const yaw of [-1, 0, 1])
-              for (const roll of [-1, 0, 1])
-                angles.push([pitch * 0.3, roll * 0.15, yaw * 0.28 + roll * 0.18]);
-        else for (const throttle of [-0.12, 0, 0.53]) angles.push([throttle, 0, 0]);
-        for (const a of angles) {
-          const moved = articulated(moving, a);
-          for (const problem of collisions(moved)) reports.add(problem);
-          for (const { label, blocks } of optics) {
-            const hits = moved.filter((r) => r.tris.some(blocks)).map((r) => r.name);
-            expect(hits, label + " obscured at " + a.join(",")).toEqual([]);
+  for (const travel of positions)
+    it(
+      "keeps all complete illuminated faces and moving controls clear for " +
+        name +
+        " at seat " +
+        travel,
+      async () => {
+        const m = await card.buildGeometry!(
+            {
+              ...card.presets[0]!.values,
+              detailedCockpit: true,
+              lod: "near",
+              [seatParameter]: travel,
+            },
+            { geometryQuality: "ultra" },
+          ),
+          eye = m.cameraLocations!.find((c) => c.id.endsWith("-instruments"))!.eye,
+          all = surfaces(m),
+          faces = glass(all);
+        expect(faces.size).toBe(count);
+        const optics = [...faces].map(([label, rows]) => ({ label, blocks: aperture(rows, eye) }));
+        for (const { label, blocks } of optics) {
+          const hits = all
+            .filter((r) => r.name !== label && r.tris.some(blocks))
+            .map((r) => r.name);
+          expect([...new Set(hits)], label).toEqual([]);
+        }
+        // Looking about changes the projection, not the eye. Test the swept handle
+        // envelope at neutral and opposing, simultaneous full input combinations.
+        const reports = new Set<string>();
+        for (const kind of ["stick", "throttle"] as const) {
+          const moving = all.filter((r) => r.name.includes(".live." + kind));
+          expect(moving.length).toBeGreaterThan(0);
+          const collisions = controlContacts(
+            surfaces(m, true).filter((r) => !r.name.includes(".live." + kind)),
+            moving,
+          );
+          const angles: number[][] = [];
+          if (kind === "stick")
+            for (const pitch of [-1, 0, 1])
+              for (const yaw of [-1, 0, 1])
+                for (const roll of [-1, 0, 1])
+                  angles.push([pitch * 0.3, roll * 0.15, yaw * 0.28 + roll * 0.18]);
+          else for (const throttle of [-0.12, 0, 0.53]) angles.push([throttle, 0, 0]);
+          for (const a of angles) {
+            const moved = articulated(moving, a);
+            for (const problem of collisions(moved)) reports.add(problem);
+            for (const { label, blocks } of optics) {
+              const hits = moved.filter((r) => r.tris.some(blocks)).map((r) => r.name);
+              expect(hits, label + " obscured at " + a.join(",")).toEqual([]);
+            }
           }
         }
-      }
-      expect([...reports].sort(), name).toEqual([]);
-    },
-    60000,
-  );
+        expect([...reports].sort(), name).toEqual([]);
+      },
+      60000,
+    );
