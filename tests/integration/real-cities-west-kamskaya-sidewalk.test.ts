@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {Survey} from "../../asset-packs/real-cities/construction/observed-model";
-import {drawKamskayaSidewalk,kamskayaSidewalkEvidence as ev} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-sidewalk";
+import {drawKamskayaSidewalk,kamskayaSidewalkEvidence as ev,kamskayaHouseFrontEvidence as homes} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-sidewalk";
 import {drawNorthwestPublicBranches,northwestPublicBranchesBounds} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/northwest-public-branches";
 import {westKamskayaCrossingEvidence as crossing} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-crossings";
 const area=(a:number[],b:number[],c:number[])=>((b[0]!-a[0]!)*(c[1]!-a[1]!)-(b[1]!-a[1]!)*(c[0]!-a[0]!))/2;
@@ -36,7 +36,8 @@ describe("western Kamskaya observed public sidewalk",()=>{
    const d=new Survey(lod),direct=new Survey(lod);
    const id=(s:Survey)=>s.model().meshes.flatMap(m=>m.surfaces??[]).filter(q=>q.part.includes("observed-sidewalk")).map(q=>q.part);
    expect(northwestPublicBranchesBounds[cell]).toBeDefined();
-   expect(drawKamskayaSidewalk(direct,cell)).toBe(parts.reduce((n,q)=>n+q.triangles.length,0));
+   const extension=(homes.cells as Readonly<Record<string,typeof parts>>)[cell]??[];
+   expect(drawKamskayaSidewalk(direct,cell)).toBe([...parts,...extension].reduce((n,q)=>n+q.triangles.length,0));
    drawNorthwestPublicBranches(d,cell);
    expect(id(d)).toEqual(id(direct));
   }
