@@ -97,12 +97,14 @@ export default {
       { min: [-extent, -extent, -extent], max: [extent, extent, extent] },
     );
     const shape = decodeHandParameters(params);
-    if (!shape.embeddedLevels) return exterior;
+    const { buildEmbeddedHandHangar } = await import("./embedded-hangar");
+    const hangar = await buildEmbeddedHandHangar(level, shape);
+    if (!shape.embeddedLevels) return { ...exterior, meshes: [...exterior.meshes, ...hangar] };
     const { buildHandRooms, handRoomStage } = await import("./embedded-rooms");
     const rooms = await buildHandRooms(level, shape);
     return {
       ...exterior,
-      meshes: [...exterior.meshes, ...rooms],
+      meshes: [...exterior.meshes, ...hangar, ...rooms],
       facts: { ...exterior.facts, "Embedded rooms": 3 },
       ...(interiorView === "grievous" || interiorView === "dooku" || interiorView === "escape"
         ? { stage: handRoomStage(interiorView, shape) }
