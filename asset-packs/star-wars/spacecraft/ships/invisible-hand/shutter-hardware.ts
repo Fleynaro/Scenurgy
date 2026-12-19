@@ -1,7 +1,12 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { bay } from "./loft";
 import type { Skin, Paint } from "./skin";
-import { shutterTrackRadius, type HandShutter } from "./shutter-plan";
+import {
+  shutterCount,
+  shutterPocketAft,
+  shutterTrackRadius,
+  type HandShutter,
+} from "./shutter-plan";
 
 type Zone = readonly [number, number, number, number];
 
@@ -9,11 +14,15 @@ type Zone = readonly [number, number, number, number];
  * the paired stamped grip wells continue across the moving row of doors.
  * Profiles are modelled in metres; neither highlights nor the photo are baked. */
 export function drawShutter(m: Skin, leaf: HandShutter) {
-  const { x, a, b, thickness, end } = leaf;
+  const { x, a, b, thickness } = leaf;
   const half = thickness / 2;
   m.box("slate", [x - half, bay.floor, a], [x + half, bay.top, b]);
   for (const dir of [-1, 1]) {
-    const point = (z: number, y: number, depth: number): Vec3 => [x + dir * (half + depth), y, z];
+    const point = (z: number, y: number, depth: number): Vec3 => [
+      x + dir * (half + depth * 0.56),
+      y,
+      z,
+    ];
     const quad = (paint: Paint, z: Zone, y: Zone, depth: number | Zone) => {
       const d: Zone = typeof depth === "number" ? [depth, depth, depth, depth] : depth;
       m.face(
@@ -43,7 +52,7 @@ export function drawShutter(m: Skin, leaf: HandShutter) {
       [0.09, 0.047, 0.047, 0.09],
     );
     quad("slate", [l + 0.68, l, r, r - 1.1], [3.57, 4.47, 4.47, 3.57], [0.047, 0.09, 0.09, 0.047]);
-    const rib = end === 1 ? a + 0.04 : b - 0.36;
+    const rib = b - 0.36;
     rect("steel", rib, rib + 0.34, -5.91, 11.89, 0.113);
     if (m.level === 1) continue;
     // The top and bottom wells are opposed trapezoids. Their interior faces
@@ -71,7 +80,7 @@ export function drawShutter(m: Skin, leaf: HandShutter) {
 }
 
 /** Fixed ceiling rails are entirely above the admission envelope. A narrow
- * jamb cassette extends beyond each end of the hull cut to receive the five
+ * stern cassette extends outside the aft end of the hull cut to receive ten
  * rigid overlapping leaves; it does not fill the centre of the passage. */
 export function drawShutterTracks(m: Skin) {
   for (const s of [-1, 1]) {
@@ -87,24 +96,20 @@ export function drawShutterTracks(m: Skin) {
       const x = [s * x0, s * x1];
       m.box(paint, [Math.min(...x), y0, z0], [Math.max(...x), y1, z1]);
     };
-    const ends = [bay.aft - 15.35, bay.fore + 15.35] as const;
-    for (const [z0, z1] of [
-      [ends[0], bay.aft],
-      [bay.fore, ends[1]],
-    ] as const) {
-      // At fleet distance the hull already supplies both sills. Retain the pocket back and every solid leaf.
-      if (m.level !== 2) {
-        box("trench", 89.8, 102.8, 10.65, 12.05, z0, z1);
-        box("trench", 89.8, 102.8, -6.12, -5.75, z0, z1);
-      }
-      box("carbon", 90.2, 91.05, -5.75, 10.65, z0, z1);
-    }
+    // The aft cassette alone houses the nested plates. Its casing stays below
+    // the hull maximum and beyond the flight aperture. The bow jamb is fixed.
+    const back = shutterPocketAft - 0.2;
+    box("carbon", 102.86, 102.97, -5.75, 10.65, back, bay.aft);
     if (m.level === 2) continue;
-    for (let i = 0; i < 5; i++) {
-      const tx = shutterTrackRadius(i);
-      box("steel", tx - 0.32, tx + 0.32, 10.85, 11.22, ends[0], ends[1]);
-      if (m.level === 0) box("carbon", tx - 0.12, tx + 0.12, 11.22, 11.95, ends[0], ends[1]);
-    }
+    box("trench", 89.8, 102.97, 10.65, 12.05, back, bay.aft);
+    box("trench", 89.8, 102.97, -6.12, -5.75, back, bay.aft);
+    if (m.level === 1) box("steel", 97.65, 102.95, 10.85, 11.22, back, bay.fore);
+    else
+      for (let i = 0; i < shutterCount; i++) {
+        const tx = shutterTrackRadius(i);
+        box("steel", tx - 0.17, tx + 0.17, 10.85, 11.22, back, bay.fore);
+        box("carbon", tx - 0.09, tx + 0.09, 11.22, 11.95, back, bay.fore);
+      }
     if (m.level === 0)
       for (let j = 0; j < 9; j++) {
         const z = bay.aft + 3 + (j * (bay.fore - bay.aft - 6)) / 8;

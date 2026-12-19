@@ -1,40 +1,37 @@
 import { bay } from "./loft";
 
-const mid = (bay.fore + bay.aft) / 2;
-const step = (bay.fore - bay.aft) / 10;
-const tracks = 5;
-/** Shared centreline for both the door carriage and its ceiling rail. */
-export const shutterTrackRadius = (i: number) => 98.08 + i * 0.94;
+export const shutterCount = 10;
+const span = bay.fore - bay.aft;
+const pitch = span / shutterCount;
+const parkedPitch = 0.39;
+const leafWidth = pitch + 0.82;
+export const shutterThickness = 0.34;
+export const shutterPocketAft = bay.aft - leafWidth - (shutterCount - 1) * parkedPitch;
+export const shutterTrackRadius = (i: number) => 97.82 + i * 0.54;
 
-/** Clear projected radius of both ten-leaf portals in authored hull coordinates. */
-export function shutterClearHalf(percentage: number) {
-  return Math.max(0, Math.min(100, percentage)) * 0.75;
+/** Leading rim in hull drawing coordinates, moving from the bow jamb to the stern. */
+export function shutterLeadingEdge(percentage: number) {
+  return bay.fore - span * (Math.max(0, Math.min(100, percentage)) / 100);
 }
 
-/** Five fixed-width leaves on independent parallel tracks telescope behind each
- * jamb. Interleaved laps close the projected seam without intersecting steel;
- * at full travel one metre of stagger per track still exposes the nested edges.
- * Port/starboard and forward/aft are independent mirrors of the same stock. */
+/** One fore-to-aft stack per port. All rigid leaves move toward their common
+ * stern cassette, not toward mirrored opposite ends. Transverse depth keeps
+ * adjacent plates clear of each other and shingled laps seal the opening. */
 export function shutters(percentage: number) {
-  const opening = shutterClearHalf(percentage);
-  const t = opening / 75;
+  const edge = shutterLeadingEdge(percentage);
+  const deployed = (edge - bay.aft) / span;
+  const spacing = parkedPitch + (pitch - parkedPitch) * deployed;
   return ([-1, 1] as const).flatMap((side) =>
-    ([-1, 1] as const).flatMap((end) =>
-      Array.from({ length: tracks }, (_, i) => {
-        const near = opening + i * (step * (1 - t) + 0.92 * t);
-        const far = near + step + 0.36;
-        const x = side * shutterTrackRadius(i);
-        return {
-          side,
-          end,
-          i,
-          x,
-          thickness: 0.64,
-          a: mid + (end === 1 ? near : -far),
-          b: mid + (end === 1 ? far : -near),
-        };
-      }),
-    ),
+    Array.from({ length: shutterCount }, (_, i) => {
+      const b = edge - (shutterCount - 1 - i) * spacing;
+      return {
+        side,
+        x: side * shutterTrackRadius(i),
+        thickness: shutterThickness,
+        a: b - leafWidth,
+        b,
+      };
+    }),
   );
 }
 export type HandShutter = ReturnType<typeof shutters>[number];

@@ -21,7 +21,7 @@ const id = (name: string) => parseLocalId(name, "");
 const origin: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
 
 /** @param p - Complete shape. @returns Kinematic stock with a transverse void.
- * The outer rind is approximate, but both shutter pairs use their exact travel.
+ * The outer rind is approximate, but both stern-retracting decks use their exact shutter travel.
  */
 function contacts(p: HandParameters): ColliderRecipe[] {
   const result: ColliderRecipe[] = [];

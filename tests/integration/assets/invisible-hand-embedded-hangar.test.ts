@@ -44,7 +44,13 @@ it("uses the same physical aperture and respects moving shutters at both sides",
   expect(opposite.outward).toEqual([-1, 0, 0]);
   expect(a.open).toBe(true);
   expect(handHangarFrame({ ...p, bayOpening: 0 }, 1).open).toBe(false);
-  expect(handHangarFrame({ ...p, bayOpening: 50 }, 1).halfWidth).toBeCloseTo(37.5 * 1.088);
+  const half = handHangarFrame({ ...p, bayOpening: 50 }, 1);
+  expect(half.halfWidth).toBeCloseTo(37.359375 * 1.088);
+  expect(half.threshold[2]).toBeCloseTo(-134.640625 * 1.088);
+  expect(half.threshold[2] - half.halfWidth).toBeCloseTo(-172 * 1.088);
+  expect(half.threshold[2] + half.halfWidth).toBeCloseTo(a.threshold[2] + a.halfWidth);
+  expect(half.touchdown).toEqual(a.touchdown);
+  expect(handHangarFrame({ ...p, bayOpening: 2 }, 1).open).toBe(false);
   expect(handHangarFrame({ ...p, beam: 125 }, 1).threshold[0]).toBeCloseTo(a.threshold[0] * 1.25);
 });
 it("publishes both Levels gates only for the through-deck variant", async () => {
