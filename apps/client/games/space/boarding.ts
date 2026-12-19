@@ -15,6 +15,15 @@ export interface BoardingGate {
   readonly open: boolean;
 }
 
+/** @param draw - A material-batched Levels draw. @returns True only for
+ * the hangar pressure field, which renders but has no game contact. */
+export function isHangarMembrane(draw: { readonly material: string }): boolean {
+  return (
+    draw.material === "star-wars:main.finish.field" ||
+    draw.material === "star-wars:main.finish.haze"
+  );
+}
+
 type Frame = Pick<SpacePose, "position" | "rotation">;
 const vector = ({ x, y, z }: Vec3) => new Vector3(x, y, z);
 const tuple = ({ x, y, z }: Vec3): Point => [x, y, z];

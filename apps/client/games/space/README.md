@@ -17,6 +17,18 @@ In [**Observe**](broadcast/README.md) the same battle runs without a player.
 to the next view. The two numbers are surviving craft; the blue and team-color
 bars show capital shield and hull reserves. Escape pauses and R restarts.
 
+## Invisible Hand boarding (free flight)
+
+Select **Approach Invisible Hand hangar** in setup to start an X-wing lined
+up outside the opening, then accelerate briefly to about 15 m/s, release W,
+and coast through the field below
+45 m/s. A regular fighter can also enter in Free flight if it fits past the
+shutters. Crossing tests the actual previous/current carrier-relative poses
+on the fixed clock; a visual shield does not stop the craft. The same scene
+shows the fighter parked on the deck; **WASD** and the mouse walk and look
+inside. **R** resets the encounter from space. Fleet battle and Observe do
+not hand control to an on-foot player. No links to other decks are installed.
+
 ## Flight controls and detail
 
 Classic is the only layout. **Hold W** to accelerate, **S or Space** to

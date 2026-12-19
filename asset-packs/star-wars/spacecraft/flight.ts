@@ -11,6 +11,7 @@ import { airframe } from "./shared/fracture/card";
 import { liveSpacecraft } from "./shared/systems";
 import { astromechDefaults } from "./shared/astromech-well";
 import { flightDrawing } from "./flight-catalog";
+import { handHangarFrame } from "./ships/invisible-hand/hangar-frame";
 import { projectFixtures, type FlightFixture } from "./shared/flight-fixtures";
 export type { FlightFixture } from "./shared/flight-fixtures";
 import { projectedFlashes } from "./shared/flight-flashes";
@@ -42,6 +43,8 @@ export interface FlightOptions {
 export interface FlightAsset extends FlightBounds {
   /** Optional, semantic and immutable. Mutable scores belong to each game piece. */
   readonly fixtures?: readonly FlightFixture[];
+  /** Openings in this exact build, independent of render distance. */
+  readonly boarding?: readonly ReturnType<typeof handHangarFrame>[];
   readonly groups: readonly FlightGroup[];
   readonly profile: FlightProfile;
   readonly model: GalleryModel;
@@ -131,8 +134,14 @@ export async function buildFlight(id: string, options: FlightOptions = {}): Prom
   const engines =
     model.emissionControls?.filter((e) => e.path?.length === 1 && e.path[0] === "engines") ?? [];
   const exhaustShape = drawing.exhaust?.(values);
+  const { length, beam, bayOpening } = values;
+  const boarding = drawing.frame === "hand" && typeof length === "number" &&
+    typeof beam === "number" && typeof bayOpening === "number"
+    ? ([-1, 1] as const).map((side) => handHangarFrame({ length, beam, bayOpening }, side))
+    : undefined;
   return {
     profile: drawing.profile,
+    ...(boarding && { boarding }),
     ...(drawing.fixtures && { fixtures: projectFixtures(model.meshes, await drawing.fixtures()) }),
     groups: projectedFlashes(model.meshes, drawing.flashes?.(values), drawing.profile.emission),
     model,

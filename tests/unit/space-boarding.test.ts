@@ -1,3 +1,4 @@
+import { HangarWalk } from "../../apps/client/games/space/boarding-walk";
 import { describe, expect, it } from "vitest";
 import {
   crossGate,
@@ -49,4 +50,18 @@ describe("swept SpaceSim hangar admission", () => {
     expect(extents[0]).toBeCloseTo(3);
     expect(extents[1]).toBeCloseTo(2);
   });
+});
+
+it("walks on the finished deck without stepping through its reserved perimeter", () => {
+  const small: BoardingGate = { ...gate, walkMin: [49, -4, -155], walkMax: [55, 6, -145] };
+  const walk = new HangarWalk(small, 1, [1, 1, 2]);
+  expect(walk.position[1]).toBe(-4);
+  expect(walk.key("KeyW", true)).toBe(true);
+  for (let i = 0; i < 120; i++) walk.tick(1 / 120, undefined);
+  const x = walk.position[0];
+  expect(x).toBeLessThan(50);
+  expect(x).toBeGreaterThanOrEqual(49.32);
+  walk.clear();
+  walk.tick(1 / 120, undefined);
+  expect(walk.position[0]).toBe(x);
 });

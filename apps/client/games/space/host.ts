@@ -22,6 +22,8 @@ export interface SpaceOptions {
   onStatus(message: string): void;
   onObservePause?(paused: boolean): void;
   onFrame(data: {
+    /** Present only after a ship passed a real hangar mouth and landed. */
+    aboard?: boolean;
     speed: number;
     drive: Readonly<DriveReadout>;
     health: number;

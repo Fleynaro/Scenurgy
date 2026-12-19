@@ -1,3 +1,4 @@
+import { isHangarMembrane } from "./boarding";
 import { buildContactShell, type ContactShell } from "./contact-shell";
 import { buildFlight, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
@@ -20,7 +21,7 @@ export interface Appearance {
   readonly exhausts?: FlightAsset["exhausts"];
 }
 
-export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "hits"> &
+export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "hits" | "boarding"> &
   Appearance & {
     readonly contactShell?: ContactShell;
     readonly lod?: FlightLod;
@@ -100,7 +101,8 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     // visual LOD. Only the player's frame has a mounted character.
     const hull: Hull = {
       profile,
-      ...(large && { contactShell: buildContactShell(survey.model.meshes, center, half) }),
+      ...(asset.boarding && { boarding: asset.boarding }),
+      ...(large && { contactShell: buildContactShell(survey.model.meshes.filter((mesh) => !isHangarMembrane(mesh)), center, half) }),
       center,
       half,
       hits,
@@ -114,7 +116,7 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     if (i !== occupied && request.battle) far.set(selection.model, hull);
   }
   const plan = castBattle(request, ships);
-  const formation = deployment(ships, request.seed, plan);
+  const formation = deployment(ships, request.seed, plan, request.hangarApproach);
   // One real, unoccupied station per side is ready at the first cut. Never
   // invent a viewpoint in a droid hull or put every NPC on the Near budget.
   const stations = new Set<boolean>();

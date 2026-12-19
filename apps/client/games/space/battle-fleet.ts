@@ -1,6 +1,8 @@
 import { battleFormation, type Battle, type Part } from "./battle";
 import { roster } from "./battle-roster";
 import { flightFormation, type Vec3 } from "./formation";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { fromCarrier } from "./boarding";
 import { centreFixtures } from "./fixtures/ledger";
 import { occurrence } from "./signals";
 import type { Hull } from "./fleet";
@@ -75,7 +77,7 @@ export function castBattle(request: SpaceRequest, hulls: readonly Hull[]): Battl
 /** @param ships - Player first. @param seed - Same salt as the worker.
  * @param battle - Optional scripted mode. @returns Identical poses for the
  * LOD survey and first game frame, without loosening the legacy body limit. */
-export function deployment(ships: readonly Hull[], seed: number, battle?: Battle) {
+export function deployment(ships: readonly Hull[], seed: number, battle?: Battle, approach?: true) {
   const frames = ships.map(({ profile, center, half, hits, contactShell }, i) => ({
     id: occurrence(i),
     ...(contactShell && { contactShell }),
@@ -84,7 +86,22 @@ export function deployment(ships: readonly Hull[], seed: number, battle?: Battle
     half,
     hits,
   }));
-  if (!battle) return flightFormation(frames, seed);
+  if (!battle) {
+    const normal = flightFormation(frames, seed);
+    if (!approach) return normal;
+    const player = normal[0], carrier = normal[1], ship = ships[1];
+    const gate = ship?.boarding?.find((g) => g.open && g.outward[0] > 0);
+    const orientation = carrier?.rotation;
+    if (!player || !carrier || !ship || !orientation || !gate)
+      throw RangeError("No open training hangar.");
+    const { x, y, z, w } = orientation;
+    const heading = new Quaternion(x, y, z, w).multiply(
+      Quaternion.RotationAxis(Vector3.Up(), -Math.PI / 2));
+    const [gx, gy, gz] = gate.threshold;
+    const position = fromCarrier({ position: carrier.position, rotation: orientation }, ship.center,
+      [gx + 18, gy, gz]);
+    return [{ ...player, position, rotation: heading }, ...normal.slice(1)];
+  }
   const bodies = battleFormation(battle, frames, (ship) => {
     const body = flightFormation([ship], seed)[0];
     if (!body) throw Error("Missing fleet occurrence.");
