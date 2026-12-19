@@ -49,3 +49,18 @@ These are isolated Near measurements at seed 71. They count only interior stock,
 | (1.94, 1.50, 0.86)  | (2.85, 1.24, −1.25)   |
 
 **What if the envelope or supply changes?** A rectilinear walk-up without a lift and an asymmetrical oval with three flats share the same reservations and construction helpers. A blocked doorway fails the sweep regardless of labels. A different builder registers through the parent pack and needs its own physical evidence. The geometry assumes a convex storey around a common inscribed rectangle. It makes no general claim about concave shells, actor control, building code compliance or measured mobile performance.
+
+## Closed resident plates
+
+[Tile projection](tiles.ts) consumes the already split convex caps from
+[the shared slab planner](../slab.ts) after placement. For each adjacent pair
+of sorted Z ordinates, edge lines are affine. Their common width gives an
+inscribed six-face prism. Separate triangular cheeks restore the exact outer
+contour without projecting a rectangular obstruction into a stair well.
+The normal target for unsupported edge depth is 0.18 m, capped at 64 stations
+per band. Very shallow oblique tips can exceed it. Unsupported cheeks remain
+visual sheet stock. Already boxed floors retain their original semantics.
+The function operates on the disposable local draft only, with a 64k shape
+guard and no residency or scene ownership. Legacy recipes and preview paths
+do not change by importing the helper. [Area and clearance probes](../../../../tests/unit/building-deck.test.ts)
+exercise 36 shifted and skew outlines using `npx vitest run tests/unit/building-deck.test.ts`.

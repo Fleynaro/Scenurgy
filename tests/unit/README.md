@@ -76,3 +76,7 @@ requires real provider buffers, not placeholder meshes.
 [City projectile](city-projectile.test.ts) checks swept glass, foreground expiry,
 ground impacts, local contact coordinates and order independence at signed placements.
 Run `npx vitest run tests/unit/city-projectile.test.ts`.
+
+[Building decks](building-deck.test.ts) checks the occupied plan area and
+exact stair opening against all emitted structural prisms and residual caps.
+Run `npx vitest run tests/unit/building-deck.test.ts`.
