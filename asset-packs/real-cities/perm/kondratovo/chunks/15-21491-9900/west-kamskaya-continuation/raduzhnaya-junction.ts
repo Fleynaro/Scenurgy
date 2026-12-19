@@ -6,13 +6,13 @@ type Tri=readonly [XZ,XZ,XZ];
 type Bounds=readonly [number,number,number,number];
 const cells=data.cells as unknown as Readonly<Record<string,readonly Tri[]>>;
 const throughCells=data.through.cells as unknown as Readonly<Record<string,readonly Tri[]>>;
-export function drawRaduzhnayaThrough(s:Survey,cell?:string):number{
+export function drawRaduzhnayaThrough(s:Survey,cell?:string,overview=false):number{
  let count=0;
  const v=(p:XZ):XYZ=>[p[0],.027,p[1]];
  for(const [owner,ts] of Object.entries(throughCells)){
   if(cell!==undefined&&owner!==cell)continue;
   for(const [a,b,c] of ts){
-   s.tri("kondratovo.kamskaya.raduzhnaya-through."+owner,"signedRaduzhnayaThroughRoad","raduzhnayaLocalGravel",v(a),v(b),v(c),[0,1,0]);
+   s.tri("kondratovo.kamskaya.raduzhnaya-through."+owner,"signedRaduzhnayaThroughRoad",overview?"vergeDirtTread":"raduzhnayaLocalGravel",v(a),v(b),v(c),[0,1,0]);
    count++;
   }
  }
@@ -20,8 +20,8 @@ export function drawRaduzhnayaThrough(s:Survey,cell?:string):number{
 }
 export const raduzhnayaJunctionEvidence=data;
 export const raduzhnayaJunctionBounds=data.bounds as unknown as Readonly<Record<string,Bounds>>;
-export function drawRaduzhnayaJunction(s:Survey,cell?:string):number{
- drawRaduzhnayaThrough(s,cell);
+export function drawRaduzhnayaJunction(s:Survey,cell?:string,overview=false):number{
+ const through=drawRaduzhnayaThrough(s,cell,overview);
  let count=0;
  const [x,z]=data.junctions.main.point;
  const v=(p:XZ):XYZ=>[p[0],.027,p[1]];
@@ -32,10 +32,11 @@ export function drawRaduzhnayaJunction(s:Survey,cell?:string):number{
   for(const [a,b,c] of ts){
    const mx=(a[0]+b[0]+c[0])/3,mz=(a[1]+b[1]+c[1])/3,nearMouth=Math.hypot(mx-x!,mz-z!)<25;
    s.tri("kondratovo.kamskaya.raduzhnaya."+owner,nearMouth?"observedUnsealedRaduzhnayaMouth":"signedRaduzhnayaLocalRoad",
-    nearMouth?"raduzhnayaMouthGravel":"raduzhnayaLocalGravel",v(a),v(b),v(c),[0,1,0]);
+    overview?"vergeDirtTread":nearMouth?"raduzhnayaMouthGravel":"raduzhnayaLocalGravel",v(a),v(b),v(c),[0,1,0]);
    count++;
   }
  }
+ if(overview)return count+through;
  const g=(v:XZ):XYZ=>[v[0],.024,v[1]];
  for(const [owner,ts] of Object.entries(data.verge as unknown as Readonly<Record<string,readonly Tri[]>>)){
   if(cell!==undefined&&cell!==owner)continue;

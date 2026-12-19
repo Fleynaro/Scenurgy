@@ -268,6 +268,16 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    expect(count).toEqual(ts.length);
   }
  });
+ it("keeps all three routes visible as thin geometry in the aerial overview",()=>{
+  const s=new Survey("far");drawNorthwestPublicBranches(s,undefined,true);
+  const hits=s.model().meshes.flatMap(m=>m.surfaces??[]);
+  const count=(prefix:string)=>hits.filter(p=>p.part.startsWith(prefix)).reduce((n,r)=>n+r.indexCount/3,0);
+  expect(count("kondratovo.kamskaya.raduzhnaya-through.")).toEqual(Object.values(branch.through.cells).flat().length);
+  expect(count("kondratovo.kamskaya.raduzhnaya.")).toEqual(Object.values(branch.cells).flat().length);
+  expect(count("kondratovo.west-kamskaya.continuation.")).toEqual(74);
+  expect(count("kondratovo.kamskaya.raduzhnaya-verge.")).toEqual(0);
+  expect(count("kondratovo.kamskaya.garage-roadside.")).toEqual(0);
+ });
  it("registers the twelve detailed cells in each LOD without unexpected side-drive tags",()=>{
   const keys=Object.keys(ev.bounds);
   expect(keys).toHaveLength(12);

@@ -24,6 +24,15 @@ export function drawWestKamskayaContinuation(d:Survey,cell?:string):number{
  drawRidgeFrontage(d,cell);
  drawGarageRoadside(d,cell);
  drawRaduzhnayaJunction(d,cell);
+ return drawKamskayaMainRoad(d,cell);
+}
+
+/** Geometry only for the aerial fallback; no shrubs, yards, or double draw
+ * once local game cells take over from the overview. */
+export function drawWestKamskayaOverviewRoads(d:Survey,cell?:string):number{
+ return drawKamskayaMainRoad(d,cell)+drawRaduzhnayaJunction(d,cell,true);
+}
+function drawKamskayaMainRoad(d:Survey,cell?:string):number{
  let n=0;
  const v=(p:XZ):XYZ=>[p[0],.027,p[1]];
  for(const [owner,ts] of Object.entries(cells)){
