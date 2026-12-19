@@ -1,3 +1,4 @@
+import {drawRidgeFrontage,ridgeOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/ridge-frontage";
 import {atticFrontage,drawAtticFrontage} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/attic-frontage";
 import {southKamskayaMarketEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/south-kamskaya-market";
 import {hasWestKamskayaObservedOpenings} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages";
@@ -72,6 +73,31 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    }
    expect(checked).toBeGreaterThan(0);expect(overlap).toBeLessThan(1e-8);
    counts.push(meshes.reduce((acc,m)=>acc+m.indices.length/3,0));
+  }
+  expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
+ });
+ it("keeps the ridge fence discontinuous at the two brick doors and its roadside strips off all native road faces",()=>{
+  const roads=Object.values(ev.cells).flat() as unknown as Tri[],counts:number[]=[];
+  for(const lod of ["near","mid","far"] as const){
+   const s=new Survey(lod),other=new Survey(lod);drawRidgeFrontage(s,ridgeOwner);drawRidgeFrontage(other,"x-4-z11");
+   expect(other.model().meshes).toHaveLength(0);
+   let overlap=0,apron=0,covered=0;const [xmin,zmin,xmax,zmax]=westKamskayaContinuationBounds[ridgeOwner]!;
+   for(const m of s.model().meshes)for(const r of m.surfaces??[]){
+    const at=(i:number):Point=>{const off=m.indices[i]!*3;return [m.positions[off]!,m.positions[off+2]!];};
+    for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+     const t:Tri=[at(i),at(i+1),at(i+2)];
+     for(const [x,z] of t){
+      expect(x).toBeGreaterThanOrEqual(xmin);expect(x).toBeLessThanOrEqual(xmax);
+      expect(z).toBeGreaterThanOrEqual(zmin);expect(z).toBeLessThanOrEqual(zmax);
+      if(r.partType==="real-cities:observedRidgeSheetPanel")expect(z<1116||z>1130).toBe(true);
+     }
+     if(r.partType!=="real-cities:observedRidgeShoulder")continue;
+     covered++;if(r.part.includes("brick-apron"))apron++;
+     for(const road of roads)overlap+=triOverlap(t,road);
+    }
+   }
+   expect(covered).toBeGreaterThan(70);expect(apron).toBeGreaterThan(10);expect(overlap).toBeLessThan(1e-8);
+   counts.push(s.model().meshes.reduce((a,m)=>a+m.indices.length/3,0));
   }
   expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
  });
