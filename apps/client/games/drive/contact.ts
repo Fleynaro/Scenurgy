@@ -10,6 +10,8 @@ export interface GroundPoint {
   readonly kind: "terrain" | "road" | "walk";
   /** Optional authored scalar; absent means the vehicle's normal stock response. */
   readonly grip?: number;
+  /** A surveyed deck can disappear while the pedestrian stands still. */
+  readonly structural?: true;
 }
 
 /** Source-aligned static proxy; yaw rotates +Z towards +X. The horizontal

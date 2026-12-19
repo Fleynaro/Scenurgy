@@ -212,3 +212,20 @@ it("keeps the same bridge datum and keeps falling while stalled at a missing pag
   expect(down.y).toBe(0);
   expect(down.waiting).toBe(true);
 });
+
+it("lets feet cross a broken deck edge only onto known lower support", () => {
+  const upper = { ...zero, y: 3, structural: true as const };
+  const broken = ground([], (x, z) => z < 0.4
+    ? { ...plain(x, z), y: 3, structural: true }
+    : plain(x, z));
+  const step = stepWalk(broken, upper, forward, 0.3);
+  expect(step.y).toBeLessThan(3);
+  expect(step.elevated?.vy).toBeLessThan(0);
+  expect(stepWalk(broken, step, { ...forward, forward: 0 }, 1).y).toBe(0);
+  const unknown = ground([], (x, z) => z < 0.4
+    ? { ...plain(x, z), y: 3, structural: true }
+    : undefined);
+  const held = stepWalk(unknown, upper, forward, 0.3);
+  expect(held.y).toBe(3);
+  expect(held.waiting).toBe(true);
+});

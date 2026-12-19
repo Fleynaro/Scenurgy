@@ -61,6 +61,8 @@ has exercised two live publications and two lost panes. A development SwiftShade
 run at 920 by 566 took 2532 and 1784 ms from impact to publication with warm workers.
 This is a responsiveness risk. Measure hardware frame time, peak worker memory
 and physical mobile latency before closing it. No device performance claim.
+The launcher checkpoint is 754f0d900. The room replay now removes a floor
+under stationary feet and checks the next surviving storey under gravity.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).

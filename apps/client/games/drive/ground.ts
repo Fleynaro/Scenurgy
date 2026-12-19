@@ -191,7 +191,7 @@ export class ResidentGround implements DriveGround {
         Math.abs(dx * s + dz * c) > b.halfLength + 1e-5
       )
         return;
-      support = { x, y: b.yMax, z, nx: 0, ny: 1, nz: 0, kind: "walk" };
+      support = { x, y: b.yMax, z, nx: 0, ny: 1, nz: 0, kind: "walk", structural: true };
     });
     return support;
   }

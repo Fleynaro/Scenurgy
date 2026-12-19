@@ -109,3 +109,13 @@ Inspected 920 x 566 Chromium software captures on district seed 476, default
 Mid, Standard, 15:00, from the parked group at heading 2 radians. Compare
 [before](sight.png) and [after two hits](breach.png). Adaptive resolution and
 debris timing can vary with GPU throughput.
+
+### Losing floor support
+
+The [walker](walk.ts) keeps a structural marker while supported by a surveyed
+building deck. It resamples those soles even on an idle tick. A confirmed
+drop starts the existing vertical sweep, using the next reachable floor as
+the lower limit. Horizontal movement can cross a real cut with a known
+lower surface. A missing page, water or an ordinary unsurveyed cliff still
+blocks movement. See [the synthetic edge cases](../../../../tests/unit/city-walk.test.ts)
+and [the full slab replay](../../../../tests/integration/vector/building-walk.test.ts).

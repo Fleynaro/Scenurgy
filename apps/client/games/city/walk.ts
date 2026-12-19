@@ -4,6 +4,8 @@ import { contactReach, type DriveRig, type DriveSpawn } from "../drive/physics-c
 
 /** Absolute sole (or parked rig origin) in metres; yaw turns +Z towards +X. */
 export type WalkPose = DriveSpawn & {
+  /** Recheck a removable floor even without horizontal input. */
+  readonly structural?: true;
   /** Only present off the street. Keep the underlying deck independent of
    * vertical motion so the apex cannot switch the player's road to a bridge.
    * Omitted vy means grounded on a solid. Zero vy can be mid-flight. */
@@ -93,9 +95,13 @@ function support(ground: DriveGround, at: WalkPose): WalkPose | undefined {
   if (!p || !(p.ny >= 0.74 && Math.abs(p.y - y) <= stepHeight)) return;
   for (const [dx, dz] of footSamples) {
     const q = ground.sample(x + dx, z + dz, p.y);
-    if (!q || !(q.ny >= 0.74 && Math.abs(q.y - p.y) <= stepHeight)) return;
+    // A real floor edge can have a lower deck under the front toe. The
+    // vertical solver takes over once the centre actually leaves that edge.
+    // Unknown terrain and high risers remain forbidden.
+    if (!q || q.ny < 0.74 || q.y - p.y > stepHeight || (!p.structural && p.y - q.y > stepHeight))
+      return;
   }
-  return { x, y: p.y, z, yaw };
+  return { x, y: p.y, z, yaw, ...(p.structural && { structural: true }) };
 }
 
 interface Hit {
@@ -204,6 +210,18 @@ function lateral(
     z: z + dz,
     yaw,
   });
+  if (!p && from.structural && (!ground.covers || ground.covers(x + dx, z + dz, radius))) {
+    // Bridge the discontinuity using actual lower support, never a fake
+    // ramp or a fall through the boundary of the loaded physics window.
+    const lower = ground.sample(x + dx, z + dz, y);
+    if (lower && lower.y < y - stepHeight && lower.ny >= 0.74)
+      return {
+        ...from,
+        x: x + dx,
+        z: z + dz,
+        elevated: { ...elevated, ground: lower.y, vy: elevated?.vy ?? 0 },
+      };
+  }
   if (!p || !elevated) return p;
   return { ...p, y: Math.max(y, p.y), elevated: { ...elevated, ground: p.y } };
 }
@@ -224,6 +242,7 @@ function vertical(
   const { x, y, z, yaw, elevated } = pose;
   if (!elevated && !jump) return pose;
   const road = elevated?.ground ?? y;
+  const structural = pose.structural ? { structural: true as const } : {};
   let floor = road,
     ceiling = Infinity;
   const visit = (box: GroundBlock) => {
@@ -251,12 +270,13 @@ function vertical(
   const next = y + (vy - 0.5 * gravity * dt) * dt;
   if (next <= floor)
     return floor > road
-      ? { x, y: floor, z, yaw, elevated: { ground: road } }
-      : { x, y: road, z, yaw };
+      ? { x, y: floor, z, yaw, ...structural, elevated: { ground: road } }
+      : { x, y: road, z, yaw, ...(ground.sample(x, z, road)?.structural && { structural: true }) };
   const sole = Math.min(next, ceiling);
   return {
     x,
     y: sole,
+    ...structural,
     z,
     yaw,
     elevated: {
@@ -284,12 +304,24 @@ export function stepWalk(
   const magnitude = Math.hypot(forward, right);
   if (!(dt > 0 && dt <= 1 && Number.isFinite(magnitude + yaw)))
     return { ...pose, speed: 0, blocked: true };
+  // Only previously surveyed soles can lose support to a fracture. Ordinary
+  // parked idle players keep their constant-cost path and ledge constraints.
+  if (pose.structural) {
+    const base = pose.elevated?.ground ?? pose.y;
+    const floor = ground.sample(pose.x, pose.z, base);
+    if (floor && floor.y < base - 0.02)
+      pose = {
+        ...pose,
+        elevated: { ...pose.elevated, ground: floor.y, vy: pose.elevated?.vy ?? 0 },
+      };
+  }
   if (!magnitude && !input.jump && !pose.elevated)
     return {
       x: pose.x,
       y: pose.y,
       z: pose.z,
       yaw: pose.yaw,
+      ...(pose.structural && { structural: true }),
       speed: 0,
       blocked: false,
     };
@@ -346,6 +378,7 @@ export function stepWalk(
     z: at.z,
     yaw: pose.yaw + Math.max(-dt * 12, Math.min(dt * 12, turn)),
     ...(at.elevated && { elevated: at.elevated }),
+    ...(at.structural && { structural: true }),
     ...(waiting && !at.elevated && { waiting: true }),
     speed: Math.hypot(at.x - pose.x, at.z - pose.z) / dt,
     blocked,

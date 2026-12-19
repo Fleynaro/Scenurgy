@@ -146,6 +146,30 @@ describe("walkable building packets", () => {
     expect(() => breachBuilding(next.meshes, { point: [0, 1, 1], radius: 1 }, cancelled)).toThrow();
     ground.dispose();
   }, 20000);
+  it("falls onto the next surviving room when a stationary player's slab is shot out", async () => {
+    const { item, ground, at } = await fixture(-0.49, false, 1);
+    const spot = at(4.3, 4.55);
+    const start = standAt(ground, { ...spot, y: 5.72 + 5.6, yaw: 0 });
+    if (!start) throw Error("No third-storey footing");
+    expect(start.structural).toBe(true);
+    const input = { forward: 0, right: 0, running: false, yaw: 0 };
+    const idle = stepWalk(ground, start, input, 1 / 120);
+    const delta = breachBuilding(item.meshes, {
+      point: [4.3, start.y - item.at.y, 0.86],
+      radius: 2.12,
+    });
+    const damaged = remnant(item, delta.meshes);
+    ground.replace({ center: { x: 0, z: 0 }, radius: 0, instances: [damaged] });
+    let pose = stepWalk(ground, idle, input, 1 / 120);
+    expect(pose.y).toBeLessThan(start.y);
+    expect(pose.elevated?.vy).toBeLessThan(0);
+    for (let i = 0; i < 120; i++) pose = stepWalk(ground, pose, input, 1 / 120);
+    expect(pose.y).toBeCloseTo(start.y - 2.8, 3);
+    expect(pose.elevated).toBeUndefined();
+    expect(pose.structural).toBe(true);
+    expect(ground.sample(spot.x, spot.z, start.y)?.y).toBeCloseTo(pose.y);
+    ground.dispose();
+  }, 20000);
   it.each([
     [0, false, 0],
     [1.41, true, 1],
