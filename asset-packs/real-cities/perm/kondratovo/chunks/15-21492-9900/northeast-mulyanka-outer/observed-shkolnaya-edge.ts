@@ -1,3 +1,4 @@
+import {drawShkolnayaPaintedEntryFace} from "./observed-shkolnaya-painted-entries";
 import {drawShkolnayaSilverCourt} from "./observed-shkolnaya-silver-court";
 import {drawShkolnayaOchreCourtFace} from "./observed-shkolnaya-ochre-court";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../construction/observed-model";
@@ -67,6 +68,7 @@ export function drawShkolnayaEdgeFace(d:Survey,group:string,part:string,face:str
   const u=(x.at[0]-w.a[0])*tx+(x.at[1]-w.a[1])*tz,q=(x.at[0]-w.a[0])*w.n[0]+(x.at[1]-w.a[1])*w.n[1];
   return Math.abs(q)<.32 && u>1.3 && u<L-1.3?[{...x,u}]:[];
  });
+ if(drawShkolnayaPaintedEntryFace(d,group,part,face,w,slots))return true;
  const bay=Math.max(2,Math.round(L/(fine?4.7:5.25)));
  const rows=far?Math.min(3,Math.round(w.h/8)):Math.round((w.h-1.20)/2.97);
  const bandHeight=(w.h-3.15)/rows;
