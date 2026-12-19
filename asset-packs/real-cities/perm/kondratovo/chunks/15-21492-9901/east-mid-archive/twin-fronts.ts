@@ -1,3 +1,4 @@
+import {paintYablokovaMintTower} from "./observed-yablokova-mint-tower";
 import {paintYablokovaHighCourt} from "./observed-yablokova-high-court";
 
 import type {Ink,Survey,XYZ,XZ} from "../../../../../construction/observed-model";
@@ -34,6 +35,8 @@ export function paintYablokovaTwinFront(
 ):{windowCount:number;schematicEntrances:number}|undefined{
  const observedCourt=paintYablokovaHighCourt(s,g,part,poly,ring,edge,w);
  if(observedCourt)return observedCourt;
+ const mintTower=paintYablokovaMintTower(s,g,part,poly,ring,edge,w);
+ if(mintTower)return mintTower;
  const rear=g==="4622394713"&&part==="4622394713"&&edge===3;
  if(s.lod==="far"||poly||ring||(g!=="4622388623"&&g!=="4622394713")||(!rear&&sourceWall[part as keyof typeof sourceWall]!==edge))return;
  const [x0,z0]=w.a,[x1,z1]=w.b,L=Math.hypot(x1-x0,z1-z0),Y=w.bottom??0,H=w.top-Y;
