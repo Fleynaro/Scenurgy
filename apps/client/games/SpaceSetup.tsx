@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { checkedGalleryValues, type GalleryBuilder } from "@scenurgy/asset-sdk";
+import type { GalleryBuilder } from "@scenurgy/asset-sdk";
+import { admitGalleryHandoff } from "../gallery/catalog";
 import { flightProfiles, supportsFlight } from "@scenurgy/star-wars-pack/spacecraft/flight-catalog";
 import { Icon } from "../ui/Icon";
 import { authoredPicture } from "../gallery/preview-picture";
@@ -175,7 +176,7 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
                     ...staged.pilot,
                     ...(staged.pilot.values
                       ? {
-                          values: checkedGalleryValues(selected, staged.pilot.values),
+                          values: admitGalleryHandoff(selected, staged.pilot.values),
                         }
                       : {}),
                   }

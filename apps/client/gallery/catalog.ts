@@ -107,7 +107,12 @@ export function readSettings(item: Card, data: unknown): GalleryValues {
     !("values" in data)
   )
     throw Error("Choose a settings file for this builder.");
-  const { values } = data;
+  return admitGalleryHandoff(item, data.values);
+}
+
+/** An explicitly transferred draft may match the source-only representation's
+ * exact declared schema. Ordinary worker/edit inputs never auto-migrate. */
+export function admitGalleryHandoff(item: Pick<GalleryBuilder, "fields" | "previousSettings">, values: unknown): GalleryValues {
   if (item.previousSettings && values && typeof values === "object" && !Array.isArray(values)) {
     const count = Object.keys(values).length;
     const previous = item.previousSettings.find(
