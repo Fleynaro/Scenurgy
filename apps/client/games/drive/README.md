@@ -293,3 +293,9 @@ retained between frames and reused on ordinary streaming updates. Only
 admitted geometry casts its static shadows; the distant scenery remains a
 visual backdrop. There is no full-screen bloom, ambient occlusion or extra
 deferred rendering pass in this profile.
+
+### Opted-in building contact
+
+[Building contact](building-contact.ts) reads the actual upright six-face prisms of a room-enabled Draft. Each piece of a split wall is indexed separately by occurrence, slot and ordinal. Horizontal top planes of treads and slabs share the removable blocker in [ResidentGround](ground.ts). The ordinary closed porch verifier never deposits a second copy in the terrain triangle index. Pitch and roll do not generate false walk surfaces. A recipe flag without native wall, floor and partition stock keeps the conservative fallback. The game consumes trusted worker output and does not infer a floor from arbitrary triangles. The obstacle and cell budgets continue to apply.
+
+[Walking replay](../../../../tests/integration/vector/building-walk.test.ts) exercises three placements, a yard entrance, both directions through two stair intervals, a closed partition and a cancelled frame. Run `npx vitest run tests/integration/vector/building-walk.test.ts tests/unit/city-walk.test.ts`. Static gameplay contact does not install Models door controls.

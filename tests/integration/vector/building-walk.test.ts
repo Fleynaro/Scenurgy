@@ -1,0 +1,121 @@
+import { describe, it, expect } from "vitest";
+import { createResolver, type Instance } from "@scenurgy/generation-pack";
+import { ResidentGround } from "../../../apps/client/games/drive/ground";
+import { standAt, stepWalk, type WalkPose } from "../../../apps/client/games/city/walk";
+
+/** @param yaw - Parcel rotation from +Z. @param rear - Whether the entrance faces the yard.
+ * @param lod - Native request tier. @returns Placed lease, walk chart and solver. */
+async function fixture(yaw: number, rear: boolean, lod: 0 | 1 | 2) {
+  const resolve = createResolver([], { domain: "exterior" });
+  const { asset, issue } = await resolve({
+    id: "walk",
+    classId: "apartment",
+    providerId: "russia.khrushchyovka",
+    seed: 476,
+    lod,
+    context: { era: "modern", region: "russia" },
+    params: {
+      sections: 1,
+      floors: 3,
+      bays: 2,
+      plinth: 0.72,
+      depth: 11.4,
+      coreWidth: 2.8,
+      storeyHeight: 2.8,
+      interior: true,
+      entranceSide: rear ? "rear" : "front",
+    },
+  });
+  if (!asset) throw Error(JSON.stringify(issue));
+  const item: Instance = { ...asset, id: "home", yaw, at: { x: 52, y: 5, z: 65 } };
+  const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+  const angle = yaw + (rear ? Math.PI : 0);
+  const at = (x: number, inward: number) => {
+    const z = 5.41 - inward;
+    return {
+      x: item.at.x + x * Math.cos(angle) + z * Math.sin(angle),
+      z: item.at.z + z * Math.cos(angle) - x * Math.sin(angle),
+    };
+  };
+  /** @param start - Absolute feet. @param x - Chart lateral goal. @param z - Inward goal.
+   * @returns Actual pose after 120 Hz pedestrian input. */
+  const walk = (start: WalkPose, x: number, z: number) => {
+    const goal = at(x, z);
+    let pos = start;
+    for (let i = 0; i < 600; i++) {
+      if (Math.hypot(goal.x - pos.x, goal.z - pos.z) < 0.02) return pos;
+      const heading = Math.atan2(goal.x - pos.x, goal.z - pos.z);
+      const next = stepWalk(
+        ground,
+        pos,
+        { right: 0, forward: 1, running: false, yaw: heading },
+        1 / 120,
+      );
+      if (next.blocked || next.waiting) throw Error(JSON.stringify({ x, z, goal, next }));
+      pos = next;
+    }
+    throw Error("No walking progress");
+  };
+  return { item, ground, walk, at };
+}
+
+describe("walkable building packets", () => {
+  it("keeps a failed interior survey closed and never stages it over active contacts", async () => {
+    const { item, ground, at } = await fixture(0, false, 2);
+    const porch = { ...at(0, -0.9), y: 5.72, yaw: 0 };
+    const partial = {
+      ...item,
+      meshes: item.meshes.map((m) => ({
+        ...m,
+        surfaces: m.surfaces?.filter((r) => r.partType !== "russia:Partition") ?? [],
+      })),
+    };
+    const frame = { center: { x: 0, z: 0 }, radius: 0 as const, instances: [partial] };
+    const work = ground.prepare(frame);
+    work.next();
+    ground.cancel();
+    expect(() => ground.commit(frame)).toThrow();
+    expect(standAt(ground, porch)).toBeDefined();
+    ground.replace(frame);
+    expect(standAt(ground, porch)).toBeUndefined();
+    expect(ground.stats.blocks).toBe(1);
+    ground.dispose();
+  }, 20000);
+  it.each([
+    [0, false, 0],
+    [1.41, true, 1],
+    [-0.73, false, 2],
+  ] as const)(
+    "climbs and descends both flights at yaw %s rear %s tier %s",
+    async (yaw, rear, lod) => {
+      const { ground, walk, at } = await fixture(yaw, rear, lod);
+      const from = standAt(ground, { ...at(0, -0.9), y: 5.72, yaw });
+      if (!from) throw Error("Blocked porch");
+      let pos = walk(from, 0, 0.93);
+      expect(standAt(ground, { ...at(1.4, 1.65), y: 5.72, yaw })).toBeUndefined();
+      for (let f = 1; f <= 2; f++) {
+        pos = walk(pos, -0.7, 0.93);
+        pos = walk(pos, -0.7, 4.7);
+        expect(pos.y).toBeCloseTo(5.72 + (f - 0.5) * 2.8, 4);
+        pos = walk(pos, 0.7, 4.7);
+        pos = walk(pos, 0.7, 0.93);
+        expect(pos.y).toBeCloseTo(5.72 + f * 2.8, 4);
+        pos = walk(pos, 2.0, 0.93);
+        pos = walk(pos, 2.0, 7);
+        pos = walk(pos, 2.0, 0.93);
+      }
+      for (let f = 2; f > 0; f--) {
+        pos = walk(pos, 0.7, 0.93);
+        pos = walk(pos, 0.7, 4.7);
+        pos = walk(pos, -0.7, 4.7);
+        pos = walk(pos, -0.7, 0.93);
+        expect(pos.y).toBeCloseTo(5.72 + (f - 1) * 2.8, 4);
+      }
+      pos = walk(pos, 0, 0.93);
+      expect(walk(pos, 0, -0.9).y).toBeCloseTo(from.y);
+      ground.dispose();
+      expect(ground.sample(pos.x, pos.z, pos.y)).toBeUndefined();
+    },
+    20000,
+  );
+});

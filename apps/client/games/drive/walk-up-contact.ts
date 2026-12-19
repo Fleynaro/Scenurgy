@@ -51,7 +51,9 @@ const axes: readonly Axis[] = [0, 1, 2];
 export function* walkUpContact(
   item: Instance,
 ): Generator<undefined, WalkUpContact | undefined> {
-  if (item.classId !== "apartment") return;
+  // Physical interiors register removable deck boxes with ResidentGround.
+  // Never leave an independent, indestructible triangle under such a tread.
+  if (item.classId !== "apartment" || item.params?.interior===true) return;
   const provider = item.providerId;
   if (provider !== "russia.khrushchyovka" &&
       provider !== "russia.stalinka" && provider !== "russia.brezhnevka") return;

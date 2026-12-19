@@ -43,8 +43,16 @@ unmodeled interiors or close the project-wide runtime authority issue.
 replace the single occupied volume on opt-in. The Models presets had omitted two
 required defaults, preventing the gallery matrix from starting. Complete form
 values now coexist with compact native defaults. The [tests](../tests/integration/assets/russia-khrushchyovka.test.ts)
-check entrance clearance and SDK stair contacts. A playable city still needs
-matching instance collision, loss of support and bounded damage updates.
+check entrance clearance and SDK stair contacts. The [contact replay](../tests/integration/vector/building-walk.test.ts)
+now walks a regional packet up and down two storeys with the pedestrian solver.
+The original room survey is in 45c23ebf7. City placement, dynamic support loss
+and damage updates require independent evidence.
+
+The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
+also expects a specific inward-block parcel at seed 162, page (0, -2).
+Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new
+branch. Preserve those two failing assertions pending a review of lot selection.
+The standalone rotated walkthrough does not verify that parcel.
 
 ### F02
 

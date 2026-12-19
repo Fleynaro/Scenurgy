@@ -36,3 +36,5 @@ modern neighbours. Run it with `npx vitest run tests/integration/vector/era.test
   ridge heights, incompatible stock and the 16 MiB prepared packet limit.
   Run the separate browser check with
   `SCENURGY_URBAN_QA=1 npx playwright test tests/browser/timber-town.spec.ts --workers=1`.
+
+[Interior walking](building-walk.test.ts) drives the production pedestrian solver through rotated native apartment stock, checking floor heights, wall rejection and cancelled staging.

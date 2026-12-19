@@ -134,7 +134,16 @@ function provider(stock: Stock): Provider {
           : await card.build({
               ...p, seed, lod: "far", ...(form === "parish" && { destructible: false }),
             });
-        return assetResult(r, id, p, meshes, 0, anchor);
+        // Compact regional recipes omit disabled optional controls. Keep the
+        // admitted explicit defaults in the occurrence receipt so the registry
+        // can still verify front/rear and opt-out requests independently.
+        const effective = form === "walk-up" && r.params ? {
+          ...p,
+          ...(r.params.entranceSide === "front" && { entranceSide: "front" }),
+          ...(r.params.groundShop === "none" && { groundShop: "none" }),
+          ...(r.params.interior === false && { interior: false }),
+        } : p;
+        return assetResult(r, id, effective, meshes, 0, anchor);
       } catch (error) {
         if (error instanceof ContractFault && error.code === "BudgetExceeded")
           return rejection(r, "budget", id + ": " + error.message);

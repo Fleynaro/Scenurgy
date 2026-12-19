@@ -69,3 +69,5 @@ geometry recognition for arbitrary third-party assets.
 and horizon massing. Use `timberAccess(params)` for local door, obstruction,
 passage and court coordinates. Transform those by the occurrence yaw and
 position; the centre of an asymmetric yard is not the front door.
+
+[Regional housing](regional.ts) returns explicitly requested walk-up defaults (`entranceSide: "front"`, `groundShop: "none"`, `interior: false`) in the verified occurrence even though the compact native recipe omits them. Opting into the [physical walk-up](../../russia/khrushchyovka/README.md#physical-interiors) retains its floors at every tier. The [game replay](../../../tests/integration/vector/building-walk.test.ts) uses these native batches.

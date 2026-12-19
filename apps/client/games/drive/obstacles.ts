@@ -1,3 +1,4 @@
+import { buildingContact } from "./building-contact";
 import { gymPlan } from "@scenurgy/buildings-pack/commercial/gym";
 import { marketPlan } from "@scenurgy/buildings-pack/commercial/passage";
 import type { Bounds, Instance, ProjectedMesh } from "@scenurgy/generation-pack";
@@ -140,6 +141,11 @@ function stairBlock(item: Placed, stair: WalkUpTread): GroundBlock {
  * @returns A stream of proxy boxes, with undefined yielding a staging budget checkpoint.
  * The tree's root/trunk, not foliage, owns clearance at vehicle height. */
 export function* obstacles(item: Placed, cache: EnvelopeCache): Generator<GroundBlock | undefined> {
+  const stock=yield* buildingContact(item);
+  if(stock){
+    yield* stock;
+    return;
+  }
   switch (item.classId) {
     case "terrain":
     case "water":
