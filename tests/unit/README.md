@@ -72,3 +72,7 @@ requires real provider buffers, not placeholder meshes.
 [Regional sections](regional-section.test.ts) checks walking clearance and slab holes in [regional floor plans](../../asset-packs/russia/interiors/README.md).
 
 [Structural cuts](structural-breach.test.ts) checks rotated volume conservation, walk-sized voids and brittle pane isolation in the [asset runtime](../../packages/asset-runtime/damage/README.md#physical-building-stock).
+
+[City projectile](city-projectile.test.ts) checks swept glass, foreground expiry,
+ground impacts, local contact coordinates and order independence at signed placements.
+Run `npx vitest run tests/unit/city-projectile.test.ts`.

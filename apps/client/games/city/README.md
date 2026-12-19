@@ -68,3 +68,13 @@ explicit interior buildings have surveyed room contacts. Crossing the street
 from the parked group leads to two open entrances. Reproduce the actual
 street-to-landing walk at all mesh tiers with
 `npx vitest run tests/integration/vector/city-district.test.ts`.
+
+### Projectile contact
+
+[Projectile integration](projectile.ts) advances one rocket on the same fixed
+clock as pedestrians. World metres remain independent of GPU origin changes.
+A swept three-axis slab query finds thin glazing even when neither endpoint
+lies inside it. Inverse placement maps the closest hit to builder space.
+The grade endpoint is a short-step approximation. Unsupported proxies stop
+the shot without authorizing structural cuts. See
+[the rotation and boundary tests](../../../../tests/unit/city-projectile.test.ts).
