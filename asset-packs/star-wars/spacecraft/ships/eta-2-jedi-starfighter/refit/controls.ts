@@ -39,10 +39,7 @@ export type Refinement = { readonly [K in keyof typeof controls]: number } & {
 };
 export type ActisParameters = Eta2Controls & Refinement & { readonly design: typeof actisDesign };
 const keys = Object.keys(controls) as (keyof typeof controls)[];
-export const defaults = Object.fromEntries(keys.map((key) => [key, controls[key][1]])) as Omit<
-  Refinement,
-  "collar"
->;
+export const defaults = Object.fromEntries(keys.map((key) => [key, controls[key][1]])) as Record<keyof typeof controls, number>;
 export const fields: readonly GalleryField[] = keys.map((key) => {
   const [label, , min, max, unit] = controls[key];
   const deck = key !== "struts" && key !== "taper";

@@ -1,19 +1,175 @@
-import {expect,it} from "vitest";
-import {eta2Gallery,eta2FlightGallery} from "../../../asset-packs/star-wars/spacecraft/ships/eta-2-jedi-starfighter/gallery";
-import type {Vec3} from "@scenurgy/contracts";
-const sub=(a:Vec3,b:Vec3):Vec3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const dot=(a:Vec3,b:Vec3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-function blocked(eye:Vec3,to:Vec3,a:Vec3,b:Vec3,c:Vec3){const d=sub(to,eye),u=sub(b,a),v=sub(c,a),h=cross(d,v),det=dot(u,h);if(Math.abs(det)<1e-10)return false;const rel=sub(eye,a),alpha=dot(rel,h)/det;if(alpha<0||alpha>1)return false;const q=cross(rel,u),beta=dot(d,q)/det;if(beta<0||alpha+beta>1)return false;const t=dot(v,q)/det;return t>1e-5&&t<.996;}
-for(const [i,card] of [eta2Gallery,eta2FlightGallery].entries())it("preserves pilot visibility of the complete screen in edition "+i,async()=>{
- const m=await card.buildGeometry!({...card.presets[0]!.values,astromech:false,detailedCockpit:true,lod:"near"},{geometryQuality:"ultra"});
- const eye=m.cameraLocations!.find(c=>c.id==="actis-instruments")!.eye;
- const point=(p:Float32Array,n:number):Vec3=>[p[3*n]!,p[3*n+1]!,p[3*n+2]!];
- for(const screen of m.meshes.filter(z=>z.part.startsWith("actis.live.screen."))){
-  const corners=Array.from(new Set(Array.from(screen.indices))).map(n=>point(screen.positions,n)),centre=[0,1,2].map(a=>corners.reduce((sum,c)=>sum+c[a]!,0)/corners.length) as [number,number,number];
-  const probes=[centre,...corners.map(v=>v.map((x,j)=>.86*x+.14*centre[j]!) as [number,number,number])];
-  for(const z of m.meshes){if(z===screen||z.opacity!==undefined&&z.opacity<.9||z.background)continue;const rows=z.surfaces??[{part:z.part,firstIndex:0,indexCount:z.indices.length}];
-   for(const s of rows){let hit=false;for(let j=s.firstIndex;j<s.firstIndex+s.indexCount;j+=3){const a=point(z.positions,z.indices[j]!),b=point(z.positions,z.indices[j+1]!),c=point(z.positions,z.indices[j+2]!);if(probes.some(t=>blocked(eye,t,a,b,c))){hit=true;break;}}expect(hit,screen.part+" hidden by "+s.part).toBe(false);}
+import { expect, it } from "vitest";
+import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
+import {
+  eta2Gallery,
+  eta2FlightGallery,
+} from "../../../asset-packs/star-wars/spacecraft/ships/eta-2-jedi-starfighter/gallery";
+import { nimbusGallery } from "../../../asset-packs/star-wars/spacecraft/ships/alpha3-vwing/gallery";
+import { delta7Gallery } from "../../../asset-packs/star-wars/spacecraft/ships/delta-7/gallery";
+import type { GalleryModel } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+type Tri = readonly [Vec3, Vec3, Vec3];
+type Surface = { name: string; tris: Tri[] };
+function surfaces(m: GalleryModel): Surface[] {
+  const result: Surface[] = [];
+  for (const z of m.meshes) {
+    if ((z.opacity ?? 1) < 0.9 || z.background) continue;
+    const point = (n: number): Vec3 => [
+      z.positions[n * 3]!,
+      z.positions[n * 3 + 1]!,
+      z.positions[n * 3 + 2]!,
+    ];
+    for (const s of z.surfaces ?? [{ part: z.part, firstIndex: 0, indexCount: z.indices.length }]) {
+      const rec: Surface = { name: s.part, tris: [] };
+      for (let j = s.firstIndex; j < s.firstIndex + s.indexCount; j += 3)
+        rec.tris.push([point(z.indices[j]!), point(z.indices[j + 1]!), point(z.indices[j + 2]!)]);
+      result.push(rec);
+    }
   }
- }
-},45000);
+  return result;
+}
+// Intersect an entire opaque triangle with the open pyramid between the
+// pilot eye and all four corners of the visible glass. A sliver that crosses
+// the display between sample rays is an occlusion too; trim touching edges
+// and coplanar seams by 0.02 mm, not by the width of a physical bezel.
+function aperture(rows: Surface[], eye: Vec3) {
+  const raw = rows.flatMap((r) => r.tris.flat()),
+    points = Array.from(new Map(raw.map((p) => [p.join(","), p])).values());
+  expect(points).toHaveLength(4);
+  const mid = mix(
+    points[0]!,
+    points.reduce(
+      (best, p) =>
+        dot(sub(p, points[0]!), sub(p, points[0]!)) >
+        dot(sub(best, points[0]!), sub(best, points[0]!))
+          ? p
+          : best,
+      points[0]!,
+    ),
+    0.5,
+  );
+  const ux = sub(points[0]!, mid),
+    normal = cross(sub(raw[1]!, raw[0]!), sub(raw[2]!, raw[0]!)),
+    v = cross(normal, ux),
+    angle = (p: Vec3) =>
+      Math.atan2(dot(sub(p, mid), v) / (Math.hypot(...normal) || 1), dot(sub(p, mid), ux));
+  points.sort((a, b) => angle(a) - angle(b));
+  const depth = dot(normal, sub(mid, eye));
+  const planes = points.map((a, i) => {
+    const n = cross(sub(a, eye), sub(points[(i + 1) % 4]!, eye)),
+      scale = Math.sign(dot(n, sub(mid, eye))) / Math.hypot(...n);
+    return (p: Vec3) => dot(n, sub(p, eye)) * scale - 0.00002;
+  });
+  planes.push(
+    (p) => dot(normal, sub(p, eye)) / depth - 0.00002,
+    (p) => 1 - dot(normal, sub(p, eye)) / depth - 0.00002,
+  );
+  return (tri: Tri) => {
+    let polygon: readonly Vec3[] = tri;
+    for (const distance of planes) {
+      const d = polygon.map(distance);
+      if (d.every((x) => x <= 0)) return false;
+      if (d.every((x) => x >= 0)) continue;
+      const out: Vec3[] = [];
+      for (let i = 0; i < polygon.length; i++) {
+        const j = (i + 1) % polygon.length,
+          a = polygon[i]!,
+          b = polygon[j]!,
+          da = d[i]!,
+          db = d[j]!;
+        if (da >= 0) out.push(a);
+        if (da >= 0 !== db >= 0) out.push(mix(a, b, da / (da - db)));
+      }
+      polygon = out;
+      if (polygon.length < 3) return false;
+    }
+    return polygon.some(
+      (p, i) =>
+        i > 1 &&
+        Math.hypot(...cross(sub(p, polygon[0]!), sub(polygon[i - 1]!, polygon[0]!))) > 1e-10,
+    );
+  };
+}
+function glass(all: Surface[]) {
+  const result = new Map<string, Surface[]>();
+  for (const r of all.filter((s) => s.name.includes(".live.screen.")))
+    result.set(r.name, [...(result.get(r.name) ?? []), r]);
+  return result;
+}
+function articulated(moving: Surface[], angles: readonly number[]): Surface[] {
+  const vertices = moving.flatMap((r) => r.tris.flat()),
+    field = (n: number) => vertices.map((p) => p[n]!),
+    pivot = new Vector3(
+      (Math.min(...field(0)) + Math.max(...field(0))) / 2,
+      Math.min(...field(1)),
+      (Math.min(...field(2)) + Math.max(...field(2))) / 2,
+    );
+  const q = Quaternion.RotationYawPitchRoll(angles[1]!, angles[0]!, angles[2]!);
+  const rotate = (p: Vec3): Vec3 => {
+    const x = new Vector3(...p).subtract(pivot);
+    x.rotateByQuaternionToRef(q, x);
+    x.addInPlace(pivot);
+    return [x.x, x.y, x.z];
+  };
+  return moving.map((r) => ({
+    name: r.name,
+    tris: r.tris.map((t) => [rotate(t[0]), rotate(t[1]), rotate(t[2])] as const),
+  }));
+}
+for (const [name, card, count] of [
+  ["actis-source", eta2Gallery, 2],
+  ["actis-flight", eta2FlightGallery, 2],
+  ["aethersprite", delta7Gallery, 3],
+  ["nimbus", nimbusGallery, 3],
+] as const)
+  it(
+    "keeps all complete illuminated faces clear for " + name,
+    async () => {
+      const m = await card.buildGeometry!(
+          { ...card.presets[0]!.values, detailedCockpit: true, lod: "near" },
+          { geometryQuality: "ultra" },
+        ),
+        eye = m.cameraLocations!.find((c) => c.id.endsWith("-instruments"))!.eye,
+        all = surfaces(m),
+        faces = glass(all);
+      expect(faces.size).toBe(count);
+      const optics = [...faces].map(([label, rows]) => ({ label, blocks: aperture(rows, eye) }));
+      for (const { label, blocks } of optics) {
+        const hits = all.filter((r) => r.name !== label && r.tris.some(blocks)).map((r) => r.name);
+        expect([...new Set(hits)], label).toEqual([]);
+      }
+      // Looking about changes the projection, not the eye. Test the swept handle
+      // envelope at neutral and opposing, simultaneous full input combinations.
+      for (const kind of ["stick", "throttle"] as const) {
+        const moving = all.filter((r) => r.name.includes(".live." + kind));
+        expect(moving.length).toBeGreaterThan(0);
+        const angles: number[][] = [];
+        if (kind === "stick")
+          for (const pitch of [-1, 0, 1])
+            for (const yaw of [-1, 0, 1])
+              for (const roll of [-1, 0, 1])
+                angles.push([pitch * 0.3, roll * 0.15, yaw * 0.28 + roll * 0.18]);
+        else for (const throttle of [-0.12, 0, 0.53]) angles.push([throttle, 0, 0]);
+        for (const a of angles) {
+          const moved = articulated(moving, a);
+          for (const { label, blocks } of optics) {
+            const hits = moved.filter((r) => r.tris.some(blocks)).map((r) => r.name);
+            expect(hits, label + " obscured at " + a.join(",")).toEqual([]);
+          }
+        }
+      }
+    },
+    60000,
+  );

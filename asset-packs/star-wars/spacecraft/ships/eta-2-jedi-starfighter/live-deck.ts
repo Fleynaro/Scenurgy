@@ -94,7 +94,10 @@ export function installActisDeck(model:GalleryModel, p:Settings, frame:Frame, lo
    g.set("cast");g.tube(f(0,-h*.31,-.034),at(x+side*.071,-.135,.045),.039,.028,detail);
   });
   const role=port?"radar":"target";
-  emit("actis.live.screen."+role,g=>{g.set("glass");g.sheet(n,f(-w/2,-h/2,.002),f(w/2,-h/2,.002),f(w/2,h/2,.002),f(-w/2,h/2,.002));});
+  emit("actis.live.screen."+role,g=>{g.set("glass");// The gasket and corner retainers overlap the optical substrate; the
+   // illuminated phosphor is the unobstructed aperture inside that trim.
+   const ax=w/2-.0045,ay=h/2-.0045;
+   g.sheet(n,f(-ax,-ay,.007),f(ax,-ay,.007),f(ax,ay,.007),f(-ax,ay,.007));});
   // Banks remain asymmetric: port has the recoil-isolated warning cluster;
   // starboard carries a pair of tall sealed pilot annunciators.
   for(const [i,t] of (port?["threat"]:["boost","damage"]).entries()){
@@ -103,7 +106,7 @@ export function installActisDeck(model:GalleryModel, p:Settings, frame:Frame, lo
    if(p.lights)emit("actis.live.lamp."+t,g=>{g.set(lamp);g.tube(f(bx,h*.67,.004),f(bx,h*.67,.009),.0085,.007,detail);});
   }
   const spacing=(p.gripSpacing-482)*.0005;
-  const px=side*((exact?.263:.330)+spacing),grip=at(px,exact?-.20:-.178,exact?-.22:-.14);
+  const px=side*((exact?.263:.330)+spacing),grip=at(px,exact?-.20:-.215,exact?-.22:-.14);
   const hand=(x:number,y:number,z:number)=>add(grip,[x,y,z]);
   emit(root+".gimbal",g=>{
     g.set("cast");g.tube(hand(0,-.013,0),hand(0,0,0),.037,.033,detail);

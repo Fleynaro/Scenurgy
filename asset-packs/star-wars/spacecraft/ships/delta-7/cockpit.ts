@@ -329,7 +329,7 @@ export function pilotTub(
     c = Math.cos(pitch),
     v = Math.sin(pitch);
   const panel = (x: number, y: number, z: number) =>
-    at(x, 0.276 + c * y - v * z, -1.694 + v * y + c * z);
+    at(x, (p.detailedCockpit ? 0.332 : 0.276) + c * y - v * z, -1.694 + v * y + c * z);
   block(
     put,
     "console",

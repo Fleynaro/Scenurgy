@@ -5,7 +5,7 @@ const base={...delta7Gallery.presets[0]!.values,astromech:false,detailedCockpit:
 const deck=(v:Record<string,string|number|boolean>={},quality:"eco"|"ultra"="ultra")=>delta7Gallery.buildGeometry({...base,...v},{geometryQuality:quality});
 it("serves three live optical cells under the historical bubble; never bakes fake radar ticks behind the glass",async()=>{
  const near=await deck(),mid=await deck({lod:"mid"}),eco=await deck({},"eco");
- const owners=(m:typeof near)=>m.meshes.flatMap(x=>x.surfaces??[{part:x.part,indexCount:x.indices.length}]);
+ const owners=(m:typeof near)=>m.meshes.flatMap<{readonly part:string;readonly indexCount:number}>(x=>x.surfaces??[{part:x.part,indexCount:x.indices.length}]);
  for(const m of [near,mid,eco]){
   const rows=owners(m);for(const n of ["radar","target","energy"])expect(rows.filter(s=>s.part==="aethersprite.live.screen."+n).reduce((k,s)=>k+s.indexCount,0)).toBe(6);
   for(const n of ["lamp.threat","lamp.damage","lamp.boost","stick","throttle"])expect(rows.some(s=>s.part==="aethersprite.live."+n)).toBe(true);

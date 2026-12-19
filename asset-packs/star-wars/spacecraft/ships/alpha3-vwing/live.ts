@@ -11,9 +11,10 @@ export function nimbusLive(p:P,f:Frame,put:Put,n:number){
   const at=f.at,plate=(x:number,y:number,d=0):Vec3=>at(x,y,-.55-d+.25*(y-.38));
   const top:Vec3=[0,1,.25],aft:Vec3=[0,.25,-1],max=1 as const;
   const screen=(kind:string,x:number,y:number,w:number,h:number)=>{
-    const origin=plate(x,y,.002), corner=(u:number,v:number)=>add(origin,[u,v,v*.25]);
+    const origin=plate(x,y,.012), corner=(u:number,v:number)=>add(origin,[u,v,v*.25]);
     put("nimbus.live.screen."+kind,"screen","nimbus.cast",origin,"black",m=>{
-      m.sheet(aft,corner(-w/2,-h/2),corner(w/2,-h/2),corner(w/2,h/2),corner(-w/2,h/2));
+      const ax=w/2-.003,ay=h/2-.003;
+      m.sheet(aft,corner(-ax,-ay),corner(ax,-ay),corner(ax,ay),corner(-ax,ay));
     },max);
   };
   if(p.displays){
@@ -33,7 +34,7 @@ export function nimbusLive(p:P,f:Frame,put:Put,n:number){
     }
     // Deep asymmetric hood keeps the optical display legible under the
     // glazed nose. The rounded shoulders also carry inspection fasteners.
-    box(put,"nimbus.optic.visor","lip","nimbus.cast","dark",plate(-.182,.516,.039),[.31,.016,.099],1,-.12);
+    box(put,"nimbus.optic.visor","lip","nimbus.cast","dark",plate(-.182,.538,.016),[.31,.016,.039],1,-.12);
     for(const d of [-1,1]){
       box(put,"nimbus.optic.ear"+String(d+1),"lip","nimbus.cast","dark",plate(-.182+d*.148,.454,.025),[.014,.146,.069],1,.245);
     }
@@ -58,13 +59,17 @@ export function nimbusLive(p:P,f:Frame,put:Put,n:number){
   // An angular single column resembling the V-wing's swept planform: a
   // kinked central shaft, broad palm and a side thumb rest. Unlike the
   // Actis it is a *centre* stick; the throttle is a gated port quadrant.
-  const sb=f.at(0,-.107,-.739),atStick=(x:number,y:number,z:number)=>add(sb,[x,y,z]);
+  const sb=f.at(0,-.107,-.805),atStick=(x:number,y:number,z:number)=>add(sb,[x,y,z]);
   box(put,"nimbus.gimbal","rail","tub","dark",add(sb,[0,-.01,0]),[.123,.042,.137],1);
-  put("nimbus.live.stick","lever","nimbus.gimbal",sb,"steel",m=>{
-    m.tube(atStick(0,0,0),atStick(0,.32,.045),.024,.018,m.n(n,10,6));
-    m.tube(atStick(0,.32,.045),atStick(.015,.508,.003),.018,.021,m.n(n,10,6));
+  // A rigid raised transmission column ends at the physical gimbal. Only
+  // the upper grip pivots; rotating the entire floor column sweeps the radar.
+  const knuckle=atStick(0,.185,.029);
+  rod(put,"nimbus.column","rail","nimbus.gimbal","dark",sb,knuckle,.031,1,.022);
+  put("nimbus.live.stick","lever","nimbus.gimbal",knuckle,"steel",m=>{
+    m.tube(knuckle,atStick(0,.254,.045),.024,.018,m.n(n,10,6));
+    m.tube(atStick(0,.254,.045),atStick(.015,.374,.003),.018,.021,m.n(n,10,6));
   },1);
-  const palm=atStick(.015,.535,-.011);
+  const palm=atStick(.015,.401,-.011);
   rod(put,"nimbus.live.stick.palm","grip","nimbus.live.stick","black",add(palm,[-.008,-.028,.012]),add(palm,[.017,.084,-.014]),.032,1,.027);
   rod(put,"nimbus.live.stick.thumb","switch","nimbus.live.stick","marker",add(palm,[.011,.052,-.007]),add(palm,[.041,.055,-.01]),.013,1,.01);
   const x=-.101-.001*p.grips/2, tc=at(x,.274,-.708);

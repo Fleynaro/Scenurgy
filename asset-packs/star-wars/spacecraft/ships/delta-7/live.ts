@@ -15,7 +15,8 @@ export function aetherspriteDisplay(put:Put, n:number, panel:(x:number,y:number,
   // Unlike the stock fixed pointer/bar meshes, only the front glass is an
   // emissive render recipient; no brass trim receives a scanline texture.
   put("aethersprite.live.screen."+role,"instrument",id,at(0,0,.001),"dark",m=>{
-    m.sheet(out,at(-w/2,-h/2,.001),at(w/2,-h/2,.001),at(w/2,h/2,.001),at(-w/2,h/2,.001));
+    const ax=w/2-(n===1?.01:.0045),ay=h/2-(n===1?.01:.0045);
+    m.sheet(out,at(-ax,-ay,.009),at(ax,-ay,.009),at(ax,ay,.009),at(-ax,ay,.009));
   },1);
   put("aethersprite."+role+".retainer","fixture",id,at(0,0,0),n===1?"brass":"steel",m=>{
     const radial=m.n(quality==="ultra"?42:quality==="high"?30:16,14,6);
@@ -40,11 +41,14 @@ export function aetherspriteDisplay(put:Put, n:number, panel:(x:number,y:number,
 export function aetherspriteControls(f:Frame,put:Put,quality:GalleryGeometryQuality){
   const {at}=f,root=at(0,-.196,-2.015);
   block(put,"aethersprite.gaiter","gasket","tub","graphite",add(root,[0,-.01,0]),[.123,.042,.154],1);
-  put("aethersprite.live.stick","control","tub",root,"steel",m=>{
-    m.tube(root,at(0,.136,-1.99),.024,.019,m.n(22,9,5));
-    m.tube(at(0,.136,-1.99),at(0,.222,-2.029),.019,.025,m.n(22,9,5));
+  // The lower shaft is fixed to the tub. Banking rotates the hoop on its
+  // upper trunnion, not on the bottom of a half-metre floor riser.
+  const trunnion=at(0,.136,-1.99);
+  pipe(put,"aethersprite.yoke.pedestal","brace","tub","cast",root,trunnion,.026,1,.022);
+  put("aethersprite.live.stick","control","tub",trunnion,"steel",m=>{
+    m.tube(at(0,.136,-1.99),at(0,.157,-2.057),.019,.025,m.n(22,9,5));
   },1);
-  const hoop=(t:number):Vec3=>at(.218*Math.sin(t),.319-.096*Math.cos(t),-2.03-.033*(1-Math.cos(t)));
+  const hoop=(t:number):Vec3=>at(.218*Math.sin(t),.254-.096*Math.cos(t),-2.058-.033*(1-Math.cos(t)));
   put("aethersprite.live.stick.hoop","control","aethersprite.live.stick",hoop(0),"graphite",m=>{
     const steps=m.n(quality==="ultra"?28:quality==="high"?22:14,12,6);
     for(let i=0;i<steps;i++)m.tube(hoop(-1.68+3.36*i/steps),hoop(-1.68+3.36*(i+1)/steps),.017,.017,m.n(18,9,5),false);

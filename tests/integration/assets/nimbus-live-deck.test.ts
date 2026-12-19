@@ -7,7 +7,7 @@ describe("installed Nimbus optical repeater",()=>{
  it("tracks the parked keel; keeps auxiliaries distinct from the radar, and stock and Far clean",async()=>{
  const near=await build({detailedCockpit:true}),eco=await build({detailedCockpit:true},"eco");
  const parked=await build({detailedCockpit:true,park:100}),mid=await build({detailedCockpit:true,lod:"mid"});
- const cooked=(m:typeof near)=>m.meshes.flatMap(row=>row.surfaces??[{part:row.part,indexCount:row.indices.length}]);
+ const cooked=(m:typeof near)=>m.meshes.flatMap<{readonly part:string;readonly indexCount:number}>(row=>row.surfaces??[{part:row.part,indexCount:row.indices.length}]);
  for(const m of [near,eco,mid,parked]){
    const rows=cooked(m);for(const word of ["radar","systems","energy"]){const face=rows.filter(s=>s.part==="nimbus.live.screen."+word); expect(face.reduce((n,s)=>n+s.indexCount,0)).toBe(6);}
    expect(rows.find(s=>s.part==="nimbus.live.stick")).toBeTruthy();expect(rows.find(s=>s.part==="nimbus.live.throttle")).toBeTruthy();
