@@ -70,6 +70,7 @@
     "./levels/invisible-hand/kit": "./levels/invisible-hand/kit/index.ts",
     "./props/invisible-hand/walk-in-console": "./props/invisible-hand/walk-in-console/index.ts",
     "./props/invisible-hand": "./props/invisible-hand/index.ts",
+    "./levels/theed-city": "./levels/naboo/theed-city/index.ts",
     "./levels/theed-palace": "./levels/naboo/theed-palace/index.ts",
     "./levels/theed-palace-interiors": "./levels/naboo/theed-palace/interiors/index.ts",
     "./levels/theed-palace-interiors/materials": "./levels/naboo/theed-palace/interiors/kit/materials.ts",
