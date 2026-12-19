@@ -51,7 +51,7 @@ reconstructed. In Models choose **Радужная · сквозные доро�
 Three saved panorama station bearings (2612, 2615 and 2618) support a visible
 43 m continuation of the street-facing line: corrugated brown sections, a
 galvanized repair, timber leaves and an open paved approach to the wooden
-gate. The gravel blend and undergrowth close the previous verge by its last
+gate and the visible braced pole. The gravel blend and undergrowth close the previous verge by its last
 reference cross-section. Cell ownership is by piece; compiled road vertices
 are unchanged. Private rear fences, the partly hidden last return and lot
 boundaries have not been inferred. The corridor has no continuous raised

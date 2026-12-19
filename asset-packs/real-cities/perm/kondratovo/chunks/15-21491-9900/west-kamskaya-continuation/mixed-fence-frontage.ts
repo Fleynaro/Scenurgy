@@ -56,7 +56,7 @@ export const mixedFrontageEvidence={stations:evidenceStation,spans:intervals};
 export function drawMixedFenceFrontage(s:Survey,cell?:string):void{
  const near=s.lod==="near",far=s.lod==="far";
  for(const [i,[kind,a,b]] of intervals.entries()){
-  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),u:XZ=[dx/len,dz/len],n:XZ=[u[1],-u[0]];
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),u:XZ=[dx/len,dz/len],n:XZ=[-u[1],u[0]]; // caps and ribs face the public carriageway
   const mid=at(a,b,.5),who=owner(...mid);if(cell!==undefined&&cell!==who)continue;
   const k=key+"span"+i+".",[h,ink,step]=appearance[kind];
   const pt=(t:number,y:number,d=0):XYZ=>[a[0]+t*u[0]+d*n[0],y,a[1]+t*u[1]+d*n[1]];
@@ -86,6 +86,13 @@ export function drawMixedFenceFrontage(s:Survey,cell?:string):void{
    s.quad(k+"ground"+j,kind==="gate"?"observedWoodGateApproach":"observedKamskayaUncurbedVerge",
     kind==="gate"?"weatheredGaragePaving":"vergeDirtTread",p(A,E),p(B,F),p(B,V),p(A,W),[0,1,0]);
   }
+ }
+ // The near pole and its visible brace are part of the gate-side framing.
+ // Do not guess its upstream cables, conductors or other unobserved poles.
+ if(cell===undefined||cell===owner(-308.42,1158.95)){
+  s.rod(key+"pole-foot","observedKamskayaPoleFoot","stone",[-308.42,.02,1158.95],[-308.42,1.79,1158.95],.14,.13,far?4:8);
+  s.rod(key+"pole","observedKamskayaWoodPole","kamskayaSilverTimber",[-308.42,1.77,1158.95],[-308.47,6.91,1158.86],.114,.089,far?4:8);
+  s.rod(key+"brace","observedKamskayaPoleBrace","kamskayaSilverTimber",[-307.91,.05,1160.00],[-308.39,5.04,1159.01],.093,.071,far?4:7);
  }
  for(const [j,[x,z,w,h,ch]] of foliage.entries()){
   if(cell!==undefined&&cell!==owner(x,z))continue;

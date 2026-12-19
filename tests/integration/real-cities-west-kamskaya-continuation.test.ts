@@ -162,7 +162,7 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    let cross=0;
    for(const tri of patches)for(const road of [...roads,...nearby])cross+=triOverlap(tri,road);
    expect(cross).toBeLessThan(1e-8);
-   const hardware=toFaces(f,["real-cities:observedKamskayaWoodGate","real-cities:observedGalvanizedFence","real-cities:observedNeighborFence"]);
+   const hardware=toFaces(f,["real-cities:observedKamskayaWoodGate","real-cities:observedGalvanizedFence","real-cities:observedNeighborFence","real-cities:observedKamskayaPoleFoot","real-cities:observedKamskayaPoleBrace"]);
    let roadOverlap=0;
    for(const tri of hardware)for(const road of roads)roadOverlap+=triOverlap(tri,road);
    expect(roadOverlap).toBeLessThan(1e-8);
