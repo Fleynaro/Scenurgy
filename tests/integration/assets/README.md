@@ -77,3 +77,5 @@ of a world generator.
 three real drawing tiers, [per-engine light separation](space-fixture-lighting.test.ts),
 the [game boundary and reset](space-fixture-stage.test.ts), the final shield
 receipt, sibling aliases, deterministic replay and independent score state.
+
+[Russian walk-up tests](russia-khrushchyovka.test.ts) exercise opted-in openings, stair stock, semantic slots, camera ownership and damage alongside [exterior placement](russia-housing-layout.test.ts).

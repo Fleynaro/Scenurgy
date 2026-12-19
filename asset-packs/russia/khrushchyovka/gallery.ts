@@ -14,7 +14,7 @@ function example(
   seed: number,
   pins: Partial<Block>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeBlock(pins), seed, lod: "near" } };
+  return { name, description, values: { entranceSide:"front",groundShop:"none",interior:false,...decodeBlock(pins), seed, lod: "near" } };
 }
 const presets = [
   example(
@@ -205,7 +205,7 @@ async function build(
   ]);
   const { d } = survey(p, seed, level, true, undefined, streetRelief, pedestrianPrivacy);
   if (lowerGuards) (await import("./low-guards")).addLowOpenGuards(d, p);
-  const model = project(
+  const projection = project(
     d,
     substances(p),
     palette(p),
@@ -223,9 +223,11 @@ async function build(
       "Length (m)": Number(((2 * p.bays * p.bayWidth + p.coreWidth) * p.sections).toFixed(2)),
     },
     pigment(d, p),
-    damage ? new Set(["occupied"]) : undefined,
+    damage && !p.interior ? new Set(["occupied"]) : undefined,
     { ...p, localizedRepairs: p.roof === "flat" },
+    p.interior,
   );
+  const model=p.interior?{...projection,cameraLocations:(await import("./interior")).walkUpViews(p)}:projection;
   // Only installed lenses are controllable. Do not brighten the trim sharing
   // their source batch, adjacent entrances, or the canopy material. Damage
   // removes live ownership of fractured lamp fragments in this inspection mode.
@@ -297,7 +299,7 @@ const card: GalleryBuilder = {
   name: "Khrushchyovka · Хрущёвка",
   category: "Residential buildings",
   description:
-    "From precast panel blocks to pitched brick walk-ups. Compose stair sections, joinery, tenant retrofits, roof services, palette and wear. Exterior with optically suggested rooms.",
+    "From precast panel blocks to pitched brick walk-ups. Compose stair sections, joinery, tenant retrofits, roof services, palette and wear. Optional stairs and unfurnished apartments on every storey.",
   tags: [
     "Khrushchevka",
     "Khrushchovka",
@@ -339,4 +341,7 @@ const card: GalleryBuilder = {
   presets,
   build,
 };
-export default [withGalleryFracture(card, { buildEnabled: (values) => build(values, true) })];
+const compatible: GalleryBuilder = {...card,previousSettings:[{
+  fields:card.fields.filter(f=>f.key!=="interior"),additions:{interior:false},alsoDestructible:true
+}]};
+export default [withGalleryFracture(compatible, { buildEnabled: (values) => build(values, true) })];

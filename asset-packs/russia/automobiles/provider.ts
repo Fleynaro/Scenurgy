@@ -227,7 +227,7 @@ export function roadFabricator<P extends object, T>(
 
   /** @param pin - Catalog verified by the host. @returns A strict codec and a fresh provider per invocation. */
   function link(pin: PackPin) {
-    if (pin.namespace !== "russia" || pin.version !== "1.0.0")
+    if (pin.namespace !== "russia" || (pin.version !== "1.0.0" && pin.version !== "1.1.0"))
       throw RangeError("Unknown Russia car edition");
     return linkAssetProvider<P, Recipe<P>, BuiltAsset, never>({
       pin,

@@ -60,3 +60,7 @@ The [public package](index.ts) exports the operation catalog and typed providers
 4. The [Models projection](architecture.ts) uses one already-culled survey. It adds intrinsic tint by paint lot, pane keys, real leaf controls where declared, and optional inspection-only fracture responses for actual physical components. Only the builder may nominate closed occupied cores. Terrain, lighting and material quality belong to the shared [Babylon display](../../apps/client/gallery/rendering/README.md).
 
 [Interior planning](interiors/README.md) owns the local stair and room geometry for measured regional sections.
+
+## Physical entrance edition
+
+[Catalog 1.1](index.ts) appends room types and an entry contract. The retained 1.0 edition keeps its original symbol order and accepts closed recipes. Vehicle operations share unchanged stock across these editions. [ShellBuilder](provider.ts) only publishes access for an opted-in family with measured openings. See the [walk-up controls and evidence](khrushchyovka/README.md#physical-interiors).

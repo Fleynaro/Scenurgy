@@ -72,6 +72,11 @@ export const khrushchyovka = {
     "ResidentialBay",
     "PanelJoint",
   ],
+  // Reserve the inner width between the swung leaf and the latch jamb.
+  access: (p: Block) =>
+    p.interior
+      ? { doorWidth: p.doorWidth - 0.1, doorHeight: 2.04, wallThickness: 0.29 }
+      : undefined,
   decode: decodeBlock,
   survey,
   substances,

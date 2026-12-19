@@ -140,7 +140,11 @@ it("all measured bounds enclose actual Native meshes, and each Near/Mid/Far has 
     costs[r.kind] = [];
     let prior = Infinity;
     for (const lod of ["near", "mid", "far"] as const) {
-      const m = await card.build(checkedGalleryValues(card, { ...r.params, lod, seed: 40721, destructible: false }));
+      // Regional recipes omit disabled optional controls to preserve historical
+      // pins. Models validates a complete form, including those explicit defaults.
+      const options = r.kind === "khrushchyovka"
+        ? { groundShop: "none", entranceSide: "front", interior: false } : {};
+      const m = await card.build(checkedGalleryValues(card, { ...options, ...r.params, lod, seed: 40721, destructible: false }));
       const parts = new Set(m.meshes.flatMap((b) => (b.surfaces ?? []).map((s) => s.part)));
       for (const e of q.entries) for (const leaf of e.leaves) expect(parts.has(leaf)).toBe(true);
       // Batched vertex resources and emitted primitives are independent

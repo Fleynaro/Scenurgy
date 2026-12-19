@@ -69,7 +69,12 @@ export interface BuildingSurvey {
  * @returns The same two folded leaves' clearance for SDK and embedded
  * stocks. Closed exterior editions must never advertise this capability. */
 export function buildingEntry(
-  p: { readonly interior: boolean; readonly doorWidth: number; readonly wallThickness: number },
+  p: {
+    readonly interior: boolean;
+    readonly doorWidth: number;
+    readonly doorHeight?: number;
+    readonly wallThickness: number;
+  },
   { id, position, yaw }: BuildingSurvey["entries"][number],
   vocabulary: Vocabulary = houses,
 ): AttachmentPort {
@@ -84,7 +89,7 @@ export function buildingEntry(
     pose: { position, rotation: rotation({ rotateY: yaw }) },
     clearance: {
       min: [-p.doorWidth / 2, 0, -p.wallThickness],
-      max: [p.doorWidth / 2, 2.25, 0.12],
+      max: [p.doorWidth / 2, p.doorHeight ?? 2.25, 0.12],
     },
   };
 }
@@ -124,6 +129,7 @@ export function compileBuilding(
   p: {
     readonly interior: boolean;
     readonly doorWidth: number;
+    /** Clear head height in metres. Existing folded portals use 2.25 m. */ readonly doorHeight?: number;
     readonly wallThickness: number;
     readonly abandonment: number;
   },

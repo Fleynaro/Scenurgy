@@ -38,6 +38,14 @@ unqualified Far or malformed stair stock. This does not establish access to
 unmodeled interiors or close the project-wide runtime authority issue.
 
 
+2026-12-19, F01 remains IN_PROGRESS. The [section planner](../asset-packs/russia/interiors/README.md)
+(d907e0889) and the [walk-up survey](../asset-packs/russia/khrushchyovka/README.md#physical-interiors)
+replace the single occupied volume on opt-in. The Models presets had omitted two
+required defaults, preventing the gallery matrix from starting. Complete form
+values now coexist with compact native defaults. The [tests](../tests/integration/assets/russia-khrushchyovka.test.ts)
+check entrance clearance and SDK stair contacts. A playable city still needs
+matching instance collision, loss of support and bounded damage updates.
+
 ### F02
 
 **Context does not rewrite intrinsic facts · OPEN.** Building or room

@@ -1,3 +1,4 @@
+import { installWalkUp } from "./interior";
 import { roofAccess } from "./roof-access";
 import { Draft, type V } from "@scenurgy/buildings-pack/houses/draft";
 import type { BuildingSurvey } from "@scenurgy/buildings-pack/architecture";
@@ -412,8 +413,7 @@ function endWall(e: Elevation, p: Block, side: string) {
 
 /** Produce just the requested worker stock. Provider preparation calls this
  * without live controls to measure three schedules; Models calls it once.
- * The opaque internal mass represents occupied, unmapped flats, not rooms.
- * No imaginary passage or per-window collider is generated.
+ * Optional mapped rooms replace both the occupied mass and its single bearing.
  * @param pedestrianPrivacy - World-only optical programme on the ordinary primary ground panes. */
 export function survey(
   p: Block,
@@ -439,7 +439,7 @@ export function survey(
   );
   // A closed backing core for the unmodelled rooms, inset to preserve recesses.
   // One conservative contact envelope includes the thin facade and its glazing.
-  d.box(
+  if (!p.interior) d.box(
     "occupied",
     "ExteriorWall",
     "stone",
@@ -457,8 +457,8 @@ export function survey(
   return {
     d,
     area: width * p.depth * p.floors,
-    entries: [],
-    bearings: [
+    entries: p.interior ? installWalkUp(d,p,signal) : [],
+    bearings: p.interior ? [] : [
       { id: "occupied", center: [0, p.plinth + height / 2, 0], size: [width, height, p.depth] },
     ],
   };

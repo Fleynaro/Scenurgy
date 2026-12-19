@@ -1,5 +1,5 @@
 import type { AssetProviderPack } from "@scenurgy/asset-sdk";
-import type { SymbolDefinition } from "@scenurgy/contracts";
+import type { PackPin, SymbolDefinition } from "@scenurgy/contracts";
 import { finishes } from "@scenurgy/buildings-pack/houses/draft";
 import { key, paint } from "./architecture";
 import { khrushchyovka, linkKhrushchyovka } from "./khrushchyovka";
@@ -81,7 +81,7 @@ const values = [
 ];
 /** Explicit catalog for hosts installing these operations. Models discovers
  * gallery.ts separately; no planner or World registration is implied. */
-export const russiaManifest = {
+export const legacyRussiaManifest1_0 = {
   schemaVersion: 1,
   namespace: "russia",
   version: "1.0.0",
@@ -109,30 +109,62 @@ export const russiaManifest = {
     ),
   ],
 } as const;
+// Keep the exterior edition byte-for-byte available for saved catalog pins.
+const additions = [
+  "Apartment",
+  "Stairwell",
+  "OfficeSuite",
+  "Partition",
+  "Skirting",
+  "GroundFloorGrocery",
+  "ShopDoor",
+  "ShopWindow",
+  "ShopJoinery",
+  "ShopSill",
+  "ShopSign",
+  "SignLetter",
+  "ShopHandrail",
+  "ShopHandrailPost",
+  "ServiceCabinet",
+  "DripCap",
+  "DrainInlet",
+];
+export const russiaManifest = {
+  ...legacyRussiaManifest1_0,
+  version: "1.1.0",
+  symbols: [
+    ...legacyRussiaManifest1_0.symbols,
+    ...additions
+      .filter((label) => !types.has(label))
+      .map((label): SymbolDefinition => ({ id: key(label), kind: "type", label })),
+    { id: key("entry"), kind: "value", label: "Clear building entrance" } as const,
+  ],
+} as const;
+
+/** @param pin - Verified housing or vehicle catalog. @returns The same operations in both editions. */
+const link = (pin: PackPin) => [
+  linkKhrushchyovka(pin),
+  linkBrezhnevka(pin),
+  linkStalinka(pin),
+  linkIzba(pin),
+  linkGarages(pin),
+  linkHistoric(pin),
+  linkChurch(pin),
+  linkSaintBasil(pin),
+  linkShoppingCentre(pin),
+  linkTvTower(pin),
+  linkTheatre(pin),
+  linkCivic(pin),
+  linkSkyscrapers(pin),
+  linkVaz2105(pin),
+  linkVaz2108(pin),
+  linkVaz2110(pin),
+  linkVaz2114(pin),
+  linkVaz2105Survey(pin),
+  linkLadaNiva(pin),
+  linkZil(pin),
+];
 export const russiaPack = {
-  current: {
-    manifest: russiaManifest,
-    link: (pin) => [
-      linkKhrushchyovka(pin),
-      linkBrezhnevka(pin),
-      linkStalinka(pin),
-      linkIzba(pin),
-      linkGarages(pin),
-      linkHistoric(pin),
-      linkChurch(pin),
-      linkSaintBasil(pin),
-      linkShoppingCentre(pin),
-      linkTvTower(pin),
-      linkTheatre(pin),
-      linkCivic(pin),
-      linkSkyscrapers(pin),
-      linkVaz2105(pin),
-      linkVaz2108(pin),
-      linkVaz2110(pin),
-      linkVaz2114(pin),
-      linkVaz2105Survey(pin),
-      linkLadaNiva(pin),
-      linkZil(pin),
-    ],
-  },
+  current: { manifest: russiaManifest, link },
+  retained: [{ manifest: legacyRussiaManifest1_0, link }],
 } satisfies AssetProviderPack;

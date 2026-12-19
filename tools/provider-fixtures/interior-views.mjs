@@ -1,0 +1,98 @@
+import { renderContactSheet } from "./contact-sheet.ts";
+import { chromium } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+// Use the running Vite workspace so the actual lazy cards, shaders and
+// renderer resolve through the same module graph as the Models workbench.
+const [pack, model, index = "0"] = process.argv.slice(2);
+if (![pack, model].every((v) => v && /^[a-z0-9-]+$/u.test(v)) || !/^\d+$/u.test(index))
+  throw Error("Expected pack, model and optional preset index");
+const out = resolve("test-results", "interiors", pack, model, index);
+await mkdir(out, { recursive: true });
+const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+try {
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  page.on("pageerror", (error) => console.error(error));
+  page.on("console", (event) => {
+    if (event.type() === "error") console.error(event.text());
+  });
+  await page.route("**/interior-fixture.html", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<body style="margin:0"><canvas style="width:800px;height:500px"></canvas></body>',
+    }),
+  );
+  await page.goto("http://127.0.0.1:5186/interior-fixture.html");
+  const source = "/@fs/" + resolve("asset-packs", pack, model, "gallery.ts").replaceAll("\\", "/");
+  await page.evaluate(
+    async ({ source, index }) => {
+      const [{ createViewer }, { default: cards }] = await Promise.all([
+        import("/gallery/rendering/index.ts"),
+        import(source),
+      ]);
+      const canvas = document.querySelector("canvas");
+      const viewer = createViewer(canvas, () => {});
+      viewer.setOptions({
+        light: "studio",
+        grid: false,
+        wireframe: false,
+        rotate: false,
+        isolate: false,
+        intensity: 1,
+        quality: "hd",
+      });
+      const card = cards[0];
+      window.install = async (lod) => {
+        const m = await card.build({ ...card.presets[Number(index)].values, interior: true, lod });
+        viewer.setModel(m, true);
+        await viewer.draw();
+        return {
+          locations: viewer.cameraLocations.map((x) => x.id),
+          triangles: m.meshes.reduce((n, b) => n + b.indices.length / 3, 0),
+          bytes: m.meshes.reduce(
+            (n, b) =>
+              n +
+              b.positions.byteLength +
+              b.normals.byteLength +
+              b.indices.byteLength +
+              (b.colors?.byteLength ?? 0),
+            0,
+          ),
+          draws: viewer.reviewStats().drawCalls,
+        };
+      };
+      window.paint = async (view) => {
+        if (viewer.cameraLocations.some((x) => x.id === view)) viewer.cameraLocation(view);
+        else viewer.camera(view);
+        await viewer.draw();
+        return canvas.toDataURL("image/png").split(",")[1];
+      };
+      window.release = () => viewer.dispose();
+    },
+    { source, index },
+  );
+  const images = [];
+  for (const lod of ["near", "mid", "far"]) {
+    const stats = await page.evaluate((lod) => window.install(lod), lod);
+    console.log(lod, stats);
+    for (const view of ["front", "back", "left", "right", "perspective", ...stats.locations]) {
+      const bytes = await page.evaluate((view) => window.paint(view), view);
+      const file = lod + "-" + view + ".png",
+        data = Buffer.from(bytes, "base64");
+      await writeFile(resolve(out, file), data);
+      images.push({
+        file,
+        provider: model,
+        family: lod,
+        view,
+        width: data.readUInt32BE(16),
+        height: data.readUInt32BE(20),
+      });
+    }
+  }
+  await page.evaluate(() => window.release());
+  await renderContactSheet(out, images, pack + " / " + model + " / " + index + " / HD studio");
+} finally {
+  await browser.close();
+}

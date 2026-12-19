@@ -4,6 +4,11 @@ import { ContractFault } from "@scenurgy/contracts";
 import { range, m, count, colour, choice } from "../fields";
 
 const structure = {
+  interior: {
+    kind: "toggle",
+    label: "Build walkable interiors",
+    initial: false as boolean,
+  } as const,
   sections: count("Entrance sections", 3, 1, 8),
   floors: count("Storeys", 5, 2, 6),
   bays: count("Apartment bays per side of stair", 2, 1, 4),
@@ -122,7 +127,8 @@ const schema = {
 /** Parameter record after admission. Counts, swatches and intrinsic choices use the same wire values in both contexts. */
 type BuildingFields = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
 /** Disabled optional programmes are omitted to preserve ordinary packet and cache keys. */
-export type Block = Omit<BuildingFields, "groundShop" | "entranceSide"> & {
+export type Block = Omit<BuildingFields, "groundShop" | "entranceSide" | "interior"> & {
+  /** Opt-in physical rooms replace the occupied core at all LODs. */ readonly interior?: boolean;
   readonly groundShop?: BuildingFields["groundShop"];
   readonly entranceSide?: BuildingFields["entranceSide"];
 };
@@ -138,14 +144,18 @@ export const fields: readonly GalleryField[] = Object.entries({
   "Ground-floor use": storefront,
   Palette: paint,
 }).flatMap(([group, pins]) =>
-  Object.entries<(typeof schema)[keyof BuildingFields]>(pins).map(([key, { initial, ...field }]) => ({
-    ...field,
-    key,
-    group,
-    help:
-      "Default: " +
-      ("display" in field ? "#" + Number(initial).toString(16).padStart(6, "0") : String(initial)),
-  })),
+  Object.entries<(typeof schema)[keyof BuildingFields]>(pins).map(
+    ([key, { initial, ...field }]) => ({
+      ...field,
+      key,
+      group,
+      help:
+        "Default: " +
+        ("display" in field
+          ? "#" + Number(initial).toString(16).padStart(6, "0")
+          : String(initial)),
+    }),
+  ),
 );
 const base = Object.fromEntries(Object.entries(schema).map(([k, d]) => [k, d.initial]));
 /** @param source - Sparse user request; reject misspellings, non-finite inputs and fractional counts.
@@ -155,8 +165,10 @@ export function decodeBlock(source: unknown): Block {
     throw new ContractFault("InvalidAsset", "/russia", "Expected building parameters");
   try {
     const decoded = checkedGalleryValues({ fields }, { ...base, ...source }) as BuildingFields;
-    const { entranceSide, ...ordinary } = decoded;
-    const facing = entranceSide === "front" ? ordinary : decoded;
+    const { interior, ...exterior } = decoded;
+    const complete = interior ? decoded : exterior;
+    const { entranceSide, ...ordinary } = complete;
+    const facing = entranceSide === "front" ? ordinary : complete;
     const { groundShop, ...domestic } = facing;
     // Disabled optional programmes leave native packets and cache keys
     // unchanged. Destructuring preserves all surviving field order.

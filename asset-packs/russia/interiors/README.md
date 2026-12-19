@@ -9,3 +9,5 @@ Each stair interval rises in pairs of equal flights. Rounding the half-rise up t
 Work and stock scale with storeys times room and stair count. The planner refuses invalid dimensions and out-of-range spans before allocation. Callers must still enforce their packet and SDK budgets. It does not infer a floor from a facade, provide a lift or establish access in a game by itself.
 
 Run `npx vitest run tests/unit/regional-section.test.ts` for [clearance, area and negative probes](../../../tests/unit/regional-section.test.ts).
+
+[Installation](install.ts) maps the plan to Draft boxes, adds stair waists beneath the treads, wall-mounted handrails, door surrounds, skirting and a painted dado. The [walk-up adapter](../khrushchyovka/interior.ts) supplies the facade transform, finishes and party walls. No collision boxes are derived from inclined trim. The stair treads supply the physical stepping surface.

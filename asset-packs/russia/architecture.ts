@@ -27,6 +27,7 @@ export const paint = (role: Finish) => key("finish." + role);
  * @param tint - Optional paint lot multiplier in linear space. No illumination.
  * @param solidCores - Exact closed stock where occupied flats are intentionally unmodeled.
  * @param roofing - Optional metal sheet or membrane installation lots.
+ * @param rooms - Physical rooms replace synthetic room charts behind glazing.
  * @returns Ordered per-slot picks, not one Babylon draw for every opening.
  */
 export function project(
@@ -40,9 +41,11 @@ export function project(
   tint?: (shape: Shape) => number,
   solidCores?: ReadonlySet<string>,
   roofing?: RoofLots,
+  rooms = false,
 ): GalleryModel {
   const owners = new Map(d.shapes.map((s) => [slot(s), s]));
-  const aperture = apertures(d, destructible, program);
+  // Transparent room glazing already exposes the physical space behind it.
+  const aperture = apertures(d, destructible || rooms, program);
   const rolls = roofing ? roofLots(d, roofing, palette.roof.stock === "asphalt") : undefined;
   const meshes = mesh(d, undefined, rolls?.sections).map((batch): GalleryMesh => {
     let colors: Float32Array | undefined;

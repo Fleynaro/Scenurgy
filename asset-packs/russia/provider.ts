@@ -16,8 +16,7 @@ import type { Finish } from "@scenurgy/buildings-pack/houses/draft";
 import { ContractFault, deriveSeedDigest, type PackPin } from "@scenurgy/contracts";
 import { key, paint } from "./architecture";
 
-/** Contract for a closed regional exterior. A real interior requires a
- * different access survey; never infer a passage from a moving preview door. */
+/** Family-specific access is optional and must match the measured survey. */
 export interface ShellFamily<P extends object> {
   /** Stable public operation ID. */ readonly id: string;
   /** Registered root type. */ readonly type: string;
@@ -32,6 +31,12 @@ export interface ShellFamily<P extends object> {
     interactive?: boolean,
     signal?: AbortSignal,
   ) => BuildingSurvey;
+  /** Installed portal dimensions in metres. Absent for closed exterior recipes. */
+  readonly access?: (
+    p: P,
+  ) =>
+    | { readonly doorWidth: number; readonly wallThickness: number; readonly doorHeight: number }
+    | undefined;
   /** Physical stock for each appearance. */ readonly substances: (p: P) => Record<Finish, string>;
   /** Optional unit optical loss; never depends on the rendering tier. */ readonly abandonment?: (
     p: P,
@@ -74,12 +79,14 @@ export abstract class ShellBuilder<P extends object> implements Provider<P, Reci
       16,
     );
     const stock = family.substances(parameters);
+    const access = family.access?.(parameters);
     const construction = compileBuilding(
       family.type,
       {
-        interior: false,
-        doorWidth: 0,
-        wallThickness: 0,
+        interior: !!access,
+        doorWidth: access?.doorWidth ?? 0,
+        wallThickness: access?.wallThickness ?? 0,
+        ...(access && { doorHeight: access.doorHeight }),
         abandonment: family.abandonment?.(parameters) ?? 0,
       },
       stock,
@@ -162,13 +169,20 @@ export function linkShell<P extends object>(
   family: ShellFamily<P>,
   create: () => ShellBuilder<P>,
 ) {
-  if (pin.namespace !== "russia" || pin.version !== "1.0.0")
+  if (pin.namespace !== "russia" || (pin.version !== "1.0.0" && pin.version !== "1.1.0"))
     throw RangeError("Unknown regional housing edition");
   const id = key(family.id);
+  // An old pin cannot advertise a port or stock outside its signed vocabulary.
+  const decode = (raw: unknown) => {
+    const p = family.decode(raw);
+    if (pin.version === "1.0.0" && family.access?.(p))
+      throw new ContractFault("InvalidAsset", "/russia/interior", "Interiors require Russia 1.1");
+    return p;
+  };
   return linkAssetProvider<P, Recipe<P>, BuiltAsset, never>({
     pin,
     id,
-    params: family.decode,
+    params: decode,
     create,
     prepared(record) {
       if (
@@ -184,7 +198,7 @@ export function linkShell<P extends object>(
         typeof record.parameters !== "object"
       )
         throw new ContractFault("InvalidAsset", "/russia/recipe", "Invalid housing recipe");
-      const parameters = family.decode(record.parameters);
+      const parameters = decode(record.parameters);
       if (Object.keys(parameters).length !== Object.keys(record.parameters).length)
         throw new ContractFault("InvalidAsset", "/russia/recipe", "Missing construction fields");
       return { ...record, parameters, variation: record.variation };

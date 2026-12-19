@@ -19,7 +19,7 @@ export function groceryFront(e: Elevation, p: Block, parent: string, shop: WalkU
   const strip = (suffix: string, a: number, b: number, lo: number, hi: number) => {
     if (b - a > 0.0001 && hi - lo > 0.0001)
       e.box(id, id + ".wall." + suffix, "ExteriorWall", "wall",
-        (a + b) / 2, (lo + hi) / 2, -0.145, b - a, hi - lo, 0.29);
+        (a + b) / 2, (lo + hi) / 2, -0.145, b - a, hi - lo, 0.29, !!p.interior);
   };
   const displayLo = base + 0.32;
   const dw = 1.25, pier = 0.24, side = 0.27;
@@ -40,7 +40,9 @@ export function groceryFront(e: Elevation, p: Block, parent: string, shop: WalkU
     const h = head - lo, u = (a + b) / 2, w = b - a, cy = (lo + head) / 2;
     const frame = d.level === 0 ? 0.065 : 0.076;
     d.group(gizmo, type, e.at(u, cy, inward), id);
-    e.face(gizmo, gizmo + ".pane", "WindowPane", "glass", u, cy, inward,
+    if (p.interior && name==="door") continue;
+    if (p.interior) e.box(gizmo,gizmo+".pane","WindowPane","glass",u,cy,inward,w,h,0.012,true);
+    else e.face(gizmo, gizmo + ".pane", "WindowPane", "glass", u, cy, inward,
       w - 2 * frame, h - 2 * frame);
     const metal = (key: string, gx: number, gy: number, gw: number, gh: number) =>
       e.box(gizmo, gizmo + "." + key, "ShopJoinery", "dark", gx, gy, inward + 0.025, gw, gh, 0.056);

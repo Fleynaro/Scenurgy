@@ -167,3 +167,7 @@ Run `npm run motion:benchmark` to sample [CPU costs](motion-benchmark.mjs) for c
 Append `-- --sweep` to `npm run motion:benchmark` for an additional deterministic continuity and stance pass at 60 Hz. See [scope and measured timings](../../asset-packs/animations/README.md#playback-cost-and-reproducibility).
 
 After `npm run build`, run `npx playwright test motion.spec.ts` to check the editor, reversible poses and the actual painted light at the edge of a two-person shot. On minimal Linux images affected by the Chromium gamepad probe, `SCENURGY_NO_GAMEPADS=1` opts these tests and the storyboard runner into the same [input shim](no-gamepads.js). It runs only on the Playwright page. Other peripherals, Babylon, the worker and the application build are unchanged.
+
+## Interior inspection
+
+For a regional family with a gallery module and an `interior` toggle, start `npm run dev -- --port 5186 --strictPort`. Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia khrushchyovka 0`. The [capture](interior-views.mjs) loads the first native card in that folder, installs the requested preset at all three LODs, waits for HD shaders, and records the four sides, perspective and installed camera locations. PNGs and a contact sheet go to the ignored `test-results/interiors` tree. Only promote individually inspected images. The fixture measures core streams and draws, with no mobile or gameplay claims.

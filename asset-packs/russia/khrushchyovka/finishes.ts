@@ -19,12 +19,12 @@ export function substances(p: Block): Record<Finish, string> {
     dark: "metal",
     light: "metal",
     accent: "metal",
-    worn: "weatheredStock",
+    worn: p.interior ? "plaster" : "weatheredStock",
     floor: "concrete",
     tile: "glass",
     rail: "metal",
     panel: "metal",
-    brick: "brick",
+    brick: p.interior ? "wood" : "brick",
     mortar: "plaster",
   };
 }
@@ -84,7 +84,7 @@ export function palette(p: Block): Record<Finish, GalleryFinish> {
     metal: steel(p.metalColour),
     stone: wall(0xabaaa4, "concrete"),
     floor: wall(p.plinthColour, "concrete"),
-    glass,
+    glass: p.interior ? { ...glass, opacity: 0.17 + 0.22 * p.glassHaze } : glass,
     tile: { ...glass, opacity: 0.3 + 0.36 * p.glassHaze },
     roof:
       p.roofing === "metal"
@@ -95,9 +95,25 @@ export function palette(p: Block): Record<Finish, GalleryFinish> {
     dark: steel(p.entryColour, true),
     accent: steel(p.alternateColour, true),
     panel: { ...steel(p.balconyColour, true), clearFinish: 0.25 * (1 - p.rust) },
-    brick: wall(0xb18a68, "brick"),
+    brick: p.interior
+      ? {
+          rgb: 0xb68b60,
+          stock: "timber",
+          roughness: 0.51,
+          stockStrength: 0.92,
+          weathering: 0.16 * p.wear,
+        }
+      : wall(0xb18a68, "brick"),
     mortar: wall(p.jointColour, "plaster"),
-    worn: wall(0x736d61, "plaster"),
+    worn: p.interior
+      ? {
+          rgb: 0xe9dfc7,
+          stock: "plaster",
+          roughness: 0.84,
+          weathering: 0.24 * p.wear,
+          stockStrength: 0.72,
+        }
+      : wall(0x736d61, "plaster"),
   };
 }
 

@@ -29,12 +29,12 @@ function sash(
   // The reduced wall is a closed single slab. Bring its window proxy to
   // the front only in that representation; do not push a real glass pane
   // behind an opaque wall or project the room over the surrounding frame.
-  const z = !d.level || recessed ? -p.reveal : 0.014;
+  const z = p.interior || !d.level || recessed ? -p.reveal : 0.014;
   const f = p.frame,
     m: Finish = d.random(id + ".new") < p.replacement ? "trim" : "wood";
   d.group(id, "Window", e.at(u, y, z), parent,
     landing ? "landing" : privateRoom ? "residential-private" : undefined);
-  if (d.level === 0) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012);
+  if (d.level === 0 || p.interior) e.box(id, id + ".pane", "WindowPane", "glass", u, y, z, w, h, 0.012, !!p.interior);
   else {
     // The native joinery overlaps the full pane in Near. For the thin
     // section the only exposed pane is the matching clear rectangle.
@@ -402,16 +402,19 @@ function porch(e: Elevation, p: Block, parent: string, u: number, entranceNumber
     base = p.plinth,
     path = walkUpPorch(p);
   d.group(id, "Entrance", e.at(u, base), parent);
-  const open = 1.5,
+  const open = p.interior ? Math.PI/2 : 1.5,
     from = d.shapes.length,
     leaf = id + ".door",
     handle = id + ".handle";
+  // Static SDK drawings install an open frame. Models retains the live hinge.
+  if (!p.interior || d.interactive) {
   e.box(id, leaf, "EntranceDoor", "dark", u, base + 1.035, path.leaf, w, 2.07, 0.06);
   if (!d.level)
     e.box(id, handle, "DoorHandle", "metal", u + w * 0.34, base + 1, 0.09, 0.045, 0.24, 0.065);
-  bookGate(d, [id], "Open entrance " + String(entranceNumber), 0, [
+  bookGate(d, [id], "Open entrance " + String(entranceNumber), p.interior ? 1 : 0, [
     { from, pivot: e.at(u - w / 2, base, path.leaf), radians: -open, parts: new Set([leaf, handle]) },
   ]);
+  }
   const cw = path.landingWidth,
     t = path.landingDepth,
     rise = (p.canopySlope * Math.PI) / 180;
@@ -567,7 +570,7 @@ export function bay(
   // Keep the occupied core closed and the ordinary Far shell unchanged.
   // A balcony assembly has a different sill and insulated leaf; this
   // first street profile only simplifies ordinary windows and stair lights.
-  if (streetReveal && d.level === 2 && !end && !entrance && !hasBalcony && !blind) {
+  if (!p.interior && streetReveal && d.level === 2 && !end && !entrance && !hasBalcony && !blind) {
     recessedPanel(
       e,
       parent,
@@ -585,9 +588,9 @@ export function bay(
   const depth = end ? 0.28 : 0.29;
   const strip = (x: number, cy: number, w: number, height: number) => {
     if (w > 0.0001 && height > 0.0001)
-      e.box(parent, id, "ExteriorWall", role, x, cy, -depth / 2, w, height, depth);
+      e.box(parent, id, "ExteriorWall", role, x, cy, -depth / 2, w, height, depth, !!p.interior);
   };
-  const cut = !blind && (!d.level || entrance);
+  const cut = !blind && (!d.level || entrance || !!p.interior);
   if (cut) {
     const side = (width - seam - aw) / 2;
     for (const s of [-1, 1])
@@ -599,9 +602,9 @@ export function bay(
       aw,
       h - offset - ah - seam / 2,
     );
-  } else if (d.level === 2) e.face(parent, id, "ExteriorWall", role, u, y + h / 2, 0, width, h);
+  } else if (d.level === 2 && !p.interior) e.face(parent, id, "ExteriorWall", role, u, y + h / 2, 0, width, h);
   else strip(u, y + h / 2, width - seam, h - seam);
-  if (seam > 0 && d.level !== 2) {
+  if (seam > 0 && (d.level !== 2 || p.interior)) {
     e.box(
       parent,
       parent + ".vertical",

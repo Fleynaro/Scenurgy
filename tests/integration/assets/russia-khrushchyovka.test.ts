@@ -363,3 +363,89 @@ it("isolates each porch dimmer from shared trim, doors and other stairwells", as
     }
   }
 });
+
+it("replaces the full blocker with clear thresholds, wing apartments and bearing stair stock", async () => {
+  expect(decodeBlock({ interior: false })).toEqual(decodeBlock({}));
+  expect(() => decodeBlock({ interior: 1 })).toThrow();
+  for (const entranceSide of ["front", "rear"]) {
+    const pins = {
+      interior: true,
+      entranceSide,
+      sections: 2,
+      floors: 3,
+      groundShop: "left",
+      bays: 2,
+    };
+    const p = decodeBlock(pins);
+    const { entries, bearings, d } = survey(p, 817, 0);
+    expect(entries).toHaveLength(2);
+    expect(bearings).toEqual([]);
+    expect(d.shapes.some((s) => s.id === "occupied")).toBe(false);
+    expect([...d.groups.values()].filter((g) => g.type === "Apartment")).toHaveLength(11);
+    for (const entry of entries) {
+      const [x, y, z] = entry.position;
+      expect(Math.sign(z)).toBe(entranceSide === "front" ? 1 : -1);
+      // The approach goes from the outside landing through the entire reveal.
+      const blocked = d.shapes.filter(
+        (s) =>
+          s.options.solid &&
+          s.center[1] + s.size[1] / 2 > y + 0.02 &&
+          s.center[1] - s.size[1] / 2 < y + 1.85 &&
+          Math.abs(s.center[0] - x) <
+            0.31 +
+              (Math.abs(Math.cos(s.options.rotateY ?? 0)) * s.size[0] +
+                Math.abs(Math.sin(s.options.rotateY ?? 0)) * s.size[2]) /
+                2 &&
+          Math.abs(s.center[2] - z) <
+            0.55 +
+              (Math.abs(Math.cos(s.options.rotateY ?? 0)) * s.size[2] +
+                Math.abs(Math.sin(s.options.rotateY ?? 0)) * s.size[0]) /
+                2,
+      );
+      expect(blocked).toEqual([]);
+    }
+    let previous = Infinity;
+    for (const lod of ["near", "mid", "far"]) {
+      const model = await card.build({ ...defaults, ...pins, lod });
+      const stats = measure(model);
+      expect(stats.bytes).toBeLessThan(12 * 1024 * 1024);
+      expect(stats.triangles).toBeLessThan(previous);
+      previous = stats.triangles;
+      expect(model.meshes.some(showsWindows)).toBe(false);
+      expect(model.cameraLocations).toHaveLength(2);
+      expect(model.mechanisms?.controls.every((c) => c.initial === 1)).toBe(true);
+      expect(slots(model).some((s) => s.part === "inside.s1.f3.right.flat.entry.head")).toBe(true);
+    }
+  }
+}, 20000);
+
+it("seals matching collision and optical stock and leaves occupied cores out of interior damage", async () => {
+  const p = decodeBlock({ interior: true, sections: 1, floors: 3 });
+  const finishes = Object.fromEntries(
+    Object.entries(palette(p)).map(([role, v]) => ["russia:finish." + role, v]),
+  );
+  const ids = new Set(russiaManifest.symbols.map((s) => s.id));
+  await buildGalleryProvider(
+    russiaManifest,
+    linkKhrushchyovka,
+    p,
+    0,
+    72,
+    finishes,
+    { min: [-40, 0, -40], max: [40, 40, 40] },
+    "assembly",
+    (c) => {
+      expect(c.parts.every((a) => ids.has(a.type))).toBe(true);
+      expect(c.attachments).toHaveLength(1);
+      expect(c.colliders.some((b) => b.part === "inside.s0.f1.hall.step0")).toBe(true);
+      expect(c.slots.some((s) => s.optical.kind === "transmissive")).toBe(true);
+    },
+  );
+  const model = await card.build({ ...defaults, ...p, destructible: true });
+  expect(model.fracture?.components.some((c) => c.solid)).toBe(false);
+  expect(model.fracture?.components.some((c) => c.coreKind === "glass" && c.breakaway)).toBe(true);
+  const session = createGalleryDamageSession(model);
+  expect(
+    session.pick([0, p.plinth + 1.4, p.depth / 2 + 0.5], [0, 0, -1])?.distance,
+  ).toBeGreaterThan(1.5);
+}, 20000);
