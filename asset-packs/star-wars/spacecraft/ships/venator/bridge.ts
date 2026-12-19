@@ -3,6 +3,7 @@ import { aft, bow, down, inside, out, up } from "../cruiser/mesh";
 import type { Paint, Skin } from "./skin";
 import { pairedBridgeDatum } from "./mounts";
 import { pairedFlankCollar, pairedVisorCollar } from "./pod-bridge";
+import { joinPodRims, rimMix, roundedPodRim, visorNose, type PodRim } from "./pod-nose";
 
 /** A ruled skin patch. The U and V axes follow its first and last edges. */
 type Quad = readonly [Vec3, Vec3, Vec3, Vec3];
@@ -580,7 +581,7 @@ function roofHatch(d: Drawing, z: number, rx: number, rz: number, grilled: boole
  * a lower instrument deck amidships, and two access covers at the forward end. The
  * cap at Y=175 fixes the maximum height at all representation levels and slider values.
  */
-function roofFittings(d: Drawing): void {
+function roofFittings(d: Drawing, shortenedCap = false): void {
   if (d.level === 2) {
     coaming(d, flat(24, 168.4, 9.5, -256, -236), up, 6.6, "shell");
     return;
@@ -627,7 +628,10 @@ function roofFittings(d: Drawing): void {
         mark(d, "ash", up, vent, 0.13 + s * 0.21, 0.19 + s * 0.21, 0.13, 0.85, 0.38);
   }
   roofHatch(d, -178, 6.8, 6.6, true);
-  roofHatch(d, -157.3, 10.4, 7.6, false);
+  // That old wide lid projected across the panel we now remove to leave
+  // a distinct curved capsule at the fore end. Do not retain it floating
+  // over the new stepped visor. The aft maintenance hatch remains native.
+  if (!shortenedCap) roofHatch(d, -157.3, 10.4, 7.6, false);
   const ribs = d.level === 0 ? 6 : 3;
   for (let j = 0; j < ribs; j++) {
     const z = -275 + (j * 10.5) / ribs;
@@ -644,15 +648,19 @@ function roofFittings(d: Drawing): void {
   }
 }
 
+// Only these five faces occupy the forward part of the old head. The
+// aft plate and two stern bevels keep their position/material/pick identity.
+const podBowCut = new Set([2, 3, 4, 5, 6]);
+
 /** The old side and bevel panels near the nose must not point into angled
  * observation windows. Build only the original stern and trimmed straight
  * cheek stock; rounded surround skin replaces the omitted front segments.
  * @param d - One positive capsule reflected by its writer.
- * @param low - Old lower visor tier. @param high - Old upper visor tier.
+ * @param low - Registered sill tier. @param high - Registered header tier.
+ * @param sill - Rounded outer sill. @param lid - Rounded outer header.
  */
-function surveyedVisor(d: Drawing, low: Deck, high: Deck) {
-  const reserved = new Set([2, 3, 4, 5, 6]);
-  tier(d, low, high, "trench", (q, n, i) => glazing(d, q, n, i), undefined, reserved);
+function surveyedVisor(d: Drawing, low: Deck, high: Deck, sill: PodRim, lid: PodRim) {
+  tier(d, low, high, "trench", (q, n, i) => glazing(d, q, n, i), undefined, podBowCut);
   const a = corners(low),
     b = corners(high);
   const z = pairedBridgeDatum.sideWindowAftZ;
@@ -666,7 +674,198 @@ function surveyedVisor(d: Drawing, low: Deck, high: Deck) {
     glazing(d, q, n, i);
     pairedFlankCollar(d, i === 2 ? 1 : -1, a[i][0], low[0], high[0]);
   }
-  pairedVisorCollar(d, a, b);
+  pairedVisorCollar(d, sill, lid);
+}
+
+interface RoundedCourse {
+  /** Old section retained aft of this course. */ readonly deck: Deck;
+  /** Bespoke open nose contour with the correct side endpoints. */ readonly rim: PodRim;
+}
+
+/** @param d - One positive half, mirrored by the factory.
+ * @param low - Section below the new relief. @param high - Ending section.
+ * @param body - Existing colour and shape of the stock aft of the new cap.
+ * @param ribs - Turns of the sculpted forward plates, below to above.
+ * @param decorate - Former straight-cheek dressing, after clipping it to
+ * the actual joining seam. The side/aft heavy pod is not replaced.
+ */
+function roundedCourse(
+  d: Drawing,
+  low: RoundedCourse,
+  high: RoundedCourse,
+  body: Paint,
+  ribs: readonly (readonly [rim: PodRim, incoming: Paint])[],
+  decorate?: (q: Quad, axis: Vec3, i: number) => void,
+) {
+  tier(d, low.deck, high.deck, body, decorate, undefined, podBowCut);
+  const a = corners(low.deck),
+    b = corners(high.deck);
+  const all = [low.rim, ...ribs.map(([rim]) => rim)];
+  const lowY = low.deck[0],
+    spanY = high.deck[0] - lowY;
+  for (const i of [2, 6] as const) {
+    // At right the old cheek precedes the new tip; at left the ring's
+    // last position precedes the aft cheek. Traverse every different
+    // shoulder setback to avoid a triangular gap beside the capsule.
+    const k = i === 2 ? 0 : -1;
+    const tail = i === 2 ? 2 : 7;
+    const face = (r0: Vec3, r1: Vec3): Quad => {
+      const t0 = rimMix(a[tail], b[tail], (r0[1] - lowY) / spanY);
+      const t1 = rimMix(a[tail], b[tail], (r1[1] - lowY) / spanY);
+      return i === 2 ? [t0, r0, r1, t1] : [r0, t0, t1, r1];
+    };
+    for (let j = 1; j < all.length; j++)
+      d.face(body, direction[i], ...face(all[j - 1]!.at(k)!, all[j]!.at(k)!));
+    if (decorate) {
+      // Existing panels stay strictly aft of the deepest setback, not
+      // suspended over the new indent even if the intermediate rim bends.
+      const z = Math.min(...all.map((r) => r.at(k)![2]));
+      const f = ([x, y]: Vec3): Vec3 => [x, y, z];
+      decorate(face(f(low.rim.at(k)!), f(high.rim.at(k)!)), direction[i], i);
+    }
+  }
+
+  let previous = low.rim;
+  for (const [rim, paint] of ribs) {
+    for (const [a, b, c, e] of joinPodRims(previous, rim, true)) {
+      // The leading path moves clockwise right→left. Rotate its positive
+      // XZ tangent by 90 degrees to point outside; the loft's own 3D cross
+      // product then also includes the belly rake (not a flat dark decal).
+      const axis: Vec3 = [b[2] - a[2], 0, a[0] - b[0]];
+      d.face(paint, axis, a, b, c, e);
+    }
+    previous = rim;
+  }
+}
+
+/** Close one rounded shell diaphragm. The stock rectangle and chamfered
+ * stern preserve their respective edges. A fan caps only the forward lobe.
+ * @param d - Current command capsule drawing.
+ * @param course - Hull perimeter and actual sculpted tip on one plane.
+ * @param paint - Plate finish. @param normal - +Y crown or -Y undertray. */
+function roundedCap(d: Drawing, course: RoundedCourse, paint: Paint, normal: Vec3) {
+  const [a, b, c, , , , , tail] = corners(course.deck);
+  const r = course.rim[0]!,
+    l = course.rim.at(-1)!;
+  const centre: Vec3 = [(r[0] + l[0]) / 2, r[1], r[2]];
+  d.face(paint, normal, a, b, c, tail);
+  d.face(paint, normal, tail, c, r, l);
+  for (let j = 1; j < course.rim.length; j++)
+    d.face(paint, normal, centre, course.rim[j - 1]!, course.rim[j]!);
+}
+
+/** @param d - One positive-half upper head drawing.
+ * @param fit - The mounted pod's parts, sharing the existing material batches.
+ * @param mount - Exact eight-edge section at the unmodified pylon neck.
+ * @param shelf - Underside of the long command head. @param lower - Lower armour.
+ * @param glassFoot - Unmodified glazing sill. @param visor - Unmodified glazing header.
+ * @param cornice - Existing top ledge. @param roof - Existing deck and equipment datum.
+ * @param dress - Existing side plate pattern, unrelated to the rounded forward band.
+ * @remarks The reference is rounded only at the forward end. Three stacked
+ * laminates are modeled as real lofts: rolled dark belly, exposed pressure
+ * belt, and a stepped top ledge. No sheet is introduced across the room's
+ * optical openings, and no aspect ratio or coordinate of the room changes.
+ */
+function roundedCommandPod(
+  d: Drawing,
+  fit: PodFit,
+  mount: Deck,
+  shelf: Deck,
+  lower: Deck,
+  glassFoot: Deck,
+  visor: Deck,
+  cornice: Deck,
+  roof: Deck,
+  dress: (q: Quad, n: Vec3, i: number) => void,
+) {
+  const old = corners(mount).slice(3, 7);
+  const joinAtNeck = mount[4] - mount[5];
+  const join = pairedBridgeDatum.openingAftZ;
+  const at = (
+    deck: Deck,
+    tip: number,
+    setback: number = join,
+    radiusRatio = 0.52,
+  ): RoundedCourse => ({
+    deck,
+    rim: roundedPodRim(
+      { ...visorNose(deck[0], deck[1], deck[2], tip), join: setback, radiusRatio },
+      d.level,
+    ),
+  });
+  const bilge = (a: Deck, b: Deck, f: number, tip: number, setback: number, radiusRatio = 0.52) => {
+    // Interpolate the cheek coordinate on the existing side plane. Adding
+    // a relief turn must not move the long flank aft of the splice.
+    return roundedPodRim(
+      {
+        y: a[0] + (b[0] - a[0]) * f,
+        x: a[1] + (b[1] - a[1]) * f,
+        cheek: a[2] + (b[2] - a[2]) * f,
+        join: setback,
+        tip,
+        radiusRatio,
+      },
+      d.level,
+    );
+  };
+  // The main rectangular shoulders stop well behind the circular
+  // observation lip. Only the optical band itself retains the fixed
+  // side cut, independently of the shorter cap above or belly below it.
+  const lowerTray = at(shelf, -151.13, -157.3);
+  // The cutback below floor level is real, but at the pressure floor
+  // both side wings already widen. Hold the full-width cheek under them
+  // until beyond their front wall, rather than bringing the shoulder's
+  // ramp through the operator space. This only changes the join, never
+  // the measured bow tip or the separate visor rails.
+  const fascia = at(lower, -145.3, -152.19, 0.455);
+  const sill = at(glassFoot, -145.86),
+    header = at(visor, -145.94);
+  const rim = at(cornice, -145.9, -156.2),
+    top = at(roof, -154.3, -158.65);
+
+  // The return starts at the old pylon outline, grows under the well but
+  // stays below it, then rolls into a prominent dark belt below the windows.
+  roundedCourse(d, { deck: mount, rim: old }, lowerTray, "slate", [
+    [bilge(mount, shelf, 0.72, -160.6, joinAtNeck + 29), "steel"],
+    [lowerTray.rim, "slate"],
+  ]);
+  roundedCourse(
+    d,
+    lowerTray,
+    fascia,
+    "ash",
+    [
+      // From this Y=157.21 shelf forward, the tip must reach past the
+      // recessed pit at drawing Y=157.27; the undertray alone can retreat.
+      [bilge(shelf, lower, 0.35, -145.42, -155.9), "dusk"],
+      [bilge(shelf, lower, 0.78, -145.18, -152.32, 0.465), "steel"],
+      [fascia.rim, "slate"],
+    ],
+    dress,
+  );
+  roundedCourse(d, fascia, sill, "shell", [
+    [bilge(lower, glassFoot, 0.48, -145.48, -152.31, 0.49), "steel"],
+    [sill.rim, "slate"],
+  ]);
+  // Nothing lofts from sill to lid in this segment: actual curved window
+  // faces and the six flank panes surround the valid bridge aperture.
+  fit.use("visor");
+  surveyedVisor(d, glassFoot, visor, sill.rim, header.rim);
+  fit.use("pod");
+  roundedCourse(d, header, rim, "ash", [
+    [bilge(visor, cornice, 0.24, -145.58, -153.8), "slate"],
+    [bilge(visor, cornice, 0.49, -145.7, -155.8), "trench"],
+    [bilge(visor, cornice, 0.7, -146.0, -156.2), "steel"],
+    [rim.rim, "ash"],
+  ]);
+  roundedCourse(d, rim, top, "shell", [
+    [bilge(cornice, roof, 0.18, -147.18, -157.8), "slate"],
+    [bilge(cornice, roof, 0.5, -150.7, -158.45), "steel"],
+    [top.rim, "ash"],
+  ]);
+  roundedCap(d, lowerTray, "slate", down);
+  roundedCap(d, top, "pale", up);
+  roofFittings(d, true);
 }
 
 /** @param d - One observation head.
@@ -681,8 +880,7 @@ function commandPod(d: Drawing, fit?: PodFit): void {
   const visor: Deck = [164.1, 24, 15.5, -279.3, -146, 4.8],
     cornice: Deck = [165.2, 24, 16.4, -280, -145.4, 5.0];
   const roof: Deck = [168.4, 24, 15.7, -279.5, -145.8, 4.5];
-  tier(d, mount, shelf, "slate");
-  tier(d, shelf, lower, "ash", (q, n, i) => {
+  const dress = (q: Quad, n: Vec3, i: number) => {
     if (d.level === 2 || (i !== 2 && i !== 6)) return;
     const count = d.level === 0 ? 14 : 6;
     for (let j = 0; j < count; j++) {
@@ -699,33 +897,34 @@ function commandPod(d: Drawing, fit?: PodFit): void {
       if (d.level === 0 && j % 4 === 0)
         mark(d, "steel", n, q, (j + 0.18) / count, (j + 0.72) / count, 0.48, 0.68, 0.48);
     }
-  });
+  };
+  if (fit?.paired) {
+    roundedCommandPod(d, fit, mount, shelf, lower, glassFoot, visor, cornice, roof, dress);
+    return;
+  }
+  tier(d, mount, shelf, "slate");
+  tier(d, shelf, lower, "ash", dress);
   if (d.level < 2) tier(d, lower, glassFoot, "shell");
   fit?.use("visor");
-  if (fit?.paired) surveyedVisor(d, glassFoot, visor);
-  else
-    tier(
-      d,
-      d.level === 2 ? lower : glassFoot,
-      visor,
-      "trench",
-      (q, n, i) => {
-        glazing(d, q, n, i);
-      },
-      fit?.open
-        ? (q) => {
-            // Leave only the two side jambs. The existing glazing and its decorative
-            // strips would otherwise hide the fitted module's actual forward panes.
-            const margin = (q[0][0] - q[1][0] - fit.width) / (2 * (q[0][0] - q[1][0]));
-            mark(d, "steel", bow, q, 0, margin, 0, 1, 0);
-            mark(d, "steel", bow, q, 1 - margin, 1, 0, 1, 0);
-          }
-        : undefined,
-    );
+  tier(
+    d,
+    d.level === 2 ? lower : glassFoot,
+    visor,
+    "trench",
+    (q, n, i) => {
+      glazing(d, q, n, i);
+    },
+    fit?.open
+      ? (q) => {
+          // Leave only the two side jambs. The existing glazing and its decorative
+          // strips would otherwise hide the fitted module's actual forward panes.
+          const margin = (q[0][0] - q[1][0] - fit.width) / (2 * (q[0][0] - q[1][0]));
+          mark(d, "steel", bow, q, 0, margin, 0, 1, 0);
+          mark(d, "steel", bow, q, 1 - margin, 1, 0, 1, 0);
+        }
+      : undefined,
+  );
   fit?.use("pod");
-  // The pit well never opens into the neck: close the fitted support tray
-  // under the entire upper head, safely below the room's finished underside.
-  if (fit?.paired) roofCap(d, shelf, "slate", down);
   if (d.level < 2) tier(d, visor, cornice, "ash");
   tier(d, d.level === 2 ? visor : cornice, roof, "shell");
   roofCap(d, roof, "pale");

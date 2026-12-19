@@ -1,6 +1,7 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import type { BridgeRole, Paint } from "../bridge/identity";
 import type { TowerStock } from "../bridge/stock";
+import { bridgeFlankOutline } from "./shell";
 
 /** Native reference coordinates in metres: Y up, viewports toward -Z, finished deck Y=0.
  * A station band spans two Z cross sections; a width jump is an architectural bay,
@@ -50,24 +51,42 @@ function roundBow(radius: number, divisions = 16): Bay[] {
 }
 
 /** Floor boundary, including the pair of signal stations and the inset rear vestibule. */
-const plan: readonly Bay[] = [
-  ...roundBow(4.68),
-  [0, 0.6, 4.68, 4.68],
-  [0.6, 1.2, 3.9, 3.9],
-  [1.2, 2.21, 6.85, 6.85],
-  [2.21, 4.99, 7.56, 7.56],
-  [4.99, 5.71, 6.85, 6.85],
-  [5.71, 6.0, 4.68, 4.68],
-  [6.0, 6.6, 3.9, 3.9],
-  [6.6, 7.92, 4.7, 6.0],
-  [7.92, 11.88, 6.0, 6.0],
-  [11.88, 13.2, 6.0, 4.7],
-  [13.2, 13.54, 2.71, 2.71],
-  [13.54, 14.98, 2.4, 2.4],
-  [14.98, 17.01, 3.0, 3.0],
-  [17.01, 18.31, 2.4, 2.4],
-  [18.31, 18.91, 1.14, 1.14],
-];
+function floorPlan(inPod = false): readonly Bay[] {
+  const aperture = bridgeFlankOutline;
+  // The carrier cannot depend on the disconnected freestanding floor
+  // reveal. Extend the existing central-width side floor beneath both
+  // end returns to the wall's measured Z stations. The thin remaining
+  // overlap is inside the wall thickness (inner toe x=7.52 m).
+  const wing: readonly Bay[] = inPod
+    ? [
+        [1.2, aperture.minZ, 6.85, 6.85],
+        [aperture.minZ, aperture.maxZ, 7.56, 7.56],
+        [aperture.maxZ, 5.71, 6.85, 6.85],
+      ]
+    : [
+        [1.2, 2.21, 6.85, 6.85],
+        [2.21, 4.99, 7.56, 7.56],
+        [4.99, 5.71, 6.85, 6.85],
+      ];
+  return [
+    ...roundBow(4.68),
+    [0, 0.6, 4.68, 4.68],
+    [0.6, 1.2, 3.9, 3.9],
+    ...wing,
+    [5.71, 6.0, 4.68, 4.68],
+    [6.0, 6.6, 3.9, 3.9],
+    [6.6, 7.92, 4.7, 6.0],
+    [7.92, 11.88, 6.0, 6.0],
+    [11.88, 13.2, 6.0, 4.7],
+    [13.2, 13.54, 2.71, 2.71],
+    [13.54, 14.98, 2.4, 2.4],
+    [14.98, 17.01, 3.0, 3.0],
+    [17.01, 18.31, 2.4, 2.4],
+    [18.31, 18.91, 1.14, 1.14],
+  ];
+}
+const plan = floorPlan();
+const fittedPlan = floorPlan(true);
 
 /** The pits end in a near-elliptical quadrant toward the forward visor, with a small
  * clipped corner at the opposite end. A cubic sweep is easier to service than a sampled
@@ -148,12 +167,13 @@ function edge(
 
 /** Floors are assembled out of open station runs. Unlike overlapping solid boxes they
  * have neither invisible internal end walls nor a hidden slab underneath the pit mouth. */
-export function buildPressureDeck(yard: TowerStock) {
+export function buildPressureDeck(yard: TowerStock, inPod = false) {
+  const layout = inPod ? fittedPlan : plan;
   const pressure = root + ".pressure",
     wellRoot = root + ".pits";
   yard.name(pressure, "floor", [0, 0, 6.3]);
   yard.name(wellRoot, "well", [0, pitFloor, 1.3]);
-  for (const [k, b] of plan.entries()) {
+  for (const [k, b] of layout.entries()) {
     const breaks = [
       ...new Set([b[0], b[1], walkStart, walkEnd, ...wells.flatMap((p) => [p[0], p[1]])]),
     ]
@@ -228,7 +248,7 @@ export function buildPressureDeck(yard: TowerStock) {
           edge(yard, pit + ".aft", "wall", "rib", d, c, [0, 0, -1], 0, pitFloor - 0.12, true);
       }
     }
-    const next = plan[k + 1],
+    const next = layout[k + 1],
       to = next?.[2] ?? 0;
     for (const s of [-1, 1])
       edge(
@@ -470,8 +490,10 @@ function lens(yard: TowerStock, id: string, x: number, z: number, y: number, w: 
 }
 
 /** Crown sheet, dropped outboard soffits, transverse light cassettes, axial coolant trunks
- * and visible joints. All descendants share the overhead prefix for a real inspection peel. */
-export function buildOverhead(yard: TowerStock) {
+ * and visible joints. All descendants share the overhead prefix for a real inspection peel.
+ * @param yard - Module-owned two-pass stock allocator.
+ * @param inPod - Reroute the leading ends to clear the carrier's sculpted visor. */
+export function buildOverhead(yard: TowerStock, inPod = false) {
   yard.name(overhead, "roof", [0, 2.88, 5.4]);
   const crown: Bay[] = [
     ...roundBow(3.92),
@@ -585,14 +607,18 @@ export function buildOverhead(yard: TowerStock) {
       );
     const pipe = overhead + ".services." + sideName(s),
       x = s * 2.52;
-    // Trunks are continuous in every LOD, with detachable collars rather than a single box.
+    // The standalone survey retains its duct endpoints at z=-3.50. At
+    // |x|=2.52 they would cross the angled carrier header, so in the pod
+    // retract only those end caps by 75 cm and move the first collars
+    // with them. Aft attachments and the remaining rings never move.
+    const retraction = inPod ? 0.75 : 0;
     yard.drum(
       pipe + ".trunk",
       "pipe",
       "rib",
-      [x, 2.64, -3.5],
+      [x, 2.64, -3.5 + retraction],
       "z",
-      16.77,
+      16.77 - retraction,
       [0.373, 0.373],
       yard.lod === 0 ? 16 : yard.lod === 1 ? 10 : 8,
     );
@@ -602,7 +628,7 @@ export function buildOverhead(yard: TowerStock) {
           pipe + ".collar." + String(j),
           "collar",
           "panel",
-          [x, 2.64, z],
+          [x, 2.64, z + (j === 0 ? retraction : 0)],
           "z",
           0.087,
           [0.405, 0.405],
@@ -614,9 +640,9 @@ export function buildOverhead(yard: TowerStock) {
           pipe + ".line." + (t === 1 ? "upper" : "lower"),
           "pipe",
           "panel",
-          [x + s * t * 0.272, 2.401, -3.38],
+          [x + s * t * 0.272, 2.401, -3.38 + retraction],
           "z",
-          16.58,
+          16.58 - retraction,
           [0.022, 0.022],
           yard.lod === 0 ? 6 : 5,
         );
@@ -660,11 +686,12 @@ export function buildOverhead(yard: TowerStock) {
 
 /** Build only this standalone deck system, in the unscaled GLB-world room frame.
  * @param yard - Module-owned two-pass stock allocator; no global renderer state.
- * @param seed - Cosmetic latch orientation seed, independent of structural LOD. */
-export function buildDecks(yard: TowerStock, seed = 1): void {
+ * @param seed - Cosmetic latch orientation seed, independent of structural LOD.
+ * @param inPod - Match the fitted service runs to the installed aperture. */
+export function buildDecks(yard: TowerStock, seed = 1, inPod = false): void {
   yard.name(root, "deck", [0, 0, 0]);
-  buildPressureDeck(yard);
+  buildPressureDeck(yard, inPod);
   buildWatchWalk(yard, seed);
   floorTrim(yard);
-  buildOverhead(yard);
+  buildOverhead(yard, inPod);
 }

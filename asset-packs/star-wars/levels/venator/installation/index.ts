@@ -359,7 +359,7 @@ async function buildInteriors(lod: 0 | 1 | 2, parameters: VenatorRefitParameters
   // normals, picks and fracture support are separate for each physical pod.
   const [main, bridge] = await Promise.all([
     buildVenatorMainHangar(lod, { shutters: false }),
-    buildVenatorReplacementBridge({ lod }),
+    buildVenatorReplacementBridge({ lod }, true),
   ]);
   return [
     installed(
