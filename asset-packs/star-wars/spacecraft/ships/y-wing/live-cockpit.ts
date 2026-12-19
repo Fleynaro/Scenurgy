@@ -66,7 +66,7 @@ export function goldLeaderStation(f: Frame, put: Put, q: GalleryGeometryQuality)
     emit,
     "radar",
     "binnacle",
-    station(at(-0.472, 0.44, 4.963), 0.09, 0.13),
+    station(at(-0.439, 0.487, 4.935), 0.09, 0.13),
     0.139,
     0.139,
     q,
@@ -138,12 +138,13 @@ export function goldLeaderStation(f: Frame, put: Put, q: GalleryGeometryQuality)
     },
     0,
   );
+  // Shorter, aft yoke clears both footwell and the screens at opposite lock.
   grip(
     emit,
     "pod.floor",
-    at(0, -0.258, 4.635),
-    at(0, 0.142, 4.541),
-    at(0, 0.223, 4.505),
+    at(0, -0.213, 4.568),
+    at(0, 0.085, 4.458),
+    at(0, 0.145, 4.439),
     0.031,
     q,
     false,

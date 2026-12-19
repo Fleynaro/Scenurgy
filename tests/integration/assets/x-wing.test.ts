@@ -1,3 +1,4 @@
+import { cockpitClearance } from "./rebel-cockpit-clearance";
 import {checkDisplaySightlines} from "./rebel-cockpit-probes";
 import { expect, it } from "vitest";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
@@ -6,6 +7,7 @@ import {
   validateBuiltAsset,
   type PreparedAsset,
   type ProviderData,
+  type GalleryGeometryQuality,
   type GalleryBuilder,
 } from "@scenurgy/asset-sdk";
 import {
@@ -79,8 +81,12 @@ async function setup() {
   };
   const prepare = async (params: ProviderData = {}) =>
     witness(await operation.prepare({ ...input, params }, control));
-  const build = async (prepared: PreparedAsset, level: number) =>
-    witness(await operation.build({ prepared, level, token, budget }, control));
+  const build = async (
+    prepared: PreparedAsset,
+    level: number,
+    geometryQuality?: GalleryGeometryQuality,
+  ) =>
+    witness(await operation.build({ prepared, level, token, budget, ...(geometryQuality ? { geometryQuality } : {}) }, control));
   return { operation, token, control, prepare, build };
 }
 it("links a distinct inspection edition; rebuilds exact surface ownership while thinning the geometry", async () => {
@@ -402,3 +408,21 @@ it("exports independent live glass rectangles, control pivots and lamps only at 
   const legacy = await prepare();
   expect(draws(legacy, await build(legacy, 0)).some((d) => d.part.startsWith("live."))).toBe(false);
 });
+
+it("checks all flight instrument corners and control travel against native meshes", async () => {
+  const { prepare, build } = await setup();
+  const live = await prepare({ detailedCockpit: true });
+  const stock = await prepare();
+  for (const [lod, quality] of [
+    [0, "high"],
+    [0, "ultra"],
+    [1, "standard"],
+  ] as const) {
+    cockpitClearance(
+      draws(live, await build(live, lod, quality)),
+      xWingAnchors().eye!.position,
+      draws(stock, await build(stock, lod)),
+      /^(?:pilot\.(?:stick|key)|panel\.(?:centre|left|right)(?:\.|$))/,
+    );
+  }
+}, 45000);

@@ -254,7 +254,13 @@ export function interior(p: YWingControls, f: Frame, put: Put, quality: GalleryG
       face(0.5, 0.215),
       "graphite",
       (m) => {
-        m.sheet(n, face(0, -0.056), face(1, -0.056), face(1, 0.427), face(0, 0.427));
+        if (p.detailedCockpit && d === 1) {
+          // Leave a relief above the retained switchgear for the repeater's lower corner.
+          m.sheet(n, face(0, -0.056), face(0.69, -0.056), face(0.69, 0.427), face(0, 0.427));
+          m.sheet(n, face(0.69, -0.056), face(1, -0.056), face(1, 0.358), face(0.69, 0.427));
+        } else {
+          m.sheet(n, face(0, -0.056), face(1, -0.056), face(1, 0.427), face(0, 0.427));
+        }
         // The dark backing is the same substrate as the bank, not luminous glass.
         for (const meter of meters) meter.plate(m);
       },
@@ -406,7 +412,7 @@ export function interior(p: YWingControls, f: Frame, put: Put, quality: GalleryG
       id,
       "steel",
       face(0.03, 0.414, 0.023),
-      face(0.98, 0.414, 0.023),
+      face(p.detailedCockpit && d === 1 ? 0.66 : 0.98, 0.414, 0.023),
       0.014,
       1,
     );

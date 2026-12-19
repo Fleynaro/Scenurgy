@@ -73,7 +73,7 @@ export function redFiveStation(f: Frame, put: Put, q: GalleryGeometryQuality) {
     emit,
     "radar",
     "avionics",
-    station(at(-0.421, 0.513, 0.796), 0.12, 0.14),
+    station(at(-0.421, 0.526, 0.759), 0.12, 0.14),
     0.125,
     0.125,
     q,
@@ -235,13 +235,13 @@ export function redFiveStation(f: Frame, put: Put, q: GalleryGeometryQuality) {
     0,
   );
   const hand: Vec3 = at(0, 0.09, 0.309);
-  grip(emit, "bath", at(0, -0.37, 0.402), hand, at(0, 0.193, 0.287), 0.041, q);
+  grip(emit, "bath", at(0, -0.346, 0.402), hand, at(0, 0.193, 0.287), 0.041, q);
   grip(
     emit,
     "bath",
-    at(-0.413, 0.141, 0.02),
-    at(-0.395, 0.2, 0.04),
-    at(-0.391, 0.235, 0.127),
+    at(-0.413, 0.237, 0.02),
+    at(-0.395, 0.285, 0.04),
+    at(-0.391, 0.335, 0.127),
     0.033,
     q,
     true,

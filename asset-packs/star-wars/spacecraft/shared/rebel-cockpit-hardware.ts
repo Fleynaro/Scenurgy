@@ -75,18 +75,20 @@ export function glassModule(
         g = inner[j]!;
       const side = add(mul(u, (a[0] + b[0]) / w), mul(v, (a[1] + b[1]) / h));
       m.sheet(side, at(...a, -0.08), at(...b, -0.08), at(...b, 0), at(...a, 0));
-      m.sheet(n, at(...a, 0), at(...b, 0), at(...g, 0.008), at(...e, 0.008));
+      m.sheet(n, at(...a, 0), at(...b, 0), at(...g, 0.012), at(...e, 0.012));
     }
   });
+  // Flush glass stands 2 mm proud of the rolled inner edge. The former
+  // recessed glass lost real pixels in the corners at the seated view angle.
   const faceH = circular ? h : h - 0.002,
     faceW = circular ? w : w - 0.002;
   put("live.screen." + name, key, "screen", "lens", f.c, (m) =>
     m.sheet(
       n,
-      at(-faceW / 2, -faceH / 2, 0.004),
-      at(faceW / 2, -faceH / 2, 0.004),
-      at(faceW / 2, faceH / 2, 0.004),
-      at(-faceW / 2, faceH / 2, 0.004),
+      at(-faceW / 2, -faceH / 2, 0.014),
+      at(faceW / 2, -faceH / 2, 0.014),
+      at(faceW / 2, faceH / 2, 0.014),
+      at(-faceW / 2, faceH / 2, 0.014),
     ),
   );
   put(key + ".collar", key, "trim", "edge", f.c, (m) => {
