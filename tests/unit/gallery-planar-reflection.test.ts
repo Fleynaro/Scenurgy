@@ -2,10 +2,10 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Scene } from "@babylonjs/core/scene";
-import { FloorReflection } from "../../apps/client/gallery/rendering/floor-reflection";
-import { galleryPlanarReflection, type GalleryMesh } from "@scenurgy/asset-sdk";
+import { galleryPlanarGroup, galleryPlanarReflection, type GalleryMesh } from "@scenurgy/asset-sdk";
 import { describe, expect, it } from "vitest";
 import { measure } from "../../apps/client/gallery/catalog";
+import { FloorReflection } from "../../apps/client/gallery/rendering/floor-reflection";
 
 const floor: GalleryMesh = {
   part: "floor",
@@ -18,10 +18,11 @@ const floor: GalleryMesh = {
 };
 
 describe("Gallery planar reflection", () => {
-  it("admits only a dedicated upward receiver, without changing geometry counts", () => {
+  it("admits only dedicated upward receivers, without changing geometry counts", () => {
     const { planarReflection: _reflection, ...plain } = floor;
     expect(galleryPlanarReflection(floor)).toEqual({ y: 0, strength: 0.8 });
     expect(galleryPlanarReflection(plain)).toBeUndefined();
+    expect(galleryPlanarGroup({ meshes: [plain] })).toBeUndefined();
     expect(measure({ meshes: [floor] })).toEqual(measure({ meshes: [plain] }));
     expect(
       measure({ meshes: [{ ...floor, planarReflection: { y: 0, strength: 0 } }] }).triangles,
@@ -44,44 +45,104 @@ describe("Gallery planar reflection", () => {
     }
   });
 
-  it("does not allow a second pass in a projection, or a plane on space preview geometry", () => {
-    expect(() => measure({ meshes: [floor, { ...floor, part: "floor2" }] })).toThrow(
-      "Invalid planar reflection receiver",
+  it("admits several independent mounted draws at the same nonzero Y and strength", () => {
+    const mounts = Array.from(
+      { length: 4 },
+      (_, i): GalleryMesh => ({
+        ...floor,
+        material: i % 2 ? "alloy-a" : "alloy-b",
+        part: "floor" + i,
+        positions: floor.positions.map((p, j) =>
+          j % 3 === 0 ? p + i * 4 : j % 3 === 1 ? p - 28 * 1.25 : p,
+        ),
+        planarReflection: { y: -35, strength: 0.8 },
+      }),
     );
-    expect(() => measure({ meshes: [floor], presentation: "space" })).toThrow(
-      "Invalid planar reflection receiver",
-    );
+    const group = galleryPlanarGroup({ meshes: mounts });
+    expect(group?.plane).toEqual({ y: -35, strength: 0.8 });
+    expect(Array.from(group?.receivers ?? [])).toEqual(mounts);
+    expect(measure({ meshes: mounts }).triangles).toBe(4);
+  });
+
+  it("rejects more than one live plane, more than one strength or excess draw domains", () => {
+    const raised = {
+      ...floor,
+      positions: floor.positions.map((p, i) => (i % 3 === 1 ? p + 1 : p)),
+      planarReflection: { y: 1, strength: 0.8 },
+    };
+    const weaker = { ...floor, planarReflection: { y: 0, strength: 0.6 } };
+    expect(galleryPlanarGroup({ meshes: [raised] })).toBeTruthy();
+    for (const meshes of [
+      [floor, raised],
+      [floor, weaker],
+      Array.from({ length: 9 }, (_, i) => ({ ...floor, part: "floor" + i })),
+    ]) {
+      expect(galleryPlanarGroup({ meshes })).toBeNull();
+      expect(() => measure({ meshes })).toThrow("Invalid planar reflection receiver");
+    }
+  });
+
+  it("keeps ordinary PBR projection for moving or SpaceSim models", () => {
+    const rigid = { meshes: [floor] };
+    const moving = {
+      ...rigid,
+      mechanisms: {
+        schemaVersion: 1,
+        controls: [
+          {
+            id: "lift",
+            label: "Lift",
+            initial: 0,
+            durationTicks: 60,
+            outputs: [{ part: floor.part, kind: "translate", delta: [0, 1, 0] }],
+          },
+        ],
+      },
+    } as const;
+    expect(galleryPlanarGroup({ ...rigid, presentation: "space" })).toBeUndefined();
+    expect(galleryPlanarGroup(moving)).toBeUndefined();
+    expect(measure(moving).triangles).toBe(1);
   });
 });
 
-it("disposes resized targets and preserves the exact original material reflection", () => {
+it("shares one live target across receiver materials and restores each baseline", () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
-  const material = new PBRMaterial("test floor", scene);
-  const baseline = new Texture(null, scene);
-  material.reflectionTexture = baseline;
+  const a = new PBRMaterial("floor A", scene),
+    b = new PBRMaterial("floor B", scene);
+  const baseA = new Texture(null, scene),
+    baseB = new Texture(null, scene);
+  a.reflectionTexture = baseA;
+  b.reflectionTexture = baseB;
   Object.assign(engine.getCaps(), {
     textureLOD: true,
     maxTextureSize: 512,
     maxRenderTextureSize: 512,
   });
-  const lease = new FloorReflection(scene, material, { y: 0.2, strength: 0.8 }, []);
+  const lease = new FloorReflection(scene, [a, b, a], { y: 0.2, strength: 0.8 }, []);
+  const registeredMirrors = () =>
+    scene.textures.filter((t) => t.name === "Gallery floor reflection");
   try {
     lease.set("standard", 1, true);
-    const small = material.reflectionTexture;
+    const small = a.reflectionTexture;
     expect(lease.edge).toBe(256);
-    expect(small).not.toBe(baseline);
+    expect(small).not.toBe(baseA);
+    expect(b.reflectionTexture).toBe(small);
+    expect(registeredMirrors()).toEqual([small]);
     lease.set("standard", 0.1, true);
     expect(lease.edge).toBe(0);
-    expect(material.reflectionTexture).toBe(baseline);
-    expect(scene.textures).toContain(small);
+    expect(a.reflectionTexture).toBe(baseA);
+    expect(b.reflectionTexture).toBe(baseB);
+    expect(registeredMirrors()).toEqual([small]);
     lease.set("ultra", 1, true);
     expect(lease.edge).toBe(512);
-    expect(scene.textures).not.toContain(small);
-    const large = material.reflectionTexture;
+    const large = a.reflectionTexture;
+    expect(b.reflectionTexture).toBe(large);
+    expect(registeredMirrors()).toEqual([large]);
     lease.set("eco", 1, true);
-    expect(material.reflectionTexture).toBe(baseline);
-    expect(scene.textures).not.toContain(large);
+    expect(a.reflectionTexture).toBe(baseA);
+    expect(b.reflectionTexture).toBe(baseB);
+    expect(registeredMirrors()).toEqual([]);
   } finally {
     lease.dispose();
     scene.dispose();

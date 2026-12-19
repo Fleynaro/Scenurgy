@@ -5,6 +5,11 @@ import type { GalleryModel, GalleryValues } from "@scenurgy/asset-sdk";
 import cards from "@scenurgy/star-wars-pack/gallery";
 import { axisHit, draws, fixture } from "./starship-probes";
 
+// Rooms have independent measured budgets and must not spend any of the legacy
+// exterior allowance. Exterior regressions still inspect the assembled ship optically.
+const installedRoom = (part: string) =>
+  part.startsWith("imperialBridge.") || part.startsWith("mb2Hangar.");
+
 /** @param change - Edits to the actual first preset, not a test drawing.
  * @returns A real Models build and its indexed hit ranges. */
 async function inspect(change: GalleryValues = {}) {
@@ -58,11 +63,16 @@ it("keeps the refitted shoulder, three recessed flank lights and open keel optic
         expect(Math.abs(lip?.height ?? 0) - Math.abs(lens?.height ?? Infinity)).toBeGreaterThan(2);
       }
     }
-    expect(axisHit(surfaces, 0, 284, 2, 1)?.part).toBe("bridgeWindows");
+    // The pinned drawing still has the old slit; the resident refit looks
+    // through the actual Centre visor of its mounted surveyed command room.
+    expect(axisHit(old, 0, 284, 2, 1)?.part).toBe("bridgeWindows");
+    expect(axisHit(surfaces, 0, 288.76, 2, 1)?.part).toBe(
+      "imperialBridge.bridge.shell.visor.centre.glass",
+    );
     expect(axisHit(surfaces, 0, 318, 2, 1)).toBeUndefined();
     expect(axisHit(surfaces, 3, 90, 1, -1)?.part).toBe("bayRoof");
-    expect(new Set(surfaces.map((s) => s.part))).toEqual(
-      new Set(archive.construction.parts.map((p) => p.id)),
+    expect(new Set(surfaces.filter((s) => !installedRoom(s.part)).map((s) => s.part))).toEqual(
+      new Set(archive.construction.parts.filter((p) => p.id !== "bridgeWindows").map((p) => p.id)),
     );
     expect(model.facts).toMatchObject({
       Provider: "star-wars:imperialCruiser",
@@ -100,11 +110,13 @@ it("checks the emitted refit across LOD, density, door and dimensional limits", 
       ["far", 8500],
     ] as const) {
       const { model, surfaces } = await inspect({ length, seed, panelDensity, hangarOpen, lod });
-      const count = surfaces.reduce((sum, s) => sum + s.range.indexCount / 3, 0);
+      const count = surfaces
+        .filter((s) => !installedRoom(s.part))
+        .reduce((sum, s) => sum + s.range.indexCount / 3, 0);
       expect(count).toBeLessThanOrEqual(limit);
       expect(count).toBeLessThan(lastTriangles);
       lastTriangles = count;
-      expect(model.meshes.length).toBeLessThanOrEqual(42);
+      expect(model.meshes.filter((m) => !installedRoom(m.part)).length).toBeLessThanOrEqual(42);
       const scale = length / 1600;
       expect(axisHit(surfaces, 3 * scale, 90 * scale, 1, -1)?.part).toBe(
         hangarOpen === 0 ? "starboardDoor" : "bayRoof",

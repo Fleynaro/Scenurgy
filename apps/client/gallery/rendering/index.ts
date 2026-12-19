@@ -4,7 +4,7 @@ import {
   availableCameraLocations,
   galleryFlowStride,
   galleryLensOwners,
-  galleryPlanarReflection,
+  galleryPlanarGroup,
   type GalleryLightControl,
 } from "@scenurgy/asset-sdk";
 import { EmissionBank } from "./emission-bank";
@@ -295,7 +295,7 @@ export function createViewer(
   }
 
   /** @param source - Authored appearance including sRGB base and linear vertex modulation.
-   * @param receiver - Reserve a unique finish for the admitted reflection plane.
+   * @param receiver - Keep reflective PBR stock separate from any nonreceiving batch.
    * @returns A scene-local PBR material, unaffected by any part selection.
    */
   function material(source: GalleryMesh, receiver = false): PBRMaterial {
@@ -1222,23 +1222,29 @@ export function createViewer(
           );
         stage.frame(box);
         treatment();
-        // Direct viewer callers do not all traverse the catalog worker.
-        // Fall back to the existing finish for unsupported/transformed projections.
-        const reflective = !space && !model.rig && !model.fracture && !model.mechanisms?.controls.length
-          ? items.filter(({ source }) => source.planarReflection !== undefined) : [];
-        const receiver = reflective.length === 1 ? reflective[0] : undefined;
-        const plane = receiver && galleryPlanarReflection(receiver.source);
+        // Direct viewer callers do not all traverse the catalog worker. An
+        // unsupported or malformed request keeps the original PBR finish.
+        const reflection = galleryPlanarGroup(model);
+        const receivers = new Set<PBRMaterial>();
         for (const { source, mesh } of items) {
-          mesh.material = material(source, !!plane?.strength && mesh === receiver?.mesh);
+          const receives = !!reflection?.plane.strength && reflection.receivers.has(source);
+          const finish = material(source, receives);
+          if (receives) receivers.add(finish);
+          mesh.material = finish;
           const wet = water.domain(ownerOf(source));
           if (wet !== undefined && wet % 2 === 1) water.clock(wet).jets.push(mesh);
           const lens = lenses.get(ownerOf(source));
           if (lens) setLensEmission(mesh, lens);
         }
-        if (receiver && plane?.strength && receiver.mesh.material instanceof PBRMaterial)
-          floorReflection = new FloorReflection(scene, receiver.mesh.material, plane,
-            items.filter(({ source, mesh }) => mesh !== receiver.mesh && !source.background &&
-              !source.opticalBeam).map(({ mesh }) => mesh));
+        if (reflection && receivers.size)
+          floorReflection = new FloorReflection(
+            scene,
+            [...receivers],
+            reflection.plane,
+            items
+              .filter(({ source }) => !reflection.receivers.has(source) && !source.background && !source.opticalBeam)
+              .map(({ mesh }) => mesh),
+          );
         stage.shadows.getShadowMap()?.resetRefreshCounter();
         water.step(0, marks);
         if (fit) frameView(context() ? "scene" : player ? "front" : "perspective");

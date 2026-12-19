@@ -8,34 +8,34 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryPlanarReflection } from "@scenurgy/asset-sdk";
 import type { ViewingQuality } from "./quality";
 
-/** One opt-in, bounded reflection lease on a stand-alone gallery projection.
- * A Babylon render target reflects actual room stock, not an analytical
- * softbox or extra asset/scene draw. The viewer owns its lifetime. */
+/** One opt-in, bounded reflection lease on a static gallery projection.
+ * A single Babylon render target can serve several coplanar floor finishes.
+ * It reflects actual model stock, not an analytical softbox or extra draw. */
 export class FloorReflection {
   private target: MirrorTexture | undefined;
   private requestedSize = 0;
   private failed = false;
   private readonly maxSize: number;
-  private readonly baseline: PBRMaterial["reflectionTexture"];
+  private readonly baselines: ReadonlyMap<PBRMaterial, PBRMaterial["reflectionTexture"]>;
 
   /** @param scene - Active Models scene, in the untransformed asset frame.
-   * @param material - Unique PBR finish of the dedicated upward floor draw.
-   * @param recipe - Checked plane height in metres and relative strength.
-   * @param subjects - Only authored resident meshes, never the floor itself,
+   * @param materials - Distinct PBR finishes for dedicated upward floor draws.
+   * @param recipe - Checked plane height in metres and shared relative strength.
+   * @param subjects - Authored meshes, never any of the receivers,
    * transient overlays, stage geometry or the camera-relative backdrop. */
   constructor(
     private readonly scene: Scene,
-    private readonly material: PBRMaterial,
+    materials: readonly PBRMaterial[],
     private readonly recipe: GalleryPlanarReflection,
     private readonly subjects: readonly Mesh[],
   ) {
-    this.baseline = material.reflectionTexture;
+    this.baselines = new Map(materials.map((material) => [material, material.reflectionTexture]));
     const caps = scene.getEngine().getCaps();
     this.maxSize = caps.textureLOD ? Math.min(caps.maxTextureSize, caps.maxRenderTextureSize) : 0;
   }
 
   /** @param quality - Raster quality, independent from asset geometry LOD.
-   * @param eyeY - Camera elevation in the root’s metre frame.
+   * @param eyeY - Camera elevation relative to the mounted or stand-alone root.
    * @param active - Perspective camera in ordinary Models view.
    * Allocations change only at tier boundaries. A transient underside or
    * wireframe view temporarily unbinds the target without churning its GPU storage. */
@@ -80,20 +80,25 @@ export class FloorReflection {
         this.dispose();
       }
     }
-    if (this.target && this.material.reflectionTexture === this.baseline)
-      this.material.reflectionTexture = this.target;
+    if (this.target)
+      for (const [material, baseline] of this.baselines)
+        if (material.reflectionTexture === baseline) material.reflectionTexture = this.target;
   }
 
   /** Report only a bound pass, not an inactive or failed resource. */
   get edge(): number {
-    return this.target && this.material.reflectionTexture === this.target ? this.requestedSize : 0;
+    if (this.target)
+      for (const material of this.baselines.keys())
+        if (material.reflectionTexture === this.target) return this.requestedSize;
+    return 0;
   }
 
   /** Only this lease's texture may be detached. Inactive inspections still
    * see the original material texture or the stage environment fallback. */
   private unbind(): void {
-    if (this.target && this.material.reflectionTexture === this.target)
-      this.material.reflectionTexture = this.baseline;
+    if (this.target)
+      for (const [material, baseline] of this.baselines)
+        if (material.reflectionTexture === this.target) material.reflectionTexture = baseline;
   }
 
   /** Detach before scene, stock or receiver disposal releases its buffers. */

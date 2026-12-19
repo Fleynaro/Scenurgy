@@ -281,12 +281,16 @@ function polar(r: number, h: number, angle: number): Vec3 {
     : [r * Math.sin(angle), h, -r * Math.cos(angle)];
 }
 const innerApronRadius = (h: number) => 4.711 - 0.534 * h;
-function bowApron(y: TowerStock, i: number, id: string, n: Vec3) {
+function apronArc(i: number, lod: TowerStock["lod"]) {
   const left = bowStation(i - 1, 1.16, 4.76),
     right = bowStation(i, 1.16, 4.76);
   const a = Math.atan2(left[0], -left[2]),
     b = Math.atan2(right[0], -right[2]);
-  const steps = Math.max(1, Math.ceil((b - a) / (y.lod === 0 ? 0.092 : y.lod === 1 ? 0.14 : 0.18)));
+  const steps = Math.max(1, Math.ceil((b - a) / (lod === 0 ? 0.092 : lod === 1 ? 0.14 : 0.18)));
+  return { left, right, a, b, steps };
+}
+function bowApron(y: TowerStock, i: number, id: string, n: Vec3) {
+  const { left, right, a, b, steps } = apronArc(i, y.lod);
   for (let k = 0; k < steps; k++) {
     const t = k / steps,
       s = (k + 1) / steps,
@@ -918,9 +922,46 @@ export function buildShell(yard: TowerStock, seed = 1): void {
   vestibule(yard, seed);
 }
 
+/** A distant ship keeps the same surveyed outer glazing, not a lit rectangular
+ * decal. Close the otherwise empty volume behind it with a dark standing
+ * backplate. This is projection stock only; never used in the real room. */
+export function buildShellFrontage(yard: TowerStock): void {
+  yard.name(root, "wall", [0, 0, 0]);
+  yard.name(root + ".visor", "visor", [0, 1.74, -4.49]);
+  forwardVisor(yard);
+  yard.faceOf(
+    root + ".visor.distantBacking",
+    "plate",
+    "matte",
+    [0, 0, -1],
+    [-4.76, 0, 0.6],
+    [4.76, 0, 0.6],
+    [4.09, 2.88, 0.6],
+    [-4.09, 2.88, 0.6],
+    true,
+  );
+}
+
 /** Outermost corners of the installed visor, in room-space metres. The ten stations run from port to starboard around the bow. Sill and header correspond one-to-one to the actual tilting window panel surfaces; a fairing may meet these edges, never bridge the transparent interior. A fresh array avoids state shared between instances. */
 export function bridgeVisorOutline(): { sill: readonly Vec3[]; header: readonly Vec3[] } {
   const stations = (h: number, r: number) =>
     Array.from({ length: 10 }, (_, i) => bowStation(i - 5, h, r));
   return { sill: stations(1.16, 4.76), header: stations(2.38, 4.09) };
+}
+
+/** Actual mating edges of the opaque casing, not the transparent glass.
+ * A ship can close its housing above the visor and below the outer apron
+ * without lofting a visible funnel over either of them. */
+export function bridgeCasingRims(lod: TowerStock["lod"]): {
+  head: readonly Vec3[];
+  foot: readonly Vec3[];
+} {
+  const head = Array.from({ length: 10 }, (_, i) => bowStation(i - 5, 2.88, 4.07));
+  const foot: Vec3[] = [];
+  for (let i = -4; i <= 4; i++) {
+    const { a, b, steps } = apronArc(i, lod);
+    for (let j = 0; j < steps; j++) foot.push(polar(4.775, 0, a + (b - a) * (j / steps)));
+    if (i === 4) foot.push(polar(4.775, 0, b));
+  }
+  return { head, foot };
 }

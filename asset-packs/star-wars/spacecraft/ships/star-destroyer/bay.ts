@@ -4,6 +4,7 @@ import { sample } from "../../shared/paint";
 import { doorEdge, hangar, shuttle, skin } from "./layout";
 import type { ImperialMesh } from "./mesh";
 import type { Paint } from "./materials";
+import { cutHangarWall, hangarCollar } from "./hangar-bulkhead";
 
 /** @param m - Lower-hull pass. @param mouth - Actual cutout in the longitudinal drawing.
  * The side walls start at the armour plane. Split both end walls at the keel
@@ -18,6 +19,10 @@ function recess(m: ImperialMesh, mouth: typeof hangar | typeof shuttle) {
     const x = side * w;
     m.face("steel", [-side, 0, 0], [x, -skin(x, a), a], [x, -skin(x, b), b], [x, h, b], [x, h, a]);
     for (const z of [a, b]) {
+      if (main && z === a && m.refit) {
+        cutHangarWall(m, side);
+        continue;
+      }
       m.face(
         "dark",
         z === a ? bow : aft,
@@ -83,6 +88,10 @@ function shutter(m: ImperialMesh, side: number) {
 function bulkheads(m: ImperialMesh, side: number) {
   m.use("bay");
   for (const z of [hangar.aft, hangar.fore]) {
+    if (z === hangar.aft && m.refit) {
+      hangarCollar(m, side);
+      continue;
+    }
     const inward = z === hangar.aft ? 1 : -1;
     const centre = side * 35;
     m.block("steel", [centre, -9, z + inward], [70, 48, 2]);

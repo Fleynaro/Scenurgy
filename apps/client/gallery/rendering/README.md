@@ -48,14 +48,16 @@ Run `npx vitest run tests/unit/gallery-quality.test.ts tests/unit/gallery-stars.
 
 ### Opt-in floor reflection
 
-A standalone, opaque and rigid gallery model can flag one horizontal upward
-finish with `planarReflection: { y, strength }`. Keep its floor skin in a
-separate draw; the validator rejects any indexed face above/below the
-declared plane or wound towards its underside. The Models scene's [reflection
-lease](floor-reflection.ts) renders the actual resident room through a Babylon
-mirror camera. It never uses the floor itself, selection, background, or grid
-as reflected stock. The other model finishes and world materials are unchanged;
-a provider's ordinary PBR finish is the fallback where this is unavailable.
+A static gallery model can flag up to eight opaque, horizontal, upward draws
+with `planarReflection: { y, strength }`, all on one root-local plane and
+with one strength. Keep each receiver skin in a separate draw; the validator
+rejects walls, undersides, multiple elevations and conflicting reflectance.
+A mounted room must transform its plane into the ship frame just as it
+transforms its vertices. The [reflection lease](floor-reflection.ts) renders
+actual resident geometry through one Babylon mirror camera, excluding all
+receivers and presentation effects (selection, background, grid). Shared or
+distinct PBR receiver finishes use the same target. Range, rig and space
+projections keep their ordinary materials; there is no gameplay effect.
 
 Standard uses one 256-pixel target; HD and Ultra use at most one 512-pixel target.
 Eco, unsupported devices and non-perspective/underside/wireframe views do not

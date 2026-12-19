@@ -270,7 +270,8 @@ export function validGalleryOpticalBeam(value: unknown): value is GalleryOptical
   );
 }
 
-/** Opt-in planar incident radiance for one upward opaque floor draw.
+/** Opt-in planar incident radiance for an upward opaque floor draw.
+ * Within one projection, tagged draws must share a plane and intensity.
  * Independent of visual LOD, part/contact/placement and world materials. */
 export interface GalleryPlanarReflection {
   /** Root-local horizontal elevation in metres. Only on the receiver draw. */
@@ -307,6 +308,44 @@ export function galleryPlanarReflection(mesh: GalleryMesh): GalleryPlanarReflect
     if (!(az*bx-ax*bz > 1e-10)) return undefined;
   }
   return hint;
+}
+
+/** An admitted single plane, with at most eight dedicated receiving draws. */
+export interface GalleryPlanarGroup {
+  readonly plane: GalleryPlanarReflection;
+  readonly receivers: ReadonlySet<GalleryMesh>;
+}
+
+/** @param model - The already mounted model, in one root coordinate system.
+ * @returns One shared plane, undefined for ordinary/unsupported projections,
+ * or null for a malformed rigid request. No second plane or intensity is
+ * silently chosen. Animated, range and SpaceSim input retain ordinary PBR:
+ * their world transform can change independently of the declared plane. */
+export function galleryPlanarGroup(model: GalleryModel): GalleryPlanarGroup | null | undefined {
+  if (
+    model.presentation ||
+    model.rig ||
+    model.fracture ||
+    model.mechanisms?.controls.length ||
+    model.motionParents?.length
+  )
+    return undefined;
+  let plane: GalleryPlanarReflection | undefined;
+  let receivers: Set<GalleryMesh> | undefined;
+  let count = 0;
+  for (const mesh of model.meshes) {
+    if (mesh.planarReflection === undefined) continue;
+    const hint = galleryPlanarReflection(mesh);
+    if (!hint || ++count > 8) return null;
+    // A one-micrometre tolerance admits harmless arithmetic rounding on a
+    // scene-local mount, not the next stair tread or another ship deck.
+    if (plane && (Math.abs(plane.y - hint.y) > 1e-6 || plane.strength !== hint.strength))
+      return null;
+    plane ??= hint;
+    receivers ??= new Set();
+    receivers.add(mesh);
+  }
+  return plane && receivers ? { plane, receivers } : undefined;
 }
 
 /** Right-handed XYZ metres, Y up, CCW. One draw uses a single finish. */
@@ -386,7 +425,7 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   readonly metallic?: number;
   /** Strength of local metre-scale panel wear in the PBR inspector, from 0 to 1. */
   readonly weathering?: number;
-  /** Optional actual local reflection, on one rigid upward receiver per gallery model. */
+  /** Optional actual local reflection, shared by co-planar rigid upward receivers only. */
   readonly planarReflection?: GalleryPlanarReflection;
   /** Optional reflected studio light on polished surfaces from 0 to 1. */
   readonly clearFinish?: number;
