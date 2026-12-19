@@ -83,6 +83,7 @@ export const swatches = {
   brownSlateRoof:[0x534540,"asphalt",.88,0,"roofing"],
   tanShingle:[0x8f7e68,"asphalt",.90,0,"roofing"],
   roofCyan:[0x438f9b,"metal",.62,.37,"metal"], shopCharcoal:[0x354246,"metal",.77,.13,"metal"],
+  kamskayaBlueTimber:[0x375469,"timber",.84,0,"wood"],
   kamskayaGreenCladding:[0x254640,"metal",.80,.14,"metal"],
   shopWalnut:[0x563b34,"timber",.85,0,"wood"], creamSlat:[0xcbb89b,"timber",.82,0,"wood"],
   canopyCool:[0x4e5946,"broadleaf",.97,0,"foliage"], canopyOlive:[0x5c6245,"broadleaf",.97,0,"foliage"],
