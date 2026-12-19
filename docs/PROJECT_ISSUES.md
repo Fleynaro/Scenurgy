@@ -53,7 +53,9 @@ direct solver evidence (ca68bec54), separate from a live projectile or collapsin
 The [lease transaction](../apps/client/games/drive/stream.ts) now prepares
 the replacement in the existing worker pool and stages only changed contacts.
 Cancellation and matching full vs incremental grid counts pass the walk replay.
-Remnants are session-only. Visual handoff and mobile latency need gameplay evidence.
+Remnants are session-only (d3fa4d3cb). The [sandbox map](../apps/client/games/city/district.ts)
+now passes the [street approach replay](../tests/integration/vector/city-district.test.ts)
+on both sides at all three tiers. Visual handoff and mobile latency need gameplay evidence.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).

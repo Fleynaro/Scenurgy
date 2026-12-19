@@ -1,6 +1,7 @@
 import { useState } from "react";
 import gallery from "@scenurgy/vehicles-pack/gallery";
 import { DriveSession } from "./DriveSession";
+import { district } from "./city/district";
 import { terrainOptions } from "./terrain-options";
 import type { GameDescriptor } from "./registry";
 import type { DriveRequest } from "./launch";
@@ -11,9 +12,9 @@ export function entry(game: GameDescriptor) {
 
 function CitySetup({ game }: { readonly game: GameDescriptor }) {
   const [running, run] = useState(false);
-  // One city, one starting group. This recipe is never used by the world
-  // generator to populate other pages when the player walks away.
-  const world = terrainOptions().find((row) => row.name === "City")?.world;
+  const [neighbourhood, choose] = useState(true);
+  const city = terrainOptions().find((row) => row.name === "City")?.world;
+  const world = city && neighbourhood ? { ...city, map: district } : city;
   const sedan = gallery.find((entry) => entry.id === "modern-car")?.presets[0];
   if (!world || !sedan) throw Error("The city and garage assets must be installed.");
   if (running) {
@@ -35,6 +36,21 @@ function CitySetup({ game }: { readonly game: GameDescriptor }) {
       <p>
         {game.description} Press F near either front door of a stopped vehicle. Jump with Space on
         foot.
+      </p>
+      <div>
+        <div className="battle-mode" role="group" aria-label="Neighbourhood">
+          <button type="button" aria-pressed={neighbourhood} onClick={() => choose(true)}>
+            Walk-up district
+          </button>
+          <button type="button" aria-pressed={!neighbourhood} onClick={() => choose(false)}>
+            Metropolis
+          </button>
+        </div>
+      </div>
+      <p>
+        {neighbourhood
+          ? "Explore the brick and concrete apartment blocks across the street. Open entrances lead to stairs and flats."
+          : "Drive the original downtown streets and crossings."}
       </p>
       <button type="button" className="game-go" onClick={() => run(true)}>
         Start city sandbox

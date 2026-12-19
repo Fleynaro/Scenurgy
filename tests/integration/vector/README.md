@@ -40,3 +40,8 @@ modern neighbours. Run it with `npx vitest run tests/integration/vector/era.test
 [Interior walking](building-walk.test.ts) drives the production pedestrian solver through rotated native apartment stock, checking floor heights, wall rejection and cancelled staging.
 
 The same [walking probe](building-walk.test.ts) checks a second route through a newly breached partition, comparing native triangles and actual movement after replacing the contact grid.
+
+[District admission](city-district.test.ts) resolves the [sandbox map](../../../apps/client/games/city/district.ts)
+at Near, Mid and Far and walks the ordinary pedestrian solver from both street
+approaches to their native raised landings. It also checks room for a parked
+group. Run with `npx vitest run tests/integration/vector/city-district.test.ts`.

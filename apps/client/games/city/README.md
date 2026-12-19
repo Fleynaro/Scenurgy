@@ -57,3 +57,14 @@ The database was created with funding from NSF EIA-0196217.
 The solver still provides the original arcade jump trajectory so the character
 can reach a car roof. The contact event can occur early on a car, not at a
 fixed fraction of an imported clip.
+
+## Starting neighbourhood
+
+[City setup](../CitySetup.tsx) offers the original Metropolis and an editable
+[walk-up district](district.ts). The latter uses a graded urban polygon, a
+5 m street and opposite authored pins. The district is the default, with the
+same garage, spawn search and rolling neighbourhood as Metropolis. Only
+explicit interior buildings have surveyed room contacts. Crossing the street
+from the parked group leads to two open entrances. Reproduce the actual
+street-to-landing walk at all mesh tiers with
+`npx vitest run tests/integration/vector/city-district.test.ts`.
