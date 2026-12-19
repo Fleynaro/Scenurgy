@@ -37,6 +37,10 @@ The [Death Star hangar sector](death-star/README.md) connects the two bays, uppe
 
 The [Coruscant interiors](jedi-temple/README.md) include the connected temple and separately adjustable rooms, galleries, corridors and lift.
 
+## Mustafar
+
+[Mustafar mining complex](mustafar/README.md) connects the landing platform, droid lookout, war room, conference room, elevated collection plant, extractor and basalt bank via two river crossings. The separate [terrain](mustafar/terrain/README.md) supplies a dry contact stream and independent lava probes. The combined site lives in **Locations**, outside the Levels damage projection; its standalone architectural modules are ordinary **Levels** cards.
+
 ## Local damage review
 
 All **Levels** cards here use the pack's optional [interior projection](shared/fracture.ts).

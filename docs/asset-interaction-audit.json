@@ -2048,6 +2048,137 @@
         "light"
       ]
     },
+    "star-wars/mustafar-balcony": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-bridge": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-chair": {
+      "classification": "direct",
+      "families": [
+        "seat"
+      ],
+      "reason": "Potential fixture interaction only. The current module is an intact visual casting, not a verified retained control."
+    },
+    "star-wars/mustafar-collector": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-conduit": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-conference": {
+      "classification": "composite",
+      "families": [
+        "seat",
+        "light"
+      ],
+      "reason": "Candidate only. Standalone room fixtures are static and the sliding door is a separate child of the complete location."
+    },
+    "star-wars/mustafar-console": {
+      "classification": "direct",
+      "families": [
+        "console"
+      ],
+      "reason": "Potential fixture interaction only. The current module is an intact visual casting, not a verified retained control."
+    },
+    "star-wars/mustafar-corridor": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-courtyard": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-dispatch": {
+      "classification": "composite",
+      "families": [
+        "console"
+      ],
+      "reason": "Candidate only. Standalone room fixtures are static and the sliding door is a separate child of the complete location."
+    },
+    "star-wars/mustafar-facility": {
+      "classification": "composite",
+      "families": [
+        "access"
+      ]
+    },
+    "star-wars/mustafar-landing": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-lava-river": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Dry terrain contacts and independent lava probes; heat is set during construction."
+    },
+    "star-wars/mustafar-liftway": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-light": {
+      "classification": "direct",
+      "families": [
+        "light"
+      ],
+      "reason": "Potential fixture interaction only. The current module is an intact visual casting, not a verified retained control."
+    },
+    "star-wars/mustafar-operations": {
+      "classification": "composite",
+      "families": [
+        "console",
+        "light"
+      ],
+      "reason": "Candidate only. Standalone room fixtures are static and the sliding door is a separate child of the complete location."
+    },
+    "star-wars/mustafar-plant": {
+      "classification": "composite",
+      "families": [
+        "rotor",
+        "console"
+      ],
+      "reason": "Candidate only. Standalone room fixtures are static and the sliding door is a separate child of the complete location."
+    },
+    "star-wars/mustafar-portal": {
+      "classification": "direct",
+      "families": [
+        "access"
+      ]
+    },
+    "star-wars/mustafar-separator": {
+      "classification": "direct",
+      "families": [
+        "rotor"
+      ],
+      "reason": "Potential fixture interaction only. The current module is an intact visual casting, not a verified retained control."
+    },
+    "star-wars/mustafar-slope": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-table": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
+    "star-wars/mustafar-window": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static architectural segment or furnishing. Geometry, material and emitter settings are construction-time only."
+    },
     "star-wars/naboo-n1-starfighter": {
       "classification": "direct",
       "families": [

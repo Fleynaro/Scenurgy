@@ -8,8 +8,10 @@
 - [Ground vehicles](vehicles/README.md): separately configurable surface vehicles.
 - [Spacecraft](spacecraft/README.md): ship and station builders, plus their private exterior helpers.
 - [Fleet guide and orbital worlds](spacecraft/battle/README.md): era, faction, duty, flight eligibility, references and art controls.
+- [Characters](characters/README.md): independent animated previews; access to private stock is local.
 - [Equipment](equipment/README.md): independent wearable pieces and outfit presets.
 - [Levels](levels/README.md): architecture assembled from independent hall and walkway builders.
+- [Mustafar](levels/mustafar/README.md): a connected mining site, independent rooms and fittings, exterior decks and lava terrain.
 - [Props](props/README.md): standalone objects including the [console](props/console/README.md) and [modular lightsabers](props/lightsabers/README.md).
 - [Shared geometry and material inspection](shared/README.md): pack-local utilities, material rules and reproducible HD views.
 

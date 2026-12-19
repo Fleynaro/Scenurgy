@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "channel.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "far.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 2
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "mid.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 1
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "bank.jpg",
+      "quality": "ultra",
+      "camera": [8, 0.08, 54, 31, -8, 42, 0.9],
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "fork.jpg",
+      "quality": "hd",
+      "camera": [17, 23, 115, 34, -13, 71, 0.88],
+      "preset": 1,
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "graded.jpg",
+      "quality": "hd",
+      "camera": [38, 31, 76, 26, 0, -25, 0.91],
+      "preset": 2
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "eco.jpg",
+      "quality": "eco",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "standard.jpg",
+      "quality": "standard",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "ultra.jpg",
+      "quality": "ultra",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "bank-cut.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      },
+      "camera": [56, 13, -62, 68, 1, -25, 1.08]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "terrace.jpg",
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      },
+      "camera": [47, 24, 35, -24, 0, -30, 0.88]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-lava-river",
+      "file": "divide.jpg",
+      "quality": "ultra",
+      "camera": [40, 3, 54, 38, -3, 83, 0.87],
+      "preset": 1,
+      "values": {
+        "lod": 0
+      }
+    }
+  ]
+}

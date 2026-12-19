@@ -25,6 +25,8 @@ The separate [Lambda mesh remake](lambda-remake/README.md) is an experiment with
 
 The [V-19 Torrent](v19-torrent/README.md) has a single furnished pilot station, three linked moving foils and an optional full-size service well in the fixed shoulder.
 
+The [Hammerhead Corvette](hammerhead/README.md) uses a split vertical prow, axial cargo collars and independent drive pods.
+
 The [T-65 X-wing](x-wing/README.md) has four adjustable S-foils, its own cockpit, and a well for an independent astromech.
 
 The [Slave I · Firespray-31](slave-i/README.md) lands on its skirt and has an optional fitted hold, transfer well and counter-rotating pilot station.

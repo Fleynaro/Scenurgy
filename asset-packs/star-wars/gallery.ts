@@ -1,6 +1,9 @@
+import { localStormtrooper } from "./characters/stormtrooper/gallery";
 import { airframe } from "./spacecraft/shared/fracture/card";
 import { stagedGallery, withGalleryFracture, type GalleryBuilder } from "@scenurgy/asset-sdk";
 import { cityCards } from "./city";
+import { terrainCards } from "./levels/mustafar/terrain";
+import { mustafarCards } from "./levels/mustafar";
 import { shipLayoutGallery } from "./levels/invisible-hand/ship-layout";
 import { broadsideCards } from "./levels/invisible-hand/broadside-gun-deck";
 import { expressTurboliftGallery } from "./levels/invisible-hand/turbolift-shaft";
@@ -19,6 +22,7 @@ import { droidGallery } from "./props/droids";
 import { lightsaberGallery } from "./props/lightsabers";
 import { nimbusGallery } from "./spacecraft/ships/alpha3-vwing";
 import { arrowGallery } from "./spacecraft/ships/a-wing";
+import { hammerGallery } from "./spacecraft/ships/hammerhead";
 import { delta7Gallery } from "./spacecraft/ships/delta-7";
 import { eta2Gallery } from "./spacecraft/ships/eta-2-jedi-starfighter";
 import { tieFighterGallery } from "./spacecraft/ships/tie-fighter";
@@ -52,6 +56,7 @@ import { transferCorridorCards } from "./levels/invisible-hand/transfer-corridor
 import { turboliftGallery } from "./levels/invisible-hand/turbolifts";
 import { walkInConsoleGallery } from "./props/invisible-hand/walk-in-console";
 import { handGallery } from "./props/invisible-hand";
+import { theedCityCards } from "./levels/naboo/theed-city";
 import { theedPalaceGallery } from "./levels/naboo/theed-palace";
 import palaceInteriors, { palaceComponentCards } from "./levels/naboo/theed-palace/interiors";
 import { palaceGallery } from "./props/theed-palace";
@@ -133,8 +138,12 @@ const cards: readonly GalleryBuilder[] = [
     profile: gear === 1 && ring === false ? "deck" : "orbit",
   })),
   ...cityCards,
+  ...terrainCards,
+  ...mustafarCards,
+  ...localStormtrooper(),
   powerHallGallery,
   theedPalaceGallery,
+  ...theedCityCards,
   generalsQuartersGallery,
   observationRouteGallery,
   commandBridgeSceneGallery,
@@ -175,6 +184,7 @@ const cards: readonly GalleryBuilder[] = [
   ...stagedGallery([airframe(arrowGallery, "arrow")], ({ park }) => ({
     profile: park === 100 ? "deck" : "orbit",
   })),
+  hammerGallery,
   // Models v9 is not the legacy procedural collision/fracture projection.
   eta2Gallery,
   ...retractable([airframe(delta7Gallery, "delta")]),

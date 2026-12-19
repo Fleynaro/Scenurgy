@@ -1,0 +1,308 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "gallery.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      },
+      "camera": [42, 49, 55, 25, 1, -18, 1.04]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "conference.jpg",
+      "preset": 1,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-dispatch",
+      "file": "dispatch-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-conference",
+      "file": "conference-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-operations",
+      "file": "operations-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-corridor",
+      "file": "corridor-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-collector",
+      "file": "collector-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-landing",
+      "file": "landing-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-courtyard",
+      "file": "courtyard-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-liftway",
+      "file": "liftway-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-bridge",
+      "file": "bridge-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-slope",
+      "file": "slope-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-conduit",
+      "file": "conduit-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-balcony",
+      "file": "balcony-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-chair",
+      "file": "chair-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-table",
+      "file": "table-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-light",
+      "file": "light-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-window",
+      "file": "window-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-console",
+      "file": "console-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-portal",
+      "file": "portal-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-plant",
+      "file": "plant-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      },
+      "camera": [-28, 20, 31, 0, 6, 0, 1.22]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-separator",
+      "file": "separator-part.jpg",
+      "preset": 0,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      },
+      "camera": [14, 13, 43, 0, 8, 0, 1.08]
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "plant.jpg",
+      "preset": 8,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "operations.jpg",
+      "preset": 2,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "gallery-arm.jpg",
+      "preset": 4,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "lookout.jpg",
+      "preset": 7,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "gallery-bank.jpg",
+      "preset": 5,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "crossing.jpg",
+      "preset": 9,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "corridor.jpg",
+      "preset": 3,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    },
+    {
+      "pack": "star-wars",
+      "model": "mustafar-facility",
+      "file": "gallery-pad.jpg",
+      "preset": 6,
+      "quality": "hd",
+      "values": {
+        "lod": 0
+      }
+    }
+  ]
+}

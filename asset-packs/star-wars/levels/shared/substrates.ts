@@ -1,3 +1,4 @@
+import { media as canal } from "../naboo/theed-city/identity";
 import { substrates as station } from "../death-star/station/identity";
 import { coating as broadside } from "../invisible-hand/broadside-gun-deck/identity";
 import { stock as bridge } from "../invisible-hand/command-bridge/identity";
@@ -31,6 +32,7 @@ function bind(prefix: string, catalog: Readonly<Record<string, string>>) {
   for (const [paint, substance] of Object.entries(catalog))
     binding.set("star-wars:" + prefix + paint, substance);
 }
+bind("canal.finish.", canal);
 bind("station.finish.", station);
 bind("broadside.finish.", broadside);
 bind("bridgeShell.finish.", bridge);
