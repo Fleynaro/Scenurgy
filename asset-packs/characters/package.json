@@ -7,6 +7,7 @@
     ".": "./index.ts",
     "./manifest": "./manifest.ts",
     "./equipment": "./equipment/index.ts",
+    "./skeleton": "./human/skeleton.ts",
     "./native": "./native.ts",
     "./ara-binding": "./ara-binding.ts",
     "./gallery": "./gallery.ts",
