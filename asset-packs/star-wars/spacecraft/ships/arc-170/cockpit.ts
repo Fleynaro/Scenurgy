@@ -1,5 +1,6 @@
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { cross } from "../../shared/sheet-metal";
+import { liveReconPanel } from "./live-recon-panel";
 import { dial } from "../../shared/instrument-face";
 import { annunciator, coaming, crewDisplay, grip, indicators } from "./crew-trim";
 import type { Vec3 } from "@scenurgy/contracts";
@@ -291,7 +292,9 @@ export function furniture(
     0,
   );
   const width = pilot ? 0.345 : 0.624;
-  if (close) crewDisplay(put, id, at(0, y - 0.11, plane - 0.163), width, pilot, fine);
+  const live = !!p.detailedCockpit && pilot;
+  if (live) liveReconPanel(put, f, s, close, fine);
+  else if (close) crewDisplay(put, id, at(0, y - 0.11, plane - 0.163), width, pilot, fine);
   else {
     block(
       put,
@@ -389,6 +392,8 @@ export function furniture(
       0,
     );
     for (let i = 0; i < p.switches; i++) {
+      // Leave space for the actual port engine quadrant, rather than burying it in spare switches.
+      if (live && d < 0 && i > 0) continue;
       const c = at(d * 0.56, y - 0.139, z - 0.362 + (i * 0.733) / (p.switches - 1));
       block(
         put,
@@ -422,6 +427,7 @@ export function furniture(
         0,
       );
     }
+    if (live) continue; // The recon CRT cassette owns the full forward width.
     const axis = d * (pilot ? 0.36 : 0.424);
     const base = at(axis, y - 0.132, plane - 0.156);
     if (close)
@@ -542,7 +548,7 @@ export function furniture(
     const handle = at(0, y - 0.253, z + 0.27);
     pipe(
       put,
-      id + ".column",
+      id + (live ? ".live.stick" : ".column"),
       "control",
       consoleId,
       "steel",
@@ -553,7 +559,7 @@ export function furniture(
     );
     if (close)
       put(
-        id + ".grip",
+        id + (live ? ".live.stick.grip" : ".grip"),
         "control",
         consoleId,
         add(handle, [0, 0.087, -0.02]),
@@ -566,7 +572,7 @@ export function furniture(
     else
       pipe(
         put,
-        id + ".grip",
+        id + (live ? ".live.stick.grip" : ".grip"),
         "control",
         consoleId,
         "dark",
@@ -577,7 +583,7 @@ export function furniture(
       );
     block(
       put,
-      id + ".thumb",
+      id + (live ? ".live.stick.thumb" : ".thumb"),
       "button",
       consoleId,
       "red",

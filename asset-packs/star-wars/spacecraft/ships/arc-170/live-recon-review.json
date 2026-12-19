@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "pack": "star-wars",
+      "model": "arc-170",
+      "file": "arc-170-live-recon.jpg",
+      "camera": [
+        0,
+        4.088864,
+        1.548,
+        0,
+        3.669,
+        2.323,
+        0.84
+      ],
+      "values": {
+        "canopy": 52,
+        "detailedCockpit": true
+      },
+      "preset": 0,
+      "quality": "hd",
+      "geometryQuality": "ultra",
+      "context": true
+    }
+  ]
+}

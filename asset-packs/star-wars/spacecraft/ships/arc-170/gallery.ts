@@ -116,6 +116,23 @@ export const arc170Gallery = {
       options: levels,
     },
   ],
+  // Old exported Models settings have no cockpit field. Restore their original static front station.
+  previousSettings: [
+    {
+      fields: [
+        ...arc170Fields.filter((f) => f.key !== "detailedCockpit"),
+        ...astromechFields,
+        {
+          key: "lod",
+          kind: "select",
+          label: "Geometry detail",
+          group: "Representation",
+          options: levels,
+        },
+      ],
+      additions: { detailedCockpit: false },
+    },
+  ],
   presets: [
     example(
       "Republic · Extended",
@@ -181,6 +198,8 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
   checkedGalleryValues({ fields: astromechFields }, resident);
   // An empty refit should admit the full chassis through the aperture.
   if (!resident.astromech) aircraft.retainer = false;
+  // The cockpit is an optional close-range asset; at distance always restore the original LOD shape.
+  if (lod !== "near") delete aircraft.detailedCockpit;
   const p = decodeArc170Parameters(aircraft),
     f = frame(p),
     level = levels.findIndex((e) => e.value === lod);
@@ -229,5 +248,28 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
     },
     context?.geometryQuality,
   );
-  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+  const assembled = withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+  const front = f.stations[0];
+  if (!p.detailedCockpit || !p.interior || level !== 0 || !front) return assembled;
+  // Resolve a genuinely emitted owner after material batching, not a possibly prefixed part guess.
+  const owner = assembled.meshes
+    .flatMap((m) => m.surfaces ?? [])
+    .find((r) => (r.sourcePart ?? r.part).endsWith("pilot.live.screen.radar") && r.indexCount > 0);
+  if (!owner) return assembled;
+  return {
+    ...assembled,
+    cameraLocations: [
+      ...(assembled.cameraLocations ?? []),
+      {
+        id: "arc-forward-instruments",
+        label: "Recon pilot instruments",
+        description:
+          "Inside the forward greenhouse, above the paired engine grips and behind the three recessed readouts.",
+        eye: mul(front.eye, f.k),
+        target: mul(f.at(0, front.y - 0.01, front.z + 0.65), f.k),
+        fov: 1.04,
+        owners: [owner.part],
+      },
+    ],
+  };
 }

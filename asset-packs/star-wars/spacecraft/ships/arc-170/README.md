@@ -10,6 +10,12 @@
 
 The three supplied reference views define the planform, tandem glazing and droid location. The [Star Wars Databank](https://www.starwars.com/databank/arc-170-starfighter) names the ship and describes a crew of three. This commissioned version intentionally has **two** seating positions. The third, aft-facing blister covers a service tray, not a seat. No crew figures, flight simulation or animated boarding are included. Both hoods and the airborne radiator leaves retain their own live controls.
 
+## Optional live forward cockpit
+
+In Models, enable **Tandem stations → Detailed pilot instruments** with **Crew furniture** on, then choose Near. In SpaceSim the occupied front seat requests this option automatically. A three-window layout replaces the forward decorative display: a recessed central scope, a port systems repeater and a separate starboard contact-identification panel. Five individually housed telltales sit beneath them. The centre column and port twin-grip engine quadrant are separate moving assemblies; the navigator's chart and its controls are untouched. Static Models previews show the physical lenses; the actual instruments receive data only in the running simulator.
+
+The [Lucasfilm ARC-170 databank](https://www.starwars.com/databank/arc-170-starfighter) documents the distinct crew jobs, and [EA's Battlefront II Starfighter Assault](https://www.ea.com/games/starwars/battlefront/news/feel) is the game-era reference. The plate layout here is an original interpretation for our existing tandem airframe, not an instrument-by-instrument replica or a claimed Squadrons ARC-170. Cast and elastomer surrounds are separate intrinsic materials, not baked shadows; High/Ultra add grip ribs, retaining screws and marks on the fixed throttle gate.
+
 ## Near geometry: from Eco to Ultra
 
 On **Near**, [the two crew stations](cockpit.ts) take the optional device geometry budget from the Models build context, not the recipe or material selector. Eco samples fewer canopy arcs, Standard retains the existing drawing. High and Ultra use normal derivatives along each elliptical bow and the section stack, carried through each independent hood rotation. The flat end windows remain deliberate hard breaks. The rear service blister is not a third crew station.

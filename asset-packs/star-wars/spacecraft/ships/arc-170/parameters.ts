@@ -60,6 +60,7 @@ const controls = {
   conduits: range(pods, "Visible service lines", 8, 4, 10, 1, ""),
   power: range(pods, "Drive emission", 62, 0, 100),
   interior: toggle(cabin, "Crew furniture"),
+  detailedCockpit: toggle(cabin, "Detailed pilot instruments", false),
   canopy: range(cabin, "Pilot hood opening", 0, 0, 104, 0.5, "°"),
   aftCanopy: range(cabin, "Navigator hood opening", 0, 0, 104, 0.5, "°"),
   slide: range(cabin, "Pilot seat travel", 0, -0.08, 0.15, 0.01, "m"),
@@ -81,8 +82,8 @@ const controls = {
   polish: range(coatings, "Clearcoat polish", 36, 0, 100),
 };
 export type Arc170Controls = {
-  readonly [K in keyof typeof controls]: (typeof controls)[K]["value"];
-};
+  readonly [K in Exclude<keyof typeof controls, "detailedCockpit">]: (typeof controls)[K]["value"];
+} & { readonly detailedCockpit?: boolean };
 export type Arc170Parameters = Arc170Controls & { readonly design: typeof arc170Design };
 const entries = Object.entries(controls);
 export const arc170Defaults = Object.fromEntries(
@@ -113,5 +114,7 @@ export function decodeArc170Parameters(source: unknown): Arc170Parameters {
     { fields: arc170Fields },
     { ...arc170Defaults, ...raw },
   ) as Arc170Controls;
-  return { ...admitted, design: arc170Design };
+  // Omit an inactive new key from canonical worker recipes: the shipped edition replays byte-for-byte.
+  const { detailedCockpit, ...legacy } = admitted;
+  return { ...legacy, ...(detailedCockpit ? { detailedCockpit: true } : {}), design: arc170Design };
 }
