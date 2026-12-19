@@ -55,6 +55,19 @@ it("uses real per-module mesh draws only for the selected ship level and never a
     bayOpening: 57,
   });
   expect(all.facts["Mounted rooms"]).toBe(3);
+  const cameras = all.cameraLocations;
+  expect(cameras.map((camera) => camera.id)).toEqual(["forebay", "aftbay", "bridgeDeck"]);
+  for (const { id, eye, target, owners } of cameras) {
+    const parts = all.meshes
+      .filter((mesh) => mesh.part.startsWith(id + "."))
+      .flatMap((mesh) => mesh.surfaces?.map((range) => range.part) ?? []);
+    expect(owners).toHaveLength(1);
+    expect(parts).toContain(owners?.[0]);
+    expect(eye.every(Number.isFinite) && target.every(Number.isFinite)).toBe(true);
+    // Rooms do not share an axis: the waist mouth visibly faces +X.
+    const forwardAxis = id === "aftbay" ? 0 : 2;
+    expect(target[forwardAxis] - eye[forwardAxis]).toBeGreaterThan(0);
+  }
   const mounted = all.meshes.filter((m) => /^(forebay|aftbay|bridgeDeck)\./.test(m.part));
   for (const prefix of ["forebay", "aftbay", "bridgeDeck"])
     expect(mounted.some((m) => m.part.startsWith(prefix + ".") && m.indices.length > 0)).toBe(true);
@@ -65,6 +78,8 @@ it("uses real per-module mesh draws only for the selected ship level and never a
   ]);
   expect(plain.facts["Mounted rooms"]).toBe(0);
   expect(far.facts["Mounted rooms"]).toBe(0);
+  expect(plain.cameraLocations).toEqual([]);
+  expect(far.cameraLocations).toEqual([]);
   expect(far.meshes).toEqual(bareFar.meshes);
   expect(far.facts.Triangles).toBeLessThan(Number(all.facts.Triangles));
   expect(venatorInspectionCard.presets[2]?.values.includeInteriors).toBe(true);

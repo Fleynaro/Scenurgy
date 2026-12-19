@@ -50,3 +50,22 @@ test("Venator-class Star Destroyer renders seven views and rebuilds its scarlet 
     "Omitted at far LOD",
   );
 });
+
+test("Venator cameras navigate only resident installed rooms", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await page.goto("/models.html?model=star-wars%2Fvenator");
+  const canvas = page.getByLabel("3D model");
+  const cameras = page.getByLabel("Camera locations", { exact: true });
+  const ready = () => expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 45_000 });
+  await ready();
+  await expect(cameras).toHaveCount(0);
+  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Open hangar" });
+  await expect(cameras.locator("option")).toHaveCount(4, { timeout: 45_000 });
+  for (const location of ["forebay", "aftbay", "bridgeDeck"]) {
+    await cameras.selectOption(location);
+    await ready();
+    await expect(canvas).toHaveAttribute("data-camera-location", location);
+    await expect(page.getByLabel("Camera location description")).toBeVisible();
+    await canvas.screenshot({ path: info.outputPath(location + ".png") });
+  }
+});

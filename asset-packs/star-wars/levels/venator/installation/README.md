@@ -15,3 +15,11 @@ when the flight rooms are omitted. The mounted forebay is built without
 its standalone shutters so the two builders do not cover the same slot.
 See [the ship guide and live motion frames](../../../spacecraft/ships/venator/README.md#main-hangar-doors-in-models)
 and the [three-LOD pose tests](../../../../../tests/integration/assets/venator-mechanisms.test.ts).
+
+With **Generate interiors** on at Near or Mid detail, the ship's Models card
+offers **Camera locations** for the main hangar, aft hangar and command
+bridge. These use the same local viewpoint as each standalone module, fitted
+with its installed position, scale and yaw. A surviving semantic triangle
+range witnesses each location. Far and exterior-only builds offer no room
+cameras. The points navigate Models; they are not character spawn points.
+Corridors and other rooms still belong to the standalone connected layout.

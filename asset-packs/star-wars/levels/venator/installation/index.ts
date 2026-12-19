@@ -1,11 +1,15 @@
 import {
   checkedGalleryValues,
   GallerySurfaceMapBudget,
+  applyPose,
+  type GalleryCameraLocation,
+  type GalleryStage,
   type GalleryBuilder,
   type GalleryField,
   type GalleryMesh,
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
 import type { LevelOccurrence } from "../../shared/assembly";
 import previous from "../../../spacecraft/ships/venator/gallery";
 import { venatorMounts, type VenatorMount } from "../../../spacecraft/ships/venator/mounts";
@@ -19,6 +23,7 @@ import type { VenatorRoom } from "./fracture";
 import { installRoom } from "./placement";
 import { flightDeckDoors } from "./shutters";
 import { buildVenatorInspectionHull } from "./hull";
+import { bridgeStudy, flightStudy } from "../study";
 
 export { installRoom };
 export type { ShipInstallFrame } from "./placement";
@@ -126,19 +131,52 @@ function residentSize(draws: readonly GalleryMesh[], lod: 0 | 1 | 2) {
     throw Error("Venator inspection resident budget exceeded; choose a coarser detail");
   return { triangles, bytes };
 }
-function installed(id: VenatorRoom, room: LevelOccurrence, mount: VenatorMount) {
+/** Install the same local room and eye frame in ship metres.
+ * @param id - Stable prefix shared by occurrence parts and the camera selector.
+ * @param room - Independently built room with geometry in its local metre frame.
+ * @param mount - Envelope-compatible room placement on the carrier hull.
+ * @param stage - Standalone room's already authored inspection viewpoint.
+ * @param label - Destination name in the Models selector.
+ * @param description - Explains the location and viewing direction.
+ * @returns Mounted geometry and optional, geometry-owned inspection location. */
+function installed(
+  id: VenatorRoom,
+  room: LevelOccurrence,
+  mount: VenatorMount,
+  stage: GalleryStage,
+  label: string,
+  description: string,
+) {
   const angle = (mount.yaw * Math.PI) / 360;
-  const meshes = installRoom(room.meshes, id, {
-    localScale: mount.scale,
-    pose: {
-      position: mount.position,
-      rotation: [0, Math.sin(angle), 0, Math.cos(angle)],
-    },
-  });
-  // Borrow the already built role table during assembly only. Neither the
-  // room construction nor its colliders are stored on the gallery model.
-  return { id, meshes, parts: room.construction.parts };
+  const pose = {
+    position: mount.position,
+    rotation: [0, Math.sin(angle), 0, Math.cos(angle)] as const,
+  };
+  const meshes = installRoom(room.meshes, id, { localScale: mount.scale, pose });
+  // Apply local scaling before rotating the eye and target, as for room vertices.
+  const point = ([x, y, z]: Vec3) =>
+    applyPose([x * mount.scale[0], y * mount.scale[1], z * mount.scale[2]], pose);
+  const witness = meshes
+    .flatMap((mesh) => mesh.surfaces ?? [])
+    .find((range) => range.indexCount >= 3);
+  const c = stage.camera;
+  const camera: GalleryCameraLocation | undefined =
+    c && witness
+      ? {
+          id,
+          label,
+          description,
+          eye: point([c[0], c[1], c[2]]),
+          target: point([c[3], c[4], c[5]]),
+          fov: c[6],
+          owners: [witness.part],
+        }
+      : undefined;
+  // Borrow the role table during assembly only; do not retain room colliders
+  // on a gallery model. This camera is not a gameplay spawn or teleport.
+  return { id, meshes, parts: room.construction.parts, camera };
 }
+
 /** @param input - Validated Models assignments, also accepted as sparse overrides.
  * @returns The actual production refit hull plus opt-in, depth-placed gallery
  * draws. The separately walkable level is not the exterior draw packet. */
@@ -177,6 +215,7 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     mechanisms: flightDeckDoors(adjusted),
     ...(fracture && { fracture }),
     presentation: "space" as const,
+    cameraLocations: rooms.flatMap(({ camera }) => (camera ? [camera] : [])),
     meshes,
     facts: {
       ...exterior.facts,
@@ -207,9 +246,30 @@ async function buildInteriors(lod: 0 | 1, mounts: ReturnType<typeof venatorMount
     buildVenatorBridge(lod),
   ]);
   return [
-    installed("forebay", main, mounts.main),
-    installed("aftbay", aft, mounts.aft),
-    installed("bridgeDeck", bridge, mounts.bridge),
+    installed(
+      "forebay",
+      main,
+      mounts.main,
+      flightStudy(main.plan),
+      "Main hangar",
+      "Inside the dorsal flight deck, looking ahead along the flight lane.",
+    ),
+    installed(
+      "aftbay",
+      aft,
+      mounts.aft,
+      flightStudy(aft.plan),
+      "Aft hangar",
+      "Inside the waist bay, looking toward its starboard entrance.",
+    ),
+    installed(
+      "bridgeDeck",
+      bridge,
+      mounts.bridge,
+      bridgeStudy(bridge.c, false),
+      "Command bridge",
+      "From the centre walkway, looking forward across the crew pits.",
+    ),
   ];
 }
 
