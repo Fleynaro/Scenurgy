@@ -35,6 +35,17 @@ rings are not reclassified or used to grant construction rights. See the
 using one unpainted city outline, nine visible pages, and the same road network
 as with the inference disabled.
 
+**Occupied housing walks.** On qualifying straight neighbourhood walks, the back
+of the planted median meets a family bay or a quiet seating area rather than a
+second strip of unused turf. The family bay can take a sandpit, carer seating
+and, only where the arrival and runout fit, a separate low slide. Both street
+entrances and the returning walk remain clear. Existing curved park layouts,
+parking, houses, protected ground and neighbouring blocks stay put. Native
+Windows Babylon views: [quiet court, seed 39](walk-room-quiet.jpg) and
+[family court, seed 138](walk-room-family.jpg). [Contact and clearance
+tests](../../../tests/integration/vector/russian-walk-rooms.test.ts) read the
+actual mesh in a generated world.
+
 **Neighbourhood institutions.** The fitted Russian city may use an uncommitted
 office entrance for a clinic or house of culture when a nearby apartment
 catchment lacks an elected hall and the original two-lane street still has

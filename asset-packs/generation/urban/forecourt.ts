@@ -1,3 +1,4 @@
+import { walkRoomShape } from "./walk-residents";
 import { grovePathLayout, grovePaving } from "./grove-path";
 import { loopKeys, loopRings, readLoop } from "./grove-loop";
 import { loopSlab } from "./loop-slab";
@@ -113,7 +114,7 @@ function forecourt(r: ResolveRequest) {
   if (
     (!footing && Object.keys(r.params ?? {}).some(
       (k) =>
-        !(style === "walk" && loopKeys.some(key => k === key)) &&
+        !(style === "walk" && (k === "walkRoom" || loopKeys.some(key => k === key))) &&
         !(court && (k === "garden" || k === "axes" || k === "centreSpur" || k === "shopAxis" || k === "span" || k === "rear" ||
           k === "walkLeft" || k === "walkRight" || k === "frontWalk" || k === "restSide")) &&
         !(home && (k === "garden" || k === "drive" || k === "landing" || k === "isolatedWalk" || k === "gardenEnd")) &&
@@ -169,6 +170,10 @@ function forecourt(r: ResolveRequest) {
   const bent = style === "walk" && r.params && loopKeys.some(key => key in (r.params ?? {}));
   const loop = bent && r.params ? readLoop(r.params, width, depth - pull, r.context) : undefined;
   if (bent && !loop) return rejection(r, "conflict", "Walk curvature exceeds its measured garden");
+  const room=walkRoomShape(width,depth-pull,r.params?.walkRoom);
+  if(r.params?.walkRoom!==undefined && (!room || loop || style!=="walk" || r.context?.region!=="russia" ||
+    (r.context.era??"modern")!=="modern" || r.context.parkPaths===0))
+    return rejection(r,"conflict","Resident activity room requires a compatible, straight residential walk");
   const rings = loop ? loopRings(loop, width, depth - pull) : undefined;
   const historic = r.context?.era === "medieval";
   const widthOfKerb = historic ? 0.22 : 0.28;
@@ -391,6 +396,14 @@ function forecourt(r: ResolveRequest) {
       (c.era === undefined || c.era === "modern");
     const plots = garden(style, width, depth - pull);
     for (const [i, p] of plots.entries()) {
+      if (room && p.use==="lawn" && p.x===0) {
+        const far=p.z+p.depth/2,green=far-room.end;
+        strip("walk-room-floor",[room.width,rise,room.reach],0,room.start+room.reach/2-pull/2,
+          r.params?.walkRoom==="sand"?[.54,.48,.38]:[.45,.44,.416],false);
+        strip("lawn"+String(i),[room.width,rise,green],0,room.end+green/2-pull/2,
+          courtTurf(c?.snow??0,false),false,true);
+        continue;
+      }
       const planted = p.use === "lawn" || (p.use === "edge" && style !== "service");
       const colour = planted
         ? localLawn
@@ -463,7 +476,7 @@ function forecourt(r: ResolveRequest) {
   return assetResult(
     r,
     "base.public-paving",
-    { width, depth, rise, ...(style && { layout: style, apron: pull }), ...(squareAccess && { squareAccess }), ...loop },
+    { width, depth, rise, ...(style && { layout: style, apron: pull }), ...(squareAccess && { squareAccess }), ...(room && { walkRoom: r.params!.walkRoom! }), ...loop },
     meshes,
     0,
     {

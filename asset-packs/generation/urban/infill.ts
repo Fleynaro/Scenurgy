@@ -1,3 +1,4 @@
+import { walkResidents } from "./walk-residents";
 import { garageThreshold, installedGarageThreshold, type GarageThreshold } from "./garage-threshold";
 import { panelDoors, regionalSkyline } from "../resolver/regional";
 import { certifyBoardingBay, planWaitingBay } from "./stop-waiting";
@@ -462,7 +463,8 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   const layout = park ?? boundary;
   const stock = layout ? gardenStock(lot, layout, input.map.seed, step) : [];
   const loop = layout === "walk" ? groveLoop(lot, input, stock) : undefined;
-  slots.push(...(loop ? groveShade(lot, input, loop.stock) : stock));
+  const room = !loop && layout === "walk" ? walkResidents(lot,input,stock,step) : undefined;
+  slots.push(...(loop ? groveShade(lot, input, loop.stock) : room?.stock ?? stock));
   // A single pad connects the actual door to the sidewalk regardless of
   // setbacks in the native facade. Public plazas share this level approach.
   let outsideStair: { axis: number; half: number } | undefined;
@@ -502,6 +504,7 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
             rise: step,
             ...(layout && { layout, apron: verge + lot.kerbReach }),
             ...loop?.paving,
+            ...(room && { walkRoom:room.kind }),
             ...court?.paving,
           },
         },
