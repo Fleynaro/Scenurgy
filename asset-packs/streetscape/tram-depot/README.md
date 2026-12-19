@@ -41,9 +41,14 @@ The optional site wing is chosen by the world planner, not by the model. A road-
 | `serviceSpan` | 32 m | 25–40 m beyond the hall wall, independent of hall width |
 | `gateStation` | −10.5 m | −13…−8 m longitudinally; compact catalogue lengths clamp placement inside the nearest corner |
 | `fenceStock` | Steel | Sheet steel with reinforcing folds, or shorter precast panels with horizontal joints |
+| `laydownFill` | 0.82 | Fraction of the usable frontage requested for outdoor track stock (0 disables storage) |
 | `servicePitch` | 0.20 | 0.08–0.32 m/m for the brick workshop only; parts warehouse keeps its flat roof |
 
 At normal hall width the footprint stays z = −17…+17 m, and reaches x = serviceSide × (13 m + serviceSpan) at the service side. The two original railheads and wire datums are unchanged. `mount.campus.road` is the road's outer seam, with local Y = 0 and its forward direction into the yard. The 7.6 m opening admits a 6.4 m approach; the final 1.35 m of native concrete transitions between the approach datum and the hall apron height. The lane joins short loading branches to closed, separately owned shutters. There is no guard rail across either opening, no full-width fill between the sheds, and no animated gate or internal traffic simulation in the asset. The road and rail leads beyond the lot are planning outputs.
+
+The [outdoor store](laydown.ts) measures the strip between the side drive and the front fence; it keeps a loading-side aisle, a setback from the gate and the hall walk free. Where width permits, parallel rails rest on sleepers; short bays hold strapped bundles of replacement sleepers. A shallow or disabled strip stays clear. Editor-generated campuses derive coverage from industry and a stable site/seed draw without changing the owner plot.
+
+World Editor, Mid/HD: [wide right-hand repair site, seed 39](rail-store-wide.jpg) and [compact mirrored site, seed 162](rail-store-compact.jpg). Both are generated, not standalone Models renders; the private drive and signed track lead retain their original widths.
 
 For an unusually large perimeter, folded rib spacing grows with perimeter and only the central seam survives on the largest precast panels. Structural shapes and gates stay exact within the ordinary builder budget. Near retains folded panels, hardware, loading lights and stock; Mid drops fine ribs and cable drums; Far retains enclosure, roof/wall shapes, loading lane and all external gate shapes. The factory pieces carry separate semantics (masonry, trim, deck, shutter, glazing, bumper, fence panel, stock rack and paving). The same existing material providers are used at each LOD without baked light. The last two [Babylon inspection recipes](inspection.json) show the steel and precast configurations from their service sides. Native checks: `npx vitest run tests/integration/assets/tram-depot.test.ts tests/integration/assets/tram-depot-campus.test.ts`.
 

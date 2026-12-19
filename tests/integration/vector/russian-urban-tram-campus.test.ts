@@ -73,6 +73,7 @@ it("places the signed industrial tram campus inside a populated city with public
     assert.equal(depot.context?.landUse, "industrial");
     assert.equal(depot.params?.serviceSide, 1);
     assert.equal(depot.params?.serviceSpan, 40);
+    assert(depot.meshes.some(m => m.surfaces?.some(s => s.part.startsWith("campus.laydown.base."))));
     assert.equal(depot.params?.gateStation, -10.5);
     assert.equal(tee.params?.exits, 3);
     assert(distance(depot.at, hall) < .001 && pointInPolygon(depot.at, city.points));
@@ -126,6 +127,7 @@ it("fits the opposite working flank and a smaller workshop parcel in a second na
   assert(distance(depot.at, at) < .001 && drive.at.x < depot.at.x);
   assert.equal(depot.params?.serviceSide, -1);
   assert.equal(depot.params?.serviceSpan, 32);
+  assert(depot.meshes.some(m => m.surfaces?.some(s => s.part.startsWith("campus.laydown.base."))));
   assert.equal(drive.params?.width, 6.4);
   assertGauge(lead, newDoor); assertGauge(depot, newDoor, true);
 }, 15000);

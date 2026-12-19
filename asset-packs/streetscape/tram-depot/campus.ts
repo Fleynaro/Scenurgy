@@ -1,3 +1,4 @@
+import { addLaydown } from "./laydown";
 import type { Assembly } from "../construction/assembly";
 import type { V } from "../construction/frame";
 import { range, stockChoice, toggle, type Values } from "../construction/inputs";
@@ -11,6 +12,7 @@ export const serviceControls = {
   serviceSpan: range("Service wing beyond shed", 32, 25, 40, 0.5, "m", "Site"),
   gateStation: range("Service gate longitudinal station", -10.5, -13, -8, 0.1, "m", "Site"),
   fenceStock: stockChoice("Perimeter panels", "steel", "precast"),
+  laydownFill: range("Outdoor track stock coverage", 0.82, 0, 1, 0.01, "", "Site"),
   servicePitch: range("Workshop roof pitch", 0.2, 0.08, 0.32, 0.01, "", "Site"),
 };
 
@@ -610,6 +612,8 @@ export function addServiceCampus(w: Assembly, p: Site) {
       { last: 0 },
     );
   }
+  addLaydown(w, (u, y, z) => point(s, u, y, z), shedStart, s.edge - 5.6,
+    s.front + frontInset + fenceInset, s.gate - vehicleHalf, p.laydownFill, p.foundation);
   perimeter(w, p, s);
   const gateDatum = point(s, s.edge, 0, s.gate);
   w.foot("campus.gate", point(s, s.edge - fenceInset, 0, s.gate));

@@ -1,5 +1,5 @@
 import type { PageInput, Surface, XZ } from "../contracts";
-import { boundsOf, inBounds } from "../core";
+import { boundsOf, dice, inBounds } from "../core";
 import { touches } from "../core/spatial";
 import { roadY, type Run, type SurveyInput } from "./district";
 import {
@@ -156,7 +156,9 @@ export async function depotAsset(input: PageInput, site: Depot) {
     // wire/rail datums unchanged, even on a slight cross slope.
     params: { width, depth, foundation: Math.round((roadY - minBearing + 0.01) * 100) / 100,
       ...(site.campus && { campus: true, serviceSide: site.campus.serviceSide,
-        serviceSpan: site.campus.serviceSpan, gateStation: site.campus.gateStation }),
+        serviceSpan: site.campus.serviceSpan, gateStation: site.campus.gateStation,
+        // A service-only yard need not stock the same rail lengths as a busy repair depot.
+        laydownFill: Math.round(100 * (context.industry ?? 0.65) * (0.64 + 0.36 * dice(input.map.seed, id + ":outdoor-stock"))) / 100 }),
     },
     lod: input.lod,
     context,

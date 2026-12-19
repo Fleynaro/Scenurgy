@@ -155,6 +155,7 @@ it("keeps historical dimensions, variants and empty extension defaults", async (
           "gateStation",
           "fenceStock",
           "servicePitch",
+          "laydownFill",
         ].includes(key),
     ),
   );
@@ -217,4 +218,49 @@ it.each([
       mesh.surfaces?.some((surface) => surface.part === "campus.paving.floor.threshold"),
     ),
   ).toBe(true);
+});
+
+it("fits outdoor stock to usable frontage, leaves pedestrian and driving clearance, and omits unsupported stock", () => {
+  const fittings = (
+    serviceSide: number,
+    laydownFill: number,
+    gateStation = -10.5,
+    serviceSpan = 40,
+  ) => {
+    const { construction } = depot.native.buildNative(
+      { ...pinned, campus: true, serviceSide, serviceSpan, laydownFill, gateStation },
+      1,
+    );
+    const parts = new Map(construction.parts.map((p) => [p.id, p]));
+    return construction.colliders
+      .filter((c) => c.part.startsWith("campus.laydown."))
+      .map((c) => {
+        if (!("shape" in c) || c.shape.kind !== "box") throw Error("Unexpected laydown collider");
+        const [x, , z] = parts.get(c.part)!.pose.position,
+          [w, , d] = c.shape.size;
+        return {
+          id: c.part,
+          u0: serviceSide * x - w / 2,
+          u1: serviceSide * x + w / 2,
+          z0: z - d / 2,
+          z1: z + d / 2,
+        };
+      });
+  };
+  const full = fittings(1, 1);
+  expect(full.filter((p) => p.id.startsWith("campus.laydown.base."))).toHaveLength(3);
+  expect(full.some((p) => p.id.includes(".foot."))).toBe(true);
+  expect(full.some((p) => p.id.includes(".tie."))).toBe(true);
+  for (const p of full) {
+    expect(p.u0).toBeGreaterThan(15.5);
+    expect(p.u1).toBeLessThan(47.5);
+    expect(p.z0).toBeGreaterThan(-16.5);
+    expect(p.z1).toBeLessThan(-10.5 - 3.8 - 0.85);
+  }
+  expect(fittings(-1, 1)).toEqual(full);
+  expect(fittings(1, 0)).toEqual([]);
+  expect(fittings(1, 1, -13)).toEqual([]);
+  const small = fittings(-1, 0.27, -10.5, 25);
+  expect(small.some((p) => p.id.includes(".tie."))).toBe(true);
+  expect(small.some((p) => p.id.includes(".foot."))).toBe(false);
 });
