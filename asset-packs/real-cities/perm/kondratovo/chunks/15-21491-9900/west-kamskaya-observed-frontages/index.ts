@@ -1,3 +1,4 @@
+import {drawGoldHip,goldId} from "./gold-hip-2101831721";
 import {drawBrickAnnex,annexId} from "./brick-annex-3904269000";
 import {drawSheetShed,sheetId} from "./sheet-shed-4346476106";
 import {drawGreenCompound,greenId} from "./green-gables-1580119224";
@@ -28,7 +29,7 @@ export const westKamskayaObservedFrontages=[
   openings:[{u:.26,y:1.76,w:.68,h:1.12,kind:"window"},{u:.48,y:1.21,w:.89,h:2.12,kind:"door"},{u:.73,y:1.79,w:1.17,h:1.23,kind:"window"}],canopy:true},
 ] as const satisfies readonly WestKamskayaFrontageProfile[];
 const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages,whiteAttic,timberAttic].map(p=>[p.id,p]));
-export const hasWestKamskayaObservedOpenings=(id:string)=>id===greenId||id===redId||id===annexId||(plans.get(id)?.openings.some(p=>p.kind==="window"||p.kind==="door")??false);
+export const hasWestKamskayaObservedOpenings=(id:string)=>id===greenId||id===goldId||id===redId||id===annexId||(plans.get(id)?.openings.some(p=>p.kind==="window"||p.kind==="door")??false);
 const at=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
 /** Fold each exact original roof triangle at the observed ridge, leaving all
@@ -36,6 +37,7 @@ const at=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
  * parts of #767. Full max height and source geometry stay signed. */
 export function drawWestKamskayaObservedFrontage(s:Survey,id:string,g:WestKamskayaShape,o:XZ):boolean{
  if(id===greenId)return drawGreenCompound(s,g,o,drawProfile);
+ if(id===goldId)return drawGoldHip(s,g,o);
  if(id===sheetId)return drawSheetShed(s,g,o);
  if(id===annexId)return drawBrickAnnex(s,g,o);
  if(id===redId)return drawFlatBrick(s,g,o);

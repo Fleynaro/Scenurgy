@@ -32,7 +32,7 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
    expect(parts(d).filter(q=>/\.window\d+$/.test(q.part))).toHaveLength(n);
    expect(parts(d).some(q=>q.part.includes(".door"))).toBe(false);
   }
-  const s=new Survey("near");expect(drawWestKamskayaObservedFrontage(s,"2101831721",northwestHousing["2101831721"]!,[0,0])).toBe(false);
+  const s=new Survey("near");expect(drawWestKamskayaObservedFrontage(s,"4178852853",northwestHousing["4178852853"]!,[0,0])).toBe(false);
   expect(parts(s)).toHaveLength(0);
  });
  it("folds the roof without changing projected square metres, source height, or source bounds at any LOD",()=>{
@@ -67,7 +67,8 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
    const pms=parts(s),isGreen=id==="1580119224";
    expect(pms.filter(p=>/\.window\d*$/.test(p.part))).toHaveLength(lod==="far"?0:isGreen?2:1);
    if(isGreen){expect(pms.filter(p=>p.part.endsWith("north-archive.roof"))).toHaveLength(1);
-    expect(pms.some(p=>p.part.includes("north-archive.window"))).toBe(false);}
+    expect(pms.some(p=>p.part.includes("north-archive.window"))).toBe(false);
+    expect(pms.filter(p=>p.part.includes("north-archive.slot"))).toHaveLength(lod==="far"?0:2);}
    let sum=0,lo=Infinity,hi=-Infinity;
    for(const m of s.model().meshes)for(const p of m.surfaces??[])if(p.part.endsWith(".roof")){
     for(let i=p.firstIndex;i<p.firstIndex+p.indexCount;i+=3){
@@ -76,7 +77,7 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
     }
    }
    expect(sum).toBeCloseTo(g.tops.reduce((a,[,x,z,X,Z,U,V])=>a+area(x!,z!,X!,Z!,U!,V!),0),2);
-   expect(hi).toBeCloseTo(isGreen?6:3.121,3);expect(lo).toBeCloseTo(isGreen?3.2:3.121,3);
+   expect(hi).toBeCloseTo(isGreen?6:3.121,3);expect(lo).toBeCloseTo(isGreen?2.210:3.121,2);
    expect(g.tops.every(q=>q[0]===6)).toBe(true);
   }
  });
@@ -90,6 +91,24 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
    expect(ys).toHaveLength(6);
    if(shed){expect(Math.max(...ys)-Math.min(...ys)).toBeGreaterThan(.45);expect(Math.max(...ys)).toBeLessThan(2.4);}
    else expect(Math.min(...ys)).toBeCloseTo(3.02,3);
+  }
+ });
+ it("keeps all four roof slopes inside the yellow cottage's original map outline and limits windows to its verified face",()=>{
+  for(const lod of ["near","mid","far"] as const){
+   const s=new Survey(lod),id="2101831721",g=northwestHousing[id]!;expect(drawWestKamskayaObservedFrontage(s,id,g,[0,0])).toBe(true);
+   const pms=parts(s);
+   expect(pms.filter(p=>/\.window\d+$/.test(p.part))).toHaveLength(lod==="far"?0:4);
+   expect(pms.filter(p=>/\.flue\d+$/.test(p.part))).toHaveLength(2);
+   let projection=0,roofs=0,maxY=0;
+   for(const m of s.model().meshes)for(const r of m.surfaces??[])if(r.part.endsWith(".roof")){
+    for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+     const x=m.indices[i]!*3,y=m.indices[i+1]!*3,z=m.indices[i+2]!*3,v=m.positions;roofs++;
+     projection+=area(v[x]!,v[x+2]!,v[y]!,v[y+2]!,v[z]!,v[z+2]!);maxY=Math.max(maxY,v[x+1]!,v[y+1]!,v[z+1]!);
+    }
+   }
+   expect(roofs).toBeGreaterThanOrEqual(4);
+   expect(projection).toBeCloseTo(g.tops.reduce((a,[,x,z,X,Z,U,V])=>a+area(x!,z!,X!,Z!,U!,V!),0),2);
+   expect(maxY).toBeGreaterThan(6.25);expect(maxY).toBeLessThan(6.8);
   }
  });
  it("retains the two distinct pitches of the observed blue gambrel at all detail levels",()=>{

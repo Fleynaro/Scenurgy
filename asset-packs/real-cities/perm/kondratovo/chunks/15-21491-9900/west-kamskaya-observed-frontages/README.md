@@ -15,8 +15,9 @@
   source rings under one owner. Bearings to both ends of the ONLY observed
   green ridge from station suffixes 1759222608 and 1759222615 intersect near
   (-276.7,1143.9) and (-284.8,1153.0) in ENU. Both belong to the southern
-  structure (row 791). Keep northern row 763 as its own archival shell,
-  with no guessed roof or copied glass. Third view: 1759222612.
+  structure (row 791). The nearby northern row 763 kept separate is a low
+  brick workshop with a shallow gray roof and two small high glazing slots
+  (visible in 2615 and 2612). No copied gable or windows.
 * [Flat brick building, 6457162982](flat-brick-6457162982.ts): the same
   street views distinguish the brick building in front of the green ridge.
   The signed 6 m envelope is preserved in source data; parapet ~3.1 m and vent
@@ -26,3 +27,9 @@
   reconstruction is an expansion overlay, not a change to the map database.
 
 * Adjacent row 793 retains its own original 3 m quadrilateral and two oxide-red garage doors on the long street wall. Row 788 has a separate shallow sheet roof, visually below the old 3 m envelope. Hidden openings are not inferred. Calibrated against opposite street views 2608/2612.
+* [Yellow hipped house, 2101831721](gold-hip-2101831721.ts): station 2618
+  resolves the west facade, dark folded hip, and two low flues past the
+  neighboring garage. The second station is partly masked by the adjacent
+  building; preserve the other faces without inferring their openings. The
+  archive's 5 m roof cap remains in the source; the modeled crest derives
+  from the nearby camera ray (~6.5 m, non-survey). No use or address inferred.
