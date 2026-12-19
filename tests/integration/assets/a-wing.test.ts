@@ -268,3 +268,30 @@ it("rejects unknown controls, bad replay requests and underfunded builds", async
   ).toBe("Unknown");
   expect((await op.build({ prepared, level: 4, token, budget }, control)).kind).toBe("Unknown");
 });
+it("installs the correct interceptor optics while preserving flight datums and historical stock geometry", async () => {
+  const { prepare, build } = await rig();
+  const classic = await prepare({}),
+    ship = await prepare({ detailedCockpit: true });
+  expect(ship.construction.attachments).toEqual(classic.construction.attachments);
+  expect(ship.construction.colliders).toEqual(classic.construction.colliders);
+  const old = draws(classic, await build(classic, 0));
+  expect(old.some((s) => s.part.startsWith("live."))).toBe(false);
+  for (const level of [0, 1, 2]) {
+    const nr = draws(ship, await build(ship, level));
+    for (const id of ["radar", "target", "energy", "systems"]) {
+      const parts = nr.filter((o) => o.part === "live.screen." + id);
+      expect(parts.reduce((n, k) => n + k.range.indexCount, 0)).toEqual(level < 2 ? 6 : 0);
+    }
+    for (const id of [
+      "live.lamp.threat",
+      "live.lamp.boost",
+      "live.lamp.damage",
+      "live.stick",
+      "live.throttle",
+    ]) {
+      expect(nr.some((x) => x.part === id)).toBe(level < 2);
+    }
+    expect(nr.some((x) => x.part === "instrument0.readout")).toBe(false);
+    expect(nr.some((x) => x.part === "canopy")).toBe(true);
+  }
+}, 30000);

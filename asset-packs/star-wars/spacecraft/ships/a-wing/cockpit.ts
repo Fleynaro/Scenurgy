@@ -1,3 +1,4 @@
+import { interceptorDeck } from "./interceptor-deck";
 import { add, front, mul, sub } from "../../shared/sheet-metal";
 import { dial, panelFrame } from "../../shared/instrument-face";
 import { box, name, rod, sides, type Frame, type Put } from "./drawing";
@@ -191,23 +192,25 @@ export function cockpit(p: P, f: Frame, put: Put, n: number) {
       [0.174, 0.022, 1.05],
       1,
     );
-    const tilt = (d * p.grips) / 2000;
-    const root = at(d * 0.334, 0.218, 0.283),
-      neck = at(tilt, 0.261, 0.204),
-      handle = at(tilt, 0.383, 0.181);
-    rod(put, id + ".lever", "lever", rail, "steel", root, neck, 0.022);
-    rod(put, id + ".grip", "grip", id + ".lever", "black", neck, handle, 0.031, 2, 0.027);
-    rod(
-      put,
-      id + ".thumb",
-      "switch",
-      id + ".grip",
-      "band",
-      handle,
-      add(handle, [0, 0.017, 0.004]),
-      0.019,
-      1,
-    );
+    if (!p.detailedCockpit) {
+      const tilt = (d * p.grips) / 2000;
+      const root = at(d * 0.334, 0.218, 0.283),
+        neck = at(tilt, 0.261, 0.204),
+        handle = at(tilt, 0.383, 0.181);
+      rod(put, id + ".lever", "lever", rail, "steel", root, neck, 0.022);
+      rod(put, id + ".grip", "grip", id + ".lever", "black", neck, handle, 0.031, 2, 0.027);
+      rod(
+        put,
+        id + ".thumb",
+        "switch",
+        id + ".grip",
+        "band",
+        handle,
+        add(handle, [0, 0.017, 0.004]),
+        0.019,
+        1,
+      );
+    }
     for (let i = 0; i < 6; i++) {
       const key = rail + ".switch" + String(i),
         z = -0.168 + i * 0.062;
@@ -245,6 +248,11 @@ export function cockpit(p: P, f: Frame, put: Put, n: number) {
         0,
       );
     }
+  }
+  if (p.detailedCockpit) {
+    interceptorDeck(p, f, put, n);
+    canopy(p, f, put, n);
+    return;
   }
   // The short bridge leaves open sky above the indicators. Face plates
   // and witness strokes are independent meshes in the coating batches.

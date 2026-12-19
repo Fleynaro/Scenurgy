@@ -70,6 +70,8 @@ export const stocks = {
   dark: "alloy",
   black: "alloy",
   marker: "alloy",
+  casing: "alloy",
+  legend: "alloy",
   fabric: "hand.vinyl",
   glass: "lens",
   cyan: "lens",

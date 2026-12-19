@@ -59,6 +59,7 @@ const controls = {
   ribs: range(flight, "Seat ribs", 7, 4, 11, 1, ""),
   instruments: range(flight, "Panel lighting", 76, 0, 100),
   displays: toggle(flight, "Auxiliary displays"),
+  detailedCockpit: toggle(flight, "Detailed pilot cockpit", false),
   bore: range(pods, "Pod radius", 0.429, 0.37, 0.445, 0.001, "m"),
   spacing: range(pods, "Exhaust spacing", 2.39, 2.31, 2.54, 0.01, "m"),
   bands: range(pods, "Jacket divisions", 5, 3, 8, 1, ""),

@@ -47,3 +47,9 @@ Local measurements for the stock flight recipe with damage enabled. Geometry byt
 | Far | 2,434 | 5,520 | 147,084 | 12,981 | 10 | 86 |
 
 Repeated rebuilds, a full swept-vertex test of the three struts from four initial travel positions, compound edits at both field limits, optical queries, and all four presets at all three flight levels were checked locally. The seat itself was exercised in the fleet builder with Eco geometry. These are not mobile frame-rate claims.
+
+## Optional RZ-1 flight instruments
+
+Use the **Interceptor · Flight instruments** preset or enable **Detailed cockpit** in the Flight deck group. At Near/Mid, choose **Pilot: flight instruments** in Camera locations. Stock defaults, seat and canopy placement do not change. At Far the detailed interior is omitted.
+
+The optical layout follows the [A-wing cockpit in Squadrons](https://www.pcgamesdatabase.de/titles/2020/starwarssquadrons/sshot18.jpg): a freestanding port scope, tapered central target hood and two lower round readouts. Bezels, recessed glass, grip boots, throttle gate, wiring and fasteners are generated geometry. Screen pixels in flight belong to SpaceSim; the exhibit does not bake in an opponent, a fake pursuit warning or a fixed damage state. No reference images are included in the model.

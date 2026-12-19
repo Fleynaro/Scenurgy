@@ -63,6 +63,8 @@ export function arrowFinishes(p: P) {
     dark: alloy(0x32333a),
     black: { rgb: 0x12151c, roughness: 0.77 },
     marker: enamel(p.marker),
+    casing: { ...enamel(0x69716c), metallic: 0.14, roughness: 0.64, stockStrength: 0.58 },
+    legend: { rgb: 0xb5b39a, metallic: 0.03, roughness: 0.78, emission: 0.13 },
     fabric: { rgb: p.cushion, roughness: 0.856 },
     glass: {
       rgb: p.glass,
@@ -173,11 +175,28 @@ async function build(values: GalleryValues, context?: GalleryBuildContext): Prom
     "instrument2.readout",
     "instrument3.readout",
   ];
-  if (level === 0 && p.displays)
+  if (p.detailedCockpit)
+    panels.splice(0, panels.length, "live.lamp.threat", "live.lamp.boost", "live.lamp.damage");
+  if (!p.detailedCockpit && level === 0 && p.displays)
     for (const side of ["port", "starboard"])
       for (let i = 0; i < 8; i++) panels.push(side + ".display.bar" + String(i));
   return {
     ...model,
+    ...(p.detailedCockpit &&
+      level < 2 && {
+        cameraLocations: [
+          {
+            id: "interceptor-pilot",
+            label: "Pilot: flight instruments",
+            description:
+              "From the physical seat across the port scope, target hood and energy instruments.",
+            eye: mul(frame(p).eye, scale(p)),
+            target: mul(frame(p).at(0, 0.35, 0.68), scale(p)),
+            fov: 1.08,
+            owners: ["live.screen.radar", "live.screen.target"],
+          },
+        ],
+      }),
     motionParents: hatch.outputs.map(({ part }) => ({ part, parent: "keel" })),
     emissionControls: [
       {
@@ -300,6 +319,11 @@ export const arrowGallery = {
         sweep: 75,
         nose: 1.2,
       },
+    ),
+    preset(
+      "Interceptor · Flight instruments",
+      "Pilot installation with port stalk scope, trapezoid target hood and live controls.",
+      { detailedCockpit: true },
     ),
   ],
   geometryQuality: true,
