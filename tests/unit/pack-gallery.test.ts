@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { GalleryBuilder, GalleryModel } from "@scenurgy/asset-sdk";
+import { emissionRating, type GalleryBuilder, type GalleryModel } from "@scenurgy/asset-sdk";
 import { checkedValues, discover, measure } from "../../apps/client/gallery/catalog";
 import { measureModel } from "../../apps/client/gallery/rendering/bounds";
 import furniture from "@scenurgy/furniture-pack/gallery";
@@ -509,8 +509,29 @@ describe("isolated pack gallery", () => {
         expect(Math.max(...measure(model).size)).toBeCloseTo(edited.length, 2);
         const materials = new Set(model.meshes.map((mesh) => mesh.material));
         expect(materials).toContain(paint + "graphite");
-        expect(materials).toContain(paint + "glass");
-        expect(materials).not.toContain(paint + "window");
+        if (id === "invisible-hand") {
+          // A live circuit retains the lens material keys even when cold.
+          // Unlike the old baked glass alias, those same owners must relight
+          // independently of the prepared engine emission.
+          const running = model.emissionControls?.find(({ id }) => id === "runningLights");
+          expect(running?.initial).toBe(0);
+          if (!running) throw Error("Missing running-light circuit");
+          const lenses = model.meshes.filter(({ material }) =>
+            [paint + "window", paint + "signal"].includes(material),
+          );
+          expect(lenses.length).toBeGreaterThan(0);
+          for (const lens of lenses) {
+            expect(lens.emission).toBe(0);
+            expect(lens.color).toEqual([0x18 / 255, 0x21 / 255, 0x31 / 255]);
+            const owners = lens.surfaces?.map(({ part }) => part) ?? [lens.part];
+            expect(owners.every((part) => running.parts.includes(part))).toBe(true);
+            expect(emissionRating(running, lens, lens.surfaces?.[0]?.slot)?.emission).toBeGreaterThan(0);
+          }
+          expect(running.ratings?.some(({ material }) => material === paint + "ion")).toBe(false);
+        } else {
+          expect(materials).toContain(paint + "glass");
+          expect(materials).not.toContain(paint + "window");
+        }
         const outlet = model.meshes.find((mesh) => mesh.material === paint + "ion");
         if (!outlet || outlet.emission === undefined) throw Error("Missing engine outlet swatch");
         samples.push(outlet.emission);
