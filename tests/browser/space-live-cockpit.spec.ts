@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+
+/** Actual game inputs only. The data receipt is emitted after the model-mounted
+ * canvas textures upload; it cannot start an event, seed a contact or inject a hit. */
+test("pilot flies X-wing with fitted live instruments", async ({ page }, info) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1400, height: 850 });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  if (process.env.SCENURGY_NO_GAMEPADS === "1")
+    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+  await page.goto("/games.html");
+  await page.getByRole("link", { name: "Space flight" }).click();
+  await page.getByRole("button", { name: "Fleet battle" }).click();
+  await page.getByLabel("Era", { exact: true }).selectOption("empire");
+  await page.getByLabel("Your faction").selectOption("rebels");
+  await page.getByLabel("Pilot ship").selectOption("star-wars/x-wing");
+  await page.getByLabel("Arena seed").fill("859");
+  await page.getByLabel("Fighters per side").selectOption("6");
+  await page.getByLabel("Ship geometry").selectOption("high");
+  await page.getByLabel("Materials").selectOption("hd");
+  await page.getByRole("button", { name: "Start battle" }).click();
+  const canvas = page.getByLabel("Space flight viewport", { exact: true });
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 90000 });
+  await canvas.focus();
+  await page.keyboard.press("KeyC");
+  await expect(canvas).toHaveAttribute("data-camera", "Cockpit");
+  type Receipt = {
+    faces: string[];
+    stick?: number[];
+    throttle?: number;
+    energy: number;
+    boost: boolean;
+    contacts: number;
+    target?: string;
+    threat?: string;
+    aft: boolean;
+    damage?: { x: number; y: number; z: number };
+  };
+  const receipt = async () =>
+    JSON.parse((await canvas.getAttribute("data-cockpit-panel")) ?? "null") as Receipt | null;
+  await expect
+    .poll(async () => (await receipt())?.faces.length ?? 0, { timeout: 15000 })
+    .toBeGreaterThan(0);
+  await expect.poll(async () => (await receipt())?.contacts ?? 0).toBeGreaterThan(0);
+  await page.keyboard.down("KeyW");
+  await page.keyboard.down("KeyD");
+  await page.keyboard.down("ShiftLeft");
+  try {
+    await expect
+      .poll(
+        async () => {
+          const p = await receipt();
+          return (
+            !!p?.boost &&
+            p.energy < 1 &&
+            !!p.stick?.some((x) => Math.abs(x) > 0.01) &&
+            Number(p.throttle) > 0.01
+          );
+        },
+        { timeout: 10000 },
+      )
+      .toBe(true);
+    await info.attach("boost-banked-cockpit", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  } finally {
+    await page.keyboard.up("KeyD");
+    await page.keyboard.up("ShiftLeft");
+    await page.keyboard.up("KeyW");
+  }
+  await page.keyboard.press("KeyC");
+  await expect(canvas).not.toHaveAttribute("data-cockpit-panel", /.+/);
+  expect(errors).toEqual([]);
+});

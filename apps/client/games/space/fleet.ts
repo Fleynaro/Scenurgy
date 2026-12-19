@@ -1,3 +1,5 @@
+import { hullIcon,type HullIcon } from "./instruments/panel-silhouette";
+import { panelOwner } from "./instruments/panel-geometry";
 import { buildContactShell, type ContactShell } from "./contact-shell";
 import { buildFlight, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
@@ -30,6 +32,7 @@ export type Hull = Pick<FlightAsset, "profile" | "half" | "center" | "pilot" | "
   };
 export interface Fleet {
   readonly ships: readonly Hull[];
+  readonly instrumentIcons?: Readonly<Record<string,HullIcon>>;
   readonly battle?: Battle;
   readonly pilot?: Pilot;
 }
@@ -45,12 +48,13 @@ export interface DetailRequest {
  * @param quality - User's geometry budget; the most distant hulls only need Eco.
  * @param lod - Authored provider distance, not a GL decimation.
  * @returns Canonical asset in the ship builder's own coordinate frame. */
-function drawing({ selection, quality, lod }: DetailRequest) {
+function drawing({ selection, quality, lod }: DetailRequest, occupiedCockpit=false) {
   if (!selection.model.startsWith("star-wars/")) throw Error("Unknown spacecraft provider.");
   return buildFlight(selection.model.slice("star-wars/".length), {
     lod,
     geometry: lod === "far" ? "eco" : quality,
     damage: false,
+    occupiedCockpit,
     ...(selection.preset !== undefined && { preset: selection.preset }),
     ...(selection.values && { values: selection.values }),
   });
@@ -91,7 +95,7 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
       ships.push(shared);
       continue;
     }
-    const asset = await drawing({ selection, quality, lod });
+    const asset = await drawing({ selection, quality, lod }, i === occupied);
     const { profile, center, half, hits, pilot } = asset;
     // The player renders Near but all large-body contact stock is authored Far.
     const large = request.contacts.length > 0 && Math.max(...half) >= 64;
@@ -144,7 +148,13 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     }
   }
   const battle = castBattle(request, ships);
+  // Prepare silhouettes only for flights with authored functional glass. A fleet of
+  // repeated drawings shares one 48x48 mask per actual registered hull type.
+  const icons: Record<string,HullIcon> = {};
+  if(occupied !== undefined && ships[occupied]?.meshes.some(m => panelOwner(m.part) || m.surfaces?.some(s => panelOwner(s.sourcePart ?? s.part))))
+    for (const hull of ships) icons[hull.profile.id] ??= hullIcon(hull.meshes,hull.center,hull.half);
   return {
+    ...(Object.keys(icons).length > 0 && {instrumentIcons: icons}),
     ships,
     ...(battle && { battle }),
     ...(ships[0]?.pilot && { pilot: await buildPilot(ships[0].pilot) }),

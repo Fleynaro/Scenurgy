@@ -21,6 +21,7 @@ import {
   type ScreenContact,
 } from "./surface-contact";
 import type { CutResult } from "./damage-stock";
+import { cockpitTelemetry } from "./instruments/telemetry";
 import { FlightCamera } from "./camera";
 import { crossGate, gateExtents, toCarrier } from "./boarding";
 import { HangarWalk } from "./boarding-walk";
@@ -568,7 +569,7 @@ export async function fly(
                       continue;
                     }
                     data.cutPart = site.part;
-                    physics.confirm(index, position, direction);
+                    physics.confirm(index, position, direction, site.part);
                   }
                 }
                 const sample = input.sample(dt, lead.profile.turnRate);
@@ -630,7 +631,7 @@ export async function fly(
             options.onStatus("Hull disabled · R to reset");
           pose = next;
           engineFrames.length = 0;
-          let litMoving = 0;
+          let litMoving = 0, playerFailed = 0;
           const failedCraft: string[] = [];
           const darkLensCraft: string[] = [];
           for (let i = 0; i < mounts.length; i++) {
@@ -646,6 +647,7 @@ export async function fly(
               : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
             engineLight[i] = power;
             const failed = failedDriveMask(ship.profile, sample, mount.exhausts, request.seed, battle?.parts[i]?.capital);
+            if (i===0) playerFailed=failed;
             const carrier = walk && samples[walk.carrier];
             const deck = walk && ships[walk.carrier];
             if (i === 0 && walk && carrier && deck)
@@ -686,6 +688,15 @@ export async function fly(
               insidePilot = eyes.inCockpit;
               pilot.cockpit(insidePilot);
             }
+          }
+          const live = mounts[0]?.panel;
+          if (live && eyes.inCockpit && !walk && fleet.instrumentIcons) {
+            const state = cockpitTelemetry({poses:samples,ships,battle,selected:target,
+              outletCount:lead.exhausts?.length??mounts[0]?.exhausts?.length??0,failedOutlets:playerFailed});
+            const receipt=state && live.update(state,fleet.instrumentIcons,at);
+            if(receipt)data.cockpitPanel=JSON.stringify(receipt);
+          } else if(data.cockpitPanel!==undefined){
+            delete data.cockpitPanel;
           }
           const view = walk ? deckCamera : camera;
           detail.frame(samples, pose.position, view);

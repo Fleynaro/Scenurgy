@@ -37,6 +37,8 @@ export interface FlightOptions {
   readonly lod?: "near" | "mid" | "far";
   readonly geometry?: GalleryGeometryQuality;
   readonly damage?: boolean;
+  /** Only the occupied local pilot requests an installed station. An explicit Models setting wins. */
+  readonly occupiedCockpit?: boolean;
 }
 /** All locations refer to the same raw builder frame. A host that chooses to
  * fly around the box centre must also subtract it from the eye and seat. */
@@ -80,6 +82,7 @@ function settings(card: GalleryBuilder, options: FlightOptions, departure?: Gall
   const base = checkedGalleryValues(card, {
     ...source.values,
     ...(options.preset === undefined && departure),
+    ...(options.occupiedCockpit && options.lod === "near" && card.fields.some(f => f.key === "detailedCockpit" && f.kind === "toggle") && { detailedCockpit:true }),
     ...options.values,
   });
   const lod = options.lod ?? "near";

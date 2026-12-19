@@ -2,6 +2,8 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
+import { PanelView } from "./instruments/panel-view";
+import { panelDraws } from "./instruments/panel-geometry";
 import type { FlightLod } from "./flight-lod";
 import type { Scene } from "@babylonjs/core/scene";
 import { pilotSlot } from "./battle";
@@ -16,6 +18,7 @@ import { driveLenses, type LensDraw } from "./drive-smoke/lens";
 import type { SpacePose, Vec3 } from "./physics";
 
 export interface FlightMount {
+  readonly panel?:PanelView;
   readonly cabin?: {
     readonly eye: readonly [number,number,number];
     inside(active: boolean): void;
@@ -90,6 +93,7 @@ export function* mountHull(
   const eye = station && Vector3.FromArray(station.eye);
   const reach = station ? station.eye[1] - station.seat[1] : 0;
   const panes = new Map<PBRMaterial, number>();
+  const panel = occupied && station ? new PanelView(scene,hull,station.eye) : undefined;
   // A terminal presentation cue moves existing indexed draws; no CSG,
   // vertex edits, extra draw calls or permanent collision debris.
   const groups: {
@@ -105,6 +109,7 @@ export function* mountHull(
   // after removing its meshes; stage lighting and other hulls are shared.
   function retire() {
     layer?.dispose();
+    panel?.dispose();
     bank.clear();
     if (scene.isDisposed) return;
     root.dispose();
@@ -124,9 +129,9 @@ export function* mountHull(
       const control = bank.forMesh(template);
       const draws: readonly LensDraw[] = fighter && control && ship.exhausts
         ? driveLenses(template, control, ship.exhausts) : [{ mesh: template }];
-      for (const { mesh: source, outlet } of draws) {
+      for (const { mesh: surface, outlet } of draws) for(const {mesh:source,binding} of panel ? panelDraws(surface) : [{mesh:surface,binding:undefined}]) {
         const circuit = bank.forMesh(source);
-        const key = JSON.stringify([bank.key(circuit, source), outlet]);
+        const key = JSON.stringify([bank.key(circuit, source), outlet,binding]);
         let make = factories.get(key);
         if (!make) {
           make = surfaces(scene, quality);
@@ -172,9 +177,11 @@ export function* mountHull(
               panes.set(material, material.alpha);
           }
         }
+        if(binding)panel?.attach(source,mesh,binding);
         yield source.positions.byteLength + source.indices.byteLength;
       }
     }
+    panel?.finish();
     const pilot = occupied && station && crew ? mountPilot(scene, hull, station, crew, panes) : undefined;
     const engines = ship.engines;
     // Only opt-in fleet pieces use persistent named domains. Fighter
@@ -185,6 +192,7 @@ export function* mountHull(
       previousFailed = 0;
     return {
       pilot,
+      ...(panel?.count && { panel }),
       ...(!occupied && station && {
         cabin: {
           eye:station.eye,
