@@ -72,6 +72,14 @@ export function goldLeaderStation(f: Frame, put: Put, q: GalleryGeometryQuality)
     q,
     true,
   );
+  // The repeater braces onto the fixed cheek below its relieved lip. Both
+  // ends sit behind the sight plane so they don't mask the glass when banking.
+  emit("radar.support", "starboard.console", "panel", "edge", at(-0.448, 0.398, 5.013), (m) => {
+    const foot = at(-0.368, 0.333, 4.903),
+      elbow = at(-0.454, 0.409, 5.016);
+    m.tube(foot, elbow, 0.021, 0.018, m.n(hi ? 20 : 14, 8, 5));
+    m.tube(elbow, at(-0.439, 0.471, 5.005), 0.018, 0.02, m.n(hi ? 20 : 14, 8, 5));
+  });
   glassModule(emit, "energy", "binnacle", station(at(-0.224, 0.193, 5.069), 0.17), 0.062, 0.172, q);
   glassModule(
     emit,
