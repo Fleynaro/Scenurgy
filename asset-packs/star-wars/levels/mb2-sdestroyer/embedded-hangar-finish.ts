@@ -1,6 +1,7 @@
 import type { GalleryStage } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { mb2EmbeddedHangarSize as room } from "./embedded-hangar-frame";
+import { hangarWallDetail } from "./embedded-hangar-wall-detail";
 import { Structure, deckModule, wallLift, type Detail, type Paint, type Plane, type Profile } from "./modules";
 
 const p = (a:number,b:number,c:number,d:number):Profile=>[a,b,c,d,c,d];
@@ -73,59 +74,31 @@ function blade(w:Structure,id:string,q:Plane,u:number,hi:number,lod:Detail) {
   }
 }
 
-/** Utility panels blend small metal hatches and dark vents at the base.
- * The ablative upper skins, floor runner, LEDs and boot attach independently. */
+/** Utility panels, faceted footings, luminous guides and tall light
+ * carriers share the bay station. Near/Mid use real stepped cassettes;
+ * Far retains the large silhouettes, seams and color/emission intent. */
 function wallFit(w:Structure,id:string,q:Plane,start:number,end:number,lod:Detail,top=base.shellY) {
   const span=end-start,n=Math.max(1,Math.round(span/base.pitch)),pitch=span/n;
   if(span<.17)return;
-  // Far keeps the physical backing, actual wall outlines and the full
-  // light pattern; sealed overlay returns thinner than a pixel collapse
-  // to a single face at their original inset.
-  const lay=(name:string,mat:Paint,a:number,b:number,l:number,h:number,inset:number,thickness:number)=>
-    raised(w,name,mat,q,a,b,l,h,inset,lod===2||lod===1&&/\.(runner|waist|cover)$/.test(name)?.02:thickness);
   for(let k=0;k<n;k++) {
-    const a=start+k*pitch,b=a+pitch,u=a+pitch*.22,key=id+".bay"+k;
-    const narrow=pitch<1.6;
+    const a=start+k*pitch,b=a+pitch,key=id+".bay"+k;
+    if(lod!==2) { hangarWallDetail(w,q,key,a,b,top,lod,k); continue; }
+    const u=a+pitch*.22,narrow=pitch<1.6;
+    const lay=(name:string,mat:Paint,l:number,r:number,y0:number,y1:number,inset:number)=>
+      raised(w,key+"."+name,mat,q,l,r,y0,y1,inset,.02);
     const lips=narrow?[a+.045,b-.045]:[a+.052,u-.23,u+.23,b-.052];
-    for(let i=0;i<lips.length;i+=2) {
-      const l=lips[i]!,r=lips[i+1]!;
-      if(r<=l)continue;
-      const paint=(i+k)%3===1?"refit-panel-muted":steel;
-      const v0=base.upperBottom,v1=top,d=.149;
-      lay(key+".skin"+i,paint,l,r,v0,v1,d,.077);
-      // A restrained doubled tooling line makes a tall stamped panel read
-      // at a grazing camera without a harsh grid across the whole wall.
-      if(lod===0 && r-l>.87) {
-        const x=l+(r-l)*.59;
-        lay(key+".skin-fold"+i,collar,x-.027,x+.027,v0+.12,v1-.11,d+.009,.010);
-        lay(key+".skin-seat"+i,collar,l+.060,r-.056,v0,v0+.105,d+.016,.017);
-      }
-    }
-    lay(key+".waist",collar,a+.02,b-.02,base.runnerTop-.14,base.runnerTop+.05,.174,.104);
-    lay(key+".runner",gasket,a+.012,b-.012,.066,.49,.138,.100);
+    for(let i=0;i<lips.length;i+=2)
+      lay("skin"+i,(i+k)%3===1?"refit-panel-muted":steel,lips[i]!,lips[i+1]!,base.upperBottom,top,.149);
+    lay("waist",collar,a+.02,b-.02,base.runnerTop-.14,base.runnerTop+.05,.174);
+    lay("runner",gasket,a+.012,b-.012,.066,.49,.138);
     if(!narrow) {
       kick(w,key+".boot",q,u,lod);
       blade(w,key+".light",q,u,Math.min(top-.22,14.74),lod);
     }
-    for(const [i,[l,r]] of ([
-      [a+.10,narrow?b-.11:u-.52],[narrow?b-.11:u+.52,b-.10],
-    ] as const).entries()) {
+    for(const [i,[l,r]] of ([[a+.10,narrow?b-.11:u-.52],[narrow?b-.11:u+.52,b-.10]] as const).entries()) {
       if(r-l<.145)continue;
-      const z=key+".service"+i;
-      lay(z+".cover",collar,l,r,.59,base.runnerTop-.22,.134,.078);
-      if(lod!==2) {
-        lay(z+".panel",steel,l+.055,r-.057,.66,base.runnerTop-.28,.169,.034);
-        for(let slot=0;slot<(lod===0?2:1);slot++)
-          lay(z+".vent"+slot,gasket,l+.09,Math.min(r-.07,l+.51),1.25+.135*slot,1.305+.135*slot,.176,.007);
-      }
-      // Individual blue guides are recessed between real metal runners.
-      // Far spends two quads per side on a single bank; nearby each lamp
-      // follows its own separate spacing and vertical bevel.
-      const count=lod===2?1:Math.max(1,Math.floor((r-l)/.34));
-      for(let j=0;j<count;j++) {
-        const step=(r-l)/count,c=l+j*step+.040,d=l+(j+1)*step-.034;
-        if(d>c)patch(w,z+".guide"+j,blue,q,[[c,.15,.145],[d,.15,.145],[d,.365,.145],[c,.365,.145]]);
-      }
+      lay("service"+i+".cover",collar,l,r,.59,base.runnerTop-.22,.134);
+      lay("service"+i+".guide0",blue,l+.040,r-.034,.15,.365,.145);
     }
   }
 }

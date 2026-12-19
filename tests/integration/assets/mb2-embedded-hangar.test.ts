@@ -1,3 +1,5 @@
+import { Structure } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/modules";
+import { hangarWallDetail } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/embedded-hangar-wall-detail";
 import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { buildMb2EmbeddedHangar, mb2EmbeddedHangarSize } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/embedded-hangar";
@@ -100,12 +102,37 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
       expect(mesh.emission).toBeUndefined();
       expect(mesh.roughness).toBeLessThan(.32);
       expect(mesh.metallic).toBeGreaterThan(.50);
-      expect(mesh.clearFinish).toBeGreaterThan(.70);
+      expect(mesh.clearFinish).toBeUndefined(); // no analytic studio streak over the real wall
       for(let i=0;i<mesh.positions.length;i+=3) {
         expect(mesh.positions[i+1]).toBe(0);
         expect(mesh.normals?.[i+1]).toBeCloseTo(1,6);
       }
     }
+  });
+
+  it("builds separate channeled armor and tapered shoe geometry, not a painted wall",()=>{
+    const w=new Structure();
+    hangarWallDetail(w,{axis:2,sign:1,at:0},"structure.reference",0,5.6,17.5,0,0);
+    const groups=w.draws();
+    function vertices(fragment:string) {
+      const out:Vec3[]=[];
+      for(const m of groups) for(const r of m.surfaces!.filter(s=>s.part.includes(fragment)))
+        for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i++) {
+          const start=3*m.indices[i]!;
+          out.push([m.positions[start]!,m.positions[start+1]!,m.positions[start+2]!]);
+        }
+      expect(out.length,fragment).toBeGreaterThan(0);
+      return out;
+    }
+    const rim=vertices(".right.skin0.rim"),panel=vertices(".right.skin0.insert.");
+    expect(Math.max(...rim.map(p=>p[2]))-Math.max(...panel.map(p=>p[2]))).toBeGreaterThan(.050);
+    expect(new Set(panel.map(p=>p[1].toFixed(4))).size).toBe(4); // both sides of the actual narrow seam
+    const lens=vertices(".boot.shoe-lens"),tall=vertices(".light.lens0");
+    expect(Math.max(...lens.map(p=>p[2]))-Math.min(...lens.map(p=>p[2]))).toBeGreaterThan(.35);
+    expect(new Set(tall.map(p=>p[0].toFixed(4))).size).toBeGreaterThanOrEqual(5);
+    expect(vertices(".service1.cell0.rim").length).toBe(24);
+    expect(vertices(".service1.cell0.crossbar").every(p=>p[1]>1.4 && p[1]<1.54)).toBe(true);
+    expect(vertices(".service1.guide0").length).toBe(12);
   });
 
   it("keeps all grates, lights and hull contacts inside the assembly; LOD removes real triangles",()=>{
@@ -128,7 +155,9 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
     }
     console.info("MB2 chamber triangles near/mid/far",tri);
     expect(tri[0]!).toBeGreaterThan(tri[1]!);expect(tri[1]!).toBeGreaterThan(tri[2]!);
-    expect(tri[0]!).toBeLessThanOrEqual(11000);expect(tri[1]!).toBeLessThanOrEqual(8000);expect(tri[2]!).toBeLessThanOrEqual(3500);
+    // Near expands its budget for the real fitted cassettes/perimeter and
+    // angled fixtures; the original Mid and Far caps remain intact.
+    expect(tri[0]!).toBeLessThanOrEqual(14600);expect(tri[1]!).toBeLessThanOrEqual(8000);expect(tri[2]!).toBeLessThanOrEqual(3500);
     expect(Buffer.from(levels[2]!.contact.buffer).equals(Buffer.from(levels[0]!.contact.buffer))).toBe(true);
 
   });
