@@ -14,6 +14,8 @@ export interface FlightEmission {
 /** Units are game metres, seconds, radians and relative weight. Never derive
  * handling from face count, paint, a display name or the current camera LOD. */
 export interface FlightProfile {
+  /** Physical pod names and the primary outlet owners actually modelled by this edition. Separate from auxiliary lamps or subpixel samples. */
+  readonly engineLayout?: readonly {readonly id:string;readonly outlets:readonly string[]}[];
   /** Set by the pack registry, never required on raw authoring drawings. */
   readonly lore?: FlightLore;
   readonly id: string;

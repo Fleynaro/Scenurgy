@@ -5,6 +5,8 @@ const drawing: FlightDrawing = {
   frame: "n1",
   flashes: () => [{ id: "nose", label: "Nose inlays", parts: ["port.inlay", "starboard.inlay"] }],
   profile: {
+    // Outlet face names, from the two separately-installed pod cores in the film-era model.
+    engineLayout: [{ id: "port", outlets: ["port.jet"] }, { id: "starboard", outlets: ["starboard.jet"] }],
     id: "naboo-n1-starfighter",
     name: "Naboo N-1 Starfighter",
     cockpit: true,

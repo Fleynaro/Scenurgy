@@ -10,6 +10,8 @@ const drawing: FlightDrawing = {
     })),
   frame: "xwing",
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"port-lower", outlets:["port.lower.pod.light"] },{ id:"port-upper", outlets:["port.upper.pod.light"] },{ id:"starboard-lower", outlets:["starboard.lower.pod.light"] },{ id:"starboard-upper", outlets:["starboard.upper.pod.light"] }],
     id: "x-wing",
     name: "T-65 X-wing starfighter",
     cockpit: true,

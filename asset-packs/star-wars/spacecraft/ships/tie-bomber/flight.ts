@@ -6,6 +6,8 @@ const drawing: FlightDrawing = {
   flashes: () => [{ id: "pod", label: "Pod pair", parts: ["left.plug", "right.plug"] }],
   frame: "bomber",
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"left", outlets:["left.light"] },{ id:"right", outlets:["right.light"] }],
     id: "tie-bomber",
     name: "Imperial TIE Bomber",
     cockpit: true,

@@ -1,3 +1,4 @@
+import { fittedEngineStates, type EngineReadout, type FittedEngine } from "./drive-readout";
 import type { Battle } from "../battle";
 import type { Quat, Vec3 } from "../formation";
 import type { SpacePose } from "../physics";
@@ -36,6 +37,9 @@ export interface CockpitTelemetry {
   readonly hull: number;
   readonly energy: number;
   readonly boosting: boolean;
+  /** If this model supplied identifiable physical engines, report the actual surviving units. */
+  readonly driveUnits?: EngineReadout;
+  /** Optical outlet count, NOT a physical engine count. */
   readonly engines: { readonly online: number; readonly total: number };
   readonly contacts: readonly CockpitContact[];
   readonly target?: CockpitContact;
@@ -68,7 +72,10 @@ export function cockpitLocal(delta: Vec3, q: Quat): Vec3 {
 }
 interface CockpitSource {
   readonly poses: readonly SpacePose[];
-  readonly ships: readonly { readonly profile: { readonly id: string } }[];
+  readonly ships: readonly {
+    readonly profile: { readonly id: string; readonly engineLayout?: readonly FittedEngine[] };
+    readonly exhausts?: readonly { readonly owner?: string }[];
+  }[];
   readonly battle?: Battle | undefined;
   readonly selected: number;
   readonly outletCount: number;
@@ -143,7 +150,14 @@ export function cockpitTelemetry({
   let online = 0;
   for (let i = 0; i < outletCount; i++)
     if (!own.disabled && (i >= 32 || !(failedOutlets & (1 << i)))) online++;
+  const driveUnits = fittedEngineStates(
+    lead.profile.engineLayout,
+    lead.exhausts,
+    failedOutlets,
+    own.disabled,
+  );
   return {
+    ...(driveUnits && { driveUnits }),
     modelId: lead.profile.id,
     controls: own.controls ?? restingControls,
     speed: own.speed,

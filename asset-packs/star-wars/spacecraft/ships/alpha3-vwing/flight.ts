@@ -6,7 +6,10 @@ import { nimbusName } from "./identity";
 const drawing:FlightDrawing={
   frame:"nimbus",
   flashes:()=>[{id:"paired",label:"Paired lights",parts:["port.pinT.tip","port.pinB.tip","starboard.pinT.tip","starboard.pinB.tip"]}],
-  profile:{id:"alpha3-vwing",name:nimbusName,cockpit:true,thrust:92,speedLimit:312,turnRate:2.02,mass:1.86,
+  profile:{
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"bottom", outlets:["bottom.light"] },{ id:"top", outlets:["top.light"] }],
+    id:"alpha3-vwing",name:nimbusName,cockpit:true,thrust:92,speedLimit:312,turnRate:2.02,mass:1.86,
     emission:{rgb:0xff4042,shape:"streak",period:.16,duration:.14}},
   load:async()=> (await import("./index")).nimbusGallery,
   cabin:{

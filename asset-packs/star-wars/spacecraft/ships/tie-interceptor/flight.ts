@@ -10,6 +10,8 @@ const drawing: FlightDrawing = {
     })),
   frame: "interceptor",
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"left", outlets:["left.light"] },{ id:"right", outlets:["right.light"] }],
     id: "tie-interceptor",
     name: "TIE Interceptor",
     cockpit: true,

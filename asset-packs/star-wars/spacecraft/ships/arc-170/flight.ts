@@ -8,6 +8,8 @@ const drawing: FlightDrawing = {
   ],
   frame: "arc",
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"port", outlets:["port.pod.glow"] },{ id:"starboard", outlets:["starboard.pod.glow"] }],
     id: "arc-170",
     name: "ARC-170 starfighter",
     cockpit: true,

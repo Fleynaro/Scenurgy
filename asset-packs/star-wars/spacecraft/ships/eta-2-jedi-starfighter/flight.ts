@@ -7,6 +7,8 @@ const drawing: FlightDrawing = {
     { id: "rails", label: "Tine rims", parts: ["port.rim", "starboard.rim"], sloped: "segmented" },
   ],
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"left", outlets:["left.pod.glow"] },{ id:"right", outlets:["right.pod.glow"] }],
     id: "eta-2-jedi-starfighter",
     name: "Eta-2 Jedi Starfighter",
     cockpit: true,

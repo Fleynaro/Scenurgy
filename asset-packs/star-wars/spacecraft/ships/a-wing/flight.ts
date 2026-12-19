@@ -9,6 +9,8 @@ const drawing: FlightDrawing = {
     { id: "paired", label: "Paired lights", parts: ["port.optic", "starboard.optic"] },
   ],
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"port", outlets:["port.light"] },{ id:"starboard", outlets:["starboard.light"] }],
     id: "a-wing",
     name: arrowName,
     cockpit: true,

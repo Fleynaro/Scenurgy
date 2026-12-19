@@ -14,6 +14,8 @@ const drawing: FlightDrawing = {
   ],
   frame: "ywing",
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"port", outlets:["port.pod.drive"] },{ id:"starboard", outlets:["starboard.pod.drive"] }],
     id: "y-wing",
     name: "BTL-A4 Y-wing starfighter",
     cockpit: true,

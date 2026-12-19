@@ -7,6 +7,8 @@ const drawing: FlightDrawing = {
     { id: "wings", label: "Wing caps", parts: ["port.hood.cap", "starboard.hood.cap"] },
   ],
   profile: {
+    // These are actual named exhaust faces on the installed engine pods, not the number of flame sprites.
+    engineLayout: [{ id:"port", outlets:["port.engine.aperture"] },{ id:"starboard", outlets:["starboard.engine.aperture"] }],
     id: "delta-7",
     name: "Delta-7 Jedi Starfighter",
     cockpit: true,
