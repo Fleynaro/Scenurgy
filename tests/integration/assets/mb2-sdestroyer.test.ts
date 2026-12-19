@@ -2753,7 +2753,7 @@ describe("private SDestroyer modular structural survey", () => {
     expect(built.ports).toEqual(base.ports);
     expect(()=>wallSconceModule(new Structure(),{...q,lensRatio:.7},0)).toThrow(/Invalid wall sconce recipe/);
   });
-  
+
 
   it("restores the original east splayed room wall, with signed trim and independent tier budgets", () => {
     type Point = readonly [number, number, number];
