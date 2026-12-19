@@ -44,6 +44,6 @@ export const torrentStock: Airframe = {
   drives: pods.map((id) => id + ".pod.drive"),
   glass: [paint("glass")],
   padding: [paint("seat")],
-  optics: [paint("glow"), paint("cyan"), paint("amber")],
+  optics: [paint("glow"), paint("cyan"), paint("amber"), paint("scopeGlass")],
   laminates,
 };

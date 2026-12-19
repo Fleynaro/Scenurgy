@@ -59,6 +59,7 @@ const controls = {
   seatLift: range(cockpit, "Seat lift", 0, -4, 3, 1, "cm"),
   opacity: range(cockpit, "Glass opacity", 27, 8, 72),
   harness: toggle(cockpit, "Restraint straps"),
+  detailedCockpit: toggle(cockpit, "Detailed cockpit", false),
   switches: range(cockpit, "Switch rows", 4, 2, 6, 1, ""),
   consoleLight: range(cockpit, "Instrument power", 81, 0, 100),
   hull: colour("Ivory paint", 0xc2c7c6),

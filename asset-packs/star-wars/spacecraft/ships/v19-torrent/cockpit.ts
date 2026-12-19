@@ -1,3 +1,4 @@
+import { torrentInstruments } from "./live-cockpit";
 import type { Vec3 } from "@scenurgy/contracts";
 import { dial, panelFrame } from "../../shared/instrument-face";
 import { across, add, front, mul, up } from "../../shared/sheet-metal";
@@ -419,5 +420,6 @@ function consoleBank(p: P, put: Register, d: Detail) {
 export function cockpit(p: P, f: Frames, put: Register, d: Detail) {
   glass(p, f, put, d);
   seating(p, f, put, d);
-  consoleBank(p, put, d);
+  if (p.detailedCockpit) torrentInstruments(put, d);
+  else consoleBank(p, put, d);
 }

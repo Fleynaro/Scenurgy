@@ -61,6 +61,8 @@ export const substances = {
   iron: "alloy",
   black: "alloy",
   seat: "hand.vinyl",
+  cast: "alloy",
+  scopeGlass: "lens",
   glass: "lens",
   glow: "lens",
   cyan: "lens",

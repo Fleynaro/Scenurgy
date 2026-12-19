@@ -1,3 +1,4 @@
+import { checkDisplaySightlines } from "./rebel-cockpit-probes";
 import { createMechanismState } from "@scenurgy/asset-runtime/mechanisms";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Draw } from "./starship-probes";
@@ -312,3 +313,20 @@ it("projects real controls, a pilot and painted light sources instead of proxy p
   });
   expect(fleet.pilot?.bodyIndices).toBeGreaterThan(0);
 }, 35000);
+
+it("fits three live glass faces to the pilot eye and removes live hardware at fleet distance", async () => {
+  const {prepare,build}=await rig();
+  const recipe=await prepare({detailedCockpit:true});
+  for(const level of [0,1,2]){
+    const all=draws(recipe,await build(recipe,level));
+    const live=all.filter(d=>d.part.startsWith("live."));
+    if(level===2){ expect(live).toHaveLength(0); continue; }
+    checkDisplaySightlines(all,torrentAnchors().eye.position);
+    const monitors=live.filter(d=>d.part.startsWith("live.screen."));
+    expect(monitors.map(d=>d.part).sort()).toEqual(["live.screen.energy","live.screen.radar","live.screen.systems"]);
+    for(const monitor of monitors) expect(monitor.range.indexCount).toBe(6);
+    for(const k of ["live.lamp.threat","live.lamp.damage","live.lamp.boost","live.stick","live.stick.grip","live.throttle","live.throttle.grip"]) expect(live.some(d=>d.part===k)).toBe(true);
+  }
+  const ordinary=await prepare();
+  expect(draws(ordinary,await build(ordinary,0)).some(d=>d.part.startsWith("live."))).toBe(false);
+});

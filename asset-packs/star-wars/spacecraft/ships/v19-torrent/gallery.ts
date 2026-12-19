@@ -65,6 +65,8 @@ export function torrentFinishes(p: P) {
     rim: alloy(p.rim),
     iron: alloy(0x45424a),
     black: { rgb: 0x1a1c23, metallic: 0.23, roughness: 0.61 },
+    cast: { ...alloy(0x584e46), roughness: 0.62, stockStrength: 0.30 },
+    scopeGlass: {rgb:0x10201e, clearFinish:0.65, roughness:0.23, metallic:0.08},
     seat: { rgb: p.seat, roughness: 0.83 },
     glass: {
       rgb: p.glass,
@@ -135,6 +137,7 @@ async function build(values: GalleryValues, context?: GalleryBuildContext): Prom
     .flatMap((m) => m.surfaces?.map((s) => s.part) ?? [m.part]);
   const ship: GalleryModel = {
     ...motion.publish(source),
+    ...(p.detailedCockpit && level < 2 ? {cameraLocations: [{id:"live-cockpit",label:"Pilot: instrument panel",description:"V-19 Republic pilot station with central round repeater.",eye:frames(p).eye,target:[0,.24,.86] as const,fov:.98,owners:["live.screen.radar"]}]} : {}),
     emissionControls: [
       {
         kind: "emission",
@@ -245,6 +248,7 @@ export const torrentGallery = {
         detailSeed: 1471,
       },
     ),
+    preset("Blue Squadron - live flight deck", "Republic cast console, round repeater, side controls and two asymmetric instrument cheeks.", {detailedCockpit:true}),
   ],
   geometryQuality: true,
   build,

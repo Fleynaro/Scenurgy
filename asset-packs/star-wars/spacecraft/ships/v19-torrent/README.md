@@ -44,3 +44,10 @@ The [Star Wars Databank](https://www.starwars.com/databank/v-19-torrent) specifi
 node_modules/.bin/vitest run tests/integration/assets/v19-torrent.test.ts --minWorkers=1 --maxWorkers=1
 SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures/asset-review.mjs /tmp/torrent-review asset-packs/star-wars/spacecraft/ships/v19-torrent/hd-review.json
 ```
+
+
+## Optional Republic instrument station
+
+Set **Detailed cockpit** or choose **Blue Squadron - live flight deck**, then select **Pilot: instrument panel**. Near and Mid mount the instrument receivers and moving grips at the actual flight eye; Far omits that hardware. Unlike the Rebel stations, the V-19 uses a central round repeater on a raised horseshoe casting, two differently sized cheek instruments and low side controls. When the game supplies live instruments the gauges consume real flight state; an ordinary Models inspection deliberately does not invent contacts or damage. The existing seat, pedal well, canopy mechanism and passive cockpit remain available.
+
+The [Lucasfilm V-19 Databank](https://www.starwars.com/databank/v-19-torrent) and [the *Children of the Force* episode stills](https://www.starwars.com/series/clone-wars/children-of-the-force-episode-gallery) guide the single-seat envelope and Republic finish. [*Storm over Ryloth* stills](https://www.starwars.com/series/clone-wars/storm-over-ryloth-episode-gallery) provide visual language for Republic cabin materials and fittings. These are not a complete frontal V-19 instrument survey: the exact console and gauge assignment are an original interpretation. No source artwork is embedded.
