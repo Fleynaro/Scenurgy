@@ -47,7 +47,7 @@ describe("Invisible Hand embedded Levels", () => {
     await expect(hand.build({ ...base, embeddedLevels: "false" })).rejects.toThrow();
   });
   it.each(["near", "mid", "far"])(
-    "places real room owners below the fitted blister and tower, at %s",
+    "installs both rooms under their shared fitted shell, at %s",
     async (lod) => {
       const { hand, base } = await mountedCard();
       const p = {
@@ -66,13 +66,27 @@ describe("Invisible Hand embedded Levels", () => {
       const [x, y, z, tx, ty, tz] = camera;
       const dx = (tx - x) / (tz - z),
         dy = (ty - y) / (tz - z);
-      const glass = firstStock(grievous.meshes, [x, y, z], dx, dy, -1, true);
-      expect(glass?.part).toContain("interior.grievous.grievous.structure.glass");
+      // Follow each actual pane range. A glass material name on an unrelated
+      // batch is not evidence that the official camera looks through the visor.
+      const paneRanges = grievous.meshes.flatMap((m): GalleryMesh[] => {
+        if (m.background || (m.opacity ?? 1) >= 0.99) return [];
+        return m.surfaces?.map(({ part, firstIndex, indexCount }) => ({
+          ...m,
+          part,
+          indices: m.indices.subarray(firstIndex, firstIndex + indexCount),
+        })) ?? [m];
+      });
+      const glass = firstStock(paneRanges, [x, y, z], dx, dy, -1, true);
+      expect(glass?.part).toMatch(
+        /^bridgeShell\.grievous\.grievous\.structure\.glass\.(?:center|port|starboard)\.(?:lower|upper)$/,
+      );
       expect(glass?.height).toBeGreaterThan(z + 0.6);
       const opaqueAhead = firstStock(grievous.meshes, [x, y, z], dx, dy);
-      expect(opaqueAhead?.part.startsWith("interior.grievous.")).not.toBe(true);
+      expect(opaqueAhead?.part).toMatch(/^(?:hull|portWing|starboardWing)(?:$|[.#])/);
+      expect(opaqueAhead?.height).toBeGreaterThan(390);
+      expect(opaqueAhead?.height).toBeGreaterThan(glass?.height ?? Infinity);
       for (const [id, ymin, ymax, zmin, zmax] of [
-        ["grievous", 38, 47, 345, 375],
+        ["grievous", 41.3, 45.55, 360.5, 383],
         ["dooku", 193, 210, -378, -331],
         ["escape", 30, 39, 280, 334],
       ] as const) {
@@ -106,18 +120,37 @@ describe("Invisible Hand embedded Levels", () => {
       // either station must be the room; a second old roof above it
       // would make this fail even when the preview points around it.
       for (const [station, room, model] of [
-        [364, "grievous", grievous],
+        // The tall crown is over the operator deck. The former stock nose
+        // witness at z=364 is forward of this roof, over the sloped visor.
+        [handRoomPoint("grievous", [0, 0, -1.7], p)[2], "grievous", grievous],
         [-352, "dooku", dooku],
       ] as const) {
         const opaque = model.meshes
           .filter((m) => !m.background && (m.opacity ?? 1) >= 0.99)
-          .map((mesh) => ({
-            mesh,
-            part: mesh.part,
-            appearance: mesh.material,
-            range: { firstIndex: 0, indexCount: mesh.indices.length },
-          }));
-        expect(axisHit(opaque, 0.8, station, 1, 1)?.part).toContain("interior." + room + ".");
+          .flatMap((mesh) =>
+            // A whole bridge draw can mix the new seam with original stock.
+            // Raycast the same triangles with their real range owners rather
+            // than treating that draw label as a semantic roof owner.
+            mesh.surfaces?.length
+              ? mesh.surfaces.map((range) => ({
+                  mesh,
+                  part: range.part,
+                  appearance: range.slot,
+                  range,
+                }))
+              : [{
+                  mesh,
+                  part: mesh.part,
+                  appearance: mesh.material,
+                  range: { firstIndex: 0, indexCount: mesh.indices.length },
+                }],
+          );
+        const crown = axisHit(opaque, 0.8, station, 1, 1)?.part;
+        expect(crown).toMatch(
+          room === "grievous"
+            ? /^bridgeShell\.grievous\./
+            : /^(?:bridgeShell\.dooku\.|bridge\.salon\.visor(?:$|[.#]))/,
+        );
         expect(
           model.meshes.some((m) =>
             m.part.startsWith("interior." + (room === "dooku" ? "grievous" : "dooku") + "."),
@@ -135,10 +168,10 @@ describe("Invisible Hand embedded Levels", () => {
                   [0.01, -0.245],
                 ]
               : [
-                  [-0.005, -0.29],
-                  [-0.008, -0.32],
-                  [-0.004, -0.36],
-                  [0.002, -0.386],
+                  [-0.005, -0.465],
+                  [-0.008, -0.49],
+                  [-0.004, -0.51],
+                  [0.002, -0.54],
                 ];
           const hits = rays.map(([dx, dy]) => firstStock(model.meshes, eye, dx ?? NaN, dy ?? NaN));
           expect(
@@ -163,6 +196,7 @@ describe("Invisible Hand embedded Levels", () => {
             .map((m) => [m.part, m.positions, m.indices]);
         expect(geom(outer.meshes)).toEqual(geom(dooku.meshes));
         expect(geom(outer.meshes)).toEqual(geom(grievous.meshes));
+        expect(geom(stock.meshes)).toEqual(geom(outer.meshes));
         expect(stock.meshes.some((m) => m.part.startsWith("interior."))).toBe(false);
         for (const id of ["grievous", "dooku", "escape"])
           expect(outer.meshes.some((m) => m.part.startsWith("interior." + id + "."))).toBe(true);
@@ -181,6 +215,18 @@ it("sees actual fitted salon furniture through the exterior pressure glass at Ne
     embeddedLevels: true,
     interiorView: "exterior",
   });
+  // Material batches can contain many windows. Preserve genuine nearest
+  // translucent depth, but read its precise bay owner rather than its draw ID.
+  const translucent = gallery.meshes.flatMap((m): GalleryMesh[] => {
+    if (m.background || (m.opacity ?? 1) >= 0.99) return [];
+    return (
+      m.surfaces?.map(({ part, firstIndex, indexCount }) => ({
+        ...m,
+        part,
+        indices: m.indices.subarray(firstIndex, firstIndex + indexCount),
+      })) ?? [m]
+    );
+  });
   const eye = handRoomPoint("dooku", [38, 12, 57], p);
   const hits = [];
   for (const [x, y, z] of [
@@ -195,9 +241,14 @@ it("sees actual fitted salon furniture through the exterior pressure glass at Ne
     const target = handRoomPoint("dooku", [x, y, z], p);
     const dx = (target[0] - eye[0]) / (target[2] - eye[2]);
     const dy = (target[1] - eye[1]) / (target[2] - eye[2]);
-    const pane = firstStock(gallery.meshes, eye, dx, dy, 1, true);
+    const pane = firstStock(translucent, eye, dx, dy, 1, true);
     const stock = firstStock(gallery.meshes, eye, dx, dy, 1);
-    if (pane && stock && pane.height > stock.height && pane.part.startsWith("interior.dooku."))
+    if (
+      pane &&
+      stock &&
+      pane.height > stock.height &&
+      /^bridgeShell\.dooku\.bay\.\d+\.pane$/.test(pane.part)
+    )
       hits.push(stock.part);
   }
   expect(hits.filter((part) => /^interior\.dooku\./.test(part)).length).toBeGreaterThanOrEqual(2);
@@ -262,21 +313,29 @@ it.each(["near", "mid", "far"])(
     const p = { length: 1088, beam: 100, bridgeHeight: 100 };
     const output = await hand.build({ ...base, ...p, lod, embeddedLevels: true });
     const [x, floor, z] = handRoomPoint("grievous", [0, -1.5, 5.4375], p);
-    const hull = output.meshes.filter((m) => !m.background && !m.part.startsWith("interior."));
-    const witness = axisHit(
-      hull.map((m) => ({
-        part: m.part,
-        appearance: m.material,
-        mesh: m,
-        range: { firstIndex: 0, indexCount: m.indices.length },
-      })),
-      x,
-      z,
-      1,
-      1,
-      floor + 1,
-    );
-    expect(witness?.part).toBe("hull");
-    expect(witness?.height).toBeLessThan(floor - 0.05);
+    const exterior = output.meshes.filter((m) => !m.background && !m.part.startsWith("interior."));
+    const down = (meshes: readonly GalleryMesh[]) =>
+      axisHit(
+        meshes.map((m) => ({
+          part: m.part,
+          appearance: m.material,
+          mesh: m,
+          range: { firstIndex: 0, indexCount: m.indices.length },
+        })),
+        x,
+        z,
+        1,
+        1,
+        floor + 1,
+      );
+    // The fitted opaque underside is the nearest exterior part now. Check
+    // it and the original ship stock independently, so the new skin cannot
+    // hide a plinth or hull that incorrectly rises through the actual deck.
+    const clad = down(exterior);
+    expect(clad?.part).toMatch(/^bridgeShell\.grievous\.grievous\.exterior\./);
+    expect(clad?.height).toBeLessThan(floor - 0.05);
+    const stock = down(exterior.filter((m) => !m.part.startsWith("bridgeShell.")));
+    expect(stock?.part).toMatch(/^(?:hull|bridge\.grievous-seat)(?:$|[.#])/);
+    expect(stock?.height).toBeLessThan(floor - 0.05);
   },
 );

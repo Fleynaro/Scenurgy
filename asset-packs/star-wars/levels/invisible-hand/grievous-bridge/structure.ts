@@ -1,10 +1,13 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { parseLocalId, type Vec3 } from "@scenurgy/contracts";
+import { isGrievousBridgeExteriorSurveyOwner } from "./exterior";
 import { grievousSourceUnitsPerMetre } from "./reference-frame";
 import { shellFinishes, shellOwners, shellProfiles, shellInstances } from "./structure-recipes";
 import { grievousSurface } from "./structure-surfaces";
 
 type Lod = 0 | 1 | 2;
+/** Geometry ownership filter; all options preserve the same measured datums. */
+type SurveySection = "all" | "envelope" | "cabin";
 type MutablePoint = [number, number, number];
 type OwnerRange = {
   part: string;
@@ -245,14 +248,27 @@ function curved(
  * ribs, service pipes and projected deck lines retain separate semantic owners.
  * No source-file path, bitmap, baked lighting, or GLB loader is required.
  * @param lod - 0: close, 1: mid, 2: distant; structural datums never move.
+ * @param section - Select all measured structure, the permanent aperture
+ * assembly, or its interior complement before allocating any geometry.
  * @returns One indexed draw per used finish (and extra batches only if needed). */
-export function buildGrievousStructure(lod: Lod = 0): readonly GalleryMesh[] {
+export function buildGrievousStructure(
+  lod: Lod = 0,
+  section: SurveySection = "all",
+): readonly GalleryMesh[] {
   if (lod !== 0 && lod !== 1 && lod !== 2)
     throw RangeError("Invalid Grievous bridge structural LOD");
   const groups = new Map<number, Map<number, (readonly number[])[]>>();
   for (const instance of shellInstances) {
     const fi = need(instance[0]),
       oi = need(instance[1]);
+    // Decide physical ownership before grouping: the same metal finish can
+    // cover both mullions and deck components. Splitting finished draws would
+    // retain unused vertices or double the exact translucent pane indices.
+    if (
+      section !== "all" &&
+      isGrievousBridgeExteriorSurveyOwner(need(shellOwners[oi])) !== (section === "envelope")
+    )
+      continue;
     let owners = groups.get(fi);
     if (!owners) {
       owners = new Map();
@@ -275,7 +291,13 @@ export function buildGrievousStructure(lod: Lod = 0): readonly GalleryMesh[] {
       const positions = Float32Array.from(out.positions),
         normals = Float32Array.from(out.normals);
       result.push({
-        part: "grievous.structure." + finish.toLowerCase() + "." + partNumber++,
+        // A shared finish in both sections needs two distinct draw addresses.
+        // The per-surface owner and slot below keep their measured identities.
+        part:
+          "grievous.structure." +
+          finish.toLowerCase() +
+          (section === "all" ? "." : "." + section + ".") +
+          partNumber++,
         material: "star-wars:grievous." + finish.toLowerCase(),
         ...grievousSurface(finish, lod, positions, normals),
         positions,

@@ -1,3 +1,6 @@
+import { resolveQuarters } from "../../../levels/invisible-hand/generals-quarters/controls";
+import { key as quartersAppearance } from "../../../levels/invisible-hand/generals-quarters/identity";
+import { handSalonFixture } from "../../ships/invisible-hand/room-mounts";
 import { shutters } from "../../ships/invisible-hand/shutter-plan";
 import { baySides, panelId, emitterId, leaves } from "../../ships/laat/layout";
 import { metres } from "../../ships/cruiser/mesh";
@@ -39,6 +42,18 @@ const keys = (...names: string[]) => names.map(starKey);
 const pods = pair(".pod");
 const wings = pair(".wing");
 const wingPanels = pair("Wing");
+
+// Both fitted modes use the same named pressure panes. Keep the brittle
+// stock on its measured, contiguous jamb; neither paint nor transparency
+// is used to infer which pieces should separate from the armoured visor.
+const mountedSalon = "bridgeShell.dooku.";
+const installedSalon = resolveQuarters(handSalonFixture);
+const salonPaneSupports = new Map(
+  Array.from({ length: 2 * installedSalon.sideBays + installedSalon.bays }, (_, i) => {
+    const bay = mountedSalon + "bay." + String(i);
+    return [bay + ".pane", bay + ".jamb.left"] as const;
+  }),
+);
 
 // The newer sheet-metal kits already distinguish lens, alloy and upholstery
 // in their construction contracts. Read those actual bindings: dimming a
@@ -190,7 +205,8 @@ export const frames = {
     solid: ["hull", "keel", "bridge", ...wingPanels],
     members: ["hangar", ...shutters(0).map((leaf) => leaf.id)],
     drives: ["engines"],
-    glass: keys("ih-window", "ih-glass"),
+    glass: [...keys("ih-window", "ih-glass"), mountedSalon + quartersAppearance("finish.smoke")],
+    laminates: salonPaneSupports,
     optics: keys("ih-signal", "ih-core", "ih-ion"),
   },
   falcon: {

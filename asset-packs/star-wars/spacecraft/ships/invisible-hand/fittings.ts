@@ -1,8 +1,10 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { up } from "../cruiser/mesh";
+import { aft, bow } from "../cruiser/mesh";
 import type { Skin, Paint } from "./skin";
 import { frame } from "./loft";
 import { pod } from "./stock";
+import { grievousSpineEnd, grievousSpinePortal, handRoomMounts } from "./room-mounts";
+import { grievousAftPortal } from "../../../levels/invisible-hand/grievous-bridge/reference-frame";
 
 /** @param m - Deck or keel owner. @param x - Offset. @param z - Station.
  * @param y - Base. @param h - Signed visible height. @param r - Socket radius.
@@ -71,10 +73,86 @@ function beak(m: Skin) {
   }
 }
 
-/** @param m - Flight deck. The bridge in the nose sits forward of a sunken service strip. */
+
+/** Two metre-space coordinates on the original forward cross-section. */
+type SectionPoint = readonly [x: number, y: number];
+
+/** @param outline - Ordered convex cross-section containing the aperture centre.
+ * @param dx - Unit lateral ray direction. @param dy - Unit vertical ray direction.
+ * @returns Farthest coordinate on this ray before it leaves the section.
+ * For C+t*d=A+s*E, crossing both sides with E gives
+ * t=cross(A-C,E)/cross(d,E); s=cross(A-C,d)/cross(d,E).
+ * Positive t and 0<=s<=1 ensure the meeting point is on the actual edge. */
+function radialCrossing(outline: readonly SectionPoint[], dx: number, dy: number): number {
+  let nearest = Infinity;
+  for (const [i, a] of outline.entries()) {
+    const b = outline[(i + 1) % outline.length];
+    if (!b) throw new RangeError("Incomplete spine section");
+    const ex = b[0] - a[0], ey = b[1] - a[1];
+    const ax = a[0], ay = a[1] - grievousSpineEnd.y;
+    const det = dx * ey - dy * ex;
+    if (Math.abs(det) < 1e-10) continue;
+    const t = (ax * ey - ay * ex) / det;
+    const s = (ax * dy - ay * dx) / det;
+    if (t > 0 && s >= -1e-8 && s <= 1 + 1e-8) nearest = Math.min(nearest, t);
+  }
+  if (!Number.isFinite(nearest)) throw new RangeError("Unreachable Grievous portal edge");
+  return nearest;
+}
+
+/** Replace the existing spine end fan with the same outer silhouette
+ * surrounding the measured rear door. Its jambs, head and floor continue
+ * only the last 2.96 drawing metres of the spine. There is deliberately no
+ * cap on either end of this short connector, and no pedestal under the room.
+ * @param m - Same hull writer that received the untouched spine side stock.
+ * @param cap - Actual last section emitted by the spine for this LOD. */
+function grievousSpineCoupling(m: Skin, cap: readonly Vec3[]): void {
+  const {
+    base: [, y],
+    scale: [sx, sy],
+  } = handRoomMounts.grievous;
+  const { z, y: centreY } = grievousSpineEnd;
+  const half = grievousAftPortal.half;
+  const outline: SectionPoint[] = cap.map(([x, v]) => [x, v]);
+  const aperture: SectionPoint[] = [
+    ...half.map(([x, v]): SectionPoint => [x * sx, y + v * sy]),
+    ...half.slice(1, -1).reverse().map(([x, v]): SectionPoint => [-x * sx, y + v * sy]),
+  ];
+  // Subdivide both rims at every angular change of direction. This keeps
+  // all original outer polygon edges and every inner chamfer, even in Far.
+  const sorted = [...outline, ...aperture]
+    .map(([x, v]) => Math.atan2(v - centreY, x))
+    .sort((a, b) => a - b);
+  const samples = sorted.filter((a, i) => i === 0 || a - (sorted[i - 1] ?? a) > 1e-8);
+  const strips = samples.map((a): readonly [Vec3, Vec3] => {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const outer = radialCrossing(outline, dx, dy);
+    const inner = radialCrossing(aperture, dx, dy);
+    return [[dx * outer, centreY + dy * outer, z], [dx * inner, centreY + dy * inner, z]];
+  });
+  const back = grievousSpinePortal.back;
+  m.withOwner("bridge.grievous-seat", () => {
+    for (const [i, [outer, inner]] of strips.entries()) {
+      const next = strips[(i + 1) % strips.length];
+      if (!next) throw new RangeError("Incomplete Grievous portal strip");
+      m.face("steel", bow, outer, next[0], next[1], inner);
+    }
+    for (const [i, a] of aperture.entries()) {
+      const b = aperture[(i + 1) % aperture.length];
+      if (!b) throw new RangeError("Incomplete Grievous portal liner");
+      const [ax, ay] = a, [bx, by] = b;
+      // The midpoint-to-centre direction faces each liner into the route.
+      // Both short and long horizontal bottom edges land on the room floor.
+      const normal: Vec3 = [-(ax + bx) / 2, centreY - (ay + by) / 2, 0];
+      const isFloor = Math.abs(ay - grievousSpinePortal.floor) < 1e-8 &&
+        Math.abs(by - grievousSpinePortal.floor) < 1e-8;
+      m.face(isFloor ? "steel" : "slate", normal, [ax, ay, back], [bx, by, back], [bx, by, z], [ax, ay, z]);
+    }
+  });
+}
+/** @param m - Flight deck. The bridge sits on the end of the forward spine. */
 function forecastle(m: Skin) {
   const n = m.level === 0 ? 16 : 8;
-  const installedBridge = m.params.embeddedLevels === true;
   pod(
     m,
     0,
@@ -83,12 +161,8 @@ function forecastle(m: Skin) {
       [246, 42, 10, 2, "trench"],
       [300, 41, 12, 2.85, "trench"],
       [340, 38, 13, 2.5, "steel"],
-      ...(installedBridge
-        ? []
-        : ([
-            [370, 33.2, 10, 2.5, "steel"],
-            [395, 27, 6, 0.91, "ash"],
-          ] as const)),
+      [370, 33.2, 10, 2.5, "steel"],
+      [395, 27, 6, 0.91, "ash"],
     ],
     n,
     0.55,
@@ -99,63 +173,14 @@ function forecastle(m: Skin) {
     [
       [282, 43.6, 3.8, 1.9, "slate"],
       [302, 44.3, 6.7, 3.4, "steel"],
-      ...(installedBridge
-        ? ([[342, 44, 6.8, 3.5, "trench"]] as const)
-        : ([
-            [348, 44.2, 7.1, 3.75, "trench"],
-            [361, 43.5, 5, 3, "steel"],
-          ] as const)),
+      [348, 44.2, 7.1, 3.75, "trench"],
+      [grievousSpineEnd.z, grievousSpineEnd.y, grievousSpineEnd.width, grievousSpineEnd.height, "steel"],
     ],
     n,
     0.48,
+    (ring) => grievousSpineCoupling(m, ring),
   );
-  m.box("steel", [-4.4, 33, 333], [4.4, 45, installedBridge ? 342 : 358]);
-  if (installedBridge) {
-    // The Levels roof, glass and visor are now weather surfaces. Retain
-    // the plinth between room and hull. The 354.5-369.8 m crown lies
-    // below the surveyed lower pilot deck; its underside still meets the hull.
-    pod(
-      m,
-      0,
-      [
-        [348.8, 38.05, 5.4, 1.52, "slate"],
-        [354.5, 37.84, 7.3, 1.41, "steel"],
-        [362, 37.54, 6.6, 1.71, "ash"],
-        [369.8, 36.84, 4.2, 2.24, "steel"],
-        [371, 36.4, 2.5, 2.55, "dusk"],
-      ],
-      n,
-      0.56,
-    );
-  } else {
-    // Low observation blister with a projecting amber visor and a faceted skylight.
-    const count = m.level === 0 ? 24 : 12;
-    const visor = (i: number, y: number, r: number): Vec3 => {
-      const a = (i * Math.PI * 2) / count;
-      return [11 * r * Math.cos(a), y, 355 + 20 * r * Math.sin(a)];
-    };
-    for (let i = 0; i < count; i++) {
-      const t = ((i + 0.5) * Math.PI * 2) / count;
-      const norm: Vec3 = [Math.cos(t), 0, Math.sin(t)];
-      const belt = (p: Paint, y: number, r: number, h: number, w: number) => {
-        m.face(p, norm, visor(i, y, r), visor(i + 1, y, r), visor(i + 1, h, w), visor(i, h, w));
-      };
-      belt("steel", 39, 0.64, 41.4, 1);
-      belt(Math.sin(t) > 0.08 ? "window" : "trench", 41.4, 1, 43.5, 1);
-      belt("ash", 43.5, 1, 44, 1.03);
-      belt(Math.sin(t) > 0.08 ? "pale" : "slate", 44, 1.03, 47, 0.53);
-      m.face("ash", up, visor(i, 47, 0.53), visor(i + 1, 47, 0.53), [0, 47, 355]);
-      if (m.level === 0 && Math.sin(t) > 0)
-        m.face(
-          "steel",
-          norm,
-          visor(i, 41.28, 1.015),
-          visor(i + 0.14, 41.28, 1.015),
-          visor(i + 0.14, 43.67, 1.015),
-          visor(i, 43.67, 1.015),
-        );
-    }
-  }
+  m.box("steel", [-4.4, 33, 333], [4.4, 45, 358]);
   if (m.level) return;
   for (let i = 0; i < 10; i++) {
     const z = 286 + i * 5.1;

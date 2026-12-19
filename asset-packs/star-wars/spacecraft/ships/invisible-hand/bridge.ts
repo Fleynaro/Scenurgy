@@ -1,7 +1,9 @@
 import type { Vec3 } from "@scenurgy/contracts";
+import { resolveQuarters } from "../../../levels/invisible-hand/generals-quarters/controls";
+import { deckFootprint } from "../../../levels/invisible-hand/kit/layout";
 import { aft, bow, down, up } from "../cruiser/mesh";
 import type { Paint, Skin } from "./skin";
-import { salonJunction } from "./room-mounts";
+import { handRoomMounts, handSalonFixture, salonJunction } from "./room-mounts";
 
 type Quad = readonly [Vec3, Vec3, Vec3, Vec3];
 type Drawing = Pick<Skin, "face" | "level">;
@@ -181,7 +183,8 @@ function loft(
       const b = section[edge],
         c = section[edge + 1];
       if (!b || !c) throw new RangeError("Incomplete island station");
-      if (i === 0 || (facingCap && i === sections.length - 1)) d.face("steel", i === 0 ? aft : bow, center, b, c);
+      if (i === 0 || (facingCap && i === sections.length - 1))
+        d.face("steel", i === 0 ? aft : bow, center, b, c);
       if (!previous) continue;
       const a = previous[edge],
         e = previous[edge + 1];
@@ -465,169 +468,208 @@ function commandPylon(d: Drawing): void {
   }
 }
 
-/** Ten longitudinal cuts make the overhanging head round in plan and camber in profile.
- * End factor contracts the vertical depth around the band of bridge windows. */
+/** Original coarse sections retained only for the aft service body. The forward
+ * cap is a different assembly: its boundaries are the Levels' actual window chords. */
 type Pod = readonly [z: number, beam: number, depth: number];
-const pod: readonly Pod[] = [
+const rearPod: readonly Pod[] = [
   [-430, 2.15, 0.37],
   [-427.1, 7.9, 0.58],
   [-422.6, 13.5, 0.79],
   [-413.3, 18.6, 0.98],
   [-399, 20.25, 1.05],
   [-380, 20.55, 1.03],
-  [-365, 20.15, 1],
-  [-350, 18.4, 1.0],
-  [-340, 15.35, 0.9],
-  [-333.8, 9.5, 0.68],
-  [-330, 3.2, 0.39],
 ];
-
-/** @param d - Panoramic bridge. @param s - Dark recessed strip below the visor.
- * @param bay - Longitudinal interval. The forward observation salon is illuminated across
- * several panes; closed aft compartments show only sporadic lit instrumentation.
- */
-function glazing(d: Drawing, s: Sheet, bay: number): void {
-  const n = d.level === 0 ? cells(s, 3.6, 5) : d.level === 1 ? cells(s, 8, 3) : 1;
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.09) / n,
-      end = (i + 0.91) / n;
-    const forward = (s.q[0][2] + s.q[1][2]) * 0.5 > -351;
-    const lit = forward ? (bay + i) % 4 !== 2 : (bay * 3 + i) % 8 === 4;
-    mark(d, s, lit ? "window" : "steel", u, end, 0.2, 0.82, 0.17);
-    if (d.level === 2) continue;
-    mark(d, s, "ash", (i + 0.926) / n, (i + 0.996) / n, 0.03, 0.97, 0.28);
-    if (d.level === 0 && !lit)
-      mark(d, s, (bay + i) % 4 ? "trench" : "gold", u + 0.04 / n, u + 0.22 / n, 0.25, 0.38, 0.33);
-  }
-}
 
 /** Split one convex cap polygon against a drawing coordinate. The hull's
  * portal remains clear without inheriting a rectangular slab across its threshold. */
 function keep(poly: readonly Vec3[], axis: 0 | 1, limit: number, sign: -1 | 1): Vec3[] {
   return poly.flatMap((p, i) => {
     const next = poly[(i + 1) % poly.length] ?? p;
-    const a = (p[axis] - limit) * sign, b = (next[axis] - limit) * sign;
-    const inA = a >= 0, inB = b >= 0;
+    const a = (p[axis] - limit) * sign,
+      b = (next[axis] - limit) * sign;
+    const inA = a >= 0,
+      inB = b >= 0;
     if (inA === inB) return inA ? [p] : [];
     const u = a / (a - b);
-    const intersection: Vec3 = [
-      p[0] + (next[0] - p[0]) * u, p[1] + (next[1] - p[1]) * u, p[2],
-    ];
+    const intersection: Vec3 = [p[0] + (next[0] - p[0]) * u, p[1] + (next[1] - p[1]) * u, p[2]];
     return inA ? [p, intersection] : [intersection];
   });
 }
 
-/** Taper the original rear housing onto the Levels' actual aft wall. The
- * joint is behind the room, not a second plate inserted into walkable space. */
-function observationServiceHousing(d: Drawing): void {
+/** The upper bridge keeps the exact Levels window section. Its crown and
+ * belly instead carry the silver tower plate forward around that opening.
+ * @returns Rings in the ship drawing's metres, sharing the aft transom.
+ */
+function salonSkin() {
+  const c = resolveQuarters(handSalonFixture);
+  const outline = deckFootprint(c);
+  const { base, scale } = handRoomMounts.dooku;
+  const head = c.height - c.cowl;
+  const camber = (z: number) => 1 - (z - c.aft) / (c.shoulder + c.bowRadius - c.aft);
+  const yAt = (y: number, rise: number, z: number) => base[1] + (y + rise * camber(z)) * scale[1];
+  // The aft two vertices meet the adjoining housing exactly. The same
+  // rake chart used by Levels prevents a new fairing over the glass belt.
+  const ring = (y: number, rake: number, edge: number, rise = 0): Vec3[] =>
+    outline.map(([x, , z], i) => {
+      const along = Math.max(0, z - c.shoulder);
+      const rim = (rake * c.rake) / c.halfWidth;
+      return [
+        base[0] + x * (1 + rim + edge / c.halfWidth) * scale[0],
+        yAt(y, rise, z),
+        i < 2 ? salonJunction.z : base[2] + (z + along * (rim + edge / c.bowRadius)) * scale[2],
+      ];
+    });
+
+  const dripY = head + 0.095;
+  const sillY = c.sill - 0.075;
+  return {
+    base,
+    windowHead: ring(dripY, 1 - (dripY - head) / c.cowl, 0),
+    drip: ring(dripY, 0.97, 0.36),
+    brow: ring(head + 0.64, 0.98, 0.55, 0.28),
+    shoulder: ring(c.height + 0.16, 0.64, 0.41, 1.95),
+    roof: ring(c.height + 0.46, 0.44, 0.22, 2.85),
+    roofCenter: yAt(c.height + 0.46, 2.85, 0),
+    sill: ring(sillY, 0, 0),
+    lip: ring(sillY, 0, 0.48),
+    hip: ring(0.13, 0, 0.62, -0.22),
+    heel: ring(-0.49, 0, 0.29, -0.7),
+    keel: ring(-1.82, 0, -1.24, -2.12),
+    keelCenter: yAt(-1.82, -2.12, 0),
+    floor: ring(-0.048, 0, 0),
+  };
+}
+type SalonSkin = ReturnType<typeof salonSkin>;
+
+/** Match the last service-housing section to the same exposed crown and
+ * belly edges. This makes a single continuous loft rather than attaching
+ * separate pods or allowing opaque plates to run forward into the room. */
+function observationServiceHousing(d: Drawing, s: SalonSkin): void {
   const j = salonJunction;
-  const rear = stations(pod, d.level, [0, 2, 4, 5], [1, 3]).filter(p => p[0] < -378);
-  const old = rear.map(([z,w,k]): Vec3[] => [
-    [0,196-4.8*k,z], [0.85*w,196-3.4*k,z], [w,197.7,z],
-    [0.92*w,203.5,z], [0.65*w,205.2+4*k,z], [0,205.4+4.9*k,z],
+  const rear = stations(rearPod, d.level, [0, 2, 4, 5], [1, 3]);
+  const old = rear.map(([z, w, k]): Vec3[] => [
+    [0, 196 - 4.8 * k, z],
+    [0.7 * w, 196 - 4.4 * k, z],
+    [0.85 * w, 196 - 3.4 * k, z],
+    [0.98 * w, 196 - 1.2 * k, z],
+    [w, 197.7, z],
+    [0.92 * w, 203.5, z],
+    [0.81 * w, 205.2 + 0.65 * k, z],
+    [0.69 * w, 205.2 + 3.1 * k, z],
+    [0.56 * w, 205.2 + 4 * k, z],
+    [0, 205.4 + 4.9 * k, z],
   ]);
-  const rim: Vec3[] = [
-    [0,j.floor-0.65,j.z], [j.width*0.86,j.floor-0.42,j.z], [j.width,j.sill,j.z],
-    [j.flare,j.head,j.z], [j.width,j.roof-0.04,j.z], [0,j.roof,j.z],
+  const aft = (r: Vec3[]) => {
+    const p = r[1];
+    if (!p) throw new RangeError("Missing observation-cap root");
+    return p;
+  };
+  const full: Vec3[] = [
+    [0, aft(s.keel)[1], j.z],
+    aft(s.keel),
+    aft(s.heel),
+    aft(s.hip),
+    aft(s.lip),
+    aft(s.drip),
+    aft(s.brow),
+    aft(s.shoulder),
+    aft(s.roof),
+    [0, aft(s.roof)[1], j.z],
   ];
-  loft(d, [...old, rim], ["steel", "shell", "dusk", "ash", "shell"], undefined, false);
-  // Four contours make a sealed fairing outside the Levels entry opening.
-  // This half shell starts at X=0; the other drawing mirrors it exactly.
-  const outline = rim;
-  const sides = keep(outline, 0, j.gateHalf, 1);
-  const inner = keep(outline, 0, j.gateHalf, -1);
-  for (const outside of [sides, keep(inner,1,j.gateBottom,-1), keep(inner,1,j.gateTop,1)]) {
+  // Retain every shoulder on the film-facing draw. At fleet scale only
+  // intermediate flourishes collapse; window, roof and keel still meet.
+  const reduce = (row: Vec3[]) =>
+    row.filter((_, n) => d.level < 2 || [0, 1, 2, 4, 5, 8, 9].includes(n));
+  const rim = reduce(full);
+  const paint: Paint[] =
+    d.level === 2
+      ? ["steel", "ash", "shell", "ash", "shell", "shell"]
+      : ["steel", "ash", "ash", "shell", "ash", "steel", "ash", "shell", "shell"];
+  loft(d, [...old.map(reduce), rim], paint, undefined, false);
+  // Close the transom only behind the Levels' aft wall; retain the portal.
+  const sides = keep(rim, 0, j.gateHalf, 1);
+  const inner = keep(rim, 0, j.gateHalf, -1);
+  for (const outside of [sides, keep(inner, 1, j.gateBottom, -1), keep(inner, 1, j.gateTop, 1)]) {
     const p = outside[0];
     if (!p) continue;
-    for (let i=1;i+1<outside.length;i++) {
-      const q=outside[i], r=outside[i+1];
+    for (let i = 1; i + 1 < outside.length; i++) {
+      const q = outside[i],
+        r = outside[i + 1];
       if (!q || !r) continue;
-      const twiceArea=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
-      if (Math.abs(twiceArea)>1e-8) d.face("steel",bow,p,q,r);
+      const twiceArea = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+      if (Math.abs(twiceArea) > 1e-8) d.face("steel", bow, p, q, r);
     }
   }
 }
 
-/** @param d - Reflected upper command pod. Shape the projecting chin, recessed glazing,
- * outer visor and shallow crown as a continuous loft. Their ends close across the centre.
+/** Seal the actual shared hull lips without crossing the pressure panes.
+ * @param m - Host writer that groups armour into distinct pickable surfaces.
+ * @param d - Centreline drawing in unscaled hull metres.
+ * @param f - Crown and keel rings shared with the aft tower.
  */
-function observationDeck(d: Drawing): void {
-  const frames = stations(pod, d.level, [0, 2, 4, 7, 9, 10], [1, 6, 8]);
-  const sections = frames.map(([z, w, depth]): Vec3[] => {
-    const at = (width: number, h: number): Vec3 => [width * w, 201 + (h - 201) * depth, z];
-    return [
-      at(0, 191.7),
-      at(0.68, 192.4),
-      at(1, 194.4),
-      at(0.94, 196.2),
-      at(0.86, 197.1),
-      at(0.88, 202.45),
-      at(1, 202.7),
-      at(1, 204.5),
-      at(0.78, 208.25),
-      at(0.5, 209.95),
-      at(0, 211.0),
-    ];
-  });
-  const finishes: readonly Paint[] = [
-    "ash",
-    "steel",
-    "shell",
-    "dusk",
-    "trench",
-    "steel",
-    "ash",
-    "shell",
-    "dusk",
-    "ash",
-  ];
-  if (d.level === 2) {
-    // Keep both glazing sills and the overhang. The narrow returns can collapse
-    // onto the adjacent chines once the complete bridge is only a few pixels tall.
-    const cuts = sections.map((profile) => profile.filter((_, i) => i !== 1 && i !== 6 && i !== 9));
-    loft(d, cuts, ["steel", "shell", "dusk", "trench", "ash", "shell", "ash"], (s, bay, edge) => {
-      if (edge === 3) glazing(d, s, bay);
-    });
-    return;
-  }
-  loft(d, sections, finishes, (s, bay, edge) => {
-    if (edge === 4) glazing(d, s, bay);
-    if (edge === 7 || (d.level === 0 && (edge === 1 || edge === 8))) {
-      const n = d.level === 0 ? cells(s, 5, 4) : cells(s, 12, 2);
-      for (let i = 0; i < n; i++) {
-        const u = (i + 0.037) / n,
-          end = (i + 0.954) / n;
-        const paint =
-          edge === 1
-            ? (bay + i) % 4 === 0
-              ? "slate"
-              : "ash"
-            : (bay + i) % 4 === 0
-              ? "ash"
-              : "pale";
-        mark(d, s, paint, u, end, 0.07, 0.92);
-        if (d.level === 0 && edge === 7 && (bay + i) % 2 === 1)
-          mark(d, s, "steel", u + 0.12 / n, u + 0.57 / n, 0.27, 0.39, 0.39);
+function observationCap(m: Skin, d: Drawing, f: SalonSkin): void {
+  const band = (lower: Vec3[], upper: Vec3[], paint: Paint, normal?: Vec3, plates = false) => {
+    for (const [i, a] of lower.entries()) {
+      // The service housing has the only closure at the common transom.
+      if (i === 0) continue;
+      const j = (i + 1) % lower.length;
+      const b = lower[j],
+        B = upper[j],
+        A = upper[i];
+      if (!b || !B || !A) throw new RangeError("Open observation-cap band");
+      const s = sheet([a, b, B, A], normal ?? [b[2] - a[2], 0, a[0] - b[0]]);
+      if (!plates || d.level === 2) {
+        d.face(paint, s.normal, ...s.q);
+        continue;
       }
+      // Partition the actual metal. A detached trim fin must not remain
+      // suspended when the primary visor separates from the tower.
+      const joint = d.level === 0 ? 2.6 : 5.2;
+      const n = Math.min(7, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / joint));
+      let start = 0;
+      for (let k = 0; k < n; k++) {
+        const seam = (k + 0.045) / n,
+          end = (k + 0.955) / n;
+        d.face(paint, s.normal, ...patch(s, start, seam, 0, 1, 0));
+        d.face((i + k) % 4 === 0 ? "pale" : "shell", s.normal, ...patch(s, seam, end, 0, 1, 0));
+        start = end;
+      }
+      d.face(paint, s.normal, ...patch(s, start, 1, 0, 1, 0));
     }
-    if (edge === 9 && s.q[0][2] >= -424 && s.q[1][2] <= -340 && (d.level === 0 || bay % 2 === 0)) {
-      const crown = raised(
-        d,
-        s,
-        bay % 3 ? "dusk" : "slate",
-        0.04,
-        0.93,
-        0.1,
-        0.84,
-        bay === 3 ? 2.3 : 1.16,
-      );
-      mark(d, crown, "steel", 0.12, 0.85, 0.22, 0.63);
-      if (d.level === 0)
-        for (let i = 0; i < 5; i++) {
-          const u = 0.16 + 0.135 * i;
-          mark(d, crown, "ash", u, u + 0.046, 0.19, 0.67, 0.37);
-        }
+  };
+  const plate = (r: Vec3[], cy: number, axis: Vec3, paint: Paint) => {
+    const center: Vec3 = [f.base[0], cy, f.base[2]];
+    for (const [i, a] of r.entries()) {
+      const b = r[(i + 1) % r.length];
+      if (!b) throw new RangeError("Open observation-cap plate");
+      d.face(paint, axis, center, a, b);
     }
+  };
+
+  m.withOwner("bridge.salon.visor", () => {
+    band(f.windowHead, f.drip, "steel", down);
+    if (d.level === 2) band(f.drip, f.roof, "shell");
+    else {
+      band(f.drip, f.brow, "steel");
+      band(f.brow, f.shoulder, "ash");
+      band(f.shoulder, f.roof, "ash", undefined, true);
+    }
+    plate(f.roof, f.roofCenter, up, "shell");
+  });
+
+  m.withOwner("bridge.salon.chin", () => {
+    // All metal above the walking deck stops against its outer wall.
+    band(f.sill, f.lip, "steel", up);
+    if (d.level === 2) band(f.heel, f.lip, "shell");
+    else {
+      band(f.hip, f.lip, "ash");
+      band(f.heel, f.hip, "shell");
+    }
+    band(f.keel, f.heel, "ash");
+    plate(f.keel, f.keelCenter, down, "steel");
+    const floor = f.floor[0];
+    if (!floor) throw new RangeError("Missing salon floor pan");
+    plate(f.floor, floor[1], up, "steel");
   });
 }
 
@@ -738,20 +780,23 @@ function radome(d: Drawing): void {
  * @param m - Prepared bridge writer, with its selected detail and dimensional controls.
  */
 export function bridge(m: Skin): void {
+  const salon = salonSkin();
   for (const side of [-1, 1]) {
     const d = drawing(m, side);
     supportRooms(d);
     weatherDeck(d);
     commandPylon(d);
-    if (m.params.embeddedLevels === true) observationServiceHousing(d);
-    else observationDeck(d);
+    observationServiceHousing(d, salon);
   }
   const d = drawing(m, 1);
+  observationCap(m, d, salon);
   if (d.level < 2) radome(d);
   for (const [i, yard] of yards.entries()) {
     if (d.level === 1 && [3, 5, 11, 12, 14, 16, 17].includes(i)) continue;
     if (d.level === 2 && ![0, 2, 6, 7, 8, 13].includes(i)) continue;
-    if (m.params.embeddedLevels === true && yard[2] > 200 && yard[1] > -373) continue;
+    // The old pod carried two aerials over the forward blister. They no
+    // longer have support on the shallow visor, regardless of room dressing.
+    if (yard[2] > 200 && yard[1] > -373) continue;
     aerial(d, yard);
   }
 }
