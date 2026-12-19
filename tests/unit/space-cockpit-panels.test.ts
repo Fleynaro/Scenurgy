@@ -12,7 +12,7 @@ import {
   impactUV,
   scopeResolution,
 } from "../../apps/client/games/space/instruments/panel-silhouette";
-import { scopePoint } from "../../apps/client/games/space/instruments/panel-art";
+import { scopeIdent, scopePoint } from "../../apps/client/games/space/instruments/panel-art";
 const slot = parseLocalId("surface", "/test"),
   quad: GalleryMesh = {
     part: "batch",
@@ -89,6 +89,11 @@ describe("cockpit face binding", () => {
       units: states,
     });
     expect(driveIndication({ online: 0, total: 0 }).label).toBe("NOZZLES  N/A");
+  });
+  it("shows a pursuing craft on the scope even when another ship is inspected ahead", () => {
+    expect(scopeIdent("tie-bomber", "tie-interceptor")).toBe("tie-interceptor");
+    expect(scopeIdent("tie-bomber", undefined)).toBe("tie-bomber");
+    expect(scopeIdent(undefined, undefined)).toBeUndefined();
   });
   it("nose and tail are not conflated, independent of distance", () => {
     expect(scopePoint({ x: 0, y: 0, z: 100 })).toEqual([128, 133]);

@@ -694,7 +694,7 @@ export async function fly(
           if (live && eyes.inCockpit && !walk && fleet.instrumentIcons) {
             const state = cockpitTelemetry({poses:samples,ships,battle,selected:target,
               outletCount:lead.exhausts?.length??mounts[0]?.exhausts?.length??0,failedOutlets:playerFailed});
-            const receipt=state && live.update(state,fleet.instrumentIcons,at);
+            const receipt=state && live.update(state,fleet.instrumentIcons,at,physics.elapsed);
             if(receipt)data.cockpitPanel=JSON.stringify(receipt);
           } else if(data.cockpitPanel!==undefined){
             delete data.cockpitPanel;

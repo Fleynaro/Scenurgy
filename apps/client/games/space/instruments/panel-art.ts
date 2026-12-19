@@ -4,6 +4,11 @@ import { impactUV, scopeResolution as n, type HullIcon } from "./panel-silhouett
 import type { ScreenKind } from "./panel-geometry";
 export const faceSize = 256;
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+/** The scope's inset identifies the warning it displays. The separate target
+ * monitor stays on the pilot's inspected ship even if the two ships differ. */
+export function scopeIdent<T>(target?: T, threat?: T) {
+  return threat ?? target;
+}
 
 /** Stroke an engineering grid behind the active luminous marks, not baked
  * battle blips. Paint static reticles even if there are no contacts. */
@@ -86,6 +91,7 @@ export function drawInstrument(
   s: CockpitTelemetry,
   icons: Readonly<Record<string, HullIcon>>,
   accent: string,
+  round = false,
 ) {
   c.fillStyle = "#050e11";
   c.fillRect(0, 0, faceSize, faceSize);
@@ -129,7 +135,7 @@ export function drawInstrument(
         c.strokeRect(x - 7, y - 7, 14, 14);
       }
     }
-    const identified = s.target ?? s.threat;
+    const identified = scopeIdent(s.target, s.threat);
     if (identified) {
       const sprite = icons[identified.modelId];
       if (sprite) {
@@ -152,6 +158,53 @@ export function drawInstrument(
     );
   } else if (kind === "target") {
     const t = s.target ?? s.threat;
+    if (round) {
+      // Circular receivers are cut into a physical bulkhead. Keep status
+      // information inside the aperture rather than at the texture corners.
+      c.fillStyle = "#071415";
+      c.fillRect(0, 0, faceSize, faceSize);
+      c.strokeStyle = accent;
+      c.lineWidth = 1.5;
+      for (const r of [88, 101]) {
+        c.beginPath();
+        c.arc(128, 128, r, 0, Math.PI * 2);
+        c.stroke();
+      }
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        const inner = i % 3 === 0 ? 78 : 94;
+        c.beginPath();
+        c.moveTo(128 + Math.cos(a) * inner, 128 + Math.sin(a) * inner);
+        c.lineTo(128 + Math.cos(a) * 100, 128 + Math.sin(a) * 100);
+        c.stroke();
+      }
+      c.save();
+      c.textAlign = "center";
+      if (t) {
+        icon(c, icons[t.modelId], 80, 74, 96, 98, accent);
+        text(
+          c,
+          t.modelId
+            .replace(/^star-wars\//, "")
+            .toUpperCase()
+            .slice(0, 18),
+          128,
+          186,
+          12,
+          accent,
+        );
+        text(
+          c,
+          `${Math.round(t.range)} m  ${t.local.z < 0 ? "AFT" : "FWD"}`,
+          128,
+          202,
+          10,
+          "#e7d28d",
+        );
+      } else text(c, "NO CONTACT", 128, 131, 15, accent);
+      c.restore();
+      return;
+    }
     if (!t) {
       text(c, "NO CONTACT", 55, 137, 21, accent);
       return;

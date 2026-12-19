@@ -12,8 +12,16 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { CockpitTelemetry } from "./telemetry";
 import type { HullIcon } from "./panel-silhouette";
-import { panelUV, type Binding, type ScreenKind, type LampKind } from "./panel-geometry";
-import { drawInstrument, faceSize } from "./panel-art";
+import {
+  panelUV,
+  roundReceiver,
+  type Binding,
+  type ScreenKind,
+  type LampKind,
+} from "./panel-geometry";
+import { drawInstrument, faceSize, scopeIdent } from "./panel-art";
+
+import { lampLevel } from "./panel-lights";
 
 type V = readonly [number, number, number];
 /** All resources belong to this particular occurrence; identical models must
@@ -25,9 +33,11 @@ export class PanelView {
     texture: DynamicTexture;
     kind: ScreenKind;
     accent: string;
+    round: boolean;
     material: StandardMaterial;
   }[] = [];
   private lights: { kind: LampKind; material: PBRMaterial; color: Color3 }[] = [];
+  private readonly lampLevels: Partial<Record<LampKind, number>> = {};
   private controls = new Map<Binding, Mesh[]>();
   private actuators = new Map<Binding, TransformNode>();
   private last = -Infinity;
@@ -101,7 +111,13 @@ export class PanelView {
             .scale(1 / peak)
             .toHexString()
         : "#9bdfcb";
-    this.faces.push({ texture, kind: kind.slice(7) as ScreenKind, accent, material: mat });
+    this.faces.push({
+      texture,
+      kind: kind.slice(7) as ScreenKind,
+      accent,
+      round: roundReceiver(source),
+      material: mat,
+    });
   }
   /** Install measured shared pivots after all paint batches have been seen.
    * Child barrels, grips and switches stay rigid around one physical hinge. */
@@ -126,36 +142,34 @@ export class PanelView {
   }
   /** @param at - Monotonic presentation milliseconds; clock affects only
    * texture upload cadence. Controls and warning lamps respond every frame. */
-  update(value: CockpitTelemetry, icons: Readonly<Record<string, HullIcon>>, at: number) {
+  update(
+    value: CockpitTelemetry,
+    icons: Readonly<Record<string, HullIcon>>,
+    at: number,
+    elapsed: number,
+  ) {
     const { controls: c } = value,
       stick = this.actuators.get("stick"),
       throttle = this.actuators.get("throttle");
     if (stick) stick.rotation.set(c.pitch * 0.3, c.roll * 0.15, c.yaw * 0.28 + c.roll * 0.18);
     if (throttle) throttle.rotation.x = c.brake ? -0.12 : 0.53 * c.throttle;
     for (const l of this.lights) {
-      const active =
-        l.kind === "boost"
-          ? value.boosting
-          : l.kind === "threat"
-            ? !!value.threat
-            : l.kind === "brake"
-              ? c.brake
-              : l.kind === "fire"
-                ? c.fire
-                : !!value.damage;
-      l.color.scaleToRef(active ? 1.5 : 0.016, l.material.emissiveColor);
+      const level = lampLevel(l.kind, value, elapsed);
+      this.lampLevels[l.kind] = level;
+      l.color.scaleToRef(level, l.material.emissiveColor);
     }
     if (at - this.last < 100) return undefined;
     this.last = at;
     for (const f of this.faces) {
       const ctx = f.texture.getContext() as CanvasRenderingContext2D;
-      drawInstrument(ctx, f.kind, value, icons, f.accent);
+      drawInstrument(ctx, f.kind, value, icons, f.accent, f.round);
       f.texture.update(true);
       if (f.kind === "systems") this.hasPaintedHull = true;
     }
     // Debug receipt samples the same physical actuators and cadence as the pixels.
     // Browser QA can observe a real change without writing into gameplay state.
     return {
+      lamps: this.lampLevels,
       faces: this.faces.map((f) => f.kind),
       stick: stick?.rotation.asArray(),
       throttle: throttle?.rotation.x,
@@ -164,6 +178,7 @@ export class PanelView {
       contacts: value.contacts.length,
       target: value.target?.modelId,
       threat: value.threat?.modelId,
+      scopeIdent: scopeIdent(value.target, value.threat)?.modelId,
       aft: !!value.threat && value.threat.local.z < 0,
       pursuing: value.threat?.pursuing ?? false,
       damagePart: value.damage?.part,

@@ -3,7 +3,7 @@ import { sliceDrawRanges } from "../../../gallery/interactions/partition";
 
 export const screenKinds = ["radar", "target", "energy", "systems"] as const;
 export type ScreenKind = (typeof screenKinds)[number];
-export type LampKind = "boost" | "threat" | "damage" | "brake" | "fire";
+export type LampKind = "boost" | "threat" | "damage" | "brake" | "fire" | "power" | "contact";
 export type Binding = `screen.${ScreenKind}` | `lamp.${LampKind}` | "stick" | "throttle";
 
 const names = new Set<string>([
@@ -15,16 +15,26 @@ const names = new Set<string>([
   "lamp.damage",
   "lamp.brake",
   "lamp.fire",
+  "lamp.power",
+  "lamp.contact",
 ]);
 /** Resolve only deliberate owner labels. Geometry of a gauge bezel must not
  * move or light up just because it has the same material as an instrument. */
 export function panelOwner(part: string): Binding | undefined {
   const m =
-    /(?:^|[.:/])live\.(screen\.(?:radar|target|energy|systems)|lamp\.(?:boost|threat|damage|brake|fire)|stick|throttle)(?:[.:/]|$)/u.exec(
+    /(?:^|[.:/])live\.(screen\.(?:radar|target|energy|systems)|lamp\.(?:boost|threat|damage|brake|fire|power|contact)|stick|throttle)(?:[.:/]|$)/u.exec(
       part,
     );
   const owner = m?.[1];
   return owner && names.has(owner) ? (owner as Binding) : undefined;
+}
+/** Face styling is authored by the asset, independently of the model id. */
+export function roundReceiver(mesh: GalleryMesh) {
+  const pattern = /(?:^|[.:/])live\.screen\.target\.round(?:[.:/]|$)/u;
+  return (
+    pattern.test(mesh.part) ||
+    mesh.surfaces?.some((s) => pattern.test(s.sourcePart ?? s.part)) === true
+  );
 }
 export interface PanelDraw {
   readonly mesh: GalleryMesh;
