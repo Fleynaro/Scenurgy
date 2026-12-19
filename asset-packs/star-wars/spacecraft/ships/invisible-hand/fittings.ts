@@ -121,7 +121,17 @@ function forecastle(m: Skin) {
     const belt = (p: Paint, y: number, r: number, h: number, w: number) => {
       m.face(p, norm, visor(i, y, r), visor(i + 1, y, r), visor(i + 1, h, w), visor(i, h, w));
     };
-    belt("steel", 39, 0.64, 41.4, 1);
+    const front = (j: number) =>
+      m.params.embeddedLevels ? Math.max(0, Math.sin((j * 2 * Math.PI) / count)) : 0;
+    // Lower the forward coaming toward the prow; a tall solid outer rim hides the ship from the actual glazed room.
+    m.face(
+      "steel",
+      norm,
+      visor(i, 39 - 2 * front(i), 0.64),
+      visor(i + 1, 39 - 2 * front(i + 1), 0.64),
+      visor(i + 1, 41.4 - 2.5 * front(i + 1), 1),
+      visor(i, 41.4 - 2.5 * front(i), 1),
+    );
     // The fitted transparent Levels visor supplies the glazing; retain the exterior mullions.
     if (!m.params.embeddedLevels || Math.sin(t) <= -0.5)
       belt(Math.sin(t) > 0.08 ? "window" : "trench", 41.4, 1, 43.5, 1);
@@ -132,8 +142,8 @@ function forecastle(m: Skin) {
       m.face(
         "steel",
         norm,
-        visor(i, 41.28, 1.015),
-        visor(i + 0.14, 41.28, 1.015),
+        visor(i, 41.28 - 2.5 * front(i), 1.015),
+        visor(i + 0.14, 41.28 - 2.5 * front(i + 0.14), 1.015),
         visor(i + 0.14, 43.67, 1.015),
         visor(i, 43.67, 1.015),
       );

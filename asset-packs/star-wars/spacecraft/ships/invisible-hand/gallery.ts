@@ -3,6 +3,13 @@ import { buildGalleryProvider } from "@scenurgy/asset-sdk/gallery-provider";
 import { carrierFields, levels } from "../../shared/carrier-gallery";
 import { decodeHandParameters, defaults, liveries, providenceDesign, ranges } from "./parameters";
 
+const exteriorFields = carrierFields(ranges, liveries, {
+  bridge: "Height of the aft command spire above the hull.",
+  hangar:
+    "Slide the segmented blast doors on the hull; stock and flight clearance follow the same travel.",
+  insignia: "Separatist insignia",
+});
+
 const standard = {
   ...defaults,
   embeddedLevels: false,
@@ -21,11 +28,7 @@ export default {
   tags: ["Star Wars", "Separatist", "Providence", "Spacecraft", "Capital ship", "Procedural"],
   featured: true,
   fields: [
-    ...carrierFields(ranges, liveries, {
-      bridge: "Height of the aft command spire above the hull.",
-      hangar: "Retract the lateral hangar doors to expose the flight bay.",
-      insignia: "Separatist insignia",
-    }),
+    ...exteriorFields,
     {
       key: "embeddedLevels",
       kind: "toggle",
@@ -42,7 +45,16 @@ export default {
         { value: "grievous", label: "Grievous bridge" },
         { value: "dooku", label: "Dooku observation salon" },
         { value: "escape", label: "Escape-pod gallery" },
+        { value: "grievous-bow", label: "Grievous: look across bow" },
+        { value: "dooku-bow", label: "Dooku: look across bow" },
       ],
+    },
+  ],
+  previousSettings: [
+    {
+      fields: exteriorFields,
+      additions: { embeddedLevels: false, interiorView: "exterior" },
+      alsoDestructible: true,
     },
   ],
   presets: [
@@ -102,12 +114,18 @@ export default {
     if (!shape.embeddedLevels) return { ...exterior, meshes: [...exterior.meshes, ...hangar] };
     const { buildHandRooms, handRoomStage } = await import("./embedded-rooms");
     const rooms = await buildHandRooms(level, shape);
+    const view =
+      interiorView === "grievous-bow"
+        ? "grievous"
+        : interiorView === "dooku-bow"
+          ? "dooku"
+          : interiorView;
     return {
       ...exterior,
       meshes: [...exterior.meshes, ...hangar, ...rooms],
       facts: { ...exterior.facts, "Embedded rooms": 3 },
-      ...(interiorView === "grievous" || interiorView === "dooku" || interiorView === "escape"
-        ? { stage: handRoomStage(interiorView, shape) }
+      ...(view === "grievous" || view === "dooku" || view === "escape"
+        ? { stage: handRoomStage(view, shape, view !== interiorView) }
         : {}),
     };
   },

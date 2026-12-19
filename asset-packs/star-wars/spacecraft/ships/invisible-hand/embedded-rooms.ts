@@ -10,7 +10,7 @@ type Mount = { base: Vec3; scale: Vec3 };
 /** Coordinates follow the exterior drawing (+Z bow). Separate authored rooms
  * keep their furniture, openings and aspect; they never stretch to span the vessel. */
 const mounts: Record<HandRoom, Mount> = {
-  grievous: { base: [0, 40.55, 355.4], scale: [0.56, 0.72, 1.05] },
+  grievous: { base: [0, 40.55, 360.0], scale: [0.56, 0.72, 1.05] },
   dooku: { base: [0, 196.1, -355.4], scale: [0.67, 0.82, 1.06] },
   escape: { base: [0, 31.7, 332], scale: [1, 1, 1] },
 };
@@ -86,8 +86,8 @@ export async function buildHandRooms(lod: Detail, p: Shape): Promise<GalleryMesh
 }
 const views: Record<HandRoom, [Vec3, Vec3]> = {
   grievous: [
-    [0, 1.67, -4],
-    [0, 1.15, 12],
+    [2.4, 1.9, -6.8],
+    [0, 1.65, 7],
   ],
   dooku: [
     [0, 2.4, 8],
@@ -99,8 +99,18 @@ const views: Record<HandRoom, [Vec3, Vec3]> = {
   ],
 };
 /** Both ends are room-relative; this also follows edited flagship dimensions. */
-export function handRoomStage(room: HandRoom, p: Shape): GalleryStage {
-  const [eye, target] = views[room],
+export function handRoomStage(room: HandRoom, p: Shape, bow = false): GalleryStage {
+  const forward: [Vec3, Vec3] =
+    room === "dooku"
+      ? [
+          [-2.6, 3.8, 15.2],
+          [4, -9, 65],
+        ]
+      : [
+          [1.8, 3.05, 8.4],
+          [2, -9.6, 40],
+        ];
+  const [eye, target] = bow ? forward : views[room],
     a = handRoomPoint(room, eye, p),
     b = handRoomPoint(room, target, p);
   return {
