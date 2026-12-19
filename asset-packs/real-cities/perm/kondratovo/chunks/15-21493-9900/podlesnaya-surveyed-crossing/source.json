@@ -1,7 +1,7 @@
 {
   "bars": 8,
   "carriageway": {
-    "condition": "local road axis and extent inferred from the photographed existing crossing; not the whole arterial",
+    "condition": "Existing eastern carriageway along two clipped archive axes, shown between N1820 and N1918; curbs and paint spacing approximate from surveyed crossing and available public viewpoints.",
     "line": [
       [
         1985.3895,
@@ -19,12 +19,57 @@
       "layer": "road",
       "partId": "16819621",
       "tile": "15/21493/9900"
-    }
+    },
+    "runs": [
+      {
+        "line": [
+          [
+            1989.8743,
+            1820.0
+          ],
+          [
+            1988.0065,
+            1835.2294
+          ],
+          [
+            1981.5951,
+            1888.5663
+          ]
+        ],
+        "ref": {
+          "id": "16819621",
+          "index": 124,
+          "layer": "road",
+          "partId": "16819621",
+          "tile": "15/21493/9900"
+        }
+      },
+      {
+        "line": [
+          [
+            1981.595,
+            1888.606
+          ],
+          [
+            1978.0736,
+            1918.0
+          ]
+        ],
+        "ref": {
+          "id": "160634",
+          "index": 208,
+          "layer": "road",
+          "partId": "160634",
+          "tile": "15/21493/9899"
+        }
+      }
+    ]
   },
   "evidence": [
     "1408607902_648808029_23_1758718056",
     "1408609554_648806714_23_1759400367",
-    "1408609924_648809725_23_1759400363"
+    "1408609924_648809725_23_1759400363",
+    "1408610264_648812601_23_1759400359"
   ],
   "frame": "kondratovo-enu-1m-wgs84",
   "runs": {
