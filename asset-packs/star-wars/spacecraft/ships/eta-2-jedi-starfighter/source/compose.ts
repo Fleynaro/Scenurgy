@@ -4,7 +4,7 @@ import { withAstromech } from "../../../shared/astromech-bay";
 import { fittings } from "./fittings";
 import { type Coat, loadKit } from "./kit";
 import { at, normal, unit, type Point } from "./math";
-import { fitDome, residentLod, tuple } from "./resident";
+import { fitDome, tuple } from "./resident";
 import type { ExactSettings } from "./settings";
 
 type Finish = Pick<GalleryMesh,"material"|"color"|"metallic"|"roughness"|"stock"|"weathering"|
@@ -160,6 +160,11 @@ export async function buildSourceEta(p:ExactSettings):Promise<GalleryModel> {
  for(const kit of kits) {
    const {i,g,F,points,n,coat}=kit;
    let part=kit.owner;
+   // The original rib set is visible only in the default Near seat.
+   // Custom backrest counts retain the procedural bolsters rather than
+   // stacking two independent layers in the same space.
+   if(level===0&&i===1&&part==="cockpit.seat"&&p.seatRibs!==8&&
+     ((g>=84&&g<=96)||g===161||g===163))continue;
    if(!p.upholstery&&["cockpit.seat","port.grip","starboard.grip","port.console",
      "starboard.console","cockpit.trim"].includes(part))continue;
    if(p.ribs!==8&&part==="viewport")continue;
@@ -184,9 +189,9 @@ export async function buildSourceEta(p:ExactSettings):Promise<GalleryModel> {
  validateMechanismManifest(mechanisms,new Set(meshes.map(m=>m.part)));
  pose(meshes,mechanisms);
  const point:Point=[berth.x*S,(berth.floor+.765*berth.scale)*S,berth.z*S];
- const child=withAstromech({meshes:[]},p,point,berth.scale*S,level===0?1:level);
+ const child=withAstromech({meshes:[]},p,point,berth.scale*S,level,"standalone");
  fitDome(child.meshes,point,berth.floor,S);
- const residents=child.meshes.map(m=>residentLod(m,level)).filter(m=>m.indices.length);
+ const residents=child.meshes;
  let radius=0,floor=Infinity;
  for(const m of residents)for(let i=0;i<m.positions.length;i+=3) {
    radius=Math.max(radius,Math.hypot(at(m.positions,i)-point[0],at(m.positions,i+2)-point[2])/S);
