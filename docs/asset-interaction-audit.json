@@ -1478,6 +1478,11 @@
         "articulation"
       ]
     },
+    "star-wars/hammerhead-corvette": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Exterior inspection only. Power and geometry fields configure the build, not a retained flight or drive control."
+    },
     "star-wars/hand-beacon-stand": {
       "classification": "direct",
       "families": [
@@ -2251,6 +2256,61 @@
       "classification": "passive",
       "families": [],
       "reason": "Static shell, trim, furniture or fitting. No verified moving/controllable occurrence; geometry and decorative emissive accents remain authored state."
+    },
+    "star-wars/theed-city": {
+      "classification": "composite",
+      "families": [
+        "access"
+      ],
+      "reason": "Operating gate leaves are authored; this audit does not claim whole-level traversal or lift operation."
+    },
+    "star-wars/theed-city-bridge": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
+    },
+    "star-wars/theed-city-canal": {
+      "classification": "composite",
+      "families": [
+        "access"
+      ],
+      "reason": "Operating gate leaves are authored; this audit does not claim whole-level traversal or lift operation."
+    },
+    "star-wars/theed-city-compass": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
+    },
+    "star-wars/theed-city-flight": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
+    },
+    "star-wars/theed-city-gallery": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
+    },
+    "star-wars/theed-city-gate": {
+      "classification": "direct",
+      "families": [
+        "access"
+      ]
+    },
+    "star-wars/theed-city-overlook": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
+    },
+    "star-wars/theed-city-plaza": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
+    },
+    "star-wars/theed-city-terrace": {
+      "classification": "passive",
+      "families": [],
+      "reason": "Static Levels assembly, with parameterized detail but no independently operated physical control."
     },
     "star-wars/theed-council-desk": {
       "classification": "passive",
