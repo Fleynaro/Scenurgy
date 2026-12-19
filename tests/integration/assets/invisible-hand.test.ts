@@ -52,7 +52,7 @@ it("Invisible Hand hangar", async () => {
   for (const bayOpening of [0, 37, 100]) {
     const recipe = await prepare({ bayOpening, length: 1000 });
     const boxes = recipe.construction.colliders;
-    expect(boxes.filter((c) => c.part === "hangar")).toHaveLength(4);
+    expect(boxes.filter((c) => c.part.startsWith("hangar."))).toHaveLength(20);
     const blocked = (y: number, z: number) =>
       boxes.some(
         (c) =>
@@ -66,13 +66,13 @@ it("Invisible Hand hangar", async () => {
       for (const side of [-1, 1] as const) {
         for (const dz of [0, 24, -26, 33, -61, 71, -78, 78]) {
           const z = -172 + dz;
-          const open = Math.abs(dz) < bayOpening * 0.75;
+          const open = z > -92 - bayOpening * 1.6;
           const face = axisHit(mesh, 3, z, 0, side);
           expect(blocked(3, z)).toBe(!open);
           if (open) expect(face).toBeUndefined();
           else {
-            expect(face?.part).toBe("hangar");
-            expect((face?.height ?? 0) * side).toBeGreaterThan(98);
+            expect(face?.part).toMatch(/^hangar\.(port|starboard)\.leaf\d+$/);
+            expect((face?.height ?? 0) * side).toBeGreaterThan(97);
           }
         }
         for (const y of [-9, 15]) {
@@ -81,7 +81,7 @@ it("Invisible Hand hangar", async () => {
           );
           expect(blocked(y, -170)).toBe(true);
         }
-        expect(axisHit(mesh, 1, -268, 0, side)?.part).toBe(
+        expect(axisHit(mesh, 1, -275, 0, side)?.part).toBe(
           side === 1 ? "starboardWing" : "portWing",
         );
       }

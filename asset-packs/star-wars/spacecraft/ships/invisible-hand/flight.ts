@@ -1,6 +1,6 @@
 import type { FlightDrawing } from "../../shared/flight-contract";
 
-/** The separately authored bridge level cannot be treated as a pilot transform. */
+/** A fitted capital bridge is not a single-seat pilot camera. */
 const drawing: FlightDrawing = {
   exhaust: () => "row",
   frame: "hand",
@@ -8,7 +8,7 @@ const drawing: FlightDrawing = {
     id: "invisible-hand",
     name: "Invisible Hand",
     cockpit: false,
-    reason: "The walkable bridge is a separate level, not a cockpit mounted to this hull.",
+    reason: "The capital bridge has an inspection view, not a single-seat flight cockpit.",
     thrust: 28,
     speedLimit: 139,
     turnRate: 0.6,

@@ -18,6 +18,8 @@ export interface SpaceRequest {
   readonly materials: ViewingQuality;
   readonly seed: number;
   readonly battle?: BattleOptions;
+  /** Practice spawn aligned outside the existing hangar, still flown by the player. */
+  readonly hangarApproach?: true;
   readonly planet?: BattlePlanetId;
   readonly resolution?: ResolutionMode;
 }
@@ -93,6 +95,7 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
           "materials",
           "seed",
           "battle",
+          "hangarApproach",
           "planet",
           "resolution",
         ].includes(field),
@@ -118,6 +121,12 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
   if (battle?.observe && pilot !== undefined) throw RangeError("An observer cannot supply a pilot.");
   const player = battle?.observe ? undefined : admitSpaceSelection(pilot);
   const cast = battle ? roster(battle, seed, player) : undefined;
+  const practiceContacts = battle ? [] : contacts.map(admitSpaceSelection);
+  const hangarApproach = data.hangarApproach;
+  if (hangarApproach !== undefined && (hangarApproach !== true || battle ||
+    player?.model !== "star-wars/x-wing" || practiceContacts.length !== 1 ||
+    practiceContacts[0]?.model !== "star-wars/invisible-hand"))
+    throw RangeError("Hangar approach requires the X-wing and Invisible Hand in Free flight.");
   // Wire compatibility only: carry the first NPC drawing here, not an extra ship.
   const first = player ?? (cast?.[0] && { model: "star-wars/" + cast[0].id });
   if (!first) throw RangeError("Empty fleet.");
@@ -125,10 +134,11 @@ export function admitSpaceRequest(data: unknown): SpaceRequest {
     pilot: first,
     ...(resolution && { resolution }),
     ...(battle && { battle }),
+    ...(hangarApproach === true && { hangarApproach }),
     ...(data.planet !== undefined && { planet: planetId(data.planet) }),
     contacts: cast
       ? cast.slice(1).map((p) => ({ model: "star-wars/" + p.id }))
-      : (contacts as unknown[]).map(admitSpaceSelection),
+      : practiceContacts,
     quality,
     materials,
     seed,

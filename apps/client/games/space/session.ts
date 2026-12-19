@@ -22,6 +22,8 @@ import {
 } from "./surface-contact";
 import type { CutResult } from "./damage-stock";
 import { FlightCamera } from "./camera";
+import { crossGate, gateExtents, toCarrier } from "./boarding";
+import { HangarWalk } from "./boarding-walk";
 import { bindFlight, FlightInputs } from "./controls";
 import { flightEffects, type ExhaustFrame } from "./effects";
 import { flightDetails } from "./flight-detail";
@@ -54,7 +56,7 @@ export async function fly(
   const observing = battle?.observe;
   if (!lead) throw Error("Flight requires a ship.");
   const cues = new Signals(ships, !!battle);
-  const formation = deployment(ships, request.seed, battle);
+  const formation = deployment(ships, request.seed, battle, request.hangarApproach);
   const titles = ships.map((ship) => ship.profile.name);
   const names = battle ? fleetLabels(titles) : titles;
   let target = -1;
@@ -184,6 +186,10 @@ export async function fly(
     scene.skipPointerMovePicking = scene.skipPointerDownPicking = scene.skipPointerUpPicking = true;
     const camera = new TargetCamera("Flight", Vector3.Zero(), scene);
     scene.activeCamera = camera;
+    // One world and floating origin; walking owns only a second view of it.
+    const deckCamera = new TargetCamera("Hangar deck", Vector3.Zero(), scene);
+    deckCamera.fov = 1.08;
+    deckCamera.maxZ = 50000;
     const scale = new RenderScale();
     scale.select(request.resolution ?? "auto");
     const limits = () =>
@@ -254,6 +260,9 @@ export async function fly(
     const reduceCameraMotion = canvas.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const eyes = new FlightCamera(camera, lead.half, lead.center, pilot?.eye, !reduceCameraMotion);
     let insidePilot = false;
+    let walk: HangarWalk | undefined;
+    const boardable = battle ? [] : ships.flatMap((ship, index) =>
+      index > 0 && ship.boarding?.some((gate) => gate.open) ? [index] : []);
     // Conservative extent of the additional side shot, not a contact body.
     const extraView = 5.2*Math.max(...lead.half, .5);
     const otherRadii = ships.map(ship => Math.hypot(...ship.half));
@@ -306,6 +315,7 @@ export async function fly(
         fps = 0;
       let samples = physics.sample(),
         pose = firstPose(samples);
+      let boardingSample = boardable.length ? physics.sample() : undefined;
       function resetTime() {
         clock.reset();
         last = visualDt = epoch = count = skipped = 0;
@@ -350,6 +360,8 @@ export async function fly(
           return;
         }
         if (!pose.drive) throw Error("Missing player drive.");
+        data.aboard = String(!!walk);
+        data.walkPosition = walk?.position.map((n) => n.toFixed(3)).join(",") ?? "";
         data.view = eyes.view;
         const { x, y, z } = pose.position;
         data.position = [x, y, z].map((v) => v.toFixed(3)).join(",");
@@ -368,7 +380,7 @@ export async function fly(
         data.hullBank = (pose.bank ?? 0).toFixed(5);
         data.screenBank = eyes.screenBank.toFixed(5);
         data.integrity = pose.integrity.toFixed(3);
-        data.camera = eyes.name;
+        data.camera = walk ? "Invisible Hand · Main hangar" : eyes.name;
         data.attitude = [pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w]
           .map((n) => n.toFixed(5))
           .join(",");
@@ -399,12 +411,13 @@ export async function fly(
             tint: active ? "#ff1726" : "#7f8489",
             count,
           },
-          ...(sight && { sight }),
+          ...(!walk && sight && { sight }),
+          ...(walk && { aboard: true }),
           ...(targetName && targetHealth !== undefined && { targetName, targetHealth }),
-          speed: pose.speed,
+          speed: walk ? 0 : pose.speed,
           drive: pose.drive,
           health: pose.integrity,
-          camera: eyes.name,
+          camera: walk ? "Invisible Hand · Main hangar" : eyes.name,
           paused,
           fps,
         });
@@ -423,12 +436,12 @@ export async function fly(
           hud(performance.now(), true);
         },
         cycleEmitter() {
-          if (!enabled() || allEmitters.length < 2) return;
+          if (!enabled() || walk || allEmitters.length < 2) return;
           emissionIndex = (emissionIndex + 1) % allEmitters.length;
           hud(performance.now(), true);
         },
         cycleCamera() {
-          if (!enabled()) return;
+          if (!enabled() || walk) return;
           if (director) { director.edit.next();return; }
           eyes.cycle();
           insidePilot = eyes.inCockpit;
@@ -436,11 +449,13 @@ export async function fly(
           hud(performance.now(), true);
         },
         press(action, held) {
-          if (!director && (enabled() || !held)) input.press(action, held);
+          if (!director && !walk && (enabled() || !held)) input.press(action, held);
         },
         reset() {
           if (disposed) return;
           gestures.reset();
+          walk = undefined;
+          scene.activeCamera = camera;
           cues.clear();
           inFlight.clear();
           confirmed.length = 0;
@@ -451,6 +466,7 @@ export async function fly(
           damage?.reset();
           detail.reset();
           physics.reset();
+          boardingSample = boardable.length ? physics.sample() : undefined;
           for (const mount of mounts) mount.clearField?.();
           engineLight.fill(idleExhaust);
           director?.rig.clear();
@@ -466,7 +482,7 @@ export async function fly(
           hud(performance.now(), true);
         },
       };
-      const gestures = director ? bindBroadcast(handle,enabled) : bindFlight(canvas, input, eyes, handle, enabled);
+      const gestures = director ? bindBroadcast(handle,enabled) : bindFlight(canvas, input, eyes, handle, enabled, () => walk);
       const timer = setTimeout(() => {
         fail(Error("The flight view did not become ready."));
       }, 60000);
@@ -524,6 +540,10 @@ export async function fly(
             // Presentation throttling must not change simulation step size.
             visualDt +=
               clock.advance(seconds, (dt) => {
+                if (walk) {
+                  walk.tick(dt, mounts[walk.carrier]?.surfaces);
+                  return;
+                }
                 cues.tick(dt);
                 inFlight.tick(dt, arrive);
                 // GPU and worker replies may arrive while paused. Apply
@@ -563,6 +583,33 @@ export async function fly(
                         ? { ...sample, visualOnly: true }
                         : sample,
                 );
+                // Only practice formations with an authored gate need this
+                // additional exact fixed-tick pose sample; the regular game is unchanged.
+                if (boardingSample) {
+                  const before = boardingSample;
+                  const after = boardingSample = physics.sample();
+                  const a = before[0], b = after[0];
+                  if (a && b && !b.disabled && lead.profile.lore?.role === "fighter") {
+                    for (const index of boardable) {
+                      const host0 = before[index], host1 = after[index], ship = ships[index];
+                      if (!host0 || !host1 || host1.disabled || !ship?.boarding) continue;
+                      if (Math.hypot(b.position.x-host1.position.x, b.position.y-host1.position.y,
+                        b.position.z-host1.position.z) > (otherRadii[index] ?? 0)+65) continue;
+                      const from = toCarrier(host0, ship.center, a.position);
+                      const to = toCarrier(host1, ship.center, b.position);
+                      const half = gateExtents(host1, b, lead.half);
+                      const gate = ship.boarding.find((g) => crossGate(g, from, to, half, dt) !== undefined);
+                      if (!gate) continue;
+                      gestures.reset();
+                      walk = new HangarWalk(gate, index, lead.half);
+                      pilot?.cockpit(false);
+                      insidePilot = false;
+                      scene.activeCamera = deckCamera;
+                      dirty = true;
+                      break;
+                    }
+                  }
+                }
               }) * clock.stepSeconds;
           }
           if (paused && !dirty) return;
@@ -577,7 +624,7 @@ export async function fly(
             data.pixelScale = scale.value.toFixed(2);
           }
           dirty = false;
-          samples = physics.sample(enabled() ? Math.max(0, Math.min(1, clock.alpha)) : 1);
+          samples = physics.sample(enabled() && !walk ? Math.max(0, Math.min(1, clock.alpha)) : 1);
           const next = firstPose(samples);
           if (!battle && next.disabled && !pose.disabled)
             options.onStatus("Hull disabled · R to reset");
@@ -599,10 +646,14 @@ export async function fly(
               : spoolExhaust(engineLight[i] ?? idleExhaust, target, visualDt);
             engineLight[i] = power;
             const failed = failedDriveMask(ship.profile, sample, mount.exhausts, request.seed, battle?.parts[i]?.capital);
-            mount.frame(sample, pose.position, power, visualDt, failed);
+            const carrier = walk && samples[walk.carrier];
+            const deck = walk && ships[walk.carrier];
+            if (i === 0 && walk && carrier && deck)
+              mount.frame(walk.parked(sample, carrier, deck.center), pose.position, idleExhaust, visualDt, 0);
+            else mount.frame(sample, pose.position, power, visualDt, failed);
             // The mount may retire a named outlet on this very frame.
             const outlets = mount.exhausts;
-            if (!sample.disabled && outlets?.length) {
+            if (!sample.disabled && outlets?.length && !(i === 0 && walk)) {
               engineFrames.push({ outlets, pose: sample, centre: ship.center, power, ...(failed && { failed }) });
               if (failed) failedCraft.push(i + ":" + failed);
               if (mount.darkLensMask) darkLensCraft.push(i + ":" + mount.darkLensMask);
@@ -620,6 +671,9 @@ export async function fly(
           if (director) {
             const shot = director.edit.frame(physics.elapsed, samples, cues.active, director.rig.cabin, !!physics.verdict, director.rig.twoShot);
             director.rig.frame(shot, physics.elapsed, samples, pose.position);
+          } else if (walk) {
+            const host = samples[walk.carrier], deck = ships[walk.carrier];
+            if (host && deck) walk.view(deckCamera, host, deck.center, pose.position);
           } else {
             // Like the existing chase view, the shot is not a physical
             // object. Skip its wider excursion near an actual large hull.
@@ -633,9 +687,10 @@ export async function fly(
               pilot.cockpit(insidePilot);
             }
           }
-          detail.frame(samples, pose.position, camera);
-          smoke?.frame(camera, pose.position, visualDt);
-          fighterSmoke.frame(engineFrames, camera, pose.position, visualDt);
+          const view = walk ? deckCamera : camera;
+          detail.frame(samples, pose.position, view);
+          smoke?.frame(view, pose.position, visualDt);
+          fighterSmoke.frame(engineFrames, view, pose.position, visualDt);
           data.fighterSmoke = String(fighterSmoke.active);
           data.fighterVaporVisible = String(fighterSmoke.visible);
           data.fighterSparks = String(fighterSmoke.sparks);
@@ -644,8 +699,8 @@ export async function fly(
           visualDt = 0;
           data.exhausts = String(mounts[0]?.exhausts?.length ?? 0);
           data.residue = String(smoke?.active ?? 0);
-          effects.frame(cues, camera, pose.position, engineFrames, samples);
-          environment.visibility(camera.position, camera.maxZ, true, false);
+          effects.frame(cues, view, pose.position, engineFrames, samples);
+          environment.visibility(view.position, view.maxZ, true, false);
           scene.render();
           overlay?.frame(samples, scene.getTransformMatrix(), paused, physics.verdict);
           queue.submit(at);

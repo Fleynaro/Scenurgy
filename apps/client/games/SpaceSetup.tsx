@@ -397,6 +397,19 @@ function Hangar({ game, staged }: { game: GameDescriptor; staged: ReturnType<typ
             </label>
           </div>
           {error && <p role="alert">{error}</p>}
+          {!battle && supportsFlight("star-wars/x-wing") && supportsFlight("star-wars/invisible-hand") && (
+            <div className="space-hangar-approach">
+            <button type="button" className="game-go" onClick={() => {
+              try {
+                if (!seed.trim()) throw RangeError("Enter a seed.");
+                launch(admitSpaceRequest({ pilot: { model: "star-wars/x-wing" },
+                  contacts: [{ model: "star-wars/invisible-hand" }], hangarApproach: true,
+                  planet, resolution, quality, materials, seed: Number(seed) }));
+              } catch (reason) { fail(reason instanceof Error ? reason.message : "Could not set up the approach."); }
+            }}>Approach Invisible Hand hangar</button>
+            <small>When lined up, accelerate to about 15 m/s, release W and coast through the field.</small>
+            </div>
+          )}
           <button ref={start} type="submit" className="game-go" disabled={!observing && !selected}>
             {observing ? "Watch battle" : battle ? "Start battle" : "Start flight"} <Icon name="arrow" />
           </button>

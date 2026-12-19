@@ -9,6 +9,7 @@ import type { SurfaceRange } from "./geometry";
 import type { GallerySurfaceMap } from "./gallery-surface-map";
 import type { MechanismManifest } from "./mechanisms";
 import type { GeometryQuality } from "./provider";
+import type { GalleryCameraLocation } from "./gallery-camera";
 import type { GalleryContactResponse } from "./gallery-contact";
 
 /** Plain editor inputs. Strings are option IDs. Seeds are bounded integers. */
@@ -293,6 +294,12 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   readonly unlit?: boolean;
   /** Camera-relative rendering; not pickable and excluded from framing. */
   readonly background?: boolean;
+  /** In-world visual only: kept at its authored transform but excluded from
+   * solid contact and destruction surveys (for example a permeable field). */
+  readonly nonSolid?: true;
+  /** Keep attached solid geometry in world collision, but do not offer it as
+   * editable stock in this host's destructive inspection. */
+  readonly fractureStatic?: true;
   /** Optional fully fitted body region. Enables exact lower-layer masking by an opaque outer shell. */
   readonly fitRegion?: string;
   /** Presentation-only accent. A partner may substitute its declared sRGB colour. */
@@ -407,6 +414,8 @@ export interface GalleryModel {
   readonly fracture?: FractureRecipe;
   /** Optional bounded backdrop, camera and illumination, independent of LOD. */
   readonly stage?: GalleryStage;
+  /** Available authored views backed by the actual emitted part owners. */
+  readonly cameraLocations?: readonly GalleryCameraLocation[];
   /** Opt in to the dark, ungrounded environment. Default previews are unchanged. */
   readonly presentation?: "space";
   /** Optional instance capabilities shared across all draws. */ readonly rig?: AssetRig;

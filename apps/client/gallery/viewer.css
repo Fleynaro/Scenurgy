@@ -808,3 +808,21 @@
   ) {
   display: none;
 }
+
+/* A provider's short position description leaves the main angle selector
+   unchanged. The caption does not intercept orbit gestures. */
+.stage-tools .camera-location-description {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  inset-inline: 0;
+  white-space: normal;
+  text-align: center;
+  font-size: 0.75rem;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--glass);
+  pointer-events: none;
+}
+.stage-tools select[aria-label="Camera locations"] {
+  max-width: min(38vw, 13rem);
+}

@@ -178,6 +178,7 @@ export function bindFlight(
   view: FlightCamera,
   actions: SpaceHandle,
   enabled: () => boolean,
+  walking?: () => Pick<import("./boarding-walk").HangarWalk, "turn" | "key" | "clear"> | undefined,
 ) {
   let looking = false;
   /** @param held - Hold Z for view-only motion in any camera mode.
@@ -192,11 +193,13 @@ export function bindFlight(
     canvas,
     {
       turn(dx, dy) {
-        if (looking) view.turn(dx, dy);
+        const deck = walking?.();
+        if (deck) deck.turn(dx, dy);
+        else if (looking) view.turn(dx, dy);
         else input.steer(dx, dy, view.screenBank);
       },
       zoom(amount) {
-        view.zoom(amount);
+        if (!walking?.()) view.zoom(amount);
       },
       hold() {
         // A touch drag can end between two ticks. Leave the angular delta
@@ -227,6 +230,12 @@ export function bindFlight(
       if (e.code === "Space" || altButton || manoeuvring) e.preventDefault();
       return;
     }
+    const deck = walking?.();
+    if (deck) {
+      if (deck.key(e.code, down)) { if (active) e.preventDefault(); }
+      else if (down && e.code === "KeyR") { actions.reset(); e.preventDefault(); }
+      return;
+    }
     if (e.code === input.lookKey) {
       if (looking !== down) freeLook(down);
       if (active) e.preventDefault();
@@ -245,6 +254,7 @@ export function bindFlight(
     if (!enabled()) return;
     canvas.focus({ preventScroll: true });
     if (
+      !walking?.() &&
       e.button === 0 &&
       !e.ctrlKey &&
       e.pointerType === "mouse" &&
@@ -256,6 +266,7 @@ export function bindFlight(
     if (e.button === 0 || e.type === "pointercancel") input.click(false);
   }
   const clear = () => {
+    walking?.()?.clear();
     freeLook(false);
     input.clearKeys();
   };
@@ -279,6 +290,7 @@ export function bindFlight(
       hidden();
     },
     reset() {
+      walking?.()?.clear();
       look.cancel();
       freeLook(false);
       input.clear();

@@ -1,5 +1,6 @@
 import { Eta2Paint } from "./eta2-paint";
 import {
+  availableCameraLocations,
   galleryFlowStride,
   galleryLensOwners,
   type GalleryLightControl,
@@ -21,6 +22,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import type {
+  GalleryCameraLocation,
   GalleryMesh,
   GalleryModel,
   GalleryStage,
@@ -122,6 +124,9 @@ export interface Viewer {
   setOptions(options: ViewOptions): void;
   /** @param view - Reset framing and target to this named orientation. */
   camera(view: CameraView): void;
+  /** Move to a provider-declared pose on the resident instance; no worker build. */
+  cameraLocation(id: string): void;
+  readonly cameraLocations: readonly GalleryCameraLocation[];
   /** Actual visible parts and face bindings of the resident model. */
   readonly parts: GalleryParts;
   /** @param part - Exact part ID in the current model, or null to clear. */
@@ -237,6 +242,7 @@ export function createViewer(
   let box: ModelBounds = { center: [0, 0, 0], size: [1, 1, 1], span: 1 };
   let selected: string | null = null,
     view: CameraView = "perspective";
+  let locations: readonly GalleryCameraLocation[] = [];
   let options: ViewOptions = {
     light: "studio",
     grid: true,
@@ -541,8 +547,25 @@ export function createViewer(
     canvas.dataset.stage = context()?.profile ?? "neutral";
   }
 
+  function explicitPose(position: NonNullable<GalleryStage["camera"]>): void {
+    const [x, y, z, a, b, c, fov] = position;
+    const distance = Math.hypot(x - a, y - b, z - c);
+    // A 300 m shell can have an eye 2 m from its target. The ordinary
+    // full-asset orbit clamp would move us back through the nearest wall.
+    camera.lowerRadiusLimit = Math.min(distance * 0.1, 0.01);
+    camera.upperRadiusLimit = Math.max(distance * 12, box.span * 18);
+    camera.minZ = Math.max(0.00001, Math.min(distance * 0.002, 0.035), distance * 0.0004);
+    camera.maxZ = Math.max(distance * 20, box.span * 30);
+    camera.fov = fov;
+    camera.setTarget(new Vector3(a, b, c));
+    camera.setPosition(new Vector3(x, y, z));
+    // When the eye is unchanged Babylon may skip rebuilding its angles.
+    camera.rebuildAnglesAndRadius();
+  }
+
   /** @param next - Named orientation. Recenter and fit the visible selection or entire model. */
   function frameView(next: CameraView): void {
+    delete canvas.dataset.cameraLocation;
     if (next === "portrait" && !player) next = "front";
     const sceneHint =
       next === "scene" && !layer && !(options.isolate && selected !== null) ? context() : undefined;
@@ -643,21 +666,7 @@ export function createViewer(
     camera.upperRadiusLimit = Math.max(camera.radius * 12, box.span * 18);
     camera.minZ = Math.max(0.000001, focus.span * 0.0008);
     camera.maxZ = camera.upperRadiusLimit + box.span * 85;
-    if (sceneHint?.camera) {
-      const [x, y, z, a, b, c, fov] = sceneHint.camera;
-      const distance = Math.hypot(x - a, y - b, z - c);
-      // A 300 m shell can have an eye 2 m from its target. The ordinary
-      // full-asset orbit clamp would move us back through the nearest wall.
-      camera.lowerRadiusLimit = Math.min(distance * 0.1, 0.01);
-      camera.upperRadiusLimit = Math.max(distance * 12, box.span * 18);
-      camera.minZ = Math.max(0.00001, Math.min(distance * 0.002, 0.035), distance * 0.0004);
-      camera.maxZ = Math.max(distance * 20, box.span * 30);
-      camera.fov = fov;
-      camera.setTarget(new Vector3(a, b, c));
-      camera.setPosition(new Vector3(x, y, z));
-      // When the eye is unchanged Babylon may skip rebuilding its angles.
-      camera.rebuildAnglesAndRadius();
-    }
+    if (sceneHint?.camera) explicitPose(sceneHint.camera);
     camera.panningSensibility = 950 / Math.max(camera.radius, 0.0001);
     ortho();
     pristine = true;
@@ -1119,6 +1128,8 @@ export function createViewer(
       box = measured;
       space = model.presentation === "space";
       hint = model.stage ? stageFor(model) : undefined;
+      locations = availableCameraLocations(model);
+      delete canvas.dataset.cameraLocation;
       const backgrounds = space ? model.meshes.filter((mesh) => mesh.background) : [];
       if (backgrounds.length) {
         const sky = measureModel({ meshes: backgrounds });
@@ -1284,6 +1295,26 @@ export function createViewer(
       };
     },
     camera: frameView,
+    get cameraLocations() { return locations; },
+    cameraLocation(id) {
+      if (flight || layer || (options.isolate && selected !== null)) return;
+      const location = locations.find((at) => at.id === id);
+      if (!location) return;
+      // Use the existing arc camera at a fitted pose. A general View or manual
+      // orbit still owns subsequent framing; the declared pose remains repeatable.
+      view = "perspective";
+      pristine = false;
+      portraitYaw = 0;
+      anchor.setAll(0);
+      camera.upVector = Vector3.Up();
+      camera.mode = Camera.PERSPECTIVE_CAMERA;
+      camera.inertialAlphaOffset = camera.inertialBetaOffset = camera.inertialRadiusOffset = 0;
+      camera.inertialPanningX = camera.inertialPanningY = 0;
+      explicitPose([...location.eye, ...location.target, location.fov]);
+      camera.panningSensibility = 950 / Math.max(camera.radius, 0.0001);
+      canvas.dataset.cameraLocation = location.id;
+      dirty();
+    },
     select(part) {
       const next = part !== null && parts.byId.has(part) ? part : null;
       if (selected === next) return;

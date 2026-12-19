@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./spacecraft/invisible-hand/hangar-frame": "./spacecraft/ships/invisible-hand/hangar-frame.ts",
     "./spacecraft/flight": "./spacecraft/flight.ts",
     "./spacecraft/flight-catalog": "./spacecraft/flight-catalog.ts",
     "./spacecraft/battle-catalog": "./spacecraft/battle-catalog.ts",

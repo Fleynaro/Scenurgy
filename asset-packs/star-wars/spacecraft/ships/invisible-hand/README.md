@@ -14,7 +14,7 @@ The thin tower and the forward flanks are both visible here. Check the oblique b
 
 ## Inspect the flagship
 
-Run `npm ci` and `npm run dev` with the project's Node version. Open `/models.html?model=star-wars%2Finvisible-hand` or choose **Model library → Star Wars → Invisible Hand**. Select **Right** for the supplied broadside orientation, then orbit a few degrees to look across the hangar floor. The three presets demonstrate the same design with different settings.
+Run `npm ci` and `npm run dev` with the project's Node version. Open `/models.html?model=star-wars%2Finvisible-hand` or choose **Model library → Star Wars → Invisible Hand**. Select **Right** for the supplied broadside orientation, then orbit a few degrees to look across the hangar floor. The exterior presets and the Embedded decks preset use the same hull.
 
 | Preset           | Seed | Hangar | Visible features                                                              |
 | ---------------- | ---: | -----: | ----------------------------------------------------------------------------- |
@@ -33,27 +33,47 @@ A caller can supply sparse assignments such as `{"length":1000,"bayOpening":37,"
 | length        | 800–1,500 m                    | 1,088      | Distance between the forward cutwater and the rearmost cowl.                                                  |
 | beam          | 90–110%                        | 100        | Transverse scale of the hull, bay and fittings.                                                               |
 | bridgeHeight  | 85–115%                        | 100        | Vertical stretch of the observation spire about its foundation.                                               |
-| bayOpening    | 0–100%                         | 100        | Retract both pairs of lateral shutters. At full travel the passage is 150 drawing units wide.                 |
+| bayOpening    | 0–100%                         | 100        | Slide the exterior blast-door sections. At full travel the passage is 150 drawing units wide.                 |
 | panelDensity  | 0–100%                         | 85         | Seeded maintenance panels and object-space weathering.                                                        |
 | livery        | separatist, blockade, graphite | separatist | Forward pennants, recognition bands and pigmented enamel.                                                     |
 | insignia      | boolean                        | true       | Hexagonal shoulder crests, independent of the main livery.                                                    |
 | runningLights | boolean                        | true       | Windows and guide lamps.                                                                                      |
 | engineGlow    | 0–100%                         | 85         | PBR emission of the three drive throats and their annuli.                                                     |
-| destructible  | boolean (Models only)          | false      | Enable flight damage metadata. The ordinary build allocates neither this survey nor hidden interior geometry. |
+| destructible  | boolean (Models only)          | false      | Enable flight damage metadata. The ordinary build allocates no damage survey; the optional bridge rooms are independent. |
 
 ## Geometry
 
 Six supplied views establish the silhouette and two different paint schemes. The side elevation constrains longitudinal stations, the spire rake, the forward bulb and the landing shoe. The three-quarter, bow, rear and hangar views constrain the curved shoulders, cowls, deck walls and fittings. The exact transverse sections, underside and hidden hangar details are estimates. The construction uses generated geometry and procedural finishes. No source photographs or imported ship meshes are required at runtime.
 
 - [Stations](loft.ts) describe a 1,000-unit drawing with +Z forward and +Y up. Scale by length / 1,000 and additionally by beam / 100 along X. The hull reaches X = ±103, the keel reaches Y = −110 and the antenna reaches Y = 68 + 161 × bridgeHeight / 100.
-- [Mirrored sides](shell.ts) omit the strip between the hangar lips from Z = −252 to −92. The [hangar](hangar.ts) supplies the floor at Y = −6, ceiling at Y = 12, service walls, lane markings and gates. Each leaf retracts by 0.75 × bayOpening units. Its last five units stay in a pocket. The [collision stock](construction.ts) uses the same gate travel and leaves the transverse path clear.
+- [Mirrored sides](shell.ts) omit the strip between the hangar lips from Z = −252 to −92. The [hangar](hangar.ts) supplies the floor at Y = −6, ceiling at Y = 12, service walls, lane markings and gates. The external leaf sections slide into the hull. The [collision stock](construction.ts) uses the same gate travel and leaves the transverse path clear.
 - [Markings](markings.ts) split the skin at rail crossings. This keeps the teardrop edge continuous across plate boundaries. [Finishes](materials.ts) select hull alloys, paint and emitting glass. [Panel weathering](../../../../../apps/client/gallery/rendering/patina.ts) adds wear without a mesh for each scratch.
 - [Deck and keel](fittings.ts), [bridge](bridge.ts) and [drives](drives.ts) preserve the divided bow, inclined observation tower and three independently visible exhausts in every representation. The central outlet sits farther forward than the other two.
-- [Construction](construction.ts) binds seven selectable assemblies, a downward ventral docking frame, approximate kinematic box contacts and a rigid fracture policy. This exterior models the transverse flight bay. It provides no personnel interiors or flight simulation.
+- [Construction](construction.ts) binds seven selectable assemblies, a downward ventral docking frame, approximate kinematic box contacts and a rigid fracture policy. The ship always includes the transverse Levels flight bay; its two command decks and escape-pod gallery are optional.
+
+## Inspect the fitted Levels
+
+In Models, choose **Embedded decks**. In the **Interior** group, **Embed bridge and escape-pod levels** mounts the command bridge in its bow blister, the observation salon in the top of the aft tower and the pod hatches under the dorsal spine. The two installed rooms coexist in every view, including the exterior and Flight inspection. Each actual Level supplies its own roof, glass and viewport frames at the corresponding opening; the original non-walkable shell remains elsewhere. With the embedding switch off, both original stock fairings are retained. The external hangar is part of every configuration.
+
+Open **Camera locations** beside **Views**. Choose **Dooku salon**, **Dooku: bow**, **Dooku: outside windows** or **Dooku: rear door**. The selector switches only the live camera. You can also pick **Grievous bridge**, **Grievous: bow** and **Escape-pod gallery**. The regular **Views** dropdown still sets model-wide angles. The hull visible through the glass is the same full ship: the forward bridge sees the short tapered nose; the much higher tower sees the forward hull and its emblems. All views and apertures follow edits to ship length, beam and tower height. Inspection viewpoints do not imply walkable connections: this revision has no lift or corridor between the hangar, bridges and pod deck.
+
+![Grievous bridge from the command platform](inside-bridge.jpg)
+
+[Forward blister: real bow through the glass](inside-bridge-bow.jpg) · [Dooku tower: forward hull and insignia from above](inside-tower-bow.jpg) · [Escape-pod gallery](inside-pods.jpg)
+
+Captured in the Windows Babylon Models viewer, seed 1729, Near/Standard, Embedded decks preset. The two exterior-overlook shots use the named camera controls above, not a second model or projected sky photograph.
+
+## Main hangar dressing
+
+Select **Dressed main hangar**, or enable **Interior → Original Levels hangar dressing** independently of **Embed bridge and escape-pod levels**. Choose **Camera locations → Main hangar** to view both parking ranks across the bay. The exact Episode III Levels recipe supplies the two Eta-2s, MTT, static droids, and mounted service equipment. None of the duplicated architecture, fake sky, or optional approach corridors is added. The same open, permeable field stays in front of this variant; Near and Mid display the equipment, while Far keeps the structural bay and field only.
+
+**Interact → Hangar doors → Close / Open** (or set Target to any percentage) drives ten physical leaves on each flank. Both packages stow in stern cassettes and extend toward the bow; at 50% the open half is at the bow end. At 0% the steel closes the gate; at 100% the unchanged pressure field is visible and traversable. This is a carrier control, not a feature of the room layout.
+
+For actual boarding, use **Approach Invisible Hand hangar** in [SpaceSim](../../../../../apps/client/games/space/README.md#invisible-hand-boarding-free-flight). The flight path and the on-foot view share one Babylon scene. See the [placement and clear-lane integration test](../../../../../tests/integration/assets/invisible-hand-hangar-dressing.test.ts).
 
 ## Flight: occupied stock and open bays
 
-Enable **Destructible** on the exterior card and enter **Flight**. The flight deck is real geometry. Its unobstructed volume follows the beam and length settings even with the shutters closed. The separate Invisible Hand Levels cards are **not** secretly installed elsewhere in the model.
+Enable **Destructible** on the exterior card and enter **Flight**. The flight deck is real geometry. Its unobstructed volume follows the beam and length settings even with the shutters closed. The hangar is visible even with the two bridges and escape-pod gallery switched off.
 
 Where the keel and dorsal fittings overlap the filled side shells, their buried caps do not indicate an empty corridor. The [flight registration](../../shared/fracture/frames.ts) requires another pair of enclosing surfaces from one surviving owner before exposing stock across that apparent gap. The [equipment finish](../../../../../apps/client/gallery/rendering/machinery.ts) shades the resulting cuts with folded metal and crushed cable runs in one object-space PBR draw. A second edit cuts the live surface, not a decal. No prebuilt partitions, texture allocation or baked light are involved.
 
@@ -84,3 +104,5 @@ Measured on the default preset, using the production geometry buffers. Bytes inc
 Run `npm run test:builder -- --provider invisible-hand` for [indexed geometry probes](../../../../../tests/integration/assets/invisible-hand.test.ts). Rays sample the forked bow, both faces of the painted nose, the swept pylon, three glowing discs, the ventral port and both sides of the opening at 0%, 37% and 100%. The fixture also checks budget rejection, invalid assignments, cancellation and repeatability. [Catalog tests](../../../../../tests/integration/assets/arclight-catalog.test.ts) compare retained manifest, recipe and geometry digests.
 
 Run `npm run test:browser -- invisible-hand.spec.ts` for the [Chromium fixture](../../../../../tests/browser/invisible-hand.spec.ts). The gallery exports its native views, then changes presets and detail. The images here show the actual Babylon.js meshes with the studio floor hidden for inspection. The close-ups use additional camera positions. Review included all six elevations and perspective for each preset, plus matched cameras across the three default LODs. This desktop run gives no physical mobile frame-time measurement.
+
+The **Initial state** fields only seed presets. Running lights and engine power are also live Interact controls; the pressure field is independent of the mechanical door.

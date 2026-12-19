@@ -1,3 +1,4 @@
+import { ContractFault } from "@scenurgy/contracts";
 import { carrierPercentages, decodeCarrierParameters } from "../../shared/carrier-parameters";
 import type { CarrierControls } from "../../shared/carrier-parameters";
 import { starKey } from "../cruiser/identity";
@@ -13,6 +14,10 @@ export const liveries = ["separatist", "blockade", "graphite"] as const;
 
 /** A complete ship assignment also fixes the class and the chosen paint scheme. */
 export interface HandParameters extends CarrierControls {
+  /** Absent in older exterior-only sealed recipes. */
+  readonly embeddedLevels?: boolean;
+  /** Legacy saved camera hint, retained for compatibility; it never changes the installation. */
+  readonly bridgeInspection?: "grievous" | "dooku";
   /** Scoped design edition shared by every Providence instance. */
   readonly design: typeof providenceDesign;
   /** Hull paint and teardrop markings, independent of the switch for the Separatist insignia. */
@@ -34,7 +39,31 @@ export const defaults = {
 
 /** @param input - Sparse director or editor assignment. @returns The complete admitted Providence exterior. */
 export function decodeHandParameters(input: unknown): HandParameters {
-  return decodeCarrierParameters(input, {
+  let base = input;
+  let embedded = false;
+  let bridgeInspection: HandParameters["bridgeInspection"];
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    const { embeddedLevels, bridgeInspection: room, ...rest } = input as Record<string, unknown>;
+    if (Object.hasOwn(input, "embeddedLevels") && typeof embeddedLevels !== "boolean")
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/invisible-hand/embeddedLevels",
+        "Expected a toggle",
+      );
+    if (
+      Object.hasOwn(input, "bridgeInspection") &&
+      ((room !== "grievous" && room !== "dooku") || embeddedLevels !== true)
+    )
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/invisible-hand/bridgeInspection",
+        "Expected a fitted bridge",
+      );
+    if (room === "grievous" || room === "dooku") bridgeInspection = room;
+    embedded = embeddedLevels === true;
+    base = rest;
+  }
+  const parameters = decodeCarrierParameters(base, {
     design: providenceDesign,
     defaults,
     ranges,
@@ -42,4 +71,7 @@ export function decodeHandParameters(input: unknown): HandParameters {
     path: "/invisible-hand",
     diagnostic: "Unsupported Providence assignment",
   });
+  return embedded
+    ? { ...parameters, embeddedLevels: true, ...(bridgeInspection ? { bridgeInspection } : {}) }
+    : parameters;
 }

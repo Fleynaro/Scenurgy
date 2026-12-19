@@ -73,7 +73,8 @@ export function SpaceSession({
   back: () => void;
 }) {
   const observe = request.battle?.observe;
-  const hints = observe ? broadcastHints : flightHints();
+  const [aboard, setAboard] = useState(false);
+  const hints = observe ? broadcastHints : aboard ? ["WASD or arrows: walk", "Mouse: look", "R: restart from space"] : flightHints();
   const canvas = useRef<HTMLCanvasElement>(null);
   const speed = useRef<HTMLSpanElement>(null);
   const drive = useRef<HTMLDivElement>(null);
@@ -160,6 +161,7 @@ export function SpaceSession({
               emitter.current.disabled = data.emitter.count < 2;
               emitter.current.style.setProperty("--bolt", data.emitter.tint);
             }
+            setAboard(!!data.aboard);
             setPaused(data.paused);
           },
         });
@@ -245,7 +247,7 @@ export function SpaceSession({
             handle?.cycleCamera();
             if (!paused) focus();
           },
-          !handle || paused,
+          !handle || paused || aboard,
         )}
         {control(
           "Reset",
@@ -277,7 +279,8 @@ export function SpaceSession({
       )}
       {handle && (
         <>
-          {!observe && <>
+          {aboard && <p className="drive-note" data-live="true" role="status">Main hangar · WASD to walk · R to restart flight</p>}
+          {!observe && !aboard && <>
           <div className="game-instruments">
             <strong>
               <span ref={speed}>0</span> m/s
@@ -323,11 +326,11 @@ export function SpaceSession({
                 </ul>
               </details>
               <button type="button" ref={continueButton} className="game-go" onClick={resume}>
-                {observe ? "Continue broadcast" : "Continue flight"}
+                {observe ? "Continue broadcast" : aboard ? "Continue walking" : "Continue flight"}
               </button>
             </section>
           ) : (
-            !observe && <TouchFlight handle={handle} />
+            !observe && !aboard && <TouchFlight handle={handle} />
           )}
         </>
       )}
