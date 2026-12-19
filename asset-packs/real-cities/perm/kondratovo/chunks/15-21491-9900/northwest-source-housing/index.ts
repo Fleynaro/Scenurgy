@@ -1,3 +1,4 @@
+import {drawVerifiedGarageWall,drawVerifiedGarageCap} from "../west-kamskaya-observed-frontages/verified-drive-garage-1580119664";
 import {drawKamskayaBlueTimber,kamskayaBlueTimberEvidence} from "../kamskaya-blue-timber";
 import {drawKamskayaHouse23,kamskayaHouse23Evidence} from "../kamskaya-house-23";
 import {drawKamskayaWestRow,kamskayaWestRowEvidence} from "../kamskaya-west-row";
@@ -95,6 +96,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  if(!planOnly&&drawShosseynayaGambrel(d,id,origin))return;
  const style=baseFacadeStyle(id,Math.max(3,...envelope.tops.map(t=>t[0]!)),Math.max(envelope.bounds[2]-envelope.bounds[0],envelope.bounds[3]-envelope.bounds[1]));
  if(!planOnly)for(const [i,[lo,hi,x,z,X,Z]] of (envelope.walls as [number,number,number,number,number,number][]).entries()){
+  if(drawVerifiedGarageWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintTealObservedMainWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(paintWestTimberMeasured(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
   if(drawWestStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin)||drawEastStoreWall(d,id,i,[lo,hi,x,z,X,Z],origin))continue;
@@ -119,7 +121,8 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  const observedTeal=!planOnly&&drawTealShosseynayaMainRoof(d,id,origin);
  const observedWestTimber=!planOnly&&drawWestTimberRoofs(d,id,envelope.tops,origin);
  const observedHip=!planOnly&&paintShosseynayaCladHip(d,id,origin);
- for(const [h,x,z,X,Z,u,v] of envelope.tops as [number,number,number,number,number,number,number][]){
+ for(const [i,[h,x,z,X,Z,u,v]] of (envelope.tops as [number,number,number,number,number,number,number][]).entries()){
+  if(!planOnly&&drawVerifiedGarageCap(d,id,i,[h,x,z,X,Z,u,v],origin))continue;
   if((observedTurquoise&&h===3)||(observedHip&&h===6)||(observedCream&&h===3)||(observedWestStore&&h===5)||(observedWestTimber&&h===6)||(observedTeal&&h===3))continue;
   const y=planOnly?.034:h;
   d.tri(k+".roof","archivedBuildingCap",planOnly?"roof":style.roof,[x-ox,y,z-oz],[X-ox,y,Z-oz],[u-ox,y,v-oz],[0,1,0]);

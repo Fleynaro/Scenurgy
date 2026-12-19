@@ -1,3 +1,5 @@
+import {drawGarageRoadside,garageRoadsideOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/garage-roadside";
+import {garageGroup,garageFront} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/verified-drive-garage-1580119664";
 import {drawRidgeFrontage,ridgeOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/ridge-frontage";
 import {atticFrontage,drawAtticFrontage} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/attic-frontage";
 import {southKamskayaMarketEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/south-kamskaya-market";
@@ -100,6 +102,36 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    counts.push(s.model().meshes.reduce((a,m)=>a+m.indices.length/3,0));
   }
   expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
+ });
+ it("keeps the garage opening unique, the obscured caps archival and the mapped drive clear of the street",()=>{
+  const roads=Object.values(ev.cells).flat() as unknown as Tri[],g=northwestHousing[garageGroup]!;
+  expect(g.walls[6]?.slice(2)).toEqual(garageFront.flat());
+  for(const lod of ["near","mid","far"] as const){
+   const f=new Survey(lod),other=new Survey(lod),b=new Survey(lod);
+   drawGarageRoadside(f,garageRoadsideOwner);drawGarageRoadside(other,"x-4-z11");drawNorthwestHousing(b,g.owner);
+   expect(other.model().meshes).toHaveLength(0);
+   const faces=b.model().meshes.flatMap(m=>m.surfaces??[]).filter(r=>r.part.includes(".b"+garageGroup+"."));
+   expect(faces.filter(r=>r.partType==="real-cities:observedDarkGarageDoor")).toHaveLength(1);
+   expect(faces.filter(r=>r.partType==="real-cities:observedGarageSideGlazing")).toHaveLength(lod==="far"?0:2);
+   expect(faces.filter(r=>r.partType==="real-cities:archivedBuildingCap").reduce((n,r)=>n+r.indexCount,0)).toBe(27);
+   expect(faces.filter(r=>r.partType==="real-cities:observedGarageSheetRoof").reduce((n,r)=>n+r.indexCount,0)).toBe(6);
+   let overlap=0,n=0;
+   for(const m of f.model().meshes)for(const r of m.surfaces??[]){
+    const at=(i:number):Point=>{const off=m.indices[i]!*3;return [m.positions[off]!,m.positions[off+2]!];};
+    for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3){
+     const t:Tri=[at(i),at(i+1),at(i+2)];
+     for(const [x,z] of t){
+      expect(x).toBeGreaterThan(-384);expect(x).toBeLessThan(-288);
+      expect(z).toBeGreaterThan(1152);expect(z).toBeLessThan(1248);
+      if(r.partType==="real-cities:observedGarageParcelSheet")expect(z).toBeLessThanOrEqual(1184.01);
+     }
+     if(r.partType==="real-cities:observedGarageRoadsidePaving")n++;
+     else if(r.partType!=="real-cities:observedGarageParcelSheet"&&r.partType!=="real-cities:observedGarageBrickPier")continue;
+     for(const road of roads)overlap+=triOverlap(t,road);
+    }
+   }
+   expect(n).toBeGreaterThan(40);expect(overlap).toBeLessThan(1e-8);
+  }
  });
  it("continues the same native road ID across the ~40 mm page gap without extending beyond the archive",()=>{
   const [road]=ev.paths;

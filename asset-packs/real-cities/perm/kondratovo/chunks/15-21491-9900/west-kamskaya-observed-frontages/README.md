@@ -33,3 +33,10 @@
   building; preserve the other faces without inferring their openings. The
   archive's 5 m roof cap remains in the source; the modeled crest derives
   from the nearby camera ray (~6.5 m, non-survey). No use or address inferred.
+* [Dark-door garage](verified-drive-garage-1580119664.ts): the short face
+  with endpoints (-331.109, 1189.059) and (-326.984, 1183.981) is the nearest
+  enclosure in the 2618 road view. The 2.58 m projected eave is approximate;
+  only this quadrilateral changes. The other 3 m cap and the 6 m shell in
+  archive group 1580119664 stay unmodified. The gate frontage stops before the
+  surveyed road; the projected far end of the screen was not unambiguous.
+  In Models select **Камская · гараж со стороны улицы**.

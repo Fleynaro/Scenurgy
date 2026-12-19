@@ -1,3 +1,4 @@
+import {drawGarageRoadside} from "./garage-roadside";
 import {drawRidgeFrontage} from "./ridge-frontage";
 import {drawAtticFrontage} from "./attic-frontage";
 import type {Survey,XZ,XYZ} from "../../../../../construction/observed-model";
@@ -13,6 +14,7 @@ export const westKamskayaContinuationBounds:Readonly<Record<string,Box>>={...dat
 export function drawWestKamskayaContinuation(d:Survey,cell?:string):number{
  drawAtticFrontage(d,cell);
  drawRidgeFrontage(d,cell);
+ drawGarageRoadside(d,cell);
  let n=0;
  const v=(p:XZ):XYZ=>[p[0],.027,p[1]];
  for(const [owner,ts] of Object.entries(cells)){
