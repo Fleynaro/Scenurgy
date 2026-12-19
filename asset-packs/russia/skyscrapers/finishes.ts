@@ -59,24 +59,28 @@ export function skyscrapersPalette(p: Skyscrapers): Record<Finish, GalleryFinish
   };
   return {
     wall: masonry,
-    floor: masonry,
+    floor: p.interior
+      ? { ...masonry, stock: "ashlar", rgb: mix(p.base, 0xe3dece, 0.57), roughness: 0.36 }
+      : masonry,
     stone: { ...masonry, stock: "ashlar" },
-    wood: { ...masonry, stock: "timber" },
+    wood: { ...masonry, stock: "timber", ...(p.interior && { rgb: 0xac7751 }) },
     dark: metal(mix(p.panelColour, 0x101a20, 0.61)),
     metal: metal(p.alloy),
     rail: metal(p.alloy),
     light: metal(p.edging, 0.25),
-    accent: metal(p.edging, 0.29),
+    accent: p.interior ? { ...metal(0xffefd2, 0.12), emission: 0.76 } : metal(p.edging, 0.29),
     trim: metal(p.edging, 0.22),
     beam: metal(p.alloy),
     roof: metal(mix(p.base, 0x425265, 0.53)),
     panel: metal(p.panelColour, 0.37),
-    glass: pane,
+    glass: p.interior ? { ...pane, opacity: 0.38 + 0.36 * p.glassHaze } : pane,
     tile: { ...pane, rgb: mix(p.glassColour, 0x061922, 0.59) },
     worn: masonry,
     mortar: masonry,
     brick: masonry,
-    plaster: masonry,
+    plaster: p.interior
+      ? { ...masonry, stock: "plaster", rgb: mix(0xf4ebd8, p.edging, 0.12), stockStrength: 0.21 }
+      : masonry,
   };
 }
 /** @returns Deterministic pane lots, not a light/shadow or reflection texture. */

@@ -178,12 +178,13 @@ export function breachBuilding(
         if (++work > 50000) throw RangeError("Building member budget exceeded");
         const source = stride === 36 ? readStockBox(mesh, cursor) : undefined;
         if (!source) {
-          const pane = stock === "glass" && stride === 6;
+          const sheet =
+            stride === 6 && (stock === "glass" || role === "WindowFrame" || role === "Spandrel");
           if (
-            (pane && shatters(readPane(mesh, cursor), hit.point, hit.radius)) ||
+            (sheet && shatters(readPane(mesh, cursor), hit.point, hit.radius)) ||
             loose(mesh, cursor, stride, hit, span)
           ) {
-            if (pane) panes++;
+            if (sheet && stock === "glass") panes++;
             edits.set(cursor, { count: stride, rest: [] });
           }
           continue;

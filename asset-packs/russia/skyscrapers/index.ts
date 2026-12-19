@@ -43,6 +43,8 @@ export const skyscrapers = {
   decode: decodeSkyscrapers,
   survey: surveySkyscrapers,
   substances,
+  access: (p: Skyscrapers) =>
+    p.interior ? { doorWidth: 3.1, doorHeight: 2.33, wallThickness: 0.22 } : undefined,
   abandonment: (p: Skyscrapers) => p.glassHaze,
 } satisfies ShellFamily<Skyscrapers>;
 /** Signed shell provider; a prepared survey contains no Babylon resources. */

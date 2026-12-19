@@ -1,9 +1,11 @@
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { colour, count, m, range, windowUse } from "../fields";
 
 // Dimensions refer to finished massing, not to a particular tower name.
 const plan = {
+  interior: interiorControl,
   height: m("Height including podium and crown", 255, 45, 450, 1),
   floors: count("Tower floor bands", 54, 8, 105),
   width: m("Typical floor width", 47, 18, 90, 1),
@@ -73,7 +75,8 @@ const finish = {
 
 const schema = { ...plan, ...envelope, ...crown, ...facade, ...finish };
 /** Complete survey dimensions and fabrication options. Only the Gallery knows preset names. */
-export type Skyscrapers = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Pins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Skyscrapers = Omit<Pins, "interior"> & { readonly interior?: boolean };
 /** Supply a single schema to the pack, Models, and the generated reference table. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Complex and podium": plan,
@@ -97,9 +100,7 @@ export function decodeSkyscrapers(source: unknown): Skyscrapers {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/skyscrapers", "Expected skyscrapers controls");
   try {
-    return Object.freeze(
-      checkedGalleryValues({ fields }, { ...defaults, ...source }),
-    ) as Skyscrapers;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Pins);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

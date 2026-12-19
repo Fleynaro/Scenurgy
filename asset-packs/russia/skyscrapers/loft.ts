@@ -13,19 +13,27 @@ export interface Site {
 export function loft({ d, p, q, individual }: Site, b: Block) {
   const { plate, id, x, s } = b,
     parent = { parent: id };
-  const count = Math.max(1, Math.ceil(p.roundness * ([2, 4, 5, 7, 10, 14][q] ?? 1)));
+  // Keep at least the fitted corner stations at every inhabited tier.
+  const stations = Math.ceil(4 * p.roundness);
+  const count = p.interior
+    ? stations * (q >= 4 ? 2 : 1)
+    : Math.max(1, Math.ceil(p.roundness * ([2, 4, 5, 7, 10, 14][q] ?? 1)));
   const inset = Math.min(0.22 + b.recess, Math.min(b.w, b.d) * 0.34);
-  const jump = q
-    ? 1
-    : Math.min(6, Math.max(1, Math.floor((18 * s.floors) / (Math.abs(p.twist) + 1))));
+  const jump =
+    q || p.interior
+      ? 1
+      : Math.min(6, Math.max(1, Math.floor((18 * s.floors) / (Math.abs(p.twist) + 1))));
   const course = (f: number) => id + ".f" + String(f);
   const outer: [number, number][] = [];
   const roof: V[] = [],
     foot: V[] = [];
   for (let side = 0; side < 4; side++) {
     const width = (side % 2 ? b.d : b.w) * 2 * (1 - p.roundness);
-    const divisions =
-      q < 2 ? 1 : Math.max(1, Math.min(24, Math.round((width / p.bay) * (q === 2 ? 0.44 : 1))));
+    const divisions = p.interior
+      ? Math.max(1, Math.min(24, Math.round(width / p.bay)))
+      : q < 2
+        ? 1
+        : Math.max(1, Math.min(24, Math.round((width / p.bay) * (q === 2 ? 0.44 : 1))));
     const spans = [0, ...Array.from({ length: count }, (_, k) => 1 + k / count)];
     const panes = [
       ...Array.from({ length: divisions }, (_, k) => k / divisions),
@@ -55,20 +63,21 @@ export function loft({ d, p, q, individual }: Site, b: Block) {
       const material: Finish = seam ? "dark" : side % 2 && p.striped ? "light" : "panel";
       // The masonry is one closed polyhedron per stage, not thousands
       // of free-standing glass leaves. Wall cells share their owner.
-      for (const [j, u] of stock.entries()) {
-        const v = stock[j + 1] ?? 2,
-          a = lo.point(side, u, -inset, false),
-          e = lo.point(side, v, -inset, false);
-        const out: V = [a[0] - x, 0, a[2] - s.z];
-        d.face(
-          id + ".core",
-          "ExteriorWall",
-          "wall",
-          out,
-          [a, e, hi.point(side, v, -inset, false), hi.point(side, u, -inset, false)],
-          parent,
-        );
-      }
+      if (!p.interior)
+        for (const [j, u] of stock.entries()) {
+          const v = stock[j + 1] ?? 2,
+            a = lo.point(side, u, -inset, false),
+            e = lo.point(side, v, -inset, false);
+          const out: V = [a[0] - x, 0, a[2] - s.z];
+          d.face(
+            id + ".core",
+            "ExteriorWall",
+            "wall",
+            out,
+            [a, e, hi.point(side, v, -inset, false), hi.point(side, u, -inset, false)],
+            parent,
+          );
+        }
       for (let j = 0; j < panes.length - 1; j++) {
         const u = panes[j] as number,
           v = panes[j + 1] as number;
@@ -78,8 +87,8 @@ export function loft({ d, p, q, individual }: Site, b: Block) {
           g = hi.point(side, v);
         const direction: V = [(a[0] + e[0]) * 0.5 - x, 0, (a[2] + e[2]) * 0.5 - s.z];
         const tag = individual ? key + ".s" + String(side) + ".p" + String(j) : key;
-        const glassBottom = q ? band : 0;
-        if (q) {
+        const glassBottom = q || p.interior ? band : 0;
+        if (q || p.interior) {
           d.face(
             tag + ".sash",
             "Spandrel",
@@ -158,7 +167,7 @@ export function loft({ d, p, q, individual }: Site, b: Block) {
             );
         }
       }
-      if (p.ribbon) {
+      if (p.ribbon && (!p.interior || q)) {
         // A strip wraps the corner on both faces and follows every floor,
         // so it traces a helix when the plate rotates, not a straight chord.
         const border = p.ribbon,
@@ -179,6 +188,20 @@ export function loft({ d, p, q, individual }: Site, b: Block) {
         }
       }
     }
+  }
+  // The occupied survey closes each room at the transfer and top. A fan
+  // across a shoulder would seal the stair. Only cap the final weather screen.
+  if (p.interior) {
+    if (b.final) {
+      const section = plate(b.end);
+      const centre: V = [x, b.top - 0.5 * Math.abs(b.fall) * (b.top - b.bottom), s.z];
+      const ring = outer.map(([side, u]) => section.point(side, u, 0, false));
+      for (const [i, a] of ring.entries()) {
+        const c = ring[(i + 1) % ring.length];
+        if (c) d.face(id + ".hat", "RoofDeck", "roof", [0, 1, 0], [centre, a, c], parent);
+      }
+    }
+    return;
   }
   // Caps are triangle fans around the shaft, with a second flange to
   // cover the insulation thickness beneath the façade. No real interior.

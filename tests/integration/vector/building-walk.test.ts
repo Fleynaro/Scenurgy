@@ -914,3 +914,109 @@ it("hits the folded curtain itself, shatters its far corner and releases the ray
   expect(fire(-5.4)).toBeUndefined();
   ground.dispose();
 });
+
+it.each([0, 1, 2] as const)(
+  "climbs through a twisted hotel transfer and shoots its outer curtain at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "twist",
+      providerId: "russia.skyscrapers",
+      classId: "commercial",
+      seed: 982,
+      lod,
+      context: { era: "modern", region: "russia" },
+      params: {
+        interior: true,
+        use: "hotel",
+        width: 22,
+        depth: 22,
+        height: 45,
+        podium: 5,
+        projection: 2,
+        canopy: 2,
+        lobby: 1,
+        crown: 4,
+        slope: 0,
+        tiers: 2,
+        floors: 8,
+        twist: 45,
+        waist: 0,
+        taper: 0,
+        setback: 0.1,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "twist", at: { x: 52, y: 5, z: 65 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, t: number) => ({ x: 52 + x, z: 65 - t });
+    const walk = route(ground, at);
+    const front = 11 * Math.SQRT2 + 2;
+    const from = standAt(ground, { ...at(0, -front - 3.52), y: 5.18, yaw: Math.PI });
+    if (!from) throw Error("No entry step");
+    let pose = walk(from, 0, -front + 1);
+    for (const goal of [-11, -6, -3.15]) pose = walk(pose, 0, goal);
+    expect(pose.y).toBeCloseTo(5.54, 3);
+    // One retail pitch and eight tower floors, including a 10% transfer.
+    // Both flights have 12 treads. The common opening is 4.72 m deep.
+    for (let f = 0; f < 8; f++) {
+      pose = walk(pose, -0.63, -3.15);
+      pose = walk(pose, -0.63, 1.71);
+      pose = walk(pose, 0.63, 1.71);
+      pose = walk(pose, 0.63, -3.15);
+      expect(pose.y).toBeCloseTo(10 + 4.5 * f, 3);
+    }
+    const lintel = item.meshes
+      .flatMap((m) => (m.surfaces ?? []).map((r) => ({ m, r })))
+      .find(({ r }) => r.part.endsWith("stage1.level3.right0.lintel"));
+    if (!lintel) throw Error("No upper hotel room");
+    const { m, r } = lintel;
+    const coords = Array.from(m.indices.subarray(r.firstIndex, r.firstIndex + 36), (i) =>
+      Number(m.positions[i * 3 + 2]),
+    );
+    const door = -(Math.min(...coords) + Math.max(...coords)) / 2;
+    pose = walk(pose, 1.98, -3.15);
+    pose = walk(pose, 1.98, door);
+    pose = walk(pose, 4.2, door);
+    expect(pose.y).toBeCloseTo(41.5, 3);
+    const hit = flyRocket(
+      ground,
+      { point: [52.6, 12.4, 81], velocity: [0, 0, -95], life: 1 },
+      0.09,
+    );
+    if (!hit) throw Error("No rain screen");
+    const point = localImpact(item, hit.point);
+    expect(point[2]).toBeGreaterThan(10);
+    const cut = breachBuilding(item.meshes, { point, radius: 0.38 });
+    expect(cut.panes).toBeGreaterThan(0);
+    expect(measureBuilding(cut.meshes, true).bytes).toBeLessThan(4 * 1024 * 1024);
+    ground.dispose();
+  },
+  20000,
+);
+
+it("refuses a landmark whose geometry alone cannot fit the page", async () => {
+  const resolve = createResolver([], { domain: "exterior" });
+  const { asset, issue } = await resolve({
+    id: "oversize",
+    classId: "commercial",
+    providerId: "russia.skyscrapers",
+    lod: 0,
+    context: { era: "modern", region: "russia" },
+    seed: 938,
+    params: {
+      interior: true,
+      towers: 2,
+      height: 295,
+      width: 48,
+      depth: 46,
+      floors: 74,
+      secondaryFloors: 65,
+      secondary: 0.87,
+      twist: 0,
+      use: "residential",
+    },
+  });
+  expect(asset).toBeUndefined();
+  expect(issue?.code).toBe("budget");
+}, 20000);

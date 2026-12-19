@@ -333,3 +333,7 @@ in the same staged grid as prisms. Only segment queries request their world tria
 Camera, car and walking queries ignore their enclosing boxes. A sheet between panes
 has no collision volume. Builders supply closed inner glazing where a pedestrian needs
 a barrier. Removing the occurrence also retires these candidates.
+
+Thin window frames and opaque spandrel quads use the same segment path.
+Aiming at a facade joint therefore reaches the weather screen before an
+inner window. Only released glass contributes to the pane count.

@@ -1,9 +1,13 @@
 import type * as regionalCards from "@scenurgy/russia-pack/urban";
 import { ContractFault } from "@scenurgy/contracts";
-import { decodeShoppingCentre, decodeTheatre } from "@scenurgy/russia-pack/urban/parameters";
+import {
+  decodeShoppingCentre,
+  decodeTheatre,
+  decodeSkyscrapers,
+} from "@scenurgy/russia-pack/urban/parameters";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import type { Provider, Values } from "../contracts";
-import { dice } from "../core/geometry";
+import { dice, LIMITS } from "../core/geometry";
 import { assetResult, rejection } from "./assets";
 
 /** @param id - Stable explicit provider address. @param classId - Semantic use.
@@ -35,6 +39,15 @@ function landmark(
           seed,
           lod: ["near", "mid", "far"][r.lod] ?? "far",
         });
+        // A single native landmark can exceed a page before adding terrain
+        // or semantic intervals. Refuse it here rather than issuing a packet
+        // which cannot be transferred. The worker still charges the full page.
+        const sources = new Set<ArrayBufferLike>();
+        for (const m of meshes)
+          for (const data of [m.positions, m.normals, m.indices, m.colors])
+            if (data) sources.add(data.buffer);
+        if (Array.from(sources).reduce((sum, b) => sum + b.byteLength, 0) > LIMITS.pageBytes)
+          return rejection(r, "budget", id + ": landmark geometry exceeds a full page");
         return assetResult(
           r,
           id,
@@ -59,6 +72,7 @@ function landmark(
 
 /** Large special-purpose structures retain the native frame of their models. */
 export const landmarkProviders: readonly Provider[] = [
+  landmark("russia.skyscrapers", "commercial", decodeSkyscrapers, (c) => c.skyscrapersCards),
   landmark("russia.theatre", "commercial", decodeTheatre, (c) => c.theatreCards),
   landmark(
     "russia.shopping-centre",

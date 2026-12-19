@@ -169,7 +169,14 @@ export function* buildingContact(
         budget = 32;
       }
       const role = range.partType?.split(":")[1];
-      if (role && range.indexCount === 6 && range.substance?.split(":")[1] === "glass") {
+      const substance = range.substance?.split(":")[1] ?? "unknown";
+      // A sealed curtain includes both the vision area and the opaque joints.
+      // Omitting the narrow cover gives aimed shots a tunnel between panes.
+      if (
+        role &&
+        range.indexCount === 6 &&
+        (substance === "glass" || role === "WindowFrame" || role === "Spandrel")
+      ) {
         const n = count.get(range.slot) ?? 0;
         count.set(range.slot, n + 1);
         result.push({
@@ -177,7 +184,7 @@ export function* buildingContact(
           building: item.id,
           part: range.part,
           role,
-          stock: "glass",
+          stock: substance,
         });
         if (result.length > 16384) throw RangeError("Interior exceeds drive obstacle budget");
         continue;

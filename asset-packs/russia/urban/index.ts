@@ -36,3 +36,4 @@ export { privateHousePins, type PrivateHouseContext } from "../private-homes/par
 export { panelEntrances } from "./entrances";
 export {default as shoppingCentreCards} from "../shopping-centre/gallery";
 export {default as theatreCards} from "../theatre/gallery";
+export { default as skyscrapersCards } from "../skyscrapers/gallery";

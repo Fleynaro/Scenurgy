@@ -174,3 +174,8 @@ removed from its render interval and counted once. This handles twisted glass an
 corner hits too far from the centroid. Grouped non-prismatic details still use
 centroid release. [The contact replay](../../../tests/integration/vector/building-walk.test.ts)
 checks a rotated curtain before and after the remnant handoff.
+
+Individually addressed window-frame and spandrel quads also test their
+actual edges and face interiors. Only glass increments the released pane
+count. The [twisted hotel shot](../../../tests/integration/vector/building-walk.test.ts)
+covers a mullion at Near and the neighbouring glass at lower detail.

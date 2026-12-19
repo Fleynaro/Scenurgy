@@ -247,3 +247,83 @@ it("keeps the clear podium below a fully coated twist and changes tower optics w
   );
   expect(measure(clear).triangles).toEqual(measure(coated).triangles);
 });
+
+it("opens a shared podium, two independent stairs and paired residential rooms", async () => {
+  const p = decodeSkyscrapers({
+    interior: true,
+    towers: 2,
+    height: 56,
+    width: 23,
+    depth: 24,
+    floors: 10,
+    twist: 0,
+    podium: 8,
+    crown: 2,
+    lobby: 2,
+    stagger: 6,
+    use: "residential",
+  });
+  const { d, entries, bearings } = surveySkyscrapers(p, 32, 1);
+  expect(entries).toHaveLength(1);
+  expect(bearings).toEqual([]);
+  expect(d.shapes.some((s) => s.id.endsWith(".core"))).toBe(false);
+  for (const id of [
+    "podium.f0.s0",
+    "podium.f0.s1",
+    "shaft0.stage0.level0",
+    "shaft1.stage0.level0",
+  ]) {
+    expect(d.shapes.some((s) => s.options.parent === id && s.type === "StairTread")).toBe(true);
+  }
+  const room = "shaft0.stage0.level0.left0";
+  expect(d.groups.get(room)?.type).toBe("Apartment");
+  expect(d.shapes.filter((s) => s.options.parent === room && s.type === "DoorLintel")).toHaveLength(
+    2,
+  );
+  const model = await card.build({ ...defaults, ...p, destructible: true, lod: "mid" });
+  partition(model);
+  expect(model.meshes.some(showsWindows)).toBe(false);
+  expect(model.cameraLocations?.length).toBeGreaterThan(1);
+  expect(model.fracture?.components.some((c) => c.part.endsWith(".core"))).toBe(false);
+  expect(model.fracture?.components.some((c) => c.part === room + ".wall")).toBe(true);
+  expect(decodeSkyscrapers({ interior: false })).toEqual(decodeSkyscrapers({}));
+  expect(() => decodeSkyscrapers({ interior: 1 })).toThrow();
+}, 20000);
+
+it("seals a compact inhabited tower with one clear port and physical floor stock", async () => {
+  const p = decodeSkyscrapers({
+    interior: true,
+    use: "retail",
+    height: 45,
+    width: 18,
+    depth: 18,
+    twist: 0,
+    podium: 5,
+    projection: 2,
+    lobby: 1,
+    crown: 4,
+    slope: 0,
+    floors: 8,
+    bay: 8,
+  });
+  const stock = Object.fromEntries(
+    Object.entries(skyscrapersPalette(p)).map(([k, v]) => ["russia:finish." + k, v]),
+  );
+  const model = await buildGalleryProvider(
+    russiaManifest,
+    linkSkyscrapers,
+    p,
+    2,
+    127,
+    stock,
+    { min: [-30, 0, -30], max: [30, 60, 30] },
+    "assembly",
+    (construction) => {
+      expect(construction.attachments).toHaveLength(1);
+      expect(construction.parts.every((a) => known.has(a.type))).toBe(true);
+      expect(construction.colliders.some((a) => a.part === "shaft0.stage0.level7.deck")).toBe(true);
+      expect(construction.colliders.some((a) => a.part.endsWith(".core"))).toBe(false);
+    },
+  );
+  expect(measure(model).triangles).toBeGreaterThan(1000);
+}, 20000);

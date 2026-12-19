@@ -83,3 +83,8 @@ urban pins only. Its setback, multiple public thresholds and separate rear
 service apron are outside automatic housing-lot design.
 
 The [theatre](../theatre/README.md#occupied-theatre) also uses explicit commercial pins. Its origin lies at the door wall with the portico in positive Z.
+
+The [high-rise](../skyscrapers/README.md#occupied-high-rise) uses a common
+street podium with independent stair shafts. Its commercial placement is
+explicit even for residential or hotel upper floors. Inspect large groups
+in Models before attempting a budgeted lease.

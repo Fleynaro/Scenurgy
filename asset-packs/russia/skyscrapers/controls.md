@@ -16,6 +16,7 @@ All entries are editable. Distances are in metres, counts are integral, colours 
 
 | Parameter | Meaning | Default | Domain |
 | --- | --- | --- | --- |
+| `interior` | Open retail podium and occupiable tower plates | `false` | Boolean, subject to the [shaft constraints](README.md#fitting-a-vertical-stair) |
 | `height` | Height including podium and crown | `255` | 45 … 450 m; step 1 |
 | `floors` | Tower floor bands | `54` | 8 … 105; step 1 |
 | `width` | Typical floor width | `47` | 18 … 90 m; step 1 |

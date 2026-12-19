@@ -149,6 +149,15 @@ The inclined pane checkpoint is 20a44a2c8. The [high-rise fitter](../asset-packs
 passed eight checks including all seven authored tower groups, discontinuous
 setbacks and a negative clearance case. This is planning evidence only.
 
+The high-rise fitter is cdec33036. The [occupied tower](../asset-packs/russia/skyscrapers/README.md#occupied-high-rise)
+uses shared retail circulation, continuous stairs through transfers and separate room
+and weather glazing. The 71 passing fit, provider, walking and damage probes include
+the top hotel room and a near mullion strike. Two further checks passed for an SDK
+port and over-budget rejection. Two complete HD sheets were inspected after
+adding the arcade and reducing finish cost. The twin example fell from 30.82 to
+26.73 MB of Near geometry, still over a vector page even at Far. Full large-group
+gameplay needs a staged floor representation. Physical device timings remain open.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

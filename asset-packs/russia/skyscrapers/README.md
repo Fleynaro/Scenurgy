@@ -26,11 +26,11 @@ Names and nominal elevations were cross-checked against the [Moscow City tower d
 
 ## From one plate to a group
 
-- **Plan.** Right-handed metres, +Y up, +Z toward the lobby, grade at Y=0. [Site planning](plates.ts) includes lateral swing, stagger, mirrored companion rotation, the shared base and a minimum plaza margin. `height` is a nominal datum including podium and crown. Roof cuts lower the high span; trim, plant and optional mast may project above it. Relative companion heights refer to the main datum. The podium takes at most 32% of that height; a short companion retains at least 8 m above it. The crown is capped at 22% of the available rise. Companion floor counts of zero derive their value from the main count. The count is constrained by available rise (2.4 m nominal pitch, at least three bands); the podium fits complete 3 m bands. These are façade modules, not navigable floors.
+- **Plan.** Right-handed metres, +Y up, +Z toward the lobby, grade at Y=0. [Site planning](plates.ts) includes lateral swing, stagger, mirrored companion rotation, the shared base and a minimum plaza margin. `height` is a nominal datum including podium and crown. Roof cuts lower the high span; trim, plant and optional mast may project above it. Relative companion heights refer to the main datum. The podium takes at most 32% of that height; a short companion retains at least 8 m above it. The crown is capped at 22% of the available rise. Companion floor counts of zero derive their value from the main count. The count is constrained by available rise (2.4 m nominal pitch, at least three bands); the podium fits complete 3 m bands. With the default exterior these are façade modules, not navigable floors.
 - **Loft.** [Block boundaries](plates.ts) reserve at least two storeys for each block before redistributing the remainder with `deckBias`. Increase `tiers` to see the stepped contraction, bias, displacement and counterrotation. In contrast, `taper`, `twist` and `waist` apply continuously across the total height. `repeatSlope` transfers the top cut onto intermediate shoulders. Upper blocks continue down into those inclined transfer decks, rather than hanging over a gap. The circular corners blend into short flats. `pinch` independently narrows the back.
 - **Curtain.** [Sheet geometry](loft.ts) and [details](details.ts) share a floor chart. The edge ribbon wraps each corner; the alternate stripe competes with the minimum spandrel width. Zero values suppress the corresponding ribbon, stripe, mechanical belt, diagonal, oval, crown, service plant or antenna. `ovalHeight` and `ribs` apply to a nonzero oval, `rake` to a nonzero diagonal, `bow` to an installed crown. A heavily rounded plate has little flat width left for an oval. `clearShare` controls the fraction of clear vision units versus reflective coated glass. The twisted example uses a continuous reflective upper curtain to avoid spurious vertical room projections on its inclined panes. `use` changes the tower's sealed-glass occupancy, while the podium remains retail.
 - **Appearance.** [PBR stock](finishes.ts) keeps the masonry, enamel, metal, spandrel and vision glass separate. Per-panel variation is a stable seed-based lot difference, never a painted light source. Intact upright quads can use the shared renderer's room projection; steep faces and destruction inspections do not invent rooms. Material quality is independent of tessellation and distance.
-- **Limits.** This is an exterior. No operable door, interiors, elevator travel or through-port are advertised. SDK contact proxies are block boxes, not navigation meshes of the curved walls. Detailed pane addresses are for Models; the static provider and opted-in damage path group thin surfaces by floor. Flight damage keeps foundation stock fixed, treats enclosed masonry as solid and lets glass break separately from the metal edges. The open crown and spaces between shafts are outside the solid stock. There is no persistent simulation or automatic World placement.
+- **Exterior limits.** With `interior` omitted or false the original shell remains. No operable door, interiors, elevator travel or through-port are advertised. SDK contact proxies are block boxes, not navigation meshes of the curved walls. Detailed pane addresses are for Models; the static provider and opted-in damage path group thin surfaces by floor. Flight damage keeps foundation stock fixed, treats enclosed masonry as solid and lets glass break separately from the metal edges. The open crown and spaces between shafts are outside the solid stock. There is no persistent simulation or automatic World placement.
 
 ## Fitting a vertical stair
 
@@ -53,6 +53,52 @@ Run `npx vitest run tests/unit/tower-fit.test.ts` for the
 [seven authored shapes and adverse controls](../../../tests/unit/tower-fit.test.ts).
 The test independently checks every fitted corner against finer curtain chords,
 as well as shaft clearance, transfer continuity, steepness and cancellation.
+
+## Occupied high-rise
+
+Enable **Build walkable interiors** or pass `interior: true` to the native builder.
+Existing exterior recipes omit the disabled flag. The [occupied survey](interior.ts)
+replaces the podium core and loft backing. Three 180 mm steps reach the single
+street opening at local +Z. One cross aisle connects all independent stairs to the
+retail screens. The four strips of a deck wrap a measured 2.52 m return stair.
+At a shoulder, separate 80 mm half-slabs close the lower and upper outlines
+without closing the stair. The final landing guards the unused upward flight.
+There is no lift, rooftop access or furniture.
+
+`use` selects office, hotel or civic corridor spacing, private residential
+rooms with a second doorway where the width permits, or open service and
+retail floors. Door positions depend on the floor, side, bay and seed.
+Narrow sides without room for a suite stay open. The occupied rectangle sits
+inside a separate twisting weather screen. The space between skins is a service
+void. The inner panes, partitions, treads, beams and spandrels are surveyed
+separately. Direct RPG sweeps can also strike individual outer panes, mullions and
+opaque curtain bands. The exterior screen has no pedestrian volume of its own.
+[Stone, wood and plaster](finishes.ts) use the existing procedural stock renderer.
+
+![Shared retail stairs and colonnade](concourse.png)
+![Office floor](office.png)
+![Residential landing](residential.png)
+
+With Vite on port 5186 run
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia skyscrapers 0`
+and repeat with index 3. These HD studio captures are review candidates.
+Measured Near/Mid/Far mesh costs exclude metadata, staging and GPU allocations.
+
+| Occupied example | Triangles | Source bytes | Batches |
+| --- | --- | --- | --- |
+| Twisting offices | 138440 / 94436 / 88364 | 8255856 / 5879640 / 5551752 | 14 / 13 / 13 |
+| Twin residential towers | 412456 / 293660 / 280012 | 26730584 / 19562792 / 18806072 | 15 / 14 / 14 |
+
+The [explicit commercial pin](../../generation/resolver/landmarks.ts) is
+`russia.skyscrapers`. A 45 m hotel with eight levels above a single lobby,
+22 m width and depth, 45 degrees of twist, two blocks, a 5 m podium,
+2 m projection, 4 m crown and zero roof slope is exercised in the
+[walking replay](../../../tests/integration/vector/building-walk.test.ts).
+Its top guest door is reached across the transfer at every LOD. Large groups
+can exceed the 16 MiB page, collision grid or signed SDK record caps. The
+twin example above is a Models example only. Costs grow with total floor
+count times stair, suite and curtain modules. The [provider suite](../../../tests/integration/assets/russia-skyscrapers.test.ts)
+also measures the exterior, the shared podium and native semantic bindings.
 
 ## Drawing budgets
 

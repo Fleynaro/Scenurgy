@@ -81,3 +81,8 @@ native decoding, lazy cards and full measured envelopes use the same
 worker and placement checks as ordinary street leases. They have no
 automatic lot offer. The [arcade replay](../../../tests/integration/vector/building-walk.test.ts)
 covers a rejected narrow plot and an occupied stepped parcel at every tier.
+
+`russia.skyscrapers` uses the same commercial pin contract and preserves
+the tower's independent programme control. Landmarks whose unique source
+buffers alone exceed the page budget fail during resolution. The final page
+check remains authoritative for metadata, terrain and neighbouring owners.

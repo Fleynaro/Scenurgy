@@ -15,7 +15,7 @@ const example = (
 ): GalleryPreset => ({
   name,
   description,
-  values: { ...decodeSkyscrapers(pins), seed, lod: "near", destructible: false },
+  values: { interior: false, ...decodeSkyscrapers(pins), seed, lod: "near", destructible: false },
 });
 const presets = [
   example(
@@ -242,7 +242,7 @@ const presets = [
 ];
 
 async function build(values: GalleryValues, quality: GalleryGeometryQuality = "standard") {
-  const { seed, lod, destructible, ...pins } = values,
+  const { seed, lod, destructible = false, ...pins } = values,
     level = ["near", "mid", "far"].indexOf(String(lod));
   if (
     typeof seed !== "number" ||
@@ -291,8 +291,11 @@ async function build(values: GalleryValues, quality: GalleryGeometryQuality = "s
       Windows: d.shapes.filter((a) => a.type === "WindowPane" || a.type === "CoatedPane").length,
     },
     glassLots(d, p),
-    destructible ? new Set(["podium.core"]) : undefined,
+    destructible && !p.interior ? new Set(["podium.core"]) : undefined,
+    undefined,
+    p.interior,
   );
+  if (p.interior) return { ...result, cameraLocations: (await import("./interior")).views(p) };
   return destructible ? roundCores(d, result) : result;
 }
 const card: GalleryBuilder = {
@@ -346,4 +349,11 @@ const card: GalleryBuilder = {
   build,
   buildGeometry: (v, c) => build(v, c.geometryQuality),
 };
-export default [card];
+export default [
+  {
+    ...card,
+    previousSettings: [
+      { fields: card.fields.filter((f) => f.key !== "interior"), additions: { interior: false } },
+    ],
+  },
+] satisfies GalleryBuilder[];
