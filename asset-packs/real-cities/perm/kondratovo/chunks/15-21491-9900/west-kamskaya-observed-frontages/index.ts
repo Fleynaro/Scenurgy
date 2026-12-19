@@ -1,3 +1,5 @@
+import {whiteAttic} from "./white-attic-1580120834";
+import {timberAttic} from "./timber-attic-3115225997";
 import {northWestKamskayaInfillFrontages} from "./north-west-infill-frontages";
 import {southWestKamskayaFrontages} from "./south-west-frontages";
 import {olderWestKamskayaFrontages} from "./older-west-frontages";
@@ -21,7 +23,7 @@ export const westKamskayaObservedFrontages=[
  {id:"1580153674",row:784,stations:[1759222604,1759222608],front:1,peak:6,eave:3.36,frontInk:"civicCream",sideInk:"civicCream",gableInk:"civicCream",roof:"brownSlateRoof",
   openings:[{u:.26,y:1.76,w:.68,h:1.12,kind:"window"},{u:.48,y:1.21,w:.89,h:2.12,kind:"door"},{u:.73,y:1.79,w:1.17,h:1.23,kind:"window"}],canopy:true},
 ] as const satisfies readonly WestKamskayaFrontageProfile[];
-const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages].map(p=>[p.id,p]));
+const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages,whiteAttic,timberAttic].map(p=>[p.id,p]));
 export const hasWestKamskayaObservedOpenings=(id:string)=>plans.get(id)?.openings.some(p=>p.kind==="window"||p.kind==="door")??false;
 const at=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 

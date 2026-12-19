@@ -1,3 +1,5 @@
+import {whiteAttic} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/white-attic-1580120834";
+import {timberAttic} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/timber-attic-3115225997";
 import {northWestKamskayaInfillFrontages} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/north-west-infill-frontages";
 import {southWestKamskayaFrontages} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/south-west-frontages";
 import {olderWestKamskayaFrontages} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/older-west-frontages";
@@ -8,15 +10,15 @@ import {drawNorthwestHousing,drawNorthwestHousingOverview,northwestHousing,north
 import {drawWestKamskayaObservedFrontage,westKamskayaObservedFrontages as fronts,type WestKamskayaFrontageProfile} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages";
 
 const area=(a:number,b:number,c:number,d:number,e:number,f:number)=>Math.abs((c-a)*(f-b)-(d-b)*(e-a))/2;
-const allFronts:readonly WestKamskayaFrontageProfile[]=[...fronts,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages];
+const allFronts:readonly WestKamskayaFrontageProfile[]=[...fronts,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages,whiteAttic,timberAttic];
 const parts=(s:Survey)=>s.model().meshes.flatMap(m=>m.surfaces??[]);
 
 describe("panorama-confirmed frontages on west Kamskaya",()=>{
- it("binds the catalogue to nineteen complete original owners, not neighbouring occluded structures",()=>{
+ it("binds the catalogue to separate original owners, not neighbouring occluded structures",()=>{
   expect(fronts.map(p=>[p.id,p.row])).toEqual([["1580153544",767],["2101832911",777],["4123503962",778],["1580153674",784]]);
   for(const p of allFronts){
    const h=northwestHousing[p.id]!;
-   expect(h.source).toContainEqual(["15/21490/9901",p.row,p.id,p.peak]);
+   expect(h.source).toContainEqual(["15/21490/9901",p.row,p.id===whiteAttic.id?"1580153934":p.id,p.peak]);
    expect(new Set(p.stations).size).toBeGreaterThanOrEqual(2);
    expect(northwestHousingCards.filter(v=>v.id.endsWith(p.id))).toHaveLength(1);
   }
@@ -25,6 +27,11 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
   expect(middleWestKamskayaFrontages.map(p=>[p.id,p.row])).toEqual([["1580153704",875],["1580153724",864],["1580153754",884],["1580153764",891]]);
   expect(southWestKamskayaFrontages.map(p=>[p.id,p.row])).toEqual([["2048327700",1201],["1580153924",1202],["1580153874",1209]]);
   expect(northWestKamskayaInfillFrontages.map(p=>[p.id,p.row])).toEqual([["1580153634",783],["1580153714",872],["3115222937",889],["3115219367",890]]);
+  for(const [p,n] of [[whiteAttic,2],[timberAttic,1]] as const){
+   const d=new Survey("near");expect(drawWestKamskayaObservedFrontage(d,p.id,northwestHousing[p.id]!,[0,0])).toBe(true);
+   expect(parts(d).filter(q=>/\.window\d+$/.test(q.part))).toHaveLength(n);
+   expect(parts(d).some(q=>q.part.includes(".door"))).toBe(false);
+  }
   const s=new Survey("near");expect(drawWestKamskayaObservedFrontage(s,"2101831721",northwestHousing["2101831721"]!,[0,0])).toBe(false);
   expect(parts(s)).toHaveLength(0);
  });
