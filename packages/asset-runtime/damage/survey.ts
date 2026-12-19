@@ -149,7 +149,7 @@ export class GallerySurfaceIndex {
   private readonly pages: Page[][] = [];
   /** @param mesh - A local, immutable draw. No sky, particles or stage meshes. */
   add(mesh: GalleryMesh) {
-    if (mesh.background || !mesh.indices.length) return;
+    if (mesh.background || mesh.nonSolid || !mesh.indices.length) return;
     this.pages.push(survey(mesh));
     this.meshes.push(mesh);
   }

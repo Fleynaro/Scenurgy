@@ -293,6 +293,12 @@ export interface GalleryMesh extends GallerySurfaceSemantics {
   readonly unlit?: boolean;
   /** Camera-relative rendering; not pickable and excluded from framing. */
   readonly background?: boolean;
+  /** In-world visual only: kept at its authored transform but excluded from
+   * solid contact and destruction surveys (for example a permeable field). */
+  readonly nonSolid?: true;
+  /** Keep attached solid geometry in world collision, but do not offer it as
+   * editable stock in this host's destructive inspection. */
+  readonly fractureStatic?: true;
   /** Optional fully fitted body region. Enables exact lower-layer masking by an opaque outer shell. */
   readonly fitRegion?: string;
   /** Presentation-only accent. A partner may substitute its declared sRGB colour. */

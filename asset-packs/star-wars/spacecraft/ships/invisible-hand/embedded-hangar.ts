@@ -54,6 +54,12 @@ export async function buildEmbeddedHandHangar(lod: 0 | 1 | 2, p: HandHangarDimen
   return room.complete.map<GalleryMesh>((draw) => ({
     ...draw,
     part: "hangar",
+    // The carrier hull and shutters still take cuts. Do not expose a second
+    // destructible hull from the independent Levels lining behind them.
+    fractureStatic: true,
+    // These are optical layers, not a glass wall or damage target.
+    ...((draw.material === "star-wars:main.finish.field" ||
+      draw.material === "star-wars:main.finish.haze") && { nonSolid: true }),
     positions: transform(draw.positions, false),
     ...(draw.normals ? { normals: transform(draw.normals, true) } : {}),
     ...(draw.surfaces

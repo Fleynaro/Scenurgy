@@ -158,6 +158,7 @@ export function fractureShip(
   const laminates = frame.laminateDrawing?.(values) ?? frame.laminates;
   const finishes = model.meshes.map((mesh) => {
     const kind = coat(frame, mesh.material);
+    if (mesh.nonSolid || mesh.fractureStatic) return kind;
     const remember = (id: string) => {
       if (kind === "metal" && frame.inlays?.includes(id)) hosts.add(id);
       const old = media.get(id);
@@ -215,6 +216,7 @@ export function fractureShip(
     return part;
   }
   const meshes = model.meshes.map((mesh, i) => {
+    if (mesh.nonSolid || mesh.fractureStatic) return mesh;
     const kind = finishes[i];
     if (!kind) throw Error("Missing airframe binding");
     if (!mesh.surfaces) {

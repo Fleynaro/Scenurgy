@@ -1,4 +1,3 @@
-import { isHangarMembrane } from "./boarding";
 import { buildContactShell, type ContactShell } from "./contact-shell";
 import { buildFlight, type FlightAsset } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
@@ -102,7 +101,7 @@ export async function buildFleet(request: SpaceRequest): Promise<Fleet> {
     const hull: Hull = {
       profile,
       ...(asset.boarding && { boarding: asset.boarding }),
-      ...(large && { contactShell: buildContactShell(survey.model.meshes.filter((mesh) => !isHangarMembrane(mesh)), center, half) }),
+      ...(large && { contactShell: buildContactShell(survey.model.meshes.filter((mesh) => !mesh.nonSolid), center, half) }),
       center,
       half,
       hits,

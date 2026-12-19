@@ -42,9 +42,9 @@ describe("swept SpaceSim hangar admission", () => {
     };
     const pivot = [0, 25, -5] as const;
     const world = fromCarrier(root, pivot, gate.touchdown);
-    toCarrier(root, pivot, world).forEach((value, i) =>
-      expect(value).toBeCloseTo(gate.touchdown[i] ?? NaN),
-    );
+    toCarrier(root, pivot, world).forEach((value, i) => {
+      expect(value).toBeCloseTo(gate.touchdown[i] ?? NaN);
+    });
     const fighter = { ...root, rotation: { x: 0, y: 1, z: 0, w: 0 } };
     const extents = gateExtents(root, fighter, [3, 2, 8]);
     expect(extents[0]).toBeCloseTo(3);

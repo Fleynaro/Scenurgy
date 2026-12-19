@@ -50,7 +50,7 @@ export function createGalleryDamageSession(model: GalleryModel): GalleryDamageSe
   // face. In an anchored room its last exposed triangle may disappear
   // without consuming the substrate. Never apply this to a support graph.
   const anchoredBacking = independentAnchored(recipe);
-  let pages = meshes.map((m) => (m.background ? [] : survey(m, profiles)));
+  let pages = meshes.map((m) => (m.background || m.nonSolid || m.fractureStatic ? [] : survey(m, profiles)));
   let parts = envelope(pages, stockCount);
   if (parts.size !== profiles.size || !parts.size)
     throw new RangeError("Unbound fracture component");

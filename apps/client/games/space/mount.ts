@@ -14,7 +14,6 @@ import { mountPilot } from "./pilot";
 import { FixtureLights } from "./fixtures/lights";
 import { driveLenses, type LensDraw } from "./drive-smoke/lens";
 import type { SpacePose, Vec3 } from "./physics";
-import { isHangarMembrane } from "./boarding";
 
 export interface FlightMount {
   readonly cabin?: {
@@ -133,7 +132,7 @@ export function* mountHull(
           make = surfaces(scene, quality);
           factories.set(key, make);
         }
-        if (!occupied && !isHangarMembrane(source)) index.add(source);
+        if (!occupied) index.add(source);
         const mesh = make(source);
         mesh.parent = hull;
         mesh.isPickable = false;
