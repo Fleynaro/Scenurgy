@@ -81,3 +81,5 @@ The [mall](../shopping-centre/README.md#occupied-arcade) is available through
 the [parameter port](parameters.ts) and [trusted cards](index.ts) for explicit
 urban pins only. Its setback, multiple public thresholds and separate rear
 service apron are outside automatic housing-lot design.
+
+The [theatre](../theatre/README.md#occupied-theatre) also uses explicit commercial pins. Its origin lies at the door wall with the portico in positive Z.

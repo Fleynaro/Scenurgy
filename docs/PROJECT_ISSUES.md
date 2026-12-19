@@ -124,6 +124,11 @@ stairs have a common rear approach. Keep the 5.68 m wing and 7.2 m ground
 pitch together in the SDK boundary case. Curved lobby contacts use narrow
 rectangular bands, leaving at most 120 mm of reveal.
 
+The retail checkpoint is 260c56fd3. The [theatre](../asset-packs/russia/theatre/README.md#occupied-theatre)
+now joins the stage, upper circle and dressing rooms through surveyed doorways.
+The threshold includes the full wall thickness at every wing entry.
+Upper fly machinery remains enclosed.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

@@ -6,6 +6,7 @@ import type { Theatre } from "./parameters";
 import { datum, type Datum } from "./datum";
 import { windowBay, fissure } from "./openings";
 import { portico, sideOrder } from "./portico";
+import { auditorium } from "./interior";
 import { pediment } from "./orders";
 
 /** @param c - Resolved site. @param e - Local front of wing.
@@ -65,9 +66,10 @@ function run(
   d.group(id, "Facade", e.at(u, base), owner);
   const n = Math.max(0, Math.min(count, Math.floor(w / 1.74)));
   const lower = Math.min(c.landing, (top - base) * 0.47);
-  e.box(id, id + ".socle", "BeltCourse", "beam", u, base + lower / 2, 0.02, w, lower, 0.079);
+  if (!p.interior)
+    e.box(id, id + ".socle", "BeltCourse", "beam", u, base + lower / 2, 0.02, w, lower, 0.079);
   e.box(id, id + ".belt", "Cornice", "plaster", u, base + lower, 0.091, w, 0.18, 0.24);
-  if (rank >= 0 && p.courses)
+  if (!p.interior && rank >= 0 && p.courses)
     for (let j = 1; j < p.courses; j++)
       e.box(
         id,
@@ -134,7 +136,7 @@ function run(
  * @param signal - Checkpoints between volumes, before detail compilation.
  * @param quality - Close-up workmanship, never a render texture or a new footprint.
  * @returns Exact exterior occurrences referenced from a common front wall.
- * The occupied masses are disjoint filled boxes, not fake empty envelopes.
+ * Retain sealed roof plant above the accessible levels.
  * Roof volumes use the real roof slab beneath them, not ground supports. */
 export function surveyTheatre(
   p: Theatre,
@@ -174,8 +176,10 @@ export function surveyTheatre(
       center: [x, bottom + h / 2, z],
       size: [width, h, depth],
     } as const;
-    d.box(bearing.id, "ExteriorWall", "wall", bearing.center, bearing.size, { parent: id });
-    bearings.push(bearing);
+    if (!grade || !p.interior) {
+      d.box(bearing.id, "ExteriorWall", "wall", bearing.center, bearing.size, { parent: id });
+      bearings.push(bearing);
+    }
     // Flat cornice and rain screen form one continuous perimeter. At the
     // rear stage wall the capping meets a different working height.
     d.box(id + ".deck", "RoofDeck", "roof", [x, ceiling + 0.075, z], [width, 0.15, depth], {
@@ -373,5 +377,6 @@ export function surveyTheatre(
     }
   }
   signal?.throwIfAborted();
-  return { d, bearings, area, entries: [] };
+  const entries = p.interior ? auditorium(c, wing) : [];
+  return { d, bearings, area, entries };
 }

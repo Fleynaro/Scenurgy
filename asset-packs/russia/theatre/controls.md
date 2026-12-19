@@ -17,6 +17,7 @@ quality in the provider recipe. Receiver-owned actions are listed in
 
 | Key | Physical meaning | Default | Range or choices | Increment |
 | --- | --- | --- | --- | --- |
+| `interior` | Open doors, auditorium and galleries | false | boolean | - |
 | `width` | Auditorium width | 40 m | 23–72 m | 0.5 m |
 | `depth` | Body depth | 32 m | 15–65 m | 0.5 m |
 | `height` | Height above landing | 17 m | 10–29 m | 0.25 m |

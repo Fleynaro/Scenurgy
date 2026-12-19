@@ -12,3 +12,4 @@ export { privateHousePins, type PrivateHouseContext } from "../private-homes/par
 export { panelApproachLead, panelEntrances } from "./entrances";
 export type { PanelRecipe, EntranceApproach } from "./measure";
 export {decodeShoppingCentre} from "../shopping-centre/parameters";
+export {decodeTheatre} from "../theatre/parameters";

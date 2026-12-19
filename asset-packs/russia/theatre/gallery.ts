@@ -20,7 +20,7 @@ function example(
   return {
     name,
     description,
-    values: { ...decodeTheatre(edits), seed, lod: "near", destructible: false },
+    values: { interior: false, ...decodeTheatre(edits), seed, lod: "near", destructible: false },
   };
 }
 const presets = [
@@ -328,7 +328,7 @@ async function build(
   const [{ surveyTheatre }, { substances, theatrePalette, tint }, { project, paint }] =
     await Promise.all([import("./survey"), import("./finishes"), import("../architecture")]);
   const { d, bearings, area } = surveyTheatre(p, seed, level, true, undefined, quality);
-  const model = project(
+  const projection = project(
     d,
     substances(p),
     theatrePalette(p),
@@ -342,11 +342,16 @@ async function build(
       "Combined floor plates (m²)": Math.round(area),
       Entrances: d.galleryControls.length,
       "Intact windows": d.shapes.filter((s) => s.type === "WindowPane").length,
-      Access: "Sealed exterior",
+      Access: p.interior ? "Auditorium and galleries" : "Sealed exterior",
     },
     tint(d, p),
     destructible ? new Set(bearings.map((b) => b.id)) : undefined,
+    undefined,
+    p.interior,
   );
+  const model = p.interior
+    ? { ...projection, cameraLocations: (await import("./interior")).views(p) }
+    : projection;
   const circuits = ["CanopyLight", "WallLight"].flatMap((type) =>
     galleryEmitterBanks({
       path: ["theatre", type],
@@ -366,7 +371,7 @@ const card: GalleryBuilder = {
   featured: true,
   heavy: true,
   description:
-    "Build an opera house, drama theatre or modern auditorium. Shape the stage tower, wings, colonnades, attic, fanlight and weathered openings. Exterior with working storm doors and independent lighting.",
+    "Build an opera house, drama theatre or modern auditorium. Shape the stage tower, wings, colonnades, attic, fanlight and weathered openings. Optional auditorium and balconies with working storm doors and independent lighting.",
   tags: [
     "Russia",
     "Theatre",
@@ -413,4 +418,11 @@ const card: GalleryBuilder = {
   build: (values) => build(values),
   buildGeometry: (values, context) => build(values, context.geometryQuality),
 };
-export default [card];
+export default [
+  {
+    ...card,
+    previousSettings: [
+      { fields: card.fields.filter((f) => f.key !== "interior"), additions: { interior: false } },
+    ],
+  },
+] satisfies GalleryBuilder[];

@@ -698,3 +698,56 @@ it.each([0, 1, 2] as const)(
   },
   30000,
 );
+
+it.each([0, 1, 2] as const)(
+  "enters a theatre, walks on stage, climbs the circle and visits a dressing room at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "drama",
+      providerId: "russia.theatre",
+      classId: "commercial",
+      seed: 982,
+      lod,
+      context: { era: "modern", region: "russia" },
+      params: {
+        interior: true,
+        width: 24,
+        depth: 21,
+        height: 13,
+        wing: 5,
+        setback: 3,
+        plinth: 0.8,
+        porch: 4,
+        axes: 6,
+        doors: 3,
+        baseHeight: 4,
+        storeys: 2,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "drama", at: { x: 52, y: 5, z: 65 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, t: number) => ({ x: 52 + x, z: 65 - t });
+    const walk = route(ground, at);
+    const from = standAt(ground, { ...at(0, -4.88), yaw: Math.PI, y: 5.8 });
+    if (!from) throw Error("No portico");
+    let pose = walk(from, 0, 1);
+    for (const t of [7.6, 14, 18]) pose = walk(pose, 0, t);
+    expect(pose.y).toBeCloseTo(6.52);
+    for (const t of [14, 7.6, 1]) pose = walk(pose, 0, t);
+    const axis = -7.592;
+    pose = walk(pose, -5, 1);
+    pose = walk(pose, axis - 0.63, 1);
+    pose = walk(pose, axis - 0.63, 5.51);
+    pose = walk(pose, axis + 0.63, 5.51);
+    pose = walk(pose, axis + 0.63, 1);
+    expect(pose.y).toBeCloseTo(9.8);
+    pose = walk(pose, -10.65, 1);
+    pose = walk(pose, -10.65, 6);
+    pose = walk(pose, -10.65, 12);
+    expect(walk(pose, -14, 12).y).toBeCloseTo(9.8);
+    ground.dispose();
+  },
+  30000,
+);

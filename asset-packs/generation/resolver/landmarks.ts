@@ -1,6 +1,6 @@
 import type * as regionalCards from "@scenurgy/russia-pack/urban";
 import { ContractFault } from "@scenurgy/contracts";
-import { decodeShoppingCentre } from "@scenurgy/russia-pack/urban/parameters";
+import { decodeShoppingCentre, decodeTheatre } from "@scenurgy/russia-pack/urban/parameters";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
 import type { Provider, Values } from "../contracts";
 import { dice } from "../core/geometry";
@@ -59,6 +59,7 @@ function landmark(
 
 /** Large special-purpose structures retain the native frame of their models. */
 export const landmarkProviders: readonly Provider[] = [
+  landmark("russia.theatre", "commercial", decodeTheatre, (c) => c.theatreCards),
   landmark(
     "russia.shopping-centre",
     "commercial",

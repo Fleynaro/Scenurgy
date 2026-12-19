@@ -35,3 +35,4 @@ export { planPanelCourt, type PanelCourtRequest, type PanelCourtPlan } from "./c
 export { privateHousePins, type PrivateHouseContext } from "../private-homes/parameters";
 export { panelEntrances } from "./entrances";
 export {default as shoppingCentreCards} from "../shopping-centre/gallery";
+export {default as theatreCards} from "../theatre/gallery";

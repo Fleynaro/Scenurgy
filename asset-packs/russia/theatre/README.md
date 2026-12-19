@@ -1,8 +1,8 @@
 # Theatre · Театр
 
-[Russia](../README.md) · [All 89 construction controls, units and defaults](controls.md) · [Editable examples](gallery.ts) · [Review cameras](views.json)
+[Russia](../README.md) · [All 90 construction controls, units and defaults](controls.md) · [Editable examples](gallery.ts) · [Review cameras](views.json)
 
-One **exterior** builder, `russia:theatre`. Columns, attic, scene tower,
+One parametric builder, `russia:theatre`. Columns, attic, scene tower,
 wings, window grids, stairs and ornaments are separate decisions. Presets
 supply measurements, not style tokens. The five supplied photographs informed
 the proportions and rhythms; no photo is used as a surface or background.
@@ -63,9 +63,9 @@ const { bearings, d } = surveyTheatre(pins, 2451, 0);
 
 **Models** exposes a hinged, double-leaf control per installed entrance.
 Each leaf carries its own panels, edge mouldings and handle around a jamb
-pivot. The jamb and closed backing do not move. The backing is intentional:
-there is no simulated auditorium interior, through passage or invented
-navigation attachment. The foyer illusion appears only on intact exterior
+pivot. The closed recipe keeps a fixed recess behind each leaf. Enabling
+the interior removes that backing, opens both leaves and publishes the
+actual entry. The foyer illusion appears only on intact exterior
 panes, never on fan tracery, door glazing, shards or an exposed section.
 Sconce and canopy banks independently control actual emitted surfaces
 when present. They are not an offline light bake or a room-lighting rig.
@@ -85,13 +85,44 @@ A scope must contain the whole projecting footprint. As elsewhere, the SDK
 can reject oversized physical inventories; the builder does not discard
 individual certified windows to satisfy a budget.
 
+## Occupied theatre
+
+Enable `interior` on a `commercial` pin with `providerId: "russia.theatre"`
+or in Models. Omission retains the original sealed recipe. The survey
+collects sill centres, leaf axes and clear dimensions before the
+[interior](interior.ts) projects them onto the [wall charts](../elevation.ts).
+A 70 mm tolerance accepts podium glass mounted 65 mm forward. The arch
+ornament above each rectangular light retains its masonry backing.
+The front and two side balconies surround an open auditorium. The
+first landing follows the entrance storey, capped at 44% of hall height.
+Additional circles follow `storeys` while keeping 2.85 m of headroom under
+the roof. A [stair](../interiors/flight.ts) fits the common shaft. Each
+occupied side room has its own opening onto the adjacent gallery. The
+stage rises 720 mm via four 180 mm risers and has a passage behind the
+acoustic wall. Attics, fly machinery and projecting ornaments are closed.
+The stock grows with apertures per course, rooms, risers and gallery count.
+
+![Grand opera auditorium](auditorium.png)
+![Amber loggia from the circle](circle.png)
+
+With Vite on port 5186 run
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia theatre 0`
+and repeat with index 1. Standard geometry and HD studio captures of
+Grand opera use 39,863 / 14,674 / 8,513 triangles at Near / Mid / Far
+and 2,943,842 / 1,159,868 / 688,558 mesh bytes. Amber loggia uses
+18,861 / 7,067 / 5,486 triangles and 1,334,070 / 539,898 / 441,732 bytes.
+The [walk replay](../../../tests/integration/vector/building-walk.test.ts)
+crosses the stage steps, returns to the foyer, ascends and enters an
+upper dressing room. [SDK tests](../../../tests/integration/assets/russia-theatre.test.ts)
+include a small theatre with no wings and more requested doors than bays.
+
 ## Cost and inspection
 
 Material quality (Eco, Standard, HD, Ultra HD) selects shared stock, relief
 and window rendering. Geometry quality independently selects Near joinery,
 return depths, cast details and shaft profiles. Mid and Far ignore the
 close-up setting. They retain primary masses, the real door locations and
-the layout while reducing trim and using sheets for distant glazing.
+the layout while reducing trim. Only closed recipes use distant glazing sheets.
 Highlights and shadows come from the common landscape stage and active light.
 
 ![Near detail in Ultra geometry and Ultra HD materials](close.jpg)

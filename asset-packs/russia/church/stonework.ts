@@ -1,5 +1,6 @@
 import type { Draft, Finish, V } from "@scenurgy/buildings-pack/houses/draft";
-import { Elevation } from "../elevation";
+import { Bay } from "../elevation";
+export { Bay } from "../elevation";
 import type { Church } from "./parameters";
 
 /** Per-job construction context. Zero and one are the distant drawings;
@@ -10,25 +11,6 @@ export interface Site {
   readonly q: number;
   /** Public thresholds collected as actual portal bays are built. */
   readonly entries?: {id:string;position:V;yaw:number}[];
-}
-/** One vertical chart. Offset the origin before yaw so an annex can reuse
- * the same entrance, lancet or bell arch as the principal facade. */
-export class Bay extends Elevation {
-  constructor(
-    d: Draft,
-    readonly origin: V,
-    yaw = 0,
-  ) {
-    super(d, yaw, 0);
-  }
-  override at(u: number, y: number, z = 0): V {
-    const [x, base, t] = this.origin;
-    return [x + this.nz * u + this.nx * z, base + y, t + this.nz * z - this.nx * u];
-  }
-  /** @returns A parallel chart with a new horizontal centre and spring datum. */
-  offset(u: number, y: number, z = 0) {
-    return new Bay(this.d, this.at(u, y, z), this.yaw);
-  }
 }
 /** @param a - Yaw around the vertical axis; zero looks towards +Z.
  * @returns A station on a parallel of the turned stock. */

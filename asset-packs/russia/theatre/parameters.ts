@@ -1,3 +1,4 @@
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { colour, count, m, choice, range } from "../fields";
@@ -5,6 +6,7 @@ import { colour, count, m, choice, range } from "../fields";
 // Volumes meet at the centre block's party walls. Dimensions refer to stock,
 // not the enclosing camera box. Linear factors use their named parent span.
 const house = {
+  interior: interiorControl,
   width: m("Auditorium width", 40, 23, 72, 0.5),
   depth: m("Body depth", 32, 15, 65, 0.5),
   height: m("Height above landing", 17, 10, 29, 0.25),
@@ -105,7 +107,8 @@ const palette = {
 };
 const schema = { ...house, ...portico, ...light, ...condition, ...palette };
 /** All dimensions are metric. No preset name, quality or damage flag enters the signed recipe. */
-export type Theatre = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Theatre = Omit<Pins, "interior"> & { readonly interior?: boolean };
+type Pins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
 export const fields: readonly GalleryField[] = Object.entries({
   "Volumes and roof": house,
   "Order and stairs": portico,
@@ -129,7 +132,7 @@ export function decodeTheatre(source: unknown): Theatre {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/theatre", "Expected a theatre");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...source })) as Theatre;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Pins);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

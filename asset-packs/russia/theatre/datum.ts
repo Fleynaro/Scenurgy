@@ -1,5 +1,5 @@
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
-import type { Draft } from "@scenurgy/buildings-pack/houses/draft";
+import type { Draft, V } from "@scenurgy/buildings-pack/houses/draft";
 import type { Theatre } from "./parameters";
 
 /** @param d - Native schedule and distance class. @param p - Resolved controls.
@@ -32,7 +32,11 @@ export function datum(d: Draft, p: Theatre, quality: GalleryGeometryQuality) {
   const axis = (i: number) => gap * (i - (axes - 1) / 2);
   const offset = (u: number) => p.porch + p.bow * Math.max(0, 1 - ((2 * u) / span) ** 2);
   const arc = Math.min(p.fan * Math.max(0, top - cap - 0.35), 0.49 * span);
+  // Store facade apertures at survey time. Their world sill centres
+  // disambiguate recessed and projecting wings with identical normals.
+  const openings: { at: V; yaw: number; w: number; h: number; entry?: string }[] = [];
   return {
+    openings,
     p,
     d,
     rank,

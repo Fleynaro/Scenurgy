@@ -101,6 +101,7 @@ export function windowBay(
   const h = height - rise,
     y = sill + h / 2;
   const t = Math.min(p.jamb, width * 0.17, h * 0.17);
+  if (p.interior && sill < c.top) c.openings.push({ at: e.at(u, sill), yaw: e.yaw, w: width, h });
   const missing = d.random(id + ".break") < p.broken;
   d.group(id, "Window", e.at(u, y, 0.04), parent);
   const layer = (
@@ -114,11 +115,24 @@ export function windowBay(
     b: number,
     depth: number,
   ) => {
-    if (rank >= 0) e.box(id, id + "." + part, type, role, x, v, z, w, b, depth);
+    if (rank >= 0 || (p.interior && type === "WindowPane"))
+      e.box(
+        id,
+        id + "." + part,
+        type,
+        role,
+        x,
+        v,
+        z,
+        w,
+        b,
+        depth,
+        !!p.interior && type === "WindowPane",
+      );
     else e.face(id, id + "." + part, type, role, x, v, z, w, b);
   };
   if (missing) {
-    layer("back", "Spandrel", "worn", u, y, 0.016, width, h, 0.04);
+    if (!p.interior) layer("back", "Spandrel", "worn", u, y, 0.016, width, h, 0.04);
     if (rank >= 0)
       for (const side of [-1, 1]) {
         const a = u + side * width * 0.5,
@@ -207,14 +221,14 @@ export function windowBay(
 
 /** @param c - Site schedule. @param e - Front. @param i - Entrance index.
  * @param u - Axis between supports. @param w - Clear leaf span.
- * Only the outer pair is operable. A shallow inner barrier ends the view
- * before the occupied mass: there is no fictional passable theatre here. */
+ * @returns Nothing. Only the closed recipe retains a recessed backing. */
 export function doorway(c: Datum, e: Elevation, i: number, u: number, w: number) {
   const { d, p, base, landing, rank } = c;
   const id = "entry" + String(i),
     h = Math.min(landing - 0.31, p.doorHeight);
   d.group(id, "Entrance", e.at(u, base, 0.13), "hall");
-  e.box(id, id + ".recess", "Spandrel", "worn", u, base + h / 2, 0.059, w, h, 0.13);
+  if (p.interior) c.openings.push({ at: e.at(u, base), yaw: e.yaw, w, h, entry: id });
+  else e.box(id, id + ".recess", "Spandrel", "worn", u, base + h / 2, 0.059, w, h, 0.13);
   const leaves = ([-1, 1] as const).map((s) => {
     const side = s < 0 ? ".left" : ".right",
       leaf = id + side,
@@ -232,8 +246,10 @@ export function doorway(c: Datum, e: Elevation, i: number, u: number, w: number)
       h,
       0.28,
     );
-    const pivot = e.at(u + (s * w) / 2, base, 0.22),
-      from = d.shapes.length;
+    const pivot = e.at(u + (s * w) / 2, base, 0.22);
+    if (p.interior && !d.interactive)
+      return { pivot, from: d.shapes.length, radians: 0, parts: new Set<string>() };
+    const from = d.shapes.length;
     e.box(id, leaf, "EntranceDoor", "dark", x, y, 0.22, w * 0.5 - 0.016, h, 0.08);
     if (rank >= -1)
       e.box(
@@ -280,12 +296,12 @@ export function doorway(c: Datum, e: Elevation, i: number, u: number, w: number)
         );
     return {
       pivot,
-      radians: s * 1.41,
+      radians: s * (p.interior ? Math.PI / 2 : 1.41),
       from,
       parts: new Set(d.shapes.slice(from).map((shape) => shape.id)),
     };
   });
-  bookGate(d, [id], "Open outer doors " + String(i + 1), 0, leaves);
+  bookGate(d, [id], "Open outer doors " + String(i + 1), p.interior ? 1 : 0, leaves);
   e.box(
     id,
     id + ".lintel",

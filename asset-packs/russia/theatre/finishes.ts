@@ -77,7 +77,7 @@ export function theatrePalette(p: Theatre): Record<Finish, GalleryFinish> {
     stone: mineral(p.column),
     floor: mineral(p.base),
     mortar: mineral(0x544c48, "concrete"),
-    glass,
+    glass: p.interior ? { ...glass, opacity: 0.32 + 0.38 * p.glassHaze } : glass,
     tile: { ...glass, rgb: blend(p.glazing, 0x2a3544, 0.46) },
     wood: timber(0xa8885b),
     dark: timber(p.joinery),

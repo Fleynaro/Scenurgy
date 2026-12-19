@@ -86,6 +86,8 @@ export const theatre = {
   ],
   decode: decodeTheatre,
   survey: surveyTheatre,
+  access: (p: Theatre) =>
+    p.interior ? { doorWidth: 1, doorHeight: 2.1, wallThickness: 0.32 } : undefined,
   substances,
   abandonment: (p: Theatre) => p.glassHaze,
 } satisfies ShellFamily<Theatre>;

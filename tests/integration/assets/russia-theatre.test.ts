@@ -229,3 +229,40 @@ it("composes paired crests, steps, weather and broken windows outside the preset
     d.shapes.find((s) => s.id === "tread0")?.size[0] ?? 0,
   );
 });
+
+it("binds the storm doors to real SDK thresholds while keeping the roof towers sealed", async () => {
+  const p = decode({
+    interior: true,
+    wing: 0,
+    width: 23,
+    height: 10,
+    depth: 15,
+    axes: 4,
+    doors: 9,
+    storeys: 4,
+    baseHeight: 6.3,
+  });
+  const swatches = Object.fromEntries(
+    Object.entries(palette(p)).map(([r, v]) => ["russia:finish." + r, v]),
+  );
+  const { d, bearings, entries } = survey(p, 527, 2);
+  expect(entries).toHaveLength(3);
+  expect(bearings.map((b) => b.id)).toEqual(["attic.core", "fly.core"]);
+  expect(d.shapes.some((s) => s.id === "hall.core")).toBe(false);
+  expect(d.shapes.filter((s) => s.type === "WindowPane").every((s) => s.size[2] > 0)).toBe(true);
+  await buildGalleryProvider(
+    russiaManifest,
+    linkTheatre,
+    p,
+    1,
+    527,
+    swatches,
+    { min: [-70, 0, -80], max: [70, 80, 40] },
+    "assembly",
+    (c) => {
+      expect(c.attachments).toHaveLength(3);
+      expect(c.parts.every((part) => known.has(part.type))).toBe(true);
+    },
+  );
+  expect(() => decode({ interior: 1 })).toThrow();
+}, 20000);

@@ -47,6 +47,8 @@ const barrier = new Set([
   "EntranceDoor",
   "WindowPane",
   "Column",
+  "Pier",
+  "Pedestal",
   "WallPier",
   "Spandrel",
   "DoorFrame",
