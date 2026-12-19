@@ -1,7 +1,7 @@
 import { packetBytes } from "../../../apps/client/generation/packet";
 import { expect, it } from "vitest";
 import { openVectorGeneration } from "@scenurgy/generation-pack";
-import { district, mixedStreet } from "../../../apps/client/games/city/district";
+import { district, mixedStreet, oldTown } from "../../../apps/client/games/city/district";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
 import { citySpawn, standAt, stepWalk } from "../../../apps/client/games/city/walk";
 
@@ -49,46 +49,60 @@ it.each([0, 1, 2] as const)(
   30000,
 );
 
-it.each([0, 1, 2] as const)(
-  "walks from the grade into six distinct neighbours at tier %s",
-  async (lod) => {
-    const center = { x: 0, z: 0 };
-    const page = await openVectorGeneration(mixedStreet).page({ page: center, lod });
-    expect(page.issues).toEqual([]);
-    const cost = packetBytes({
-      result: page,
-      stamp: { revision: 1, epoch: 1, page: center, lod },
-      elapsedMs: 0,
-    });
-    expect(cost).toBeLessThan(16 * 1024 * 1024);
-    const homes = page.instances.filter((i) => i.params?.interior);
-    expect(homes).toHaveLength(6);
-    const ground = new ResidentGround({ instances: page.instances, center, radius: 0 });
-    for (const home of homes) {
-      const sign = Math.sign(home.yaw),
-        width = Number(home.params?.depth) / 2;
-      let pose = standAt(ground, {
-        x: home.at.x + sign * (width + 5),
-        z: home.at.z,
-        y: home.at.y,
-        yaw: home.yaw + Math.PI,
+for (const [map, addresses] of [
+  [mixedStreet, 6],
+  [oldTown, 5],
+] as const)
+  it.each([0, 1, 2] as const)(
+    "walks from the grade into " + String(addresses) + " distinct neighbours at tier %s",
+    async (lod) => {
+      const center = { x: 0, z: 0 };
+      const page = await openVectorGeneration(map).page({ page: center, lod });
+      expect(page.issues).toEqual([]);
+      const cost = packetBytes({
+        result: page,
+        stamp: { revision: 1, epoch: 1, page: center, lod },
+        elapsedMs: 0,
       });
-      if (!pose) throw Error("Missing approach " + home.id);
-      for (let j = 0; j < 485; j++) {
-        const next = stepWalk(
-          ground,
-          pose,
-          { right: 0, forward: 1, running: false, yaw: pose.yaw },
-          1 / 120,
+      expect(cost).toBeLessThan(16 * 1024 * 1024);
+      const homes = page.instances.filter((i) => i.params?.interior);
+      expect(homes).toHaveLength(addresses);
+      const ground = new ResidentGround({ instances: page.instances, center, radius: 0 });
+      for (const home of homes) {
+        const sign = Math.sign(home.yaw),
+          width = Number(home.params?.depth) / 2;
+        let pose = standAt(ground, {
+          x: home.at.x + sign * (width + 5),
+          z: home.at.z,
+          y: home.at.y,
+          yaw: home.yaw + Math.PI,
+        });
+        if (!pose) throw Error("Missing approach " + home.id);
+        // The pine porch faces the middle of the two stair flights.
+        // Follow the cross passage and turn into the room beside the well.
+        const pine = home.id === "pin:Pine";
+        for (let j = 0; j < (pine ? 625 : 485); j++) {
+          const cross =
+            pine && (pose.x - home.at.x) * sign < width - 0.87 && pose.z - home.at.z < 1.83;
+          const next = stepWalk(
+            ground,
+            pose,
+            { right: 0, forward: 1, running: false, yaw: cross ? 0 : home.yaw + Math.PI },
+            1 / 120,
+          );
+          if (next.blocked || next.waiting)
+            throw Error(JSON.stringify({ id: home.id, at: home.at, next }));
+          pose = next;
+        }
+        expect((pose.x - home.at.x) * sign).toBeLessThan(width - 1.6);
+        expect(pose.y).toBeCloseTo(
+          home.at.y +
+            Number(home.params?.plinth ?? home.params?.slab ?? 0) +
+            (home.id.includes("Church") ? 0.018 : pine ? 0.012 : 0),
+          2,
         );
-        if (next.blocked || next.waiting)
-          throw Error(JSON.stringify({ id: home.id, at: home.at, next }));
-        pose = next;
       }
-      expect((pose.x - home.at.x) * sign).toBeLessThan(width - 1.6);
-      expect(pose.y).toBeCloseTo(home.at.y + Number(home.params?.plinth ?? 0), 2);
-    }
-    ground.dispose();
-  },
-  30000,
-);
+      ground.dispose();
+    },
+    30000,
+  );

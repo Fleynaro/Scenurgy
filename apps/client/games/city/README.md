@@ -88,6 +88,18 @@ street, equips and fires at the centre of the default view. It checks the
 actual occurrence receiving damage. Capture at 920 by 566 with the same
 software Chromium settings as the walk-up replay below.
 
+### Old town
+
+Select **Old town** for the merchant row, institute, church, two-storey
+timber house and five garages. The same [street test](../../../../tests/integration/vector/city-district.test.ts)
+checks the approaches and walking surfaces including the raised aisle.
+The three packets measure 16,273,486 / 8,604,146 / 5,433,020 bytes. The Near
+page has little room for extra stock under the 16 MiB admission limit.
+Reproduce the following view with the [browser test](../../../../tests/browser/city-rpg.spec.ts)
+filtered by `-g "old town"`, at the Mixed street viewport above.
+
+![Merchant row after the RPG impact](old-town-impact.png)
+
 ### Projectile contact
 
 [Projectile integration](projectile.ts) advances one rocket on the same fixed

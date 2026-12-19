@@ -113,6 +113,11 @@ The three-tier pedestrian test enters through a belfry, visits the curved
 sanctuary and crosses the link into the side chapel. Bell stages remain
 overhead machinery.
 
+The church checkpoint is 88a8ecded. [Old town](../apps/client/games/city/README.md#old-town)
+combines all five older occupied families in one playable street. Near
+uses 16,273,486 bytes on the centre page. Keep the entire packet under
+16 MiB as these facades evolve. The browser replay targets MerchantRow.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

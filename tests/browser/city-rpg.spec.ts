@@ -63,27 +63,34 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
   expect(errors).toEqual([]);
 });
 
-test("selects mixed street and publishes an office breach", async ({ page }, info) => {
-  test.setTimeout(180000);
-  if (process.env.SCENURGY_NO_GAMEPADS === "1")
-    await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/games.html?game=city");
-  const choose = page.getByRole("button", { name: "Mixed street" });
-  await choose.click();
-  await expect(choose).toHaveAttribute("aria-pressed", "true");
-  await page.screenshot({ path: info.outputPath("mixed-setup.png") });
-  await page.getByRole("button", { name: "Start city sandbox" }).click();
-  const canvas = page.getByLabel("Driving viewport");
-  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 120000 });
-  await canvas.focus();
-  await page.keyboard.press("KeyQ");
-  await expect(canvas).toHaveAttribute("data-rpg", "ready", { timeout: 15000 });
-  await page.screenshot({ path: info.outputPath("mixed-sight.png") });
-  await page.keyboard.press("KeyV");
-  await expect(canvas).toHaveAttribute("data-building-hits", "1", { timeout: 30000 });
-  await expect(canvas).toHaveAttribute("data-rocket-contact", "pin:Office");
-  await page.screenshot({ path: info.outputPath("mixed-impact.png") });
-  expect(errors).toEqual([]);
-});
+for (const [label, prefix, target] of [
+  ["Mixed street", "mixed", "pin:Office"],
+  ["Old town", "old-town", "pin:MerchantRow"],
+] as const)
+  test(
+    "selects " + label.toLowerCase() + " and publishes a breach at " + target,
+    async ({ page }, info) => {
+      test.setTimeout(180000);
+      if (process.env.SCENURGY_NO_GAMEPADS === "1")
+        await page.addInitScript({ path: "tools/provider-fixtures/no-gamepads.js" });
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto("/games.html?game=city");
+      const choose = page.getByRole("button", { name: label });
+      await choose.click();
+      await expect(choose).toHaveAttribute("aria-pressed", "true");
+      await page.screenshot({ path: info.outputPath(prefix + "-setup.png") });
+      await page.getByRole("button", { name: "Start city sandbox" }).click();
+      const canvas = page.getByLabel("Driving viewport");
+      await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 120000 });
+      await canvas.focus();
+      await page.keyboard.press("KeyQ");
+      await expect(canvas).toHaveAttribute("data-rpg", "ready", { timeout: 15000 });
+      await page.screenshot({ path: info.outputPath(prefix + "-sight.png") });
+      await page.keyboard.press("KeyV");
+      await expect(canvas).toHaveAttribute("data-building-hits", "1", { timeout: 30000 });
+      await expect(canvas).toHaveAttribute("data-rocket-contact", target);
+      await page.screenshot({ path: info.outputPath(prefix + "-impact.png") });
+      expect(errors).toEqual([]);
+    },
+  );
