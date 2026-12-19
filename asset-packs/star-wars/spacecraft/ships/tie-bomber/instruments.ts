@@ -9,8 +9,11 @@ import { station } from "../../shared/tie/instruments";
 export function bomberInstruments(p: TieControls, l: Layout, put: Put, q: GalleryGeometryQuality) {
   const s = station(p, l, put, q);
   s.crt("target", 0, -0.156, 0.681, 0.335, 0.321, 0, 0.065);
-  s.crt("radar", -0.326, -0.102, 0.657, 0.214, 0.19, -0.25, 0.182, "bomber");
-  s.crt("systems", 0.346, -0.109, 0.626, 0.275, 0.232, 0.26, 0.17, "bomber");
+  // The extra height on the reversible side mounts protects the low-eye
+  // sightline without moving the heavy central receiver or its cowl.
+  const lowSeat = Math.max(0, 0.44 - p.seatHeight) * 0.72;
+  s.crt("radar", -0.326, -0.102 + lowSeat, 0.657, 0.214, 0.19, -0.25, 0.182, "bomber");
+  s.crt("systems", 0.346, -0.109 + lowSeat, 0.626, 0.275, 0.232, 0.26, 0.17, "bomber");
   s.crt("energy", -0.502, -0.215, 0.566, 0.105, 0.124, -0.19, 0.06);
   s.lamp("threat", 0.02, 0.076, 0.7);
   s.lamp("damage", 0.481, -0.232, 0.601);
