@@ -72,6 +72,12 @@ export class PanelView {
       Texture.BILINEAR_SAMPLINGMODE,
     );
     texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    // Babylon marks a DynamicTexture ready on its first upload. The launch camera
+    // is external: waiting for the first cockpit sample would deadlock scene.isReady().
+    const idle = texture.getContext();
+    idle.fillStyle = "#071314";
+    idle.fillRect(0, 0, faceSize, faceSize);
+    texture.update(true);
     const mat = new StandardMaterial("station.glass." + kind, this.scene);
     mat.disableLighting = true;
     mat.diffuseColor.set(0, 0, 0);
