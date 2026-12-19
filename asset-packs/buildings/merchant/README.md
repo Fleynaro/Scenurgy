@@ -2,7 +2,7 @@
 
 [Buildings](../README.md) · [Builder rules](../AGENTS.md) · [Settlement scope](../../../docs/MEDIEVAL_SETTLEMENTS_HANDOFF.md)
 
-The [public entry](index.ts) builds solid exterior stock in right-handed metres. It does not
+The [public entry](index.ts) builds exterior or occupied stock in right-handed metres. It does not
 own a street layout, road, pavement, people, vehicle, shop inventory simulation or furnished
 interior. A coaching inn reserves an open side lane, a turning court and a rear store instead of
 using the whole site as one building. A stall is an independent commission, not a model preset
@@ -50,6 +50,7 @@ collision never depend on the camera to add a threshold.
 
 | Dials | Meaning and limits |
 | --- | --- |
+| `interior` | Boolean, omitted or false by default. Opens a house or inn including the yard store. Stalls are open counters. |
 | `kind` | `merchant-house`, `coaching-inn`, `market-stall` |
 | `width`, `depth` | Total leased metres, including any lane, court and apron. House 6.6–13 × 8–17; inn 10.4–17 × 13–22; counter 2.6–5 × 2.2–4. Defaults fit available maxima or vary with sample. |
 | `laneWidth`, `yardDepth` | Inn only. 2.8–3.7 and 4.2 to depth minus 7.7 m; default lane 3.06–3.60, yard about a third of site depth. |
@@ -62,25 +63,45 @@ collision never depend on the camera to add a threshold.
 | `wallColour`, `stoneColour`, `roofColour` | Packed sRGB 0–0xffffff on buildings. Independent keyed defaults. |
 | `beamColour`, `woodColour`, `canvasColour`, `wear` | Same colour range on all three uses; weathering 0–1, default 0.1–0.6. |
 
+## Occupied trade houses
+
+Set `params.interior: true` on a medieval pin. The [period rooms](../houses/interior/period.ts)
+fit the stair and split landings to the measured body, leaving the jetty to project over
+the ground frontage. The lower room is a shop or inn parlour. Timber upper floors lead
+to private chambers off a passage. The yard store has a separate 1.25 m opening beside
+the fuel rack. Wall piers, window panes and interior partitions retain independent contact
+and damage geometry at every distance. The reserved lane remains outside the house.
+
+![Shop with stone paving and joists](shop.png)
+![Inn gallery leading to sleeping chambers](lodging.png)
+
+With Vite on port 5186 run
+`node --experimental-strip-types tools/provider-fixtures/interior-views.mjs buildings merchant 0 --pins`
+and repeat with index 1. [Pins and views](interior-views.json) reproduce the HD studio images.
+Near/Mid/Far source costs were 8117/6281/4713 triangles and 438150/339006/254334 bytes
+for the shop, 8250/6536/4800 and 445596/353040/259296 for the inn. The
+[walking test](../../../tests/integration/vector/building-walk.test.ts) checks entry,
+stair travel, passage and yard access. [Profile tests](../../../tests/unit/vector-timber.test.ts)
+check admission and measured panes. These are review candidates, without mobile timings.
+
 ## Geometry and validation
 
 [Street openings](frontage.ts) face **+Z**. [Access](access.ts) returns local metre
 `blocks`, `door`, optionally `lane` and `court`; transform all by the same yaw and translation.
-The wall stops at the back of a 420 mm recess. A leaf 91 mm thick closes it; the step
+With interiors disabled the wall stops at the back of a 420 mm recess. A leaf 91 mm thick closes it; the step
 rises 78 mm and projects 230 mm. The door is a service target, **not** an opening action or a
 walkable room. Stalls instead target the counter and block the counter plus installed posts,
 not all standing space. Plot extents include overhangs and must not replace contact blocks.
 The inn route runs along local +X's side towards −Z before turning left to the inner yard.
-The rear store is closed. The footprint is for pedestrian approach, not exact vehicle collision.
+The default rear store is closed. The footprint is for pedestrian approach, not exact vehicle collision.
 
 [Timber bays](frame.ts), [gable and roof](roof.ts), [counter](counter.ts) and signage
 share measured local axes. Corners take load; storage panels do not contain glazing.
 Far retains opening rhythm, cross-ridge, dormer masses, awning silhouette, apron, supports
 and low grouped wares. Mid adds hardware, folds and stock groups. Near adds leaded lights,
 tile courses, apron straps and turned stock. Work scales with floors × bays plus the bounded
-wares and rafters. [Stock](stock.ts) uses one batch per active finish (at most 16), indexed
-parts, live-lit timber, ashlar, plaster, clay and opaque glass. No imaginary modern room
-is mapped behind a leaded light. Material tier is a renderer choice, not another local 2K dial.
+wares and rafters. [Stock](stock.ts) uses one batch per active finish (17 in the occupied shop fixture), indexed
+parts, live-lit timber, ashlar, plaster, clay and leaded lights. Occupied bays use separate glazing stock. Material tier is a renderer choice, not another local 2K dial.
 
 The optional native preview `build(lod, true)` includes a fracture recipe for founded
 masonry, separate glazing, woodwork, pottery and soft goods. Streamed geometry excludes

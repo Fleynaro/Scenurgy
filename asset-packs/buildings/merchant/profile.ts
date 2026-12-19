@@ -186,11 +186,13 @@ export function tradeProfile(c: Commission) {
     ? canvasColour
     : paint("roofColour", [0x843f30, 0x9c543d, 0x5c5451, 0x834733]);
   const wear = scalar("wear", 0.1 + 0.5 * sample("age"), 0, 1);
+  const interior = !stall && flag("interior", false);
   if (remaining.size)
     throw new TradeFault("unsupported", "Unknown control: " + [...remaining].join(", "));
   return {
     kind,
     timber: true,
+    ...(!stall && values.interior !== undefined && { interior }),
     width,
     depth,
     floors,

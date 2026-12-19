@@ -1,7 +1,8 @@
 import type { Draft } from "../houses/draft";
 import { aperture, reveal, shop } from "./access";
 import type { TradeProfile } from "./profile";
-import { Elevation } from "./frame";
+import { periodRooms } from "../houses/interior/period";
+import { Elevation, occupiedWall, type Opening } from "./frame";
 import { storehouse } from "./storehouse";
 
 /** @param d - Working draft. @param p - Emblem and independent paint.
@@ -101,35 +102,89 @@ export function storefront(d: Draft, p: TradeProfile) {
   const r = p.storeyHeight,
     h = 2.239;
   const mass = [body, ...cheeks];
+  const bearingTop = p.interior ? r - 0.16 : r;
+  const openings: Opening[] = [
+    { u: door.x - p.houseX, sill: 0, width: aperture, height: r, passage: true },
+  ];
+  if (p.interior) {
+    periodRooms(d, {
+      x: p.houseX,
+      front: front - reveal,
+      width: p.houseWidth - 0.4,
+      depth: p.houseDepth - reveal - 0.2,
+      hand: p.doorRight ? 1 : -1,
+      floors: p.floors,
+      pitch: r,
+      grade: 0.078,
+      jetty: p.jetty,
+      use: p.kind === "coaching-inn" ? "inn" : "shop",
+    });
+    // Carry the first jetty on a full timber perimeter. Terminating
+    // stone at its underside avoids coincident stone and plank top faces.
+    const W = p.houseWidth + 2 * p.jetty,
+      D = p.houseDepth + 2 * p.jetty;
+    for (const s of [-1, 1]) {
+      d.box(
+        "rim.x" + String(s),
+        "FloorSlab",
+        "wood",
+        [p.houseX + (s * (W - 0.2)) / 2, r - 0.08, p.houseZ],
+        [0.2, 0.16, D],
+        { solid: true },
+      );
+      d.box(
+        "rim.z" + String(s),
+        "FloorSlab",
+        "wood",
+        [p.houseX, r - 0.08, p.houseZ + (s * (D - 0.2)) / 2],
+        [W - 0.4, 0.16, 0.2],
+        { solid: true },
+      );
+    }
+    // The stone entry reveal is deeper than the timber upper envelope.
+    // Close the extra strip across the front of the projecting first floor.
+    for (let i = 1; i <= p.floors; i++) {
+      const extra = reveal - 0.2;
+      d.box(
+        "jetty." + String(i),
+        i === p.floors ? "RoofDeck" : "FloorSlab",
+        "wood",
+        [p.houseX, i * r - 0.08, front + p.jetty - reveal + extra / 2],
+        [p.houseWidth + 2 * p.jetty - 0.4, 0.16, extra],
+        { solid: true },
+      );
+    }
+  }
   for (const [i, b] of mass.entries()) {
     d.box(
       "foot." + String(i),
       "Foundation",
       "stone",
-      [b.x, 0.119, b.z],
-      [b.width, 0.238, b.depth],
+      [b.x, p.interior ? 0.039 : 0.119, b.z],
+      [b.width, p.interior ? 0.078 : 0.238, b.depth],
       {
         solid: true,
       },
     );
-    d.box(
-      "wall." + String(i),
-      "ExteriorWall",
-      "stone",
-      [b.x, (r + 0.238) / 2, b.z],
-      [b.width, r - 0.238, b.depth],
-      { solid: true },
-    );
+    if (!p.interior)
+      d.box(
+        "wall." + String(i),
+        "ExteriorWall",
+        "stone",
+        [b.x, (r + 0.238) / 2, b.z],
+        [b.width, r - 0.238, b.depth],
+        { solid: true },
+      );
   }
   const face = new Elevation(d, 0, [door.x, 0, front]);
   face.panel(
     "entry.header",
     "stone",
     0,
-    (r + h) / 2,
+    (bearingTop + h) / 2,
     -reveal,
     aperture,
-    r - h,
+    bearingTop - h,
     reveal,
     "DoorLintel",
   );
@@ -144,17 +199,18 @@ export function storefront(d: Draft, p: TradeProfile) {
     reveal + 0.23,
     "Threshold",
   );
-  face.panel(
-    "entry.leaf",
-    "wood",
-    0,
-    (h + 0.078) / 2,
-    -reveal,
-    aperture,
-    h - 0.078,
-    0.091,
-    "DoorLeaf",
-  );
+  if (!p.interior)
+    face.panel(
+      "entry.leaf",
+      "wood",
+      0,
+      (h + 0.078) / 2,
+      -reveal,
+      aperture,
+      h - 0.078,
+      0.091,
+      "DoorLeaf",
+    );
   face.panel(
     "entry.lintel",
     "beam",
@@ -192,20 +248,21 @@ export function storefront(d: Draft, p: TradeProfile) {
           i % 2 ? 0.061 : 0.042,
           "Stone",
         );
-      face.panel(
-        "entry.band." + key,
-        "metal",
-        0,
-        s < 0 ? 0.46 : 1.86,
-        -0.327,
-        aperture * 0.78,
-        0.093,
-        0.034,
-        "Hinge",
-      );
+      if (!p.interior)
+        face.panel(
+          "entry.band." + key,
+          "metal",
+          0,
+          s < 0 ? 0.46 : 1.86,
+          -0.327,
+          aperture * 0.78,
+          0.093,
+          0.034,
+          "Hinge",
+        );
     }
   }
-  if (d.level === 0) {
+  if (!p.interior && d.level === 0) {
     for (let k = 1; k < 8; k++)
       face.panel(
         "entry.board." + String(k),
@@ -229,8 +286,22 @@ export function storefront(d: Draft, p: TradeProfile) {
       const id = s < 0 ? "parlour.left" : "parlour.right";
       const x = s * w * 0.241,
         span = w * 0.352;
-      light.panel(id + ".jamb", "beam", x, 1.566, 0.008, span + 0.097, 1.287, 0.075, "WindowFrame");
-      light.panel(id + ".light", "glass", x, 1.576, 0.084, span, 1.101, 0, "GlassPane");
+      if (p.interior)
+        openings.push({ u: shelf.x + x - p.houseX, sill: 1.0255, width: span, height: 1.101 });
+      else
+        light.panel(
+          id + ".jamb",
+          "beam",
+          x,
+          1.566,
+          0.008,
+          span + 0.097,
+          1.287,
+          0.075,
+          "WindowFrame",
+        );
+      if (!p.interior)
+        light.panel(id + ".light", "glass", x, 1.576, 0.084, span, 1.101, 0, "GlassPane");
       light.panel(
         id + ".ledger",
         "wood",
@@ -249,8 +320,9 @@ export function storefront(d: Draft, p: TradeProfile) {
       }
     }
   } else {
-    light.panel("shop.case", "beam", 0, 1.586, 0.002, w + 0.14, 1.252, 0.066, "WindowFrame");
-    light.panel("shop.screen", "glass", 0, 1.59, 0.069, w, 1.102, 0, "GlassPane");
+    if (p.interior) openings.push({ u: shelf.x - p.houseX, sill: 1.039, width: w, height: 1.102 });
+    else light.panel("shop.case", "beam", 0, 1.586, 0.002, w + 0.14, 1.252, 0.066, "WindowFrame");
+    if (!p.interior) light.panel("shop.screen", "glass", 0, 1.59, 0.069, w, 1.102, 0, "GlassPane");
     for (let i = 1; i < 5; i++)
       light.panel(
         "shop.mullion." + String(i),
@@ -275,6 +347,17 @@ export function storefront(d: Draft, p: TradeProfile) {
       heel.panel(id + ".cap", "beam", 0, r - 0.123, 0.006, b.width, 0.198, 0.074, "WallPlate");
     }
   }
+  if (p.interior)
+    occupiedWall(
+      new Elevation(d, 0, [p.houseX, 0, front]),
+      "trade",
+      -p.houseWidth / 2,
+      p.houseWidth / 2,
+      0.078,
+      bearingTop,
+      openings,
+      reveal,
+    );
   if (p.sign) tradeSign(d, p);
 
   // High secure ground lights on the service sides. Keep headroom at grade
@@ -287,14 +370,28 @@ export function storefront(d: Draft, p: TradeProfile) {
     ]);
     const span = axis === 2 ? p.houseWidth : p.houseDepth;
     const count = Math.max(2, Math.floor(span / 3.8));
+    const lights: Opening[] = [];
     for (let k = 0; k < count; k++) {
       const id = "service." + String(axis) + "." + String(k),
         u = span * ((k + 0.5) / count - 0.5);
-      side.panel(id + ".trim", "beam", u, 1.736, 0.009, 0.905, 1.111, 0, "WindowFrame");
-      side.panel(id + ".pane", "glass", u, 1.736, 0.018, 0.748, 0.957, 0, "GlassPane");
+      if (p.interior) lights.push({ u, sill: 1.2575, width: 0.748, height: 0.957 });
+      else side.panel(id + ".trim", "beam", u, 1.736, 0.009, 0.905, 1.111, 0, "WindowFrame");
+      if (!p.interior)
+        side.panel(id + ".pane", "glass", u, 1.736, 0.018, 0.748, 0.957, 0, "GlassPane");
       if (d.level < 2)
         side.panel(id + ".bar", "wood", u, 1.736, 0.022, 0.083, 0.962, 0, "WindowFrame");
     }
+    if (p.interior)
+      occupiedWall(
+        side,
+        "service." + String(axis),
+        -span / 2 + (axis === 1 ? reveal : axis === 3 ? 0.2 : 0),
+        span / 2 - (axis === 3 ? reveal : axis === 1 ? 0.2 : 0),
+        0.078,
+        bearingTop,
+        lights,
+        0.2,
+      );
   }
-  if (p.kind === "coaching-inn") storehouse(d, shed);
+  if (p.kind === "coaching-inn") storehouse(d, shed, !!p.interior);
 }

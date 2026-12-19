@@ -1,3 +1,4 @@
+import { course } from "../houses/interior/period";
 import type { Draft, Finish, V } from "../houses/draft";
 import type { TradeProfile } from "./profile";
 
@@ -85,6 +86,95 @@ export class Elevation {
   }
 }
 
+/** A seated light or full-height passage in a straight wall. */
+export interface Opening {
+  /** Centre on the wall tangent. */ readonly u: number;
+  /** Sill in metres above street grade. */ readonly sill: number;
+  /** Glazed span. */ readonly width: number;
+  /** Pane height. */ readonly height: number;
+  /** Omit glazing when inserting the entrance header separately. */ readonly passage?: boolean;
+}
+
+/** @param e - Existing facade board. @param id - Stable row prefix.
+ * @param left - Low station. @param right - High station. @param y - Base.
+ * @param top - Ceiling. @param holes - Lights and passages in tangent coordinates.
+ * @param gauge - Inward thickness. @returns Nothing. Sort by station so
+ * either entrance hand and either inn parlour scheme use the same cuts. */
+export function occupiedWall(
+  e: Elevation,
+  id: string,
+  left: number,
+  right: number,
+  y: number,
+  top: number,
+  holes: readonly Opening[],
+  gauge: number,
+) {
+  const strip = (a: number, b: number, low: number, high: number) => {
+    course(
+      e.d,
+      id + ".fabric",
+      e.axis,
+      e.origin,
+      y < 1 ? "stone" : "plaster",
+      a,
+      b,
+      low,
+      high,
+      gauge,
+    );
+  };
+  let start = left;
+  for (const [i, o] of [...holes].sort((a, b) => a.u - b.u).entries()) {
+    const a = o.u - o.width / 2,
+      b = o.u + o.width / 2;
+    if (a < start - 0.0001 || b > right + 0.0001) throw RangeError("Overlapping trade openings");
+    strip(start, a, y, top);
+    if (!o.passage) {
+      const key = id + ".light" + String(i);
+      strip(a, b, y, o.sill);
+      strip(a, b, o.sill + o.height, top);
+      e.panel(
+        key + ".pane",
+        "glass",
+        o.u,
+        o.sill + o.height / 2,
+        -0.034,
+        o.width,
+        o.height,
+        0.019,
+        "WindowPane",
+      );
+      for (const s of [-1, 1]) {
+        e.panel(
+          key + ".post" + String(s),
+          "beam",
+          o.u + (s * o.width) / 2,
+          o.sill + o.height / 2,
+          -0.08,
+          0.085,
+          o.height + 0.15,
+          0.14,
+          "WindowFrame",
+        );
+        e.panel(
+          key + ".rail" + String(s),
+          "beam",
+          o.u,
+          o.sill + (s > 0 ? o.height : 0),
+          -0.08,
+          o.width - 0.085,
+          0.076,
+          0.14,
+          "WindowFrame",
+        );
+      }
+    }
+    start = b;
+  }
+  strip(start, right, y, top);
+}
+
 /** @param side - Board coordinates. @param p - Derived horizontal proportions.
  * @param id - Unique row name. @param span - Upper storey width incl. jetty.
  * @param n - Structural bays. @param level - Elevation index, starting at one.
@@ -103,6 +193,7 @@ function run(side: Elevation, p: TradeProfile, id: string, span: number, n: numb
   const window = Math.min(plain ? 0.835 : close ? 1.27 : 1.04, pitch * (p.shutters ? 0.39 : 0.54));
   // Edge posts align between floors, even if a shutter is suppressed. The
   // rear and flanks keep the same bays, but drop latch hardware at distance.
+  const holes: Opening[] = [];
   const frame = near ? 0.062 : 0;
   side.panel(id + ".rail", "beam", 0, y + 0.088, 0.008, span, 0.176, frame, "TieBeam");
   side.panel(id + ".sill", "beam", 0, sill - 0.068, 0.012, span, 0.125);
@@ -179,20 +270,23 @@ function run(side: Elevation, p: TradeProfile, id: string, span: number, n: numb
           0.09,
         );
     }
-    // Opaque leaded lights: do not put modern desks and fluorescent ceiling
-    // tiles behind a medieval elevation. The frame physically covers the edges.
-    side.panel(
-      name + ".case",
-      "beam",
-      mid,
-      (head + sill) / 2,
-      0.014,
-      window + 0.14,
-      h + 0.07,
-      near ? 0.041 : 0,
-      "WindowFrame",
-    );
-    side.panel(name + ".pane", "glass", mid, (head + sill) / 2, 0.057, window, h, 0, "GlassPane");
+    // Occupied bays collect apertures before cutting the whole storey. Only
+    // closed fronts need a backing case behind their leaded lights.
+    if (p.interior) holes.push({ u: mid, sill, width: window, height: h });
+    else
+      side.panel(
+        name + ".case",
+        "beam",
+        mid,
+        (head + sill) / 2,
+        0.014,
+        window + 0.14,
+        h + 0.07,
+        near ? 0.041 : 0,
+        "WindowFrame",
+      );
+    if (!p.interior)
+      side.panel(name + ".pane", "glass", mid, (head + sill) / 2, 0.057, window, h, 0, "GlassPane");
     if (!far || (p.shutters && side.axis === 0)) {
       side.panel(name + ".mullion", "trim", mid, sill + h / 2, 0.06, 0.062, h, 0, "WindowFrame");
       if (!plain)
@@ -280,6 +374,10 @@ function run(side: Elevation, p: TradeProfile, id: string, span: number, n: numb
       }
     }
   }
+  if (p.interior) {
+    const edge = span / 2 - (side.axis % 2 ? 0.2 : 0);
+    occupiedWall(side, id, -edge, edge, y, y + p.storeyHeight, holes, 0.2);
+  }
 }
 /** @param d - Current drawing. @param p - Upper stock.
  * @returns Upper plan dimensions; the overhang is measured from the base,
@@ -291,9 +389,10 @@ export function frame(d: Draft, p: TradeProfile) {
   const width = p.houseWidth + 2 * p.jetty,
     depth = p.houseDepth + 2 * p.jetty;
   const h = (p.floors - 1) * r;
-  d.box("frame.infill", "ExteriorWall", "plaster", [x, r + h / 2, z], [width, h, depth], {
-    solid: true,
-  });
+  if (!p.interior)
+    d.box("frame.infill", "ExteriorWall", "plaster", [x, r + h / 2, z], [width, h, depth], {
+      solid: true,
+    });
   const elevations = [
     new Elevation(d, 0, [x, 0, z + depth / 2]),
     new Elevation(d, 1, [x + width / 2, 0, z]),

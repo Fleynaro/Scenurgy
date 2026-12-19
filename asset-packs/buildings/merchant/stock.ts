@@ -32,7 +32,11 @@ function palette(p: TradeProfile) {
     trim: dye(0xbb9a62, 0.62, "timber"),
     roof: dye(p.roofColour, 0.82, "clay"),
     tile: dye(0xad6644, 0.72, "ceramic"),
-    glass: { ...dye(0x35464c, 0.27, "glass"), clearFinish: 0.24 },
+    glass: {
+      ...dye(0x35464c, 0.27, "glass"),
+      clearFinish: 0.24,
+      ...(p.interior && { opacity: 0.41 }),
+    },
     metal: dye(0x3d3a36, 0.52, "metal", 0.74),
     dark: dye(0x352e2c, 0.88, "stone"),
     brick: dye(0xa64f38, 0.72, "ceramic"),
@@ -83,6 +87,7 @@ function publish(d: Draft, p: TradeProfile): GalleryMesh[] {
       return {
         ...range,
         part: part.id,
+        ...(p.interior && { partType: houses.key(part.type) }),
         ...(soft
           ? {}
           : {
@@ -105,7 +110,7 @@ function publish(d: Draft, p: TradeProfile): GalleryMesh[] {
   });
 }
 
-/** One sealed frontage or independent counter. No planner or camera state. */
+/** One optionally occupied frontage or independent counter. No planner or camera state. */
 export class MerchantStock {
   /** @param p - Admitted profile with all dimensions in metres. */
   constructor(readonly p: TradeProfile) {}

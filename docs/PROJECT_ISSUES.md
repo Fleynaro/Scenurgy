@@ -135,6 +135,11 @@ now keeps its 80 mm threshold at the rear of the arch, even with 2.4 m
 of foundation drop. The default remains closed. A three-storey probe
 enters from grade on both door hands and visits the top chamber.
 
+The hill house checkpoint is 9e104f446. [Timber merchants and inns](../asset-packs/buildings/merchant/README.md)
+now admit occupied floors, a stair, guest chambers and a separately entered court store.
+The three-tier pedestrian probes and timber and masonry suites passed 49 tests. Both
+HD pin sheets were inspected after fixing the projecting upper-floor rim.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

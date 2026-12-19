@@ -292,3 +292,39 @@ describe("Period timber street stock", () => {
     expect(() => make("merchant-house", { joinery: "fireglass" })).toThrow(TradeFault);
   });
 });
+
+it("fits private stock above the shop or inn while keeping the open counter independent", () => {
+  for (const kind of ["merchant-house", "coaching-inn"] as const)
+    for (const doorRight of [false, true])
+      for (const joinery of ["plain", "close", "saltire"]) {
+        const inn = kind === "coaching-inn";
+        const p = make(kind, {
+          interior: true,
+          doorRight,
+          joinery,
+          width: inn ? 10.4 : 6.6,
+          depth: inn ? 13 : 8,
+          jetty: doorRight ? 0.26 : 0,
+          display: doorRight,
+        });
+        for (const tier of tiers) {
+          const model = new MerchantStock(p).build(tier);
+          survey(model.meshes);
+          const stock = model.meshes.flatMap((m) => m.surfaces ?? []);
+          expect(
+            stock.some(
+              (r) =>
+                r.part === "entry.leaf" || r.part === "frame.infill" || r.part === "yard.store",
+            ),
+          ).toBe(false);
+          expect(
+            stock.some(
+              (r) => r.partType === "buildings:WindowPane" && r.substance === "buildings:glass",
+            ),
+          ).toBe(true);
+          expect(stock.some((r) => r.part === "yard.base")).toBe(inn);
+        }
+      }
+  expect(() => make("market-stall", { interior: true })).toThrow(TradeFault);
+  expect(() => make("coaching-inn", { interior: 0 })).toThrow(TradeFault);
+});

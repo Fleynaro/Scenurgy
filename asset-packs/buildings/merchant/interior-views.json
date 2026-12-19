@@ -1,0 +1,92 @@
+[
+  {
+    "request": {
+      "id": "trade",
+      "classId": "merchant-house",
+      "providerId": "buildings.merchant",
+      "context": {
+        "era": "medieval"
+      },
+      "params": {
+        "width": 8,
+        "depth": 12,
+        "floors": 3,
+        "interior": true,
+        "jetty": 0.24,
+        "doorRight": false,
+        "storeyHeight": 3.1,
+        "display": true,
+        "awning": true,
+        "joinery": "saltire",
+        "sign": true
+      },
+      "seed": 147
+    },
+    "views": [
+      {
+        "id": "shop",
+        "label": "Street",
+        "description": "Timbered walls",
+        "eye": [-1.6, 1.6, 3.5300000000000002],
+        "target": [0.39, 1.49, -1.2499999999999996],
+        "fov": 1.41,
+        "owners": ["foot.0"]
+      },
+      {
+        "id": "lodging",
+        "label": "Upper storey",
+        "description": "Timber landing",
+        "eye": [2.35, 4.57, 3.8000000000000003],
+        "target": [-1.63, 4.52, 2.3100000000000005],
+        "fov": 1.4,
+        "owners": ["lodging.1.landing"]
+      }
+    ]
+  },
+  {
+    "request": {
+      "id": "trade",
+      "classId": "coaching-inn",
+      "providerId": "buildings.merchant",
+      "context": {
+        "era": "medieval"
+      },
+      "params": {
+        "width": 13,
+        "depth": 16,
+        "floors": 3,
+        "interior": true,
+        "jetty": 0.24,
+        "doorRight": true,
+        "storeyHeight": 3.1,
+        "display": false,
+        "awning": false,
+        "joinery": "close",
+        "sign": true,
+        "yardDepth": 5.5,
+        "laneWidth": 3.1
+      },
+      "seed": 612
+    },
+    "views": [
+      {
+        "id": "shop",
+        "label": "Street",
+        "description": "Timbered walls",
+        "eye": [0.050000000000000044, 1.6, 5.53],
+        "target": [-1.94, 1.49, 0.7500000000000009],
+        "fov": 1.41,
+        "owners": ["foot.0"]
+      },
+      {
+        "id": "lodging",
+        "label": "Upper storey",
+        "description": "Timber landing",
+        "eye": [-3.9000000000000004, 4.57, 5.800000000000001],
+        "target": [0.07999999999999985, 4.52, 4.3100000000000005],
+        "fov": 1.4,
+        "owners": ["lodging.1.landing"]
+      }
+    ]
+  }
+]

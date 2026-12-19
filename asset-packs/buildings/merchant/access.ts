@@ -62,8 +62,8 @@ export function shop(p: TradeProfile) {
 }
 
 /** @param p - Resolved immutable stock; accepts the untagged wire representation too.
- * @returns Local pedestrian obstructions and measured approach anchors. Access
- * ends at the door, not inside a simulated room. Stalls address the counter. */
+ * @returns Local pedestrian obstructions and measured approach anchors. These
+ * coarse anchors yield to measured interior stock during a walk. Stalls address the counter. */
 export function timberAccess(p: GalleryValues) {
   if (
     p.timber !== true ||
@@ -78,15 +78,16 @@ export function timberAccess(p: GalleryValues) {
     if (f.awning) blocks.push(...posts);
     return { blocks, door: { x: shelf.x, z: shelf.z + shelf.depth / 2 } };
   }
-  blocks.push(body, ...cheeks, {
-    x: door.x,
-    z: door.z - reveal + 0.045,
-    width: aperture,
-    depth: 0.09,
-  });
+  if (!f.interior)
+    blocks.push(body, ...cheeks, {
+      x: door.x,
+      z: door.z - reveal + 0.045,
+      width: aperture,
+      depth: 0.09,
+    });
   if (f.display) blocks.push(shelf);
   if (f.kind !== "coaching-inn") return { blocks, door };
-  blocks.push(shed);
+  if (!f.interior) blocks.push(shed);
   const lane = { x: (f.width - f.laneWidth) / 2, z: 0, width: f.laneWidth, depth: f.depth };
   const court = { x: f.houseX + 0.26 * f.houseWidth, z: (f.yardDepth - f.depth) / 2 };
   return { blocks, door, lane, court };

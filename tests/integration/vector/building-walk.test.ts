@@ -802,3 +802,64 @@ it.each([0, 1, 2] as const)(
   },
   30000,
 );
+
+it.each([0, 1, 2] as const)(
+  "walks through the inn to guest rooms and from the lane to the fuel store at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const doorRight = lod !== 1,
+      hand = doorRight ? 1 : -1;
+    const { asset, issue } = await resolve({
+      id: "inn",
+      providerId: "buildings.merchant",
+      classId: "coaching-inn",
+      seed: 872,
+      lod,
+      context: { era: "medieval" },
+      params: {
+        interior: true,
+        width: 10.4,
+        depth: 13,
+        laneWidth: 3.7,
+        yardDepth: 5.3,
+        storeyHeight: 3.65,
+        jetty: 0.26,
+        floors: 3,
+        display: !doorRight,
+        doorRight,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "inn", at: { x: 52, y: 5, z: 65 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const street: DriveGround = {
+      nearby: ground.nearby.bind(ground),
+      sample: (x, z, y) =>
+        ground.sample(x, z, y) ?? { x, y: 5, z, nx: 0, ny: 1, nz: 0, kind: "terrain" },
+    };
+    const at = (x: number, t: number) => ({ x: 52 - 1.85 + hand * x, z: 65 + 4.47 - t });
+    const walk = route(street, at);
+    const from = standAt(street, { ...at(1.6472, -2.61), yaw: Math.PI, y: 5 });
+    if (!from) throw Error("No trade approach");
+    let pose = walk(from, 1.6472, 0.62);
+    for (let f = 1; f <= 2; f++) {
+      pose = walk(pose, -2.1, 0.62);
+      pose = walk(pose, -2.1, 4.38);
+      pose = walk(pose, -1.1, 4.38);
+      pose = walk(pose, -1.1, 0.62);
+      expect(pose.y).toBeCloseTo(5 + 3.65 * f);
+    }
+    pose = walk(pose, -0.1, 0.62);
+    pose = walk(pose, -0.1, 3.2);
+    expect(walk(pose, 1.96, 3.2).y).toBeCloseTo(12.3);
+    const yard = route(street, (x, z) => ({ x: 52 + x, z: 65 + z }));
+    const lane = standAt(street, { x: 52 + 3.35, z: 65 + 6.6, y: 5, yaw: Math.PI });
+    if (!lane) throw Error("Lost service lane");
+    pose = yard(lane, 3.35, 1);
+    pose = yard(pose, 3.35, -3.3);
+    pose = yard(pose, -3.55, -3.3);
+    expect(yard(pose, -3.55, -5.36).y).toBeCloseTo(5.052);
+    ground.dispose();
+  },
+  30000,
+);
