@@ -111,6 +111,9 @@ it.each(variants)("builds working clearances on the service side $serviceSide", 
     ])
       expect(ids.has(key)).toBe(true);
     expect(ids.has("campus.workshop.rib.shutter.1")).toBe(lod === 0);
+    const moulds = [...ids].filter(id => id.includes(".relief.") && id.startsWith("campus.fence."));
+    expect(moulds.length > 0).toBe(params.fenceStock === "precast" && lod < 2);
+    expect(moulds.some(id => id.includes(".crest"))).toBe(params.fenceStock === "precast" && lod === 0);
     expect(ids.has("campus.fence.post.road.first")).toBe(true);
     expect(ids.has("campus.fence.post.rail.first")).toBe(true);
     const gateEdge = new Set<number>();
@@ -156,6 +159,7 @@ it("keeps historical dimensions, variants and empty extension defaults", async (
           "fenceStock",
           "servicePitch",
           "laydownFill",
+          "panelRelief",
         ].includes(key),
     ),
   );

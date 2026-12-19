@@ -1,3 +1,4 @@
+import { castPanelMould } from "../fence/precast";
 import { addLaydown } from "./laydown";
 import type { Assembly } from "../construction/assembly";
 import type { V } from "../construction/frame";
@@ -12,6 +13,7 @@ export const serviceControls = {
   serviceSpan: range("Service wing beyond shed", 32, 25, 40, 0.5, "m", "Site"),
   gateStation: range("Service gate longitudinal station", -10.5, -13, -8, 0.1, "m", "Site"),
   fenceStock: stockChoice("Perimeter panels", "steel", "precast"),
+  panelRelief: range("Cast fence relief depth", 0.045, 0, 0.055, 0.005, "m", "Site"),
   laydownFill: range("Outdoor track stock coverage", 0.82, 0, 1, 0.01, "", "Site"),
   servicePitch: range("Workshop roof pitch", 0.2, 0.08, 0.32, 0.01, "", "Site"),
 };
@@ -131,7 +133,7 @@ function perimeter(w: Assembly, p: Site, s: Survey) {
       "campus.fence",
       "post",
       id,
-      precast && !gate ? "stone" : "trim",
+      precast && !gate ? "concrete" : "trim",
       point(s, u, (postHeight - p.foundation) / 2, z),
       [size, postHeight + p.foundation, size],
     );
@@ -168,11 +170,12 @@ function perimeter(w: Assembly, p: Site, s: Survey) {
       const group = "campus.fence." + id + "." + i,
         t = (i + 0.5) / bays;
       const bottom = precast ? 0.09 : 0.17;
+      const streetFace = (id.startsWith("road.") || id.startsWith("rail.")) && p.panelRelief > 0 && panelLength > 1.24;
       w.box(
         group,
         "shield",
         "panel",
-        precast ? "stone" : "metal",
+        precast ? (streetFace ? "joint" : "concrete") : "metal",
         sample(t, (height + bottom) / 2),
         dims(panelLength, height - bottom, precast ? 0.095 : 0.048),
       );
@@ -185,7 +188,27 @@ function perimeter(w: Assembly, p: Site, s: Survey) {
         dims(panelLength, 0.067, 0.115),
       );
       if (precast) {
-        // Three cast sections: exposed horizontal joins read from the street.
+        // Front and side returns face the rail/street approaches. Rear service walls
+        // keep the plain shuttered finish; narrow jambs cannot fit a full mould.
+        if (streetFace) {
+          // Recesses expose weather-darkened concrete, never a texture of the pattern.
+          // Cast only the outward face: the formwork back of a real panel is flat.
+          const cols = enclosed < 250 && panelLength >= 2.12 ? 3 : 2;
+          const rows = enclosed < 250 ? 2 : 1;
+          const pitch = (panelLength - 0.18) / cols, fieldHeight = (height - bottom - 0.28) / rows;
+          const normal = (x: number, y: number, n: number): V => {
+            const pos = sample(t + x / length, y);
+            return [pos[0] - dz / length * n, pos[1], pos[2] + s.side * du / length * n];
+          };
+          for (let col = 0; col < cols; col++) for (let row = 0; row < rows; row++) {
+            const along = (col - (cols - 1) / 2) * pitch;
+            const y = bottom + 0.14 + (row + 0.5) * fieldHeight;
+            castPanelMould(w, { panelThickness: 0.095, panelRelief: p.panelRelief, seed: i },
+              group, -s.side, along, y, pitch, fieldHeight, col + "." + row, normal, 0);
+          }
+          continue;
+        }
+        // Plain cast sections have exposed horizontal construction joints.
         for (const fraction of castJoints)
           w.box(
             group,

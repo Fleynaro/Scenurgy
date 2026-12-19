@@ -157,6 +157,9 @@ export async function depotAsset(input: PageInput, site: Depot) {
     params: { width, depth, foundation: Math.round((roadY - minBearing + 0.01) * 100) / 100,
       ...(site.campus && { campus: true, serviceSide: site.campus.serviceSide,
         serviceSpan: site.campus.serviceSpan, gateStation: site.campus.gateStation,
+        // Repair districts more often retain heavy precast enclosure sections;
+        // lighter service yards more often use folded sheet. Neither is mandatory.
+        fenceStock: dice(input.map.seed, id + ":perimeter-stock") < (context.landUse === "industrial" ? 0.78 : 0.38) ? "precast" : "steel",
         // A service-only yard need not stock the same rail lengths as a busy repair depot.
         laydownFill: Math.round(100 * (context.industry ?? 0.65) * (0.64 + 0.36 * dice(input.map.seed, id + ":outdoor-stock"))) / 100 }),
     },

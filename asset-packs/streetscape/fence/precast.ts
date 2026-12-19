@@ -11,7 +11,7 @@ export type IndustrialFence = Values<typeof industrialControls>;
 /** Real overlaps in metres, not surface decals. One form is drawn at the
  * front (+Z of each local bay); the same physical stock can be cast on both faces. */
 const embed = 0.004;
-const draft = 0.69; // Most of the relief remains in the Mid face; see casting().
+const draft = 0.69; // Most of the relief remains in the Mid face; see castPanelMould().
 
 /** Draw the post from its surveyed foot upward, never tilt the gravity axis.
  * @param w - Native analytical assembly. @param p - Admitted fixture controls.
@@ -41,8 +41,8 @@ function pier(w: Assembly, p: IndustrialFence, id: string, foot: V, angle: numbe
  * @param id - Grid address, independently of LOD and triangle order.
  * @param point - Sheared local bay frame, as used by the monolithic backing slab.
  * @param grade - Actual rise over horizontal length, not a global terrain estimate. */
-function casting(
-  w: Assembly, p: IndustrialFence, group: string, face: number, x: number, y: number,
+export function castPanelMould(
+  w: Assembly, p: Pick<IndustrialFence, "panelThickness" | "panelRelief" | "seed">, group: string, face: number, x: number, y: number,
   sizeX: number, sizeY: number, id: string, point: (x: number, y: number, n: number) => V,
   grade: number,
 ) {
@@ -114,7 +114,7 @@ function slab(w: Assembly, p: IndustrialFence, a: V, b: V, i: number) {
   const dy = (height - plinth - lintel) / p.panelRows;
   for (let r = 0; r < p.panelRows; r++) for (let c = 0; c < p.panelColumns; c++) {
     for (const side of p.reverseRelief ? [1, -1] : [1])
-      casting(w, p, id, side, rim + (c + 0.5) * dx, plinth + (r + 0.5) * dy,
+      castPanelMould(w, p, id, side, rim + (c + 0.5) * dx, plinth + (r + 0.5) * dy,
         dx, dy, String(r) + "." + String(c), point, grade);
   }
 }

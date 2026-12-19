@@ -73,6 +73,8 @@ it("places the signed industrial tram campus inside a populated city with public
     assert.equal(depot.context?.landUse, "industrial");
     assert.equal(depot.params?.serviceSide, 1);
     assert.equal(depot.params?.serviceSpan, 40);
+    assert.equal(depot.params?.fenceStock, "precast");
+    assert.equal(depot.meshes.some(m => m.surfaces?.some(s => s.part.includes(".relief."))), lod < 2);
     assert(depot.meshes.some(m => m.surfaces?.some(s => s.part.startsWith("campus.laydown.base."))));
     assert.equal(depot.params?.gateStation, -10.5);
     assert.equal(tee.params?.exits, 3);
@@ -113,7 +115,7 @@ it("fits the opposite working flank and a smaller workshop parcel in a second na
   // Move the entire design relative to the signed page grid and pull the
   // public frontage closer: a 40 m site would leave no room for its T.
   const features = map.features.map(f => f.kind === "point" ? f : {
-    ...f, points: f.points.map(({ x, z }) => ({ x: -74 - x + (f.id === "Plant-road" ? 6 : 0), z: z - 240 })),
+    ...f, ...(f.id === "Service-zone" ? { context: { landUse: "service" as const, density: .58, centrality: .24 } } : {}), points: f.points.map(({ x, z }) => ({ x: -74 - x + (f.id === "Plant-road" ? 6 : 0), z: z - 240 })),
   });
   const at = { x: -37, z: -73 };
   const bounds = { min: { x: -112, z: -122 }, max: { x: 14, z: -48 } };
@@ -127,6 +129,8 @@ it("fits the opposite working flank and a smaller workshop parcel in a second na
   assert(distance(depot.at, at) < .001 && drive.at.x < depot.at.x);
   assert.equal(depot.params?.serviceSide, -1);
   assert.equal(depot.params?.serviceSpan, 32);
+  assert.equal(depot.params?.fenceStock, "steel");
+  assert(!depot.meshes.some(m => m.surfaces?.some(s => s.part.includes(".relief."))));
   assert(depot.meshes.some(m => m.surfaces?.some(s => s.part.startsWith("campus.laydown.base."))));
   assert.equal(drive.params?.width, 6.4);
   assertGauge(lead, newDoor); assertGauge(depot, newDoor, true);

@@ -40,7 +40,8 @@ The optional site wing is chosen by the world planner, not by the model. A road-
 | `serviceSide` | +1 | −1/+1 places the whole wing left/right in the shed rail frame |
 | `serviceSpan` | 32 m | 25–40 m beyond the hall wall, independent of hall width |
 | `gateStation` | −10.5 m | −13…−8 m longitudinally; compact catalogue lengths clamp placement inside the nearest corner |
-| `fenceStock` | Steel | Sheet steel with reinforcing folds, or shorter precast panels with horizontal joints |
+| `fenceStock` | Steel | Sheet steel with reinforcing folds, or shorter reinforced-concrete panels with real cast relief on the approach edges and horizontal joints away from the street |
+| `panelRelief` | 0.045 m | Mould depth of precast panels facing street and tram approaches (0 leaves plain joints); ignored by sheet steel |
 | `laydownFill` | 0.82 | Fraction of the usable frontage requested for outdoor track stock (0 disables storage) |
 | `servicePitch` | 0.20 | 0.08–0.32 m/m for the brick workshop only; parts warehouse keeps its flat roof |
 
@@ -50,7 +51,9 @@ The [outdoor store](laydown.ts) measures the strip between the side drive and th
 
 World Editor, Mid/HD: [wide right-hand repair site, seed 39](rail-store-wide.jpg) and [compact mirrored site, seed 162](rail-store-compact.jpg). Both are generated, not standalone Models renders; the private drive and signed track lead retain their original widths.
 
-For an unusually large perimeter, folded rib spacing grows with perimeter and only the central seam survives on the largest precast panels. Structural shapes and gates stay exact within the ordinary builder budget. Near retains folded panels, hardware, loading lights and stock; Mid drops fine ribs and cable drums; Far retains enclosure, roof/wall shapes, loading lane and all external gate shapes. The factory pieces carry separate semantics (masonry, trim, deck, shutter, glazing, bumper, fence panel, stock rack and paving). The same existing material providers are used at each LOD without baked light. The last two [Babylon inspection recipes](inspection.json) show the steel and precast configurations from their service sides. Native checks: `npx vitest run tests/integration/assets/tram-depot.test.ts tests/integration/assets/tram-depot-campus.test.ts`.
+For an unusually large perimeter, folded rib spacing grows with perimeter and wide precast grounds use fewer outward cast fields. Structural shapes and gates stay exact within the ordinary builder budget. Near retains folded panels, hardware, loading lights and stock; Mid drops fine ribs and cable drums; Far retains enclosure, roof/wall shapes, loading lane and all external gate shapes. The factory pieces carry separate semantics (masonry, trim, deck, shutter, glazing, bumper, fence panel, stock rack and paving). The same existing material providers are used at each LOD without baked light. The last two [Babylon inspection recipes](inspection.json) show the steel and precast configurations from their service sides. Native checks: `npx vitest run tests/integration/assets/tram-depot.test.ts tests/integration/assets/tram-depot-campus.test.ts`.
+
+World Editor fence comparison, Mid/HD: [industrial repair campus in precast concrete, seed 39](fence-industrial.jpg), [municipal service campus in folded sheet steel, seed 162](fence-service.jpg). The planner weights the two stocks by workplace and district; neither stock is exclusive to a zone. Both retain an uninterrupted road entrance and a separate tram throat. The cast road-facing bays have physical raised cells and weathered joints, with a flat formwork back.
 
 ## Evidence
 
