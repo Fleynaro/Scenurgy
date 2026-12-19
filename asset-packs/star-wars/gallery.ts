@@ -13,7 +13,7 @@ import { escapeGalleryCards } from "./levels/invisible-hand/escape-pod-gallery";
 import { escapePodSceneGallery } from "./levels/invisible-hand/escape-pod-gallery/scene/gallery";
 import { escapePodCards } from "./props/invisible-hand/escape-pod-hatch";
 import { bridgeShellCards } from "./levels/invisible-hand/command-bridge";
-import { commandBridgeSceneGallery } from "./levels/invisible-hand/command-bridge/scene/gallery";
+import { grievousBridgeGallery } from "./levels/invisible-hand/grievous-bridge/gallery";
 import { bridgeFittingCards } from "./props/invisible-hand/command-bridge-fittings";
 import { mainHangarCards } from "./levels/invisible-hand/main-hangar";
 import hangarDeck, { hangarDeckCards } from "./levels/invisible-hand/main-hangar-deck";
@@ -148,7 +148,7 @@ const cards: readonly GalleryBuilder[] = [
   ...theedCityCards,
   generalsQuartersGallery,
   observationRouteGallery,
-  commandBridgeSceneGallery,
+  grievousBridgeGallery,
   escapePodSceneGallery,
   ...escapeGalleryCards,
   ...onDeck(escapePodCards(starWarsManifest)),

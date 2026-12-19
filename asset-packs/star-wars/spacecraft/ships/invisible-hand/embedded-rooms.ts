@@ -1,6 +1,10 @@
 import type { GalleryMesh, GalleryStage } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { HandParameters } from "./parameters";
+import {
+  grievousBowCamera,
+  grievousCrossDeckCamera,
+} from "../../../levels/invisible-hand/grievous-bridge/cameras";
 
 type Detail = 0 | 1 | 2;
 type Shape = Pick<HandParameters, "beam" | "length" | "bridgeHeight">;
@@ -53,13 +57,16 @@ function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
  * eye and stage; it cannot unload a different room or resurrect stock panes. */
 export async function buildHandRooms(lod: Detail, p: Shape): Promise<GalleryMesh[]> {
   const [grievous, dooku, pods] = await Promise.all([
-    import("../../../levels/invisible-hand/command-bridge/scene").then((m) =>
-      m.buildCommandBridgeScene(lod, {
-        shell: { cutaway: false, spaceView: false, sealed: true },
-      }),
+    import("../../../levels/invisible-hand/grievous-bridge").then((m) =>
+      m.buildGrievousBridge(lod),
     ),
     import("../../../levels/invisible-hand/generals-quarters/assemble").then((m) =>
-      m.buildGeneralsQuarters(lod, { ...handSalonFixture, approach: false, cutaway: false, stars: false }),
+      m.buildGeneralsQuarters(lod, {
+        ...handSalonFixture,
+        approach: false,
+        cutaway: false,
+        stars: false,
+      }),
     ),
     import("../../../levels/invisible-hand/escape-pod-gallery/scene").then((m) =>
       m.buildEscapePodScene(lod, { corridor: { bays: 3 }, cutaway: false }),
@@ -96,6 +103,18 @@ const views: Record<HandRoom, [Vec3, Vec3]> = {
 };
 /** Both ends are room-relative; this also follows edited flagship dimensions. */
 export function handRoomStage(room: HandRoom, p: Shape, bow = false): GalleryStage {
+  if (room === "grievous") {
+    const [x, y, z, a, b, c, fov] = bow ? grievousBowCamera : grievousCrossDeckCamera;
+    const eye = handRoomPoint(room, [x, y, z], p);
+    const target = handRoomPoint(room, [a, b, c], p);
+    return {
+      profile: "interior",
+      sky: "stars",
+      floor: "none",
+      camera: [...eye, ...target, fov],
+      lights: [{ at: eye, color: 0xbbccea, range: 20, intensity: 0.6 }],
+    };
+  }
   const forward: [Vec3, Vec3] =
     room === "dooku"
       ? [

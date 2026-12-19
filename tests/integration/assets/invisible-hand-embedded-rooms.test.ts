@@ -23,7 +23,7 @@ function firstStock(
 ) {
   const [x, y, z] = eye as readonly [number, number, number];
   const draws = meshes
-    .filter((m) => ((m.opacity ?? 1) < 0.99) === glass && !m.background)
+    .filter((m) => (m.opacity ?? 1) < 0.99 === glass && !m.background)
     .map((m) => {
       const pos = m.positions.slice();
       for (let i = 0; i < pos.length; i += 3) {
@@ -59,6 +59,18 @@ describe("Invisible Hand embedded Levels", () => {
       const grievous = await hand.build({ ...base, ...p, lod, interiorView: "grievous-bow" });
       const dooku = await hand.build({ ...base, ...p, lod, interiorView: "dooku-bow" });
       const result = [grievous, dooku];
+      // The real embedded camera looks through a physical translucent pane.
+      // An empty aperture or leftover opaque cover is not a valid preview.
+      const camera = grievous.stage?.camera;
+      if (!camera) throw Error("Missing Grievous bow camera");
+      const [x, y, z, tx, ty, tz] = camera;
+      const dx = (tx - x) / (tz - z),
+        dy = (ty - y) / (tz - z);
+      const glass = firstStock(grievous.meshes, [x, y, z], dx, dy, -1, true);
+      expect(glass?.part).toContain("interior.grievous.grievous.structure.glass");
+      expect(glass?.height).toBeGreaterThan(z + 0.6);
+      const opaqueAhead = firstStock(grievous.meshes, [x, y, z], dx, dy);
+      expect(opaqueAhead?.part.startsWith("interior.grievous.")).not.toBe(true);
       for (const [id, ymin, ymax, zmin, zmax] of [
         ["grievous", 38, 47, 345, 375],
         ["dooku", 193, 210, -378, -331],
@@ -163,10 +175,23 @@ describe("Invisible Hand embedded Levels", () => {
 it("sees actual fitted salon furniture through the exterior pressure glass at Near", async () => {
   const { hand, base } = await mountedCard();
   const p = { length: 1088, beam: 100, bridgeHeight: 100 };
-  const gallery = await hand.build({ ...base, ...p, embeddedLevels: true, interiorView: "exterior" });
+  const gallery = await hand.build({
+    ...base,
+    ...p,
+    embeddedLevels: true,
+    interiorView: "exterior",
+  });
   const eye = handRoomPoint("dooku", [38, 12, 57], p);
   const hits = [];
-  for (const [x, y, z] of [[0, 0, 11], [3, 0, 12], [0, 0.45, 13], [-5, 0.6, 12], [2, 1, 10], [4, 1, 7], [0, 1, 6]] as const) {
+  for (const [x, y, z] of [
+    [0, 0, 11],
+    [3, 0, 12],
+    [0, 0.45, 13],
+    [-5, 0.6, 12],
+    [2, 1, 10],
+    [4, 1, 7],
+    [0, 1, 6],
+  ] as const) {
     const target = handRoomPoint("dooku", [x, y, z], p);
     const dx = (target[0] - eye[0]) / (target[2] - eye[2]);
     const dy = (target[1] - eye[1]) / (target[2] - eye[2]);
@@ -175,34 +200,83 @@ it("sees actual fitted salon furniture through the exterior pressure glass at Ne
     if (pane && stock && pane.height > stock.height && pane.part.startsWith("interior.dooku."))
       hits.push(stock.part);
   }
-  expect(hits.filter(part => /^interior\.dooku\./.test(part)).length).toBeGreaterThanOrEqual(2);
-  expect(hits.some(part => /chair|deck|floor|table|console/i.test(part))).toBe(true);
+  expect(hits.filter((part) => /^interior\.dooku\./.test(part)).length).toBeGreaterThanOrEqual(2);
+  expect(hits.some((part) => /chair|deck|floor|table|console/i.test(part))).toBe(true);
 }, 30000);
 
-it.each(["near", "mid", "far"])("does not cap or enter the aft salon threshold at %s", async (lod) => {
-  const { hand, base } = await mountedCard();
-  const p = { length: 1088, beam: 100, bridgeHeight: 100 };
-  const full = await hand.build({ ...base, ...p, lod, embeddedLevels: true, interiorView: "exterior" });
-  // Restrict the witness to original ship stock and the real Levels bulkhead.
-  // Furnishings inside the salon can obstruct farther away, not at its throat.
-  const meshes = full.meshes.filter(m => !m.part.startsWith("interior.")
-    || m.part.startsWith("interior.dooku."));
-  const tests = [-0.85, 0, 0.85].flatMap(x => [3.0, 3.8, 4.65, 5.3].map(y => [x,y] as const));
-  const stop = handRoomPoint("dooku", [0,0,-12.5], p)[2];
-  const traversable = (candidate: readonly GalleryMesh[]) =>
-    tests.every(([x,y]) => {
-      const eye = handRoomPoint("dooku", [x,y,-15.1], p);
-      const obstruction = firstStock(candidate, eye, 0.007, -0.003);
-      return obstruction === undefined || obstruction.height > stop;
+it.each(["near", "mid", "far"])(
+  "does not cap or enter the aft salon threshold at %s",
+  async (lod) => {
+    const { hand, base } = await mountedCard();
+    const p = { length: 1088, beam: 100, bridgeHeight: 100 };
+    const full = await hand.build({
+      ...base,
+      ...p,
+      lod,
+      embeddedLevels: true,
+      interiorView: "exterior",
     });
-  expect(traversable(meshes)).toBe(true);
-  // A cap just on the inside fails immediately, even when a raised camera
-  // could angle around it. Negative witness mimics the earlier stock end plate.
-  const points = [[-1.6,2.7,-13.6],[1.6,2.7,-13.6],[1.6,6.1,-13.6],[-1.6,6.1,-13.6]] as const;
-  const blocker: GalleryMesh = {
-    part: "stock", material: "steel", color: [0.3,0.3,0.3], roughness: 0.6,
-    positions: new Float32Array(points.flatMap(q => handRoomPoint("dooku", q, p))),
-    indices: Uint16Array.of(0,1,2,0,2,3),
-  };
-  expect(traversable([...meshes,blocker])).toBe(false);
-}, 30000);
+    // Restrict the witness to original ship stock and the real Levels bulkhead.
+    // Furnishings inside the salon can obstruct farther away, not at its throat.
+    const meshes = full.meshes.filter(
+      (m) => !m.part.startsWith("interior.") || m.part.startsWith("interior.dooku."),
+    );
+    const tests = [-0.85, 0, 0.85].flatMap((x) =>
+      [3.0, 3.8, 4.65, 5.3].map((y) => [x, y] as const),
+    );
+    const stop = handRoomPoint("dooku", [0, 0, -12.5], p)[2];
+    const traversable = (candidate: readonly GalleryMesh[]) =>
+      tests.every(([x, y]) => {
+        const eye = handRoomPoint("dooku", [x, y, -15.1], p);
+        const obstruction = firstStock(candidate, eye, 0.007, -0.003);
+        return obstruction === undefined || obstruction.height > stop;
+      });
+    expect(traversable(meshes)).toBe(true);
+    // A cap just on the inside fails immediately, even when a raised camera
+    // could angle around it. Negative witness mimics the earlier stock end plate.
+    const points = [
+      [-1.6, 2.7, -13.6],
+      [1.6, 2.7, -13.6],
+      [1.6, 6.1, -13.6],
+      [-1.6, 6.1, -13.6],
+    ] as const;
+    const blocker: GalleryMesh = {
+      part: "stock",
+      material: "steel",
+      color: [0.3, 0.3, 0.3],
+      roughness: 0.6,
+      positions: new Float32Array(points.flatMap((q) => handRoomPoint("dooku", q, p))),
+      indices: Uint16Array.of(0, 1, 2, 0, 2, 3),
+    };
+    expect(traversable([...meshes, blocker])).toBe(false);
+  },
+  30000,
+);
+
+/** One true plinth protrusion used to surface inside the lower pilot deck
+ * under the centre chair. Reject the old drawing on every ship LOD. */
+it.each(["near", "mid", "far"])(
+  "keeps the forecastle below the fitted pilot deck at %s",
+  async (lod) => {
+    const { hand, base } = await mountedCard();
+    const p = { length: 1088, beam: 100, bridgeHeight: 100 };
+    const output = await hand.build({ ...base, ...p, lod, embeddedLevels: true });
+    const [x, floor, z] = handRoomPoint("grievous", [0, -1.5, 5.4375], p);
+    const hull = output.meshes.filter((m) => !m.background && !m.part.startsWith("interior."));
+    const witness = axisHit(
+      hull.map((m) => ({
+        part: m.part,
+        appearance: m.material,
+        mesh: m,
+        range: { firstIndex: 0, indexCount: m.indices.length },
+      })),
+      x,
+      z,
+      1,
+      1,
+      floor + 1,
+    );
+    expect(witness?.part).toBe("hull");
+    expect(witness?.height).toBeLessThan(floor - 0.05);
+  },
+);
