@@ -2,6 +2,11 @@ import {observedCard,Survey,type XYZ,type XZ,type Ink,type LOD} from "../../../.
 import source from "./g1580395064.source.json";
 
 export const slobodskaya885=source;
+export const slobodskaya885NorthEvidence={
+ edge:5,
+ stations:["1408454124_648965967_23_1758790629","1408451905_648964934_23_1758789075"],
+ note:"Both public views show only the upper lining; the lower facade is obscured by trees.",
+} as const;
 type Box=readonly [number,number,number,number];
 const cell="x5-z2", root="kondratovo.slob885.g1580395064.";
 const up:XYZ=[0,1,0];
@@ -15,17 +20,20 @@ export const slobodskaya885Bounds:Readonly<Record<string,Box>>=Object.freeze({
 const direction=Math.sign(ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length]!;return s+p[0]*q[1]-p[1]*q[0];},0));
 
 /** Lower brown cladding, stepped white upper lining and dark glazed wall bays.
- * Stations on the public street see sides 3 and 4; the other sides are plain massing. */
+ * Street views support sides 3 and 4; two more views support only upper side 5. */
 type Bay=readonly [number,number,number,number,number,number];
 const bays:Readonly<Record<number,readonly Bay[]>>={
  3:[[.026,.117,6.12,7.77,1,1],[.126,.238,5.90,7.69,2,1],[.564,.697,6.07,8.06,2,1],[.790,.915,2.77,4.42,2,1]],
  4:[[.213,.475,2.10,4.61,3,1],[.596,.697,2.65,4.74,1,2],[.851,.942,4.09,4.54,1,1],
     [.297,.486,6.22,8.20,2,1],[.605,.691,6.16,9.12,1,2],[.877,.953,7.71,8.16,1,1]],
+ 5:[[.170,.224,8.85,10.25,1,1],[.306,.388,8.67,10.25,1,1],[.498,.580,8.68,10.27,1,1],
+    [.688,.754,8.67,10.25,1,1],[.882,.946,8.92,10.38,1,1]],
 };
 type Segment=readonly [number,number,number,number];
 const upper:Readonly<Record<number,readonly Segment[]>>={
  3:[[0,1,6.28,5.61]],
  4:[[0,.284,6.15,6.15],[.284,.513,6.15,6.39],[.513,.714,7.96,8.31],[.714,1,8.31,8.46]],
+ 5:[[0,1,8.44,8.13]],
 };
 function draw(s:Survey,local:boolean,detailed:boolean){
  const o=local?origin:[0,0];
@@ -75,6 +83,21 @@ function draw(s:Survey,local:boolean,detailed:boolean){
     for(let p=1;p<ny;p++){const h=mix(y,t,p/ny);q("rail"+j,"darkWindowMeetingRail","black",a,b,h-.029,h+.029,.063);}
    }
    windows++;
+  }
+  if(i===5){
+   // The shallow exterior box and panel joints are visible above the trees.
+   // No electrical routing, ductwork or undocumented openings are inferred.
+   const t:XZ=[dx/l,dz/l],nn:XZ=[n[0],n[2]];
+   s.box(k+".northAirHousing","witnessedExteriorUnitHousing","chalk",P(.095,9.72,.126),t,nn,.67,.61,.27);
+   if(s.lod==="near"){
+    q("northAirShadow","observedDarkHousingFront","shopCharcoal",.075,.114,9.51,9.91,.263);
+    for(const [j,u] of [.143,.265,.452,.633,.797,.976].entries()){
+     const top=Math.min(yAt(u)-.14,10.66);
+     q("northPanelJoint"+j,"finePanelJoint","sill",u-.00085,u+.00085,8.46-.31*u,top,.009);
+    }
+    const cut=[0,.164,.228,.301,.392,.492,.585,.684,.758,.877,.950,1];
+    for(let j=1;j<cut.length;j+=2)q("northHorizontalJoint"+j,"finePanelJoint","sill",cut[j-1]!,cut[j]!,9.39,9.413,.009);
+   }
   }
   if(i===4){
    // The photographed round gable vent is a static external inset, not a hollow interior.
