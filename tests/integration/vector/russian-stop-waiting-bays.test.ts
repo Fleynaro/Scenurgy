@@ -204,7 +204,7 @@ for (const { map, page, closed, at, id, roadPage } of fixtures)
 it("does not add any furniture or rotate the screen without a fitted host", async () => {
   const open = createResolver([], { domain: "exterior" });
   const request = {
-    context: { region: "russia", era: "modern" },
+    context: { region: "russia", era: "modern" } as const,
     lod: 1 as const,
     streetside: "platform" as const,
     seed: 114,

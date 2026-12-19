@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { checkedGalleryValues, type GalleryMesh } from "@scenurgy/asset-sdk";
+import { checkedGalleryValues, type GalleryMesh, type GalleryValues } from "@scenurgy/asset-sdk";
 import { decodeHistoric, surveyHistoric } from "@scenurgy/russia-pack";
 import gallery from "@scenurgy/russia-pack/gallery";
 import {
@@ -174,7 +174,7 @@ it("retains narrow, short, nonretail, and damaged masonry bays", () => {
     { missing: 1 },
     { shattered: 1 },
   ] as const) {
-    const source = { ...value, ...policy };
+    const source: GalleryValues = { ...value, ...policy };
     // Gallery-only values must not enter the signed native recipe.
     const { seed: _, lod: __, destructible: ___, ...pins } = source;
     const base = decodeHistoric(pins);

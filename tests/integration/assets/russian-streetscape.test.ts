@@ -50,9 +50,10 @@ const middle = (v: readonly number[]) => (Math.max(...v) + Math.min(...v)) / 2;
 
 it("sets style by stable district while preserving country, historical, explicit and semantic choices", () => {
   const request = { classId: "traffic-sign", params: { symbol: "crosswalk", size: 0.68 } };
+  const { region: _knownRegion, ...unspecified } = modern;
   for (const place of [
     { ...modern, region: "usa" },
-    { ...modern, region: undefined },
+    unspecified,
     { ...modern, era: "medieval" },
   ])
     expect(russianStreets(place, request)).toBe(request);
@@ -133,12 +134,15 @@ it("keeps the original generic crossing byte-identical with the retained v1.6.0 
   const old = streetscape.retained.find((x) => x.manifest.version === "1.6.0");
   const live = fixtures.find((x) => x.id === "traffic-sign");
   if (!old || !live) throw Error("Missing edition or current sign");
+  const current = live.mechanical.parse({});
+  if (!("crossingBack" in current && "crossingMirror" in current && "priorityKeyline" in current))
+    throw Error("The current sign does not expose crossing controls");
   const {
     crossingBack: _back,
     crossingMirror: _mirror,
     priorityKeyline: _line,
     ...generic
-  } = live.mechanical.parse({});
+  } = current;
   const palette = live.native.buildNative({}, 1).palette;
   expect([_back, _mirror, _line]).toEqual(["legacy", false, false]);
   for (const [i, lod] of lods.entries()) {

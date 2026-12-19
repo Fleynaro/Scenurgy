@@ -50,7 +50,8 @@ it.each(variants)("builds working clearances on the service side $serviceSide", 
   const parts = new Map(c.parts.map((p) => [p.id, p]));
   const footprints = c.colliders.map((hit) => {
     const centre = parts.get(hit.part)!.pose.position;
-    if (hit.shape.kind !== "box") throw Error("Unexpected shaped depot collider");
+    if (hit.response === "none" || hit.shape.kind !== "box")
+      throw Error("Unexpected depot collider");
     const [u, y, z] = centre,
       [a, b, d] = hit.shape.size;
     return {
