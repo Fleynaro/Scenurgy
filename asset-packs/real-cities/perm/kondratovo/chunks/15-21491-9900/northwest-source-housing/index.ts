@@ -4,6 +4,7 @@ import {kamskayaWestCourtEvidence} from "../kamskaya-2292009-west-approach";
 import {drawKamskayaBrickWalkUp} from "../kamskaya-2292009-west-approach/housing-105866823";
 import {drawKamskayaSouthFrontage} from "../kamskaya-south-frontages/index";
 import {kamskayaSouthGapEvidence} from "../kamskaya-south-gap/index";
+import {drawKirovaGrayCorner} from "../kirova-gray-corner";
 import {drawKirovaOrangeCorner} from "../kirova-orange-corner/index";
 import {kamskayaKirovaEvidence} from "../kamskaya-kirova-mouth/index";
 import {drawSouthKamskayaMarket} from "../south-kamskaya-market/index";
@@ -80,6 +81,7 @@ function draw(d:Survey,id:string,envelope:Envelope,origin:XZ,planOnly:boolean){
  if(!planOnly&&drawKamskayaNorthPair(d,id,envelope,origin))return;
  if(!planOnly&&drawKamskayaBrickWalkUp(d,id,envelope,origin))return;
  if(!planOnly&&drawKamskayaSouthFrontage(d,id,envelope,origin))return;
+ if(!planOnly&&drawKirovaGrayCorner(d,id,envelope,origin))return;
  if(!planOnly&&drawKirovaOrangeCorner(d,id,envelope,origin))return;
  if(!planOnly&&drawSouthKamskayaMarket(d,id,envelope,origin))return;
  if(!planOnly&&drawWestKamskayaObservedFrontage(d,id,envelope,origin))return;
