@@ -72,6 +72,7 @@ export const swatches = {
   stillWaterLayout:[0x58777d,"glass",.32,0,"water"],
   eastCourtRubber:[0x793f38,"asphalt",.97,0,"rubber"],
   roadsideTurf:[0x5d6c3d,"turf",.94,0,"soil"], vergeDirtTread:[0x796d56,"stone",.979,0,"soil"],
+  raduzhnayaMouthGravel:[0x898273,"stone",.97,0,"soil"], raduzhnayaLocalGravel:[0x817766,"stone",.98,0,"soil"],
   roadWingTarmac:[0x6c6a65,"asphalt",.94,0,"asphalt"],
   roadPaintBrightYellow:[0xd7ae5b,"marking",.85,0,"paint"],
   roadPaintErodedYellow:[0xa89a78,"marking",.92,0,"paint"],

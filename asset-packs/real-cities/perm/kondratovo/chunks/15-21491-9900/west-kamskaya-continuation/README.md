@@ -4,7 +4,7 @@ The confirmed MapToGame page 15/21490/9901 contains the next uninterrupted
 class-6 fragment of the same original road ID 13565979. Its north cap differs
 by 40 mm from the already drawn end; the full-width pavement cap alone is
 filled, with both axes unchanged. Seven native or mm-scale side contacts
-are recorded but not drawn, and the south end stops at the archive boundary.
+were recorded initially; the Raduzhnaya junction is built separately below, and the south end stops at the archive boundary.
 
 The 8.5 m width is the upstream preview convention, not a local survey of
 the paved edges. First-pass surrounding envelopes retain full source parts,
@@ -22,3 +22,17 @@ and a patch of autumn hedge are modeled independently from the surveyed road.
 Fence endpoints and heights are visual estimates, not property boundaries.
 No rear/return fences, utility cables, people, vehicles or photographic
 textures are reconstructed. Cell x-3-z10 owns this frontage once.
+
+## Raduzhnaya and two mapped joins
+
+The 260 m connecting road (76) meets Kamskaya within 2 mm. Its two native
+T-nodes join rows 74 and 78, about 871 m of new axes in total. Preview widths
+are 5.5–6.5 m, not pavement surveys. Exposed soil and low verge growth near
+open junction 2604 follow the panorama; the farther surface assignment is
+approximate. There is no invented turn or crossing beyond the archive and
+no reconstructed vehicles. Nearest building outlines are streamed once;
+unmeasured heights remain plans, and the archive has not gained guessed
+windows, hidden yards, or terrain relief.
+
+Run `compile-raduzhnaya-junction.py` against the local MapToGame HTTP page.
+Models view: **Камская · съезд к Радужной**.

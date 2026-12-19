@@ -1,3 +1,4 @@
+import {drawRaduzhnayaJunction,raduzhnayaJunctionEvidence as branch} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/raduzhnaya-junction";
 import {drawGarageRoadside,garageRoadsideOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/garage-roadside";
 import {garageGroup,garageFront} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/verified-drive-garage-1580119664";
 import {drawRidgeFrontage,ridgeOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/ridge-frontage";
@@ -173,8 +174,55 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    expect(Math.max(...b.source.map(q=>Number(q[3])))).toBe(Math.max(...b.tops.map(t=>t[0]!)));
   }
  });
+ it("joins the mapped Raduzhnaya and both original side streets without overlays or game-cell holes",()=>{
+  expect(branch.paths.map(p=>[p.row,p.id])).toEqual([[76,"12000256"],[74,"3642972"],[78,"3642970"]]);
+  expect(branch.paths.map(p=>p.lengthM)).toEqual([260.341,120.335,490.06]);
+  expect(branch.junctions.main).toMatchObject({mainId:"13565979",point:[-253.331,1085.567],gapM:.001946});
+  expect(branch.junctions.nativeT.map(q=>q.point)).toEqual([[-310.177,1042.414],[-292.409,1005.562]]);
+  const road=Object.values(ev.cells).flat() as unknown as Tri[];
+  const sub=Object.values(branch.cells).flat() as unknown as Tri[];
+  expect(Object.keys(branch.cells)).toHaveLength(14);expect(branch.builtAreaM2).toBeCloseTo(4931.071,2);
+  let area=0;
+  for(const a of sub)for(const b of road)area+=triOverlap(a,b);
+  expect(area).toBeLessThan(1e-8);
+  const soup=[...road,...sub];
+  const distance=([x,z]:Point,a:Point,b:Point)=>{
+   const u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v)));
+   return Math.hypot(x-a[0]-t*u,z-a[1]-t*v);
+  };
+  const covered=(p:Point)=>soup.some(t=>contains(t as unknown as number[][],p as unknown as number[])||t.some((a,i)=>distance(p,a,t[(i+1)%3]!)<.01));
+  for(const path of branch.paths)for(let i=1;i<path.axis.length;i++){
+   const [x,z]=path.axis[i-1]!,[X,Z]=path.axis[i]!;
+   for(const f of [.12,.33,.5,.66,.88]){
+    expect(covered([x!+(X!-x!)*f,z!+(Z!-z!)*f]),"missing source axis "+path.id+" /"+i).toBe(true);
+   }
+  }
+  for(const q of [branch.junctions.main.point,...branch.junctions.nativeT.map(x=>x.point)])expect(covered(q as unknown as Point)).toBe(true);
+  const homes=Object.entries(branch.groups);
+  expect(homes).toHaveLength(24);expect(homes.filter(([,g])=>!g.walls.length)).toHaveLength(5);
+  for(const [id,g] of homes){
+   expect(northwestHousing[id]?.bounds).toEqual(g.bounds);
+   expect(northwestHousingCards.filter(v=>v.id.endsWith(id))).toHaveLength(1);
+   expect(g.source.every(src=>src[0]==="15/21490/9901")).toBe(true);
+   if(!g.walls.length)expect(g.plans.length).toBeGreaterThan(0);
+  }
+  let vergeIntersection=0;
+  for(const ts of Object.values(branch.verge))for(const t of ts as unknown as Tri[])for(const q of soup)vergeIntersection+=triOverlap(t,q);
+  expect(vergeIntersection).toBeLessThan(1e-8);
+  for(const lod of ["near","mid","far"] as const){
+   let count=0;
+   for(const [cell,ts] of Object.entries(branch.cells)){
+    const s=new Survey(lod),d=new Survey(lod);
+    expect(westKamskayaContinuationBounds[cell]).toBeDefined();
+    count+=drawRaduzhnayaJunction(s,cell);drawNorthwestPublicBranches(d,cell);
+    const parts=d.model().meshes.flatMap(m=>m.surfaces??[]).filter(p=>p.part.startsWith("kondratovo.kamskaya.raduzhnaya."));
+    expect(parts.reduce((n,r)=>n+r.indexCount/3,0)).toEqual(ts.length);
+   }
+   expect(count).toEqual(sub.length);
+  }
+ });
  it("registers the twelve detailed cells in each LOD without unexpected side-drive tags",()=>{
-  const keys=Object.keys(westKamskayaContinuationBounds);
+  const keys=Object.keys(ev.bounds);
   expect(keys).toHaveLength(12);
   for(const lod of ["near","mid","far"] as const){
    let count=0;
