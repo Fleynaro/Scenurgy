@@ -211,6 +211,7 @@ export function cockpit(p: P, f: Frame, put: Put, n: number) {
         1,
       );
     }
+    if (p.detailedCockpit) continue;
     for (let i = 0; i < 6; i++) {
       const key = rail + ".switch" + String(i),
         z = -0.168 + i * 0.062;

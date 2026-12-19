@@ -1,6 +1,7 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { add, mul, mid } from "../../shared/sheet-metal";
 import { box, rod, loft, type Frame, type Put } from "./drawing";
+import { controlPlates } from "./control-plates";
 import type { ArrowControls } from "./parameters";
 
 /** The sightline, hoods and trim are bespoke to the little RZ-1. All dimensions
@@ -280,15 +281,16 @@ export function interceptorDeck(p: ArrowControls, f: Frame, put: Put, quality: n
       rake,
     );
   }
+  controlPlates(put, f, face, out, rake);
   put(
     "console.airgap",
     "vent",
     "console.service",
-    face(0.03, -0.071, 0.024),
+    face(0.015, -0.129, 0.024),
     "black",
     (m) => {
-      for (let i = 0; i < 9; i++)
-        m.box(face(-0.12 + i * 0.036, -0.074, 0.02), [0.015, 0.06, 0.012], rake);
+      for (let i = 0; i < 5; i++)
+        m.box(face(-0.12 + i * 0.064, -0.127, 0.023), [0.041, 0.008, 0.01], rake);
     },
     1,
   );

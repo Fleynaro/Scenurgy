@@ -176,7 +176,15 @@ async function build(values: GalleryValues, context?: GalleryBuildContext): Prom
     "instrument3.readout",
   ];
   if (p.detailedCockpit)
-    panels.splice(0, panels.length, "live.lamp.threat", "live.lamp.boost", "live.lamp.damage");
+    panels.splice(
+      0,
+      panels.length,
+      "live.lamp.threat",
+      "live.lamp.boost",
+      "live.lamp.damage",
+      "live.lamp.brake",
+      "live.lamp.fire",
+    );
   if (!p.detailedCockpit && level === 0 && p.displays)
     for (const side of ["port", "starboard"])
       for (let i = 0; i < 8; i++) panels.push(side + ".display.bar" + String(i));
@@ -194,6 +202,16 @@ async function build(values: GalleryValues, context?: GalleryBuildContext): Prom
             target: mul(frame(p).at(0, 0.35, 0.68), scale(p)),
             fov: 1.08,
             owners: ["live.screen.radar", "live.screen.target"],
+          },
+          {
+            id: "interceptor-controls",
+            label: "Pilot: switch banks and grips",
+            description:
+              "Look down from the real pilot eye to see both instrument bank guards and the two hand controls.",
+            eye: mul(frame(p).eye, scale(p)),
+            target: mul(frame(p).at(0, 0.24, 0.38), scale(p)),
+            fov: 1.25,
+            owners: ["console.guardedBank", "live.stick", "live.throttle"],
           },
         ],
       }),

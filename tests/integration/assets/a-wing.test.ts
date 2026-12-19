@@ -286,6 +286,10 @@ it("installs the correct interceptor optics while preserving flight datums and h
       "live.lamp.threat",
       "live.lamp.boost",
       "live.lamp.damage",
+      "live.lamp.brake",
+      "live.lamp.fire",
+      "console.breakerCassette",
+      "console.guardedBank",
       "live.stick",
       "live.throttle",
     ]) {
