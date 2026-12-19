@@ -7,6 +7,7 @@ import {
 } from "@scenurgy/levels-pack";
 import type { Vec3 } from "@scenurgy/contracts";
 import { planObservationDeck, type DeckLayout } from "../kit";
+import { catwalkEdges } from "./catwalk";
 import { resolveQuarters, deckInput, type QuartersControls } from "./controls";
 
 /** @param c - Complete dimensions. @returns A single native Levels reservation
@@ -81,6 +82,8 @@ export function planGeneralsQuarters(input: Partial<QuartersControls> = {}) {
     portalWidth,
     portalX,
     consoleAccess: c.wingConsoles,
+    openTreads: true,
+    sideWalkEdges: catwalkEdges(c),
   };
   const deck = planObservationDeck(deckInput(c), layout);
   const intent = quartersIntent(c),

@@ -95,3 +95,21 @@ Run `npx vitest run tests/integration/assets/generals-quarters.test.ts` from the
 The wing stations accept the independent [walk-in console](../../../props/invisible-hand/walk-in-console/README.md). Its panels leave a real opening on the aft side; the deck kit fills the raised station approach with optional walkable treads without putting a collider through the operator space.
 
 ![Mounted horseshoe console with a physically open approach and no central drum](console-entry.jpg)
+
+## Port/starboard transfer galleries
+
+The two `quarters.catwalk` assemblies start at the stair datum in the same `Y = upperHeight` plane
+as the original aft landing. Their inner and outer edges are reserved before the landing fascia is
+built. They run only along the straight side panes, terminating before the panoramic bow. Their
+0.155 m steel plate and narrow sill-mounted cantilevers leave a lower aisle; neither walkway takes
+support from the glazing. Slim rails guard both exposed edges and the forward end. Segmented warm
+lenses are separate, non-solid surfaces. The pressure hull and ship installation stay unchanged.
+
+This room requests the `openTreads` variant of the shared transfer writer. A pair of continuous
+gunmetal stringers supports each thin tread and small saddle. The center lens is emissive only.
+The render hull has a real open riser gap; an invisible short contact riser matches each step
+for consistent character travel. The lower floor continues under the flight. Legacy shared
+Observation Deck and transfer component configurations keep their previous construction.
+Near adds optical fastener shoes; the whole deck still has three geometric LODs, with exact
+walk, rail, load and lamp locations across them. See `dooku-catwalk.test.ts` for direct optical and
+contact probes at both stair flights, both gallery joins, and the unchanged exterior.

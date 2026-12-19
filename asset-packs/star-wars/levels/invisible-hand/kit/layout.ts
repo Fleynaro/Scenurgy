@@ -15,6 +15,10 @@ export interface DeckLayout {
   readonly portalX?: number;
   /** Admit two real access treads at each aft console. Omitted on legacy decks. */
   readonly consoleAccess?: boolean;
+  /** Render the load-bearing stringers and separate step plates, not a closed flight. */
+  readonly openTreads?: boolean;
+  /** Positive local-X limits of each equal-height extension; mirrored at the port side. */
+  readonly sideWalkEdges?: readonly [inner: number, outer: number];
 }
 export const defaultDeckLayout: DeckLayout = {
   halfWidth: 16,
@@ -84,7 +88,10 @@ export const deckFields: readonly GalleryField[] = Object.entries(deckDomains).m
 /** Inclusive limits ensure a disjoint row of openings for every supported
  * hull, without assuming that a caller used a Gallery slider. */
 function validate(l: DeckLayout) {
-  const bounds: Record<Exclude<keyof DeckLayout, "portalX" | "consoleAccess">, [number, number]> = {
+  const bounds: Record<
+    Exclude<keyof DeckLayout, "portalX" | "consoleAccess" | "openTreads" | "sideWalkEdges">,
+    [number, number]
+  > = {
     halfWidth: [14, 21],
     aft: [-18, -11],
     shoulder: [2, 5],
@@ -100,6 +107,21 @@ function validate(l: DeckLayout) {
   }
   if (l.consoleAccess !== undefined && typeof l.consoleAccess !== "boolean")
     throw RangeError("Invalid console access flag");
+  if (l.openTreads !== undefined && typeof l.openTreads !== "boolean")
+    throw RangeError("Invalid stair detail");
+  if (l.sideWalkEdges) {
+    const [inner, outer] = l.sideWalkEdges;
+    if (
+      !(
+        Number.isFinite(inner) &&
+        Number.isFinite(outer) &&
+        inner > 0 &&
+        outer > inner &&
+        outer <= l.halfWidth - 0.28
+      )
+    )
+      throw RangeError("Invalid transfer gallery width");
+  }
   if (l.portalX !== undefined && (!Number.isFinite(l.portalX) || Math.abs(l.portalX) > 2.5))
     throw RangeError("Invalid threshold offset");
   if (!Number.isInteger(l.bays) || l.bays % 2 !== 1)
@@ -176,6 +198,8 @@ export function planObservationDeck(
   if (run < 2.68 || upperHeight / c.stairCount > 0.24)
     throw RangeError("Stair run or riser clearance");
   const dx = Math.max(0.34375 * w, (layout.portalWidth + c.stairWidth) / 2 + 0.58);
+  if (layout.sideWalkEdges && dx + c.stairWidth / 2 + 0.16 >= layout.sideWalkEdges[0])
+    throw RangeError("Side gallery overlaps a stair");
   const mounts = {
     leftPost: socket("leftPost", [-sx, c.padLift, 0], 0),
     rightPost: socket("rightPost", [sx, c.padLift, 0], 0),

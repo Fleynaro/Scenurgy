@@ -12,6 +12,7 @@ import { finish } from "./resident";
 import { temperDeck } from "./patina";
 import { Shell, origin } from "./stock";
 import { appendStrut } from "./strut";
+import { appendCatwalks } from "./catwalk";
 
 /** @param draw - A batched room mesh. @returns Whether it belongs to the common exterior skin. */
 export function isQuartersEnvelopePart(draw: GalleryMesh): boolean {
@@ -53,6 +54,7 @@ export async function buildGeneralsQuarters(
     pose: { ...origin, position: socket.at },
   });
   const { bays, wall } = appendPressureEnvelope(k, plan);
+  appendCatwalks(k, plan);
   const fitted = install(k, plan, draws, solids, deck.contact, fittings);
   if (c.approach) {
     const { mesh, construction, contact } = await buildModule(plan.run, c.seed, lod);
@@ -82,7 +84,8 @@ export async function buildGeneralsQuarters(
  * @returns Joined room bays and aft wall. The layout is reused by both LOD variants. */
 function appendPressureEnvelope(k: Shell, plan: ReturnType<typeof planGeneralsQuarters>) {
   const { c } = plan;
-  const stations = bayStations(plan), bays: ReturnType<typeof appendObservationBay>[] = [];
+  const stations = bayStations(plan),
+    bays: ReturnType<typeof appendObservationBay>[] = [];
   for (const [i, r] of stations.entries()) {
     const next = stations[i + 1];
     k.layer = i < c.sideBays ? "quarters.cut" : "quarters.hull";
@@ -94,7 +97,8 @@ function appendPressureEnvelope(k: Shell, plan: ReturnType<typeof planGeneralsQu
     bays.push(q);
   }
   const wall = appendAftBulkhead(k, plan);
-  const first = bays[0], last = bays.at(-1);
+  const first = bays[0],
+    last = bays.at(-1);
   if (!first || !last) throw RangeError("Missing side panels");
   verifyBayJoin({ port: wall.right, pose: wall.pose }, { port: first.entry, pose: first.pose });
   verifyBayJoin({ port: last.exit, pose: last.pose }, { port: wall.left, pose: wall.pose });
