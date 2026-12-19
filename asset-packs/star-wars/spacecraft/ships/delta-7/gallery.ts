@@ -111,6 +111,8 @@ export const delta7Gallery = {
       options: levels,
     },
   ],
+  geometryQuality: true,
+  previousSettings:[{fields:[...delta7Fields.filter(f=>f.key!=="detailedCockpit"),...astromechFields,{key:"lod",kind:"select",label:"Geometry detail",group:"Representation",options:levels}],additions:{detailedCockpit:false}}],
   presets: [
     example("Jedi · Scarlet", "Ivory spine, scarlet wing panels and port-mounted R2 chassis.", {}),
     example("Temple · Boarding", "Raised starboard canopy, landed and powered down.", {
@@ -197,5 +199,6 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
     },
     context?.geometryQuality,
   );
-  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+  const equipped=motion.publish(ship);
+  return withAstromech(p.detailedCockpit && p.interior && level<2 ? {...equipped,cameraLocations:[{id:"aethersprite-instruments",label:"Pilot instruments",description:"The split Aethersprite wheel and the navigation scope beneath the single bubble.",eye:mul(f.eye,f.k),target:mul(f.at(0,.331,-1.68),f.k),fov:1.04,owners:["aethersprite.live.stick"]}]} : equipped,resident,mul(f.lip,f.k),f.k,level);
 }

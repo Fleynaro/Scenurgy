@@ -1,3 +1,4 @@
+import { aetherspriteControls, aetherspriteDisplay } from "./live";
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { panelFrame } from "../../shared/instrument-face";
 import { pressRim } from "./fascia";
@@ -324,7 +325,7 @@ export function pilotTub(
   // A taller rim on the original forward-raked slab occluded the
   // lower scales from the authored eye. The furnished replacement
   // tilts upward around the same centre; every switch follows it.
-  const pitch = sculpt ? 0.38 : -0.553,
+  const pitch = sculpt || p.detailedCockpit ? 0.38 : -0.553,
     c = Math.cos(pitch),
     v = Math.sin(pitch);
   const panel = (x: number, y: number, z: number) =>
@@ -395,7 +396,8 @@ export function pilotTub(
           }
         : undefined,
     );
-    if (i === 1) {
+    if (p.detailedCockpit) aetherspriteDisplay(put,i,panel,pitch,quality);
+    else if (i === 1) {
       // A raised concentric navigation dial. The crossbars and discrete
       // ticks are not bitmap pixels; the brass pointer remains opaque.
       const y: Vec3 = [0, c, v];
@@ -560,6 +562,7 @@ export function pilotTub(
       );
     }
   }
+  if(p.detailedCockpit){aetherspriteControls(f,put,quality);return;}
   pipe(
     put,
     "pilot.column",

@@ -57,6 +57,7 @@ const controls = {
   vanes: range(pods, "Annulus flutes", 16, 7, 26, 1, ""),
   grilles: range(pods, "Cooling slots per side", 9, 4, 15, 1, ""),
   power: range(pods, "Drive emission", 46, 0, 100),
+  detailedCockpit: toggle(cabin, "Detailed cockpit", false),
   interior: toggle(cabin, "Pilot furniture"),
   canopy: range(cabin, "Canopy opening", 0, 0, 100, 0.5, "°"),
   rise: range(cabin, "Canopy crown", 0.58, 0.51, 0.67, 0.01, "m"),

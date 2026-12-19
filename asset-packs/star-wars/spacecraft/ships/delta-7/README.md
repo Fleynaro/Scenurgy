@@ -130,3 +130,17 @@ SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1440 node 
 ```
 
 [The review plan](review.json) fixes cameras, presets and overrides. The focused tests exercise actual card builds, all eight residents, open and closed seat access, deck contact, the empty well at both sites, semantic coverage, deterministic buffers and rejection of unsupported or under-budget requests.
+
+## Detailed cockpit
+
+Use **Detailed cockpit** and select **Pilot instruments**. The centre
+instrument is the navigation scope. Adjacent readouts report target and
+reserve; their metal retainers and warning lenses are separate from the
+screens. The cutaway two-handed wheel and separate gated quadrant use the
+pilot seat datum and clear the sightline. No upgraded furniture is drawn
+on Far or with Pilot furniture off. Changing the option does not move the
+canopy or astromech.
+
+The [Lucasfilm Delta-7 entry and Episode II cockpit clips](https://www.starwars.com/databank/delta-7-jedi-starfighter)
+show the long wedge and high-visibility single-seat bubble. The installed
+controls interpret that Jedi interceptor, not a purported Squadrons ship.
