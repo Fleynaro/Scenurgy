@@ -61,6 +61,37 @@ describe("panorama-confirmed frontages on west Kamskaya",()=>{
    expect(minY).toBeGreaterThanOrEqual(p.eave-.001);expect(maxY).toBe(p.peak);
   }
  });
+ it("preserves both disjoint southern/northern caps and the independent stepped-down parapet",()=>{
+  for(const lod of ["near","mid","far"] as const)for(const id of ["1580119224","6457162982"]){
+   const s=new Survey(lod),g=northwestHousing[id]!;expect(drawWestKamskayaObservedFrontage(s,id,g,[0,0])).toBe(true);
+   const pms=parts(s),isGreen=id==="1580119224";
+   expect(pms.filter(p=>/\.window\d*$/.test(p.part))).toHaveLength(lod==="far"?0:isGreen?2:1);
+   if(isGreen){expect(pms.filter(p=>p.part.endsWith("north-archive.roof"))).toHaveLength(1);
+    expect(pms.some(p=>p.part.includes("north-archive.window"))).toBe(false);}
+   let sum=0,lo=Infinity,hi=-Infinity;
+   for(const m of s.model().meshes)for(const p of m.surfaces??[])if(p.part.endsWith(".roof")){
+    for(let i=p.firstIndex;i<p.firstIndex+p.indexCount;i+=3){
+     const x=m.indices[i]!*3,y=m.indices[i+1]!*3,z=m.indices[i+2]!*3,v=m.positions;
+     sum+=area(v[x]!,v[x+2]!,v[y]!,v[y+2]!,v[z]!,v[z+2]!);lo=Math.min(lo,v[x+1]!,v[y+1]!,v[z+1]!);hi=Math.max(hi,v[x+1]!,v[y+1]!,v[z+1]!);
+    }
+   }
+   expect(sum).toBeCloseTo(g.tops.reduce((a,[,x,z,X,Z,U,V])=>a+area(x!,z!,X!,Z!,U!,V!),0),2);
+   expect(hi).toBeCloseTo(isGreen?6:3.121,3);expect(lo).toBeCloseTo(isGreen?3.2:3.121,3);
+   expect(g.tops.every(q=>q[0]===6)).toBe(true);
+  }
+ });
+ it("keeps the neighboring door bays off the sheet shed and preserves its observed shallow pitch",()=>{
+  for(const lod of ["near","mid","far"] as const)for(const id of ["3904269000","4346476106"]){
+   const s=new Survey(lod),g=northwestHousing[id]!;
+   expect(drawWestKamskayaObservedFrontage(s,id,g,[0,0])).toBe(true);
+   const pms=parts(s),shed=id==="4346476106";
+   expect(pms.filter(p=>p.part.includes(".door"))).toHaveLength(shed||lod==="far"?0:2);
+   const ys=s.model().meshes.flatMap(m=>(m.surfaces??[]).filter(p=>p.part.endsWith(".roof")).flatMap(p=>Array.from(m.indices.slice(p.firstIndex,p.firstIndex+p.indexCount),i=>m.positions[i*3+1]!)));
+   expect(ys).toHaveLength(6);
+   if(shed){expect(Math.max(...ys)-Math.min(...ys)).toBeGreaterThan(.45);expect(Math.max(...ys)).toBeLessThan(2.4);}
+   else expect(Math.min(...ys)).toBeCloseTo(3.02,3);
+  }
+ });
  it("retains the two distinct pitches of the observed blue gambrel at all detail levels",()=>{
   for(const lod of ["near","mid","far"] as const){
    const s=new Survey(lod),id="1580153764";drawWestKamskayaObservedFrontage(s,id,northwestHousing[id]!,[0,0]);

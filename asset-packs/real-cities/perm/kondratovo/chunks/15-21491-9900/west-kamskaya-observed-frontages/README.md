@@ -8,3 +8,21 @@
 * [Timber gambrel, group 3115225997](timber-attic-3115225997.ts): ochre boards, wine-colored folded roof with pale rake and one central attic sash. Preserve its six-sided outline and original ridge maximum.
 * Checked archived public station views ending 1759222600 and 1759222597 against page 15/21490/9901 rows 857 and 859 respectively. Dimensions and material shades are approximate. No panorama pixels, vehicles or people are embedded. Source axis and positions remain unchanged.
 * The district Models preset **Камская · два соседних фронтона** starts from the eastern public station. For repeatability run the west-Kamskaya observed-frontages integration tests: roof projection, elevations, LOD, ownership and observed-only glazing.
+
+## A separate compound further north
+
+* [Green-sheet gable, 1580119224](green-gables-1580119224.ts): two distinct
+  source rings under one owner. Bearings to both ends of the ONLY observed
+  green ridge from station suffixes 1759222608 and 1759222615 intersect near
+  (-276.7,1143.9) and (-284.8,1153.0) in ENU. Both belong to the southern
+  structure (row 791). Keep northern row 763 as its own archival shell,
+  with no guessed roof or copied glass. Third view: 1759222612.
+* [Flat brick building, 6457162982](flat-brick-6457162982.ts): the same
+  street views distinguish the brick building in front of the green ridge.
+  The signed 6 m envelope is preserved in source data; parapet ~3.1 m and vent
+  ~4.2 m are visual estimates, not survey heights. Keep the ground footprint
+  and a visible strip of glazing; no presumed doors hidden by the fence.
+* In Models pick **Камская · зелёная крыша и кирпичный корпус**. The panorama
+  reconstruction is an expansion overlay, not a change to the map database.
+
+* Adjacent row 793 retains its own original 3 m quadrilateral and two oxide-red garage doors on the long street wall. Row 788 has a separate shallow sheet roof, visually below the old 3 m envelope. Hidden openings are not inferred. Calibrated against opposite street views 2608/2612.

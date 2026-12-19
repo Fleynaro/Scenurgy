@@ -1,3 +1,7 @@
+import {drawBrickAnnex,annexId} from "./brick-annex-3904269000";
+import {drawSheetShed,sheetId} from "./sheet-shed-4346476106";
+import {drawGreenCompound,greenId} from "./green-gables-1580119224";
+import {drawFlatBrick,redId} from "./flat-brick-6457162982";
 import {whiteAttic} from "./white-attic-1580120834";
 import {timberAttic} from "./timber-attic-3115225997";
 import {northWestKamskayaInfillFrontages} from "./north-west-infill-frontages";
@@ -7,9 +11,9 @@ import {middleWestKamskayaFrontages} from "./middle-west-frontages";
 import type {Ink,Survey,XZ,XYZ} from "../../../../../construction/observed-model";
 type Segment=readonly [number,number,number,number,number,number];
 type Cap=readonly [number,number,number,number,number,number,number];
-type Shape={readonly walls:readonly (readonly number[])[];readonly tops:readonly (readonly number[])[];readonly plans:readonly (readonly number[])[]};
+export type WestKamskayaShape={readonly walls:readonly (readonly number[])[];readonly tops:readonly (readonly number[])[];readonly plans:readonly (readonly number[])[]};
 type Opening={u:number;y:number;w:number;h:number;kind:"window"|"door"|"panel"|"porch"|"vent";wall?:number;frame?:Ink;lights?:number};
-export type WestKamskayaFrontageProfile={id:string;row:number;stations:readonly number[];front:number;peak:number;eave:number;frontInk:Ink;sideInk:Ink;gableInk:Ink;roof:Ink;roofAcross?:Ink;openings:readonly Opening[];canopy?:boolean;ridgeAt?:number;detailWall?:number;detailFrame?:Ink;bend?:{run:number;rise:number};clipGable?:{runM:number;rise:number};wallBands?:readonly {wall:number;top:number;ink:Ink}[];roofTrim?:Ink;frontQuoins?:Ink};
+export type WestKamskayaFrontageProfile={id:string;row:number;stations:readonly number[];front:number;peak:number;eave:number;frontInk:Ink;sideInk:Ink;gableInk:Ink;roof:Ink;roofAcross?:Ink;openings:readonly Opening[];canopy?:boolean;ridgeAt?:number;detailWall?:number;detailFrame?:Ink;bend?:{run:number;rise:number};clipGable?:{runM:number;rise:number};wallBands?:readonly {wall:number;top:number;ink:Ink}[];otherGable?:number;roofTrim?:Ink;frontQuoins?:Ink};
 /** Publicly visible materials only. Aligned bearings separate the two adjacent
  * green-roof houses, and repeated photos establish each selected front. Values
  * are local opening proportions, not source layout or signed-height overrides. */
@@ -24,15 +28,22 @@ export const westKamskayaObservedFrontages=[
   openings:[{u:.26,y:1.76,w:.68,h:1.12,kind:"window"},{u:.48,y:1.21,w:.89,h:2.12,kind:"door"},{u:.73,y:1.79,w:1.17,h:1.23,kind:"window"}],canopy:true},
 ] as const satisfies readonly WestKamskayaFrontageProfile[];
 const plans:ReadonlyMap<string,WestKamskayaFrontageProfile>=new Map([...westKamskayaObservedFrontages,...middleWestKamskayaFrontages,...olderWestKamskayaFrontages,...southWestKamskayaFrontages,...northWestKamskayaInfillFrontages,whiteAttic,timberAttic].map(p=>[p.id,p]));
-export const hasWestKamskayaObservedOpenings=(id:string)=>plans.get(id)?.openings.some(p=>p.kind==="window"||p.kind==="door")??false;
+export const hasWestKamskayaObservedOpenings=(id:string)=>id===greenId||id===redId||id===annexId||(plans.get(id)?.openings.some(p=>p.kind==="window"||p.kind==="door")??false);
 const at=(a:XZ,b:XZ,t:number):XZ=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
 /** Fold each exact original roof triangle at the observed ridge, leaving all
  * original projected boundaries unchanged, including the two clipped source
  * parts of #767. Full max height and source geometry stay signed. */
-export function drawWestKamskayaObservedFrontage(s:Survey,id:string,g:Shape,o:XZ):boolean{
- const p=plans.get(id);
- if(!p||g.plans.length||g.walls.some(([lo,hi])=>lo!==0||hi!==p.peak)||g.tops.some(([y])=>y!==p.peak))return false;
+export function drawWestKamskayaObservedFrontage(s:Survey,id:string,g:WestKamskayaShape,o:XZ):boolean{
+ if(id===greenId)return drawGreenCompound(s,g,o,drawProfile);
+ if(id===sheetId)return drawSheetShed(s,g,o);
+ if(id===annexId)return drawBrickAnnex(s,g,o);
+ if(id===redId)return drawFlatBrick(s,g,o);
+ const p=plans.get(id);return !!p&&drawProfile(s,p,g,o);
+}
+function drawProfile(s:Survey,p:WestKamskayaFrontageProfile,g:WestKamskayaShape,o:XZ):boolean{
+ const id=p.id;
+ if(g.plans.length||g.walls.some(([lo,hi])=>lo!==0||hi!==p.peak)||g.tops.some(([y])=>y!==p.peak))return false;
  const walls=g.walls as readonly Segment[],tops=g.tops as readonly Cap[];
  const fw=walls[p.front];
  if(!fw||!tops.length)return false;
@@ -74,7 +85,7 @@ export function drawWestKamskayaObservedFrontage(s:Survey,id:string,g:Shape,o:XZ
   }
   for(let j=1;j<pts.length;j++){
    const a=pts[j-1]!,b=pts[j]!;
-   s.quad(k+".roof-end"+i,"observedGableInfill",front?p.gableInk:ink,local(a,p.eave),local(b,p.eave),local(b,h(b)),local(a,h(a)),normal);
+   s.quad(k+".roof-end"+i,"observedGableInfill",front||i===p.otherGable?p.gableInk:ink,local(a,p.eave),local(b,p.eave),local(b,h(b)),local(a,h(a)),normal);
    if(p.roofTrim){
     const offset=.010/Math.hypot(normal[0],normal[2]),edge=(v:XZ,y:number):XYZ=>local([v[0]+normal[0]*offset,v[1]+normal[2]*offset],y);
     s.quad(k+".folded-roof-edge"+i,"observedRoofEdge",p.roofTrim,edge(a,h(a)-.085),edge(b,h(b)-.085),edge(b,h(b)),edge(a,h(a)),normal);
