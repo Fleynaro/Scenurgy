@@ -22,11 +22,19 @@ export interface JointTrack {
   /** Optional XYZ offsets in metres from local bind; one per rotation unless keyed separately. */ readonly translations?: Float32Array;
 }
 
+/** One authored expression on the same normalized clock as a motion clip.
+ * Missing channels are neutral at each knot. Plain numbers keep small viseme
+ * sequences transferable without allocating a dense grid for 51 channels. */
+export interface FaceKnot {
+  readonly phase: number;
+  readonly values: Readonly<Record<string, number>>;
+}
 /** A repeatable movement. Untracked joints keep their bind transform. */
 export interface MotionClip {
   /** Stable selection across equivalent representations. */ readonly id: string;
   /** Inspector label. */ readonly label: string;
   /** Seconds per cycle at normal speed. */ readonly duration: number;
+  /** Optional, sparse facial keyframes spanning phases 0 to 1. */ readonly faceKeys?: readonly FaceKnot[];
   /** At most one track per joint. */ readonly tracks: readonly JointTrack[];
 }
 

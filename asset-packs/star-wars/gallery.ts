@@ -1,3 +1,4 @@
+import { ahsokaOriginalGallery } from "./characters/ahsoka-original/gallery";
 import { clonePhaseOneGallery } from "./characters/clone-trooper-phase-i/gallery";
 import { localStormtrooper } from "./characters/stormtrooper/gallery";
 import { airframe } from "./spacecraft/shared/fracture/card";
@@ -145,6 +146,7 @@ const cards: readonly GalleryBuilder[] = [
   ...mustafarCards,
   mb2StarDestroyerCard,
   clonePhaseOneGallery,
+  ahsokaOriginalGallery,
   ...localStormtrooper(),
   powerHallGallery,
   theedPalaceGallery,

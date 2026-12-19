@@ -1,3 +1,4 @@
+import { chartNormalTransport } from "./morph-chart-normals";
 import { sampleRigLook, type RigLook } from "@scenurgy/asset-runtime";
 import { Animation } from "@babylonjs/core/Animations/animation";
 import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
@@ -16,6 +17,31 @@ import type {
   VertexMorph,
 } from "@scenurgy/asset-sdk";
 
+/** Smooth Hermite interpolation with zero derivative on both sides of each
+ * authored viseme. The manual expression remains independently adjustable;
+ * compose positive weights without exceeding one. */
+export function sampleClipFace(
+  clip: MotionClip | undefined,
+  phase: number,
+  manual: PreviewPose["weights"],
+) {
+  const keys = clip?.faceKeys;
+  if (!keys?.length) return manual;
+  let idx = 1;
+  while (idx < keys.length - 1 && keys[idx]!.phase < phase) idx++;
+  const a = keys[idx - 1]!,
+    b = keys[idx]!,
+    t = (phase - a.phase) / (b.phase - a.phase),
+    blend = t * t * (3 - 2 * t);
+  const result: Record<string, number> = { ...manual };
+  for (const k of new Set([...Object.keys(a.values), ...Object.keys(b.values)])) {
+    const existing = manual[k] ?? 0,
+      lo = a.values[k] ?? 0,
+      hi = b.values[k] ?? 0;
+    result[k] = existing + (1 - existing) * (lo + (hi - lo) * blend);
+  }
+  return result;
+}
 /** Stable controls survive a rebuild. No vertex, track or Babylon object crosses that boundary. */
 export interface PreviewPose {
   /** Pack-local motion ID. Null selects the bind pose. */ readonly clip: string | null;
@@ -32,6 +58,7 @@ interface MorphDraw {
   /** Indexed immutable rest geometry. */ readonly source: GalleryMesh;
   /** Part of this preview. */ readonly mesh: Mesh;
   /** Shared channel names can affect multiple material splits. */ readonly morphs: readonly VertexMorph[];
+  readonly transport: ReturnType<typeof chartNormalTransport>;
   /** Reused scratch streams in the undeformed skeleton frame. */ readonly positions: Float32Array;
   readonly normals: Float32Array;
 }
@@ -43,7 +70,7 @@ interface MorphDraw {
  * morphs, all active channels can contribute together without recompiling a shader.
  */
 function deform(
-  { source, mesh, morphs, positions, normals }: MorphDraw,
+  { source, mesh, morphs, positions, normals, transport }: MorphDraw,
   weights: PreviewPose["weights"],
 ): void {
   positions.set(source.positions);
@@ -64,6 +91,7 @@ function deform(
     }
   }
   if (!active && source.normals) normals.set(source.normals);
+  else if (transport) transport(positions, normals);
   else
     VertexData.ComputeNormals(positions, source.indices, normals, { useRightHandedSystem: true });
   mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
@@ -199,6 +227,7 @@ export class RigPlayer {
             source,
             mesh,
             morphs: skin.morphs,
+            transport: chartNormalTransport(source),
             positions: new Float32Array(source.positions.length),
             normals: new Float32Array(source.positions.length),
           });
@@ -371,6 +400,8 @@ export class RigPlayer {
   /** @param fraction - Normalized time in the selected clip, including either endpoint. */
   private sample(fraction: number): void {
     this.phase = fraction;
+    const clip = this.rig.clips.find((c) => c.id === this.controls.clip);
+    if (clip?.faceKeys) this.morph(sampleClipFace(clip, fraction, this.controls.weights));
     // A clip need not key the head. Restore its UNLAYERED rotation even for
     // a paused frame or no track, then read the fresh local sample exactly once.
     // Procedural solve() remains absolute and owns its entire separate palette.

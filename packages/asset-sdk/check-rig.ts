@@ -93,6 +93,30 @@ export function rigBuffers(
     }
     for (const clip of rig.clips) {
       positive(clip.duration, path);
+      if (clip.faceKeys !== undefined) {
+        const keys = clip.faceKeys;
+        if (
+          !Array.isArray(keys) ||
+          keys.length < 2 ||
+          keys.length > 512 ||
+          keys[0]?.phase !== 0 ||
+          keys[keys.length - 1]?.phase !== 1
+        )
+          invalid(path, "Facial clock must span the clip from 0 to 1");
+        charge(keys.length);
+        let last = -1;
+        for (const key of clip.faceKeys) {
+          if (!Number.isFinite(key.phase) || key.phase <= last || key.phase > 1)
+            invalid(path, "Unordered facial keyframe");
+          last = key.phase;
+          const entries = Object.entries(key.values);
+          charge(entries.length);
+          for (const [ch, value] of entries)
+            if (!channels.has(ch) || !Number.isFinite(value) || value < 0 || value > 1)
+              invalid(path, "Unbound or invalid facial keyframe coefficient");
+        }
+      }
+
       if (!clip.tracks.length) invalid(path, "Motion clip has no tracks");
       charge(clip.tracks.length);
       const seen = new Set<number>();
