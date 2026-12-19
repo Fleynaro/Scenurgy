@@ -57,7 +57,7 @@ function sampledSurface(meshes: readonly GalleryMesh[], source: number, suffix: 
     area = 0;
   for (const m of meshes)
     for (const r of need(m.surfaces)) {
-      if (!r.part.endsWith(".n" + source + "." + suffix)) continue;
+      if (!r.part.endsWith(".n" + String(source) + "." + suffix)) continue;
       for (let j = r.firstIndex; j < r.firstIndex + r.indexCount; j += 3) {
         const p = get(m, need(m.indices[j]));
         const v = cross(

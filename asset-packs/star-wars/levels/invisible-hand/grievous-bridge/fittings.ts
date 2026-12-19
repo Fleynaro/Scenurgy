@@ -155,7 +155,7 @@ export const grievousFittingInventory = fittingLayout.map(
       pattern,
       kind,
       family,
-      part: "grievous.fitting." + family + ".n" + source,
+      part: "grievous.fitting." + family + ".n" + String(source),
       yaw,
       reflection,
       origin: grievousReferencePoint(datum),
@@ -310,7 +310,7 @@ export function buildGrievousFittings(
   lod: Lod = 0,
   style: GrievousFittingStyle = {},
 ): readonly GalleryMesh[] {
-  if (lod !== 0 && lod !== 1 && lod !== 2) throw RangeError("Invalid Grievous fitting LOD");
+  if (![0, 1, 2].includes(lod)) throw RangeError("Invalid Grievous fitting LOD");
   const paint = coating(style),
     batches = new Map<Stock, Bucket>();
   const bucket = (f: Stock): Bucket => {
