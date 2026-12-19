@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { checkedGalleryValues } from "@scenurgy/asset-sdk";
+import { availableCameraLocations, checkedGalleryValues } from "@scenurgy/asset-sdk";
 import { buildFlight, flightCard } from "@scenurgy/star-wars-pack/spacecraft/flight";
 import { handHangarFrame } from "@scenurgy/star-wars-pack/spacecraft/invisible-hand/hangar-frame";
 import { buildContactShell } from "../../../apps/client/games/space/contact-shell";
@@ -16,7 +16,6 @@ it("reuses the Episode III parked craft and fixtures without putting solid stock
   const values = checkedGalleryValues(hand, {
     ...base.values,
     dressedHangar: true,
-    interiorView: "hangar",
     lod: "near",
   });
   const result = await hand.build(values);
@@ -32,7 +31,8 @@ it("reuses the Episode III parked craft and fixtures without putting solid stock
     expect([...names].some((n) => n.startsWith("hangar." + owner))).toBe(true);
   }
   expect([...names].some((n) => n.startsWith("interior.grievous."))).toBe(false);
-  expect(result.stage?.camera).toBeDefined();
+  // The installed hangar owns its camera; selecting it is not part of the recipe.
+  expect(availableCameraLocations(result).some(({ id }) => id === "main-hangar")).toBe(true);
   const gate = handHangarFrame(p, 1);
   // Only test solid dressing here. The full hull and its shutters have an
   // independent contact regression; retain the field positions byte-for-byte.
