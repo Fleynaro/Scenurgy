@@ -23,12 +23,17 @@ it.each(["near", "mid", "far"] as const)(
       "mb2-hangar-starboard",
     ]);
     expect(new Set(nav[0]?.owners).size).toBe(2);
+    expect(availableCameraLocations(model).some((c) => c.id === "mb2-port-wall")).toBe(
+      lod === "near",
+    );
     const index = new GallerySurfaceIndex();
     for (const m of model.meshes) if (!m.nonSolid && !m.background) index.add(m);
     const metre = (x: number, y: number, z: number): Vec3 => [x * scale, y * scale, z * scale];
     const along = (x: number, y: number, z: number, dir: Vec3, reach = 120) =>
       index.pick(metre(x, y, z), dir, reach * scale);
-    const count = lod === "near" ? 11000 : lod === "mid" ? 8000 : 3500;
+    // Detailed Near wall cassettes, shoulders and lens sockets: measured 14,446
+    // triangles per room. Mid and Far keep the former 8,000 and 3,500 ceilings.
+    const count = lod === "near" ? 14600 : lod === "mid" ? 8000 : 3500;
     for (const [side, label] of [
       [-1, "port"],
       [1, "starboard"],
@@ -55,6 +60,17 @@ it.each(["near", "mid", "far"] as const)(
       for (const dx of [-13, -7, 0, 7, 13])
         for (const dy of [1, 6, 11])
           expect(along(c + dx, -28 + dy, -40, [0, 0, -1], 10)).toBeUndefined();
+      // Trace a continuous two-leg approach, not just sight across the jamb.
+      // Rise from well below the outer skin through the original keel shutters;
+      // then turn in the open well and reach the labelled deck within each room.
+      // The sampled +/-4 m by +/-2.5 m cross-section also catches stray rails
+      // or lining projecting into a viable flight path off the centre ray.
+      for (const dx of [-4, 0, 4]) {
+        for (const dz of [-2.5, 0, 2.5])
+          expect(along(c + dx, -95, 10 + dz, [0, 1, 0], 76)).toBeUndefined();
+        for (const dy of [-2.5, 0, 2.5])
+          expect(along(c + dx, -22 + dy, 12.5, [0, 0, -1], 88)).toBeUndefined();
+      }
       const back = along(c, -21, -40, [0, 0, -1]);
       expect(back?.part).toMatch(new RegExp("^mb2Hangar\\." + label + "\\."));
       expect(back!.distance / scale).toBeGreaterThan(51.5);
@@ -75,6 +91,26 @@ it.each(["near", "mid", "far"] as const)(
   },
   45000,
 );
+
+it("keeps both rooms behind the real outer shutters when the ventral well is sealed", async () => {
+  const { model } = await buildFlight("star-destroyer", {
+    lod: "mid",
+    values: { length: 1600, hangarOpen: 0 },
+  });
+  const surfaces = new GallerySurfaceIndex();
+  for (const mesh of model.meshes) if (!mesh.nonSolid && !mesh.background) surfaces.add(mesh);
+  for (const [x, leaf, room] of [
+    [-26, "portDoor", "port"],
+    [26, "starboardDoor", "starboard"],
+  ] as const) {
+    const fromSpace = surfaces.pick([x, -95, 10], [0, 1, 0], 76);
+    expect(fromSpace?.part).toBe(leaf);
+    // Closing the outer doors must not switch to a solid decal or unload the
+    // MB2 rooms behind them. From inside the well the back wall remains visible.
+    const fromWell = surfaces.pick([x, -21, -40], [0, 0, -1], 70);
+    expect(fromWell?.part?.startsWith("mb2Hangar." + room + ".")).toBe(true);
+  }
+}, 45000);
 
 it.each([800, 1600, 2400])(
   "keeps hull contacts out of both occupied rooms without removing neighbouring solid stock at %i m",

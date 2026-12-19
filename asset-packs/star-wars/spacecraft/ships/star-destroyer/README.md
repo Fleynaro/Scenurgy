@@ -16,6 +16,16 @@ Each entrance is 30 m wide by 12 m high on the 1,600 m class hull. Beyond it is 
 
 The native Models and SpaceSim geometry includes both rooms at Near, Mid and Far. The [acceptance test](../../../../../tests/integration/assets/imperial-mb2-hangars.test.ts) checks real entrance rays, back walls, floor, ceiling, stock contacts and subdivision into independently addressable port/starboard surfaces. Historical World save geometry remains pinned. This is a geometric installation: it does not add a docking or boarding command.
 
+The **Port hangar: wall detail** camera is offered only at Near, where the corresponding recessed service panel and cast lamp foot exist as individual surfaces. On the final pass each room measures 14,446 / 7,896 / 3,082 triangles at Near / Mid / Far. Both decks share one live reflector in the static HD/Ultra Models view; the bright strips themselves remain ordinary modeled lights when real-time reflections are disabled.
+
+These three frames were exported from one resident ship using the camera locations above (Babylon, Windows, Near, HD). In addition to checking each doorway, the [native flight mesh test](../../../../../tests/integration/assets/imperial-mb2-hangars.test.ts) traces a continuous open approach from beneath the original shutters into either room and verifies that the closed shutters block that approach. It does not simulate a landing.
+
+![Both open MB2 hangars in the aft wall of the ventral well](mb2-ventral-pair.jpg)
+
+![View along the port hangar wall and threshold from the deck](mb2-port-threshold.jpg)
+
+![Near detail of recessed service covers, white lenses and cast footings](mb2-port-wall.jpg)
+
 ## Reference pass
 
 The four additional views show a shallow wedge, a dark recessed belt and stepped shoulders beneath a short T-shaped bridge. The proportions are estimates, not surveyed dimensions. No reference image or imported ship mesh is embedded in the model.

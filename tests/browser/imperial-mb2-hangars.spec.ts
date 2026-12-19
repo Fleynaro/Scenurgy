@@ -23,6 +23,7 @@ test("Imperial Star Destroyer exposes both ventral MB2 interiors in one resident
     "mb2-hangar-port",
     "mb2-hangar-starboard",
     "mb2-port-threshold",
+    "mb2-port-wall",
   ]) {
     await cameras.selectOption(id);
     await expect(canvas).toHaveAttribute("data-camera-location", id, { timeout: 20000 });

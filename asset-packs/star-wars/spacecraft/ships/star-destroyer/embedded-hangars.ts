@@ -50,7 +50,7 @@ export function mountImperialHangars(
     const prefix = dockOwner(side),
       label = side < 0 ? "Port" : "Starboard";
     const rename = (s: string) => prefix + s.slice(source.length);
-    let witness: string | undefined;
+    let witness: string | undefined, wallDetail: string | undefined;
     for (const m of template.meshes) {
       const surfaces = m.surfaces?.map((r) => ({
         ...r,
@@ -59,6 +59,12 @@ export function mountImperialHangars(
         ...(r.sourcePart && { sourcePart: rename(r.sourcePart) }),
       }));
       witness ??= surfaces?.find((r) => r.indexCount >= 3)?.part;
+      if (side < 0 && lod === 0)
+        wallDetail ??= surfaces?.find(
+          (r) =>
+            r.part.startsWith(prefix + ".cladding.north.left.") &&
+            r.part.endsWith(".shoe-lens.seat"),
+        )?.part;
       meshes.push({
         ...m,
         part: rename(m.part),
@@ -117,6 +123,19 @@ export function mountImperialHangars(
         target: dockPoint(side, [-18.9, 4.15, 0.35], scale),
         fov: 0.98,
         owners: [witness],
+      });
+    // Only offer the close-up when the underlying reference-specific foot and
+    // service panel actually exist at this detail level (never in the distant proxy).
+    if (wallDetail)
+      cameras.push({
+        id: "mb2-port-wall",
+        label: "Port hangar: wall detail",
+        description:
+          "At deck height, looking along the recessed panels, service covers and lit cast feet beside the port entrance.",
+        eye: dockPoint(side, [-16.6, 1.56, 16.45], scale),
+        target: dockPoint(side, [-21, 2.51, 8.6], scale),
+        fov: 1.07,
+        owners: [wallDetail],
       });
   }
   const whole = (v: Vec3): Vec3 => [v[0] * scale, v[1] * scale, v[2] * scale];
