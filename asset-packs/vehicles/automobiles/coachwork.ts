@@ -23,10 +23,18 @@ export function side({ d }: Car, sign: number, z: number, v: number, dx = 0): V 
   const glass = end > 0 ? d.frontBase : -d.rearBase;
   const start = mix(edge, Math.max(edge, glass), v ** 4);
   const turn = Math.max(0, (Math.abs(z) - start) / (d.nose - start));
+  const corner = d.end(end, 1, v);
+  // The raised boot pan starts at the back of the arch, not at the
+  // bumper. Carry its lower pressing along the whole quarter. It fades
+  // out below the arch crown, leaving the rocker ahead of the axle alone.
+  // Only the chin still slopes up over its short approach to the bumper.
+  const rise = (end < 0 ? d.survey?.rearPress : d.survey?.frontPress)
+    ? corner[1] - mix(d.floor, d.shoulder(end * d.nose), v)
+    : 0;
   return [
     sign * (d.flank(z, v) + dx),
-    mix(d.floor, d.shoulder(z), v),
-    z + turn * (d.end(end, 1, v)[2] - end * d.nose),
+    mix(d.floor, d.shoulder(z), v) + rise * (z < d.rear ? 1 : turn),
+    z + turn * (corner[2] - end * d.nose),
   ];
 }
 

@@ -198,13 +198,20 @@ export function outerTrim(car: Car, p: VazParameters) {
       );
     if (p.mudFlaps) {
       const edge = d.rear - d.r - d.gap - 0.016;
+      // Keep the bottom edge at its stock height; only the mounting tab
+      // follows the underside of the stamped saloon quarter.
+      const mount = d.survey?.rearPress ? d.survey.rearPress.rise - 0.084 : 0;
       car.add(
         name + "Flap",
         "MudFlap",
         [s * d.track, d.floor, edge],
         ["rubber"],
         (m) => {
-          m.box("rubber", [s * d.track, d.floor - 0.006, edge], [d.tyre + 0.027, 0.196, 0.019]);
+          m.box(
+            "rubber",
+            [s * d.track, d.floor - 0.006 + mount / 2, edge],
+            [d.tyre + 0.027, 0.196 + mount, 0.019],
+          );
         },
         1,
       );

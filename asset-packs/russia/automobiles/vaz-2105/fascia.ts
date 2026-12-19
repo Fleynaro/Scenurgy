@@ -1,3 +1,4 @@
+import { blockTail, channelBar, bootReveal } from "./pressed-trim";
 import { verticalTail } from "./wagon";
 import { bonnetCrown, crownGrille, insetBar, stackedTail } from "./crowned-trim";
 import { foldedBar, roundUnits, insetTail } from "./optical-stock";
@@ -46,6 +47,10 @@ export function fascia(car: Car, p: VazParameters) {
           foldedBar(m, end, y, bright);
           return;
         }
+        if (car.d.survey?.rearPress) {
+          channelBar(m, end, y, bright);
+          return;
+        }
         m.box("black", [0, y, 1.999 * end], [1.603, 0.125, 0.136]);
         m.box(bright, [0, y, 2.062 * end], [1.425, 0.107, 0.019]);
         m.box("rubber", [0, y + 0.044, 2.068 * end], [1.429, 0.023, 0.009]);
@@ -58,6 +63,7 @@ export function fascia(car: Car, p: VazParameters) {
     );
     if (p.plate) numberPlate(car, end, end < 0 && car.p.body === "wagon" ? "boot" : root);
   }
+  if (car.d.survey?.rearPress?.recess) bootReveal(car);
   const y = (p.headlamps === "twinRound" ? 0.697 : 0.684) + lift;
   if (p.grilleRise > 0) bonnetCrown(car, p);
   const slat: Paint = p.grilleFinish === "bright" ? "chrome" : "plastic";
@@ -177,7 +183,9 @@ export function fascia(car: Car, p: VazParameters) {
         [s * 0.443, y - 0.383, 2.014],
         ["black", "fog"],
         (m) => {
-          m.box("black", [s * 0.443, y - 0.374, 2.007], [0.169, 0.124, 0.073]);
+          // Extend the bracket to the returned chin without moving the lens.
+          const back = car.d.survey?.frontPress ? 0.042 : 0;
+          m.box("black", [s * 0.443, y - 0.374, 2.007 - back], [0.169, 0.124, 0.073 + 2 * back]);
           m.box("fog", [s * 0.443, y - 0.383, 2.044], [0.137, 0.074, 0.015]);
         },
       );
@@ -185,47 +193,36 @@ export function fascia(car: Car, p: VazParameters) {
       verticalTail(car, side, s, 0.684 + lift);
     else if (p.tailLenses === "stacked") stackedTail(car, side, s, 0.686 + lift);
     else if (p.tailLenses === "inset") insetTail(car, side, s, 0.645 + lift);
-    else {
-      const z = -2.016,
-        y = 0.684 + lift;
-      car.add("rear." + side, "TailLamp", [x, y - 0.014, z], ["rubber", "red", "trim"], (m) => {
-        m.box("rubber", [x, y - 0.014, z + 0.035], [0.426, 0.182, 0.085]);
-        m.box("red", [x, y - 0.013, z - 0.014], [0.399, 0.155, 0.015]);
-        if (m.level === 0) {
-          for (const u of [0.455, 0.562, 0.643])
-            m.box("rubber", [s * u, y - 0.014, z - 0.03], [0.005, 0.16, 0.009]);
-          m.box("trim", [x, y - 0.014, z - 0.025], [0.403, 0.004, 0.008]);
-        }
-      });
-      car.add(
-        "rear." + side + ".indicator",
-        "Indicator",
-        [s * 0.688, y + 0.026, z - 0.024],
-        ["amber"],
-        (m) => {
-          m.box("amber", [s * 0.688, y + 0.026, z - 0.024], [0.072, 0.073, 0.009]);
-        },
-      );
-      car.add(
-        "rear." + side + ".reverse",
-        "ReverseLamp",
-        [s * 0.501, y - 0.052, z - 0.024],
-        ["reflector"],
-        (m) => {
-          m.box("reflector", [s * 0.505, y - 0.052, z - 0.024], [0.1, 0.068, 0.009]);
-        },
-      );
-    }
+    else blockTail(car, side, s, 0.69 + lift);
     if (car.isLeft(s) || p.exhaust === "dual")
       car.add(
         "rear." + side + "Pipe",
         "Tailpipe",
-        [s * 0.53, lift + 0.186, -1.95],
-        ["chrome", "void"],
+        [s * 0.53, lift + (car.d.survey?.rearPress ? 0.226 : 0.186), -1.95],
+        car.d.survey?.rearPress ? ["chrome", "void", "gunmetal"] : ["chrome", "void"],
         (m) => {
           for (const offset of p.exhaust === "twin" ? [-0.038, 0.038] : [0]) {
             const x = s * 0.53 + offset;
             const n = curveSamples(m, [8, 12, 20, 28], [6, 8, 8, 12], 5);
+            // The rising pan exposes the silencer. Join it to the flat
+            // pan as well as the tip so no pipe hangs below the rear apron.
+            if (car.d.survey?.rearPress) {
+              const axis = lift + 0.226;
+              const pan = car.d.floor + car.d.survey.rearPress.rise;
+              m.rod("gunmetal", [x, pan, -1.44], [x, axis, -1.529], 0.023, n);
+              m.rod(
+                "gunmetal",
+                [x, axis, -1.503],
+                [x, axis, -1.828],
+                p.exhaust === "twin" ? 0.036 : 0.051,
+                n,
+              );
+              if (!m.level) m.box("gunmetal", [x, axis + 0.048, -1.742], [0.017, 0.081, 0.024]);
+              m.rod("gunmetal", [x, axis, -1.815], [x, axis, -2.027], 0.023, n);
+              m.rod("chrome", [x, axis, -2.018], [x, axis, -2.028], 0.0235, n);
+              m.rod("void", [x, axis, -2.027], [x, axis, -2.029], 0.019, n);
+              continue;
+            }
             m.rod("chrome", [x, lift + 0.186, -1.76], [x, lift + 0.186, -2.061], 0.032, n);
             m.rod("void", [x, lift + 0.186, -2.06], [x, lift + 0.186, -2.063], 0.027, n);
           }

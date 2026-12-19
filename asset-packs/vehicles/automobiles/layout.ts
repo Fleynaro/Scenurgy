@@ -98,6 +98,15 @@ function movingWell(d: {
   return { gap: Math.max(gap, opening - r), inner: Math.min(half - 0.49, track - depth), lock };
 }
 
+/** The side and end sheet turn together at the edge of the wheel envelope.
+ * Rise and return depth are distances from the stock pan in metres. A
+ * lamp/plate rebate is optional; narrow pressed lips need no such recess. */
+export interface Valance {
+  readonly rise: number;
+  readonly tuck: number;
+  readonly recess?: number;
+}
+
 /** Measured hard points for a particular coachbuilder (metres, +Z forwards).
  * Unlike a styling percentage, the glass feet and axle positions on an
  * existing platform must not move when paint or hardware options change. */
@@ -119,6 +128,9 @@ export interface CoachSurvey {
   readonly rearDrop: number;
   /** Forward sweep of the upper edge of the rear apron, in metres. */
   readonly rearRake?: number;
+  /** Omitting a pressing retains the flat floor at that end. */
+  readonly rearPress?: Valance;
+  readonly frontPress?: Valance;
   readonly glassWidth: number;
   readonly quarter: boolean;
   /** Start of an optional fixed quarter light along the greenhouse, 0..0.23. */
@@ -267,6 +279,21 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
    * section. Both ends share the cap equations with their optical trim. */
   function end(side: number, u: number, v: number, offset = 0): Vec3 {
     const z = side * nose;
+    const press = side < 0 ? survey?.rearPress : survey?.frontPress;
+    // A saloon apron rolls under the bumper, not all the way down to
+    // sill height. Spread the rise over more stock than the tuck, so
+    // the drawn hem becomes nearly horizontal without reversing Y.
+    const rise = press ? press.rise * Math.max(0, 1 - v / 0.43) ** 2 : 0;
+    const tuck = press ? press.tuck * Math.max(0, 1 - v / 0.32) ** 2 : 0;
+    // Close the recess before reaching either quarter panel. Its lower
+    // tangent lies on the same row used by the bumper breakaway skirt.
+    const recess =
+      press && press.recess
+        ? press.recess *
+          ease((v - 0.5) / 0.056) *
+          ease((0.926 - v) / 0.064) *
+          ease((1 - Math.abs(u)) / 0.12)
+        : 0;
     const sweep = side < 0 ? (survey?.rearRake ?? 0) : 0;
     // A raked estate tail has a square shoulder below its D-pillar. Do
     // not round its upper return past the window foot, which folds the side.
@@ -274,8 +301,8 @@ export function layout(p: CarParameters, articulated = false, survey?: CoachSurv
     const chin = (0.035 + 0.02 * attack) * (1 - v) ** 3 + 0.013 * v ** 6;
     return [
       flank(z, v) * u,
-      mix(floor, shoulder(z), v) + (0.047 - 0.021 * q) * (1 - u ** 4) * v ** 3,
-      side * (nose - round - chin + offset) + sweep * v,
+      mix(floor, shoulder(z), v) + (0.047 - 0.021 * q) * (1 - u ** 4) * v ** 3 + rise,
+      side * (nose - round - chin + offset - tuck - recess) + sweep * v,
     ];
   }
   const well = articulated
