@@ -146,11 +146,19 @@ export function cockpitCrossings(meshes: readonly GalleryMesh[], eye: Vec3) {
   const rays = still
     .filter((p) => p.id.startsWith("live.screen."))
     .flatMap((p) =>
-      p.ts.map((t) => {
-        const point = axes.map((k) =>
+      p.ts.flatMap((t) => {
+        const centre = axes.map((k) =>
           t.vertices.reduce((s, v) => s + v[k] / 3, 0),
         ) as unknown as Vec3;
-        return { point, box: aabb([eye, point]), id: p.id };
+        // Preserve the artwork's peripheral band as well as a readable centre.
+        // These samples remain inside the cut glass, behind its physical rim.
+        const points = [
+          centre,
+          ...t.vertices.map(
+            (v) => axes.map((k) => 0.62 * centre[k] + 0.38 * v[k]) as unknown as Vec3,
+          ),
+        ];
+        return points.map((point) => ({ point, box: aabb([eye, point]), id: p.id }));
       }),
     );
   function testReadability(p: Part, state: string) {

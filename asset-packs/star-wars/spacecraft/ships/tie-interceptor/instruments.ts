@@ -13,16 +13,16 @@ export function interceptorInstruments(
   q: GalleryGeometryQuality,
 ) {
   const s = station(p, l, put, q);
-  s.crt("target", 0.06, -0.096, 0.678, 0.317, 0.231, 0.03, 0.095);
+  s.crt("target", 0.028, -0.061, 0.678, 0.317, 0.231, 0.03, 0.095);
   // A low seat looks past the leading horn when it reaches full aft travel.
   // Lift only the side receiver; the centre reticle keeps its neutral datum.
   const lowSeat = Math.max(0, 0.44 - p.seatHeight) * 0.74;
-  s.crt("radar", -0.372, -0.126 + lowSeat, 0.589, 0.215, 0.171, -0.32, 0.19, "interceptor");
+  s.crt("radar", -0.372, -0.066 + lowSeat * 0.25, 0.589, 0.215, 0.171, -0.32, 0.19, "interceptor");
   s.crt("systems", 0.434, -0.048, 0.624, 0.219, 0.184, 0.29, 0.194, "interceptor");
   s.crt("energy", -0.541, -0.216, 0.475, 0.073, 0.113, -0.29, 0.06);
-  s.lamp("threat", -0.075, 0.047, 0.68);
+  s.lamp("threat", -0.166, 0.085, 0.633);
   s.lamp("boost", 0.525, -0.168, 0.588);
-  s.lamp("damage", -0.39 - lowSeat * 2.92, -0.018, 0.616);
+  s.lamp("damage", -0.529, -0.024, 0.595);
   s.yoke("pursuit");
   s.throttle(-0.39, 0.11, false);
   s.rack(-1, 4, false);

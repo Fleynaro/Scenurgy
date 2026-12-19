@@ -8,9 +8,11 @@ import { station } from "../../shared/tie/instruments";
  * not positions in HUD pixels. The foreground yoke and throttle move separately. */
 export function fighterInstruments(p: TieControls, l: Layout, put: Put, q: GalleryGeometryQuality) {
   const s = station(p, l, put, q);
-  s.crt("radar", -0.337, -0.045, 0.65, 0.247, 0.245, -0.17, 0.145, "fighter");
+  // Give the pilot at the lowest seat stop a clean view past the red grip cap.
+  const lowSeat = Math.max(0, 0.44 - p.seatHeight) * 0.79;
+  s.crt("radar", -0.337, -0.045 + lowSeat, 0.65, 0.247, 0.245, -0.17, 0.145, "fighter");
   s.crt("target", 0, -0.116, 0.652, 0.335, 0.325, 0, 0.066);
-  s.crt("systems", 0.341, -0.049, 0.65, 0.248, 0.232, 0.17, 0.138, "fighter");
+  s.crt("systems", 0.341, -0.049 + lowSeat, 0.65, 0.248, 0.232, 0.17, 0.138, "fighter");
   s.crt("energy", -0.464, -0.231, 0.573, 0.091, 0.132, -0.13, 0.052);
   s.lamp("threat", 0.158, 0.11, 0.68);
   s.lamp("damage", 0.468, -0.187, 0.592);
