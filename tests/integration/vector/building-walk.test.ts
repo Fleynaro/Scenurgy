@@ -1,3 +1,4 @@
+import { breachBuilding } from "@scenurgy/asset-runtime";
 import { describe, it, expect } from "vitest";
 import { createResolver, type Instance } from "@scenurgy/generation-pack";
 import { ResidentGround } from "../../../apps/client/games/drive/ground";
@@ -79,6 +80,48 @@ describe("walkable building packets", () => {
     ground.replace(frame);
     expect(standAt(ground, porch)).toBeUndefined();
     expect(ground.stats.blocks).toBe(1);
+    ground.dispose();
+  }, 20000);
+  it("opens a new passage through a solid apartment partition and removes the same rendered stock", async () => {
+    const { item, ground, walk, at } = await fixture(0.65, false, 1);
+    const start = standAt(ground, { ...at(2.0, 4.55), y: 5.72, yaw: 0.65 });
+    if (!start) throw Error("No feet in the apartment hall");
+    const stop = standAt(ground, { ...at(2.68, 4.55), y: 5.72, yaw: 0.65 });
+    expect(stop).toBeUndefined();
+    const cut = breachBuilding(item.meshes, { point: [2.68, 2.1, 5.41 - 4.55], radius: 1.75 });
+    expect(cut.changed).toBeGreaterThan(0);
+    expect(cut.panes).toBe(0);
+    // Inspect the triangle coordinates, independently of the blocker solver.
+    const crossing = (stock: Instance["meshes"]) =>
+      stock.some((mesh) =>
+        mesh.surfaces?.some((range) => {
+          if (range.partType !== "russia:Partition") return false;
+          for (let j = range.firstIndex; j < range.firstIndex + range.indexCount; j += 3) {
+            const points = [0, 1, 2].map((n) => Number(mesh.indices[j + n]) * 3);
+            if (
+              points.every((k) => Math.abs(Number(mesh.positions[k]) - 2.68) < 0.1) &&
+              Math.min(...points.map((k) => Number(mesh.positions[k + 1]))) < 1.6 &&
+              Math.max(...points.map((k) => Number(mesh.positions[k + 1]))) > 1.6 &&
+              Math.min(...points.map((k) => Number(mesh.positions[k + 2]))) < 0.86 &&
+              Math.max(...points.map((k) => Number(mesh.positions[k + 2]))) > 0.86
+            )
+              return true;
+          }
+          return false;
+        }),
+      );
+    expect(crossing(item.meshes)).toBe(true);
+    expect(crossing(cut.meshes)).toBe(false);
+    ground.replace({
+      center: { x: 0, z: 0 },
+      radius: 0,
+      instances: [{ ...item, meshes: cut.meshes }],
+    });
+    expect(walk(start, 4.3, 4.55).y).toBeCloseTo(5.732, 4);
+    const next = breachBuilding(cut.meshes, { point: [2.68, 2.1, 1.3], radius: 1.85 });
+    expect(crossing(next.meshes)).toBe(false);
+    const cancelled = AbortSignal.abort();
+    expect(() => breachBuilding(next.meshes, { point: [0, 1, 1], radius: 1 }, cancelled)).toThrow();
     ground.dispose();
   }, 20000);
   it.each([

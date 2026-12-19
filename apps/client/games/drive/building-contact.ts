@@ -1,3 +1,4 @@
+import { readStockBox } from "@scenurgy/asset-runtime";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
 
@@ -41,58 +42,27 @@ const barrier = new Set([
   "ShopJoinery",
 ]);
 
-/** @param item - Native occurrence with an opted-in interior.
- * @param mesh - One finish batch. @param start - First index of a six-face member.
- * @param id - Stable instance, slot and member address.
- * @returns Horizontal oriented stock measured from its own face cycle. A
- * pitched rail or sloping stair soffit cannot create a walking plane.
- */
+/** @param item - Native placement. @param mesh - One finish batch.
+ * @param start - First index of the member. @param id - Instance-local key.
+ * @returns The same upright stock as the structural solver, in world metres. */
 function prism(
   item: Instance,
   mesh: ProjectedMesh,
   start: number,
   id: string,
 ): GroundBlock | undefined {
-  const { indices, positions: p } = mesh;
-  // Draft emits the -X side first, with corners 0,4,6,2. The +X side
-  // starts at corner 1. This basis recovers the member yaw independently
-  // of the parcel's world rotation and without assuming an axis-aligned facade.
-  const a = 3 * Number(indices[start]),
-    b = 3 * Number(indices[start + 1]),
-    c = 3 * Number(indices[start + 5]),
-    e = 3 * Number(indices[start + 6]);
-  const x = Number(p[a]),
-    y = Number(p[a + 1]),
-    z = Number(p[a + 2]);
-  const dx = Number(p[e]) - x,
-    dz = Number(p[e + 2]) - z,
-    ux = Number(p[b]) - x,
-    uz = Number(p[b + 2]) - z;
-  const w = Math.hypot(dx, dz),
-    l = Math.hypot(ux, uz),
-    h = Number(p[c + 1]) - y;
-  if (!Number.isFinite(x + y + z + w + l + h) || Math.min(w, l) <= 0)
-    throw RangeError("Invalid building prism");
-  // Packed floats may move a corner by a few microns at the end of a long block.
-  if (
-    h <= 0 ||
-    Math.abs(Number(p[c]) - x) + Math.abs(Number(p[c + 2]) - z) > 0.0001 ||
-    Math.abs(Number(p[e + 1]) - y) + Math.abs(Number(p[b + 1]) - y) > 0.0001
-  )
-    return;
-  const cx = x + (dx + ux) / 2,
-    cz = z + (dz + uz) / 2,
-    cos = Math.cos(item.yaw),
+  const box = readStockBox(mesh, start);
+  if (!box) return;
+  const cos = Math.cos(item.yaw),
     sin = Math.sin(item.yaw);
   return {
+    ...box,
     id,
-    x: item.at.x + cx * cos + cz * sin,
-    z: item.at.z + cz * cos - cx * sin,
-    yMin: item.at.y + y,
-    yMax: item.at.y + y + h,
-    halfWidth: w / 2,
-    halfLength: l / 2,
-    yaw: item.yaw + Math.atan2(-dz, dx),
+    x: item.at.x + box.x * cos + box.z * sin,
+    z: item.at.z + box.z * cos - box.x * sin,
+    yMin: item.at.y + box.yMin,
+    yMax: item.at.y + box.yMax,
+    yaw: item.yaw + box.yaw,
   };
 }
 

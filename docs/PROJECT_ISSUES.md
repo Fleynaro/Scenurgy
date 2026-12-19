@@ -46,7 +46,10 @@ values now coexist with compact native defaults. The [tests](../tests/integratio
 check entrance clearance and SDK stair contacts. The [contact replay](../tests/integration/vector/building-walk.test.ts)
 now walks a regional packet up and down two storeys with the pedestrian solver.
 The original room survey is in 45c23ebf7. City placement, dynamic support loss
-and damage updates require independent evidence.
+and damage updates require independent evidence. The physical replay in
+bcc1fb703 now also exercises [local stock subtraction](../packages/asset-runtime/damage/structural.ts)
+(a321da916) and a newly passable hole through an apartment partition. This is
+direct solver evidence, separate from a live projectile or collapsing span.
 
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).

@@ -40,4 +40,13 @@ export type { DetachedSection } from "./damage/types";
 
 export { installAssetPacks, type AssetPackRegistration } from "./installation";
 
-export {breachStock,subtractStock,stockDistance,type StockBox,type Breach} from "./damage/structural";
+export {
+  breachStock,
+  subtractStock,
+  stockDistance,
+  type StockBox,
+  type Breach,
+} from "./damage/structural";
+
+export { readStockBox } from "./damage/building-stock";
+export { breachBuilding, type BuildingDelta } from "./damage/building-breach";
