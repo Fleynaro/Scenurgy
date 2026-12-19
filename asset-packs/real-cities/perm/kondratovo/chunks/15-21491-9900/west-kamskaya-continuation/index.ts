@@ -1,3 +1,4 @@
+import {drawMixedFenceFrontage,mixedFrontageBounds} from "./mixed-fence-frontage";
 import {drawRaduzhnayaJunction,raduzhnayaJunctionBounds} from "./raduzhnaya-junction";
 import {drawGarageRoadside} from "./garage-roadside";
 import {drawRidgeFrontage} from "./ridge-frontage";
@@ -11,9 +12,10 @@ export const westKamskayaContinuationEvidence=data;
 const mainBounds:Readonly<Record<string,Box>>={...data.bounds as unknown as Record<string,Box>,"x-3-z10":[-235.6,1014.87,-192,1056],"x-3-z11":[-288,1056,-221.843,1139]};
 // Each cell conservatively owns both sets of disjoint surfaces.
 export const westKamskayaContinuationBounds:Readonly<Record<string,Box>>=Object.fromEntries(
- [...new Set([...Object.keys(mainBounds),...Object.keys(raduzhnayaJunctionBounds)])].map(k=>{
-  const a=mainBounds[k],b=raduzhnayaJunctionBounds[k];
-  return [k,a&&b?[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]:a??b!];
+ [...new Set([...Object.keys(mainBounds),...Object.keys(raduzhnayaJunctionBounds),...Object.keys(mixedFrontageBounds)])].map(k=>{
+  const bb=[mainBounds[k],raduzhnayaJunctionBounds[k],mixedFrontageBounds[k]].filter((t):t is Box=>t!==undefined);
+  return [k,[Math.min(...bb.map(x=>x[0])),Math.min(...bb.map(x=>x[1])),Math.max(...bb.map(x=>x[2])),Math.max(...bb.map(x=>x[3]))]];
+
  }));
 
 
@@ -22,6 +24,7 @@ export const westKamskayaContinuationBounds:Readonly<Record<string,Box>>=Object.
 export function drawWestKamskayaContinuation(d:Survey,cell?:string):number{
  drawAtticFrontage(d,cell);
  drawRidgeFrontage(d,cell);
+ drawMixedFenceFrontage(d,cell);
  drawGarageRoadside(d,cell);
  drawRaduzhnayaJunction(d,cell);
  return drawKamskayaMainRoad(d,cell);

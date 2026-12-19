@@ -45,3 +45,16 @@ mapped road axes. The paths already meet the modeled western spine
 links or junction branches are introduced. Widths and unsealed stock are
 first-pass preview conventions; the western countryside is not photographically
 reconstructed. In Models choose **Радужная · сквозные дороги** for the test view.
+
+## Frontage between the workshop and timber gates
+
+Three saved panorama station bearings (2612, 2615 and 2618) support a visible
+43 m continuation of the street-facing line: corrugated brown sections, a
+galvanized repair, timber leaves and an open paved approach to the wooden
+gate. The gravel blend and undergrowth close the previous verge by its last
+reference cross-section. Cell ownership is by piece; compiled road vertices
+are unchanged. Private rear fences, the partly hidden last return and lot
+boundaries have not been inferred. The corridor has no continuous raised
+sidewalk in these frames.
+
+Models view: **Камская · ограда у зелёной крыши**.

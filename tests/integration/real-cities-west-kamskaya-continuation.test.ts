@@ -1,3 +1,4 @@
+import {drawMixedFenceFrontage,mixedFrontageBounds,mixedFrontageEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/mixed-fence-frontage";
 import taezhnaya from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21489-9902/taezhnaya-raduzhnaya/source.json";
 import westSpine from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21489-9902/raduzhnaya-northwest/source.json";
 import {drawRaduzhnayaThrough,drawRaduzhnayaJunction,raduzhnayaJunctionEvidence as branch} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/raduzhnaya-junction";
@@ -135,6 +136,41 @@ describe("west Kamskaya continuation across its archive seam",()=>{
    }
    expect(n).toBeGreaterThan(40);expect(overlap).toBeLessThan(1e-8);
   }
+ });
+ it("streams a continuous mixed-material frontage without overwriting the old verge or original road",()=>{
+  expect(mixedFrontageEvidence.stations).toEqual([1759222612,1759222615,1759222618]);
+  const intervals=mixedFrontageEvidence.spans;
+  expect(new Set(intervals.map(([kind])=>kind)).size).toBe(5);
+  for(let i=1;i<intervals.length;i++)expect(intervals[i-1]![2]).toEqual(intervals[i]![1]);
+  const roads=Object.values(ev.cells).flat() as unknown as Tri[];
+  const toFaces=(s:Survey,kinds:string[])=>s.model().meshes.flatMap(m=>(m.surfaces??[]).filter(r=>kinds.includes(r.partType)).flatMap(r=>{
+   const at=(i:number):Point=>{const off=m.indices[i]!*3;return [m.positions[off]!,m.positions[off+2]!];};
+   const out:Tri[]=[];for(let i=r.firstIndex;i<r.firstIndex+r.indexCount;i+=3)out.push([at(i),at(i+1),at(i+2)]);
+   return out;
+  }));
+  const counts:number[]=[];
+  for(const lod of ["near","mid","far"] as const){
+   const f=new Survey(lod),ridge=new Survey(lod),full=new Survey(lod);
+   drawRidgeFrontage(ridge);drawMixedFenceFrontage(full);
+   for(const cell of Object.keys(mixedFrontageBounds)){
+    expect(westKamskayaContinuationBounds[cell]).toBeDefined();drawMixedFenceFrontage(f,cell);
+   }
+   const greens=["real-cities:observedMixedGrassMargin","real-cities:observedWoodGateApproach","real-cities:observedKamskayaUncurbedVerge"];
+   const patches=toFaces(f,greens);
+   expect(patches.length).toBeGreaterThan(100);expect(patches.length).toBe(toFaces(full,greens).length);
+   const nearby=toFaces(ridge,["real-cities:observedRidgeShoulder"]);
+   let cross=0;
+   for(const tri of patches)for(const road of [...roads,...nearby])cross+=triOverlap(tri,road);
+   expect(cross).toBeLessThan(1e-8);
+   const hardware=toFaces(f,["real-cities:observedKamskayaWoodGate","real-cities:observedGalvanizedFence","real-cities:observedNeighborFence"]);
+   let roadOverlap=0;
+   for(const tri of hardware)for(const road of roads)roadOverlap+=triOverlap(tri,road);
+   expect(roadOverlap).toBeLessThan(1e-8);
+   const meshes=f.model().meshes;
+   expect(meshes.flatMap(m=>m.surfaces??[]).filter(p=>p.partType==="real-cities:observedKamskayaWoodGate")).toHaveLength(2);
+   counts.push(meshes.reduce((m,p)=>m+p.indices.length/3,0));
+  }
+  expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
  });
  it("continues the same native road ID across the ~40 mm page gap without extending beyond the archive",()=>{
   const [road]=ev.paths;

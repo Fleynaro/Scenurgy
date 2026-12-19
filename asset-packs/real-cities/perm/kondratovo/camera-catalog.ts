@@ -7,6 +7,7 @@ const [groceryE,groceryN]=geoPoint(56.109889,57.975316);
 const groceryCamera=[groceryE,2.2,groceryN,-56.2805,1.3389,49.8133,784/480] as const;
 export const surveyViews={
  original:originalCamera,
+ westKamskayaMixedFence:cameraFromSurvey(-310.79,2.09,1156.44,62,1,93,784/480),
  westRaduzhnayaThrough:cameraFromSurvey(-390,360,956,235,-39,99,784/480),
  westKamskayaRaduzhnaya:cameraFromSurvey(-248.66,2.1,1081.97,254,-5,98,784/480),
  westKamskayaDrive:cameraFromSurvey(-331.41,2.09,1181.43,45,2,94,784/480),
