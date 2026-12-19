@@ -43,7 +43,8 @@ describe("Eta-2 source Models edition with original Near chair and stand-alone r
    expect(defaults.meshes.every(m=>!m.surfaceMap)).toBe(true);
    expect(defaults.emissionControls?.[0]).toMatchObject({id:"power",initial:0,
      parts:["port.exhaust","starboard.exhaust"]});
-   expect(eta2Gallery.buildGeometry).toBeUndefined();
+   expect(eta2Gallery.buildGeometry).toBeTypeOf("function");
+   expect(measure(await eta2Gallery.buildGeometry!({lod},{geometryQuality:"ultra"})).triangles).toBe(withResident);
    expect(defaults.meshes.some(m=>m.material==="eta.hull"&&validGalleryAnalyticPaint(m.analyticPaint))).toBe(true);
    expect(defaults.meshes.some(m=>m.material==="eta.foil"&&validGalleryAnalyticPaint(m.analyticPaint))).toBe(true);
    for(const preset of eta2Gallery.presets) {
@@ -78,7 +79,9 @@ describe("Eta-2 source Models edition with original Near chair and stand-alone r
    const card:Card={...eta2Gallery,key:"star-wars/"+eta2Gallery.id,pack:"star-wars"};
    const preset=eta2FlightGallery.presets[0];
    if(!preset)throw Error("Expected legacy Models preset");
-   const values={...preset.values,destructible:true};
+   // This pre-switch file predates the detailed cockpit, including its setting.
+   const {detailedCockpit: _newSetting, ...old}=preset.values;
+   const values={...old,destructible:true};
    const mapped=readSettings(card,{builder:card.key,version:1,values});
    expect(mapped).toEqual(preset.values);
    expect(card.fields.some(f=>f.key==="destructible")).toBe(false);
@@ -89,4 +92,3 @@ describe("Eta-2 source Models edition with original Near chair and stand-alone r
    expect(flight.cabin?.cushion).toBe("seat");
  });
 });
-

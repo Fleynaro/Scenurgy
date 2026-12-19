@@ -153,3 +153,19 @@ SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/ass
 ```
 
 Use a fresh destination. The [capture plan](refit/review.json) reproduces the eight refit views in Babylon/Chromium at 1536 × 864, including the same camera for the folded, intermediate and deployed leaves. `before.jpg` records preset 3 before the refit with the deployed camera. Tests use a pinned catalog, structured-cloned prepared recipes, real triangle cross-sections and ray hits, mixed hinge and door configurations, budget rejection, cancellation, invalid saved data and all presets. Screenshots were saved from the actual Babylon model inspector in local Chromium with SwiftShader; the sheets combine those captures. This is neither a mobile benchmark nor proof of full World placement.
+
+### Optional pilot instruments
+
+Enable **Flight deck → Detailed cockpit**, then choose **Camera locations → Pilot instruments**.
+Port and starboard pods leave the round forward viewport clear. The paired castings house
+radar/target faces on isolated supports, with a starboard flight yoke, a port throttle
+and three independent indicator lenses. SpaceSim drives the installed surfaces; the
+Models inspection view shows the unpowered instrument glass, not a simulated encounter.
+The pristine source geometry and the independently furnished flight art have different
+seat datums: the installation is fitted separately to each. Far and unfurnished builds
+do not allocate this deck; the legacy mode is unchanged.
+
+This is a new interpretation of the Episode III ship, **not** a ship flown in
+Squadrons. References: [Lucasfilm ship entry](https://www.starwars.com/databank/eta-2-jedi-starfighter),
+[Episode III production diaries](https://www.starwars.com/news/revenge-of-the-sith-20th-hyperspace-set-diaries)
+and [Motive's cockpit design approach](https://www.ea.com/ea-studios/motive/amp/news/the-making-of-vr-part-1).

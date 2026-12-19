@@ -1,3 +1,4 @@
+import { installActisDeck } from "./live-deck";
 import { buildSourceEta } from "./source/compose";
 import { exactDefaults, exactSettings } from "./source/settings";
 import type { GalleryBuildContext, GalleryValues } from "@scenurgy/asset-sdk";
@@ -33,7 +34,7 @@ const equipment = {
 };
 
 /** A preset is a sparse art direction decision, never a different shape compiler. */
-export const eta2FlightGallery = {
+const stockFlightCard = {
   id: "eta-2-jedi-starfighter",
   name: "Eta-2 Jedi Starfighter",
   description:
@@ -215,7 +216,7 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
   return withAstromech(motion.publish(aircraft), resident, mul(wellLip(p), k), k, level);
 }
 
-const { buildGeometry: legacyGeometry, ...modelsCard } = eta2FlightGallery;
+const { buildGeometry: legacyGeometry, ...modelsCard } = stockFlightCard;
 void legacyGeometry;
 const destructible = {
   key: "destructible", label: "Destructible", group: "Simulation", kind: "toggle",
@@ -224,17 +225,42 @@ const destructible = {
 /** Actual pinned v9 Models appearance, separate from stable flight/World stock.
  * Native Mesh LOD is the geometry control here, not an inherited no-op quality knob.
  * Old settings may still import, but cannot silently request the unrelated old stock. */
-export const eta2Gallery: GalleryBuilder = {
+const stockModelsCard: GalleryBuilder = {
   ...modelsCard,
   previousSettings: [
-    ...eta2FlightGallery.previousSettings,
+    ...stockFlightCard.previousSettings,
     {
-      fields: [...eta2FlightGallery.fields, destructible],
+      fields: [...stockFlightCard.fields, destructible],
       additions: {},
       retired: ["destructible"],
     },
   ],
-  presets: eta2FlightGallery.presets.map((preset,index)=>
+  presets: stockFlightCard.presets.map((preset,index)=>
     index===0 ? {...preset,values:exactDefaults} : preset),
-  build: (values)=>buildSourceEta(exactSettings(eta2FlightGallery.fields,values)),
+  build: (values)=>buildSourceEta(exactSettings(stockFlightCard.fields,values)),
 };
+
+/** The late-bound cockpit is a representation choice, not a change to the
+ * archived refit/World recipe. Strip its key before strict historic decoders
+ * and keep the unmodified stock geometry for old settings and empty cabins. */
+function withLiveDeck(stock:GalleryBuilder, frame:"source"|"flight"):GalleryBuilder {
+  const valuesWithOption=(values:GalleryValues)=>({...values,detailedCockpit:false});
+  const run=async(values:GalleryValues,context?:GalleryBuildContext)=>{
+    const {detailedCockpit=false,...legacy}=values;
+    if(typeof detailedCockpit!=="boolean")throw Error("Invalid detailed cockpit selection");
+    const model=await (stock.buildGeometry&&context?stock.buildGeometry(legacy,context):stock.build(legacy));
+    if(!detailedCockpit)return model;
+    const valuesAtBuild={...stock.presets[0]?.values,...legacy};
+    const p={length:Number(valuesAtBuild.length),upholstery:valuesAtBuild.upholstery===true,
+      gripSpacing:Number(valuesAtBuild.gripSpacing),seatSlide:Number(valuesAtBuild.seatSlide),lights:valuesAtBuild.lights===true};
+    const lod=valuesAtBuild.lod==="far"?2:valuesAtBuild.lod==="mid"?1:0;
+    return installActisDeck(model,p,frame,lod,context?.geometryQuality);
+  };
+  return {...stock,geometryQuality:true,fields:[...stock.fields,{key:"detailedCockpit",label:"Detailed cockpit",group:"Flight deck",kind:"toggle"}],
+    presets:stock.presets.map(p=>({...p,values:valuesWithOption(p.values)})),
+    previousSettings:[...(stock.previousSettings??[]).map(old=>({...old,additions:valuesWithOption(old.additions)})),
+      {fields:stock.fields,additions:{detailedCockpit:false}}],
+    build:run, buildGeometry:run};
+}
+export const eta2FlightGallery=withLiveDeck(stockFlightCard,"flight");
+export const eta2Gallery=withLiveDeck(stockModelsCard,"source");

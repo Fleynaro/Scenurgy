@@ -29,7 +29,8 @@ const drawing: FlightDrawing = {
         import("./refit/pilot"),
         import("./surfaces"),
       ]);
-      const p = decodeActis(inputs);
+      const { detailedCockpit: _deck, ...legacy } = inputs;
+      const p = decodeActis(legacy);
       if (!p.upholstery) return;
       const { seat, eye } = pilotFrame(p),
         k = p.length / 5.47;
