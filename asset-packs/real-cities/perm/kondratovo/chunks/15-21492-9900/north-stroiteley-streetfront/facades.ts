@@ -1,3 +1,4 @@
+import {paintStroiteleySilverTower} from "./silver-tower";
 import type {Survey,Ink,XYZ,XZ} from "../../../../../construction/observed-model";
 
 /** Each wall index refers to a specific immutable source building, not a random facade rule.
@@ -17,6 +18,7 @@ export const northStroiteleyWallEvidence={low:[1691905453,1758789548,1691905455]
  * @param wall exact [base height, top height, x, north, end x, end north] in metres.
  * @param local optional standalone Models origin. @returns Whether this wall was drawn. */
 export function paintNorthStroiteleyFace(d:Survey,id:string,i:number,wall:readonly number[],local:XZ):boolean{
+ if(paintStroiteleySilverTower(d,id,i,wall,local))return true;
  const type=profiles[id]?.[i];if(!type||wall.length!==6)return false;
  const [lo,hi,x,z,X,Z]=wall as readonly[number,number,number,number,number,number],len=Math.hypot(X-x,Z-z);
  const tx=(X-x)/len,tz=(Z-z)/len,normal:XYZ=[tz,0,-tx],k="kondratovo.stroiteley.north.b"+id+".face"+i;

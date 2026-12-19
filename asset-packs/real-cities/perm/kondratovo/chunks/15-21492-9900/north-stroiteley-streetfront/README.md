@@ -7,3 +7,15 @@ Two independent source builders retain their exact archive shells and roof, whil
 - 2030118336, the 18/36 m multipart group: pale wall, olive-backed balcony shafts, grey horizontal zones and two unambiguous MapToGame entrance anchors 3092180/3092182. Refs 1691905386, 1691905383, 1691905467. The small threshold is schematic; the far yard and ground landing detail were not established.
 
 Only specifically tagged walls supersede the generic base. Other faces, footprint, archive count and overview remain unchanged. No source pixels or arbitrary external meshes are in assets. Integrate `drawNorthStroiteleyVerge` and `northStroiteleyVergeBounds` into normal streamed/fixed district context; the two facade overrides already render in their existing individual builders. Offline compile: `python compile-ground.py <folder of 4 original HTTP tile responses>` using Shapely 2.1.
+
+## 36 m residential end, stable filtered match
+
+Wall selector 15/21491/9900/340/8 isolates part 1562720966 from group
+2030118336; the source WGS84 edge exactly maps to the united south-west
+wall records 14 and 23 (0–18 m and 18–36 m). Three distinct saved
+street positions and a later view reproduce pale lower panels, a
+silver lower window bank, wider upper glazing ribbons and a small olive
+contrast above. Margins and pane count are approximate; viewpoints clip
+uncertain edges and do not provide calibrated cantilever depth. This pass
+does not expand the signed outline or roofs, add an entrance, or alter
+the adjacent wall, pavement, access, or parking. No photo-derived texture.
