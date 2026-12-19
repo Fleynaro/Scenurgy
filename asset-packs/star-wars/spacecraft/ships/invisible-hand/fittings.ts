@@ -112,15 +112,16 @@ function forecastle(m: Skin) {
   m.box("steel", [-4.4, 33, 333], [4.4, 45, installedBridge ? 342 : 358]);
   if (installedBridge) {
     // The Levels roof, glass and visor are now weather surfaces. Retain
-    // the plinth between room and hull, wholly below the finished deck.
+    // the plinth between room and hull. The 354.5-369.8 m crown lies
+    // below the surveyed lower pilot deck; its underside still meets the hull.
     pod(
       m,
       0,
       [
         [348.8, 38.05, 5.4, 1.52, "slate"],
-        [354.5, 38, 7.3, 1.57, "steel"],
-        [362, 37.7, 6.6, 1.87, "ash"],
-        [369.8, 37.0, 4.2, 2.4, "steel"],
+        [354.5, 37.84, 7.3, 1.41, "steel"],
+        [362, 37.54, 6.6, 1.71, "ash"],
+        [369.8, 36.84, 4.2, 2.24, "steel"],
         [371, 36.4, 2.5, 2.55, "dusk"],
       ],
       n,
