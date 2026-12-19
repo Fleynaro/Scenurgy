@@ -39,4 +39,3 @@ export class HammerBuilder implements Provider<HammerParameters,HammerRecipe,Bui
 export function linkHammer(pin:PackPin):InstalledProvider {
   return linkAssetProvider({pin,id:hammerProvider,params:decodeHammerParameters,prepared:decodeHammerRecipe,create:()=>new HammerBuilder(pin.digest)});
 }
-

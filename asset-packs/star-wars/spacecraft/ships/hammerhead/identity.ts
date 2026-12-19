@@ -17,4 +17,3 @@ export const hammerSymbols:readonly SymbolDefinition[]=[
   ...(Object.keys(labels) as Role[]).map((label):SymbolDefinition=>({id:kind(label),kind:"type",label:"Hammerhead "+labels[label],settings})),
   ...(Object.keys(substances) as Finish[]).map((f):SymbolDefinition=>({id:paint(f),kind:"value",label:"Hammerhead "+f,settings})),
 ];
-

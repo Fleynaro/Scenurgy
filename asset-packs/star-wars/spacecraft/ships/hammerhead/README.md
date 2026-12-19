@@ -34,3 +34,9 @@ Before release, check the nose and moved aft camera, compare HD paint at
 fixed geometry, test the true stock transfer against the extremes, and
 review outline continuity at Near/Mid/Far. Do not use the test images as
 a benchmark for end-user FPS.
+
+## Native Models preview
+
+![Alliance escort in orbit](hd.jpg)
+
+Babylon/Chromium, 1280 × 720, HD materials and High geometry, from the merged Models catalog (16,850 triangles). This is an exterior inspection render, not a SpaceSim run.

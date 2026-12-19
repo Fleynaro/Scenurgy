@@ -1247,6 +1247,11 @@
       "sha256": "29868e72e7194d29ef30a51ed15f42155c9d1e92649cb3096e5a81515c8da2a2"
     },
     {
+      "key": "star-wars/hammerhead-corvette",
+      "image": "asset-packs/star-wars/spacecraft/ships/hammerhead/hd.jpg",
+      "sha256": "825e333702fe7fda0eda442faae3d5374bd9836ad56ab2d9252a647d6accf417"
+    },
+    {
       "key": "star-wars/hand-beacon-stand",
       "image": "asset-packs/star-wars/props/invisible-hand/beacon-stand/hd.jpg",
       "sha256": "0e1b91f5af0b1de2ed7bb0e1eb3d8ab1fe2e032873fbbbe954adf92853d06fda"
@@ -1825,6 +1830,56 @@
       "key": "star-wars/theed-boarding-stair",
       "image": "asset-packs/star-wars/levels/review/theed-boarding-stair.jpg",
       "sha256": "7f7b9bd51cd5a7280ba70f62d093d7a0dbc581b5585aa31cac5b619b6b1dfcc7"
+    },
+    {
+      "key": "star-wars/theed-city",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city.jpg",
+      "sha256": "2f87a7c03623bdb969360df602262bf7c14c825b95a84e23f4c3efa173dcd514"
+    },
+    {
+      "key": "star-wars/theed-city-bridge",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-bridge.jpg",
+      "sha256": "e01a9ca310a144d319ddf328e08a216791f246afbb641ea6b681d7fbab9bbe8d"
+    },
+    {
+      "key": "star-wars/theed-city-canal",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-canal.jpg",
+      "sha256": "0cb26e17b20da8059b008602bae9663edc77da77b45293e555825b891a018fb5"
+    },
+    {
+      "key": "star-wars/theed-city-compass",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-compass.jpg",
+      "sha256": "52c2362a927420686e1ee4a5ba6fca1191fd7dc61b80afa175f3ae86a35049f2"
+    },
+    {
+      "key": "star-wars/theed-city-flight",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-flight.jpg",
+      "sha256": "9efc026cfe0d8194a4a6402eb761f0849d349edcd6f1ce962da0a9a266625757"
+    },
+    {
+      "key": "star-wars/theed-city-gallery",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-gallery.jpg",
+      "sha256": "bd25af36ec26b66fc9d27dea21dbe1af540913fefb9ff6e0641f57c9b4f8ec10"
+    },
+    {
+      "key": "star-wars/theed-city-gate",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-gate.jpg",
+      "sha256": "f9270793f9ecad283c3183084a406b06d5e33f26dd6d752066de45649c893f9f"
+    },
+    {
+      "key": "star-wars/theed-city-overlook",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-overlook.jpg",
+      "sha256": "a175fd86e3c1b2a404c15290f111a53c76a69d03906fb277baa968da009cb364"
+    },
+    {
+      "key": "star-wars/theed-city-plaza",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-plaza.jpg",
+      "sha256": "619c3b2e17ae5cf9ad021c59fd679b83de60ad8d0376959f6c8004fe9c0d16b9"
+    },
+    {
+      "key": "star-wars/theed-city-terrace",
+      "image": "asset-packs/star-wars/levels/naboo/theed-city/previews/theed-city-terrace.jpg",
+      "sha256": "b80c0103b7d348afc90e4fd6e1f818b98ff3bea0b5fd14995c0d3e9941ff6a53"
     },
     {
       "key": "star-wars/theed-council-desk",

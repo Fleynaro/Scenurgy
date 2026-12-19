@@ -129,3 +129,10 @@ The [review plan](alternative.json) contains exact camera, preset and quality
 choices; it is not lighting or a texture. GPU residency and mobile frame
 rates require a hardware measurement; native draw counts exclude stage
 helpers and renderer-private material caches.
+
+## Native Models previews
+
+![Registered MB2 plan](previews/theed-city.jpg)
+![Experimental Canal Quarter](previews/theed-city-canal.jpg)
+
+The two live Models compositions and all eight standalone pieces were captured at 1280 × 720 with HD materials and High geometry. The registered site and the illustrative quarter are distinct experimental cards; the previews do not claim a complete playable recreation.
