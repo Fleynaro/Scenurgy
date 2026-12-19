@@ -161,7 +161,7 @@ for (const card of installed)
         expect(cost.bytes).toBeLessThan(16 * 1024 * 1024);
         expect(m.meshes.length).toBeLessThanOrEqual(19);
         outlets(m, n);
-        if (first) expect(m.outlets).toEqual(first.outlets);
+        if (first) expect(m.plumeOutlets).toEqual(first.plumeOutlets);
         else first = m;
         if (p) checkSite(p, m);
         previous = cost.triangles;
@@ -173,7 +173,7 @@ for (const card of installed)
       if (!inspect) throw Error("Missing geometry controls");
       expect(inspect.fracture?.body).toBe("anchored");
       outlets(inspect, n);
-      expect(inspect.outlets).toEqual(first?.outlets);
+      expect(inspect.plumeOutlets).toEqual(first?.plumeOutlets);
     },
     20000,
   );
@@ -190,10 +190,10 @@ it("dormant chimneys do not spend an emitter or alter the surface stream", () =>
   });
   const cold = buildChimney(p, 0);
   const active = buildChimney({ ...p, smoke: 1 }, 0);
-  expect(cold.outlets).toBeUndefined();
+  expect(cold.plumeOutlets).toBeUndefined();
   expect(signature(cold)).toBe(signature(active));
   outlets(active, 1);
-  expect(active.outlets).toEqual(buildChimney({ ...p, smoke: 1 }, 0).outlets);
+  expect(active.plumeOutlets).toEqual(buildChimney({ ...p, smoke: 1 }, 0).plumeOutlets);
 });
 
 it("retains independent power-yard gate leaves and only the enabled sources", () => {
@@ -217,7 +217,7 @@ it("retains independent power-yard gate leaves and only the enabled sources", ()
   expect([...pivots].sort((a, b) => a - b)).toEqual([-p.lane / 2, p.lane / 2]);
   const wet = buildThermal({ ...p, smoke: 0, steam: 1, interior: true }, 2);
   outlets(wet, 7);
-  expect(wet.outlets?.every((o) => o.part.startsWith("tower"))).toBe(true);
+  expect(wet.plumeOutlets?.every((o) => o.part.startsWith("tower"))).toBe(true);
 });
 
 it("thermal roads meet the clear gate and skip reserved tower and stack pads", () => {
@@ -225,7 +225,7 @@ it("thermal roads meet the clear gate and skip reserved tower and stack pads", (
   const loaded = buildThermal(raw, 1);
   const empty = buildThermal({ ...raw, services: 0 }, 1);
   const plan = thermalPlan(raw);
-  expect(loaded.outlets).toEqual(empty.outlets);
+  expect(loaded.plumeOutlets).toEqual(empty.plumeOutlets);
   const bays = (m: IndustrialView) =>
     m.meshes.flatMap(
       (mesh) =>
@@ -353,7 +353,7 @@ it.each([
   let original: Set<string> | undefined;
   for (const lod of [0, 1, 2] as const) {
     const out = buildThermal(p, lod);
-    expect(out.outlets).toEqual(empty.outlets);
+    expect(out.plumeOutlets).toEqual(empty.plumeOutlets);
     expect(hingePivots(out)).toEqual(hingePivots(empty));
     expect(hingePivots(out)).toHaveLength(2);
     const { boxes, clouds, triangles } = visibleStock(out);
