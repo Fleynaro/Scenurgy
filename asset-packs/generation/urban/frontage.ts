@@ -122,6 +122,8 @@ export interface Parcel {
   /** Within one station only: meet the neighbouring public through-walk.
    * A pedestrian repair on an occupied apron cannot confer new building rights. */
   readonly courtLink?: Slot & { readonly accessOnly?: true };
+  /** Infill only: stitch two existing walks without granting another frontage or vehicle access. */
+  readonly sharedWalkSeam?: Slot;
   /** Inferred duplicate activity focus. All surrounding public access is unchanged. */
   readonly quietCourtFocus?: true;
   readonly centerScore: number;
@@ -280,8 +282,7 @@ function joinCourtWalks(
   for (let i = start; i < lots.length; i++) {
     const p = lots[i];
     if (!p || p.returns.length || p.context.era === "medieval") continue;
-    const width = (pitch - p.pavingWidth) / 2;
-    if (width < 1 || width > 8) continue;
+    const homeSetback = (pitch - p.pavingWidth) / 2;
     const occupied = !openUse(p, input.map.seed);
     if (occupied && p.context.region !== "russia") continue;
     for (const side of [1, -1]) {
@@ -291,10 +292,22 @@ function joinCourtWalks(
       if (
         !next ||
         next.station !== p.station - side ||
-        next.pavingWidth !== pitch ||
         next.verge !== p.verge
       )
         continue;
+      const nextSetback = (pitch - next.pavingWidth) / 2;
+      const shared = nextSetback > 1e-6;
+      // The public passing strips end at their actual edges, not at the
+      // cadastral boundary between them. A clipped terminal address can
+      // contribute its own unused frontage, but never its yard or driveway.
+      const width = homeSetback + nextSetback;
+      if (nextSetback < -1e-6 || homeSetback < -1e-6 || width < 1 ||
+          width > (shared ? 6 * clearWalk : 8)) continue;
+      if (shared && (!occupied || !p.court || !next.court ||
+          p.green || next.green || p.bench || next.bench || p.exposed || next.exposed ||
+          p.driveFront || next.driveFront || p.isolatedWalk || next.isolatedWalk ||
+          p.context.walkLeftDemand === 0 || p.context.walkRightDemand === 0 ||
+          next.context.walkLeftDemand === 0 || next.context.walkRightDemand === 0)) continue;
       const exit = next.returns.find((r) => r.options[0]?.params?.side === side);
       if (!exit) continue;
       const at = offset(
@@ -306,6 +319,7 @@ function joinCourtWalks(
       const loop = corners(at, p.yaw, width, clearWalk);
       const extent = boundsOf(loop);
       if (!available(loop, extent)) continue;
+      if (shared && input.landUseOverlap?.(loop, ["service", "industrial"])) continue;
       if (occupied && !reachesSidewalk(p, next, exit, loop, input, surface, plan)) continue;
       const y = surface.groundAt(at);
       if (
@@ -320,9 +334,9 @@ function joinCourtWalks(
       lots[i] = {
         ...p,
         bounds: boundsOf([p.bounds.min, p.bounds.max, ...loop]),
-        courtLink: {
-          ...(occupied && { accessOnly: true as const }),
-          id: p.id + ":court-walk",
+        [shared ? "sharedWalkSeam" : "courtLink"]: {
+          ...(!shared && occupied && { accessOnly: true as const }),
+          id: p.id + (shared ? ":shared-walk-seam" : ":court-walk"),
           at,
           width,
           depth: clearWalk,

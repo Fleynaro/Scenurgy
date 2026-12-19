@@ -471,7 +471,11 @@ function planFrontage(lot: Parcel, input: PageInput, survey?: FuelSurvey, skipCi
   let outsideStair: { axis: number; half: number } | undefined;
   let shopAxis: number | undefined;
   if (step) {
-    for (const link of lot.courtLink ? [lot.courtLink] : lot.returns)
+    // A clipped neighbour may already own the side-street return. Add only
+    // the missing bit between the two passing strips once housing is fixed.
+    // The survey is never grounds to uproot an entrance, park, or motor lease.
+    const shared = primary === "apartment" && !park && lot.sharedWalkSeam;
+    for (const link of lot.courtLink ? [lot.courtLink] : shared ? [shared] : lot.returns)
       slots.push({
         ...link,
         options: link.options.map((k) => ({ ...k, params: { ...k.params, rise: step } })),
