@@ -106,7 +106,7 @@ export function installActisDeck(model:GalleryModel, p:Settings, frame:Frame, lo
    if(p.lights)emit("actis.live.lamp."+t,g=>{g.set(lamp);g.tube(f(bx,h*.67,.004),f(bx,h*.67,.009),.0085,.007,detail);});
   }
   const spacing=(p.gripSpacing-482)*.0005;
-  const px=side*((exact?.263:.330)+spacing),grip=at(px,exact?-.20:-.215,exact?-.22:-.14);
+  const px=side*((exact?.263:.192)+spacing),grip=at(px,exact?-.20:-.215,exact?-.22:-.233);
   const hand=(x:number,y:number,z:number)=>add(grip,[x,y,z]);
   emit(root+".gimbal",g=>{
     g.set("cast");g.tube(hand(0,-.013,0),hand(0,0,0),.037,.033,detail);

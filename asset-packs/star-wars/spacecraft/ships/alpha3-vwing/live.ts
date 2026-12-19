@@ -8,7 +8,7 @@ import type { NimbusControls as P } from "./parameters";
  * reserve window. All locations are measured from the existing keel datum; a
  * deployed/shortened airframe, its optics and its seat remain one assembly. */
 export function nimbusLive(p:P,f:Frame,put:Put,n:number){
-  const at=f.at,plate=(x:number,y:number,d=0):Vec3=>at(x,y,-.55-d+.25*(y-.38));
+  const at=f.at,plate=(x:number,y:number,d=0):Vec3=>at(x,y+.085,-.55-d+.25*(y-.38));
   const top:Vec3=[0,1,.25],aft:Vec3=[0,.25,-1],max=1 as const;
   const screen=(kind:string,x:number,y:number,w:number,h:number)=>{
     const origin=plate(x,y,.012), corner=(u:number,v:number)=>add(origin,[u,v,v*.25]);
@@ -63,25 +63,25 @@ export function nimbusLive(p:P,f:Frame,put:Put,n:number){
   box(put,"nimbus.gimbal","rail","tub","dark",add(sb,[0,-.01,0]),[.123,.042,.137],1);
   // A rigid raised transmission column ends at the physical gimbal. Only
   // the upper grip pivots; rotating the entire floor column sweeps the radar.
-  const knuckle=atStick(0,.185,.029);
+  const knuckle=atStick(0,.237,.029);
   rod(put,"nimbus.column","rail","nimbus.gimbal","dark",sb,knuckle,.031,1,.022);
   put("nimbus.live.stick","lever","nimbus.gimbal",knuckle,"steel",m=>{
-    m.tube(knuckle,atStick(0,.254,.045),.024,.018,m.n(n,10,6));
-    m.tube(atStick(0,.254,.045),atStick(.015,.374,.003),.018,.021,m.n(n,10,6));
+    m.tube(knuckle,atStick(0,.302,.045),.024,.018,m.n(n,10,6));
+    m.tube(atStick(0,.302,.045),atStick(.015,.432,.003),.018,.021,m.n(n,10,6));
   },1);
-  const palm=atStick(.015,.401,-.011);
+  const palm=atStick(.015,.459,-.011);
   rod(put,"nimbus.live.stick.palm","grip","nimbus.live.stick","black",add(palm,[-.008,-.028,.012]),add(palm,[.017,.084,-.014]),.032,1,.027);
   rod(put,"nimbus.live.stick.thumb","switch","nimbus.live.stick","marker",add(palm,[.011,.052,-.007]),add(palm,[.041,.055,-.01]),.013,1,.01);
-  const x=-.101-.001*p.grips/2, tc=at(x,.274,-.708);
+  const x=-.101-.001*p.grips/2, tc=at(x,.316,-.708);
   put("nimbus.gate","rail","port.console",tc,"steel",m=>{
     for(const d of [-1,1]){
       const a=add(tc,[d*.049,.013,-.106]),b=add(tc,[d*.049,.013,.095]);
       m.tube(a,b,.006,.006,m.n(Math.floor(n/2),8,4)); }
   },1);
   put("nimbus.live.throttle","lever","port.console",tc,"steel",m=>{
-    m.tube(tc,add(tc,[0,.226,-.038]),.011,.014,m.n(n,10,5));
+    m.tube(tc,add(tc,[0,.179,-.038]),.011,.014,m.n(n,10,5));
   },1);
-  rod(put,"nimbus.live.throttle.handle","grip","nimbus.live.throttle","black",add(tc,[-.050,.227,-.038]),add(tc,[.045,.227,-.038]),.022,1,.017);
+  rod(put,"nimbus.live.throttle.handle","grip","nimbus.live.throttle","black",add(tc,[-.050,.180,-.038]),add(tc,[.045,.180,-.038]),.022,1,.017);
   for(const [i,name] of ["damage","threat","boost"].entries()){
     const origin=plate(.344,.409+i*.034,.005);
     put("nimbus.socket"+i,"bezel","console",origin,"trim",m=>m.tube(origin,add(origin,mul(aft,.022)),.013,.011,m.n(n,10,5)),1);

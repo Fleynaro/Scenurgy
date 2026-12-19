@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { controlContacts } from "./republic-control-contact";
 import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import {
   eta2Gallery,
@@ -22,10 +23,10 @@ const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [
 ];
 type Tri = readonly [Vec3, Vec3, Vec3];
 type Surface = { name: string; tris: Tri[] };
-function surfaces(m: GalleryModel): Surface[] {
+function surfaces(m: GalleryModel, includeGlass = false): Surface[] {
   const result: Surface[] = [];
   for (const z of m.meshes) {
-    if ((z.opacity ?? 1) < 0.9 || z.background) continue;
+    if ((!includeGlass && (z.opacity ?? 1) < 0.9) || z.background) continue;
     const point = (n: number): Vec3 => [
       z.positions[n * 3]!,
       z.positions[n * 3 + 1]!,
@@ -152,9 +153,14 @@ for (const [name, card, count] of [
       }
       // Looking about changes the projection, not the eye. Test the swept handle
       // envelope at neutral and opposing, simultaneous full input combinations.
+      const reports = new Set<string>();
       for (const kind of ["stick", "throttle"] as const) {
         const moving = all.filter((r) => r.name.includes(".live." + kind));
         expect(moving.length).toBeGreaterThan(0);
+        const collisions = controlContacts(
+          surfaces(m, true).filter((r) => !r.name.includes(".live." + kind)),
+          moving,
+        );
         const angles: number[][] = [];
         if (kind === "stick")
           for (const pitch of [-1, 0, 1])
@@ -164,12 +170,14 @@ for (const [name, card, count] of [
         else for (const throttle of [-0.12, 0, 0.53]) angles.push([throttle, 0, 0]);
         for (const a of angles) {
           const moved = articulated(moving, a);
+          for (const problem of collisions(moved)) reports.add(problem);
           for (const { label, blocks } of optics) {
             const hits = moved.filter((r) => r.tris.some(blocks)).map((r) => r.name);
             expect(hits, label + " obscured at " + a.join(",")).toEqual([]);
           }
         }
       }
+      expect([...reports].sort(), name).toEqual([]);
     },
     60000,
   );

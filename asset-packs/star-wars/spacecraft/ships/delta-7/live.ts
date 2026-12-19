@@ -43,12 +43,12 @@ export function aetherspriteControls(f:Frame,put:Put,quality:GalleryGeometryQual
   block(put,"aethersprite.gaiter","gasket","tub","graphite",add(root,[0,-.01,0]),[.123,.042,.154],1);
   // The lower shaft is fixed to the tub. Banking rotates the hoop on its
   // upper trunnion, not on the bottom of a half-metre floor riser.
-  const trunnion=at(0,.136,-1.99);
+  const trunnion=at(0,.098,-2.067);
   pipe(put,"aethersprite.yoke.pedestal","brace","tub","cast",root,trunnion,.026,1,.022);
   put("aethersprite.live.stick","control","tub",trunnion,"steel",m=>{
-    m.tube(at(0,.136,-1.99),at(0,.157,-2.057),.019,.025,m.n(22,9,5));
+    m.tube(trunnion,at(0,.157,-2.057),.019,.025,m.n(22,9,5));
   },1);
-  const hoop=(t:number):Vec3=>at(.218*Math.sin(t),.254-.096*Math.cos(t),-2.058-.033*(1-Math.cos(t)));
+  const hoop=(t:number):Vec3=>at(.129*Math.sin(t),.254-.096*Math.cos(t),-2.058-.033*(1-Math.cos(t)));
   put("aethersprite.live.stick.hoop","control","aethersprite.live.stick",hoop(0),"graphite",m=>{
     const steps=m.n(quality==="ultra"?28:quality==="high"?22:14,12,6);
     for(let i=0;i<steps;i++)m.tube(hoop(-1.68+3.36*i/steps),hoop(-1.68+3.36*(i+1)/steps),.017,.017,m.n(18,9,5),false);
@@ -61,7 +61,7 @@ export function aetherspriteControls(f:Frame,put:Put,quality:GalleryGeometryQual
     },0);
     block(put,"aethersprite.live.stick."+id+".cap","button","aethersprite.live.stick","brass",b,[.031,.013,.024],1,-.28);
   }
-  const base=at(-.327,.246,-2.001);
+  const base=at(-.327,.287,-2.001);
   put("aethersprite.quadrant","panel","left.bank",base,"cast",m=>{
     for(const x of [-.034,.034])for(let i=0;i<9;i++){
       const point=(k:number)=>add(base,[x,.036+.024*Math.cos((k/9-.5)*2),.081*Math.sin((k/9-.5)*2)]);
