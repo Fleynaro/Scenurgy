@@ -1,3 +1,4 @@
+import {drawStroiteleyCourtTriangle,stroiteleyCourtTriangleBounds} from "../stroiteley-court-triangle";
 import {drawPodlesnayaEastCrest,podlesnayaEastCrestBounds} from "../../15-21493-9899/podlesnaya-east-crest-walk";
 import {drawPodlesnayaPedestrianSeam,podlesnayaPedestrianSeamBounds} from "../../15-21493-9900/podlesnaya-pedestrian-seam";
 import {drawGreySouthWalk,greySouthWalkBounds} from "../../15-21493-9899/podlesnaya-grey-south-walk";
@@ -70,6 +71,7 @@ export function drawSourceEnvelope(d:Survey,id:Owner,body:Ink,cell?:string,detai
 type Key="lane"|"parking"|"walk"|"green";
 const ground:Record<Key,readonly[Ink,number]>={lane:["roadWingTarmac",.029],parking:["roadWearDark",.028],walk:["footwayLinkPaving",.032],green:["roadsideTurf",.018]};
 export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
+ if(!roadsOnly)drawStroiteleyCourtTriangle(d,cell);
  if(!roadsOnly)drawYablokovaNorthForkSurfaces(d,cell);
  if(!roadsOnly)drawNorthBoundaryArchiveRoads(d,cell);
  if(!roadsOnly)drawNorthPhotoFieldGround(d,cell);
@@ -124,6 +126,7 @@ for(const [id,b] of Object.entries(greySouthWalkBounds)){extend(id,b.slice(0,2))
 for(const [id,b] of Object.entries(greyPanelBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(podlesnayaWestBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 for(const [id,b] of Object.entries(podlesnayaLongSouthBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
+for(const [id,b] of Object.entries(stroiteleyCourtTriangleBounds)){extend(id,b.slice(0,2));extend(id,b.slice(2));}
 export const mulyankaOuterCellBounds:Readonly<Record<string,Bounds>>=Object.freeze(bounds);
 
 /** Top-down city diagram only: retain exact footprint topology and road graph,
