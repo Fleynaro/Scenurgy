@@ -1,5 +1,6 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { Structure, wallLift, type Paint, type Plane } from "./modules";
+import { hangarWallRib, hangarRibCenter } from "./embedded-hangar-rib";
 
 /** Real stepped stock on the reference wall. Local tuples are along the
  * wall, up from the deck and into the usable room, all in metres. Only the
@@ -15,7 +16,7 @@ const paint={
 const dimensions={
   firstPanel:2.48, serviceLo:.46, serviceHi:2.35,
   mainLip:.19, mainBack:.134, pitch:1.55,
-  servicePitch:.90, guidePitch:.298, shoeHeight:1.08,
+  servicePitch:.90, guidePitch:.298,
 } as const;
 
 const sort=(q:Plane)=>q.axis===0?q.sign>0:q.sign<0;
@@ -70,70 +71,6 @@ class Wall {
       }
     this.polygon(id,mat,outline);
   }
-}
-
-/** Structural column and seated lens. The broad, light-metal sloped sides
- * occupy a distinct solid profile; a 28 mm joint separates the darker
- * lens channel from the adjacent stamped sheet. The lens is not a
- * black-and-white stripe printed on either of those faces. */
-function lampPillar(W:Wall,id:string,u:number,top:number,lod:YawDetail) {
-  const b=.25,r=.138,lo=2.42,hi=top-.30, crown=(y:number)=>.251+(y-lo)*.0004;
-  W.quad(id+".column.left",paint.edge,
-    [[u-b,lo,.142],[u-r,lo,crown(lo)],[u-r,hi,crown(hi)],[u-b,hi,.142]]);
-  W.quad(id+".column.right",paint.edge,
-    [[u+r,lo,crown(lo)],[u+b,lo,.142],[u+b,hi,.142],[u+r,hi,crown(hi)]]);
-  if(lod===0)W.pocket(id+".column.seat",paint.shade,[u-r,u+r],[lo,hi],crown,.036,.08,.046);
-  else W.plane(id+".column.seat",paint.shade,u-r,u+r,lo,hi,y=>crown(y)-.046);
-  const a=lo+.18,z=hi-.14,gap=.112,n=4,len=(z-a-gap*(n-1))/n;
-  for(let i=0;i<n;i++) {
-    const y=a+i*(len+gap);
-    W.capsule(id+".lens"+i,paint.light,u,y,y+len,.085,t=>crown(t)-.038,lod);
-  }
-  // End coupling touches the sloping foot instead of leaving a gap between
-  // two floating emissive elements.
-  W.quad(id+".column.coupling",paint.edge,[[u-b,lo-.105,.167],[u+b,lo-.105,.167],
-    [u+r,lo,crown(lo)],[u-r,lo,crown(lo)]]);
-}
-
-/** One cast trapezoid shoe around an inset plate, plus its own steep vent
- * hatch and the narrow optic on its right flank. The shoulder transition
- * follows the casting; neither the light nor the broad front toeboard is
- * an unrelated vertical rectangle. */
-function boot(W:Wall,id:string,u:number,lod:YawDetail) {
-  const h=dimensions.shoeHeight;
-  const foot=(y:number)=>1.018-(y-.035)*(.60/(h-.035));
-  const head=(y:number)=>.418-(y-h)*(.175/(2.42-h));
-  const a=u-.708,b=u+.20;
-  // Floor wedge narrows toward the same visible shoulders where the
-  // upper hatch sees the load. The angular cheek terminates at the wall.
-  const A:Point=[a,.035,foot(.035)],B:Point=[b+.17,.035,foot(.035)],C:Point=[b,h,foot(h)],D:Point=[a+.118,h,foot(h)];
-  const I:Point=[a+.088,.14,foot(.14)-.019],J:Point=[b+.053,.14,foot(.14)-.019];
-  const K:Point=[b-.074,h-.117,foot(h-.117)-.019],L:Point=[a+.192,h-.117,foot(h-.117)-.019];
-  if(lod===0) {
-    W.quad(id+".cast-lip",paint.edge,[A,B,J,I]); W.quad(id+".cast-lip",paint.edge,[B,C,K,J]);
-    W.quad(id+".cast-lip",paint.edge,[C,D,L,K]); W.quad(id+".cast-lip",paint.edge,[D,A,I,L]);
-    W.quad(id+".shoe-seat",paint.face,[I,J,K,L]);
-  }else W.quad(id+".shoe-seat",paint.face,[A,B,C,D]);
-  W.polygon(id+".shoe-cheek.left",paint.edge,[A,D,[a+.118,.035,.15]]);
-  W.polygon(id+".shoe-cheek.right",paint.edge,[B,[b+.17,.035,.147],C]);
-  if(lod===0)W.pocket(id+".angled-case",paint.face,[a+.118,b],[h,2.38],head,.067,.095,.037);
-  else W.plane(id+".angled-case",paint.face,a+.118,b,h,2.38,y=>head(y)-.037);
-  const face=(y:number)=>head(y)-.028, mid=u-.255;
-  // Two inset blind heat reliefs, with separate upper and lower metal
-  // lips. They are vents in a removable service plate, not text or decals.
-  for(const [i,y] of [1.32,1.58].entries()) {
-    W.plane(id+".vent"+i,paint.pocket,mid-.225,mid+.225,y,y+.105,face);
-    if(lod===0)W.plane(id+".vent.node"+i,paint.shade,mid-.223,mid+.223,y+.105,y+.142,t=>face(t)+.008);
-  }
-  const lensX=u+.235,slope=(y:number)=>foot(y)+.021;
-  W.quad(id+".shoe-lens.seat",paint.shade,[[lensX-.137,.075,slope(.075)],[lensX+.138,.075,slope(.075)],
-    [lensX+.114,h,slope(h)],[lensX-.095,h,slope(h)]]);
-  W.capsule(id+".shoe-lens",paint.light,lensX,.206,.99,.087,y=>slope(y)+.006,lod);
-  // Converging top band joins the stem at its true side. The two shorter
-  // lenses and the tall optical spine never overlap at the break.
-  W.quad(id+".stem",paint.edge,[[lensX-.128,h,head(h)],[lensX+.112,h,head(h)],
-    [u+.159,2.445,head(2.445)],[u-.152,2.445,head(2.445)]]);
-  W.capsule(id+".stem-lens",paint.light,u+.09,1.19,2.374,.079,y=>head(y)+.013,lod);
 }
 
 /** Angular guide apertures at the toe. The tapered dim housing and
@@ -211,9 +148,9 @@ function skins(W:Wall,id:string,[l,r]:PanelSide,top:number,lod:YawDetail,seed:nu
  * pilot. The host can reuse it along any of the original vertical room
  * coordinates. The concise Far facade remains separately authored.
  * All overlays are static trim; no aperture/walk contact has been moved. */
-export function hangarWallDetail(w:Structure,q:Plane,id:string,a:number,b:number,top:number,lod:YawDetail,bay:number){
+export function hangarWallDetail(w:Structure,q:Plane,id:string,a:number,b:number,top:number,lod:YawDetail,bay:number,optics:Structure=w){
   const W=new Wall(w,q),width=b-a;
-  const u=a+Math.max(.79,Math.min(width*.26,width-.40));
+  const u=hangarRibCenter(a,b);
   if(width<1.57) {
     skins(W,id,[a+.035,b-.04],top,lod,bay);
     services(W,id+".service0",a+.04,b-.04,lod,bay);
@@ -225,8 +162,7 @@ export function hangarWallDetail(w:Structure,q:Plane,id:string,a:number,b:number
   // one thick black horizontal stripe through the whole wall.
   W.quad(id+".waist",paint.edge,[[a+.018,2.346,.142],[b-.018,2.346,.142],
     [b-.018,2.456,.192],[a+.018,2.456,.192]]);
-  boot(W,id+".boot",u,lod);
-  lampPillar(W,id+".light",u,Math.min(top,15.10),lod);
+  hangarWallRib(w,q,id,u,Math.min(top,15.10),lod,optics);
   services(W,id+".service0",a+.037,u-.736,lod,bay);
   services(W,id+".service1",u+.402,b-.04,lod,bay+1);
 }

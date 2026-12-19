@@ -33,7 +33,8 @@ it.each(["near", "mid", "far"] as const)(
       index.pick(metre(x, y, z), dir, reach * scale);
     // Detailed Near wall cassettes, shoulders and lens sockets: measured 14,446
     // triangles per room. Mid and Far keep the former 8,000 and 3,500 ceilings.
-    const count = lod === "near" ? 14600 : lod === "mid" ? 8000 : 3500;
+    // Near contains both machined gallery-side recesses; retain the previously admitted Mid/Far budgets.
+    const count = lod === "near" ? 17300 : lod === "mid" ? 8000 : 3500;
     for (const [side, label] of [
       [-1, "port"],
       [1, "starboard"],
@@ -42,6 +43,13 @@ it.each(["near", "mid", "far"] as const)(
         owner = "mb2Hangar." + label;
       const draws = model.meshes.filter((m) => m.part === owner);
       expect(draws.length).toBeGreaterThan(0);
+    // Both independent occurrences have both optical cheeks. Neither
+    // colour path is allowed to be a double-sided emissive material.
+    const rib = draws.find(m => m.material.endsWith("-refit-cheek-white"));
+    expect(rib?.frontFacesOnly).toBe(true);
+    expect(rib!.surfaces!.filter(s => s.part.endsWith(".opposite")).length).toBe(
+      rib!.surfaces!.length / 2,
+    );
       // A room-local receiver left at zero is valid on the donor but wrong on
       // the ship. Check the actual mounted indexed faces, not a copied hint.
       const receivers = draws.filter((m) => m.planarReflection);

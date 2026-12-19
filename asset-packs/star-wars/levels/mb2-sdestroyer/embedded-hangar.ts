@@ -55,11 +55,11 @@ function closePersonnelMouth(w: Structure, id: string, q: Plane, center: number,
  * Wall panels, portal optics, footlights and floor are separate native
  * modules; the stand-alone level does not pass through this recipe. */
 function buildLocalStructure(lod: Detail) {
-  const w = new Structure(), {width,height,depth}=mb2EmbeddedHangarSize;
+  const w = new Structure(), optics = new Structure(), {width,height,depth}=mb2EmbeddedHangarSize;
   const half=width/2;
   hangarDeck(w,lod);
   soffitModule(w,{id:"structure.ceiling.hangar-west",p:rect(0,depth,-half,half),y:height,thickness:stockDepth});
-  hangarPortalWall(w,lod);
+  hangarPortalWall(w,optics,lod);
   hangarRim(w,lod);
 
   // The door centers, clear sizes and retained catwalks come from the
@@ -70,7 +70,7 @@ function buildLocalStructure(lod: Detail) {
     {name:"north",q:{axis:2,at:half,sign:-1},lo:0,hi:depth,at:x(3264),width:m(384)},
   ] as const;
   for(const {name,q,lo,hi,at,width} of sides) {
-    hangarBulkhead(w,"structure.cladding."+name,q,lo,hi,{at,width},lod);
+    hangarBulkhead(w,optics,"structure.cladding."+name,q,lo,hi,{at,width},lod);
     closePersonnelMouth(w,"structure.hatch."+name,q,at,width,lod);
   }
 
@@ -91,7 +91,7 @@ function buildLocalStructure(lod: Detail) {
   for(const box of measuredAdditionalCargo(metresPerUnit,origin)) {
     if(box.at[0]>0 && box.at[0]<depth && Math.abs(box.at[2])>6.36 && Math.abs(box.at[2])<half)cargoModule(w,box,lod===0 && box.width<1?1:lod);
   }
-  return w;
+  return {w,optics};
 }
 
 /** Rotate an owned position/normal stream with determinant +1. All room
@@ -107,9 +107,13 @@ function roomFrame(v:ArrayLike<number>):Float32Array {
 export function buildMb2EmbeddedHangar(detail:Detail,prefix:string) {
   if(detail!==0&&detail!==1&&detail!==2)throw new RangeError("Invalid embedded MB2 room detail");
   parseLocalId(prefix,"MB2 embedded hangar occurrence");
-  const w=buildLocalStructure(detail);
+  const {w,optics}=buildLocalStructure(detail);
   const owner=(id:string)=>prefix+id.slice("structure".length);
-  const meshes:GalleryMesh[]=w.draws().map(q=>({...q,part:prefix,
+  // Each real cheek lens faces its own side only. This embedded batch leaves the original
+  // MB2 material and its other portal/soffit appearances are unchanged.
+  const sideOptics=optics.draws().map(q=>({...q,material:"star-wars:mb2-structure-refit-cheek-white",
+    frontFacesOnly:true as const,surfaces:q.surfaces!.map(r=>({...r,slot:parseLocalId(r.slot.replace(/\.refit-diffuser$/,".refit-cheek-white"),"")}))}));
+  const meshes:GalleryMesh[]=[...w.draws(),...sideOptics].map(q=>({...q,part:prefix,
     positions:roomFrame(q.positions), normals:roomFrame(q.normals!),
     ...(q.material.endsWith("-refit-polished-deck")||q.material.endsWith("-refit-deck-plate")?{planarReflection:{y:0,strength:.74}}:{}),
     surfaces:q.surfaces!.map(r=>({...r,part:owner(r.part),slot:parseLocalId(owner(r.slot),"")}))}));

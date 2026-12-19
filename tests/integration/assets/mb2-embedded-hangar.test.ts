@@ -1,3 +1,5 @@
+import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
+import { hangarWallRib } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/embedded-hangar-rib";
 import { Structure } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/modules";
 import { hangarWallDetail } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/embedded-hangar-wall-detail";
 import { describe, expect, it } from "vitest";
@@ -85,7 +87,10 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
     // corner both renders and clearance volumes still have open air.
     expect(ray(room.meshes,[14.92,11.89,-.5],2)).toBeLessThan(1);
     expect(ray(room.meshes,[14.74,11.65,-.5],2)).toBeGreaterThan(5.5);
-    expect(mesh.surfaces!.filter(r=>r.part.includes(".light.lens")).length).toBeGreaterThan(60);
+    const sideOptics=room.meshes.find(m=>m.material.endsWith("-refit-cheek-white"))!;
+    expect(sideOptics?.frontFacesOnly).toBe(true);
+    expect(sideOptics.surfaces!.filter(r=>r.part.endsWith(".opposite")).length).toBeGreaterThan(40);
+    expect(sideOptics.surfaces!.filter(r=>r.part.endsWith(".opposite")).length).toBe(sideOptics.surfaces!.length/2);
     const guides=room.meshes.find(m=>m.material.endsWith("-refit-blue"))!;
     expect(guides.emission).toBeGreaterThan(.7);
     expect(guides.surfaces!.length).toBeGreaterThan(26);
@@ -127,12 +132,85 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
     const rim=vertices(".right.skin0.rim"),panel=vertices(".right.skin0.insert.");
     expect(Math.max(...rim.map(p=>p[2]))-Math.max(...panel.map(p=>p[2]))).toBeGreaterThan(.050);
     expect(new Set(panel.map(p=>p[1].toFixed(4))).size).toBe(4); // both sides of the actual narrow seam
-    const lens=vertices(".boot.shoe-lens"),tall=vertices(".light.lens0");
+    const lens=vertices(".boot.shoe-lens.lens"),tall=vertices(".light.lens0");
     expect(Math.max(...lens.map(p=>p[2]))-Math.min(...lens.map(p=>p[2]))).toBeGreaterThan(.35);
-    expect(new Set(tall.map(p=>p[0].toFixed(4))).size).toBeGreaterThanOrEqual(5);
+    expect(new Set(tall.map(p=>p[0].toFixed(4))).size).toBe(2); // one true plane for each cheek
     expect(vertices(".service1.cell0.rim").length).toBe(24);
     expect(vertices(".service1.cell0.crossbar").every(p=>p[1]>1.4 && p[1]<1.54)).toBe(true);
     expect(vertices(".service1.guide0").length).toBe(12);
+  });
+
+  it.each([0,1,2] as const)("tier %s: both cheeks shine, the front intercepts both sightlines",lod=>{
+    const shell=new Structure(), optics=new Structure();
+    hangarWallRib(shell,{axis:2,sign:1,at:0},"structure.reference",0,15.10,lod,optics);
+    const bulbs=optics.draws()[0]!;
+    const index=new GallerySurfaceIndex();
+    for(const m of [...shell.draws(),bulbs])index.add(m);
+    const ranges=bulbs.surfaces!;
+    const sideCount=lod===0?6:lod===1?4:3;
+    expect(ranges).toHaveLength(sideCount*2);
+    expect(ranges.filter(r=>r.part.endsWith(".opposite"))).toHaveLength(sideCount);
+    const samples=new Map<string,Vec3>();
+    for(const r of ranges) {
+      const positive=!r.part.endsWith(".opposite");
+      // The centre of a real interior triangle, not the midpoint of a
+      // rectangle known to contain empty corners at rounded ends.
+      const k=r.firstIndex+Math.floor(r.indexCount/6)*3;
+      const A=3*bulbs.indices[k]!,B=3*bulbs.indices[k+1]!,C=3*bulbs.indices[k+2]!;
+      const p=bulbs.positions,n=bulbs.normals!;
+      const target = ([0,1,2] as const).map(i=>(p[A+i]!+p[B+i]!+p[C+i]!)/3) as unknown as Vec3;
+      expect(n[A]!*(positive?1:-1)).toBeGreaterThan(.97);
+      samples.set(r.part,target);
+    }
+    function hit(eye:Vec3,target:Vec3) {
+      const delta=target.map((n,i)=>n-eye[i]!), length=Math.hypot(...delta);
+      return index.pick(eye,delta.map(n=>n/length) as unknown as Vec3,length+.012);
+    }
+    for(const [name,target] of samples) {
+      const positive=!name.endsWith(".opposite"), opposite=positive?name+".opposite":name.slice(0,-".opposite".length);
+      // Each camera must pick its own local optic, not the opposite
+      // light or an emissive front effect. Both still have that geometry.
+      const eye:Vec3=[positive?1.7:-1.7,target[1],target[2]];
+      expect(hit(eye,target)?.part,name).toBe(name);
+      const far=samples.get(opposite)!;
+      expect(hit(eye,far)?.part,opposite).not.toBe(opposite);
+      const face=hit([-.018,target[1],1.90],target);
+      expect(face, name).toBeDefined();
+      expect(face!.part).toMatch(/\.(front-insert|perimeter|intake[01])$/u);
+      expect(samples.has(face!.part)).toBe(false);
+    }
+  });
+
+  it("uses a straight cross-axis datum and a 90mm path gap at both real depth bends",()=>{
+    const shell=new Structure(), optics=new Structure();
+    hangarWallRib(shell,{axis:2,sign:1,at:0},"structure.reference",0,15.10,0,optics);
+    const m=optics.draws()[0]!;
+    function points(part:string):Vec3[] {
+      const row=m.surfaces!.find(s=>s.part===part)!;
+      expect(row,part).toBeDefined();
+      return Array.from({length:row.indexCount},(_,i)=>{
+        const k=3*m.indices[row.firstIndex+i]!;
+        return [m.positions[k]!,m.positions[k+1]!,m.positions[k+2]!] as const;
+      });
+    }
+    function shoulderGap(p:Vec3[],joint:Vec3,direction:readonly [number,number]) {
+      const [y,z]=direction,k=Math.hypot(y,z);
+      return Math.min(...p.map(v=>((v[1]-joint[1])*y+(v[2]-joint[2])*z)/k));
+    }
+    for(const sign of [-1,1] as const) {
+      const suffix=sign<0?".opposite":"", a=.236*sign;
+      const shoe=points("structure.reference.boot.shoe-lens.lens"+suffix);
+      const stem=points("structure.reference.boot.stem-lens.lens"+suffix);
+      const shaft=points("structure.reference.light.lower.lens"+suffix);
+      // All three pieces share their SIDE plane; only depth changes.
+      for(const p of [...shoe,...stem,...shaft])expect(p[0]).toBeCloseTo(a,6);
+      const toe:Vec3=[a,1.08,.493-.1275], waist:Vec3=[a,2.43,.415-.1275];
+      const joints=[
+        [shoulderGap(shoe,toe,[-1.08,1.017-.493]),shoulderGap(stem,toe,[1.35,.415-.493])],
+        [shoulderGap(stem,waist,[-1.35,.493-.415]),shoulderGap(shaft,waist,[5.48-2.43,.400-.415])],
+      ];
+      for(const [a,b] of joints){expect(a).toBeCloseTo(.045,4);expect(b).toBeCloseTo(.045,4);}
+    }
   });
 
   it("keeps all grates, lights and hull contacts inside the assembly; LOD removes real triangles",()=>{
@@ -155,9 +233,9 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
     }
     console.info("MB2 chamber triangles near/mid/far",tri);
     expect(tri[0]!).toBeGreaterThan(tri[1]!);expect(tri[1]!).toBeGreaterThan(tri[2]!);
-    // Near expands its budget for the real fitted cassettes/perimeter and
-    // angled fixtures; the original Mid and Far caps remain intact.
-    expect(tri[0]!).toBeLessThanOrEqual(14600);expect(tri[1]!).toBeLessThanOrEqual(8000);expect(tri[2]!).toBeLessThanOrEqual(3500);
+    // Near keeps geometry for both recessed cheek wells/fittings;
+    // the original Mid and Far caps remain intact.
+    expect(tri[0]!).toBeLessThanOrEqual(17300);expect(tri[1]!).toBeLessThanOrEqual(8000);expect(tri[2]!).toBeLessThanOrEqual(3500);
     expect(Buffer.from(levels[2]!.contact.buffer).equals(Buffer.from(levels[0]!.contact.buffer))).toBe(true);
 
   });

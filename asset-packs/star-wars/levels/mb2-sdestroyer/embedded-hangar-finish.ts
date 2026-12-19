@@ -2,6 +2,7 @@ import type { GalleryStage } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { mb2EmbeddedHangarSize as room } from "./embedded-hangar-frame";
 import { hangarWallDetail } from "./embedded-hangar-wall-detail";
+import { hangarWallRib, hangarRibCenter } from "./embedded-hangar-rib";
 import { Structure, deckModule, wallLift, type Detail, type Paint, type Plane, type Profile } from "./modules";
 
 const p = (a:number,b:number,c:number,d:number):Profile=>[a,b,c,d,c,d];
@@ -17,8 +18,7 @@ const joint = "refit-deck-joint";
 const base = {
   backing: .12, shellY: room.height - .32, runnerTop: 2.42,
   pitch: 5.6, upperBottom: 2.47, collarGuard: .43, lipDepth: .018,
-  kickTop: 1.52, kickFoot: .94, seam: .034,
-  bladeWidth: .19, bladeSeam: .13, flightLensDepth: .31,
+  seam: .034, flightLensDepth: .31,
 } as const;
 
 const reverse = (q:Plane) => q.axis===0 ? q.sign>0 : q.sign<0;
@@ -38,52 +38,16 @@ function patch(w:Structure,id:string,paint:Paint,q:Plane,[[a,b,c],[d,e,f],[g,h,j
   if(reverse(q))w.panel(id,paint,pts[0],pts[3],pts[2],pts[1]); else w.panel(id,paint,...pts);
 }
 
-/** Flared foot at the same station as the vertical light. Its face slopes
- * to the floor, leaving a separate flush blue guide strip on either side. */
-function kick(w:Structure,id:string,q:Plane,u:number,lod:Detail) {
-  const a=u-.44,b=u+.44,foot=base.kickFoot,top=.235,lo=.035,hi=base.kickTop;
-  patch(w,id+".face",collar,q,[[a,lo,foot],[b,lo,foot],[b,hi,top],[a,hi,top]]);
-  const P=wallLift(q);
-  for(const [x,side] of [[a,-1],[b,1]] as const) {
-    const A=P(x,lo,-foot), B=P(x,hi,-top), C=P(x,lo,-.11);
-    if((side>0)!==reverse(q))w.facet(id+".cheek"+side,gasket,A,B,C);
-    else w.facet(id+".cheek"+side,gasket,A,C,B);
-  }
-  // The bent diffuser follows the slope instead of sticking vertically
-  // through the boot. Keep a little buffer from both bevels.
-  const at=(y:number)=>foot+(top-foot)*(y-lo)/(hi-lo)+.012;
-  const [y0,y1]=lod===2?[.32,1.30]:[.22,1.37];
-  patch(w,id+".lens",white,q,[[u-.082,y0,at(y0)],[u+.082,y0,at(y0)],[u+.082,y1,at(y1)],[u-.082,y1,at(y1)]]);
-}
-
-/** Lengthwise lenses have their own stable surfaces and mating socket.
- * Gap after each opaque coupling is a designed shadow break (130 mm). */
-function blade(w:Structure,id:string,q:Plane,u:number,hi:number,lod:Detail) {
-  const a=u-base.bladeWidth/2,b=u+base.bladeWidth/2;
-  const lo=base.kickTop+.13;
-  raised(w,id+".carrier",gasket,q,a-.10,b+.10,lo-.11,hi+.09,.190,lod===2?.020:.075);
-  const n=4, len=(hi-lo-(n-1)*base.bladeSeam)/n;
-  for(let i=0;i<n;i++) {
-    const l=lo+i*(len+base.bladeSeam),h=l+len, tip=lod===0?.072:0;
-    const inset=.204;
-    if(!tip){patch(w,id+".lens"+i,white,q,[[a,l,inset],[b,l,inset],[b,h,inset],[a,h,inset]]);continue;}
-    const c=a+tip,d=b-tip;
-    patch(w,id+".lens"+i,white,q,[[a,l+tip,inset],[b,l+tip,inset],[b,h-tip,inset],[a,h-tip,inset]]);
-    patch(w,id+".lens"+i,white,q,[[c,l,inset],[d,l,inset],[b,l+tip,inset],[a,l+tip,inset]]);
-    patch(w,id+".lens"+i,white,q,[[a,h-tip,inset],[b,h-tip,inset],[d,h,inset],[c,h,inset]]);
-  }
-}
-
 /** Utility panels, faceted footings, luminous guides and tall light
  * carriers share the bay station. Near/Mid use real stepped cassettes;
  * Far retains the large silhouettes, seams and color/emission intent. */
-function wallFit(w:Structure,id:string,q:Plane,start:number,end:number,lod:Detail,top=base.shellY) {
+function wallFit(w:Structure,optics:Structure,id:string,q:Plane,start:number,end:number,lod:Detail,top=base.shellY) {
   const span=end-start,n=Math.max(1,Math.round(span/base.pitch)),pitch=span/n;
   if(span<.17)return;
   for(let k=0;k<n;k++) {
     const a=start+k*pitch,b=a+pitch,key=id+".bay"+k;
-    if(lod!==2) { hangarWallDetail(w,q,key,a,b,top,lod,k); continue; }
-    const u=a+pitch*.22,narrow=pitch<1.6;
+    if(lod!==2) { hangarWallDetail(w,q,key,a,b,top,lod,k,optics); continue; }
+    const u=hangarRibCenter(a,b),narrow=pitch<1.57;
     const lay=(name:string,mat:Paint,l:number,r:number,y0:number,y1:number,inset:number)=>
       raised(w,key+"."+name,mat,q,l,r,y0,y1,inset,.02);
     const lips=narrow?[a+.045,b-.045]:[a+.052,u-.23,u+.23,b-.052];
@@ -91,10 +55,7 @@ function wallFit(w:Structure,id:string,q:Plane,start:number,end:number,lod:Detai
       lay("skin"+i,(i+k)%3===1?"refit-panel-muted":steel,lips[i]!,lips[i+1]!,base.upperBottom,top,.149);
     lay("waist",collar,a+.02,b-.02,base.runnerTop-.14,base.runnerTop+.05,.174);
     lay("runner",gasket,a+.012,b-.012,.066,.49,.138);
-    if(!narrow) {
-      kick(w,key+".boot",q,u,lod);
-      blade(w,key+".light",q,u,Math.min(top-.22,14.74),lod);
-    }
+    if(!narrow) hangarWallRib(w,q,key,u,Math.min(top,15.10),lod,optics);
     for(const [i,[l,r]] of ([[a+.10,narrow?b-.11:u-.52],[narrow?b-.11:u+.52,b-.10]] as const).entries()) {
       if(r-l<.145)continue;
       lay("service"+i+".cover",collar,l,r,.59,base.runnerTop-.22,.134);
@@ -106,13 +67,13 @@ function wallFit(w:Structure,id:string,q:Plane,start:number,end:number,lod:Detai
 /** Original closed personnel links occupy a solid socket with discrete
  * visible trim. Span cladding stops at a clearance on both sides, rather
  * than pasting a painted door on top of continuing armor. */
-export function hangarBulkhead(w:Structure,id:string,q:Plane,lo:number,hi:number,hatch:{at:number;width:number},lod:Detail) {
+export function hangarBulkhead(w:Structure,optics:Structure,id:string,q:Plane,lo:number,hi:number,hatch:{at:number;width:number},lod:Detail) {
   const left=hatch.at-hatch.width/2,right=hatch.at+hatch.width/2,h=2.5,edge=.10;
   raised(w,id+".backing.left",gasket,q,lo,left,0,room.height,0,base.backing,true);
   raised(w,id+".backing.right",gasket,q,right,hi,0,room.height,0,base.backing,true);
   raised(w,id+".header",gasket,q,left,right,h,room.height,0,base.backing,true);
-  wallFit(w,id+".left",q,lo+edge,left-edge,lod);
-  wallFit(w,id+".right",q,right+edge,hi-edge,lod);
+  wallFit(w,optics,id+".left",q,lo+edge,left-edge,lod);
+  wallFit(w,optics,id+".right",q,right+edge,hi-edge,lod);
   raised(w,id+".above-hatch",steel,q,left+.025,right-.025,h+.23,base.shellY,.148,.073);
   raised(w,id+".hatch-header",collar,q,left-edge,right+edge,h,h+.20,.176,.188);
   for(const [a,b,n] of [[left-edge,left,"a"],[right,right+edge,"b"]] as const)
@@ -121,13 +82,13 @@ export function hangarBulkhead(w:Structure,id:string,q:Plane,lo:number,hi:number
 
 /** Lapped stock outside the rectangular connection to the ship. The
  * nearby light spline is an inset, not a second square face across it. */
-export function hangarPortalWall(w:Structure,lod:Detail) {
+export function hangarPortalWall(w:Structure,optics:Structure,lod:Detail) {
   const q:Plane={axis:0,at:base.backing,sign:1},a=room.openingWidth/2,H=room.openingHeight,b=room.width/2;
   raised(w,"structure.mouth.left",gasket,q,-b,-a,0,room.height,0,base.backing,true);
   raised(w,"structure.mouth.right",gasket,q,a,b,0,room.height,0,base.backing,true);
   raised(w,"structure.mouth.lintel",gasket,q,-a,a,H,room.height,0,base.backing,true);
-  wallFit(w,"structure.cladding.entry.left",q,-b+.08,-a-base.collarGuard,lod);
-  wallFit(w,"structure.cladding.entry.right",q,a+base.collarGuard,b-.08,lod);
+  wallFit(w,optics,"structure.cladding.entry.left",q,-b+.08,-a-base.collarGuard,lod);
+  wallFit(w,optics,"structure.cladding.entry.right",q,a+base.collarGuard,b-.08,lod);
   // Large lintel carrier follows the room chart and leaves a deliberate
   // 0.34 m margin from the portal, avoiding a flush coincident face.
   for(let i=0;i<6;i++) {
