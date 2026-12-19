@@ -22,6 +22,7 @@ import {
 import { drawInstrument, faceSize, scopeIdent } from "./panel-art";
 
 import { lampLevel } from "./panel-lights";
+import { panelWindow, type PanelWindow } from "./panel-aperture";
 
 type V = readonly [number, number, number];
 /** All resources belong to this particular occurrence; identical models must
@@ -34,6 +35,7 @@ export class PanelView {
     kind: ScreenKind;
     accent: string;
     round: boolean;
+    window?: PanelWindow;
     material: StandardMaterial;
   }[] = [];
   private lights: { kind: LampKind; material: PBRMaterial; color: Color3 }[] = [];
@@ -116,6 +118,7 @@ export class PanelView {
       kind: kind.slice(7) as ScreenKind,
       accent,
       round: roundReceiver(source),
+      window: panelWindow(uv, source.indices),
       material: mat,
     });
   }
@@ -162,7 +165,19 @@ export class PanelView {
     this.last = at;
     for (const f of this.faces) {
       const ctx = f.texture.getContext() as CanvasRenderingContext2D;
+      // Keep phosphor inside the authored convex glass, including labels and
+      // targets near corners. Fill the muted surround independently: the canvas
+      // only paints the physical face and never covers its metal retainer.
+      const window = f.window;
+      if (window) {
+        ctx.fillStyle = "#050e11";
+        ctx.fillRect(0, 0, faceSize, faceSize);
+        ctx.save();
+        ctx.translate(window.x * faceSize, window.y * faceSize);
+        ctx.scale(window.width, window.height);
+      }
       drawInstrument(ctx, f.kind, value, icons, f.accent, f.round);
+      if (window) ctx.restore();
       f.texture.update(true);
       if (f.kind === "systems") this.hasPaintedHull = true;
     }
