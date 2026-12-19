@@ -33,7 +33,7 @@ describe("Grievous rear entrance mechanically couples to the original forecastle
       const full = decodeHandParameters({ length, beam, embeddedLevels: true });
       const stock = new Skin("hull", p, lod).build(hull);
       const installed = new Skin("hull", full, lod).build(hull);
-      const wingStock = new Skin("portWing", p, lod, -1).build((m) => wing(m, 1729, -1));
+      const wingStock = new Skin("portWing", p, lod, -1).build((m) => wing(m, 1729));
       const roof = [...stock, ...wingStock].flatMap((mesh) =>
         mesh.surfaces.map((range) => ({ mesh, range, part: range.slot, appearance: range.slot })),
       );
@@ -87,7 +87,11 @@ describe("Grievous rear entrance mechanically couples to the original forecastle
       expect(frame([0, roomFloor?.height ?? NaN, -10.0])[1]).toBeCloseTo(front[1], 4);
 
       for (const off of [p, full]) {
-        const boxes = construction(off).colliders.filter((c) => c.shape.kind === "box");
+        // Explicit non-solid declarations have no shape or position. Every shaped
+        // stock box, including triggers, still participates in the admission probe.
+        const boxes = construction(off).colliders
+          .filter((c) => c.response !== "none")
+          .filter((c) => c.shape.kind === "box");
         const collar = boxes.filter((c) => c.part === owner);
         expect(collar.map((c) => c.id).sort()).toEqual(
           ["floor", "head", "port", "starboard"].map((id) => owner + "." + id),

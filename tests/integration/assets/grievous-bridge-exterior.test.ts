@@ -55,6 +55,14 @@ function hit(origin: Vec3, direction: Vec3, [a, b, c]: Triangle): number {
   const t = dot(e2, q) / det;
   return v >= -1e-6 && u + v <= 1 + 1e-6 && t > 1e-6 ? t : Infinity;
 }
+
+/** @param mesh - Stock draw whose authoring must supply finite, explicit vertex normals.
+ * @returns The real vertex normals; omission is a failed geometry witness. */
+function requiredNormals(mesh: GalleryMesh): Float32Array {
+  if (!mesh.normals) throw new Error("Missing required bridge vertex normals: " + mesh.part);
+  return mesh.normals;
+}
+
 const nearest = (tri: readonly Triangle[], a: Vec3, d: Vec3): number =>
   tri.reduce((best, t) => Math.min(best, hit(a, d, t)), Infinity);
 
@@ -104,8 +112,9 @@ describe("Grievous command bridge opaque weather shell", () => {
         expect(mesh.material).toMatch(/^star-wars:grievous\./);
         expect(mesh.opacity ?? 1).toBe(1);
         expect(mesh.nonSolid ?? false).toBe(false);
-        expect(mesh.positions.length).toBe(mesh.normals.length);
-        expect([...mesh.positions, ...mesh.normals].every(Number.isFinite)).toBe(true);
+        const normals = requiredNormals(mesh);
+        expect(mesh.positions.length).toBe(normals.length);
+        expect([...mesh.positions, ...normals].every(Number.isFinite)).toBe(true);
         let cursor = 0;
         for (const range of mesh.surfaces ?? []) {
           expect(range.firstIndex).toBe(cursor);
@@ -153,7 +162,7 @@ describe("Grievous command bridge opaque weather shell", () => {
       }
       if (!protectedRanges.length) continue;
       expect(["graphite", "bulkhead", "frame"]).toContain(finish);
-      const old = grievousSurface(finish, lod, mesh.positions, mesh.normals!);
+      const old = grievousSurface(finish, lod, mesh.positions, requiredNormals(mesh));
       expect(mesh.roughness).toBe(old.roughness);
       expect(mesh.metallic).toBe(old.metallic);
       expect(sameBuffer(mesh.surfaceMap?.rgba, old.surfaceMap?.rgba)).toBe(true);
