@@ -22,7 +22,8 @@ const finishes: Record<string, readonly [number, number, number, number, number?
   deck: [0x8c8581, 0.27, 0.68, 1.35],
   threshold: [0x85827e, 0.29, 0.62, 1.05],
   grille: [0x4a5254, 0.46, 0.54, 0.38],
-  glass: [0x8cabc1, 0.04, 0.18, 0],
+  // The satin dielectric coating keeps speculars broad without reducing transmission.
+  glass: [0x8cabc1, 0, 0.44, 0],
   guide: [0x9fe641, 0.03, 0.35, 0, 0.7],
   lamp: [0xe4f0e2, 0.06, 0.36, 0, 0.82],
   amber: [0xff9f58, 0.09, 0.38, 0, 0.68],
