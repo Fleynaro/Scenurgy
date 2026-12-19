@@ -16,3 +16,5 @@ southeast corner. Joined multiscale contours expose approximately 59.529 m² of 
 The immediately adjacent mapped lawn 2761965 and 37.530 m of walk 2149632
 are included as separate, clipped public surfaces. No source road axis,
 inferred entrance, fencing, hidden objects or private approaches are added.
+
+The follow-up paints five outward wall segments (18, 20, 22, 24, 26) and the short blank return 23 from two geometrically facing exterior station views. The far northern ends and interior-west wall remain neutral; window size/placement and fine finishes are only schematic. Neither source roof nor neighboring paths are changed.

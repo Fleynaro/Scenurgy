@@ -22,6 +22,78 @@
     ]
   ],
   "facades": {
+    "18": {
+      "detail": "observed publicly visible external facing; glazing pattern approximate",
+      "frontM": [
+        30.02164,
+        40.21209
+      ],
+      "profile": "wing-east",
+      "stations": [
+        "1408628995_648807298_23_1692013473",
+        "1408630009_648807130_23_1692013470"
+      ]
+    },
+    "20": {
+      "detail": "observed publicly visible external facing; glazing pattern approximate",
+      "frontM": [
+        32.1844,
+        42.37378
+      ],
+      "profile": "wing-east",
+      "stations": [
+        "1408628995_648807298_23_1692013473",
+        "1408630009_648807130_23_1692013470"
+      ]
+    },
+    "22": {
+      "detail": "observed publicly visible external facing; glazing pattern approximate",
+      "frontM": [
+        29.55777,
+        39.74938
+      ],
+      "profile": "wing-east",
+      "stations": [
+        "1408628995_648807298_23_1692013473",
+        "1408630009_648807130_23_1692013470"
+      ]
+    },
+    "23": {
+      "detail": "observed publicly visible external facing; glazing pattern approximate",
+      "frontM": [
+        74.98223,
+        73.31083
+      ],
+      "profile": "wing-return",
+      "stations": [
+        "1408628995_648807298_23_1692013473",
+        "1408630009_648807130_23_1692013470"
+      ]
+    },
+    "24": {
+      "detail": "observed publicly visible external facing; glazing pattern approximate",
+      "frontM": [
+        32.30233,
+        42.49047
+      ],
+      "profile": "wing-east",
+      "stations": [
+        "1408628995_648807298_23_1692013473",
+        "1408630009_648807130_23_1692013470"
+      ]
+    },
+    "26": {
+      "detail": "observed publicly visible external facing; glazing pattern approximate",
+      "frontM": [
+        29.54858,
+        39.73929
+      ],
+      "profile": "wing-east",
+      "stations": [
+        "1408628995_648807298_23_1692013473",
+        "1408630009_648807130_23_1692013470"
+      ]
+    },
     "27": {
       "frontM": [
         46.0416,

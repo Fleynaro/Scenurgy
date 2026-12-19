@@ -16,6 +16,8 @@ describe("Podlesnaya original L shaped panel block",()=>{
   expect(m.metrics.walkM).toBeCloseTo(37.5297,4);
   expect(m.metrics.overlapM2).toBe(0);
   expect(m.metrics.grassM2).toBeGreaterThan(580);
+  const wing=Object.entries(src.facades).filter(([,f])=>f.profile==="wing-east").map(([i])=>Number(i));
+  expect(wing).toEqual([18,20,22,24,26]);expect(src.facades["23"].profile).toBe("wing-return");
   for(const z of Object.values(src.facades)){
    expect(z.stations).toHaveLength(2); expect(Math.min(...z.frontM)).toBeGreaterThan(10);
   }
@@ -27,11 +29,21 @@ describe("Podlesnaya original L shaped panel block",()=>{
    expect(Math.max(...p.flatMap(q=>Array.from(q.positions).filter((_,i)=>i%3===1)))).toBe(27);
    expect(visible(s).some(k=>k.includes(".edge.8.unseenArchiveWall."))).toBe(true);
    expect(visible(s).some(k=>k.endsWith(".edge.37.paintChips"))).toBe(true);
+   const v=visible(s);
+   expect(v.some(k=>k.includes(".edge.12.unseenArchiveWall."))).toBe(true);
+   expect(v.some(k=>k.includes(".edge.26.eastWingConcretePanel."))).toBe(true);
+   expect(v.some(k=>k.includes(".edge.26.eastWingObservedGlazedLoggia."))).toBe(l!=="far");
    return p.reduce((n,q)=>n+q.indices.length/3,0);
   });
+  console.log("Podlesnaya long east wing triangles by LOD",counts);
   expect(counts[0]).toBeGreaterThan(counts[1]!);
   expect(counts[1]).toBeGreaterThan(counts[2]!);
-  expect(counts[0]).toBeLessThan(1600);
+  // Budget for the whole 3,077 m² building after five more public wall planes.
+  expect(counts[0]).toBeLessThan(1950);
+  expect(counts[1]).toBeLessThan(1110);
+  expect(counts[2]).toBeLessThan(375);
+  const full=new Survey("near","far");drawPodlesnayaLongHome(full);
+  expect(full.model({}).meshes.reduce((n,q)=>n+q.indices.length/3,0)).toBe(counts[2]);
   const a=new Survey("near");drawNortheastMulyankaOuter(a,"x21-z20",false);
   expect(visible(a).some(k=>k.startsWith("kondratovo.podlesnayaLong.105863875."))).toBe(true);
   expect(mulyankaOuterCellBounds["x21-z20"]?.[3]).toBeGreaterThan(2066);

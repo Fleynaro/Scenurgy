@@ -42,6 +42,31 @@ export function drawPodlesnayaLongHome(s:Survey,cell?:string,center=false):numbe
   const weld=L<.049&&atWeld(p)&&atWeld(b)&&!!last&&!!next;
   const f=cp[i];
   if(!f&&!weld){panel("unseenArchiveWall","baseGray",0,L,0,H);continue;}
+  if(f?.profile==="wing-east"||f?.profile==="wing-return"){
+   // Only the confirmed outward wing is painted. The mass, unobserved far north
+   // and inner-west wall stay exactly as in the two original source fragments.
+   panel("eastWingObservedRussetBase","rust",0,L,0,.79);
+   panel("eastWingConcretePanel","seamConcrete",0,L,.79,H);
+   if(f.profile==="wing-return")continue;
+   const C=Math.min(9,Math.max(1,Math.round(L/3.85))),W=L/C;
+   const rows=mode==="near"?source.floors:mode==="mid"?5:0,top=H-.32,dy=rows?(top-.79)/rows:0;
+   for(let col=0;col<C;col++){
+    const a=col*W,b=a+W,port=(col+Math.floor(i/2))%6;
+    const balcony=port===1||port===2,stair=port===5;
+    if(balcony)panel("eastWingPaleLoggiaBand",port===1?"pale":"chalk",a,b,.79,top,.003);
+    if(mode==="near"&&col%2===1)panel("eastWingVerticalConcreteJoint","sill",a-.011,a+.011,.79,top,.006);
+    for(let row=0;row<rows;row++){
+     const y=.79+dy*row,L=a+W*(balcony?.067:stair?.24:.228),R=b-(L-a);
+     const low=y+dy*(balcony?.36:stair?.44:.235),high=y+dy*(balcony?.83:stair?.7:.73);
+     const phase=(row*7+col*13+i*3)%17;
+     if(col===0&&row>0&&mode==="near")
+      panel("eastWingPanelJoint","sill",0,C*W,y-.014,y+.014,.008);
+     const glass:Ink=phase<4?"glass2":phase>12?"skyGlass":"smokeGlass";
+     panel(balcony?"eastWingObservedGlazedLoggia":"eastWingSchematicWindow",glass,L,R,low,high,.014);
+    }
+   }
+   continue;
+  }
   panel("observedRussetPlinth","rust",0,L,0,.79);
   panel("observedPanelCrown","civicCream",0,L,H-.25,H);
   if(weld||f?.profile==="exterior-return"){
