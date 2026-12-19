@@ -8,6 +8,8 @@ For the main building families each intact sealed facade opening carries its [oc
 
 ## Families
 
+- [Permanent circus](circus/README.md) includes an optional walkable ring, terraces and dressing rooms.
+
 - [Houses](houses/README.md) builds private homes with optional wings and empty interiors. Open **Buildings → Houses** in the model library to try the [16 presets](houses/thumbnails.jpg).
 - [Merchant frontage](merchant/README.md) supplies period shop houses, coaching inns and independent stalls for the world generator. These are exterior assets, not additional house presets or gallery cards.
 - [Masonry hilltown](masonry-town/README.md) builds tiled compact dwellings, raised public loggias and graded shaded courts for medieval exterior scenes.

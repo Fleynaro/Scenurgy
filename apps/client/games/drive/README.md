@@ -341,3 +341,5 @@ inner window. Only released glass contributes to the pane count.
 For a rounded support with one combined surface interval, the [stock reader](../../../../packages/asset-runtime/damage/building-stock.ts)
 recovers the same inscribed heart for the obstruction and for fracture. Facet
 count or fluting changes no longer remove the post from the contact survey.
+
+The [circus](../../../../asset-packs/buildings/circus/README.md) exposes structural wall chords and jambs, glazing and both column types as obstructions. Its apron and curved banks share the existing slab and tread queries. The [pedestrian replay](../../../../tests/integration/vector/building-walk.test.ts) tests the centre seam and the backstage wall.

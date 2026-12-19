@@ -123,3 +123,5 @@ from the repository root with Vite on port 5186. Preset 0 at Near, Mid and
 Far produced 34,444 / 33,772 / 29,788 triangles in the HD studio. Repeat with index 1
 for a second design. See the [walk replay](../../../tests/integration/vector/occupied-stock.test.ts)
 for measured admission and collision checks.
+
+The [compound projector](compound.ts) accepts an optional bindStock flag. Occupied [circuses](../circus/README.md) opt in to pass the source part type and effective coating substance on each surface to game contact and damage. Other callers retain their original payload.

@@ -84,6 +84,7 @@ type Coatings = Partial<Record<Finish, { substance: string; appearance: GalleryF
  * @param quality - Independent geometry setting; authored joins upgrade only at Near.
  * @param facts - Builder-specific counts and public identifier.
  * @param coatings - Optional compound-specific pairs of stock and finish.
+ * @param bindStock - Publish measured game contact roles for an occupied venue.
  * @returns One batch per occupied finish. Combined owner IDs preserve window
  * charts, live gates, separate lamp groups, and contacts across all children. */
 export function industrialModel(
@@ -93,6 +94,7 @@ export function industrialModel(
   quality: GalleryGeometryQuality,
   facts: GalleryModel["facts"],
   coatings: Coatings = {},
+  bindStock = false,
 ): GalleryModel {
   const finishes = palette(recipe),
     stock = substances(recipe);
@@ -107,7 +109,15 @@ export function industrialModel(
     const surfaces = batch.surfaces.map((range) => {
       const shape = owners.get(range.slot);
       if (!shape) throw Error("Unbound industrial compound surface");
-      return { ...range, part: shape.id, ...aperture(shape) };
+      return {
+        ...range,
+        part: shape.id,
+        ...aperture(shape),
+        ...(bindStock && {
+          partType: houses.key(shape.type),
+          substance: houses.key(coatings[shape.finish]?.substance ?? stock[shape.finish]),
+        }),
+      };
     });
     const first = surfaces[0],
       role = first && owners.get(first.slot)?.finish;

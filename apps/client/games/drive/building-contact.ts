@@ -44,6 +44,10 @@ const deck = new Set([
 const barrier = new Set([
   "Partition",
   "ExteriorWall",
+  "StructuralWall",
+  "Glazing",
+  "FacadeColumn",
+  "CanopyColumn",
   "DoorJamb",
   "DoorLintel",
   "EntranceDoor",
@@ -205,6 +209,7 @@ export function* buildingContact(
         base ||= deck.has(role) && block.yMin <= item.at.y + 0.001;
         wall ||=
           role === "ExteriorWall" ||
+          role === "StructuralWall" ||
           role === "WallPier" ||
           role === "WallPanel" ||
           role === "FacadePanel" ||

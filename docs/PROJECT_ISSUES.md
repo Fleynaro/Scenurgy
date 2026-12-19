@@ -171,6 +171,13 @@ footprint. Playwright observed one release and waited for the toppling transitio
 The detached proxy uses the inscribed square. Its curved profile, collisions with
 other rubble and a multi-column progressive frame analysis remain outside this check.
 
+The upright checkpoint is 51e4f2e6f. The [circus](../asset-packs/buildings/circus/README.md)
+now admits the player through the marquee. A join on the tread centreline
+left a crack on the second riser at every tier. Merging the middle pair
+resolved all three failures. All 52 focused probes passed, including crossing
+a cut through the dressing-room wall. Two HD sets were inspected again
+after separating the ceiling lining from the exterior roof.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

@@ -1054,3 +1054,41 @@ it("refuses a landmark whose geometry alone cannot fit the page", async () => {
   expect(asset).toBeUndefined();
   expect(issue?.code).toBe("budget");
 }, 20000);
+
+it.each([0, 1, 2] as const)(
+  "walks from the marquee to the ring, crosses a backstage breach and climbs the bank at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "arena",
+      classId: "circus",
+      providerId: "buildings.circus",
+      lod,
+      seed: 1938,
+      context: { region: "russia", era: "modern" },
+      params: { interior: true, width: 30, depth: 27, doors: 4.8 },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "oval", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+    const frame = { center: { x: 0, z: 0 }, radius: 0 as const, instances: [item] };
+    const ground = new ResidentGround(frame);
+    const at = (x: number, z: number) => ({ x: 64 + x, z: 64 + z });
+    const walk = route(ground, at);
+    let pose = standAt(ground, { ...at(0, 15.3), y: 0.24, yaw: Math.PI });
+    if (!pose) throw Error("No public threshold");
+    for (const z of [10, 4, 0, -6.8]) pose = walk(pose, 0, z);
+    pose = walk(pose, -2.55, -6.8);
+    pose = walk(pose, -2.55, -9.5);
+    expect(standAt(ground, { ...at(0, -9.5), y: 0.24, yaw: 0 })).toBeUndefined();
+    const cut = breachBuilding(item.meshes, { point: [0, 1.38, -9.5], radius: 1.04 });
+    expect(cut.changed).toBeGreaterThan(0);
+    ground.replace({ ...frame, instances: [remnant(item, cut.meshes)] });
+    pose = walk(pose, 2.55, -9.5);
+    expect(pose.y).toBeCloseTo(0.24, 3);
+    const aisle = standAt(ground, { ...at(6.34, 0), y: 0.24, yaw: 0 });
+    if (!aisle) throw Error("No side aisle");
+    expect(walk(aisle, 11.06, 0).y).toBeCloseTo(0.24 + 7 * 0.172, 3);
+    ground.dispose();
+  },
+  20000,
+);
