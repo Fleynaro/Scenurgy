@@ -158,3 +158,6 @@ The [builder](README.md) admits these exact low-level fields. The [schema](param
 | Wire key       | Setting      | Domain (step) | Default |
 | -------------- | ------------ | ------------- | ------- |
 | `destructible` | Destructible | boolean       | false   |
+
+The boolean `interior` defaults to false. See [occupied masonry blocks](README.md#occupied-masonry-blocks)
+for the relationship between shop frontage, stair pitch and return wings.

@@ -4,7 +4,7 @@ import type { Stalinka } from "./parameters";
 
 /** @param p - Surface choices.
  * @returns Physical stock: an iron rack stays metal even with a limestone-coloured paint. */
-export function substances(p: Pick<Stalinka, "finish" | "baseFinish">): Record<Finish, string> {
+export function substances(p: Pick<Stalinka, "finish" | "baseFinish" | "interior">): Record<Finish, string> {
   return {
     wall: p.finish,
     wood: "wood",
@@ -17,7 +17,7 @@ export function substances(p: Pick<Stalinka, "finish" | "baseFinish">): Record<F
     dark: "wood",
     light: "plaster",
     accent: p.finish,
-    worn: "weatheredStock",
+    worn: p.interior?"plaster":"weatheredStock",
     plaster: "plaster",
     floor: "stone",
     tile: "glass",
@@ -47,6 +47,7 @@ export function stalinkaPalette(
     | "age"
     | "roughness"
     | "rust"
+    | "interior"
     | "glassHaze"
     | "wallColour"
     | "baseColour"
@@ -108,7 +109,7 @@ export function stalinkaPalette(
     plaster: mineral(p.wallColour),
     panel: mineral(p.stoneColour, "concrete"),
     mortar: mineral(mix(p.baseColour, 0x60584b, 0.42)),
-    worn: mineral(0xa79b8a),
+    worn: mineral(p.interior?0xf9ebcc:0xa79b8a),
     brick: mineral(0xac7456, "brick"),
     wood: oak(p.timberColour),
     dark: oak(p.doorColour),
@@ -116,7 +117,7 @@ export function stalinkaPalette(
     trim: steel(p.frameColour, true),
     metal: steel(p.metalColour),
     roof: steel(p.roofColour),
-    glass,
+    glass: p.interior ? {...glass,opacity:.18+.18*p.glassHaze}:glass,
     tile: { ...glass, rgb: mix(p.glassColour, 0x292621, 0.42) },
   };
 }

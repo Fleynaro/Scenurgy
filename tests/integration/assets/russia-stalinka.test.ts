@@ -232,3 +232,55 @@ it("retains both corner supports under every surviving distant balcony rail", ()
       expect(ids.has(key + support)).toBe(true);
   }
 });
+
+it("resolves shop fronts per wing and aligns the narrow corner with its actual stoop", async () => {
+  const p = decode({
+    interior: true,
+    sections: 1,
+    flankBays: 1,
+    floors: 2,
+    corner: "right",
+    extraFloors: 2,
+    pavilionBays: 2,
+    wingBays: 1,
+    bayWidth: 3,
+    depth: 10,
+    groundHeight: 6,
+    storeyHeight: 3,
+    shopRate: 1,
+  });
+  for (const level of [0, 1, 2]) {
+    const { d, entries, bearings } = survey(p, 143, level);
+    expect(entries).toHaveLength(2);
+    expect(bearings).toHaveLength(0);
+    expect(d.shapes.filter((s) => s.id.endsWith(".stoop")).map((s) => s.center[0])).toEqual(
+      entries.map((e) => e.position[0]),
+    );
+    expect(
+      d.shapes.every(
+        (s) => known.has("russia:" + s.type) && !!(s.points || s.size.every((n) => n > 0)),
+      ),
+    ).toBe(true);
+    expect(
+      d.shapes.filter((s) => s.type === "WindowPane").every((s) => s.options.solid && !s.points),
+    ).toBe(true);
+    expect([...d.groups.values()].some((g) => g.type === "GroundFloorGrocery")).toBe(true);
+  }
+  const small = decode({ interior: true, corner: "none", floors: 2, sections: 1, flankBays: 1 });
+  await buildGalleryProvider(
+    russiaManifest,
+    linkStalinka,
+    small,
+    1,
+    918,
+    Object.fromEntries(
+      Object.entries(palette(small)).map(([role, v]) => ["russia:finish." + role, v]),
+    ),
+    { min: [-80, 0, -30], max: [80, 70, 30] },
+    "assembly",
+    (c) => {
+      expect(c.attachments).toHaveLength(1);
+      expect(c.parts.every((x) => known.has(x.type))).toBe(true);
+    },
+  );
+}, 30000);

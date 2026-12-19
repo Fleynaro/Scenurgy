@@ -74,6 +74,9 @@ export const stalinka = {
     "ChimneyCap",
   ],
   survey: surveyStalinka,
+  access: (p:Stalinka) => p.interior ? {
+    doorWidth:p.doorWidth-.15,doorHeight:Math.min(p.groundHeight-.53,p.doorHeight),wallThickness:.28+p.projection
+  }:undefined,
   decode: decodeStalinka,
   substances,
   abandonment: (p: Stalinka) => p.glassHaze,

@@ -1,3 +1,4 @@
+import {interiorControl,occupiedRecipe} from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { colour, count, m, choice, range } from "../fields";
@@ -5,6 +6,7 @@ import { colour, count, m, choice, range } from "../fields";
 // A section has a central axis and equal left/right flanks. A tower is an
 // optional extra occupied volume, not an applied ornament on a blank return.
 const mass = {
+  interior:interiorControl,
   sections: count("Street entrance sections", 2, 1, 5),
   flankBays: count("Bays each side of entrance", 2, 1, 4),
   bayWidth: m("Bay rhythm", 3.65, 3, 4.8, 0.05),
@@ -137,7 +139,9 @@ const schema = {
   ...paints,
 };
 /** A fully resolved housing recipe. No example identifier reaches the survey. */
-export type Stalinka = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Complete = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+/** A missing layout switch selects the original shell. */
+export type Stalinka = Omit<Complete,"interior"> & {readonly interior?:boolean};
 /** One source of truth for discrete fabrication options, ranges, units and seed defaults. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Footprint and storeys": mass,
@@ -164,7 +168,7 @@ export function decodeStalinka(source: unknown): Stalinka {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/stalinka", "Expected a building");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...source })) as Stalinka;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Complete);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

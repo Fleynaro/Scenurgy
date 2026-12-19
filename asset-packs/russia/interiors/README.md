@@ -11,3 +11,9 @@ Work and stock scale with storeys times room and stair count. The planner refuse
 Run `npx vitest run tests/unit/regional-section.test.ts` for [clearance, area and negative probes](../../../tests/unit/regional-section.test.ts).
 
 [Installation](install.ts) maps the plan to Draft boxes, adds stair waists beneath the treads, wall-mounted handrails, door surrounds, skirting and a painted dado. The [walk-up adapter](../khrushchyovka/interior.ts) supplies the facade transform, finishes and party walls. No collision boxes are derived from inclined trim. The stair treads supply the physical stepping surface.
+
+[Inspector controls](controls.ts) preserve the old complete exterior form and
+compact native recipe when occupancy is off. The [masonry adapter](../stalinka/interior.ts)
+sets an independent ground rise. Stair geometry and waist beams use a single
+well sized for the taller pitch, with level-specific risers and floor heights.
+An explicit narrow gallery can reduce the minimum side span to 1.4 metres.

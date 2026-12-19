@@ -6,6 +6,10 @@ export interface Section {
   /** Inward run from the threshold to the back wall. */ readonly depth: number;
   /** Distance between the two stair enclosure wall axes. */ readonly core: number;
   /** Vertical pitch of consecutive finished floors. */ readonly rise: number;
+  /** Independently surveyed entrance storey, defaults to the upper pitch. */
+  readonly groundRise?: number;
+  /** A narrow return may use a communicating gallery beside its stair. */
+  readonly gallery?: boolean;
   /** Number of occupied levels above the foundation. */ readonly floors: number;
   /** Left and right programme in the entrance chart, per floor. */
   readonly use: (floor: number, hand: -1 | 1) => "flat" | "office" | "shop";
@@ -54,21 +58,22 @@ export function stairStations(rise: number, depth: number) {
  * @returns Closed members in floor order. Refuses a tight shaft before emitting stock.
  */
 export function planSection(p: Section): readonly Member[] {
-  const { width, depth, core, rise, floors } = p;
+  const { width, depth, core, floors } = p;
+  const first = p.groundRise ?? p.rise;
   const half = width / 2,
     shaft = core / 2,
     wing = half - shaft;
-  const { steps, run, start, turn, end, compact } = stairStations(rise, depth);
+  const { steps, run, start, turn, end, compact } = stairStations(Math.max(p.rise, first), depth);
   if (
-    ![width, depth, core, rise].every(Number.isFinite) ||
+    ![width, depth, core, p.rise, first].every(Number.isFinite) ||
     !Number.isInteger(floors) ||
     floors < 1 ||
     floors > 100 ||
-    rise < 2.5 ||
-    rise > 6 ||
+    Math.min(first, p.rise) < 2.5 ||
+    Math.max(first, p.rise) > 6 ||
     core < 2.32 ||
     core > 8 ||
-    wing < 2.3 ||
+    wing < (p.gallery ? 1.4 : 2.3) ||
     width > 120 ||
     depth < 5.1 ||
     end - turn < 1.06 ||
@@ -77,7 +82,10 @@ export function planSection(p: Section): readonly Member[] {
     throw RangeError("Insufficient section clearance or excessive stock");
   const parts: Member[] = [];
   for (let f = 0; f < floors; f++) {
-    const y = f * rise,
+    // Fix the shaft around the tallest floor, then vary only the riser.
+    // The opening overhead must match the flight which arrives from below.
+    const y = f === 0 ? 0 : first + (f - 1) * p.rise,
+      rise = f === 0 ? first : p.rise,
       floor = "f" + String(f + 1),
       hall = floor + ".hall";
     /** @param owner - Room path. @param key - Feature suffix.
@@ -223,7 +231,7 @@ export function planSection(p: Section): readonly Member[] {
             a,
             inner + wall / 2,
             half,
-            separate ? undefined : shaft + 0.85,
+            separate ? undefined : shaft + Math.min(0.85, wing / 2),
           );
         // Long frontages need extra rooms. The connecting opening faces
         // the primary room, keeping the hall and entry reservation intact.

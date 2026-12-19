@@ -109,18 +109,21 @@ export function installSection(
  * @param p - Measured stair module. @param at - Inward chart in asset metres.
  * @returns Nothing. Fit a continuous concrete waist and anchored handrail to each flight. */
 function fitFlights(d: Draft, id: string, p: Section, at: (x: number, y: number, z: number) => V) {
-  const { steps: n, run, start } = stairStations(p.rise, p.depth);
+  const { steps: n, run, start } = stairStations(Math.max(p.rise, p.groundRise ?? p.rise), p.depth);
   for (let f = 0; f < p.floors - 1; f++) {
     const parent = id + ".f" + String(f + 1) + ".hall";
+    const first = p.groundRise ?? p.rise;
+    const rise = f === 0 ? first : p.rise,
+      base = f === 0 ? 0 : first + (f - 1) * p.rise;
     for (const hand of [-1, 1]) {
       const x = (hand * p.core) / 4,
-        y = p.rise * (f + (hand > 0 ? 0.5 : 0));
+        y = base + (hand > 0 ? rise / 2 : 0);
       const key = parent + (hand > 0 ? ".return" : ".out");
       // The line through the nosings falls one riser below each leading
       // edge. The waist top meets the treads at their rear bottom corners.
       const point = (u: number, offset: number, across = x) =>
-        at(across, y + (u * p.rise) / 2 + offset, start + run * (hand < 0 ? u : 1 - u));
-      const drop = 0.075 * Math.hypot(1, p.rise / (2 * run));
+        at(across, y + (u * rise) / 2 + offset, start + run * (hand < 0 ? u : 1 - u));
+      const drop = 0.075 * Math.hypot(1, rise / (2 * run));
       d.beam(
         key + ".waist",
         "FloorSlab",

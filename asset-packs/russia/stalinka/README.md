@@ -2,7 +2,7 @@
 
 [Russia housing](../README.md) · [Control reference](controls.md) · [Builder gates](../../AGENTS.md) · [Materials](../../../docs/MATERIALS_PLAN.md) · [Vision](../../../docs/SEMANTIC_VISION_PLAN.md) · [Fracture](../../../docs/DESTRUCTION_PLAN.md)
 
-Open **Models → Russia → Residential buildings → Stalinka**. Choose an editable example or use the signed `russia:stalinka` operation. This is an exterior apartment-block builder. It is neither a floor planner nor a replica of a particular address. It does not silently opt towns into regional housing.
+Open **Models → Russia → Residential buildings → Stalinka**. Choose an editable example or use the signed `russia:stalinka` operation. The default exterior and optional apartment plans share the same facade survey. It does not silently opt towns into regional housing.
 
 ![Raised ochre corner and return wing](corner.jpg)
 
@@ -47,9 +47,9 @@ const { bearings, area } = surveyStalinka(request, 214, 0);
 
 ## Runtime and quality
 
-[StalinkaBuilder](index.ts) specializes the [shared signed shell](../provider.ts). Preparation derives a variation key from the host seed, checks cancellation, samples immutable schedules and signs one near contact inventory. A worker builds only the requested level's buffers. Fine surfaces map back to named parts in material batches: for example `street.front.b2.f1.portal.left.handle` and `corner.front.b1.f2.window.pane`. Foundations, occupied cores, balcony decks, steps and roof slabs provide physical evidence. The whole static shell requests level support with nominal load proportional to actual floor area. It offers no through-room navigation, no certified structural engineering and no persisted World damage. The optional [Models damage projection](../architecture.ts) fixes only grade foundations; hidden occupied volumes are closed masonry, glass is breakaway, timber and metal use their own sections.
+[StalinkaBuilder](index.ts) specializes the [shared signed shell](../provider.ts). Preparation derives a variation key from the host seed, checks cancellation, samples immutable schedules and signs one near contact inventory. A worker builds only the requested level's buffers. Fine surfaces map back to named parts in material batches: for example `street.front.b2.f1.portal.left.handle` and `corner.front.b1.f2.window.pane`. Foundations, occupied cores, balcony decks, steps and roof slabs provide physical evidence. The whole static shell requests level support with nominal load proportional to actual floor area. The default shell offers no through-room navigation. Engineering certification and persisted damage remain outside the builder. The optional [Models damage projection](../architecture.ts) fixes only grade foundations; hidden occupied volumes are closed masonry, glass is breakaway, timber and metal use their own sections.
 
-Near cuts real recesses, flutes shafts, adds relief, mouldings, rails and capping. Mid replaces glazing recesses by outward-facing window sheets, reduces arc sampling and removes fine weathering geometry. Far keeps the stepped wing, roof, portals, slabs, principal orders and individual pane identities but omits sub-pixel joinery and most applied stock. A surviving part keeps its appearance and slot address at every level. Combinations beyond signed record, triangle, byte or site budgets are refused, not silently stripped of semantic data. The Models one-level inspection path is not a guarantee that every large configuration fits the 8,192-record SDK limit. At Far, the balcony front retains up to four structural balusters sampled from the unchanged Mid stations. The thicker cast-stone and finer iron stock share no new material or light. Each station still joins the deck slab to the handrail; side trim, collars and shoe remain close-detail stock. See the [fixed-seed native World and three-tier guard checks](../../../tests/integration/vector/russian-stalinka-balustrade.test.ts).
+Near cuts real recesses, flutes shafts, adds relief, mouldings, rails and capping. On closed shells Mid replaces glazing recesses by outward-facing window sheets, reduces arc sampling and removes fine weathering geometry. Far keeps the stepped wing, roof, portals, slabs, principal orders and individual pane identities but omits sub-pixel joinery and most applied stock. A surviving part keeps its appearance and slot address at every level. Combinations beyond signed record, triangle, byte or site budgets are refused, not silently stripped of semantic data. The Models one-level inspection path is not a guarantee that every large configuration fits the 8,192-record SDK limit. At Far, the balcony front retains up to four structural balusters sampled from the unchanged Mid stations. The thicker cast-stone and finer iron stock share no new material or light. Each station still joins the deck slab to the handrail; side trim, collars and shoe remain close-detail stock. See the [fixed-seed native World and three-tier guard checks](../../../tests/integration/vector/russian-stalinka-balustrade.test.ts).
 
 [Shared Models presentation](../../../apps/client/gallery/rendering/README.md) handles **Eco**, **Standard**, **HD** and **Ultra HD** independently from LOD. Eco prioritises inexpensive painted stock. Standard uses economical shared physically based shading. HD and Ultra enable richer metre-scale procedural stock and stronger presentation budgets where supported. Coated joinery, metal, glass and porous stone receive distinct roughness/reflectance controls; the builder creates no private renderer, baked light or per-flat high-resolution textures. The effective tier and camera are recorded by the capture runner; hardware-dependent texture residency, GPU timing and mobile FPS have not been measured.
 
@@ -96,3 +96,27 @@ SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/ass
 ```
 
 [Fixture cameras](views.json) use the shared landscape context. [Focused probes](../../../tests/integration/assets/russia-stalinka.test.ts) exercise preset schedules, signed preparation, hidden party walls, supports, pivots, glass, deterministic held-out mixtures and edge cases. Geometry and metadata work grow with the number of exposed bays × storeys plus emitted ornament, not the volume of occupied space.
+
+## Occupied masonry blocks
+
+`interior: true` (default off, Russia 1.1) replaces each core with [room and
+stair stock](interior.ts). Ground-floor shop windows select open sales rooms
+on the corresponding side. A fixed shaft fits the taller of the two pitches.
+The stair rises to the separate ground datum and then uses the upper pitch.
+All tiers retain actual through-openings, glazing, timber or stone wear
+layers and independently addressed partitions. A tower receives its own
+stair, including the extra floors. Its entry spans the two middle bays when
+the count is even. Each return continues the two adjoining flats through
+the shared floor levels. Only the raised portion closes over the return.
+Very narrow corners have communicating galleries instead of side corridors.
+
+![Main landing](stairs.png)
+![Apartment passage](flat.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia stalinka 0`
+with Vite on port 5186 and repeat with index 1. The occupied ochre corner
+uses 98,820 / 62,680 / 33,625 triangles and 5,774,872 / 3,819,280 / 2,243,582
+source bytes in 18 / 17 / 17 HD studio draws. The [builder checks](../../../tests/integration/assets/russia-stalinka.test.ts)
+include a two-bay tower and signed entry. The [walk replay](../../../tests/integration/vector/building-walk.test.ts)
+ascends the 4.2 m ground storey, crosses the return and reaches the extra
+floor under both handednesses. Site and packet budgets still apply.

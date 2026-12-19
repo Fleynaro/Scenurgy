@@ -325,3 +325,60 @@ it.each([0, 1, 2] as const)(
   },
   20000,
 );
+
+it.each([
+  [-1, 0],
+  [1, 1],
+  [-1, 2],
+] as const)(
+  "connects the %s corner, return and taller pavilion at tier %s",
+  async (sign, lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "masonry",
+      classId: "apartment",
+      providerId: "russia.stalinka",
+      lod,
+      seed: 981,
+      context: { region: "russia", era: "modern" },
+      params: {
+        interior: true,
+        corner: sign < 0 ? "left" : "right",
+        sections: 1,
+        flankBays: 1,
+        bayWidth: 3.5,
+        pavilionBays: 4,
+        wingBays: 3,
+        depth: 12,
+        plinth: 0.45,
+        floors: 2,
+        groundHeight: 4.2,
+        storeyHeight: 3.45,
+        extraFloors: 1,
+        shopRate: 1,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "masonry", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, inward: number) => ({ x: 64 + sign * 12.25 + x, z: 64 + 5.72 - inward });
+    const walk = route(ground, at);
+    const from = standAt(ground, { ...at(0, -0.96), y: 0.45, yaw: Math.PI });
+    if (!from) throw Error("No corner porch");
+    let pos = walk(from, 0, 0.93);
+    for (const y of [4.65, 8.1]) {
+      pos = walk(pos, -0.875, 0.93);
+      pos = walk(pos, -0.875, 5.9);
+      pos = walk(pos, 0.875, 5.9);
+      pos = walk(pos, 0.875, 0.93);
+      expect(pos.y).toBeCloseTo(y);
+      if (y === 4.65) {
+        pos = walk(pos, 2.44, 0.93);
+        for (const z of [7, 13, 18, 20, 14, 8, 0.93]) pos = walk(pos, 2.44, z);
+        expect(pos.y).toBeCloseTo(y + 0.01);
+      }
+    }
+    ground.dispose();
+  },
+  20000,
+);

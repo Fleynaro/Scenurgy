@@ -25,7 +25,7 @@ interface Opening {
  * geometry is visible through the glazing. */
 function surround(
   e: Elevation,
-  p: Pick<Stalinka, "joint" | "courses" | "crossJoints" | "rusticated">,
+  p: Pick<Stalinka, "joint" | "courses" | "crossJoints" | "rusticated" | "interior">,
   o: Opening,
   w: number,
   h: number,
@@ -39,10 +39,10 @@ function surround(
     depth = 0.28 + z;
   const strip = (x: number, l: number, cy: number, b: number) => {
     if (b < 0.0001) return;
-    if (e.d.level === 2 && z === 0) e.face(parent, finish, "ExteriorWall", wall, x, cy, z, l, b);
-    else e.box(parent, finish, "ExteriorWall", wall, x, cy, z - depth / 2, l, b, depth);
+    if (e.d.level === 2 && z === 0 && !p.interior) e.face(parent, finish, "ExteriorWall", wall, x, cy, z, l, b);
+    else e.box(parent, finish, "ExteriorWall", wall, x, cy, z - depth / 2, l, b, depth, !!p.interior);
   };
-  if (e.d.level && !entry) strip(u, bay, y + H / 2, H);
+  if (e.d.level && !entry && !p.interior) strip(u, bay, y + H / 2, H);
   else {
     for (const s of [-1, 1]) strip(u + (s * (w + side)) / 2, side, y + H / 2, H);
     strip(u, w, y + sill / 2, sill);
@@ -80,7 +80,7 @@ function surround(
       ],
       { parent },
     );
-    if (!e.d.level)
+    if (!e.d.level || p.interior)
       e.box(
         parent,
         finish,
@@ -94,7 +94,7 @@ function surround(
         splay,
       );
   }
-  if (e.d.level) e.face(parent, finish, "ExteriorWall", wall, u, y + H / 2, z + splay, outer, H);
+  if (e.d.level && !p.interior) e.face(parent, finish, "ExteriorWall", wall, u, y + H / 2, z + splay, outer, H);
   else {
     e.box(parent, finish, "ExteriorWall", wall, u, y + sill / 2, z + splay / 2, w, sill, splay);
     e.box(
@@ -114,8 +114,8 @@ function surround(
 
 /** A double-door portal has one local actuator and two opposed hinges.
  * @param e - Street wall. @param p - Entry controls. @param o - Selected centre bay.
- * Returns a real shallow reveal backed by occupied stock, not an empty
- * hallway that falsely declares access to an unmodeled apartment. */
+ * The shell backs the opening with solid stock. Occupancy keeps the
+ * path clear of the paired leaves and reserves the actual threshold. */
 export function portal(
   e: Elevation,
   p: Pick<
@@ -124,6 +124,7 @@ export function portal(
     | "courses"
     | "crossJoints"
     | "rusticated"
+    | "interior"
     | "doorWidth"
     | "doorHeight"
     | "jamb"
@@ -145,7 +146,7 @@ export function portal(
     m = z + 0.026;
   surround(e, p, o, w, h, 0, 0, true);
   d.group(id, "Entrance", e.at(u, y, z), parent);
-  const leaves = ([-1, 1] as const).map((s) => {
+  const leaves = p.interior && !d.interactive ? [] : ([-1, 1] as const).map((s) => {
     const from = d.shapes.length,
       leaf = id + (s < 0 ? ".left" : ".right"),
       x = u + (s * w) / 4,
@@ -180,9 +181,9 @@ export function portal(
         );
     }
     const parts = new Set(d.shapes.slice(from).map((s) => s.id));
-    return { from, pivot, radians: s * 1.4, parts };
+    return { from, pivot, radians: s * (p.interior ? Math.PI/2 : 1.4), parts };
   });
-  bookGate(d, [id], "Open " + id, 0, leaves);
+  bookGate(d, [id], "Open " + id, p.interior ? 1 : 0, leaves);
   for (const s of [-1, 1]) {
     const x = u + (s * (w + j)) / 2,
       name = id + (s < 0 ? ".jambL" : ".jambR");
@@ -267,11 +268,11 @@ export function windowBay(
     ),
     h = top - sill,
     cy = y + (top + sill) / 2,
-    pane = d.level === 0 ? z - p.reveal : z + 0.018,
+    pane = d.level === 0 || p.interior ? z - p.reveal : z + 0.018,
     frame = d.random(id + ".paint") < p.replacement ? "trim" : "wood";
   surround(e, p, o, w, h, sill, splay);
   d.group(id, shop ? "ShopWindow" : "Window", e.at(u, cy, pane), parent);
-  if (!d.level) e.box(id, id + ".pane", "WindowPane", "glass", u, cy, pane, w, h, 0.016);
+  if (!d.level || p.interior) e.box(id, id + ".pane", "WindowPane", "glass", u, cy, pane, w, h, 0.016,!!p.interior);
   else e.face(id, id + ".pane", "WindowPane", "glass", u, cy, pane, w, h);
   const n = shop ? p.shopLights : !door && d.random(id + ".lights") < p.triple ? 3 : 2,
     f = p.frame;

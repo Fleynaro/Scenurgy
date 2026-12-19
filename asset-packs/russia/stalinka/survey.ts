@@ -3,6 +3,7 @@ import { Draft, type Finish } from "@scenurgy/buildings-pack/houses/draft";
 import { Elevation } from "../elevation";
 import type { Stalinka } from "./parameters";
 import { attic, cornice, roof } from "./crown";
+import { occupy } from "./interior";
 import { portal, windowBay } from "./openings";
 import { balcony, pilaster } from "./relief";
 
@@ -63,8 +64,12 @@ function wall(
         row = bay + ".f" + String(f + 1),
         role: Finish = f < p.baseFloors ? "beam" : f >= floors - p.upperFloors ? "accent" : "wall",
         cell = { parent: bay, id: row, u: x, y, h, bay: width, z: depth, wall: role, f };
+      // An even pavilion has no central bay. Span its two middle bays
+      // with one double-width entry while retaining the upper window rhythm.
+      const paired=entries && tower && n%2===0 && f===0;
+      if(paired && k===axis-1)continue;
       if (entries && centre && f === 0) {
-        portal(e, p, cell);
+        portal(e, p, paired ? {...cell,u,bay:width*2} : cell);
         continue;
       }
       const step = f + 1 - p.startFloor,
@@ -258,7 +263,7 @@ export function surveyStalinka(
       parent: id,
       solid: true,
     });
-    d.box(
+    if (!p.interior) d.box(
       id + ".core",
       "ExteriorWall",
       "panel",
@@ -266,7 +271,7 @@ export function surveyStalinka(
       [w - 0.56, h, l - 0.56],
       { parent: id },
     );
-    bearings.push({ id: id + ".core", center: [x, p.plinth + h / 2, z], size: [w, h, l] });
+    if (!p.interior) bearings.push({ id: id + ".core", center: [x, p.plinth + h / 2, z], size: [w, h, l] });
     roof(d, p, id, [x, top, z], w, l);
     area += w * l * floors;
   }
@@ -319,6 +324,7 @@ export function surveyStalinka(
       p.pavilionBays,
       high,
       true,
+      p.interior,
     );
     end("corner", s, centre + (s * cornerWidth) / 2, 0, depth, p.endBays, high, true);
     party("corner", centre - s * (cornerWidth / 2 - 0.14), 0, 0.28, depth - 0.56, high);
@@ -336,9 +342,15 @@ export function surveyStalinka(
       );
     else {
       const z = -(depth + leg) / 2;
-      party("corner.rear", centre, -depth / 2 + 0.14, cornerWidth, 0.28, high);
+      if (!p.interior) party("corner.rear", centre, -depth / 2 + 0.14, cornerWidth, 0.28, high);
+      else if (p.extraFloors) {
+        // Only the floors above the wing need a rear closure. The wing
+        // itself continues the two flats on every common floor.
+        const h=p.extraFloors*p.storeyHeight;
+        d.box("corner.rear.party","ExteriorWall","wall",[centre,height(p,p.floors)+h/2,-depth/2+.14],[cornerWidth,h,.28],{parent:"corner",solid:true});
+      }
       block("wing", centre, z, cornerWidth, leg, p.floors);
-      party("wing", centre, -depth / 2 - 0.14, cornerWidth, 0.28, p.floors);
+      if (!p.interior) party("wing", centre, -depth / 2 - 0.14, cornerWidth, 0.28, p.floors);
       for (const side of [-1, 1])
         end(
           "wing",
@@ -363,5 +375,5 @@ export function surveyStalinka(
       );
     }
   }
-  return { d, bearings, entries: [], area };
+  return { d, bearings, entries: p.interior ? occupy(d,p,centre,leg) : [], area };
 }

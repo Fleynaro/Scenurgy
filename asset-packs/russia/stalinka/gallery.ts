@@ -4,6 +4,7 @@ import {
   type GalleryPreset,
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
+import {previousExterior} from "../interiors/controls";
 import { decodeStalinka, fields, type Stalinka } from "./parameters";
 
 /** @param name - Gallery title. @param description - Main construction motifs.
@@ -15,7 +16,7 @@ function example(
   seed: number,
   pins: Partial<Stalinka>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeStalinka(pins), lod: "near", seed } };
+  return { name, description, values: { interior: false, ...decodeStalinka(pins), lod: "near", seed } };
 }
 const presets = [
   example(
@@ -272,7 +273,7 @@ async function build(values: GalleryValues, damage = false) {
   const [{ surveyStalinka }, { stalinkaPalette, substances, tint }, { project }] =
     await Promise.all([import("./survey"), import("./finishes"), import("../architecture")]);
   const { d, bearings, area } = surveyStalinka(p, seed, level, true);
-  return project(
+  const model = project(
     d,
     substances(p),
     stalinkaPalette(p),
@@ -289,16 +290,18 @@ async function build(values: GalleryValues, damage = false) {
       "Gross area (m²)": Math.round(area),
     },
     tint(d, p),
-    damage ? new Set(bearings.map((b) => b.id)) : undefined,
+    damage && !p.interior ? new Set(bearings.map((b) => b.id)) : undefined,
     p,
+    p.interior,
   );
+  return p.interior ? {...model,cameraLocations:(await import("./interior")).views(p)} : model;
 }
 const card: GalleryBuilder = {
   id: "stalinka",
   name: "Stalinka · Сталинка",
   category: "Residential buildings",
   description:
-    "Compose a classical apartment block, stepped street corner or winged frontage from storeys, projection rhythms, orders, window mouldings, shops, ironwork and stone balustrades. Closed shell with optically suggested rooms.",
+    "Compose a classical apartment block, stepped street corner or winged frontage from storeys, projection rhythms, orders, window mouldings, shops, ironwork and stone balustrades. Optional apartments and walkable corner wings.",
   tags: [
     "Russia",
     "Soviet",
@@ -338,4 +341,4 @@ const card: GalleryBuilder = {
   presets,
   build,
 };
-export default [withGalleryFracture(card, { buildEnabled: (v) => build(v, true) })];
+export default [withGalleryFracture(previousExterior(card), { buildEnabled: (v) => build(v, true) })];
