@@ -1667,6 +1667,116 @@
       "sha256": "75e1816ed09827ac79d5e0d5f7e8ed87d000f820888c87ceae47d0357acee0d6"
     },
     {
+      "key": "star-wars/mustafar-balcony",
+      "image": "asset-packs/star-wars/levels/mustafar/balcony-part.jpg",
+      "sha256": "8548013aaa178c56499c50cf4cad0dac0233e30afb8eca4f3b0e0f8e0b6c9fa0"
+    },
+    {
+      "key": "star-wars/mustafar-bridge",
+      "image": "asset-packs/star-wars/levels/mustafar/bridge-part.jpg",
+      "sha256": "4c3c2b7ab0c61e45f1d9827e00446536bab58eeb44b73034b67eb486b097be4d"
+    },
+    {
+      "key": "star-wars/mustafar-chair",
+      "image": "asset-packs/star-wars/levels/mustafar/chair-part.jpg",
+      "sha256": "076baa48e5cbe935a7a2da098103d0b738a79364bc0f07bd3061b08e9fbf166f"
+    },
+    {
+      "key": "star-wars/mustafar-collector",
+      "image": "asset-packs/star-wars/levels/mustafar/collector-part.jpg",
+      "sha256": "19f1036b1f8ce9aabda59dd4cbd545431f92b9a3dd2adab30d8769b48d474e49"
+    },
+    {
+      "key": "star-wars/mustafar-conduit",
+      "image": "asset-packs/star-wars/levels/mustafar/conduit-part.jpg",
+      "sha256": "95422ce19507a14c654934bd8c3e4c6cf5ad4c6fe87b2ed8dc995ff4ebb7bb73"
+    },
+    {
+      "key": "star-wars/mustafar-conference",
+      "image": "asset-packs/star-wars/levels/mustafar/conference-part.jpg",
+      "sha256": "6fda661725b02d673a9bb917765abdd22f82d2f0a760c6ce3adb974147225e58"
+    },
+    {
+      "key": "star-wars/mustafar-console",
+      "image": "asset-packs/star-wars/levels/mustafar/console-part.jpg",
+      "sha256": "fca1a8aad06d088ae993cdbf7eaf1a7cba9a968c925355ca555ac7b92201f0f7"
+    },
+    {
+      "key": "star-wars/mustafar-corridor",
+      "image": "asset-packs/star-wars/levels/mustafar/corridor-part.jpg",
+      "sha256": "7ddafbdff0597210a163d659a0dc5aff4339ba1a4dbffa17bbb3a24ff01565b7"
+    },
+    {
+      "key": "star-wars/mustafar-courtyard",
+      "image": "asset-packs/star-wars/levels/mustafar/courtyard-part.jpg",
+      "sha256": "52628ed733136e74df3d388831656993cc93a57751877f86522e52cfc2827666"
+    },
+    {
+      "key": "star-wars/mustafar-dispatch",
+      "image": "asset-packs/star-wars/levels/mustafar/dispatch-part.jpg",
+      "sha256": "bc8beb67bd41c61411051746f9806eeeef3b3eed68f654a672b5b5e2b5fd2b12"
+    },
+    {
+      "key": "star-wars/mustafar-facility",
+      "image": "asset-packs/star-wars/levels/mustafar/gallery.jpg",
+      "sha256": "a89c519dffd66ffc8c03d7843383ecf87fd0931aac0d9de7572ce14bbbeb4c7e"
+    },
+    {
+      "key": "star-wars/mustafar-landing",
+      "image": "asset-packs/star-wars/levels/mustafar/landing-part.jpg",
+      "sha256": "19497d7e5b03ab2d0a203f81e4cff87fe0414f5a178d87e8075852bc6e735433"
+    },
+    {
+      "key": "star-wars/mustafar-lava-river",
+      "image": "asset-packs/star-wars/levels/mustafar/terrain/channel.jpg",
+      "sha256": "1c4433c560a96a447e76b292336b34fd5c56174a878c9da7e580ed65acd9a3b5"
+    },
+    {
+      "key": "star-wars/mustafar-liftway",
+      "image": "asset-packs/star-wars/levels/mustafar/liftway-part.jpg",
+      "sha256": "07ac9f45ea2de6a1d673f915bb0b67c0897e45fb4f8fc2c610c92308c88c8b7d"
+    },
+    {
+      "key": "star-wars/mustafar-light",
+      "image": "asset-packs/star-wars/levels/mustafar/light-part.jpg",
+      "sha256": "7c513f2d6bec6c97001dd3c13f1f8c0f58863a878c12c0d69b1b9611d6d388c6"
+    },
+    {
+      "key": "star-wars/mustafar-operations",
+      "image": "asset-packs/star-wars/levels/mustafar/operations-part.jpg",
+      "sha256": "b066ed741607653a210ca077cd897fc2c17e8a6e1d784f3cd9e00bd715c6cbff"
+    },
+    {
+      "key": "star-wars/mustafar-plant",
+      "image": "asset-packs/star-wars/levels/mustafar/plant-part.jpg",
+      "sha256": "35e4ac10baaab8e5f762063a3598567a46be35998feedcbb960780baaa8b7986"
+    },
+    {
+      "key": "star-wars/mustafar-portal",
+      "image": "asset-packs/star-wars/levels/mustafar/portal-part.jpg",
+      "sha256": "ee2e23931df1c16b9f90b5636a9f4a17cd67dd415247328eddc91929dcece67f"
+    },
+    {
+      "key": "star-wars/mustafar-separator",
+      "image": "asset-packs/star-wars/levels/mustafar/separator-part.jpg",
+      "sha256": "27b640d4e9d0b7590dac95f0b2fd21f61df06dd2c590fe1933c67cfbbb3a4085"
+    },
+    {
+      "key": "star-wars/mustafar-slope",
+      "image": "asset-packs/star-wars/levels/mustafar/slope-part.jpg",
+      "sha256": "1c25624ed2618bf2f4222f0c40576546b8254e3a94940091b61376addc5cc076"
+    },
+    {
+      "key": "star-wars/mustafar-table",
+      "image": "asset-packs/star-wars/levels/mustafar/table-part.jpg",
+      "sha256": "88a3516540f891ea664a661427f22ecd179c747fe7e158370c75ded1cf56e85e"
+    },
+    {
+      "key": "star-wars/mustafar-window",
+      "image": "asset-packs/star-wars/levels/mustafar/window-part.jpg",
+      "sha256": "7a3c09eb2423ef09abc1234031f2fba402a52e50e0c2da3975585ef936fdfc03"
+    },
+    {
       "key": "star-wars/naboo-n1-starfighter",
       "image": "asset-packs/star-wars/spacecraft/ships/naboo-n1-starfighter/hd.jpg",
       "sha256": "e80b6385c9c056b88f0dfb72e756145ac041422cb2c47b5127507c7712b55c65"

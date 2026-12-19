@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1070" width="1200" height="1070" role="img" aria-labelledby="title desc">
+<title id="title">Mustafar · Mining complex</title>
+<desc id="desc">Default site in plan, west at left, downstream at bottom. Main entrance and dry bank branch from a closed loop. Arrows identify uphill runs. The control lookout and council table terminate short spurs.</desc>
+<defs>
+ <pattern id="grid" x="0" y="0" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10V0H10" stroke="#2c373f" fill="none" stroke-width=".2"/></pattern>
+ <linearGradient id="lava" x1="0" x2="1"><stop stop-color="#6e3621"/><stop offset=".5" stop-color="#ad552c"/><stop offset="1" stop-color="#612f26"/></linearGradient>
+ <style>text{font-family:Arial,sans-serif;fill:#f3f4ec} .label{font-size:18px;font-weight:bold} .note{font-size:15px;fill:#afbdc1} .datum{font-size:15px;fill:#70dad9}.callout{fill:none;stroke:#9eadaf;stroke-width:1.4}</style>
+</defs>
+<rect width="1200" height="1070" fill="#121b22" rx="16"/>
+<text x="44" y="50" font-size="30" font-weight="bold">MUSTAFAR  /  MINING COMPLEX</text>
+<text x="44" y="80" class="note">Default build   •   +X east   /   +Z downstream   •   height relative to the landing deck</text>
+<g transform="translate(381 616) scale(5.8)">
+ <rect x="-37" y="-90" width="120" height="152" fill="url(#grid)"/>
+ <path d="M13 -90Q18 -56 14 -36T18 5Q20 40 13 62H56Q58 55 60 38V-18Q55 -59 56 -90Z" fill="url(#lava)"/>
+ <g fill="none" stroke="#ffac56" stroke-width=".3" opacity=".46">
+  <path d="M19 -90C34 -69 15 -44 21 -23S28 38 25 62"/><path d="M44 -90Q36 -51 46 -29T45 9T41 62"/><path d="M41 -90Q31 -53 40 -31T43 7T39 62"/>
+ </g>
+ <g fill="none" stroke="#697b88" stroke-width="4.8" stroke-linejoin="round">
+  <path d="M0 -71V17.2M-17 -38H24M63.5 -28V18H19.2V0H0M19.2 18V35H6V48"/>
+  <path d="M4 -38H24M63.5 -28V-4M6 37.4V48" stroke="#98a8a8"/>
+  <path d="M24 -38H53.5" stroke="#f4c26c" stroke-width="3.54"/>
+  <path d="M19.2 18H63.5" stroke="#9daeb9" stroke-width="3.54"/>
+ </g>
+ <g fill="#495c6b" stroke="#a8bac6" stroke-width=".34">
+  <circle cx="0" cy="-71" r="17"/><circle cx="0" cy="-71" r="10.7" fill="none"/>
+  <path d="M-24.5 -41.1L-20.1 -45.5H-13.9L-9.5 -41.1V-34.9L-13.9 -30.5H-20.1L-24.5 -34.9Z"/>
+  <rect x="-4" y="-42" width="8" height="8" rx="1.5"/>
+  <rect x="-3.1" y="-25.4" width="6.2" height="16"/>
+  <path d="M-10 -5.55L-7.55 -8H7.55L10 -5.55V5.55L7.55 8H-7.55L-10 5.55Z"/>
+  <rect x="-5.4" y="9.4" width="10.8" height="15.6"/>
+  <rect x="-1.3" y="12.38" width="2.6" height="9.64" rx=".4" fill="#263640"/>
+  <rect x="53.5" y="-48" width="20" height="20" rx="1.53" fill="#805c3f" stroke="#ffda89"/>
+  <circle cx="67.1" cy="-42.62" r="3.56" fill="#312b2b" stroke="#ffda89"/>
+  <path d="M48 4V32" stroke-width="2.06" stroke="#526372"/>
+  <circle cx="48" cy="18" r="4.4" fill="#546778"/>
+  <circle cx="48" cy="18" r="2.15" fill="#202a34"/>
+  <rect x="1" y="48" width="8" height="12" fill="#264245" stroke="#70dad9"/>
+ </g>
+ <g fill="none" stroke="#f7d687" stroke-width=".6">
+  <path d="M16 -39.3L18 -38L16 -36.7M62.2 -18L63.5 -20L64.8 -18M4.7 42L6 40L7.3 42"/>
+ </g>
+ <g stroke="#81f8eb" fill="none" stroke-width=".38" stroke-dasharray="1.2 .5">
+  <path d="M0 -71V-38H-18.25H0V10.61H3.34V23.07V10.61H0V0H19.2V18H44.74A3.26 3.26 0 0 0 51.26 18H63.5V-38H0V0H19.2V35H6V52"/>
+ </g>
+ <g stroke="#ffae66" stroke-width="1.18"><path d="M-1.6 -8.7H1.6M-1.6 8.7H1.6M10.7 -1.6V1.6M-8.8 -39.6V-36.4"/></g>
+</g>
+<g class="callout">
+ <path d="M43 163H247L302 195"/><path d="M43 362H203L250 394"/>
+ <path d="M43 470H225L359 506"/><path d="M43 586H249L327 601"/>
+ <path d="M43 709H274L349 712"/><path d="M43 908H338L382 919"/>
+ <path d="M802 193H637L538 383"/><path d="M879 328H844L807 368"/>
+ <path d="M896 520H812L759 534"/><path d="M896 674H720L684 718"/>
+ <path d="M896 803H750L498 718"/>
+</g>
+<g class="label">
+ <text x="43" y="151">Landing platform</text><text x="43" y="350">Droid operations</text>
+ <text x="43" y="458">Entrance tunnel</text><text x="43" y="574">War room</text>
+ <text x="43" y="697">Conference</text><text x="43" y="896">Dry bank</text>
+ <text x="644" y="181">High crossing</text><text x="892" y="324">Main collection plant</text>
+ <text x="911" y="515">Descending gallery</text>
+ <text x="911" y="669">Collector</text><text x="911" y="798">Balcony fork</text>
+</g>
+<g class="datum">
+ <text x="43" y="189">0 m • Ø 34 m</text><text x="43" y="932">−2 m • rock</text>
+ <text x="644" y="218">+4 m • service pipe</text><text x="892" y="348">+4 m • centrifuge</text>
+ <text x="911" y="541">+4 m to deck</text><text x="911" y="694">0 m • walk around drum</text>
+ <text x="911" y="823">0 m • left bank access</text>
+</g>
+<path d="M44 985H160M44 978V992M102 978V992M160 978V992" stroke="#fcffff" stroke-width="2"/>
+<text x="44" y="1012" class="note">0</text><text x="94" y="1012" class="note">10</text><text x="143" y="1012" class="note">20 m</text>
+<path d="M262 984H329" stroke="#81f8eb" stroke-width="3" stroke-dasharray="7 3"/><text x="344" y="990" class="note">Capsule route</text>
+<path d="M514 984H551" stroke="#ffae66" stroke-width="6"/><text x="567" y="990" class="note">Sliding gate</text>
+<text x="260" y="1022" class="note">Engineering plan of the authored kit. Shoreline schematic. Not an extracted map or a surveyed film floor plan.</text>
+</svg>
