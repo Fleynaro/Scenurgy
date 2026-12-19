@@ -1,0 +1,4 @@
+# Podlesnaya east outside sidewalk
+- Archive IDs 6369227 (page 9900) and 19200602 (page 9899) contribute 80.95 m of source line. A 16.104 m missing centerline is a separate photo-confirmed connector, not represented as a surveyed source line. Two south views show uninterrupted pavement between both original endpoints. Their plan bearings vary by less than 1.64°.
+- Pavement and cut residential-side verge only. The line deliberately stops at both ends of evidence. No reconstruction of enclosed or educational land, associated openings/fencing or private access. The earlier G-shaped archive house and its unrelated south walk remain unchanged.
+- Width (2.05 m), appearance and preview ground height are approximate and diffuse; no panorama pixels are included.
