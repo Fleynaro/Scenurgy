@@ -46,6 +46,7 @@ const controls = {
   spokes:range(wings,"Bearing spokes",6,5,9,1,""),
   bands:range(wings,"Panel divisions",4,2,7,1,""),
   tips:toggle(wings,"Tip markings"),
+  detailedCockpit:toggle(flight,"Detailed cockpit",false),
   canopy:range(flight,"Raise canopy",0,0,80,1,"°"),
   rise:range(flight,"Bubble rise",.66,.59,.73,.01,"m"),
   frame:range(flight,"Frame thickness",100,76,128),

@@ -82,10 +82,11 @@ async function build(values:GalleryValues,context?:GalleryBuildContext):Promise<
     },context?.geometryQuality));
   const hatch=model.mechanisms?.controls.find(c=>c.id==="hatch");
   if(!hatch)throw Error("Missing drawn Nimbus canopy");
-  const panels=["instrument0.readout","instrument1.readout","instrument2.readout","instrument3.readout"];
-  if(level===0 && p.displays)for(const side of ["port","starboard"])for(let i=0;i<8;i++)panels.push(side+".display.bar"+String(i));
+  const panels=p.detailedCockpit?["nimbus.live.lamp.damage","nimbus.live.lamp.threat","nimbus.live.lamp.boost"]:["instrument0.readout","instrument1.readout","instrument2.readout","instrument3.readout"];
+  if(!p.detailedCockpit && level===0 && p.displays)for(const side of ["port","starboard"])for(let i=0;i<8;i++)panels.push(side+".display.bar"+String(i));
   return {
     ...model,
+    ...(p.detailedCockpit && level<2?{cameraLocations:[{id:"nimbus-instruments",label:"Pilot instruments",description:"Ahead of the Nimbus pilot cushion, looking over the optical repeater and engine tape.",eye:mul(frame(p).eye,scale(p)),target:mul(frame(p).at(0,.421,-.38),scale(p)),fov:1.04,owners:["nimbus.live.stick"]}]}:{}),
     motionParents:hatch.outputs.map(({part})=>({part,parent:"keel"})),
     emissionControls:[
       {kind:"emission",id:"power",path:["engines"],label:"Engine power",durationTicks:30,initial:p.power/100,
@@ -104,6 +105,7 @@ export const nimbusGallery={
   description:"Single-seat wedge with four folding radiator vanes, three landing shoes and a detailed pilot well.",
   tags:["Star Wars","Republic","Imperial","V-wing","Alpha-3","Nimbus","Starfighter","Spacecraft"],
   fields:[...nimbusFields,{key:"lod",kind:"select",label:"Geometry detail",group:"Representation",options:levels}],
+  previousSettings:[{fields:[...nimbusFields.filter(f=>f.key!=="detailedCockpit"),{key:"lod",kind:"select",label:"Geometry detail",group:"Representation",options:levels}],additions:{detailedCockpit:false}}],
   presets:[
     preset("Republic · Escort","Oxide red hub covers and four flight vanes."),
     preset("Republic · On deck","Aft-folded panels, open canopy and three shoes.",{park:100,canopy:80,power:0,wear:36,polish:63}),

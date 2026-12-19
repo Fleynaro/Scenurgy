@@ -43,3 +43,19 @@ SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1280 node tools/provider-fixtures
 ```
 
 Use a new output directory for each run. The review plan adds both affiliations, open well, intermediate states, aft and side signatures, Mid and Far for further visual review. The focused Vitest suite covers geometry budgets, parked contacts, swept blade and gear vertices, replay, and the pilot/lighting contracts.
+
+## Optional pilot station
+
+Turn on **Flight deck → Detailed cockpit**, then choose the **Pilot instruments**
+camera. The V-wing's central cranked stick, gated port throttle and warning
+buttons move or light independently of the cast dashboard. Auxiliary displays
+add a hooded optical repeater, paired engine/system panel and narrow reserve
+strip; disabling them removes the emitting faces, not the physical flight
+controls. All participate in the as-built landing datum. Far excludes the
+new installation. The existing glass, cushion and nose remain unchanged.
+
+Reference: [Lucasfilm's V-wing entry](https://www.starwars.com/databank/v-wing-fighter)
+for the airframe. The inside is an original interpretation for this single-seat
+Republic interceptor, using the existing interior dimensions and diegetic
+[Squadrons VR instrumentation approach](https://www.ea.com/ea-studios/motive/amp/news/the-making-of-vr-part-1);
+it is not a cockpit claimed to appear in Squadrons.

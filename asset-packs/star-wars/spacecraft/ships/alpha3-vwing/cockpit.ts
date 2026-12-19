@@ -1,3 +1,4 @@
+import { nimbusLive } from "./live";
 import { add, front, mul, sub, up } from "../../shared/sheet-metal";
 import { dial, panelFrame } from "../../shared/instrument-face";
 import { box, name, rod, sides, type Frame, type Put } from "./drawing";
@@ -86,9 +87,11 @@ export function cockpit(p:P,f:Frame,put:Put,n:number){
     box(put,rail+".cap","panelBox",rail,"steel",at(d*.37,.266,-.984),[.167,.024,1.01],1);
     const tilt=d*.001*p.grips/2;
     const root=at(d*.338,.269,-.745), neck=at(tilt,.334,-.767), handle=at(tilt,.465,-.732);
+    if(!p.detailedCockpit){
     rod(put,id+".lever","lever",rail,"steel",root,neck,.023);
     rod(put,id+".grip","grip",id+".lever","black",neck,handle,.036,2,.029);
     rod(put,id+".thumb","switch",id+".grip","marker",handle,add(handle,[0,.013,.004]),.018,1);
+    }
     for(let i=0;i<6;i++){
       const key=rail+".switch"+String(i), z=-1.222+i*.063;
       box(put,key,"switch",rail,"black",at(d*.351,.295,z),[.049,.034,.041],0,(p.detailSeed+i)%3===0?-.22:.17);
@@ -101,7 +104,7 @@ export function cockpit(p:P,f:Frame,put:Put,n:number){
   box(put,"console","panelBox","tub","dark",at(0,.366,-.265),[.91,.362,.426]);
   box(put,"visor","panelBox","console","black",at(0,.562,-.333),[.91,.044,.39],1);
   const station=(x:number,y:number)=>at(x,y,-.478);
-  for(const [i,x] of [-.301,-.105,.105,.301].entries()){
+  if(!p.detailedCockpit)for(const [i,x] of [-.301,-.105,.105,.301].entries()){
     const base=station(x,.415), end=add(base,[0,.011,-.032]);
     const id="instrument"+String(i);
     const gauge=dial(base,end,.086,((p.detailSeed+29*i)%89+5)/100,n,i===1?"ladder":i===2?"levels":"needle");
@@ -110,7 +113,7 @@ export function cockpit(p:P,f:Frame,put:Put,n:number){
     put(id+".ticks","gauge",id,end,"trim",m=>{gauge.scale(m);},0);
     put(id+".readout","led",id,end,i%2?"amber":"cyan",m=>{gauge.light(m);},1);
   }
-  if(p.displays)for(const d of sides){
+  if(!p.detailedCockpit && p.displays)for(const d of sides){
     const id=name(d)+".display",origin=station(.176*d,.268);
     const plane=panelFrame(origin,sub(origin,front),up);
     box(put,id,"screen","console","black",origin,[.254,.084,.022],1);
@@ -121,5 +124,6 @@ export function cockpit(p:P,f:Frame,put:Put,n:number){
       },0);
     }
   }
+  if(p.detailedCockpit)nimbusLive(p,f,put,n);
   canopy(p,f,put,n);
 }
