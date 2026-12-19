@@ -1,3 +1,4 @@
+import { shutters } from "../../ships/invisible-hand/shutter-plan";
 import { baySides, panelId, emitterId, leaves } from "../../ships/laat/layout";
 import { metres } from "../../ships/cruiser/mesh";
 import { bay } from "../../ships/invisible-hand/loft";
@@ -187,7 +188,7 @@ export const frames = {
     inlays: ["hull", "keel", "bridge", "engines", "hangar", ...wingPanels],
     roots: ["hull", "keel"],
     solid: ["hull", "keel", "bridge", ...wingPanels],
-    members: ["hangar"],
+    members: ["hangar", ...shutters(0).map((leaf) => leaf.id)],
     drives: ["engines"],
     glass: keys("ih-window", "ih-glass"),
     optics: keys("ih-signal", "ih-core", "ih-ion"),

@@ -25,6 +25,7 @@ export function shutters(percentage: number) {
     Array.from({ length: shutterCount }, (_, i) => {
       const b = edge - (shutterCount - 1 - i) * spacing;
       return {
+        id: "hangar." + (side < 0 ? "port" : "starboard") + ".leaf" + i,
         side,
         x: side * shutterTrackRadius(i),
         thickness: shutterThickness,

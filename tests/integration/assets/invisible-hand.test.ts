@@ -52,7 +52,7 @@ it("Invisible Hand hangar", async () => {
   for (const bayOpening of [0, 37, 100]) {
     const recipe = await prepare({ bayOpening, length: 1000 });
     const boxes = recipe.construction.colliders;
-    expect(boxes.filter((c) => c.part === "hangar")).toHaveLength(20);
+    expect(boxes.filter((c) => c.part.startsWith("hangar."))).toHaveLength(20);
     const blocked = (y: number, z: number) =>
       boxes.some(
         (c) =>
@@ -71,7 +71,7 @@ it("Invisible Hand hangar", async () => {
           expect(blocked(3, z)).toBe(!open);
           if (open) expect(face).toBeUndefined();
           else {
-            expect(face?.part).toBe("hangar");
+            expect(face?.part).toMatch(/^hangar\.(port|starboard)\.leaf\d+$/);
             expect((face?.height ?? 0) * side).toBeGreaterThan(97);
           }
         }

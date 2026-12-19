@@ -10,6 +10,22 @@ const exteriorFields = carrierFields(ranges, liveries, {
   insignia: "Separatist insignia",
 });
 
+const initialFields = exteriorFields.map((f) => {
+  const labels: Record<string, string> = {
+    bayOpening: "Initial hangar opening",
+    engineGlow: "Initial engine glow",
+    runningLights: "Initial running lights",
+  };
+  return labels[f.key]
+    ? {
+        ...f,
+        label: labels[f.key]!,
+        group: "Initial state",
+        help: "Preset value at construction. Use Interact to operate the built ship.",
+      }
+    : f;
+});
+
 const inspectionFields: readonly GalleryField[] = [
   {
     key: "embeddedLevels",
@@ -52,7 +68,7 @@ export default {
   tags: ["Star Wars", "Separatist", "Providence", "Spacecraft", "Capital ship", "Procedural"],
   featured: true,
   fields: [
-    ...exteriorFields,
+    ...initialFields,
     ...inspectionFields.map((field) =>
       field.key === "interiorView" && field.kind === "select"
         ? { ...field, options: [...field.options, { value: "hangar", label: "Main hangar" }] }
@@ -138,7 +154,12 @@ export default {
     const exterior = await buildGalleryProvider(
       starWarsManifest,
       linkProvidence,
-      { ...params, design: providenceDesign, ...(bridgeInspection ? { bridgeInspection } : {}) },
+      {
+        ...params,
+        runningLights: true,
+        design: providenceDesign,
+        ...(bridgeInspection ? { bridgeInspection } : {}),
+      },
       level,
       Number(seed),
       finishes(Number(params.engineGlow), Number(params.panelDensity)),
@@ -147,9 +168,11 @@ export default {
     const shape = decodeHandParameters(params);
     const { buildEmbeddedHandHangar, handHangarStage } = await import("./embedded-hangar");
     const hangar = await buildEmbeddedHandHangar(level, shape, dressedHangar === true);
+    const { handSystems, handInitialLamps } = await import("./live-systems");
     const hull = {
       ...exterior,
-      meshes: [...exterior.meshes, ...hangar],
+      ...handSystems(exterior, shape),
+      meshes: [...handInitialLamps(exterior, shape.runningLights), ...hangar],
       ...(dressedHangar === true && {
         facts: {
           ...exterior.facts,

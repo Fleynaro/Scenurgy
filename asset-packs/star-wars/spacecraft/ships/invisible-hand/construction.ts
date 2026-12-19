@@ -25,7 +25,7 @@ const origin: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
  */
 function contacts(p: HandParameters): ColliderRecipe[] {
   const result: ColliderRecipe[] = [];
-  const box = (part: Part, centre: Vec3, size: Vec3) => {
+  const box = (part: string, centre: Vec3, size: Vec3) => {
     result.push({
       id: id(part + "." + String(result.length)),
       part: id(part),
@@ -95,8 +95,8 @@ function contacts(p: HandParameters): ColliderRecipe[] {
       body(bay.top, t);
     } else body(b, t);
   }
-  for (const { x, a, b, thickness } of shutters(p.bayOpening))
-    box("hangar", [x, 3, (a + b) / 2], [thickness, 18, b - a]);
+  for (const { id: leaf, x, a, b, thickness } of shutters(p.bayOpening))
+    box(leaf, [x, 3, (a + b) / 2], [thickness, 18, b - a]);
   box("hull", [0, -6, 474], [7, 11, 52]);
   box("hull", [0, -21, 461], [9, 7, 26]);
   box("keel", [0, -46, 238], [75, 34, 210]);
@@ -127,7 +127,12 @@ function contacts(p: HandParameters): ColliderRecipe[] {
 export function construction(p: HandParameters): AssetConstruction {
   const port = id("dock"),
     names = Object.keys(parts) as Part[],
-    exactParts = names.map(id);
+    leaves = shutters(p.bayOpening).map((leaf) => id(leaf.id)),
+    exactParts = [...names.map(id), ...leaves];
+  const baseSlots = slots(p);
+  const leafSlots = baseSlots.filter((slot) =>
+    /^hangar\.(slate|ash|steel|trench|carbon|shell)$/.test(slot.id),
+  );
   return {
     schemaVersion: 1,
     accuracy: "exact",
@@ -135,13 +140,30 @@ export function construction(p: HandParameters): AssetConstruction {
       min: metres(p, [-bay.radius, -110, -500]),
       max: metres(p, [bay.radius, 68 + (161 * p.bridgeHeight) / 100, 500]),
     },
-    parts: names.map((name) => ({
-      id: id(name),
-      type: starKey(parts[name]),
-      pose: origin,
-      ...(name === "hull" ? {} : { parent: id("hull") }),
-    })),
-    slots: slots(p),
+    parts: [
+      ...names.map((name) => ({
+        id: id(name),
+        type: starKey(parts[name]),
+        pose: origin,
+        ...(name === "hull" ? {} : { parent: id("hull") }),
+      })),
+      ...leaves.map((leaf) => ({
+        id: leaf,
+        parent: id("hangar"),
+        type: starKey(parts.hangar),
+        pose: origin,
+      })),
+    ],
+    slots: [
+      ...baseSlots,
+      ...leaves.flatMap((leaf) =>
+        leafSlots.map((slot) => ({
+          ...slot,
+          part: leaf,
+          id: id(leaf + slot.id.slice("hangar".length)),
+        })),
+      ),
+    ],
     attachments: [
       {
         id: port,

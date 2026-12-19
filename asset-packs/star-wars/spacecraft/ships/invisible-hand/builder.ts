@@ -24,6 +24,7 @@ const edition = {
   design: providenceDesign,
   path: "/invisible-hand",
   decode: decodeHandParameters,
+  assemblyCount: 7, // Leaves share the hangar writer; no extra fabrication passes.
   construction,
   limits,
 };

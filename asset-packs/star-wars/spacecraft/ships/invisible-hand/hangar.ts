@@ -38,7 +38,8 @@ export function covers(m: Skin): void {
   const { radius, floor, top, fore, aft: back } = bay;
   m.tile("slate", floor, -radius, radius, back, fore, up);
   m.tile("carbon", top, -radius, radius, back, fore, down);
-  for (const leaf of shutters(m.params.bayOpening)) drawShutter(m, leaf);
+  for (const leaf of shutters(m.params.bayOpening))
+    m.withOwner(leaf.id, () => drawShutter(m, leaf));
   drawShutterTracks(m);
   wall(m, back, 1);
   wall(m, fore, -1);

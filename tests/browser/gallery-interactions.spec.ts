@@ -664,3 +664,29 @@ test("car running gear composes steering, rolling and suspension on retained geo
   await page.getByLabel("3D model").screenshot({ path: info.outputPath("wheel-perspective.jpg") });
   await noRebuild();
 });
+
+test("Invisible Hand moves both telescoping hangar doors from Interact without rebuilding", async ({
+  page,
+}, info) => {
+  const { button, settled, frame, noRebuild } = await workbench(page, "star-wars%2Finvisible-hand");
+  await page.getByLabel("Camera angle").selectOption("left");
+  await button("Interact").click();
+  const control = page.getByLabel("Control", { exact: true });
+  await control.selectOption({ label: "Hangar doors" });
+  await settled(1);
+  const open = await frame();
+  await page.screenshot({ path: info.outputPath("hangar-open.png") });
+  await button("Close").click();
+  await settled(0);
+  expect(await frame()).not.toBe(open);
+  await page.screenshot({ path: info.outputPath("hangar-closed.png") });
+  await page.getByLabel("Target position").fill("50");
+  await settled(0.5);
+  await button("Open").click();
+  await settled(1);
+  await control.selectOption({ label: "Running lights" });
+  await page.getByLabel("Target position").fill("0");
+  await settled(0);
+  await control.selectOption({ label: "engines / Engine power" });
+  await noRebuild();
+});
