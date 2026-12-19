@@ -21,7 +21,7 @@ import {drawNorthBoundaryArchiveRoads,northBoundaryArchiveBounds} from "../north
 import source from "./source.json";
 import {drawKrasavinskayaInnerCourt,krasavinskayaInnerCourtBounds} from "../observed-krasavinskaya-inner-court";
 import {drawKrasavinskayaWestWalks,krasavinskayaWestWalkBounds} from "../observed-krasavinskaya-west-crosswalks";
-import {drawKrasavinskayaWalkLawn,krasavinskayaWalkLawnBounds} from "../observed-krasavinskaya-walk-lawn";
+import {drawKrasavinskayaParkSeam,drawKrasavinskayaWalkLawn,krasavinskayaWalkLawnBounds} from "../observed-krasavinskaya-walk-lawn";
 import {drawKrasavinskayaConstructionFence,krasavinskayaConstructionFenceBounds} from "../observed-krasavinskaya-construction-front/fence";
 import {drawKrasavinskayaNorthParcelPaths,krasavinskayaNorthParcelPathBounds} from "../observed-krasavinskaya-north-parcels";
 export type Owner=keyof typeof source.groups;
@@ -84,7 +84,7 @@ export function drawSourceBeds(d:Survey,cell?:string,roadsOnly=false){
  if(!roadsOnly)drawKrasavinskayaNorthParcelPaths(d,cell);
  if(!roadsOnly)drawKrasavinskayaInnerCourt(d,cell);
  if(!roadsOnly)drawKrasavinskayaWestWalks(d,cell);
- if(!roadsOnly)drawKrasavinskayaWalkLawn(d,cell);
+ if(!roadsOnly){drawKrasavinskayaWalkLawn(d,cell);drawKrasavinskayaParkSeam(d,cell);}
  if(!roadsOnly)drawKrasavinskayaConstructionFence(d,cell);
  const keys=cell===undefined?sourceCells:[cell];
  for(const c of keys){

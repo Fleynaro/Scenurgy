@@ -1,9 +1,15 @@
 import type {Survey,XYZ} from "../../../../../construction/observed-model";
 import data from "./generated.json";
+import seam from "./park-seam.generated.json";
+import seamSource from "./park-seam.source.json";
 
 type Box=readonly [number,number,number,number];
 const cells:Readonly<Record<string,Readonly<Record<string,number[][][]>>>>=data.cells;
-export const krasavinskayaWalkLawnBounds=data.bounds as unknown as Readonly<Record<string,Box>>;
+const previousBounds=data.bounds as unknown as Readonly<Record<string,Box>>;
+const earlier=previousBounds[seam.cell],b=seam.bounds as unknown as Box;
+const combined:Box=earlier?[Math.min(earlier[0],b[0]),Math.min(earlier[1],b[1]),Math.max(earlier[2],b[2]),Math.max(earlier[3],b[3])]:b;
+export const krasavinskayaWalkLawnBounds:Readonly<Record<string,Box>>={...previousBounds,[seam.cell]:combined};
+export const krasavinskayaParkSeam={...seamSource,...seam};
 export const krasavinskayaWalkLawnEvidence={
  stripM:data.stripM,lawnM2:data.lawnM2,nativeReceiverGapM:data.nativeReceiverGapM,
  axisClipDiscrepancyM:data.axisClipDiscrepancyM,southGapM:data.southGapM,
@@ -25,4 +31,14 @@ export function drawKrasavinskayaWalkLawn(d:Survey,cell?:string):number{
   }
  }
  return count;
+}
+/** Separate part/renderer: adding this gap must not change the earlier walk
+ * recipe's geometry count or its turf/footway classification. */
+export function drawKrasavinskayaParkSeam(d:Survey,cell?:string):number{
+ if(cell!==undefined&&cell!==seam.cell)return 0;
+ for(const a of seam.triangles){
+  d.tri("kondratovo.krasavinskaya.park-seam.14785307.1363576","krasavinskayaSignedParkSeam",
+   "footwayLinkPaving",p(a[0]!,.032),p(a[1]!,.032),p(a[2]!,.032),up);
+ }
+ return seam.triangles.length;
 }
