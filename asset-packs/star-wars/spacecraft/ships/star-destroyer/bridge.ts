@@ -275,6 +275,10 @@ function bar(m: ImperialMesh, seed: number): void {
           if (!b || !c || !d) break;
           const skin: Skin = [a, b, c, d];
           const galleryWall = k === 4;
+          if (galleryWall && m.refit && i === 0 && end === 1) {
+            m.refit.bridgeSocket(m, seed, address, front, skin);
+            continue;
+          }
           // The two horizontal returns face each other inside the recess.
           // At all other strips Y or Z alone suffices to disambiguate winding.
           const out: Vec3 =
@@ -343,31 +347,35 @@ function bar(m: ImperialMesh, seed: number): void {
  * @returns Nothing. Appends the viewport backing, lenses and aerial.
  */
 function fittings(m: ImperialMesh): void {
-  m.use("bridgeCore");
-  // A projecting 31 m block clears the deepest point of the swept fascia.
-  // The dark 4.5 m slit sits in front of the block. Lens faces sit 15 cm
-  // above that opaque backing and have distinct semantic hit ownership.
-  m.block("ash", [0, 281, -454], [31, 18, 13]);
-  m.block("dark", [0, 284, -447.2], [30, 4.5, 1.5]);
-  m.block("pearl", [0, 287, -447.5], [32, 1.5, 3]);
-  m.use("bridgeWindows");
-  // More, smaller panes read as a distant command deck, not a glowing sign.
-  const panes = m.level === 2 ? 5 : m.refit ? 19 : 11;
-  const paneRadius = m.refit ? 0.58 : 1.3;
-  const stride = 28 / panes;
-  for (let i = 0; i < panes; i++) {
-    // A fifth of each pitch is reserved for unlit mullions. The 28 m
-    // opening leaves a metre of dark trim at either end of the block.
-    const a = -14 + (i + 0.1) * stride,
-      b = a + 0.8 * stride;
-    m.face(
-      "window",
-      [0, 0, 1],
-      [a, 284 - paneRadius, -446.3],
-      [b, 284 - paneRadius, -446.3],
-      [b, 284 + paneRadius, -446.3],
-      [a, 284 + paneRadius, -446.3],
-    );
+  // The historical World pin still has its original projecting light bank.
+  // Models substitutes a real glazed room instead of stacking both over it.
+  if (!m.refit) {
+    m.use("bridgeCore");
+    // A projecting 31 m block clears the deepest point of the swept fascia.
+    // The dark 4.5 m slit sits in front of the block. Lens faces sit 15 cm
+    // above that opaque backing and have distinct semantic hit ownership.
+    m.block("ash", [0, 281, -454], [31, 18, 13]);
+    m.block("dark", [0, 284, -447.2], [30, 4.5, 1.5]);
+    m.block("pearl", [0, 287, -447.5], [32, 1.5, 3]);
+    m.use("bridgeWindows");
+    // More, smaller panes read as a distant command deck, not a glowing sign.
+    const panes = m.level === 2 ? 5 : 11;
+    const paneRadius = 1.3;
+    const stride = 28 / panes;
+    for (let i = 0; i < panes; i++) {
+      // A fifth of each pitch is reserved for unlit mullions. The 28 m
+      // opening leaves a metre of dark trim at either end of the block.
+      const a = -14 + (i + 0.1) * stride,
+        b = a + 0.8 * stride;
+      m.face(
+        "window",
+        [0, 0, 1],
+        [a, 284 - paneRadius, -446.3],
+        [b, 284 - paneRadius, -446.3],
+        [b, 284 + paneRadius, -446.3],
+        [a, 284 + paneRadius, -446.3],
+      );
+    }
   }
   m.use("bridgeAerial");
   // Two 8 m posts set just under half a span apart carry the 100 m array,

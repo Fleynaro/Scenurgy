@@ -3,10 +3,11 @@ import type { InstalledProvider } from "@scenurgy/asset-sdk";
 import type { PackPin } from "@scenurgy/contracts";
 import { ImperialBuilder, decodeImperialRecipe } from "./builder";
 import { ImperialMesh } from "./mesh";
+import { construction } from "./construction";
 import { decodeImperialParameters, imperialProvider } from "./parameters";
 import { serviceBands } from "./refit-bands";
 import { railWorks, strakes } from "./refit-hull";
-import { commandFittings, deckEnds, domeCage, pylonCladding } from "./refit-island";
+import { bridgeSocket, commandFittings, deckEnds, domeCage, pylonCladding } from "./refit-island";
 
 /** Opt-in drafting operations for the inspection edition. The worker's
  * historical builder never imports or instantiates this drawing. Both
@@ -16,6 +17,7 @@ export const drawing = {
   serviceBands,
   railWorks,
   strakes,
+  bridgeSocket,
   commandFittings,
   deckEnds,
   domeCage,
@@ -37,6 +39,6 @@ export function linkInspection(pin: PackPin): InstalledProvider {
     id: imperialProvider,
     params: decodeImperialParameters,
     prepared: decodeImperialRecipe,
-    create: () => new ImperialBuilder(pin.digest, InspectionMesh),
+    create: () => new ImperialBuilder(pin.digest, InspectionMesh, p => construction(p, true)),
   });
 }

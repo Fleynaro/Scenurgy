@@ -44,12 +44,13 @@ export class ImperialBuilder implements Provider<ImperialParameters, ImperialRec
     private readonly packageDigest: string,
     // Only the isolated Models link supplies an alternate projection.
     private readonly writer: typeof ImperialMesh = ImperialMesh,
+    private readonly makeConstruction: typeof construction = construction,
   ) {}
   /** @param input - Assigned fleet member. @param control - Cancellation and budget fence.
    * @returns A sealed exterior with stable part addresses, contacts, slots and one dock datum.
    */
   public prepare(input: ProviderInput<ImperialParameters>, control: ProviderControl) {
-    return prepareExterior(edition, this.packageDigest, input, control);
+    return prepareExterior({ ...edition, construction: this.makeConstruction }, this.packageDigest, input, control);
   }
   /** @param input - Verified recipe and requested detail. @param control - Job fence.
    * @returns Fresh buffers for just this LOD. Each of the six jobs groups equal

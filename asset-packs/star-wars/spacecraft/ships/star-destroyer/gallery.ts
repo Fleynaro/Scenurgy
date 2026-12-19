@@ -90,16 +90,22 @@ export default {
     const { seed, lod, ...params } = values;
     // One ship length on either side of the origin encloses the full silhouette at every scale.
     const extent = Number(params.length);
-    return buildGalleryProvider(
+    const level = levels.findIndex((entry) => entry.value === lod) as 0 | 1 | 2;
+    const exterior = await buildGalleryProvider(
       // Same control and slot vocabulary, distinct installation digest:
       // a historical world must never silently acquire the new geometry.
-      { ...starWarsManifest, version: starWarsManifest.version + "-imperial.2" },
+      { ...starWarsManifest, version: starWarsManifest.version + "-imperial.3" },
       linkInspection,
       { ...params, design: imperialDesign },
-      levels.findIndex((level) => level.value === lod),
+      level,
       Number(seed),
       finishes,
       { min: [-extent, -extent, -extent], max: [extent, extent, extent] },
     );
+    const { mountImperialHangars } = await import("./embedded-hangars");
+    const lit = params.runningLights === true;
+    const docked = mountImperialHangars(exterior, level, extent, lit);
+    const { mountImperialBridge } = await import("./command-bridge");
+    return mountImperialBridge(docked, level, { length: extent, runningLights: lit });
   },
 } satisfies GalleryBuilder;

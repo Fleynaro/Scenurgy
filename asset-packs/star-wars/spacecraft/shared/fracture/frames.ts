@@ -9,6 +9,7 @@ import { defaults as handDefaults } from "../../ships/invisible-hand/parameters"
 import { defaults as arcDefaults } from "../../ships/cruiser/parameters";
 import { well } from "../../ships/cruiser/decks";
 import { surveyTower } from "../../ships/cruiser/inspection";
+import { mb2DockAir } from "../../ships/star-destroyer/hangar-mounts";
 import { hangar, shuttle, skin } from "../../ships/star-destroyer/layout";
 import { defaults as imperialDefaults } from "../../ships/star-destroyer/parameters";
 import { starKey } from "../../ships/cruiser/identity";
@@ -313,10 +314,10 @@ export const frames = {
     uprights: ["bridgeNeck"],
     clearances: ({ length }) => {
       const scale = Number(length ?? imperialDefaults.length) / 1600;
-      return [hangar, shuttle].map(({ aft, fore, half, ceiling }) => ({
-        min: [-half * scale, -skin(0, aft) * scale, aft * scale],
-        max: [half * scale, ceiling * scale, fore * scale],
-      }));
+      return [...[hangar, shuttle].map(({ aft, fore, half, ceiling }) => ({
+        min: [-half * scale, -skin(0, aft) * scale, aft * scale] as const,
+        max: [half * scale, ceiling * scale, fore * scale] as const,
+      })), ...mb2DockAir(scale)];
     },
     // Structural cells in the wedge, service bundles in both tapered
     // pylons and closely packed equipment in the command block. Give
@@ -338,6 +339,9 @@ export const frames = {
       "bayRoof",
       "forwardBay",
     ],
+    // The pinned drawing's luminous strip is backed by metal. The refitted
+    // visor spans a true opening: it must not manufacture a fictitious solid
+    // bridgeCore backing when its glazing is uncovered.
     laminates: new Map([["bridgeWindows", "bridgeCore"]]),
     roots: ["hull", ...wedgeSides],
     solid: [
@@ -366,7 +370,7 @@ export const frames = {
       "aux.starboard.upper",
       "aux.starboard.lower",
     ],
-    glass: keys("imperial-window"),
+    glass: keys("imperial-window", "venatorTower.finish.glass"),
     optics: keys("imperial-core", "imperial-ion"),
   },
   hmp: {

@@ -1,4 +1,9 @@
-import type { AssetConstruction, ColliderRecipe, LocalPose } from "@scenurgy/asset-sdk";
+import type {
+  AssetBounds,
+  AssetConstruction,
+  ColliderRecipe,
+  LocalPose,
+} from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { parseLocalId } from "@scenurgy/contracts";
 import { starKey } from "../cruiser/identity";
@@ -6,6 +11,7 @@ import { components, slots } from "./materials";
 import type { Part } from "./materials";
 import type { ImperialParameters } from "./parameters";
 import { driveStations } from "./drive-layout";
+import { mb2Dock, mb2DockAir, subtractDockAir, dockSides } from "./hangar-mounts";
 import { beam, doorEdge, hangar, nose, shuttle, skin, stern } from "./layout";
 
 /** Three independent (position, normal) float triples and three 16-bit
@@ -26,14 +32,44 @@ const origin: LocalPose = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
  * drive.port.nozzle thus indexes real faces in ship coordinates even in a
  * batch containing all seven bells. Applying the station twice would move it.
  */
-export function construction(p: ImperialParameters): AssetConstruction {
+export function construction(p: ImperialParameters, fittedRooms = false): AssetConstruction {
   const s = p.length / 1600;
   const metric = ([x, y, z]: Vec3): Vec3 => [s * x, s * y, s * z];
   const colliders: ColliderRecipe[] = [];
+  const rooms = fittedRooms ? mb2DockAir(1) : [];
   /** @param part - Contact owner. @param key - Name within that part.
    * @param centre - Drawing-space centre. @param size - Full extents in reference metres.
    */
   function box(part: Part, key: string, centre: Vec3, size: Vec3) {
+    if (rooms.length && (part === "portDeck" || part === "starboardDeck")) {
+      const [x, y, z] = centre,
+        [w, h, d] = size;
+      const stock: AssetBounds = {
+        min: [x - w / 2, y - h / 2, z - d / 2],
+        max: [x + w / 2, y + h / 2, z + d / 2],
+      };
+      const pieces = rooms.reduce<AssetBounds[]>(
+        (blocks, air) => blocks.flatMap((b) => subtractDockAir(b, air)),
+        [stock],
+      );
+      if (pieces.length !== 1 || pieces[0] !== stock) {
+        for (const [i, piece] of pieces.entries()) {
+          const [a, b, c] = piece.min,
+            [e, f, g] = piece.max;
+          fittedBox(
+            part,
+            key + ".cell" + i,
+            [(a + e) / 2, (b + f) / 2, (c + g) / 2],
+            [e - a, f - b, g - c],
+          );
+        }
+        return;
+      }
+    }
+    fittedBox(part, key, centre, size);
+  }
+  /** Publish one remaining positive-volume solid, scaling only at this boundary. */
+  function fittedBox(part: Part, key: string, centre: Vec3, size: Vec3) {
     colliders.push({
       id: id(part + "." + key),
       part: id(part),
@@ -117,6 +153,33 @@ export function construction(p: ImperialParameters): AssetConstruction {
     );
     sphere(sign < 0 ? "domePort" : "domeStarboard", [sign * 111, 323, -510], 17.5);
   }
+  if (fittedRooms) {
+    const d = mb2Dock,
+      cheek = d.roomWidth / 2 - d.halfWidth,
+      top = d.roomHeight - d.clearHeight;
+    for (const side of dockSides) {
+      const x = side * d.centerX;
+      for (const wing of [-1, 1])
+        box(
+          "bay",
+          "dock." + side + ".jamb." + wing,
+          [x + wing * (d.halfWidth + cheek / 2), d.floor + d.roomHeight / 2, d.z - 0.06],
+          [cheek, d.roomHeight, 0.12],
+        );
+      box(
+        "bay",
+        "dock." + side + ".lintel",
+        [x, d.floor + d.clearHeight + top / 2, d.z - 0.06],
+        [2 * d.halfWidth, top, 0.12],
+      );
+      box(
+        "bay",
+        "dock." + side + ".apron",
+        [(side * hangar.half) / 2, d.floor - 1, d.z + 2.25],
+        [hangar.half, 2, 4.5],
+      );
+    }
+  }
   // Contacts inscribed in the main masses of the terraced island, command
   // block and the round ventral projection, all measured from the same keel.
   box("terraceBase", "lower", [0, 93, -400], [296, 59, 418]);
@@ -132,7 +195,11 @@ export function construction(p: ImperialParameters): AssetConstruction {
     box(drive.id, "shaft", [drive.x, drive.y, stern - depth / 2], [span, span, depth]);
   }
   const port = id("dock");
-  const exactParts = components.map((c) => id(c.id));
+  // The resident bridge supplies surveyed panes after the exterior provider has
+  // validated. Never promise that the removed dummy strip is emitted by that hull.
+  const exactParts = components
+    .filter((c) => !fittedRooms || c.id !== "bridgeWindows")
+    .map((c) => id(c.id));
   return {
     schemaVersion: 1,
     accuracy: "conservative",

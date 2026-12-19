@@ -3,6 +3,10 @@ import { skin } from "./layout";
 import { inset, plate } from "./fascia";
 import type { Skin } from "./fascia";
 import type { ImperialMesh } from "./mesh";
+import type { Paint } from "./materials";
+import { bridgeCasingRims } from "../../../levels/venator/replacement-bridge/shell";
+import { commandBridgePoint, commandFasciaZ, commandSocket } from "./bridge-datum";
+import { serviceBands } from "./refit-bands";
 
 /**
  * Half plans in (absolute X, Z) metres. Across the photographs, the front
@@ -119,12 +123,140 @@ export function domeCage(
   }
 }
 
-/**
- * Face the central bridge post with stepped trim rather than more windows.
- * Preserve the original 28 m glazed aperture at Y=284 and the open gap
- * under the aerial. The two outside shoulders stay behind the lenses.
- * @param m - Existing bridge job; dimensions are hull-local metres.
- */
+/** @param m - Refitted facade job, scoped to bridgeCore.
+ * @param wall - One half of the original inset central wall, starting at x=0.
+ * A real opening replaces the original dark panel and its boxes. Keep the
+ * neighbouring strip, bottom and top; never draw a hidden quad behind glass. */
+export function bridgeSocket(
+  m: ImperialMesh,
+  seed: number,
+  address: number,
+  front: Vec3,
+  wall: Skin,
+): void {
+  const [a, b, c, d] = wall;
+  const { halfWidth, sillY, headerY } = commandSocket;
+  const sign = Math.sign(b[0]);
+  const at = (x: number, y: number): Vec3 => [sign * x, y, commandFasciaZ(x)];
+  const width = Math.abs(b[0]);
+  const low0 = at(0, sillY),
+    low1 = at(width, sillY);
+  const high0 = at(0, headerY),
+    high1 = at(width, headerY);
+  m.face("dark", front, a, b, low1, low0);
+  m.face("dark", front, high0, high1, c, d);
+  const shoulder: Skin = [at(halfWidth, sillY), low1, high1, at(halfWidth, headerY)];
+  m.face("dark", front, ...shoulder);
+  // Refit the original service machinery only in the outside shoulder.
+  // Leave the central roof and sill plates flush, without a second viewport.
+  const blendU = halfWidth / width;
+  serviceBands(m, seed, address, front, inset(wall, blendU, 0, 1, 1), true);
+}
+
+const planTurn = (a: Vec3, b: Vec3, c: Vec3) =>
+  (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+
+/** @param corners - One simple horizontal boundary in the XZ plan.
+ * The curved forward edge turns more sharply at the visor shoulders than
+ * the original hull seam. Joining by pairs of stations twists the narrow
+ * quadrilaterals; triangulate the whole real cap instead of crossing edges. */
+function planarCap(m: ImperialMesh, paint: Paint, up: 1 | -1, corners: readonly Vec3[]) {
+  const ring = [...corners];
+  const normal: Vec3 = [0, up, 0];
+  const epsilon = 1e-8;
+  // Remove only intervening straight-line points, preserving the crown's
+  // actual breakpoints and the original diamond fascia's centre kink.
+  for (let i = ring.length - 1; i >= 0; i--) {
+    const n = ring.length;
+    const a = ring[(i - 1 + n) % n]!,
+      b = ring[i]!,
+      c = ring[(i + 1) % n]!;
+    if (Math.abs(planTurn(a, b, c)) <= epsilon) ring.splice(i, 1);
+  }
+  const twiceArea = ring.reduce(
+    (sum, p, i) => sum + planTurn(ring[0]!, p, ring[(i + 1) % ring.length]!),
+    0,
+  );
+  const orientation = Math.sign(twiceArea);
+  if (!orientation || ring.length < 3) throw RangeError("Collapsed Imperial bridge cap");
+  const turn = (a: Vec3, b: Vec3, c: Vec3) => orientation * planTurn(a, b, c);
+  while (ring.length > 3) {
+    let found = false;
+    for (let i = 0; i < ring.length; i++) {
+      const n = ring.length;
+      const a = ring[(i - 1 + n) % n]!,
+        b = ring[i]!,
+        c = ring[(i + 1) % n]!;
+      if (turn(a, b, c) <= epsilon) continue;
+      if (
+        ring.some(
+          (p) =>
+            p !== a &&
+            p !== b &&
+            p !== c &&
+            turn(a, b, p) >= -epsilon &&
+            turn(b, c, p) >= -epsilon &&
+            turn(c, a, p) >= -epsilon,
+        )
+      )
+        continue;
+      m.face(paint, normal, a, b, c);
+      ring.splice(i, 1);
+      found = true;
+      break;
+    }
+    if (!found) throw RangeError("Self-intersecting Imperial bridge cap");
+  }
+  m.face(paint, normal, ring[0]!, ring[1]!, ring[2]!);
+}
+
+/** Join the naturally projecting window band to the old, flat facade.
+ * The upper/lower surfaces are horizontal, exactly below/above the room.
+ * Only a short vertical skirt below the real apron closes the pressure
+ * hull. Do not sweep a large visible cone to the sill or the upper glass. */
+function commandCoaming(m: ImperialMesh): void {
+  m.use("bridgeCore");
+  const casing = bridgeCasingRims(m.level as 0 | 1 | 2);
+  const { halfWidth, sillY, headerY } = commandSocket;
+  const wall = (x: number, y: number): Vec3 => [x, y, commandFasciaZ(x)];
+  const contour = (local: readonly Vec3[]) => {
+    const p = local.map((at) => commandBridgePoint(at));
+    // Both lifted rims must sit ahead of the old plate in plan. A mounting
+    // change that drives either behind it would create a folded cap.
+    if (p.some(([x, , z]) => z < commandFasciaZ(x) + 0.006))
+      throw RangeError("Imperial bridge pressure lip penetrates the original facade");
+    return p;
+  };
+  const top = contour(casing.head);
+  const source = contour(casing.foot);
+  const bottom = source.map(([x, , z]): Vec3 => [x, sillY, z]);
+  for (const [rim, y, sign, paint] of [
+    [top, headerY, 1, "ash"],
+    [bottom, sillY, -1, "steel"],
+  ] as const) {
+    const perimeter = [...rim, wall(-halfWidth, y), wall(0, y), wall(halfWidth, y)];
+    planarCap(m, paint, sign, perimeter);
+  }
+  for (let i = 1; i < bottom.length; i++) {
+    const a = bottom[i - 1]!,
+      b = bottom[i]!;
+    const out: Vec3 = [0.5 * (a[0] + b[0]), 0, 1];
+    m.face("slate", out, a, b, source[i]!, source[i - 1]!);
+  }
+  for (const [loc, sign] of [
+    [0, 1],
+    [-1, -1],
+  ] as const) {
+    const a = bottom.at(loc)!,
+      b = top.at(loc)!;
+    const out: Vec3 = [sign * 0.28, 0, 1];
+    m.face("slate", out, wall(sign * halfWidth, sillY), a, b, wall(sign * halfWidth, headerY));
+  }
+}
+
+/** Dress the original neck, shoulder fittings and aerial on the refit.
+ * The new front coaming reserves real space for the interior behind it.
+ * @param m - Existing bridge job; dimensions are hull-local metres. */
 export function commandFittings(m: ImperialMesh): void {
   // Two asymmetric, splayed ramp housings overlap the gallery by a
   // few metres at each end. Interpolate in roof coordinates so both
@@ -181,31 +313,22 @@ export function commandFittings(m: ImperialMesh): void {
           }
       }
   }
+  commandCoaming(m);
   if (m.level === 2) return;
-  m.use("bridgeCore");
   const face: Vec3 = [0, 0, 1];
-  // All strips seat behind the original projecting balcony at Z=-447.5.
+  // Retain a smaller mechanical comb underneath the bridge, below the room's
+  // lowest pit. End the external fixtures clear of the actual viewing path.
   const spine: Skin = [
-    [-8, 251, -460],
-    [8, 251, -460],
-    [11, 303, -458],
-    [-11, 303, -458],
+    [-6.0, 252, commandFasciaZ(6)],
+    [6.0, 252, commandFasciaZ(6)],
+    [8.9, 278.5, commandFasciaZ(8.9)],
+    [-8.9, 278.5, commandFasciaZ(8.9)],
   ];
-  const post = plate(m, "steel", face, spine, 9, "slate");
+  const post = plate(m, "steel", face, spine, 0.82, "slate");
   for (const u of [0.03, 0.8])
-    plate(m, "plate", face, inset(post, u, 0.01, u + 0.17, 0.98), 2.6, "ash");
-  for (const sign of [-1, 1]) {
-    // Split the central balcony into a higher visor and two lower cheek
-    // shields. The warm optical slit remains physically in front of them.
-    m.block("slate", [sign * 13, 275, -447], [5, 8, 4]);
-    m.block("plate", [sign * 11, 290, -451], [13, 3, 11]);
-    m.block("ash", [sign * 19, 278, -453], [4, 25, 12]);
-  }
+    plate(m, "plate", face, inset(post, u, 0.03, u + 0.17, 0.98), 0.77, "ash");
   if (m.level !== 0) return;
-  for (let j = -5; j <= 5; j++) {
-    // The comb overhangs the lower service spine but not the viewport.
-    m.block("ash", [j * 1.65, 271, -446.4], [0.86, 9, 3.7]);
-  }
+  for (let j = -5; j <= 5; j++) m.block("ash", [j * 1.22, 269, -456.25], [0.66, 8, 1.65]);
   m.use("bridgeAerial");
   for (const sign of [-1, 1]) {
     // Step the support directly onto the sloped roof. Leave clear sky

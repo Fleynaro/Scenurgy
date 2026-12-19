@@ -96,9 +96,10 @@ it.each(detail)(
   async (lod) => {
     const m = await imperial(lod);
     const s = createGalleryDamageSession(m);
-    const glass = () => s.pick([0, 284, 237], [0, 0, -1]);
+    // The former decorative band is gone. Probe the actual centre pane in the command room.
+    const glass = () => s.pick([0, 288.76, 237], [0, 0, -1]);
     const front = glass();
-    expect(front?.part).toBe("bridgeWindows");
+    expect(front?.part).toBe("imperialBridge.bridge.shell.visor.centre.glass");
     for (const [x, y, z, p, area, code] of [
       [165, 400, 27, 0.5, 0.65, 7],
       [70, 450, -495, 0.77, 0.32, 5],

@@ -8,6 +8,14 @@ The [Models refit](refit.ts) keeps the original ship card, controls, part addres
 
 ![Imperial Star Destroyer · Imperial fleet · Babylon HD, bridge detail](hd-detail.jpg)
 
+## Embarked MB2 hangars
+
+In **Imperial fleet**, open **Camera locations → Ventral dock: both entrances** to look from beneath the ship into the large keel recess. The two entrances share the aft wall of this recess, not the outer skin or the smaller forward shuttle well. **Port MB2 hangar** and **Starboard MB2 hangar** start on the two different decks. **Port hangar: inside the doorway** looks back at the threshold. All are views of one resident ship, not cutaway levels.
+
+Each entrance is 30 m wide by 12 m high on the 1,600 m class hull. Beyond it is a separate 42.8 × 18.3 × 45.1 m [surveyor-built MB2 chamber](../../../levels/mb2-sdestroyer/embedded-hangar.ts). Changing the ship's length scales the two rooms and the cutouts together. An exterior jamb and a shared stepped sill terminate against each entrance; there is no opaque face painted in place of it. The original keel shutters still close under the receiving well. Running lights switch the fittings, not the geometry.
+
+The native Models and SpaceSim geometry includes both rooms at Near, Mid and Far. The [acceptance test](../../../../../tests/integration/assets/imperial-mb2-hangars.test.ts) checks real entrance rays, back walls, floor, ceiling, stock contacts and subdivision into independently addressable port/starboard surfaces. Historical World save geometry remains pinned. This is a geometric installation: it does not add a docking or boarding command.
+
 ## Reference pass
 
 The four additional views show a shallow wedge, a dark recessed belt and stepped shoulders beneath a short T-shaped bridge. The proportions are estimates, not surveyed dimensions. No reference image or imported ship mesh is embedded in the model.
