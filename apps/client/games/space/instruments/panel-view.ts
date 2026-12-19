@@ -82,7 +82,9 @@ export class PanelView {
     mat.disableLighting = true;
     mat.diffuseColor.set(0, 0, 0);
     mat.specularColor.set(0, 0, 0);
-    mat.emissiveColor.set(1, 1, 1);
+    // StandardMaterial ADDS emissiveColor to the sampled texture; white there
+    // washes the physical display blank even though its actual canvas is correct.
+    mat.emissiveColor.set(0, 0, 0);
     mat.emissiveTexture = texture;
     mat.backFaceCulling = false;
     mat.sideOrientation = Material.CounterClockWiseSideOrientation;
