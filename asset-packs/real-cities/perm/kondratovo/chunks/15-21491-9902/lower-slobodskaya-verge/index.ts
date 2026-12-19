@@ -1,3 +1,4 @@
+import {drawVodDirt19168465,vodDirt19168465Bounds} from "./vod-19168465-open";
 import type {Survey,XYZ,XZ,Ink} from "../../../../../construction/observed-model";
 import source from "./source.json";
 import geometry from "./verge.generated.json";
@@ -23,6 +24,9 @@ for(const [id,p] of Object.entries(cells)){
  const raw=[...(p.soil??[]),...(p.turf??[]),...(p.patch??[]),...(p.curb??[])].flat();
  const e=raw.map(p=>p[0]!),n=raw.map(p=>p[1]!);
  bounds[id]=[Math.min(...e)-.16,Math.min(...n)-.16,Math.max(...e)+.16,Math.max(...n)+.16];
+}
+for(const [id,p] of Object.entries(vodDirt19168465Bounds)){
+ const a=bounds[id];bounds[id]=a?[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[2]),Math.max(a[3],p[3])]:p;
 }
 export const lowerSlobodskayaVergeBounds=Object.freeze(bounds);
 
@@ -76,5 +80,6 @@ export function drawLowerSlobodskayaVerge(s:Survey,cell?:string,detailed=true){
    tuftCount++;
   }
  }
- return {surfaceTriangles,tuftCount,curbSections,noNewCarriageway:true};
+ const openPath=drawVodDirt19168465(s,cell,detailed);
+ return {surfaceTriangles:surfaceTriangles+openPath.surfaceTriangles,tuftCount:tuftCount+openPath.tuftCount,curbSections,noNewCarriageway:true};
 }

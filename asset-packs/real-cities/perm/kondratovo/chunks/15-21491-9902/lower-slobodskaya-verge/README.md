@@ -7,3 +7,9 @@ Local follow-up to the already preserved `16017385/12000278` road, **north** of 
 * Asphalt repairs reproduce the visible irregular distribution only; materials never contain photo texture. No real pothole mesh or road shift is claimed. Do not copy temporary blue structures, any people, vehicles or panorama imagery.
 
 The checked generator clips every ground polygon and weathered patch to existing assets and gameplay cells. Turf and earth never double the existing paved road. Near/Mid have a bounded number of true 3D grass blades, removable with other close objects from city overview.
+
+## Vodoprovodnaya public-side dirt trace 19168465
+
+Only the photographed west interval, metres 6.189–29.3 of MapToGame 15/21491/9902#146, is drawn. It starts at the east edge of the already rendered 1681789 sidewalk and fades before the bushes. It is an approximately dressed dirt surface, not a new route, land-access claim, road graph node, or connection over the separate 5.77 m source gap near 11976381. Other branches and the rest of the feature are untouched. A Windows Babylon measurement found 91.10 square metres, zero overlap against existing terrain slices, and a 1 mm clearance at the sidewalk seam in the local test view.
+
+MapToGame street panorama sample ordered by distance to the west source endpoint: 3 inspected, 3 usable for this clipped interval, first usable rank 1. Visual review including projection of road samples took 47 seconds; the final Windows Babylon Near/HD preview first frame took 21.55 seconds from QA launch (street frame 22.17 seconds). This is end-to-end screenshot time, not FPS. No raw photos are stored in the repository.
