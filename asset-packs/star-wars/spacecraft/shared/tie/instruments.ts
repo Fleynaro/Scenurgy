@@ -24,6 +24,7 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
     height: number,
     yaw: number,
     taper: number,
+    profile?: "fighter" | "interceptor" | "bomber",
   ) {
     const o = pos(x, y, z),
       id = "crt." + channel;
@@ -33,17 +34,58 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       n = mul(raw, 1 / Math.hypot(...raw));
     const at = (a: number, b: number, c: number): Vec3 =>
       add(o, add(mul(u, a), add(mul(v, b), mul(n, c))));
-    const corners = (k: number, d: number): Vec3[] =>
-      [
-        [-0.5 + taper, -0.5],
-        [0.5 - taper, -0.5],
-        [0.5, -0.31],
-        [0.49, 0.26],
-        [0.5 - taper, 0.5],
-        [-0.5 + taper, 0.5],
-        [-0.49, 0.26],
-        [-0.5, -0.31],
-      ].map(([a, b]) => at(a! * width * k, b! * height * k, d));
+    // Motive's three shells use the same dashboard architecture, but the
+    // side receivers deliberately have different hinge-side silhouettes.
+    const soft = [
+      [-0.31, -0.5],
+      [0.31, -0.5],
+      [0.5, -0.32],
+      [0.48, -0.07],
+      [0.16, 0.47],
+      [-0.16, 0.47],
+      [-0.48, -0.07],
+      [-0.5, -0.32],
+    ] as const;
+    const pursuit = [
+      [-0.39, -0.5],
+      [0.39, -0.5],
+      [0.5, -0.41],
+      [0.46, -0.18],
+      [0.11, 0.5],
+      [-0.06, 0.5],
+      [-0.44, -0.18],
+      [-0.5, -0.41],
+    ] as const;
+    const heavy = [
+      [-0.19, -0.5],
+      [0.19, -0.5],
+      [0.48, 0.02],
+      [0.5, 0.32],
+      [0.37, 0.5],
+      [-0.37, 0.5],
+      [-0.5, 0.32],
+      [-0.48, 0.02],
+    ] as const;
+    const oblong = [
+      [-0.5 + taper, -0.5],
+      [0.5 - taper, -0.5],
+      [0.5, -0.31],
+      [0.49, 0.26],
+      [0.5 - taper, 0.5],
+      [-0.5 + taper, 0.5],
+      [-0.49, 0.26],
+      [-0.5, -0.31],
+    ] as const;
+    const outline =
+      profile === "fighter"
+        ? soft
+        : profile === "interceptor"
+          ? pursuit
+          : profile === "bomber"
+            ? heavy
+            : oblong;
+    const corners = (k: number, d: number) =>
+      outline.map(([a, b]) => at(a * width * k, b * height * k, d));
     put(
       id,
       "panel",
@@ -64,18 +106,33 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       },
       1,
     );
-    // Geometry is visible on the near side of the panel. Every accepted fitted
-    // CRT has exactly one two-triangle quad; never animate opaque support steel.
+    // Geometry is visible on the near side of the panel. Side glass follows
+    // the shell rather than hiding a glowing rectangle inside a cast frame.
+    // The projected UVs still span the glass's measured horizontal/vertical
+    // extrema; only the peripheral picture clips to the physical contour.
     const gw = width * (0.43 - taper * 0.25),
       gh = height * 0.36;
     put(
-      "live.screen." + channel,
+      "live.screen." + channel + (channel === "target" ? ".round" : ""),
       "display",
       id,
       at(0, 0, 0.002),
       "joint",
-      (m) =>
-        m.sheet(n, at(-gw, -gh, 0.002), at(gw, -gh, 0.002), at(gw, gh, 0.002), at(-gw, gh, 0.002)),
+      (m) => {
+        if (profile) {
+          const glass = corners(0.84, 0.002);
+          for (let i = 1; i < glass.length - 1; i++)
+            m.sheet(n, glass[0]!, glass[i]!, glass[i + 1]!);
+        } else {
+          m.sheet(
+            n,
+            at(-gw, -gh, 0.002),
+            at(gw, -gh, 0.002),
+            at(gw, gh, 0.002),
+            at(-gw, gh, 0.002),
+          );
+        }
+      },
       1,
     );
     put(
@@ -85,13 +142,29 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       o,
       "edge",
       (m) => {
-        const q = [at(-gw, -gh, 0.005), at(gw, -gh, 0.005), at(gw, gh, 0.005), at(-gw, gh, 0.005)];
-        for (let i = 0; i < 4; i++) m.bar(q[i]!, q[(i + 1) % 4]!, n, 0.005, 0.006);
-        for (const s of [-1, 1])
-          for (const t of [-1, 1]) {
-            const a = at(s * (gw - 0.011), t * (gh + 0.012), 0.002);
-            m.tube(a, add(a, mul(n, 0.003)), 0.004, 0.003, m.n(fine ? 12 : 6, 5, 4), false);
+        if (profile) {
+          // A real cast mask with a tapered opening fronts the rectangular
+          // phosphor carrier. The engine can still upload the usual live UVs.
+          const outer = corners(1, 0.006);
+          const inner = corners(0.82, 0.006);
+          for (let i = 0; i < outer.length; i++) {
+            const j = (i + 1) % outer.length;
+            m.sheet(n, outer[i]!, outer[j]!, inner[j]!, inner[i]!);
           }
+        } else {
+          const q = [
+            at(-gw, -gh, 0.005),
+            at(gw, -gh, 0.005),
+            at(gw, gh, 0.005),
+            at(-gw, gh, 0.005),
+          ];
+          for (let i = 0; i < 4; i++) m.bar(q[i]!, q[(i + 1) % 4]!, n, 0.005, 0.006);
+          for (const s of [-1, 1])
+            for (const t of [-1, 1]) {
+              const a = at(s * (gw - 0.011), t * (gh + 0.012), 0.002);
+              m.tube(a, add(a, mul(n, 0.003)), 0.004, 0.003, m.n(fine ? 12 : 6, 5, 4), false);
+            }
+        }
       },
       0,
     );
@@ -238,7 +311,11 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
       "bezel",
       (m) => {
         for (const s of [-1, 1])
-          m.box(add(root, [s * 0.035, -0.009, 0.012]), [0.022, 0.03, 0.175], -0.08);
+          m.box(
+            add(root, [s * (double ? 0.055 : 0.035), -0.009, 0.012]),
+            [0.022, 0.03, 0.175],
+            -0.08,
+          );
       },
       1,
     );
@@ -337,7 +414,7 @@ export function station(p: TieControls, l: Layout, put: Put, quality: GalleryGeo
     }
     if (!piping) return;
     for (let j = 0; j < 2; j++) {
-      const a: Vec3 = [x + side * (0.08 + j * 0.026), sy + 0.01, -0.23];
+      const a: Vec3 = [x + side * (0.071 + j * 0.042), sy + 0.01, -0.23];
       const b = add(a, [0, 0.057, 0.61]),
         c = add(b, [0, 0.07, 0.07]);
       put(

@@ -8,13 +8,13 @@ import { station } from "../../shared/tie/instruments";
  * not positions in HUD pixels. The foreground yoke and throttle move separately. */
 export function fighterInstruments(p: TieControls, l: Layout, put: Put, q: GalleryGeometryQuality) {
   const s = station(p, l, put, q);
-  s.crt("radar", -0.337, -0.045, 0.65, 0.247, 0.245, -0.17, 0.145);
+  s.crt("radar", -0.337, -0.045, 0.65, 0.247, 0.245, -0.17, 0.145, "fighter");
   s.crt("target", 0, -0.116, 0.652, 0.335, 0.325, 0, 0.066);
-  s.crt("systems", 0.341, -0.049, 0.65, 0.248, 0.232, 0.17, 0.138);
-  s.crt("energy", -0.215, -0.263, 0.568, 0.091, 0.132, -0.13, 0.052);
-  s.lamp("threat", 0, 0.08, 0.68);
-  s.lamp("damage", 0.338, -0.196, 0.61);
-  s.lamp("boost", -0.215, -0.18, 0.57);
+  s.crt("systems", 0.341, -0.049, 0.65, 0.248, 0.232, 0.17, 0.138, "fighter");
+  s.crt("energy", -0.464, -0.231, 0.573, 0.091, 0.132, -0.13, 0.052);
+  s.lamp("threat", 0.158, 0.11, 0.68);
+  s.lamp("damage", 0.468, -0.187, 0.592);
+  s.lamp("boost", -0.541, -0.177, 0.53);
   s.yoke("patrol");
   s.throttle(-0.414, 0.066, false);
   s.rack(-1, 3, true);
@@ -37,9 +37,9 @@ export function fighterInstruments(p: TieControls, l: Layout, put: Put, q: Galle
     1,
   );
   for (const side of [-1, 1]) {
-    const a: Vec3 = [side * 0.24, l.cy - 0.135, 0.66],
-      b: Vec3 = [side * 0.225, l.cy - 0.225, 0.664],
-      c: Vec3 = [side * 0.172, l.cy - 0.278, 0.65];
+    const a: Vec3 = [side * 0.24, l.cy - 0.135, 0.788],
+      b: Vec3 = [side * 0.225, l.cy - 0.225, 0.796],
+      c: Vec3 = [side * 0.172, l.cy - 0.278, 0.787];
     put(
       side < 0 ? "patrol.portCable" : "patrol.starboardCable",
       "trim",

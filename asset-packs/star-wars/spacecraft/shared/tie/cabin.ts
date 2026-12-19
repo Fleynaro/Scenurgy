@@ -210,6 +210,7 @@ export function cabin(
         }
       : put,
     quality,
+    detailed,
   );
   bulkheads(p, l, put, quality, detailed);
   // A raised octagonal equipment rail and eight inset steel vanes are
@@ -462,7 +463,13 @@ function yoke(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuali
 }
 /** The shelf positions depend on cushion width, never on camera placement.
  * A shallow backwards rake makes keys visible beneath the pilot's sightline. */
-function consoles(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
+function consoles(
+  p: TieControls,
+  l: Layout,
+  put: Put,
+  quality: GalleryGeometryQuality,
+  fitted: boolean,
+) {
   const eco = quality === "eco",
     detail = quality === "high" || quality === "ultra" ? quality : undefined;
   for (const side of [-1, 1]) {
@@ -471,7 +478,7 @@ function consoles(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQ
       y = l.floor + p.console;
     const o: Vec3 = [x, y - 0.065, 0.14];
     const display: Vec3 = [x, y + 0.105, 0.492];
-    const gauge = detail ? sideGauge(display, side, detail) : undefined;
+    const gauge = detail && !fitted ? sideGauge(display, side, detail) : undefined;
     put(
       id,
       "panel",
