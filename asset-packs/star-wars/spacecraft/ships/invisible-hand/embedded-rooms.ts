@@ -1,0 +1,113 @@
+import type { GalleryMesh, GalleryStage } from "@scenurgy/asset-sdk";
+import type { Vec3 } from "@scenurgy/contracts";
+import { metres } from "../cruiser/mesh";
+import type { HandParameters } from "./parameters";
+
+type Detail = 0 | 1 | 2;
+type Shape = Pick<HandParameters, "beam" | "length" | "bridgeHeight">;
+export type HandRoom = "grievous" | "dooku" | "escape";
+type Mount = { base: Vec3; scale: Vec3 };
+/** Coordinates follow the exterior drawing (+Z bow). Separate authored rooms
+ * keep their furniture, openings and aspect; they never stretch to span the vessel. */
+const mounts: Record<HandRoom, Mount> = {
+  grievous: { base: [0, 40.55, 355.4], scale: [0.56, 0.72, 1.05] },
+  dooku: { base: [0, 196.1, -355.4], scale: [0.67, 0.82, 1.06] },
+  escape: { base: [0, 31.7, 332], scale: [1, 1, 1] },
+};
+export function handRoomPoint(room: HandRoom, local: Vec3, p: Shape): Vec3 {
+  const { base: b, scale: s } = mounts[room];
+  const y = b[1] + local[1] * s[1];
+  return metres(p, [
+    b[0] + local[0] * s[0],
+    room === "dooku" ? 68 + ((y - 68) * p.bridgeHeight) / 100 : y,
+    b[2] + local[2] * s[2],
+  ]);
+}
+/** Rigid Levels have indexed positions and normals in room coordinates.
+ * Inverse transpose is essential on the shallow nose installation. Never
+ * mutate source buffers: the standalone level can be open at the same time. */
+function mountMesh(room: HandRoom, source: GalleryMesh, p: Shape): GalleryMesh {
+  const [x, y, z] = mounts[room].scale;
+  const scale = [(x * p.beam) / 100, y * (room === "dooku" ? p.bridgeHeight / 100 : 1), z] as const;
+  const at = handRoomPoint(room, [0, 0, 0], p),
+    k = p.length / 1000;
+  const pos = new Float32Array(source.positions.length);
+  for (let i = 0; i < pos.length; i += 3)
+    for (const j of [0, 1, 2] as const)
+      pos[i + j] = at[j] + source.positions[i + j]! * scale[j] * k;
+  const normals = source.normals?.slice();
+  if (normals)
+    for (let i = 0; i < normals.length; i += 3) {
+      const a = normals[i]! / scale[0],
+        b = normals[i + 1]! / scale[1],
+        c = normals[i + 2]! / scale[2];
+      const h = Math.hypot(a, b, c) || 1;
+      normals[i] = a / h;
+      normals[i + 1] = b / h;
+      normals[i + 2] = c / h;
+    }
+  const prefix = "interior." + room + ".";
+  return {
+    ...source,
+    part: prefix + source.part,
+    material: prefix + source.material,
+    positions: pos,
+    ...(normals ? { normals } : {}),
+    ...(source.surfaces
+      ? {
+          surfaces: source.surfaces.map((s) => ({
+            ...s,
+            part: prefix + s.part,
+            ...(s.sourcePart ? { sourcePart: prefix + s.sourcePart } : {}),
+          })),
+        }
+      : {}),
+  };
+}
+/** The real Levels sources, with no background/cutaway/transfer modules:
+ * source optics therefore show the same exterior scene as the cockpit. */
+export async function buildHandRooms(lod: Detail, p: Shape): Promise<GalleryMesh[]> {
+  const [{ buildCommandBridgeScene }, { buildGeneralsQuarters }, { buildEscapePodScene }] =
+    await Promise.all([
+      import("../../../levels/invisible-hand/command-bridge/scene"),
+      import("../../../levels/invisible-hand/generals-quarters/assemble"),
+      import("../../../levels/invisible-hand/escape-pod-gallery/scene"),
+    ]);
+  const [bridge, salon, pods] = await Promise.all([
+    buildCommandBridgeScene(lod, { shell: { cutaway: false, spaceView: false, sealed: true } }),
+    buildGeneralsQuarters(lod, { approach: false, cutaway: false, stars: false }),
+    buildEscapePodScene(lod, { corridor: { bays: 3 }, cutaway: false }),
+  ]);
+  return [
+    ...bridge.meshes.map((m) => mountMesh("grievous", m, p)),
+    ...salon.meshes.map((m) => mountMesh("dooku", m, p)),
+    ...pods.meshes.map((m) => mountMesh("escape", m, p)),
+  ];
+}
+const views: Record<HandRoom, [Vec3, Vec3]> = {
+  grievous: [
+    [0, 1.67, -4],
+    [0, 1.15, 12],
+  ],
+  dooku: [
+    [0, 2.4, 8],
+    [0, 1, 19],
+  ],
+  escape: [
+    [0, 1.65, -1],
+    [0, 1.5, -11],
+  ],
+};
+/** Both ends are room-relative; this also follows edited flagship dimensions. */
+export function handRoomStage(room: HandRoom, p: Shape): GalleryStage {
+  const [eye, target] = views[room],
+    a = handRoomPoint(room, eye, p),
+    b = handRoomPoint(room, target, p);
+  return {
+    profile: "interior",
+    sky: "stars",
+    floor: "none",
+    camera: [...a, ...b, 1.12],
+    lights: [{ at: a, color: 0xbbccea, range: 20, intensity: 0.6 }],
+  };
+}

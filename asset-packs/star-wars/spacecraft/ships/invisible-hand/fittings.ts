@@ -82,8 +82,12 @@ function forecastle(m: Skin) {
       [246, 42, 10, 2, "trench"],
       [300, 41, 12, 2.85, "trench"],
       [340, 38, 13, 2.5, "steel"],
-      [370, 33.2, 10, 2.5, "steel"],
-      [395, 27, 6, 0.91, "ash"],
+      ...(m.params.embeddedLevels
+        ? []
+        : ([
+            [370, 33.2, 10, 2.5, "steel"],
+            [395, 27, 6, 0.91, "ash"],
+          ] as const)),
     ],
     n,
     0.55,
@@ -94,13 +98,17 @@ function forecastle(m: Skin) {
     [
       [282, 43.6, 3.8, 1.9, "slate"],
       [302, 44.3, 6.7, 3.4, "steel"],
-      [348, 44.2, 7.1, 3.75, "trench"],
-      [361, 43.5, 5, 3, "steel"],
+      ...(m.params.embeddedLevels
+        ? ([[342, 44, 6.8, 3.5, "trench"]] as const)
+        : ([
+            [348, 44.2, 7.1, 3.75, "trench"],
+            [361, 43.5, 5, 3, "steel"],
+          ] as const)),
     ],
     n,
     0.48,
   );
-  m.box("steel", [-4.4, 33, 333], [4.4, 45, 358]);
+  m.box("steel", [-4.4, 33, 333], [4.4, 45, m.params.embeddedLevels ? 342 : 358]);
   // Low observation blister with a projecting amber visor and a faceted skylight.
   const count = m.level === 0 ? 24 : 12;
   const visor = (i: number, y: number, r: number): Vec3 => {
@@ -114,7 +122,9 @@ function forecastle(m: Skin) {
       m.face(p, norm, visor(i, y, r), visor(i + 1, y, r), visor(i + 1, h, w), visor(i, h, w));
     };
     belt("steel", 39, 0.64, 41.4, 1);
-    belt(Math.sin(t) > 0.08 ? "window" : "trench", 41.4, 1, 43.5, 1);
+    // The fitted transparent Levels visor supplies the glazing; retain the exterior mullions.
+    if (!m.params.embeddedLevels || Math.sin(t) <= -0.5)
+      belt(Math.sin(t) > 0.08 ? "window" : "trench", 41.4, 1, 43.5, 1);
     belt("ash", 43.5, 1, 44, 1.03);
     belt(Math.sin(t) > 0.08 ? "pale" : "slate", 44, 1.03, 47, 0.53);
     m.face("ash", up, visor(i, 47, 0.53), visor(i + 1, 47, 0.53), [0, 47, 355]);

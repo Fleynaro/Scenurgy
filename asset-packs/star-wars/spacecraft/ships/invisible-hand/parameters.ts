@@ -1,3 +1,4 @@
+import { ContractFault } from "@scenurgy/contracts";
 import { carrierPercentages, decodeCarrierParameters } from "../../shared/carrier-parameters";
 import type { CarrierControls } from "../../shared/carrier-parameters";
 import { starKey } from "../cruiser/identity";
@@ -13,6 +14,8 @@ export const liveries = ["separatist", "blockade", "graphite"] as const;
 
 /** A complete ship assignment also fixes the class and the chosen paint scheme. */
 export interface HandParameters extends CarrierControls {
+  /** Absent in older exterior-only sealed recipes. */
+  readonly embeddedLevels?: boolean;
   /** Scoped design edition shared by every Providence instance. */
   readonly design: typeof providenceDesign;
   /** Hull paint and teardrop markings, independent of the switch for the Separatist insignia. */
@@ -34,7 +37,20 @@ export const defaults = {
 
 /** @param input - Sparse director or editor assignment. @returns The complete admitted Providence exterior. */
 export function decodeHandParameters(input: unknown): HandParameters {
-  return decodeCarrierParameters(input, {
+  let base = input;
+  let embedded = false;
+  if (input && typeof input === "object" && Object.hasOwn(input, "embeddedLevels")) {
+    const { embeddedLevels, ...rest } = input as Record<string, unknown>;
+    if (typeof embeddedLevels !== "boolean")
+      throw new ContractFault(
+        "InvalidRequirement",
+        "/invisible-hand/embeddedLevels",
+        "Expected a toggle",
+      );
+    embedded = embeddedLevels;
+    base = rest;
+  }
+  const parameters = decodeCarrierParameters(base, {
     design: providenceDesign,
     defaults,
     ranges,
@@ -42,4 +58,5 @@ export function decodeHandParameters(input: unknown): HandParameters {
     path: "/invisible-hand",
     diagnostic: "Unsupported Providence assignment",
   });
+  return embedded ? { ...parameters, embeddedLevels: true } : parameters;
 }

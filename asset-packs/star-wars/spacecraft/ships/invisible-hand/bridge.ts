@@ -499,10 +499,64 @@ function glazing(d: Drawing, s: Sheet, bay: number): void {
   }
 }
 
+/** Trim only the fore observation salon. Other cabin windows stay in the
+ * outer skin. Clipping triangles against the belt leaves the chin and
+ * roof on the same helical silhouette, independent of station/chord LOD.
+ */
+function openSalonBelt(d: Drawing): Drawing {
+  type Plane = (p: Vec3) => number;
+  const clip = (pts: readonly Vec3[], plane: Plane): Vec3[] => {
+    const out: Vec3[] = [];
+    for (const [i, a] of pts.entries()) {
+      const b = pts[(i + 1) % pts.length]!;
+      const u = plane(a),
+        v = plane(b);
+      if (u >= 0) out.push(a);
+      if ((u < 0 && v > 0) || (v < 0 && u > 0)) {
+        const t = u / (u - v);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+      }
+    }
+    return out;
+  };
+  return {
+    level: d.level,
+    face: (paint, axis, a, b, c, e) => {
+      const pts = e ? [a, b, c, e] : [a, b, c];
+      if (
+        pts.every((p) => p[2] <= -378) ||
+        pts.every((p) => p[1] <= 196.5) ||
+        pts.every((p) => p[1] >= 203.4)
+      ) {
+        d.face(paint, axis, a, b, c, e);
+        return;
+      }
+      const emit = (q: Vec3[]) => {
+        for (let i = 1; i + 1 < q.length; i++) d.face(paint, axis, q[0]!, q[i]!, q[i + 1]!);
+      };
+      for (const triangle of e
+        ? [
+            [a, b, c],
+            [a, c, e],
+          ]
+        : [[a, b, c]]) {
+        emit(clip(triangle, (p) => -378 - p[2]));
+        const fore = clip(triangle, (p) => p[2] + 378);
+        emit(clip(fore, (p) => 196.5 - p[1]));
+        emit(clip(fore, (p) => p[1] - 203.4));
+      }
+    },
+  };
+}
+
 /** @param d - Reflected upper command pod. Shape the projecting chin, recessed glazing,
  * outer visor and shallow crown as a continuous loft. Their ends close across the centre.
  */
-function observationDeck(d: Drawing): void {
+function observationDeck(d: Drawing, open: boolean): void {
+  // At the salon the glazing belt is a hole through the actual shell, not
+  // a room hidden behind an opaque yellow stripe. Clip the small forward
+  // end cap as well; otherwise an exactly axial view ends on solid plating.
+  if (open) d = openSalonBelt(d);
   const frames = stations(pod, d.level, [0, 2, 4, 7, 9, 10], [1, 6, 8]);
   const sections = frames.map(([z, w, depth]): Vec3[] => {
     const at = (width: number, h: number): Vec3 => [width * w, 201 + (h - 201) * depth, z];
@@ -694,7 +748,7 @@ export function bridge(m: Skin): void {
     supportRooms(d);
     weatherDeck(d);
     commandPylon(d);
-    observationDeck(d);
+    observationDeck(d, Boolean(m.params.embeddedLevels));
   }
   const d = drawing(m, 1);
   if (d.level < 2) radome(d);

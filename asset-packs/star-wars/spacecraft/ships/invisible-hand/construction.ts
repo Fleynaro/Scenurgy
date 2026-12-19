@@ -34,6 +34,37 @@ function contacts(p: HandParameters): ColliderRecipe[] {
       pose: { position: metres(p, centre), rotation: origin.rotation },
     });
   };
+  // The legacy capital contact boxes are filled envelopes. Partition just
+  // the carrier box intersecting an occupied room; a viewport cut in the
+  // mesh must not leave the entire room filled with a solid collider.
+  const hollow = (part: Part, centre: Vec3, size: Vec3, voidLo: Vec3, voidHi: Vec3) => {
+    const lo = centre.map((v, i) => v - size[i]! / 2),
+      hi = centre.map((v, i) => v + size[i]! / 2);
+    const a = lo.map((v, i) => Math.max(v, voidLo[i]!)),
+      b = hi.map((v, i) => Math.min(v, voidHi[i]!));
+    if (a.some((v, i) => v >= b[i]!)) {
+      box(part, centre, size);
+      return;
+    }
+    const block = (l: number[], h: number[]) => {
+      if (!l.every((v, i) => h[i]! > v)) return;
+      box(
+        part,
+        [(l[0]! + h[0]!) / 2, (l[1]! + h[1]!) / 2, (l[2]! + h[2]!) / 2],
+        [h[0]! - l[0]!, h[1]! - l[1]!, h[2]! - l[2]!],
+      );
+    };
+    for (let i = 0; i < 3; i++) {
+      const left = [...hi],
+        right = [...lo];
+      left[i] = a[i]!;
+      right[i] = b[i]!;
+      block(lo, left);
+      block(right, hi);
+      lo[i] = a[i]!;
+      hi[i] = b[i]!;
+    }
+  };
   for (const [i, [z0]] of frames.entries()) {
     const next = frames[i + 1];
     if (!next) break;
@@ -42,7 +73,11 @@ function contacts(p: HandParameters): ColliderRecipe[] {
     const [, w, t, b] = frame(z);
     const pierced = z > bay.aft && z < bay.fore;
     const body = (low: number, high: number) => {
-      box("hull", [0, (low + high) / 2, z], [1.56 * w, high - low, dz]);
+      const centre: Vec3 = [0, (low + high) / 2, z],
+        size: Vec3 = [1.56 * w, high - low, dz];
+      if (p.embeddedLevels && z0 < 333 && next[0] > 319)
+        hollow("hull", centre, size, [-7, 31.7, 319], [7, 36.4, 333]);
+      else box("hull", centre, size);
       const edge = pierced ? bay.radius : w;
       for (const s of [-1, 1]) {
         box(
@@ -68,7 +103,17 @@ function contacts(p: HandParameters): ColliderRecipe[] {
   box("bridge", [0, 59, -206], [33, 18, 340]);
   for (let i = 0; i < 6; i++)
     box("bridge", [0, 68 + (11 + 21 * i) * k, -323 - i * 11], [17, 21 * k, 44 - i * 3.4]);
-  box("bridge", [0, 68 + 135 * k, -380], [32, 16 * k, 89]);
+  const podCentre: Vec3 = [0, 68 + 135 * k, -380],
+    podSize: Vec3 = [32, 16 * k, 89];
+  if (p.embeddedLevels)
+    hollow(
+      "bridge",
+      podCentre,
+      podSize,
+      [-14, 68 + (196.1 - 68) * k, -372],
+      [14, 68 + (206.2 - 68) * k, -333],
+    );
+  else box("bridge", podCentre, podSize);
   for (const s of [-1, 0, 1]) box("engines", [s * 52, s ? -3 : 5, -425], [37, 37, 90]);
   box("engines", [0, 26, -440], [114, 10, 104]);
   box("engines", [0, -41, -408], [90, 6, 59]);
