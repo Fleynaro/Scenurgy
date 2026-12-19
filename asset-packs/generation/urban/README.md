@@ -1690,3 +1690,23 @@ ownership, not just visually in the editor.
 ![Seed 138, before: a detached house stranded on a generic paved pad](estate-edge-before.jpg)
 ![Seed 138, Mid/HD: the same private address in context, with its own gate and sidewalk connection](estate-edge-138.jpg)
 ![Seed 573, Mid/HD: a different home with its planted edge, across the local street from mid-rise housing](estate-edge-573.jpg)
+
+### A use for the back of private yards
+
+For some enclosed, walk-in houses in an editor-drawn Russian city, a
+short walk from the existing gate can continue around the quieter side
+of the house. The entire signed passage is checked against the real
+surfaces and envelopes of the fences, house and existing plantings in
+all three geometry tiers. Parking, vehicle entrances and the main
+street are not moved.
+
+Smaller growing yards can take a two-bay greenhouse or a trellis. Wider
+gardens can take a longer greenhouse and three beds facing a common
+landing. With less cultivation a wide enough yard can use a simple
+person-scale tool store instead; other parcels keep a seat or stay
+open. These are fitted options, not a row of required props, and the
+editor's authored land use remains in charge.
+
+![Seed 138, wider kitchen garden and the pedestrian approach around the house](rear-walk-138.jpg)
+![Seed 176, several of the smaller gardens among different private houses](rear-walk-176.jpg)
+![Seed 138 at lower cultivation, the same address with a tool store and wheelbarrow](rear-tool-138.jpg)

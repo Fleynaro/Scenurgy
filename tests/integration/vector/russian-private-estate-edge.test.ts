@@ -38,6 +38,7 @@ it.each(specs)(
     expect(pad.params?.isolatedWalk).toBe(true);
     expect(pad.params?.drive).toBe(0);
     expect(fences.length).toBeGreaterThanOrEqual(5);
+    expect(now.instances.some((i) => i.id.startsWith(id + ":yard-enclosure:"))).toBe(false);
     expect(house.meshes.length).toBeGreaterThan(0);
     expect(
       now.instances.some((i) => i.id.startsWith(id + ":") && ["tree", "shrub"].includes(i.classId)),

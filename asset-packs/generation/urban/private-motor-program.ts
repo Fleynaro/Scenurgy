@@ -1,4 +1,4 @@
-import type { Asset, Context, Instance, Lod, PageInput, Surface, Values, XZ } from "../contracts";
+import { LAND_USES, type Asset, type Context, type Instance, type Lod, type PageInput, type Surface, type Values, type XZ } from "../contracts";
 import { boundsOf, dice, owner, pointInPolygon } from "../core";
 import { touches } from "../core/spatial";
 import type { Parcel } from "./frontage";
@@ -7,6 +7,13 @@ import { corners, occupies, offset, relative, sweep } from "./metric";
 import { halfDrive } from "./yard";
 
 export const motorYardWork = ":motor-yard:";
+export const walkYardWork = ":walk-yard:";
+/** Avoid three stock surveys for small, quiet or simply empty yards. */
+export const wantsWalkYard = (lot: Parcel, input: PageInput) =>
+  !!input.softDistricts && !lot.source.startsWith("~auto:") && allowed(lot.context) && lot.context.landUse === undefined &&
+  lot.width >= 18 && lot.depth >= 24 && lot.centerScore < .56 &&
+  (lot.urbanity < .84 || lot.districtBias === "private" || lot.density < .58) &&
+  dice(input.map.seed, lot.id+walkYardWork+"taken") < .58;
 const walk = 1.36, half = walk / 2, slabRise = .05, visibleRise = .016;
 type Box = Readonly<{ left:number; right:number; back:number; front:number }>;
 type Offer = { name:string; box:Box; classId:string; providerId:string; params:Values; yaw?:number };
@@ -83,14 +90,15 @@ const union=(p:readonly Box[]):Box=>({left:Math.min(...p.map(b=>b.left)),right:M
   back:Math.min(...p.map(b=>b.back)),front:Math.max(...p.map(b=>b.front))});
 type Yard = { items:Instance[]; mask:(x:number,z:number,radius:number)=>boolean };
 
-/** A signed, flat, still-private motor parcel may host ONE complete
+/** A signed, flat, still-private parcel may host ONE complete
  * rear programme. The walk branches from the existing front footpath
- * on the opposite side to the garage; a real paved bend, not a teleport
+ * on the quieter side or opposite the garage; a real paved bend, not a teleport
  * through the house. Every lawn and every old programme still owns its own ground. */
-export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:readonly YardMeasure[],
+export async function furnishResidentialRear(lot:Parcel,fence:HomeEnclosure,surveys:readonly YardMeasure[],
   surface:Surface,input:PageInput,verify:(lod:Lod)=>Promise<boolean>):Promise<Yard|undefined>{
   const ctx=lot.context, apron=surveys[input.lod]?.apron, rise=apron?.params?.rise;
-  if(!fence.drive||!apron||surveys.length!==spans.length||!allowed(ctx)||rise!==.23||input.signal?.aborted||
+  const motor=!!fence.drive, role=motor?motorYardWork:walkYardWork;
+  if((!motor&&!wantsWalkYard(lot,input))||!apron||surveys.length!==spans.length||!allowed(ctx)||rise!==.23||input.signal?.aborted||
      surveys.some(s=>Boolean(fence.shed)!==Boolean(s.shed)||s.apron.params?.rise!==rise||
        Math.abs(s.apron.at.y-fence.ground)>.001||Math.hypot(s.apron.at.x-apron.at.x,s.apron.at.z-apron.at.z)>.001||
        Math.abs(Math.sin((s.apron.yaw-lot.yaw)/2))>1e-7))return;
@@ -109,14 +117,15 @@ export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:re
   if([...allTop,...lawn].some(t=>!t.length))return;
   const map=(x:number,z:number)=>offset(lot.at,lot.yaw,x,z);
   const own=owner(lot.at);
-  const pick=(name:string)=>dice(input.map.seed,lot.id+motorYardWork+name);
-  const side=fence.drive>0?-1:1;
-  const lane=box(pad.x+fence.drive,cz(envelope),2*halfDrive+.54,d(envelope));
-  const denied=["industrial","service"] as const;
+  const pick=(name:string)=>dice(input.map.seed,lot.id+role+name);
+  const choice=pick("walk bank")<.5?-1:1;
+  const sides=motor?[fence.drive>0?-1:1]:[choice,-choice];
+  const lane=motor?box(pad.x+fence.drive,cz(envelope),2*halfDrive+.54,d(envelope)):undefined;
+  const denied=motor?["industrial","service"] as const:LAND_USES;
   const badFeatures=input.map.features.filter(f=>f.kind==="area"&&f.context&&!allowed({...ctx,...f.context}));
   function accepts(b:Box,allowFootway=false) {
     if(b.left<envelope.left||b.right>envelope.right||b.back<envelope.back||b.front>envelope.front||
-       overlaps(b,lane,.06)||old.some(o=>overlaps(b,o,.10)))return false;
+       (lane&&overlaps(b,lane,.06))||old.some(o=>overlaps(b,o,.10)))return false;
     const at=map(cx(b),cz(b)), ring=corners(at,lot.yaw,w(b),d(b)), bb=boundsOf(ring);
     if(ring.some(q=>{const n=owner(q);return n.x!==own.x||n.z!==own.z;})||
        input.reservations.some(v=>touches(bb,v.bounds))||input.protectedLand?.(ring)||
@@ -145,10 +154,20 @@ export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:re
   const productive=!winter&&(ctx.cultivation??.56)>.33&&(ctx.warmth??.48)>.32;
   const wish=productive&&pick("district use")<.64?["crop","trellis","rest"]
     :productive?["rest","trellis","crop"]:["rest"];
+  // A deep backing plot can contain a lockable tool store. It is not
+  // a new parking lease: the door faces the private footpath. Narrower
+  // plots retain the growing beds, glasshouse or open turf.
+  if (!motor && productive && wide >= 23 && house.back-envelope.back >= 6.9) {
+    const n=wish.indexOf("crop");
+    if(n>=0)wish.splice(n,0,"crop-rows");
+  }
+  if (!motor && wide >= 19 && house.back-envelope.back >= 6.4 && pick("tool shed") < (productive ? .35 : .71))
+    wish.unshift("tool");
+  for (const side of sides) {
   const edge=side<0?house.left:house.right;
   for(const spread of [.94,1.41,2.10,2.93]){
     const sx=edge+side*spread;
-    const entryX=pad.x+side*.84;
+    const entryX=pad.x+(motor?side*.84:0);
     if(Math.abs(sx-entryX)<walk*1.4)continue;
     for(const setback of [.83,1.57,2.76,4.05,5.45]){
       const entryZ=house.front+half+setback;
@@ -166,16 +185,22 @@ export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:re
             // Three separate spatial programmes: a greenhouse + open
             // beds; a trellis bank; or a shallower orthogonal rest terrace.
             // Scale choices fit physical ground, not a per-seed exception.
-            const crop=use==="crop", trellis=use==="trellis";
-            const deep=crop?3.65:trellis?3.12:3.18;
+            const crop=use==="crop", rows=use==="crop-rows", trellis=use==="trellis", tool=use==="tool";
+            const deep=tool?4.18:rows?4.75:crop?3.65:trellis?3.12:3.18;
             const frontage=z-half;
             const centre=frontage-deep/2;
-            const span=crop?(wide>25?5.35:4.78):trellis?3.59:3.92;
+            const span=tool?4.94:rows?7.2:crop?(wide>25?5.35:4.78):trellis?3.59:3.92;
             const room=box(roomX,centre,span,deep);
             if(!accepts(room))continue;
             const breezeway=box(roomX,frontage-1.33/2,span,1.33);
             const inner=room.back; 
-            const dressing:Offer[]=crop?[
+            const dressing:Offer[]=rows?[
+              {name:"greenhouse",box:box(roomX+side*1.50,inner+1.66,2.88,3.15),classId:"greenhouse",
+                providerId:"rural-stock.greenhouse",params:{width:2.39,bays:3,pitch:.76,opening:.82,crest:0,eaves:1.9,rise:.43}},
+              ...Array.from({length:3},(_,n):Offer=>({name:"raised-row-"+n,
+                box:box(roomX-side*(1.72+.10*(n%2)),inner+.48+n*.98,2.05,.77),classId:"planter",
+                providerId:"streetscape.planter",params:{width:1.80-.13*n,depth:.58,height:.22+.02*n}})),
+            ]:crop?[
               {name:"greenhouse",box:box(roomX+side*.87,inner+1.15,2.54,2.27),classId:"greenhouse",
                 providerId:"rural-stock.greenhouse",params:{width:2.15,bays:2,pitch:.69,opening:.78,crest:0,eaves:1.91,rise:.42}},
               {name:"cultivation-bed-a",box:box(roomX-side*(span/2-.59),inner+.50,.97,.84),classId:"planter",
@@ -189,6 +214,12 @@ export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:re
                 providerId:"streetscape.planter",params:{width:1.23,depth:.51,height:.25}},
               {name:"cultivation-bed-b",box:box(roomX+side*.84,inner+1.29,1.48,.69),classId:"planter",
                 providerId:"streetscape.planter",params:{width:1.23,depth:.51,height:.26}},
+            ]:tool?[
+              {name:"tool-store",box:box(roomX + side*.85,inner+1.23,2.77,2.40),classId:"garden-tool-store",
+                providerId:"urban.garden-tool-store",params:{width:2.42,depth:2.10,height:2.11}},
+              {name:"tool-barrow",box:box(roomX-side*1.52,inner+1.22,1.27,1.83),classId:"wheelbarrow",
+                providerId:"rural-stock.wheelbarrow",yaw:side*Math.PI/2,
+                params:{width:.59,length:.83,reach:.48,frame:"wood",metal:0x606052}},
             ]:[
               {name:"bench",box:box(roomX+side*.26,inner+.55,2.67,.94),classId:"bench",
                 providerId:"streetscape.waiting-seats",params:{places:3,shell:"wood",gap:0,armEnds:true}},
@@ -202,7 +233,7 @@ export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:re
             const offers=[course("front-branch",front),course("side-walk",stem),course("rear-bend",bend),course("landing",room),...dressing];
             const items:Instance[]=[];
             for(const o of offers){
-              const at=map(cx(o.box),cz(o.box)), context=input.contextAt(at), id=lot.id+motorYardWork+use+":"+o.name;
+              const at=map(cx(o.box),cz(o.box)), context=input.contextAt(at), id=lot.id+role+use+":"+o.name;
               const variants=await Promise.all(spans.map(lod=>input.resolve({id,classId:o.classId,
                 providerId:o.providerId,params:o.params,context,seed:input.map.seed,lod,
                 ...(input.signal&&{signal:input.signal})})));
@@ -227,6 +258,7 @@ export async function furnishMotorRear(lot:Parcel,fence:HomeEnclosure,surveys:re
         }
       }
     }
+  }
   }
   return;
 }

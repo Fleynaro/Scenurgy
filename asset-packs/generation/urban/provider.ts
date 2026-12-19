@@ -4,6 +4,7 @@ import { projectStreet } from "./projection";
 import { projectTram } from "./transit-stock";
 import { fitCurbStops } from "./tram-stop-access";
 import { croftProvider } from "./croft";
+import { toolStoreProvider } from "./tool-store";
 import { pavingProvider } from "./forecourt";
 import { sportsCourtProvider } from "./sports/stock";
 import { fitnessGroundProvider } from "./sports/fitness-stock";
@@ -14,6 +15,7 @@ import { fitnessGroundProvider } from "./sports/fitness-stock";
 export const routeProviders: readonly Provider[] = [
   pavingProvider,
   croftProvider,
+  toolStoreProvider,
   sportsCourtProvider,
   fitnessGroundProvider,
   {

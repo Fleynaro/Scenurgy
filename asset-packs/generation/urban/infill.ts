@@ -109,7 +109,7 @@ import { buildHomeEnclosure, homeEnclosurePlan } from "./home-enclosure";
 import { privateEstateEdge, privateSector, privateSectorFenceMeshes } from "./private-sector";
 import { privateBoundary, privateBoundaryPlan } from "./private-boundary";
 import { furnishPrivateLot } from "./private-lot-program";
-import { furnishMotorRear, type NativeMeasure, type YardMeasure } from "./private-motor-program";
+import { furnishResidentialRear, wantsWalkYard, type NativeMeasure, type YardMeasure } from "./private-motor-program";
 import { pavementRise } from "./forecourt";
 import { corners, offset, relative } from "./metric";
 import type { streets } from "./network";
@@ -1377,6 +1377,7 @@ export async function infill(
     let yardHome: Instance | undefined, yardApron: Instance | undefined;
     let yardShed: { item:Instance; asset:Asset } | undefined;
     const yardMeasure = new Map<string,NativeMeasure>();
+    const rearUse = !!enclosure && (!!enclosure.drive || wantsWalkYard(lot,input));
     let privateHome: Instance | undefined, privateGate: Instance | undefined;
     const privateFront: Instance[] = [];
     const threshold = garageThreshold(lot, slots, input, surface, plan);
@@ -1400,7 +1401,7 @@ export async function infill(
       // to certify its threshold but do not publish its invisible meshes.
       const boundarySupport = perimeter && (id === lot.id || perimeter.ends.some(s => s.id === id));
       const rearSupport = gradeContacts && (id === lot.id || id === lot.id + ":dining" || id === lot.id + ":orchard");
-      const yardObstacle = Boolean(enclosure?.drive && id!==lot.id &&
+      const yardObstacle = Boolean(rearUse && id!==lot.id &&
         options.some(o=>o.classId!=="public-paving"&&o.classId!=="fence"&&o.classId!=="garage-row"));
       const homeSupport = enclosure && (id === lot.id || id === lot.id + ":paving" ||
         (enclosure.shed && id===lot.id+":garage") || yardObstacle);
@@ -1557,7 +1558,7 @@ export async function infill(
         if (enclosure && id === lot.id + ":paving" && layout === "garden-home") yardApron = instance;
         if (enclosure && id === lot.id + ":garage" && kind==="garage-row")
           yardShed={item:instance,asset:result.asset};
-        if (enclosure?.drive && homeSupport) yardMeasure.set(id,async lod=>{
+        if (rearUse && homeSupport) yardMeasure.set(id,async lod=>{
           if(lod===input.lod)return {item:instance,asset:result.asset};
           const answer=await input.resolve({...request,lod});
           if(answer.issue||answer.asset.providerId!==providerId)return;
@@ -1651,7 +1652,7 @@ export async function infill(
       let fullEnclosure = false;
       const closed = await buildHomeEnclosure(enclosure, lot, yardHome, dwelling, yardApron, input, yardShed,
         () => { fullEnclosure = true; });
-      if (fullEnclosure && enclosure.drive) {
+      if (fullEnclosure && rearUse) {
         const survey=async(lod:Lod):Promise<YardMeasure|undefined>=>{
           const members=await Promise.all([...yardMeasure].map(async ([id,read])=>[id,await read(lod)] as const));
           if(members.some(([,v])=>v===undefined))return;
@@ -1664,7 +1665,7 @@ export async function infill(
         };
         const profiles=await Promise.all(([0,1,2] as const).map(survey));
         const rear = profiles.every((p):p is YardMeasure=>p!==undefined)
-          ? await furnishMotorRear(lot,enclosure,profiles,surface,input,async lod=>{
+          ? await furnishResidentialRear(lot,enclosure,profiles,surface,input,async lod=>{
             const p=profiles[lod]!;
             let verified=false;
             await buildHomeEnclosure(enclosure,lot,p.home.item,p.home.asset,p.apron,

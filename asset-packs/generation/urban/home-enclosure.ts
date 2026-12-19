@@ -50,7 +50,9 @@ export function homeEnclosurePlan(lot: Parcel, slots: readonly Slot[], plan: Ret
       lot.village || lot.gateRise || lot.bench || lot.court || lot.exposed || lot.isolatedWalk || lot.recreation ||
       lot.returns.length || lot.courtLink || !lot.kerbReach || width < 18 || depth < 24 || width > 46 || depth > 43 ||
       (input.crop && !touches(boundsOf(corners(at,yaw,width,depth)),input.crop)) ||
-      home?.id !== id || home.options[0]?.classId !== "house" || recipe?.layout !== "garden-home" ||
+      // Walk-only inferred addresses and split plots already brought their
+      // own certified perimeter; do not make a parallel inner fence.
+      home?.id !== id || home.options[0]?.classId !== "house" || recipe?.layout !== "garden-home" || recipe.isolatedWalk ||
       typeof drive!=="number"||!Number.isFinite(drive)||!permitted(lot.context)||
       (!drive&&outbuilding) || (drive&&outbuilding&&!shed) ||
       (drive&&!shed&&annex!=="garage"&&annex!=="carport")) return;
