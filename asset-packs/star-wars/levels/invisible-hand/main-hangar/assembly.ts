@@ -114,6 +114,7 @@ function sockets(p: MainPlan, kind: MainKind): AttachmentPort[] {
     p.trussSeat,
     p.gateSeat,
     ...outlet,
+    ...(p.c.throughFlight && p.flight.open ? [p.aftMouth] : []),
     ...p.bays.map((b) => b.bearing),
   ];
 }

@@ -179,7 +179,7 @@ export function flightGate(f: Foundry, front: boolean) {
       true,
     );
   }
-  if (front && !c.flightClosed) {
+  if ((front || c.throughFlight) && !c.flightClosed) {
     bead(g, id + ".edge", loop, 0.064, "guide", 0.265);
     if (c.atmosphere) {
       g.shape(id + ".screen", "field", "field", loop, 0.009);

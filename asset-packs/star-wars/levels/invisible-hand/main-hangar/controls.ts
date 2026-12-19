@@ -53,6 +53,7 @@ const flags = {
   sampleStarboard: [false, "Inspect starboard side", "Sides"],
   port: [true, "Open port side", "Access"],
   starboard: [true, "Open starboard side", "Access"],
+  throughFlight: [false, "Second flight mouth", "Flight"],
   flightClosed: [false, "Close solid flight shutter", "Flight"],
   atmosphere: [true, "Transmissive atmosphere screen", "Flight"],
   spaceView: [true, "Star field for viewing", "Flight"],

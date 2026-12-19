@@ -234,6 +234,7 @@ export function planMainHangar(edits: MainEdits = {}, kind: MainKind = "room") {
     doors,
     sockets,
     deckSeat,
+    aftMouth: seat("aft.flight", "flight-mouth", [0, 0, z], front),
     gateSeat,
     trussSeat,
     flight,
