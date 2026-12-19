@@ -34,10 +34,34 @@ Placement, driveways, vehicles, ground and snow are not baked into the asset.
   brick/plaster and steel keep different cut stock. Empty storage volumes
   are intentional, not sealed apartment cores.
 - [Signed provider](index.ts) shares the three LOD schedules, vocabulary,
-  static closed pose and wall/leaf contacts. It declares no public navigation
-  port. Animated obstacle collision and persistent damage are not part of
+  static wall contacts and the selected access mode. The closed recipe
+  keeps the original leaf contacts. Animated obstacle collision and persistent damage are not part of
   this provider. [Urban leaves](../urban/README.md) keep the vehicle gallery
   off the planning path.
+
+## Walkable bays
+
+The `interior` toggle defaults to false. Enable it for raised concrete
+kerbs and rear bumpers, enamel protection strips, steel studs and an open
+entry at every address. The original slab remains the floor. Mid reduces
+stud count and Far drops the strips and studs. The [door solver](gate.ts)
+sets the initial opening to the authored travel or the angle needed for
+1.10 m between nominal leaf tips, whichever is larger. The workshop plan
+fits the lintel with at least 1.90 m of headroom and increases the centred
+reservation to cover the leaf swing. The static SDK omits parked leaves
+and declares the measured frame opening. Models preserves individual
+hinges. City indexes each oriented leaf and wall, including the single
+divider of a shared pair. Vehicle clearance needs separate evidence.
+
+![Steel bay](bay.png)
+![Brick lining](brick.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia garages 0`
+with Vite on port 5186 and repeat for index 1. Both sets of HD views were
+inspected. Preset 0 generated 4,506 / 2,796 / 1,104 triangles with
+388,476 / 241,416 / 95,904 bytes of geometry at Near / Mid / Far.
+Run `npx vitest run tests/integration/assets/russia-garages.test.ts tests/integration/vector/regional-garages.test.ts tests/integration/vector/building-walk.test.ts`
+for bounds, SDK entries and the [shared wall breach](../../../tests/integration/vector/building-walk.test.ts).
 
 ## Controls
 

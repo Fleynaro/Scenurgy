@@ -42,8 +42,7 @@ function divider(
 /** @param p - Decoded geometry. @param seed - Stable variation independent of LOD.
  * @param level - Native Near, Mid or Far. @param interactive - Include live gallery gates.
  * @param signal - Optional cancellation checked per bay. @param quality - Near relief only.
- * @returns One real open room per bay, closed steel gates and measured colliders.
- * No SDK interior navigation or public entry port is implied. */
+ * @returns Independent empty rooms with optional open portals and workshop lining. */
 export function surveyGarages(
   p: Garage,
   seed: number,
@@ -56,6 +55,7 @@ export function surveyGarages(
   if (![0, 1, 2].includes(level)) throw RangeError("Unsupported garage LOD");
   const d = new Draft(level, seed, interactive),
     plan = garagePlan(p);
+  const entries: BuildingSurvey["entries"][number][] = [];
   const detail = level ? 0 : { eco: 0, standard: 1, high: 2, ultra: 3 }[quality];
   const h = p.height - p.slab,
     w = plan.bay,
@@ -132,7 +132,54 @@ export function surveyGarages(
           ? "tile"
           : "accent"
         : "panel";
-    gates(d, p, plan, i, detail, enamel);
+    if (!p.interior || interactive) gates(d, p, plan, i, detail, enamel);
+    if (p.interior) {
+      entries.push({ id: key + ".threshold", position: [x, p.slab, z], yaw: 0 });
+      // Low concrete kerbs stop at the portal. The kick rail takes its
+      // colour from the replacement enamel of this particular workshop.
+      for (const s of [-1, 1]) {
+        const edge = s < 0 ? l : r;
+        const id = key + ".lining" + String(s);
+        d.box(
+          id,
+          "Skirting",
+          "floor",
+          [edge - s * 0.044, p.slab + 0.076, 0],
+          [0.088, 0.152, p.depth - 2 * g],
+          solid,
+        );
+        if (level < 2) {
+          d.box(
+            id + ".strip",
+            "GateAngle",
+            enamel,
+            [edge - s * 0.012, p.slab + 0.68, 0],
+            [0.024, 0.095, p.depth - 2 * g],
+            { parent: key },
+          );
+          const count = level === 0 ? Math.ceil(p.depth / 1.6) : 2;
+          for (let k = 0; k < count; k++) {
+            const along = (p.depth - 2 * g) * ((k + 0.5) / count - 0.5);
+            d.box(
+              id + ".stud" + String(k),
+              "VerticalStud",
+              "trim",
+              [edge - s * 0.035, p.slab + (h + 0.152) / 2, along],
+              [0.07, h - 0.152, 0.058],
+              { parent: key },
+            );
+          }
+        }
+      }
+      d.box(
+        key + ".bumper",
+        "Skirting",
+        "floor",
+        [(l + r) / 2, p.slab + 0.105, -z + g + 0.075],
+        [r - l - 0.18, 0.21, 0.15],
+        solid,
+      );
+    }
     if (level < 2 && d.random(key + ".vent") < p.vents) {
       const v = p.height - head / 2,
         hh = Math.min(0.19, head * 0.8);
@@ -153,5 +200,5 @@ export function surveyGarages(
     }
     crown(d, p, x, w, key, p.shell === "steel" ? enamel : "wall", detail);
   }
-  return { d, entries: [], bearings: [], area: w * p.depth * p.bays };
+  return { d, entries, bearings: [], area: w * p.depth * p.bays };
 }

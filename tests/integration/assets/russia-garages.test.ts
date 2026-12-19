@@ -212,3 +212,40 @@ it("seals a real standalone stock schedule in the shared SDK without navigation 
     expect(measure(m).triangles).toBeGreaterThan(100);
   }
 }, 30000);
+
+it("fits open gate approaches on the narrowest detached and shortest bays", async () => {
+  const p = decodeGarage({
+    interior: true,
+    bays: 3,
+    depth: 4.4,
+    width: 2.9,
+    height: 2.15,
+    seam: 0.45,
+    gauge: 0.25,
+    pull: 0.55,
+    slab: 0.18,
+  });
+  const plan = garagePlan(p);
+  const finishes = Object.fromEntries(
+    Object.entries(garagePalette(p)).map(([r, v]) => ["russia:finish." + r, v]),
+  );
+  expect(plan.gateHeight).toBeCloseTo(1.9);
+  for (const level of [0, 1, 2]) {
+    const { entries, d } = surveyGarages(p, 41, level);
+    expect(entries.map((e) => e.position)).toEqual(plan.entries.map((e) => [e.x, p.slab, e.z]));
+    expect(d.shapes.some((s) => s.type === "GarageGate")).toBe(false);
+    await buildGalleryProvider(
+      russiaManifest,
+      linkGarages,
+      p,
+      level,
+      41,
+      finishes,
+      plan.bounds,
+      "assembly",
+      (c) => {
+        expect(c.attachments).toHaveLength(3);
+      },
+    );
+  }
+});

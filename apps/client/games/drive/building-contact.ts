@@ -56,6 +56,7 @@ const barrier = new Set([
   "BalconyDoor",
   "BalconyScreen",
   "NewelPost",
+  "GarageGate",
   "GateTrack",
   "MarketColumn",
   "MarketCounter",
@@ -146,6 +147,7 @@ export function* buildingContact(
         access ||=
           role === "Partition" ||
           role === "DoorFrame" ||
+          role === "GarageGate" ||
           role === "GateTrack" ||
           role === "MarketFloor" ||
           role === "CourtSlab";

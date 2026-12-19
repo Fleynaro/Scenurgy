@@ -1,3 +1,4 @@
+import type { DriveGround } from "../../../apps/client/games/drive/contact";
 import { fallingStock } from "../../../apps/client/games/city/collapse";
 import { measureBuilding } from "../../../apps/client/generation/packet";
 import { remnant } from "../../../apps/client/games/drive/building-contact";
@@ -243,10 +244,7 @@ describe("walkable building packets", () => {
 
 /** @param ground - Committed collision grid. @param at - Section chart in absolute metres.
  * @returns A pedestrian route probe using the live controller. */
-function route(
-  ground: ResidentGround,
-  at: (x: number, inward: number) => { x: number; z: number },
-) {
+function route(ground: DriveGround, at: (x: number, inward: number) => { x: number; z: number }) {
   /** @param start - Absolute feet. @param x - Chart lateral goal. @param z - Inward goal.
    * @returns Actual pose after 120 Hz pedestrian input. */
   const walk = (start: WalkPose, x: number, z: number) => {
@@ -512,6 +510,56 @@ it.each([
     expect(pos.y).toBeCloseTo(0.52 + rise);
     pos = walk(pos, 0, 0.43);
     expect(walk(pos, 0, -0.8).y).toBeCloseTo(0.52 + rise);
+    ground.dispose();
+  },
+  20000,
+);
+
+it.each([0, 1, 2] as const)(
+  "opens a passage between neighbouring garage cells only after the party wall breaks at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "row",
+      classId: "garage-row",
+      providerId: "russia.garages",
+      seed: 541,
+      lod,
+      context: { region: "russia", era: "modern" },
+      params: {
+        interior: true,
+        bays: 2,
+        depth: 5,
+        width: 2.9,
+        seam: 0,
+        gauge: 0.25,
+        height: 2.15,
+        slab: 0.18,
+        pull: 0.55,
+        clearWidth: 2.1,
+        shell: "brick",
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "row", at: { x: 64, y: 0, z: 64 }, yaw: 0 };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, z: number) => ({ x: 64 + x, z: 64 + z });
+    // The approach is on the parcel, outside the garage foundation.
+    const street: DriveGround = {
+      nearby: ground.nearby.bind(ground),
+      sample: (x, z, y) =>
+        ground.sample(x, z, y) ?? { x, z, y: 0, nx: 0, ny: 1, nz: 0, kind: "terrain" },
+    };
+    const walk = route(street, at);
+    const from = standAt(street, { ...at(-1.45, 4), y: 0, yaw: Math.PI });
+    if (!from) throw Error("Closed garage");
+    const pos = walk(from, -1.45, 0);
+    expect(standAt(ground, { ...at(0, 0), y: 0.18, yaw: 0 })).toBeUndefined();
+    expect(() => walk(pos, 1.45, 0)).toThrow();
+    const cut = breachBuilding(item.meshes, { point: [0, 1.15, 0], radius: 1.88 });
+    expect(cut.changed).toBeGreaterThan(0);
+    ground.replace({ center: { x: 0, z: 0 }, radius: 0, instances: [remnant(item, cut.meshes)] });
+    expect(walk(pos, 1.45, 0).y).toBeCloseTo(0.18);
     ground.dispose();
   },
   20000,

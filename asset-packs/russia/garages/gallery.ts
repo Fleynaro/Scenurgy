@@ -5,6 +5,7 @@ import {
   type GalleryGeometryQuality,
   type GalleryValues,
 } from "@scenurgy/asset-sdk";
+import { previousExterior } from "../interiors/controls";
 import { decodeGarage, fields, type Garage } from "./parameters";
 
 /** @param name - Editable point in the design space.
@@ -16,7 +17,11 @@ function preset(
   seed: number,
   pins: Partial<Garage>,
 ): GalleryPreset {
-  return { name, description, values: { ...decodeGarage(pins), lod: "near", seed } };
+  return {
+    name,
+    description,
+    values: { interior: false, ...decodeGarage(pins), lod: "near", seed },
+  };
 }
 const presets = [
   preset(
@@ -185,7 +190,7 @@ async function build(
   const [{ surveyGarages }, { garagePalette, garageTint, garageSubstances }, { project }] =
     await Promise.all([import("./survey"), import("./finishes"), import("../architecture")]);
   const { d, area } = surveyGarages(p, seed, level, true, undefined, quality);
-  return project(
+  const model = project(
     d,
     garageSubstances(p),
     garagePalette(p),
@@ -201,7 +206,37 @@ async function build(
       "Footprint (m²)": Number(area.toFixed(2)),
     },
     garageTint(d, p),
+    undefined,
+    undefined,
+    p.interior,
   );
+  if (!p.interior) return model;
+  const x = ((1 - p.bays) * p.width) / 2,
+    z = p.depth / 2 - p.gauge - 0.42,
+    y = p.slab + 1.52;
+  return {
+    ...model,
+    cameraLocations: [
+      {
+        id: "bay",
+        label: "Workshop",
+        description: "Concrete pad and edge protection",
+        eye: [x - 0.27, y, z],
+        target: [x + 0.37, y - 0.62, -z],
+        fov: 1.35,
+        owners: ["bay1.rear"],
+      },
+      {
+        id: "gate",
+        label: "Open leaves",
+        description: "Clear portal and steel frame",
+        eye: [x + 0.48, y, -z],
+        target: [x, y - 0.45, z],
+        fov: 1.32,
+        owners: ["bay1.lintel"],
+      },
+    ],
+  } as const;
 }
 
 const card: GalleryBuilder = {
@@ -240,7 +275,7 @@ const card: GalleryBuilder = {
 // As in Historic, build the damage projection on the very same tessellation.
 const at = (quality: GalleryGeometryQuality) =>
   withGalleryFracture(
-    { ...card, geometryQuality: true, build: (v) => build(v, false, quality) },
+    { ...previousExterior(card), geometryQuality: true, build: (v) => build(v, false, quality) },
     { buildEnabled: (v) => build(v, true, quality) },
   );
 const base = at("standard");

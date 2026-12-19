@@ -1,6 +1,6 @@
 import type { PackPin } from "@scenurgy/contracts";
 import { ShellBuilder, linkShell, type ShellFamily } from "../provider";
-import { decodeGarage, type Garage } from "./parameters";
+import { garagePlan,decodeGarage, type Garage } from "./parameters";
 import { surveyGarages } from "./survey";
 import { garageSubstances } from "./finishes";
 export { decodeGarage, type Garage, surveyGarages, garageSubstances };
@@ -19,10 +19,15 @@ export const garages = {
     ),
   decode: decodeGarage,
   survey: surveyGarages,
+  access:(p:Garage)=>{
+    if(!p.interior)return;
+    const plan=garagePlan(p);
+    return {doorWidth:plan.clear,doorHeight:plan.gateHeight,wallThickness:p.gauge};
+  },
   substances: garageSubstances,
 } satisfies ShellFamily<Garage>;
 
-/** A static, closed-pose provider, with actual partition and door colliders. */
+/** Static bay partitions with closed leaves or explicit open frames. */
 export class GarageBuilder extends ShellBuilder<Garage> {
   constructor(packageDigest: string) {
     super(packageDigest, garages);

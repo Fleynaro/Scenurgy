@@ -102,6 +102,11 @@ the partly rotated leaf obstructed the central walking line. The balcony
 also had a gap across the 240 mm reveal. The full opening angle and a
 physical threshold are exercised by the three porch replays.
 
+Timber rooms are in 1a73cd06f. The [garage row](../asset-packs/russia/garages/README.md#walkable-bays)
+also shares the live structural contact path. The garage replay enters from
+grade, verifies the intact party wall and crosses the cut into another bay
+at each distance tier. Gate swing is included in the occupied envelope.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

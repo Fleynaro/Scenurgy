@@ -138,10 +138,11 @@ export function gates(
       a: number,
       b: number,
       c: number,
-    ) =>
+    ) => {
       d.box(id + "." + suffix, type, role, [u + dx, bottom + dy, z + 0.034 + dz], [a, b, c], {
         parent: id,
       });
+    };
     if (d.level < 2) {
       // Full-height welded return stiffens the middle joint. It does not
       // bridge both leaves, so the centre line actually opens.
@@ -250,9 +251,11 @@ export function gates(
     return {
       from,
       pivot: [x + sign * half, p.slab, z + 0.034] as const,
-      radians: (sign * p.pull * Math.PI) / 2,
+      // Even a narrow pitched bay needs shoulder clearance at the tips.
+      // Keep at least a metre between the two swept steel skins.
+      radians: sign*Math.max(p.pull*Math.PI/2,p.interior?Math.acos(1-1.10/plan.clear):0),
       parts: new Set(d.shapes.slice(from).map((s) => s.id)),
     };
   });
-  bookGate(d, [key], "Open garage " + String(i + 1), 0, leaves);
+  bookGate(d, [key], "Open garage " + String(i + 1), p.interior ? 1 : 0, leaves);
 }

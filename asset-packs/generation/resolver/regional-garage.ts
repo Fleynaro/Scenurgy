@@ -29,6 +29,7 @@ function controls(r: ResolveRequest): Garage {
 /** A single row has one native roof and shared internal piers, not a
  * sequence of unrelated shed instances or overlapping side elevations. */
 export const garageProvider: Provider = {
+  variableFootprint:r=>r.params?.interior===true,
   id, classes: [classId], eras: ["modern"], pinnedOnly: true,
   async build(r) {
     let p: Garage;
@@ -45,8 +46,8 @@ export const garageProvider: Provider = {
     if (!card) return rejection(r, "failed", "Missing garage stock");
     if (r.signal?.aborted) return rejection(r, "cancelled", "Cancelled before garage construction");
     const seed = 1 + Math.floor(dice(r.seed, "paint-lot") * 99999);
-    const { meshes } = await card.build({ ...p, seed, lod: r.lod === 0 ? "mid" : "far" });
-    return assetResult(r, id, p, meshes, 0, { x: 0, y: 0, z: 0 });
+    const { meshes } = await card.build({ ...p, seed, lod: p.interior ? ["near","mid","far"][r.lod]??"far":r.lod === 0 ? "mid" : "far" });
+    return assetResult(r, id, r.params?.interior===false?{...p,interior:false}:p, meshes, 0, { x: 0, y: 0, z: 0 });
   },
 };
 

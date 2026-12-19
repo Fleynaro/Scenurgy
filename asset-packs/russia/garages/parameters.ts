@@ -1,3 +1,4 @@
+import { interiorControl, occupiedRecipe } from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { choice, colour, count, m, range } from "../fields";
@@ -5,6 +6,7 @@ import { choice, colour, count, m, range } from "../fields";
 // The planner reads scalar controls without importing a builder, renderer,
 // vehicle asset, or even Draft. A one-bay example uses the same coordinates.
 const structure = {
+  interior: interiorControl,
   bays: count("Independent bays", 5, 1, 12),
   width: m("Module pitch", 3.4, 2.9, 5.2),
   depth: m("Body depth", 6, 4.4, 9),
@@ -56,7 +58,8 @@ const groups = {
 };
 const schema = { ...structure, ...canopy, ...frontage, ...condition, ...palette };
 /** A validated, complete architectural description, independent of seed and LOD. */
-export type Garage = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Pins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Garage = Omit<Pins, "interior"> & { readonly interior?: boolean };
 export const fields: readonly GalleryField[] = Object.entries(groups).flatMap(([group, pins]) =>
   Object.entries<(typeof schema)[keyof Garage]>(pins).map(([key, { initial, ...field }]) => ({
     ...field,
@@ -74,7 +77,7 @@ export function decodeGarage(input: unknown): Garage {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new ContractFault("InvalidAsset", "/russia/garages", "Expected garage controls");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...input })) as Garage;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...input }) as Pins);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",
@@ -93,20 +96,23 @@ export function garagePlan(p: Garage) {
     bay = pitch - p.seam,
     span = p.bays * pitch - p.seam;
   const clear = Math.min(p.clearWidth, bay - 2 * p.gauge - 0.16);
-  const gateHeight = Math.min(p.clearHeight, p.height - p.slab - 0.12);
+  const gateHeight = Math.min(p.clearHeight, p.height - p.slab - (p.interior ? 0.07 : 0.12));
   const width = span + 0.1,
     depth = p.depth + 2 * Math.max(0.23, p.verge + 0.075);
+  // An open leaf can extend nearly half the clear width past the
+  // lintel. Enclose its swing on the positive side in the centred bound.
+  const swept = p.interior ? Math.max(depth, p.depth + clear + 0.32) : depth;
   const rise = p.roof === "flat" ? 0 : p.rise;
   const height = p.height + rise * (1 + p.verge / p.depth) + 0.14 + (p.flues > 0 ? 0.61 : 0);
   return {
     width,
-    depth,
+    depth: swept,
     height,
     bay,
     span,
     clear,
     gateHeight,
-    bounds: { min: [-width / 2, 0, -depth / 2], max: [width / 2, height, depth / 2] } as const,
+    bounds: { min: [-width / 2, 0, -swept / 2], max: [width / 2, height, swept / 2] } as const,
     entries: Array.from({ length: p.bays }, (_, i) => ({
       x: (i - (p.bays - 1) / 2) * pitch,
       z: p.depth / 2,
