@@ -14,3 +14,11 @@ were inferred.
 
 Rebuild using Shapely 2.1: python compile-link.py <directory containing MapToGame
 HTTP pages 21490/21491-9900/9901 as JSON>.
+
+Two public MapToGame angles (station suffixes 1759222597 and 1759222600)
+also show the actual kerbless street edge in front of the white and timber
+attics. A short solid sheet fence, buff gate piers, green strip, bare apron
+and a patch of autumn hedge are modeled independently from the surveyed road.
+Fence endpoints and heights are visual estimates, not property boundaries.
+No rear/return fences, utility cables, people, vehicles or photographic
+textures are reconstructed. Cell x-3-z10 owns this frontage once.

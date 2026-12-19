@@ -1,3 +1,4 @@
+import {atticFrontage,drawAtticFrontage} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/attic-frontage";
 import {southKamskayaMarketEvidence} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/south-kamskaya-market";
 import {hasWestKamskayaObservedOpenings} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages";
 import {describe,expect,it} from "vitest";
@@ -13,6 +14,24 @@ const contains=([a,b,c]:number[][],p:number[])=>{
  return area>1e-8&&(signs.every(v=>v/area>=-.00001)||signs.every(v=>v/area<=.00001));
 };
 describe("west Kamskaya continuation across its archive seam",()=>{
+ it("keeps the photographed kerbless frontage clear of the signed carriageway and in its one stream cell",()=>{
+  const counts:number[]=[];
+  for(const lod of ["near","mid","far"] as const){
+   const f=new Survey(lod),other=new Survey(lod);drawAtticFrontage(f,atticFrontage.owner);drawAtticFrontage(other,"x-3-z11");
+   expect(other.model().meshes).toHaveLength(0);
+   const meshes=f.model().meshes,surfaces=meshes.flatMap(m=>m.surfaces??[]);
+   expect(surfaces.filter(p=>p.partType==="real-cities:observedBuffBrickGatePier")).toHaveLength(2);
+   expect(surfaces.some(p=>p.partType==="real-cities:observedStreetGateLeaf")).toBe(true);
+   const check=new Set<string>();
+   for(const mesh of meshes)for(let i=0;i<mesh.positions.length;i+=3){
+    const p=[mesh.positions[i]!,mesh.positions[i+2]!];if(check.has(p.join()))continue;check.add(p.join());
+    expect(p[0]).toBeGreaterThan(-288);expect(p[0]).toBeLessThan(-192);expect(p[1]).toBeGreaterThan(960);expect(p[1]).toBeLessThan(1056);
+    expect(ev.cells["x-3-z10"].some(t=>contains(t,p))).toBe(false);
+   }
+   counts.push(meshes.reduce((acc,m)=>acc+m.indices.length/3,0));
+  }
+  expect(counts[0]).toBeGreaterThan(counts[1]!);expect(counts[1]).toBeGreaterThan(counts[2]!);
+ });
  it("continues the same native road ID across the ~40 mm page gap without extending beyond the archive",()=>{
   const [road]=ev.paths;
   expect(ev.paths.map(({id,row,tile})=>[id,row,tile])).toEqual([["13565979",79,"15/21490/9901"]]);
