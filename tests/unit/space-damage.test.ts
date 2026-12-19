@@ -86,7 +86,7 @@ it("cancels stale revisions before and during publication and never revives a re
       rigid,
       failed,
     );
-    const message: { data: CutResult } = {
+    const message: { data: Extract<CutResult, { status: "cut" }> } = {
       data: {
         status: "cut",
         lod: "near",
