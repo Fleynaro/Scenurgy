@@ -487,10 +487,12 @@ function dials(p: Refit, f: Frame, put: Place, quality: GalleryGeometryQuality) 
         "steel",
         (s) => {
           s.box([low[0], 1.043, low[2]], [0.088, 0.23, 0.115]);
+          // Recess the collar into the pedestal. A proud upper ring
+          // cuts the swept volume of the main grip at combined full pitch/roll.
           for (let j = 0; j < 4; j++)
             s.tube(
-              add(low, [0, 0.006 * j, 0]),
-              add(low, [0, 0.006 * j + 0.004, 0]),
+              add(low, [0, 0.004 * j - 0.012, 0]),
+              add(low, [0, 0.004 * j - 0.009, 0]),
               0.046 - j * 0.004,
               0.044 - j * 0.004,
               s.n(24, 12, 6),
