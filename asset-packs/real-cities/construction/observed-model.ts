@@ -35,6 +35,7 @@ export const swatches = {
   // Opaque pigments of the 21 m Yablokova gable, without photographed shadows.
   yablokovaGableOlive:[0x777a46,"plaster",.91,0,"paint"],yablokovaGableOxide:[0xa35b36,"plaster",.91,0,"paint"],
   yablokovaGableOrange:[0xb66b42,"plaster",.91,0,"paint"],yablokovaGableDeepOlive:[0x3f4b32,"plaster",.91,0,"paint"],
+  shkolnayaWarmGable:[0x806145,"plaster",.90,0,"paint"],
   warmBand:[0xab865e,"brick",.83,0,"masonry"], deepBrick:[0x715249,"brick",.84,0,"masonry"],
   darkBrick:[0x664a43,"brick",.84,0,"masonry"], terra:[0x9b491f,"metal",.72,.38,"metal"],
   bloom:[0xc2c9b6,"plaster",.91,0,"foliage"], soil:[0x62574b,"stone",.97,0,"soil"],
