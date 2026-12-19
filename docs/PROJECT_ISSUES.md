@@ -140,6 +140,11 @@ now admit occupied floors, a stair, guest chambers and a separately entered cour
 The three-tier pedestrian probes and timber and masonry suites passed 49 tests. Both
 HD pin sheets were inspected after fixing the projecting upper-floor rim.
 
+The timber checkpoint is 17fb32ef0. [Sheet contact](../packages/asset-runtime/damage/glazing.ts)
+now tests actual pane triangles. The 43 passing projectile, damage and walking checks
+include a twisted corner miss, direct edge release, and a second ray after publication.
+Only independently addressed quads receive this treatment. Grouped sheets remain coarse.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

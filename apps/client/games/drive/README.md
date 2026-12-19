@@ -325,3 +325,11 @@ view can use a shorter low orbit with a progressively wider lens. The
 [corner projection checks](../../../../tests/unit/drive-pitch.test.ts) still
 require the whole body in the frame. The city input replay also exercises
 the upper pitch limit, boarding, driving and return to walking.
+
+### Surveyed glazing
+
+The [building survey](building-contact.ts) indexes independent six-index glass leaves
+in the same staged grid as prisms. Only segment queries request their world triangles.
+Camera, car and walking queries ignore their enclosing boxes. A sheet between panes
+has no collision volume. Builders supply closed inner glazing where a pedestrian needs
+a barrier. Removing the occurrence also retires these candidates.

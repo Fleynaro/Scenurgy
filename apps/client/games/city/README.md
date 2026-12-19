@@ -167,3 +167,8 @@ checks falling distances, rebasing, repeated admissions and expiry. The browser
 replay also slews to an adjacent pier for a third hit.
 
 [Third shot during release](collapse.png) uses the same fixed scene with a 0.215 radian turn toward the next pier.
+
+The [projectile](projectile.ts) requests additional sheet candidates from the
+[drive grid](../drive/README.md) and compares their two-sided triangle hit times
+with the solid and ground hits. A ray through the empty corner of an inclined
+glass panel must miss, even when it crosses the panel bounds.

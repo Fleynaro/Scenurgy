@@ -390,6 +390,7 @@ export class BlockGrid {
 
   /** @param x - Global X. @param z - Global Z. @param radius - Local reach.
    * @param removed - Session-local knocked down occurrences. @param visit - Read-only callback.
+   * @param includeSheets - Only projectile sweeps can test the actual triangle pair.
    * Emit from the southwest bin of the query/body intersection only. This
    * avoids a new Set or traversal stamp on every physics/camera query. */
   nearby(
@@ -398,6 +399,7 @@ export class BlockGrid {
     radius: number,
     removed: ReadonlySet<string>,
     visit: (body: GroundBlock) => void,
+    includeSheets = false,
   ) {
     if (!(radius >= 0) || !Number.isFinite(x + z + radius)) return;
     const x0 = x - this.bounds.min.x,
@@ -412,6 +414,7 @@ export class BlockGrid {
           if (col !== Math.max(west, entry.west) || row !== Math.max(south, entry.south)) continue;
           const b = entry.body;
           if (
+            (includeSheets || !b.pane) &&
             Math.abs(x - b.x) <= radius + entry.rx &&
             Math.abs(z - b.z) <= radius + entry.rz &&
             !removed.has(b.id)

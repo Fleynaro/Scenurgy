@@ -863,3 +863,54 @@ it.each([0, 1, 2] as const)(
   },
   30000,
 );
+
+it("hits the folded curtain itself, shatters its far corner and releases the ray after publication", async () => {
+  const { item, ground } = await fixture(0.7, false, 2);
+  const source = item.meshes.find((m) => m.surfaces?.some((s) => s.substance === "russia:glass"));
+  const range = source?.surfaces?.find((s) => s.substance === "russia:glass");
+  if (!source || !range) throw Error("No native glazing");
+  const sheet = {
+    ...source,
+    positions: new Float32Array([-6, 0, 9, 6, 0, 9, 3, 4, 10, -6, 4, 9]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    surfaces: [{ ...range, firstIndex: 0, indexCount: 6 }],
+  };
+  const placed = { ...item, meshes: [...item.meshes, sheet] };
+  const frame = { center: { x: 0, z: 0 }, radius: 0 as const, instances: [placed] };
+  ground.replace(frame);
+  const s = Math.sin(item.yaw),
+    c = Math.cos(item.yaw);
+  const fire = (x: number) => {
+    const shot = {
+      point: [item.at.x + x * c + 11 * s, item.at.y + 3, item.at.z + 11 * c - x * s] as const,
+      velocity: [-60 * s, 0, -60 * c] as const,
+      life: 1,
+    };
+    return flyRocket(ground, shot, 0.05);
+  };
+  expect(fire(5.9)).toBeUndefined();
+  const contact = fire(-5.4);
+  if (!contact) throw Error("Missed sheet");
+  expect(contact.building).toBe(item.id);
+  const point = localImpact(item, contact.point);
+  expect(point[2]).toBeCloseTo(9 + 0.6 / 9, 5);
+  let proxy = false;
+  ground.nearby(contact.point[0], contact.point[2], 0.2, (b) => {
+    proxy ||= !!b.pane;
+  });
+  expect(proxy).toBe(false);
+  expect(breachBuilding([sheet], { point: [5.9, 3, 9], radius: 0.2 }).changed).toBe(0);
+  const cut = breachBuilding(placed.meshes, { point, radius: 0.2 });
+  expect(cut.panes).toBe(1);
+  expect(cut.changed).toBe(1);
+  const next = remnant(placed, cut.meshes);
+  const staged = { ...frame, instances: [next] };
+  const work = ground.prepareBreach(staged, next);
+  while (!work.next().done) {
+    /* Keep old sheet until commit. */
+  }
+  expect(fire(-5.4)).toBeDefined();
+  ground.commit(staged);
+  expect(fire(-5.4)).toBeUndefined();
+  ground.dispose();
+});

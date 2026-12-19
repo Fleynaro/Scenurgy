@@ -190,12 +190,15 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
     const cross = (x: number, z: number) => sign * ((x - spawn.x) * c - (z - spawn.z) * s);
     const xSide = -sign * (rig.halfWidth + 0.36),
       zSide = hinge.pivot[2] - 0.08;
+    let sheets = false;
     const pavement: DriveGround = {
       sample(x, z) {
         const raised = cross(x, z) < -rig.halfWidth - 0.34;
         return { x, z, y: raised ? 0.16 : 0, nx: 0, ny: 1, nz: 0, kind: raised ? "walk" : "road" };
       },
-      nearby() {},
+      nearby(_x, _z, _radius, _visit, includeSheets) {
+        sheets = includeSheets === true;
+      },
     };
     const mirror = {
       x: spawn.x + xSide * c + zSide * s,
@@ -212,6 +215,8 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
       pedals,
       () => {},
     );
+    city.presentation().nearby(spawn.x, spawn.z, 3, () => {}, true);
+    expect(sheets).toBe(true);
     const cameraObstacles = () => {
       const ids: string[] = [];
       city.presentation().nearby(spawn.x, spawn.z, 3, (block) => {
@@ -220,6 +225,7 @@ it("uses physical F on the installed sedan, jumps onto its real roof and hands o
       return ids;
     };
     expect(cameraObstacles()).toEqual(["city-parked-0"]);
+    expect(sheets).toBe(false);
     expect(city.prompt()).toBe("F · Walk around and enter");
     key("KeyF");
     key("KeyF", false);

@@ -164,3 +164,13 @@ checks volume conservation. The [native replay](../../../tests/integration/vecto
 cuts adjacent piers and probes the upper deck on both sides, distinguishing
 a local hole and a span failure. Isolated columns without an established
 bearing line, arch action and non-orthogonal floor clipping remain limited.
+
+### Brittle sheet glass
+
+[Glazing](glazing.ts) retains both rendered triangles of an individually addressed quad.
+Projectile contact tests both windings. The blast sphere tests the projected point
+inside each triangle and the distance to each finite edge. One intersected leaf is
+removed from its render interval and counted once. This handles twisted glass and
+corner hits too far from the centroid. Grouped non-prismatic details still use
+centroid release. [The contact replay](../../../tests/integration/vector/building-walk.test.ts)
+checks a rotated curtain before and after the remnant handoff.

@@ -48,5 +48,6 @@ export {
   type Breach,
 } from "./damage/structural";
 
+export { paneContact, readPane, type Pane } from "./damage/glazing";
 export { readStockBox } from "./damage/building-stock";
 export { breachBuilding, type BuildingDelta } from "./damage/building-breach";

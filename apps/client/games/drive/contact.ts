@@ -1,3 +1,5 @@
+import type { Pane } from "@scenurgy/asset-runtime";
+
 /** Contact in absolute metres. The unit normal belongs to the actual
  * triangle under the tyre, not a smoothed shading normal. */
 export interface GroundPoint {
@@ -30,6 +32,8 @@ export interface GroundBlock {
   /** Native closed stair solid. It remains a normal blocker for cars and
    * cameras; only grounded City locomotion can step to its real top. */
   readonly walkTread?: true;
+  /** Projectile-only curtain. The enclosing grid box is never a solid. */
+  readonly pane?: Pane;
   /** Game-only opt-in on an individual installed occurrence, in m/s. */
   readonly breakSpeed?: number;
 }
@@ -47,6 +51,13 @@ export interface DriveGround {
   sample(x: number, z: number, referenceY?: number): GroundPoint | undefined;
   /** @param x - Global X. @param z - Global Z. @param radius - Search radius in metres.
    * @param visit - Receives each overlapping horizontal proxy at most once.
-   * The caller filters by height and resolves exact contact. */
-  nearby(x: number, z: number, radius: number, visit: (body: GroundBlock) => void): void;
+   * The caller filters by height and resolves exact contact.
+   * @param includeSheets - Also report thin pane candidates to exact segment queries. */
+  nearby(
+    x: number,
+    z: number,
+    radius: number,
+    visit: (body: GroundBlock) => void,
+    includeSheets?: boolean,
+  ): void;
 }

@@ -1,4 +1,5 @@
-import { readStockBox } from "@scenurgy/asset-runtime";
+import type { Vec3 } from "@scenurgy/contracts";
+import { readPane, type Pane, readStockBox } from "@scenurgy/asset-runtime";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
 
@@ -88,6 +89,36 @@ const barrier = new Set([
   "ShopJoinery",
 ]);
 
+/** @param item - Placed building. @param mesh - Finish batch.
+ * @param start - Native leaf offset. @param id - Stable instance key.
+ * @returns Broad-phase bounds with the true world triangles attached.
+ * Millimetre padding retains axial panes on a cell boundary. */
+function curtain(item: Instance, mesh: ProjectedMesh, start: number, id: string): GroundBlock {
+  const cos = Math.cos(item.yaw),
+    sin = Math.sin(item.yaw);
+  const at = ([x, y, z]: Vec3): Vec3 => [
+    item.at.x + x * cos + z * sin,
+    item.at.y + y,
+    item.at.z + z * cos - x * sin,
+  ];
+  const p = readPane(mesh, start);
+  const pane: Pane = [at(p[0]), at(p[1]), at(p[2]), at(p[3]), at(p[4]), at(p[5])];
+  const x = pane.map((a) => a[0]),
+    y = pane.map((a) => a[1]),
+    z = pane.map((a) => a[2]);
+  return {
+    id,
+    pane,
+    yaw: 0,
+    x: (Math.min(...x) + Math.max(...x)) / 2,
+    z: (Math.min(...z) + Math.max(...z)) / 2,
+    yMin: Math.min(...y) - 0.001,
+    yMax: Math.max(...y) + 0.001,
+    halfWidth: (Math.max(...x) - Math.min(...x)) / 2 + 0.001,
+    halfLength: (Math.max(...z) - Math.min(...z)) / 2 + 0.001,
+  };
+}
+
 /** @param item - Native placement. @param mesh - One finish batch.
  * @param start - First index of the member. @param id - Instance-local key.
  * @returns The same upright stock as the structural solver, in world metres. */
@@ -138,6 +169,19 @@ export function* buildingContact(
         budget = 32;
       }
       const role = range.partType?.split(":")[1];
+      if (role && range.indexCount === 6 && range.substance?.split(":")[1] === "glass") {
+        const n = count.get(range.slot) ?? 0;
+        count.set(range.slot, n + 1);
+        result.push({
+          ...curtain(item, mesh, range.firstIndex, memberId(item, range.slot, n)),
+          building: item.id,
+          part: range.part,
+          role,
+          stock: "glass",
+        });
+        if (result.length > 16384) throw RangeError("Interior exceeds drive obstacle budget");
+        continue;
+      }
       if (!role || (!deck.has(role) && !barrier.has(role))) continue;
       if (range.indexCount % 36) continue;
       for (let j = 0; j < range.indexCount; j += 36) {

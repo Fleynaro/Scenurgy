@@ -1,3 +1,4 @@
+import { paneContact } from "@scenurgy/asset-runtime";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { Instance } from "@scenurgy/generation-pack";
 import type { DriveGround, GroundBlock } from "../drive/contact";
@@ -64,14 +65,22 @@ export function flyRocket(ground: DriveGround, shot: Rocket, dt: number): Impact
   let fraction = Infinity,
     id = "",
     building: string | undefined;
-  ground.nearby(from[0] + d[0] / 2, from[2] + d[2] / 2, Math.hypot(d[0], d[2]) / 2, (b) => {
-    const f = sweep(b, from, d);
-    if (f < fraction || (f === fraction && b.id < id)) {
-      fraction = f;
-      id = b.id;
-      building = "building" in b && typeof b.building === "string" ? b.building : undefined;
-    }
-  });
+  ground.nearby(
+    from[0] + d[0] / 2,
+    from[2] + d[2] / 2,
+    Math.hypot(d[0], d[2]) / 2,
+    (b) => {
+      if (b.yMin > Math.max(from[1], from[1] + d[1]) || b.yMax < Math.min(from[1], from[1] + d[1]))
+        return;
+      const f = b.pane ? paneContact(b.pane, from, d) : sweep(b, from, d);
+      if (f < fraction || (f === fraction && b.id < id)) {
+        fraction = f;
+        id = b.id;
+        building = "building" in b && typeof b.building === "string" ? b.building : undefined;
+      }
+    },
+    true,
+  );
   const grade = ground.sample(x, z);
   if (grade && from[1] + d[1] <= grade.y) {
     const f = d[1] < 0 ? Math.max(0, (grade.y - from[1]) / d[1]) : 0;

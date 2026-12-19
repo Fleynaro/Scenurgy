@@ -1,5 +1,6 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { failedSpan, inSpan, releaseSpan, type LostSpan } from "./span";
+import { readPane, shatters } from "./glazing";
 import { readStockBox } from "./building-stock";
 import { breachStock, type Breach, type StockBox } from "./structural";
 
@@ -177,8 +178,14 @@ export function breachBuilding(
         if (++work > 50000) throw RangeError("Building member budget exceeded");
         const source = stride === 36 ? readStockBox(mesh, cursor) : undefined;
         if (!source) {
-          if (loose(mesh, cursor, stride, hit, span))
+          const pane = stock === "glass" && stride === 6;
+          if (
+            (pane && shatters(readPane(mesh, cursor), hit.point, hit.radius)) ||
+            loose(mesh, cursor, stride, hit, span)
+          ) {
+            if (pane) panes++;
             edits.set(cursor, { count: stride, rest: [] });
+          }
           continue;
         }
         const member = { ...source, role, stock };

@@ -196,8 +196,14 @@ export class ResidentGround implements DriveGround {
     return support;
   }
   /** @inheritdoc */
-  nearby(x: number, z: number, radius: number, visit: (body: GroundBlock) => void) {
-    this.active?.blocks.nearby(x, z, radius, this.removed, visit);
+  nearby(
+    x: number,
+    z: number,
+    radius: number,
+    visit: (body: GroundBlock) => void,
+    includeSheets = false,
+  ) {
+    this.active?.blocks.nearby(x, z, radius, this.removed, visit, includeSheets);
   }
 
   /** Release live and staged cells and the session-local knockdown set. */

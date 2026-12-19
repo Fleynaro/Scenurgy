@@ -134,8 +134,8 @@ export function streetPlay(
   const cityGround: DriveGround = {
     ...(ground.covers && { covers: ground.covers.bind(ground) }),
     sample: ground.sample.bind(ground),
-    nearby(x, z, radius, visit) {
-      ground.nearby(x, z, radius, visit);
+    nearby(x, z, radius, visit, includeSheets) {
+      ground.nearby(x, z, radius, visit, includeSheets);
       for (let i = 0; i < blocks.length; i++) {
         if (mode === "driving" && i === active) continue;
         const block = blocks[i]!;
