@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GalleryBuilder } from "@scenurgy/asset-sdk";
-import characters from "@scenurgy/characters-deprecated-pack/gallery";
+import characters from "@scenurgy/characters-pack/gallery";
+import archivedCharacters from "@scenurgy/characters-deprecated-pack/gallery";
 import { defaults } from "@scenurgy/characters-deprecated-pack/parameters";
 import { checkedValues, discover, readSettings } from "../../apps/client/gallery/catalog";
 
@@ -8,7 +9,9 @@ import { checkedValues, discover, readSettings } from "../../apps/client/gallery
 // Inactive colours, an off-default LOD and old build defaults must survive.
 const earlier = {
   version: 1,
-  builder: "characters/human",
+  // This remains an alias for the old procedural editor; the live Human
+  // key intentionally points to a different character and schema.
+  builder: "characters/human-procedural",
   values: {
     lod: "mid",
     height: 1.76,
@@ -78,10 +81,15 @@ const earlier = {
 async function humanCard() {
   const { catalog } = await discover({
     "../characters/gallery.ts": () => Promise.resolve({ default: characters }),
+    "../characters-deprecated/gallery.ts": () => Promise.resolve({ default: archivedCharacters }),
   });
   expect(catalog.warnings).toEqual([]);
-  const item = catalog.items.find((card) => card.key === earlier.builder);
-  if (!item) throw Error("Expected human editor");
+  const item = catalog.items.find((card) => card.key === "characters-deprecated/human-procedural");
+  const live = catalog.items.find((card) => card.key === "characters/human");
+  if (!item || !live) throw Error("Expected both the live and archived human editors");
+  expect(item.deprecated).toBe(true);
+  expect(item.previousKeys).toContain(earlier.builder);
+  expect(() => readSettings(live, earlier)).toThrow("Choose a settings file for this builder.");
   return structuredClone(item);
 }
 

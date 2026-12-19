@@ -77,10 +77,14 @@ async function installed() {
     if (!item) throw Error("Expected installed wearable " + key);
     return item;
   };
-  const human = catalog.items.find((c) => c.key === "bodies/human");
+  // The legacy Studio model is standalone. Exercise cross-body imports from
+  // an actual equipment workbench, not from its similarly named gallery card.
+  const human = catalog.items.find((c) => c.key === "bodies/human-procedural");
+  const standalone = catalog.items.find((c) => c.key === "bodies/human");
   const species = catalog.items.find((c) => c.key === "bodies/species");
-  if (!human || !species) throw Error("Missing body");
-  return { registry, catalog, cards, card, human, species };
+  if (!human?.acceptsEquipment || !species?.acceptsEquipment || !standalone)
+    throw Error("Expected two fitting bodies and one standalone model");
+  return { registry, catalog, cards, card, human, species, standalone };
 }
 
 it("discovers a cross-pack set without serializing builders; replaces only incompatible layers", async () => {
@@ -113,7 +117,7 @@ it("opens an explicitly linked preset on the garment, not on its wearer", async 
 });
 
 it("round-trips the complete recipe, rejects partial, conflicting, unavailable and stale garments, and preserves v1", async () => {
-  const { catalog, card, human, species } = await installed();
+  const { catalog, card, human, species, standalone } = await installed();
   const initial = initialLook(catalog, human);
   expect(saveLook(initial)).toEqual({ version: 1, builder: human.key, values: initial.values });
   expect(readLook(catalog, human, saveLook(initial))).toEqual(initial);
@@ -122,6 +126,10 @@ it("round-trips the complete recipe, rejects partial, conflicting, unavailable a
     outfit: [piece(card("rim")), piece(card("rivet"))],
   };
   const saved = saveLook(look);
+  expect(standalone.acceptsEquipment).toBeUndefined();
+  expect(() => readLook(catalog, standalone, saved)).toThrow(
+    "Choose a settings file for this builder.",
+  );
   const clone = readLook(catalog, human, structuredClone(saved));
   expect(sameLook(clone, look)).toBe(true);
   const first = piece(card("rim"));
