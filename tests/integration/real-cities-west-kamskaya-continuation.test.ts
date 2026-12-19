@@ -1,4 +1,6 @@
-import {drawRaduzhnayaJunction,raduzhnayaJunctionEvidence as branch} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/raduzhnaya-junction";
+import taezhnaya from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21489-9902/taezhnaya-raduzhnaya/source.json";
+import westSpine from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21489-9902/raduzhnaya-northwest/source.json";
+import {drawRaduzhnayaThrough,drawRaduzhnayaJunction,raduzhnayaJunctionEvidence as branch} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/raduzhnaya-junction";
 import {drawGarageRoadside,garageRoadsideOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/garage-roadside";
 import {garageGroup,garageFront} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-observed-frontages/verified-drive-garage-1580119664";
 import {drawRidgeFrontage,ridgeOwner} from "../../asset-packs/real-cities/perm/kondratovo/chunks/15-21491-9900/west-kamskaya-continuation/ridge-frontage";
@@ -219,6 +221,51 @@ describe("west Kamskaya continuation across its archive seam",()=>{
     expect(parts.reduce((n,r)=>n+r.indexCount/3,0)).toEqual(ts.length);
    }
    expect(count).toEqual(sub.length);
+  }
+ });
+ it("has three through-routes, closing only six native tile seams onto the already modeled western spine",()=>{
+  const w=branch.through;
+  expect(w.paths.map(p=>[p.tile,p.row,p.id])).toEqual([
+   ["15/21489/9901",16,"12000256"],["15/21489/9902",28,"12000256"],
+   ["15/21489/9901",14,"3642972"],["15/21489/9902",26,"3642972"],
+   ["15/21490/9902",163,"3642970"],["15/21489/9902",30,"3642970"],
+  ]);
+  expect(w.paths.reduce((a,p)=>a+p.lengthM,0)).toBeCloseTo(1622.17,0);
+  expect(w.seams).toHaveLength(6);
+  expect(w.outerJunctions.map(j=>j.spineId)).toEqual(["11852078","11852078","11852078"]);
+  const old=Object.values(branch.cells).flat() as unknown as Tri[];
+  const converted=[taezhnaya,westSpine].flatMap(d=>Object.values(d.triangles).flat().map(t=>t.map(([x,z])=>[x!/1000,z!/1000]) as unknown as Tri));
+  const ts=Object.values(w.cells).flat() as unknown as Tri[];
+  const soup=[...old,...converted,...ts];
+  const distance=([x,z]:Point,a:Point,b:Point)=>{
+   const u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v)));
+   return Math.hypot(x-a[0]-t*u,z-a[1]-t*v);
+  };
+  const covered=(p:Point)=>soup.some(t=>contains(t as unknown as number[][],p as unknown as number[])||t.some((a,i)=>distance(p,a,t[(i+1)%3]!)<.01));
+  for(const [i,p] of w.paths.entries())for(let j=1;j<p.axis.length;j++){
+   const [x,z]=p.axis[j-1]!,[X,Z]=p.axis[j]!;
+   for(const f of [.05,.25,.5,.75,.95])expect(covered([x!+(X!-x!)*f,z!+(Z!-z!)*f]),"interrupted axis "+i+"/"+j).toBe(true);
+  }
+  for(const seam of w.seams){
+   expect(seam.gapM).toBeGreaterThan(.0393);expect(seam.gapM).toBeLessThan(.0400);
+   const [[x,z],[X,Z]]=seam.ends as unknown as readonly [Point,Point];
+   for(const f of [0,.5,1])expect(covered([x+(X-x)*f,z+(Z-z)*f])).toBe(true);
+  }
+  for(const j of w.outerJunctions)expect(covered(j.point as unknown as Point)).toBe(true);
+  let overlap=0;
+  for(const t of ts)for(const o of [...old,...converted])overlap+=triOverlap(t,o);
+  expect(overlap).toBeLessThan(1e-8);
+  expect(Object.keys(w.cells)).toHaveLength(21);
+  for(const lod of ["near","mid","far"] as const){
+   let count=0;
+   for(const [cell,tris] of Object.entries(w.cells)){
+    const d=new Survey(lod),s=new Survey(lod);
+    expect(westKamskayaContinuationBounds[cell]).toBeDefined();
+    drawNorthwestPublicBranches(d,cell);count+=drawRaduzhnayaThrough(s,cell);
+    const parts=d.model().meshes.flatMap(m=>m.surfaces??[]).filter(p=>p.part.startsWith("kondratovo.kamskaya.raduzhnaya-through."));
+    expect(parts.reduce((n,r)=>n+r.indexCount/3,0)).toEqual(tris.length);
+   }
+   expect(count).toEqual(ts.length);
   }
  });
  it("registers the twelve detailed cells in each LOD without unexpected side-drive tags",()=>{

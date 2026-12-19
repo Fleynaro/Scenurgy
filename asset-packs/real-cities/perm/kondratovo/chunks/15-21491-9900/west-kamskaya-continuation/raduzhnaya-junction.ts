@@ -5,9 +5,23 @@ import data from "./raduzhnaya-junction.generated.json";
 type Tri=readonly [XZ,XZ,XZ];
 type Bounds=readonly [number,number,number,number];
 const cells=data.cells as unknown as Readonly<Record<string,readonly Tri[]>>;
+const throughCells=data.through.cells as unknown as Readonly<Record<string,readonly Tri[]>>;
+export function drawRaduzhnayaThrough(s:Survey,cell?:string):number{
+ let count=0;
+ const v=(p:XZ):XYZ=>[p[0],.027,p[1]];
+ for(const [owner,ts] of Object.entries(throughCells)){
+  if(cell!==undefined&&owner!==cell)continue;
+  for(const [a,b,c] of ts){
+   s.tri("kondratovo.kamskaya.raduzhnaya-through."+owner,"signedRaduzhnayaThroughRoad","raduzhnayaLocalGravel",v(a),v(b),v(c),[0,1,0]);
+   count++;
+  }
+ }
+ return count;
+}
 export const raduzhnayaJunctionEvidence=data;
 export const raduzhnayaJunctionBounds=data.bounds as unknown as Readonly<Record<string,Bounds>>;
 export function drawRaduzhnayaJunction(s:Survey,cell?:string):number{
+ drawRaduzhnayaThrough(s,cell);
  let count=0;
  const [x,z]=data.junctions.main.point;
  const v=(p:XZ):XYZ=>[p[0],.027,p[1]];

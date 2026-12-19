@@ -36,3 +36,12 @@ windows, hidden yards, or terrain relief.
 
 Run `compile-raduzhnaya-junction.py` against the local MapToGame HTTP page.
 Models view: **Камская · съезд к Радужной**.
+
+## Through-network to the west
+
+Six requested HTTP pieces of the same three roads add another 1.62 km of
+mapped road axes. The paths already meet the modeled western spine
+(11852078); only six ~40 mm tile gaps use short cap meshes. No hypothetical
+links or junction branches are introduced. Widths and unsealed stock are
+first-pass preview conventions; the western countryside is not photographically
+reconstructed. In Models choose **Радужная · сквозные дороги** for the test view.

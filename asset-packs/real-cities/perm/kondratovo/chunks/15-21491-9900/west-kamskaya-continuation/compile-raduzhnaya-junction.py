@@ -12,7 +12,7 @@ from pathlib import Path
 
 from shapely import constrained_delaunay_triangles, get_parts, make_valid
 from shapely.geometry import Point, Polygon, box, shape
-from shapely.ops import transform, unary_union
+from shapely.ops import substring, transform, unary_union
 from shapely.geometry.polygon import orient
 
 here = Path(__file__).parent
@@ -171,6 +171,69 @@ for i in range(math.floor(x/96),math.floor(X/96)+1):
         if k in bounds:
             b=bounds[k];a=[min(a[0],b[0]),min(a[1],b[1]),max(a[2],b[2]),max(a[3],b[3])]
         bounds[k]=a
+# Join the already drawn navigation spine between Tayozhnaya and Raduzhnaya
+# on the far side of the tiling seam. All six continuations are the same road
+# IDs in adjacent native pages. The bridging pieces cover only the quantized
+# ~40 mm source gaps, never relocate a road endpoint or create another turn.
+other_pages={key:read(Path(sys.argv[1])/f"{key}.json") for key in ("21489-9901","21489-9902","21490-9902")}
+def side_axis(key,row,id):
+    f=next(f for f in other_pages[key]["features"] if f["source"]["index"]==row)
+    assert f["source"]["id"]==id and f["source"]["layer"]=="road"
+    assert f["properties"]["class"]=="7" and f["properties"]["z_level"]==0
+    return transform(metric,shape(f["geometry"]))
+west=[("21489-9901",16,"12000256",6.5),("21489-9902",28,"12000256",6.5),
+      ("21489-9901",14,"3642972",5.5),("21489-9902",26,"3642972",5.5),
+      ("21490-9902",163,"3642970",5.5),("21489-9902",30,"3642970",5.5)]
+westlines=[side_axis(key,row,id) for key,row,id,_ in west]
+def ribbon(l,w):
+    return l.buffer(w/2,cap_style="flat",join_style="mitre",mitre_limit=2)
+def endcap(l,at,gap,width):
+    return ribbon(substring(l,0,gap) if at==0 else substring(l,l.length-gap,l.length),width)
+joins = [(rad,0,westlines[0],-1,6.5),(westlines[0],0,westlines[1],-1,6.5),
+         (side,0,westlines[2],-1,5.5),(westlines[2],0,westlines[3],-1,5.5),
+         (lower,0,westlines[4],-1,5.5),(westlines[4],0,westlines[5],-1,5.5)]
+seams=[]
+bridges=[]
+for a,i,b,j,w in joins:
+    L,R=Point(a.coords[i]),Point(b.coords[j]);dist=L.distance(R)
+    assert .0393<dist<.0400
+    bridges.append(endcap(a,i,.09,w).union(endcap(b,j,.09,w)).convex_hull)
+    seams.append({"ends":[mm(L.coords[0]),mm(R.coords[0])],"gapM":round(dist,6)})
+wwant=unary_union([ribbon(l,w) for l,(_,_,_,w) in zip(westlines,west)]+bridges)
+twodocs=[read(chunk.parent/"15-21489-9902"/d/"source.json") for d in ("taezhnaya-raduzhnaya","raduzhnaya-northwest")]
+outer_road=unary_union([Polygon([(x/1000,z/1000) for x,z in t]) for d in twodocs for ts in d["triangles"].values() for t in ts])
+junctions=[]
+for i in [1,3,5]:
+    p=Point(westlines[i].coords[0])
+    assert outer_road.buffer(.004).covers(p)
+    junctions.append({"sideId":west[i][2],"spineId":"11852078","point":mm(p.coords[0])})
+other_block=[occupied,packed,outer_road]
+for d in other_pages.values():
+    for f in d["features"]:
+        if f["source"]["layer"] not in {"building","hydro_a","water"} or f["geometry"]["type"] not in {"Polygon","MultiPolygon"}:continue
+        g=valid(transform(metric,shape(f["geometry"])))
+        if box(*wwant.bounds).intersects(g):other_block.append(g)
+prior=unary_union(other_block)
+wonly=valid(wwant.difference(prior.buffer(.002)))
+wcells={}
+x,z,X,Z=wonly.bounds
+for i in range(math.floor(x/96),math.floor(X/96)+1):
+    for j in range(math.floor(z/96),math.floor(Z/96)+1):
+        if not (ts:=triangles(valid(wonly.intersection(box(96*i,96*j,96*(i+1),96*(j+1)))))):continue
+        k=f"x{i}-z{j}";wcells[k]=ts
+        pts=[p for t in ts for p in t];a=[min(p[0] for p in pts),min(p[1] for p in pts),max(p[0] for p in pts),max(p[1] for p in pts)]
+        if k in bounds:
+            b=bounds[k];a=[min(a[0],b[0]),min(a[1],b[1]),max(a[2],b[2]),max(a[3],b[3])]
+        bounds[k]=a
+wp=unary_union([Polygon(t) for ts in wcells.values() for t in ts])
+assert wp.intersection(prior).area<1e-5
+assert wp.area>7500
+through={
+ "pageDigests":{d["tile"]:d["source"]["vectorSha256"] for d in other_pages.values()},
+ "paths":[{"tile":other_pages[key]["tile"],"row":row,"id":id,"lengthM":round(l.length,3),"previewWidthM":width,"axis":[mm(p) for p in l.coords]}
+          for l,(key,row,id,width) in zip(westlines,west)],
+ "seams":seams,"outerJunctions":junctions,"cells":wcells,"areaM2":round(wp.area,3),
+}
 result={
   "frame":"perm-kondratovo-enu-v1",
   "source":{"tile":page["tile"],"digest":page["source"]["vectorSha256"]},
@@ -178,7 +241,8 @@ result={
            for l,(row,id,width) in zip(roads,rows)],
   "junctions":{"main":{"mainId":"13565979","point":mm(join.coords[0]),"branchCap":mm(mouth.coords[0]),"gapM":round(mouth.distance(join),6)},
                "nativeT":[{"ids":["12000256",id],"point":mm(q.coords[0])} for (_,id,_),q in zip(rows[1:],secondary)]},
-  "builtAreaM2":round(packed.area,3),"bounds":bounds,"cells":cells,"groups":groups,"verge":green,
+  "builtAreaM2":round(packed.area,3),"bounds":bounds,"cells":cells,"groups":groups,"verge":green,"through":through,
 }
 (here/"raduzhnaya-junction.generated.json").write_text(json.dumps(result,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
 print("MapToGame",result["source"],"roads",len(roads),"area",result["builtAreaM2"],"cells",len(cells))
+print("Western stitch",len(seams),"seams",len(junctions),"road joins",len(wcells),"cells",through["areaM2"],"m2")
