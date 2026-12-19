@@ -1,3 +1,4 @@
+import throat from "./vod-slobodskaya-throat.generated.json";
 import {drawVodDirt19168465,vodDirt19168465Bounds} from "./vod-19168465-open";
 import type {Survey,XYZ,XZ,Ink} from "../../../../../construction/observed-model";
 import source from "./source.json";
@@ -13,6 +14,8 @@ interface RenderCell {
 }
 const cells=geometry.cells as Readonly<Record<string,RenderCell>>;
 export const lowerSlobodskayaVergeSource=source,lowerSlobodskayaVergeGeometry=geometry;
+export const vodSlobodskayaThroat=throat;
+const throatTufts=new Set(throat.keepTuftIndices);
 const spec={
  soil:{y:.008,ink:"vergeDirtTread",kind:"photographedEarthShoulder"},
  turf:{y:.012,ink:"roadsideTurf",kind:"photographedTurfShoulder"},
@@ -28,6 +31,12 @@ for(const [id,p] of Object.entries(cells)){
 for(const [id,p] of Object.entries(vodDirt19168465Bounds)){
  const a=bounds[id];bounds[id]=a?[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[2]),Math.max(a[3],p[3])]:p;
 }
+const apronPoints=[...throat.paved,...throat.dryWear].flat();
+const previous=bounds[throat.cell]!;
+bounds[throat.cell]=[
+ Math.min(previous[0],...apronPoints.map(p=>p[0]!)),Math.min(previous[1],...apronPoints.map(p=>p[1]!)),
+ Math.max(previous[2],...apronPoints.map(p=>p[0]!)),Math.max(previous[3],...apronPoints.map(p=>p[1]!)),
+];
 export const lowerSlobodskayaVergeBounds=Object.freeze(bounds);
 
 /** Actual small 3D leaves. Stem densities stand in for observed mixed plants;
@@ -58,10 +67,19 @@ export function drawLowerSlobodskayaVerge(s:Survey,cell?:string,detailed=true){
   const m=cells[id];if(!m)continue;
   for(const kind of ["soil","turf","patch"] as const){
    const z=spec[kind],pt=(p:readonly number[]):XYZ=>[p[0]!,z.y,p[1]!];
-   for(const [a,b,c] of m[kind]??[]){
+   const rows=id===throat.cell&&kind!=="patch"?throat.clipped[kind]:m[kind]??[];
+   for(const [a,b,c] of rows){
     if(!a||!b||!c)throw Error("Invalid shoulder triangle");
     s.tri(key+"."+kind+"."+id,z.kind,z.ink,pt(a),pt(b),pt(c),[0,1,0]);
     surfaceTriangles++;
+   }
+  }
+  if(id===throat.cell){
+   // Share nominal road height with the old carriageway, while the
+   // generated plan excludes the adjacent asphalt, walk, apron and curb.
+   const pt=(p:readonly number[]):XYZ=>[p[0]!,.025,p[1]!];
+   for(const [rows,ink,kind] of [[throat.paved,"pavement","observedPaleThroat"],[throat.dryWear,"roadWearDry","observedThroatWear"]] as const){
+    for(const [a,b,c] of rows){s.tri("kondratovo.vodSlobodskayaThroat."+kind+"."+id,kind,ink,pt(a!),pt(b!),pt(c!),[0,1,0]);surfaceTriangles++;}
    }
   }
   if(!detailed||s.lod==="far")continue;
@@ -74,7 +92,8 @@ export function drawLowerSlobodskayaVerge(s:Survey,cell?:string,detailed=true){
    s.box(key+".curb."+id,"observedWestCurb",ink,[(a[0]!+b[0]!)*.5,base*.5,(a[1]!+b[1]!)*.5],u,n,l,base,source.curb.widthM);
    curbSections++;
   }
-  for(const r of m.tuft??[]){
+  for(const [i,r] of (m.tuft??[]).entries()){
+   if(id===throat.cell&&!throatTufts.has(i))continue;
    if(s.lod==="mid"&&r[4]!%3!==0)continue;
    blades(s,r[0]!,r[1]!,r[2]!,r[3]!,r[4]!);
    tuftCount++;
