@@ -41,6 +41,26 @@ export function yWingFinishes(p: YWingControls) {
   };
   const lamp = { emission: p.panelLights * 0.022, roughness: 0.19, metallic: 0.08 };
   const coats: Record<Finish, GalleryFinish> = {
+    // The cockpit is millipattered die-cast metal and matte grip rubber. These
+    // are separate object-space materials, not baked panel art or floodlights.
+    stationCasting: {
+      stock: "metal",
+      stockStrength: 0.33,
+      rgb: 0x596068,
+      metallic: 0.49,
+      roughness: 0.48,
+      weathering: 0.18 + wear * 0.37,
+      weatheringScale: 42,
+    },
+    bellows: {
+      rgb: 0x252728,
+      roughness: 0.79,
+      metallic: 0.02,
+      weathering: 0.27,
+      weatheringScale: 75,
+    },
+    smokedGlass: { rgb: 0x2a211e, roughness: 0.22, metallic: 0.16, clearFinish: 0.72 },
+
     ivory: { ...enamel, rgb: p.enamel },
     accent: { ...enamel, rgb: p.squadron },
     blue: { ...enamel, rgb: p.capColor },
@@ -144,6 +164,11 @@ export const yWingGallery = {
       droidAccent: 0xc95c35,
       domeTurn: -31,
     }),
+    example(
+      "Gold Leader - live flight deck",
+      "Fitted instruments, control column and throttle; signals come from SpaceSim.",
+      { detailedCockpit: true },
+    ),
   ],
   /** @param values - Inspector edits. @returns Validated aircraft plus the separate optional child. */
   build: (values) => buildShip(values),
@@ -184,5 +209,21 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
     },
     context?.geometryQuality,
   );
-  return withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+  const equipped = await withAstromech(motion.publish(ship), resident, mul(f.lip, f.k), f.k, level);
+  return p.detailedCockpit && p.interior && level < 2
+    ? {
+        ...equipped,
+        cameraLocations: [
+          {
+            id: "live-cockpit",
+            label: "Pilot: instrument panel",
+            description: "The fitted flight deck from the actual pilot eye.",
+            eye: mul(f.eye, f.k),
+            target: mul(f.at(0, 0.236, 5.08), f.k),
+            fov: 0.86,
+            owners: ["live.screen.target"],
+          },
+        ],
+      }
+    : equipped;
 }

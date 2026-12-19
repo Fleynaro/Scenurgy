@@ -37,6 +37,26 @@ export function xWingFinishes(p: XWingControls) {
   };
   const indicator = { metallic: 0.04, roughness: 0.24, emission: p.instruments * 0.018 };
   const coats: Record<Finish, GalleryFinish> = {
+    // The cockpit is millipattered die-cast metal and matte grip rubber. These
+    // are separate object-space materials, not baked panel art or floodlights.
+    stationCasting: {
+      stock: "metal",
+      stockStrength: 0.33,
+      rgb: 0x6a6158,
+      metallic: 0.49,
+      roughness: 0.48,
+      weathering: 0.18 + wear * 0.37,
+      weatheringScale: 42,
+    },
+    bellows: {
+      rgb: 0x242321,
+      roughness: 0.79,
+      metallic: 0.02,
+      weathering: 0.27,
+      weatheringScale: 75,
+    },
+    smokedGlass: { rgb: 0x192521, roughness: 0.22, metallic: 0.16, clearFinish: 0.72 },
+
     hull: { rgb: p.bodyColor, ...lacquer },
     plate: { rgb: p.patchColor, ...lacquer, metallic: 0.33 },
     red: { rgb: p.paintColor, ...lacquer },
@@ -144,6 +164,11 @@ export const xWingGallery = {
         span: 12.92,
       },
     ),
+    preset(
+      "Red Five - live flight deck",
+      "Fitted instruments, control column and throttle; signals come from SpaceSim.",
+      { detailedCockpit: true },
+    ),
   ],
   /** @param values - Editor controls, optionally a sparse assignment.
    * @returns Prepared and SDK-validated geometry for one representation. */
@@ -204,11 +229,27 @@ async function buildShip(values: GalleryValues, context?: GalleryBuildContext) {
     },
     context?.geometryQuality,
   );
-  return withAstromech(
+  const equipped = await withAstromech(
     motion.publish(ship),
     resident,
     xWingAnchors(p).lip.position,
     scale(p),
     lodIndex,
   );
+  return p.detailedCockpit && p.interior && lodIndex < 2
+    ? {
+        ...equipped,
+        cameraLocations: [
+          {
+            id: "live-cockpit",
+            label: "Pilot: instrument panel",
+            description: "The fitted flight deck from the actual pilot eye.",
+            eye: mul(cabin(p, f).eye, scale(p)),
+            target: mul(f.point(0, 0.27, 0.823), scale(p)),
+            fov: 0.86,
+            owners: ["live.screen.target"],
+          },
+        ],
+      }
+    : equipped;
 }

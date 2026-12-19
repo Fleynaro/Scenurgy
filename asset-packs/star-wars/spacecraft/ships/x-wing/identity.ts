@@ -47,6 +47,9 @@ const labels = {
 };
 export type Role = keyof typeof labels;
 export const substances = {
+  stationCasting: "alloy",
+  bellows: "hand.vinyl",
+  smokedGlass: "lens",
   hull: "alloy",
   plate: "alloy",
   red: "alloy",

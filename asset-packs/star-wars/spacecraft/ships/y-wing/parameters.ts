@@ -56,6 +56,7 @@ const controls = {
   vanes: toggle(pods, "Curved aft vanes"),
   power: range(pods, "Drive emission", 67, 0, 100),
   interior: toggle(cabin, "Pilot furniture"),
+  detailedCockpit: toggle(cabin, "Detailed cockpit", false),
   canopy: range(cabin, "Canopy opening", 0, 0, 80, 0.5, "°"),
   fragments: toggle(cabin, "Dorsal fittings"),
   opacity: range(cabin, "Pane opacity", 41, 6, 91),

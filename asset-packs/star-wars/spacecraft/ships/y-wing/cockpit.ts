@@ -1,4 +1,5 @@
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import { goldLeaderStation } from "./live-cockpit";
 import { rocker, fascia, shroud, buckle, handrest } from "./pilot-trim";
 import { dial } from "../../shared/instrument-face";
 import type { Vec3 } from "@scenurgy/contracts";
@@ -410,6 +411,7 @@ export function interior(p: YWingControls, f: Frame, put: Put, quality: GalleryG
       1,
     );
   }
+  if (p.detailedCockpit) return goldLeaderStation(f, put, quality);
   block(put, "dash", "panel", "pod", "graphite", at(0, 0.074, 5.37), [0.711, 0.672, 0.339], 1);
   if (close)
     put(

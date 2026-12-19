@@ -1,3 +1,4 @@
+import {checkDisplaySightlines} from "./rebel-cockpit-probes";
 import { expect, it } from "vitest";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
 import {
@@ -249,4 +250,36 @@ it("rejects unsafe edits, missing levels, and under-budget output", async () => 
       .kind,
   ).toBe("Unknown");
   expect((await op.build({ prepared: r, level: 4, token, budget }, control)).kind).toBe("Unknown");
+});
+
+it("exports independent live glass rectangles, control pivots and lamps only at cockpit LODs", async () => {
+  const { prepare, build } = await rig();
+  const recipe = await prepare({ detailedCockpit: true });
+  for (const level of [0, 1, 2]) {
+    const all = draws(recipe, await build(recipe, level));
+    const monitors = all.filter((d) => d.part.startsWith("live.screen."));
+    if (level === 2) {
+      expect(monitors).toHaveLength(0);
+      continue;
+    }
+    checkDisplaySightlines(all, yWingAnchors().eye!.position);
+    expect(monitors.map((m) => m.part).sort()).toEqual([
+      "live.screen.energy",
+      "live.screen.radar",
+      "live.screen.systems",
+      "live.screen.target",
+    ]);
+    for (const m of monitors) expect(m.range.indexCount).toBe(6);
+    for (const part of [
+      "live.stick",
+      "live.stick.grip",
+      "live.throttle",
+      "live.lamp.threat",
+      "live.lamp.damage",
+      "live.lamp.boost",
+    ])
+      expect(all.some((d) => d.part === part)).toBe(true);
+  }
+  const legacy = await prepare();
+  expect(draws(legacy, await build(legacy, 0)).some((d) => d.part.startsWith("live."))).toBe(false);
 });

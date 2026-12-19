@@ -2,6 +2,7 @@ import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { dial as instrument, panelFrame } from "../../shared/instrument-face";
 import type { Vec3 } from "@scenurgy/contracts";
 import { across, add, front, mid, mul, radians, up } from "../../shared/sheet-metal";
+import { redFiveStation } from "./live-cockpit";
 import { cabin, type Frame } from "./frames";
 import type { XWingControls } from "./parameters";
 import { mix, sides, slab, type Put } from "./surfaces";
@@ -142,30 +143,32 @@ export function cockpit(p: XWingControls, f: Frame, put: Put, quality: GalleryGe
       1,
     );
   }
-  put(
-    "pilot.stick",
-    "stick",
-    "bath",
-    point(0, -0.126, 0.351),
-    "iron",
-    (s) => {
-      s.tube(point(0, -0.4, 0.407), point(0, 0.092, 0.306), 0.044, 0.03, 10);
-      s.box(point(0, 0.094, 0.309), [0.076, 0.184, 0.089], -0.19);
-      s.box(point(0, 0.164, 0.29), [0.105, 0.068, 0.125], -0.19);
-    },
-    1,
-  );
-  put(
-    "pilot.key",
-    "switch",
-    "pilot.stick",
-    point(0, 0.2, 0.288),
-    "amber",
-    (s) => {
-      s.tube(point(0, 0.197, 0.288), point(0, 0.214, 0.288), 0.022, 0.022, 10);
-    },
-    0,
-  );
+  if (!p.detailedCockpit) {
+    put(
+      "pilot.stick",
+      "stick",
+      "bath",
+      point(0, -0.126, 0.351),
+      "iron",
+      (s) => {
+        s.tube(point(0, -0.4, 0.407), point(0, 0.092, 0.306), 0.044, 0.03, 10);
+        s.box(point(0, 0.094, 0.309), [0.076, 0.184, 0.089], -0.19);
+        s.box(point(0, 0.164, 0.29), [0.105, 0.068, 0.125], -0.19);
+      },
+      1,
+    );
+    put(
+      "pilot.key",
+      "switch",
+      "pilot.stick",
+      point(0, 0.2, 0.288),
+      "amber",
+      (s) => {
+        s.tube(point(0, 0.197, 0.288), point(0, 0.214, 0.288), 0.022, 0.022, 10);
+      },
+      0,
+    );
+  }
   // The central pedestal and side kick plates give the console a real
   // structural back. They leave room between the instrument cheeks for
   // the control stick, and keep the footwell open around the pedals.
@@ -207,6 +210,7 @@ export function cockpit(p: XWingControls, f: Frame, put: Put, quality: GalleryGe
       0,
     );
   }
+  if (p.detailedCockpit) return redFiveStation(f, put, quality);
   // Three adjacent, raked panels form an open U. A second, flatter pair
   // below the sills gives the pilot switches on either side of the cushion.
   bank("centre", point(0, 0.219, 0.927), 0, 0.207, 0.251, 0.37, put, quality);

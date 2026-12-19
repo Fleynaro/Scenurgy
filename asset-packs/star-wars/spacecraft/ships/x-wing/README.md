@@ -108,3 +108,10 @@ Native Babylon/Chromium captures, 1536 × 864, HD lighting, Scene on, studio at 
 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1536 node tools/provider-fixtures/asset-review.mjs /tmp/t65-review asset-packs/star-wars/spacecraft/ships/x-wing/hd-review.json
 npx vitest run tests/integration/assets/x-wing.test.ts tests/integration/assets/gallery-render-evidence.test.ts
 ```
+
+## Live flight deck
+Select **Red Five - live flight deck** (or enable **Detailed cockpit** with **Pilot furniture**).
+At Near or Mid detail, the **Pilot: instrument panel** camera takes the existing adjustable seat's eye point.
+Dual upright CRTs beneath individual sunshades, an independent circular port scope, an industrial breaker strip and stick and throttle on separate pivots. Controls and instruments are separately named, measured geometry. SpaceSim supplies live signals; the standalone Models viewer does not invent contacts or damage. Far deliberately sheds the instrumentation.
+Reference: [Squadrons gameplay still](https://www.pcgamesdatabase.de/titles/2020/starwarssquadrons/sshot65.jpg); [Crocq Clement, Squadrons X-wing cockpit concept](https://crock.artstation.com/projects/J9WXdn).
+All geometry and finishes are original and procedural; no source images are shipped.

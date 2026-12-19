@@ -132,3 +132,10 @@ SCENURGY_NO_GAMEPADS=1 SCENURGY_REVIEW_SCOPED=1 SCENURGY_REVIEW_WIDTH=1440 node 
 ```
 
 [Camera plan](./review.json) includes the fixed exterior camera at every LOD, standard material quality, an opposite view, the actual pilot eye and swapped/empty berths. The [focused tests](../../../../../tests/integration/assets/y-wing.test.ts) probe the real mesh at the eye, pad, floor and feet; verify all anchor/slot coverage, deterministic rebuilds and resource rejection; and try R2–R9 with mixed scales and yaw limits across three LODs.
+
+## Live flight deck
+Select **Gold Leader - live flight deck** (or enable **Detailed cockpit** with **Pilot furniture**).
+At Near or Mid detail, the **Pilot: instrument panel** camera takes the existing adjustable seat's eye point.
+A central landscape display, repeater comb, raised round scopes, a flexible corrugated loom and a two-horn control yoke. Controls and instruments are separately named, measured geometry. SpaceSim supplies live signals; the standalone Models viewer does not invent contacts or damage. Far deliberately sheds the instrumentation.
+Reference: [Squadrons gameplay still](https://www.pcgamesdatabase.de/titles/2020/starwarssquadrons/sshot43.jpg); [Squadrons developers discussing each cockpit (WIRED)](https://www.wired.com/video/watch/each-and-every-star-wars-squadrons).
+All geometry and finishes are original and procedural; no source images are shipped.

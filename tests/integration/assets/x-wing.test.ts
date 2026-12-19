@@ -1,3 +1,4 @@
+import {checkDisplaySightlines} from "./rebel-cockpit-probes";
 import { expect, it } from "vitest";
 import { AssetRegistry } from "@scenurgy/asset-runtime";
 import {
@@ -232,7 +233,7 @@ it("holds three true deck contacts, clears the open inlets and lifts the widest 
 it("builds all presets through the actual staged card; stage follows gear, not a pose label", async () => {
   const card: GalleryBuilder | undefined = cards.find((c) => c.id === "x-wing");
   if (!card) throw Error("T-65 not discoverable");
-  expect(xWingFields).toHaveLength(36);
+  expect(xWingFields).toHaveLength(37);
   for (const preset of card.presets) {
     let prior = 32000;
     for (const lod of ["near", "mid", "far"]) {
@@ -369,3 +370,35 @@ it("mounts all eight interchangeable astromech chassis below the dorsal opening 
       expect(high).toBeGreaterThan(lip.position[1] + 0.13);
     }
 }, 16000);
+
+it("exports independent live glass rectangles, control pivots and lamps only at cockpit LODs", async () => {
+  const { prepare, build } = await setup();
+  const recipe = await prepare({ detailedCockpit: true });
+  for (const level of [0, 1, 2]) {
+    const all = draws(recipe, await build(recipe, level));
+    const monitors = all.filter((d) => d.part.startsWith("live.screen."));
+    if (level === 2) {
+      expect(monitors).toHaveLength(0);
+      continue;
+    }
+    checkDisplaySightlines(all, xWingAnchors().eye!.position);
+    expect(monitors.map((m) => m.part).sort()).toEqual([
+      "live.screen.energy",
+      "live.screen.radar",
+      "live.screen.systems",
+      "live.screen.target",
+    ]);
+    for (const m of monitors) expect(m.range.indexCount).toBe(6);
+    for (const part of [
+      "live.stick",
+      "live.stick.grip",
+      "live.throttle",
+      "live.lamp.threat",
+      "live.lamp.damage",
+      "live.lamp.boost",
+    ])
+      expect(all.some((d) => d.part === part)).toBe(true);
+  }
+  const legacy = await prepare();
+  expect(draws(legacy, await build(legacy, 0)).some((d) => d.part.startsWith("live."))).toBe(false);
+});

@@ -50,6 +50,7 @@ const fields = {
   frame: number(cockpit, "Canopy strut gauge", 100, 76, 132),
   opacity: number(cockpit, "Glazing opacity", 32, 5, 94),
   interior: option("Fitted pilot station"),
+  detailedCockpit: { ...option("Detailed cockpit", false), group: cockpit },
   seatSlide: number(cockpit, "Seat travel", 0, -0.05, 0.1, 0.01, "m"),
   backrest: number(cockpit, "Recline", 11, 5, 16, 1, "°"),
   instruments: number(cockpit, "Instrument lighting", 71, 0, 100),
