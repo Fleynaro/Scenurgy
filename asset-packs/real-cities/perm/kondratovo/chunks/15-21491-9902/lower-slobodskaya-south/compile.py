@@ -72,11 +72,25 @@ bed=Polygon()
 paint=[Polygon(),Polygon()]
 for i,d in enumerate(rec["markers"]):
     bed=bed.union(Polygon([pos(d-1.10,-2.62),pos(d-1.10,2.64),pos(d+1.12,2.71),pos(d+1.12,-2.68)]))
-    for j,w in enumerate([-2.29,-1.23,-.16,.90,1.97]):
-        if i==0 and j==2: continue # central bar nearly gone on the south witness
-        w1=w+.26+.042*(j%3);t=.82+.08*(j%2)
-        p=Polygon([pos(d-t,w),pos(d+t,w+.035),pos(d+t-.13,w1),pos(d-t+.055,w1+.015)])
-        paint[j%2]=paint[j%2].union(p)
+    if i == 1:
+        # Opposite photos resolve seven uneven bars. Preserve the existing
+        # center and bed; image rays are not a survey of this street's grade.
+        bars = rec["northMarkerReview"]["bars"]
+        strips = []
+        for lateral, width, length, drift, wear in bars:
+            a, b = lateral-width/2, lateral+width/2
+            lo, hi = d+drift-length/2, d+drift+length/2
+            strip = Polygon([pos(lo,a),pos(hi,a+.026),pos(hi-.09,b),pos(lo+.037,b+.011)])
+            strips.append(strip)
+            paint[wear] = paint[wear].union(strip)
+        assert len(unary_union(strips).geoms) == len(bars) == 7
+        assert all(road.buffer(1e-7).covers(p) for p in strips)
+    else:
+        for j,w in enumerate([-2.29,-1.23,-.16,.90,1.97]):
+            if j==2: continue # central bar nearly gone on the south witness
+            w1=w+.26+.042*(j%3);t=.82+.08*(j%2)
+            p=Polygon([pos(d-t,w),pos(d+t,w+.035),pos(d+t-.13,w1),pos(d-t+.055,w1+.015)])
+            paint[j%2]=paint[j%2].union(p)
 bed=bed.intersection(road)
 paint=[p.intersection(bed) for p in paint]
 

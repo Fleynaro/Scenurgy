@@ -4,4 +4,6 @@ First-pass reference-space dressing of the existing southern approach: the two l
 
 The labeled witness rows in `source.json` are perspective evidence, not measured curb, apron, pole, gate breaks or tree positions. Hidden portions and north of the gate remain untouched.
 
+The northern mark reuses the established shallow material bed and source chainage. Opposite views `1408456045` and `1408456803` support seven narrower worn bars rather than five generic ones; the short middle remnant stays visually weak. The southern mark, road height and fence positions are unchanged. This is paint evidence, not identification of a signed crossing or an inferred speed bump.
+
 From this directory, `python compile.py --check` verifies the generated 96 m cell slices and exact separation from earlier asphalt and the north verge (Shapely >= 2.1).
