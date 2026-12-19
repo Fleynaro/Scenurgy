@@ -1,0 +1,4 @@
+# Podlesnaya pedestrian page seam
+- Existing paved approach geometry: first 50.26 m of 5765704 and its 22.51 m two-edge public connector 6287136, exact common source node [2006.0641,1888.2613]. Compass/perspective alignment was checked visually against the relevant stored street panoramas; no exported image.
+- West 6287136 endpoint is not connected across the remaining gap to either neighboring crossing. Both crossings and the farther southern part of 5765704 are unchanged.
+- 39.7 mm archive page seam is joined only in the generated render surface. Original center lines and previously modelled north geometry remain unchanged; no duplicated paint. The two green shapes are read from the archive and trimmed around the walk. Width/paving texture and preview terrain height are approximate.
