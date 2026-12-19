@@ -1,5 +1,5 @@
 import type { Vec3 } from "@scenurgy/contracts";
-import { readPane, type Pane, readStockBox } from "@scenurgy/asset-runtime";
+import { cladPost, readPane, type Pane, readStockBox } from "@scenurgy/asset-runtime";
 import type { Instance, ProjectedMesh } from "@scenurgy/generation-pack";
 import type { GroundBlock } from "./contact";
 
@@ -190,8 +190,14 @@ export function* buildingContact(
         continue;
       }
       if (!role || (!deck.has(role) && !barrier.has(role))) continue;
-      if (range.indexCount % 36) continue;
-      for (let j = 0; j < range.indexCount; j += 36) {
+      // The casing is visual stock around one inscribed collider. Its
+      // triangulation must never change pedestrian or projectile access.
+      const indices =
+        role === "Column" && cladPost(mesh, range.firstIndex, range.indexCount)
+          ? 36
+          : range.indexCount;
+      if (indices % 36) continue;
+      for (let j = 0; j < indices; j += 36) {
         const n = count.get(range.slot) ?? 0;
         count.set(range.slot, n + 1);
         const block = prism(item, mesh, range.firstIndex + j, memberId(item, range.slot, n));

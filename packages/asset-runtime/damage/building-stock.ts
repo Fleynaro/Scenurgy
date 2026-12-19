@@ -43,3 +43,38 @@ export function readStockBox(mesh: GalleryMesh, start: number): StockBox | undef
     yaw: Math.atan2(-dz, dx),
   };
 }
+
+/** @param mesh - Construction batch containing a column interval.
+ * @param start - First index of the closed structural heart.
+ * @param count - Total indices including the rounded casing.
+ * @returns The single measured core when all remaining faces run around
+ * its axis at its two end elevations. A run of equal-height posts must
+ * remain distinct prisms. The sleeve cannot be cut using box strides. */
+export function cladPost(mesh: GalleryMesh, start: number, count: number): StockBox | undefined {
+  if (count <= 36 || count > 4096) return;
+  const core = readStockBox(mesh, start);
+  if (!core || start + count > mesh.indices.length) return;
+  const size = Math.max(core.halfWidth, core.halfLength);
+  if (Math.abs(core.halfWidth - core.halfLength) > 1e-4 || core.yMax - core.yMin < size * 2) return;
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
+  for (let i = start + 36; i < start + count; i++) {
+    const j = Number(mesh.indices[i]) * 3,
+      dx = Number(mesh.positions[j]) - core.x,
+      dz = Number(mesh.positions[j + 2]) - core.z;
+    const y = Number(mesh.positions[j + 1]);
+    if (
+      Math.min(Math.abs(y - core.yMin), Math.abs(y - core.yMax)) > 0.0001 ||
+      Math.hypot(dx, dz) > size * 2.6
+    )
+      return;
+    minX = Math.min(minX, dx);
+    maxX = Math.max(maxX, dx);
+    minZ = Math.min(minZ, dz);
+    maxZ = Math.max(maxZ, dz);
+  }
+  // Opposed overhangs distinguish a wrap from a batched neighbour.
+  if (Math.min(-minX, maxX, -minZ, maxZ) > size * 1.12) return core;
+}

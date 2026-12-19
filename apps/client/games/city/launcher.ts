@@ -71,7 +71,8 @@ export function launcher(host: {
       if (delta.panes) view?.burst(hit.point, delta.panes);
       if (delta.span) {
         view?.falling.admit(target, delta);
-        data.collapsedBays = String(Number(data.collapsedBays ?? 0) + 1);
+        const counter = delta.span.upright ? "collapsedColumns" : "collapsedBays";
+        data[counter] = String(Number(data[counter] ?? 0) + 1);
         data.fallingMembers = String(delta.debris.length);
       }
       if (delta.changed) {
@@ -131,7 +132,8 @@ export function launcher(host: {
     step(dt: number) {
       if (!host.walking()) equipped = false;
       reload = Math.max(0, reload - dt);
-      view?.falling.step(dt);
+      const landed = view?.falling.step(dt);
+      if (landed) data.toppledColumns = String(Number(data.toppledColumns ?? 0) + landed);
       if (!rocket) return;
       const hit = flyRocket(ground, rocket, dt);
       if (rocket.life <= 0) rocket = undefined;
@@ -160,6 +162,8 @@ export function launcher(host: {
         "buildingHits",
         "brokenPanes",
         "breachMs",
+        "toppledColumns",
+        "collapsedColumns",
         "collapsedBays",
         "fallingMembers",
       ])

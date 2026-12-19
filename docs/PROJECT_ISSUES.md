@@ -164,6 +164,13 @@ Playwright selected the new map and hit the theatre. Inspection showed a curved
 column sleeve surviving a pedestal hit. Verify positive removal of the rounded
 stock and its obstruction before considering that case covered.
 
+The theatre square checkpoint is e8ffaaf3a. The [upright replay](../apps/client/games/city/README.md#severed-uprights)
+now recovers the round core at every tier. All 47 targeted probes passed including
+a shallow impact, low severance, surviving adjacent support and crossing the cleared
+footprint. Playwright observed one release and waited for the toppling transition.
+The detached proxy uses the inscribed square. Its curved profile, collisions with
+other rubble and a multi-column progressive frame analysis remain outside this check.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

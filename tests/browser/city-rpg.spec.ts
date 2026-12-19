@@ -91,6 +91,11 @@ for (const [label, prefix, target] of [
       await page.keyboard.press("KeyV");
       await expect(canvas).toHaveAttribute("data-building-hits", "1", { timeout: 30000 });
       await expect(canvas).toHaveAttribute("data-rocket-contact", target);
+      if (target === "pin:Theatre") {
+        await expect(canvas).toHaveAttribute("data-collapsed-columns", "1");
+        await expect(canvas).toHaveAttribute("data-falling-members", /^[1-9]/);
+        await expect(canvas).toHaveAttribute("data-toppled-columns", /^[1-9]/, { timeout: 30000 });
+      }
       await page.screenshot({ path: info.outputPath(prefix + "-impact.png") });
       expect(errors).toEqual([]);
     },

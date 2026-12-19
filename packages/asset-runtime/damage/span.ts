@@ -1,6 +1,6 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
-import { readStockBox } from "./building-stock";
+import { cladPost, readStockBox } from "./building-stock";
 import {
   breachStock,
   stockDistance,
@@ -13,6 +13,8 @@ import {
 export interface LostSpan extends StockBox {
   /** First supported deck previously resting on this line, metres. */
   readonly deck: number;
+  /** A severed upright releases its own stock and trim, without an inferred deck failure. */
+  readonly upright?: true;
 }
 type Member = StockBox & { role: string; stock: string };
 const bears = new Set(["ExteriorWall", "WallPier", "BearingWall", "Column"]);
@@ -217,4 +219,58 @@ export function releaseSpan<T extends Member>(
     [q.w, (span.yMax - span.yMin) / 2, q.l],
     0.06,
   );
+}
+
+/** @param input - Unmodified material batches. @param hit - Local blast.
+ * @param signal - Worker cancellation. @returns The nearest severed column,
+ * with its cap allowance. The test uses a complete gap in the projected
+ * surviving vertical intervals. A corner chip leaves a continuous path
+ * through the post. A base shot can sever the foot just below the shaft.
+ * A full deck failure, when detected separately, takes precedence. */
+export function failedPost(
+  input: readonly GalleryMesh[],
+  hit: Breach,
+  signal?: AbortSignal,
+): LostSpan | undefined {
+  let nearest = Infinity,
+    post: LostSpan | undefined;
+  for (const mesh of input) {
+    signal?.throwIfAborted();
+    for (const r of mesh.surfaces ?? []) {
+      if (r.partType?.split(":")[1] !== "Column") continue;
+      const clad = cladPost(mesh, r.firstIndex, r.indexCount);
+      if (!clad && r.indexCount % 36) continue;
+      const end = r.firstIndex + (clad ? 36 : r.indexCount);
+      for (let i = r.firstIndex; i < end; i += 36) {
+        const box = clad ?? readStockBox(mesh, i);
+        if (!box) continue;
+        const d = stockDistance(box, hit.point),
+          w = Math.max(box.halfWidth, box.halfLength);
+        if (d >= hit.radius || d >= nearest || box.yMax - box.yMin < 2 * w) continue;
+        const cut = breachStock(
+          { ...box, role: "Column", stock: r.substance?.split(":")[1] ?? "unknown" },
+          hit,
+        );
+        let level = box.yMin;
+        for (const piece of [...cut].sort((a, b) => a.yMin - b.yMin)) {
+          if (piece.yMin - level > 1e-5) break;
+          level = Math.max(piece.yMax, level);
+        }
+        if (level >= box.yMax - 1e-5) continue;
+        // The core is inscribed inside the smallest section. Bound the
+        // detached finish by its axis and height, never by the entire facade.
+        nearest = d;
+        post = {
+          ...box,
+          deck: box.yMax,
+          upright: true,
+          yMin: box.yMin - 0.01,
+          yMax: box.yMax + (clad ? 3.4 : 2) * w,
+          halfWidth: w * (clad ? 2.45 : 1.55),
+          halfLength: w * (clad ? 2.45 : 1.55),
+        };
+      }
+    }
+  }
+  return post;
 }

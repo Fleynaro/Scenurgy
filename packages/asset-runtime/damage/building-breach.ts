@@ -1,9 +1,12 @@
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
-import { failedSpan, inSpan, releaseSpan, type LostSpan } from "./span";
+import { failedPost, failedSpan, inSpan, releaseSpan, type LostSpan } from "./span";
 import { readPane, shatters } from "./glazing";
-import { readStockBox } from "./building-stock";
+import { cladPost, readStockBox } from "./building-stock";
 import { breachStock, type Breach, type StockBox } from "./structural";
 
+// Ornament standing on a failed post has no independent bearing. Do not
+// propagate this loss horizontally across a lintel or canopy.
+const mouldings = new Set(["Capital", "Abacus", "Volute", "Fillet", "CapitalLeaf"]);
 type Surface = NonNullable<GalleryMesh["surfaces"]>[number];
 /** A replacement schedule for one occurrence. All distances are building local. */
 export interface BuildingDelta {
@@ -132,7 +135,9 @@ export function breachBuilding(
 ): BuildingDelta {
   if (!hit.point.every(Number.isFinite) || !(hit.radius > 0 && hit.radius <= 8))
     throw RangeError("Invalid breach");
-  const span = failedSpan(input, hit, signal);
+  const bay = failedSpan(input, hit, signal);
+  const post = failedPost(input, hit, signal);
+  const span = bay ?? post;
   let changed = 0,
     panes = 0,
     work = 0,
@@ -172,17 +177,36 @@ export function breachBuilding(
         throw RangeError("Invalid building range");
       const role = r.partType?.split(":")[1] ?? "Detail",
         stock = r.substance?.split(":")[1] ?? "unknown";
-      const stride = r.indexCount % 36 ? r.indexCount : 36;
+      const sleeve = role === "Column" ? cladPost(mesh, cursor, r.indexCount) : undefined;
+      const stride = sleeve || r.indexCount % 36 ? r.indexCount : 36;
       const end = cursor + r.indexCount;
       for (; cursor < end; cursor += stride) {
         if (++work > 50000) throw RangeError("Building member budget exceeded");
-        const source = stride === 36 ? readStockBox(mesh, cursor) : undefined;
+        const source = sleeve ?? (stride === 36 ? readStockBox(mesh, cursor) : undefined);
+        if (post && mouldings.has(role) && loose(mesh, cursor, stride, hit, post)) {
+          if (source) release({ ...source, stock });
+          edits.set(cursor, { count: stride, rest: [] });
+          continue;
+        }
+        // A rounded shaft includes its closed heart and a continuous
+        // skin under one address. Release both, or preserve both. Applying
+        // independent 36-index cuts to the skin corrupts the curved faces.
+        if (source && role === "Column") {
+          const centre = [source.x, (source.yMin + source.yMax) / 2, source.z] as const;
+          const detached = post && Math.abs(source.yMax - post.deck) < 1e-4 && inSpan(post, centre);
+          if (detached || (sleeve && bay && inSpan(bay, centre))) {
+            release({ ...source, stock });
+            edits.set(cursor, { count: stride, rest: [] });
+            continue;
+          }
+          if (sleeve) continue;
+        }
         if (!source) {
           const sheet =
             stride === 6 && (stock === "glass" || role === "WindowFrame" || role === "Spandrel");
           if (
             (sheet && shatters(readPane(mesh, cursor), hit.point, hit.radius)) ||
-            loose(mesh, cursor, stride, hit, span)
+            loose(mesh, cursor, stride, hit, bay)
           ) {
             if (sheet && stock === "glass") panes++;
             edits.set(cursor, { count: stride, rest: [] });
@@ -191,7 +215,7 @@ export function breachBuilding(
         }
         const member = { ...source, role, stock };
         const local = breachStock(member, hit);
-        const rest = span ? local.flatMap((piece) => releaseSpan(piece, span, release)) : local;
+        const rest = bay ? local.flatMap((piece) => releaseSpan(piece, bay, release)) : local;
         if (rest.length === 1 && rest[0] === member) continue;
         if (stock === "glass") panes++;
         if (!span && debris.length < 48) debris.push({ ...source, stock });
@@ -208,7 +232,11 @@ export function breachBuilding(
     for (const r of mesh.surfaces) {
       const first = writer.cursor,
         end = r.firstIndex + r.indexCount,
-        stride = r.indexCount % 36 ? r.indexCount : 36;
+        stride =
+          r.indexCount % 36 ||
+          (r.partType?.split(":")[1] === "Column" && cladPost(mesh, r.firstIndex, r.indexCount))
+            ? r.indexCount
+            : 36;
       for (let j = r.firstIndex; j < end; j += stride) {
         const cut = edits.get(j);
         if (!cut) writer.emit(j, stride);

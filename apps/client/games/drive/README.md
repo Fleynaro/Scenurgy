@@ -337,3 +337,7 @@ a barrier. Removing the occurrence also retires these candidates.
 Thin window frames and opaque spandrel quads use the same segment path.
 Aiming at a facade joint therefore reaches the weather screen before an
 inner window. Only released glass contributes to the pane count.
+
+For a rounded support with one combined surface interval, the [stock reader](../../../../packages/asset-runtime/damage/building-stock.ts)
+recovers the same inscribed heart for the obstruction and for fracture. Facet
+count or fluting changes no longer remove the post from the contact survey.

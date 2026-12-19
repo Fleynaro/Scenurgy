@@ -747,6 +747,40 @@ it.each([0, 1, 2] as const)(
     pose = walk(pose, -10.65, 6);
     pose = walk(pose, -10.65, 12);
     expect(walk(pose, -14, 12).y).toBeCloseTo(9.8);
+    // The fluted shaft, closed core and both caps must disappear as one
+    // stack without changing the next shaft across the public entrance.
+    const centre = -(24 * 0.96 * (1 - 0.65 / 6)) / 10;
+    const fire = (x: number) =>
+      flyRocket(ground, { point: [52 + x, 7.1, 71], velocity: [0, 0, -80], life: 1 }, 0.04);
+    const contact = fire(centre);
+    if (!contact) throw Error("No curved pillar");
+    const point = localImpact(item, contact.point);
+    expect(point[2]).toBeCloseTo(4 + (0.6 * 1.25 * 0.9) / 2, 4);
+    expect(breachBuilding(item.meshes, { point, radius: 0.11 }).span).toBeUndefined();
+    const cut = breachBuilding(item.meshes, { point, radius: 2.12 });
+    expect(cut.span?.upright).toBe(true);
+    expect(cut.debris.some((b) => b.yMax - b.yMin > 6)).toBe(true);
+    expect(
+      cut.meshes.flatMap((m) => m.surfaces ?? []).some((a) => a.part === "axis2.c0.shaft"),
+    ).toBe(false);
+    expect(measureBuilding(cut.meshes, true).bytes).toBeGreaterThan(0);
+    ground.replace({ center: { x: 0, z: 0 }, radius: 0, instances: [remnant(item, cut.meshes)] });
+    const motion = fallingStock(ground);
+    motion.admit(item, cut);
+    let landed = 0,
+      flat = false;
+    for (let i = 0; i < 480; i++) landed += motion.step(1 / 120);
+    expect(landed).toBe(1);
+    motion.present([0, 0], (_i, body) => {
+      if (body.h > 6) flat = Math.abs(body.pitch) === Math.PI / 2 && body.y >= 5.8;
+    });
+    expect(flat).toBe(true);
+    expect(fire(centre)).toBeUndefined();
+    expect(fire(-centre)?.building).toBe("drama");
+    const porch = standAt(ground, { ...at(centre, -4.75), y: 5.8, yaw: Math.PI });
+    if (!porch) throw Error("Lost porch");
+    expect(walk(porch, centre, -2.8).y).toBeCloseTo(5.8);
+
     ground.dispose();
   },
   30000,

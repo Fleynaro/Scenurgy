@@ -164,6 +164,7 @@ export class VectorGateway {
           if (!Array.isArray(delta.meshes) || !Array.isArray(delta.debris) ||
               (delta.span && (![delta.span.x,delta.span.z,delta.span.yMin,delta.span.yMax,
                 delta.span.halfWidth,delta.span.halfLength,delta.span.yaw,delta.span.deck].every(Number.isFinite) ||
+                (delta.span.upright!==undefined&&delta.span.upright!==true) ||
                 delta.span.halfWidth<=0 || delta.span.halfLength<=0 || delta.span.yMin>=delta.span.yMax)) ||
               delta.debris.length > 48 || !Number.isSafeInteger(delta.changed) || delta.changed < 0 ||
               !Number.isSafeInteger(delta.panes) || delta.panes < 0 || delta.panes > delta.changed ||

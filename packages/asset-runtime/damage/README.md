@@ -179,3 +179,15 @@ Individually addressed window-frame and spandrel quads also test their
 actual edges and face interiors. Only glass increments the released pane
 count. The [twisted hotel shot](../../../tests/integration/vector/building-walk.test.ts)
 covers a mullion at Near and the neighbouring glass at lower detail.
+
+### Detached uprights
+
+The [stock reader](building-stock.ts) recognizes a closed square heart followed
+by a concentric sleeve with matching upper and lower stations. It rejects a
+neighbouring column in the same interval. [Post failure](span.ts) checks
+vertical coverage after local subtraction. Only a gap through the full section
+can eject the nearest upright and its local capital. A clad shaft remains
+whole on a shallow chip. The inscribed heart supplies contact and debris
+dimensions. The curved outer margin is approximate. This covers one primary
+post per impulse and does not infer a deck collapse solely from one failed
+post. The independent measured bearing-line test takes precedence.

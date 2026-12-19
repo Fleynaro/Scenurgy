@@ -189,3 +189,16 @@ The [projectile](projectile.ts) requests additional sheet candidates from the
 [drive grid](../drive/README.md) and compares their two-sided triangle hit times
 with the solid and ground hits. A ray through the empty corner of an inclined
 glass panel must miss, even when it crosses the panel bounds.
+
+### Severed uprights
+
+The [fixed step](collapse.ts) gives a long detached post a rotational impulse.
+On first contact, gravity accelerates it about the foot using the inertia of a
+uniform rod. The presentation stops at horizontal and retires with the other
+temporary rubble. This does not model rubble collisions or change the ground.
+The [game test](../../../../tests/browser/city-rpg.spec.ts) waits for both
+the worker publication and the actual landing transition. The [walking test](../../../../tests/integration/vector/building-walk.test.ts)
+also verifies the neighbouring pillar, a small glancing hit and a clear passage
+after a low shot through the plinth.
+
+![The front column after toppling on the steps](square-impact.png)
