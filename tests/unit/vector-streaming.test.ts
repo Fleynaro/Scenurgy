@@ -178,7 +178,8 @@ describe("scene-local foliage atlas ownership", () => {
     expect(wallTexture?.hasAlpha).toBe(false);
     expect(wallTexture?.wrapV).toBe(Texture.WRAP_ADDRESSMODE);
     wall.dispose();
-    for (const step of create.sweep()) void step;
+    // Drain every incremental disposal before inspecting the surviving texture.
+    Array.from(create.sweep());
 
     const raw = texture.getInternalTexture();
     if (!raw) throw Error("Missing internal texture");
@@ -612,4 +613,36 @@ describe("nearest signed façade previews", () => {
     expect(drawn()).toEqual([[0, 15]]);
     expect(lookup("nearest-glass")?.isEnabled()).not.toBe(true);
   });
+});
+
+it("reuses untouched draws only at the identical occupied placement and replaces the pick owner",async()=>{
+ const {create,stream,drain,scene}=sceneForTest();
+ const glass=item("glass",0).meshes;
+ const source={...item("masonry",1),params:{interior:true}};
+ const wall=source.meshes[0];
+ if(!wall)throw Error("Missing test wall");
+ const first={...source,meshes:[...glass,wall]};
+ const original=install(frame(0,[first]),create);
+ const draw=original.templates.get(wall);
+ if(!draw)throw Error("No masonry");
+ const damaged={...first,meshes:[wall]};
+ const candidate=frame(0,[damaged]);
+ const ready=stream.prepare(Promise.resolve(candidate),original);
+ await Promise.resolve();
+ drain();
+ const updated=stream.commit(await ready);
+ expect(updated.templates.get(wall)).toBe(draw);
+ expect(updated.binding.get(draw)?.instances[0]).toBe(damaged);
+ expect(original.binding.get(draw)?.instances[0]).toBe(first);
+ expect(stream.stats?.overlapBytes).toBe(original.bytes);
+ drain();
+ const moved=frame(0,[{...damaged,yaw:1}]);
+ const pending=stream.prepare(Promise.resolve(moved),updated);
+ await Promise.resolve();
+ drain();
+ const rotated=stream.commit(await pending);
+ expect(rotated.templates.get(wall)).not.toBe(draw);
+ drain();
+ expect(draw.isDisposed()).toBe(true);
+ scene.dispose();
 });

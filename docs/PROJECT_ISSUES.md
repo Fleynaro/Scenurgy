@@ -185,6 +185,16 @@ central room, descends the dogleg stair and enters the bell vestibule at
 all three tiers. Reviewed two sets of HD views before and after the
 ceramic detail pass. The upper ornament and bell loft stay inaccessible.
 
+The cathedral checkpoint is 2b9b34240. [Sparse building replies](../apps/client/generation/breach-packet.ts)
+reduced returned buffers from 344260 to 115344 bytes on the three-storey
+apartment partition probe. The host still accounts for the complete remnant.
+All 87 targeted tests passed. The first Chromium attempt timed out at startup.
+The repeated three-shot Playwright test passed. A separate SwiftShader run
+at 920 by 566 measured 5210.8 and 3723.8 ms from contact to publication
+at 2.9 and 2.8 fps. This is slower than the earlier sample. Worker upload,
+host scheduling, shader waits and resident hardware still need profiling.
+The reduction in returned bytes alone makes no claim about frame rate.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

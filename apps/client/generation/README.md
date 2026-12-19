@@ -761,3 +761,17 @@ includes semantic ranges and the full backing stores. Terrain, mapped sheets,
 flow fields and horizon profiles are outside this operation. A rejected or
 aborted response has no authority over a live lease. Reproduce admission and
 malformed-channel cases with `npx vitest run tests/integration/vector/building-walk.test.ts`.
+
+The [breach transport](breach-packet.ts) encodes unchanged batches as
+monotone indices in the submitted occurrence. The worker first checks the
+entire result and transfers only rebuilt streams. The host resolves indices
+against the exact ticket source and validates the full reconstructed charge.
+A miss transfers zero buffers. Source data still travels to the worker in
+one scoped structured clone. There is no global damage cache.
+
+[Residency](residency.ts) keeps surviving GPU draws only for identical source
+geometry, occurrence order, provider, class, ID, immutable position and yaw.
+The new picking table points at the replacement occurrence. A rebase still
+updates retained world transforms. Test with `npx vitest run tests/unit/vector-streaming.test.ts tests/unit/vector-gateway.test.ts tests/integration/physics/drive-residency.test.ts tests/integration/vector/building-walk.test.ts`.
+The [RPG browser replay](../../../tests/browser/city-rpg.spec.ts) records
+the elapsed time between contact and committed visibility on each hit.

@@ -199,7 +199,15 @@ function* build(
       candidate &&
       prior &&
       prior.length === instances.length &&
-      prior.every((item, k) => item === instances[k])
+      prior.every((item, k) => {
+        const next = instances[k];
+        // An impact creates a new occurrence object. If its per-draw
+        // geometry and exact placement survived, only rebind picking.
+        // A changed pose or instance order still needs fresh matrices.
+        return item === next || (next?.params?.interior === true &&
+          next.at === item.at && next.yaw === item.yaw && next.id === item.id &&
+          next.providerId === item.providerId && next.classId === item.classId);
+      })
     ) {
       mesh = candidate;
       retained.push(mesh);
@@ -560,7 +568,9 @@ export class WindowStream {
     const { window: next, departed, retained } = job.ready;
     const dx = job.from.origin[0] - next.origin[0],
       dz = job.from.origin[1] - next.origin[1];
-    for (const mesh of retained) {
+    // Local building edits leave the observer origin unchanged. Skip a
+    // synchronous world-matrix rebuild for every other draw in the city.
+    if (dx || dz) for (const mesh of retained) {
       mesh.position.x += dx;
       mesh.position.z += dz;
       // freezeWorldMatrix() recomputes once even for a frozen mesh. An

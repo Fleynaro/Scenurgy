@@ -1,6 +1,7 @@
 import type { DriveGround } from "../../../apps/client/games/drive/contact";
 import { flyRocket, localImpact } from "../../../apps/client/games/city/projectile";
 import { fallingStock } from "../../../apps/client/games/city/collapse";
+import { packBreach, restoreBreach } from "../../../apps/client/generation/breach-packet";
 import { measureBuilding } from "../../../apps/client/generation/packet";
 import { remnant } from "../../../apps/client/games/drive/building-contact";
 import { breachBuilding, cladPost } from "@scenurgy/asset-runtime";
@@ -1152,3 +1153,41 @@ it.each([0, 1, 2] as const)(
   },
   25000,
 );
+
+it("returns only touched buffers but charges and binds the complete remnant", async () => {
+  const { item, ground } = await fixture(0.41, false, 0);
+  const src = structuredClone(item.meshes);
+  const miss = packBreach(src, breachBuilding(src, { point: [-100, 10, -10], radius: 1 }));
+  expect(miss.transfers).toHaveLength(0);
+  const same = src[0];
+  if (!same) throw Error("No stock on the occupied packet");
+  const repeated = [same, same];
+  const repeatedReply = packBreach(repeated, { ...miss.output, meshes: repeated });
+  expect(repeatedReply.output.meshes).toEqual([0, 1]);
+  expect(repeatedReply.transfers).toHaveLength(0);
+  const identical = restoreBreach(item.meshes, miss.output);
+  expect(identical.delta.meshes.every((m, i) => m === item.meshes[i])).toBe(true);
+  const cut = breachBuilding(src, { point: [2.68, 2.1, 5.41 - 4.55], radius: 1.75 });
+  const full = measureBuilding(cut.meshes, true);
+  const patch = packBreach(src, cut);
+  const bytes = (buffers: readonly ArrayBuffer[]) =>
+    buffers.reduce((sum, b) => sum + b.byteLength, 0);
+  const sent = bytes(patch.transfers),
+    all = bytes(full.transfers);
+  expect(sent).toBeGreaterThan(0);
+  expect(sent).toBeLessThan(all);
+  const wire = structuredClone(patch.output, { transfer: patch.transfers });
+  expect(patch.transfers.every((b) => b.byteLength === 0)).toBe(true);
+  const restored = restoreBreach(item.meshes, wire);
+  expect(restored.bytes).toBe(full.bytes);
+  expect(restored.delta.meshes.some((m) => item.meshes.includes(m))).toBe(true);
+  expect(restored.delta.meshes.some((m) => !item.meshes.includes(m))).toBe(true);
+  expect(item.meshes.every((m) => m.positions.byteLength > 0)).toBe(true);
+  expect(measureBuilding(restored.delta.meshes, true).bytes).toBe(full.bytes);
+  for (const meshes of [[0, 0], [1, 0], [1.5], [src.length], [1, wire.meshes[0], 2]]) {
+    expect(() => restoreBreach(item.meshes, { ...wire, meshes })).toThrow();
+  }
+  expect(() => restoreBreach(item.meshes, { ...wire, changed: 0, panes: 0 })).toThrow();
+  console.info("Apartment wall reply buffers", { all, sent });
+  ground.dispose();
+}, 20000);

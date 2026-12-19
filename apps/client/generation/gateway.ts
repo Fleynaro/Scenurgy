@@ -5,9 +5,10 @@ import { Telemetry } from "@scenurgy/telemetry";
 import { ComputePool } from "../compute/compute-pool";
 import type { ComputeWorkerPort } from "../compute/compute-pool";
 import { telemetryOptions } from "../diagnostics/telemetry-config";
-import type { BuildingDelta, Breach } from "@scenurgy/asset-runtime";
+import { restoreBreach } from "./breach-packet";
+import type { Breach } from "@scenurgy/asset-runtime";
 import type { BreachWork, PageWork } from "./generation.worker";
-import { measureBuilding, readPacket, packetBytes, PAGE_BYTE_BUDGET_MESSAGE } from "./packet";
+import { readPacket, packetBytes, PAGE_BYTE_BUDGET_MESSAGE } from "./packet";
 import type { Packet, PacketSky, Stamp } from "./packet";
 import { pageKey, visiblePages, windowBounds } from "./window";
 
@@ -159,20 +160,7 @@ export class VectorGateway {
         key: "breach/" + target.id, priority: 3, portable: true,
         reserveBytes: 3 * LIMITS.pageBytes, input, signal,
         decode(value) {
-          if (!value || typeof value !== "object") throw Error("Missing building replacement");
-          const delta = value as BuildingDelta;
-          if (!Array.isArray(delta.meshes) || !Array.isArray(delta.debris) ||
-              (delta.span && (![delta.span.x,delta.span.z,delta.span.yMin,delta.span.yMax,
-                delta.span.halfWidth,delta.span.halfLength,delta.span.yaw,delta.span.deck].every(Number.isFinite) ||
-                (delta.span.upright!==undefined&&delta.span.upright!==true) ||
-                delta.span.halfWidth<=0 || delta.span.halfLength<=0 || delta.span.yMin>=delta.span.yMax)) ||
-              delta.debris.length > 48 || !Number.isSafeInteger(delta.changed) || delta.changed < 0 ||
-              !Number.isSafeInteger(delta.panes) || delta.panes < 0 || delta.panes > delta.changed ||
-              delta.debris.some((b:BuildingDelta["debris"][number]) => typeof b.stock !== "string" ||
-                ![b.x,b.z,b.yMin,b.yMax,b.halfWidth,b.halfLength,b.yaw].every(Number.isFinite) ||
-                b.halfWidth <= 0 || b.halfLength <= 0 || b.yMax <= b.yMin))
-            throw Error("Invalid building replacement");
-          return {delta, bytes:measureBuilding(delta.meshes,false).bytes};
+          return restoreBreach(target.meshes,value);
         }
       });
       ok = true;

@@ -14,6 +14,7 @@ import type { Breach } from "@scenurgy/asset-runtime";
 import type { Instance } from "@scenurgy/generation-pack";
 import { measureBuilding, readPacket, buffers, streetFrontFits } from "./packet";
 import type { Packet, Stamp } from "./packet";
+import { packBreach } from "./breach-packet";
 import { prepareChannels } from "./channels";
 import { intersects } from "./window";
 
@@ -202,8 +203,10 @@ async function fracture(id: number, work: BreachWork, signal: AbortSignal) {
     const { breachBuilding } = await import("@scenurgy/asset-runtime");
     signal.throwIfAborted();
     measureBuilding(work.meshes, true);
-    const output = breachBuilding(work.meshes, work.hit, signal);
-    const { transfers } = measureBuilding(output.meshes, true);
+    const delta = breachBuilding(work.meshes, work.hit, signal);
+    const { output, transfers } = packBreach(work.meshes, delta);
+    span.setAttribute("building.edited_members", delta.changed);
+    span.setAttribute("building.reply_buffer_bytes", transfers.reduce((sum, t) => sum + t.byteLength, 0));
     self.postMessage({ kind: "compute.completed", version: 1, id, output }, transfers);
     ok = true;
   } catch {

@@ -15,6 +15,11 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
   await canvas.focus();
   await page.keyboard.press("KeyQ");
   await expect(canvas).toHaveAttribute("data-rpg", "ready", { timeout: 15000 });
+  const record = async () => {
+    const ms = Number(await canvas.getAttribute("data-breach-ms"));
+    expect(ms).toBeGreaterThan(0);
+    info.annotations.push({ type: "contact-to-publication-ms", description: String(ms) });
+  };
   const capture = async (name: string) => {
     const path = info.outputPath(name + ".png");
     await page.screenshot({ path });
@@ -23,11 +28,13 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
   await capture("sight");
   await page.keyboard.press("KeyV");
   await expect(canvas).toHaveAttribute("data-building-hits", "1", { timeout: 20000 });
+  await record();
   await expect(canvas).toHaveAttribute("data-rocket-contact", "pin:East");
   expect(Number(await canvas.getAttribute("data-broken-panes"))).toBeGreaterThan(0);
   await expect(canvas).toHaveAttribute("data-rpg", "ready", { timeout: 15000 });
   await page.keyboard.press("KeyV");
   await expect(canvas).toHaveAttribute("data-building-hits", "2", { timeout: 20000 });
+  await record();
   await expect(canvas).toHaveAttribute("data-rpg", "ready", { timeout: 15000 });
   await expect(canvas).toHaveAttribute("data-rockets", "2");
   await expect(canvas).toHaveAttribute("data-collapsed-bays", "1");
@@ -53,6 +60,7 @@ test("fires through the walk-up facade and strikes stock behind it", async ({ pa
     .toBeGreaterThan(0.18);
   await page.keyboard.press("KeyV");
   await expect(canvas).toHaveAttribute("data-building-hits", "3", { timeout: 20000 });
+  await record();
   await expect(canvas).toHaveAttribute("data-collapsed-bays", "2", { timeout: 10000 });
   expect(Number(await canvas.getAttribute("data-falling-members"))).toBeGreaterThan(0);
   await capture("collapse");
