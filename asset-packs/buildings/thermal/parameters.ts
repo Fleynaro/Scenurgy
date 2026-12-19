@@ -17,6 +17,7 @@ const halls = {
   fence: toggle("Perimeter panels", true),
   gateOpen: toggle("Gate starts open", false),
   services: range("Equipment bay coverage", 0.84),
+  receiving: range("Covered deliveries and storage", 0),
   pipework: range("Ground pipework", 0.86),
   racks: range("Overhead runs", 3, 0, 5, 1),
 };
@@ -88,6 +89,7 @@ export function thermalPins(seed: number, region: "american" | "russia", cost: n
     smoke: pct(0.35 + sample(22) * 0.59),
     steam: pct(0.38 + sample(23) * 0.58),
     services: pct(0.23 + 0.32 * cost + 0.38 * sample(25)),
+    receiving: pct(0.35 + cost * 0.23 + sample(27) * 0.38),
     pipework: pct(0.45 + 0.5 * sample(26)),
     variation: pct(0.45 * sample(24)),
   });

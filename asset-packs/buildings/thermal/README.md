@@ -18,6 +18,12 @@ A plan at (0,0) faces +Z in metres. +Y is up; positive yaw turns +Z towards +X. 
 | Appearance | `soviet`, `modern` and `victorian` mix details; `cladding`, `abandonment`, `glazing`, `glassOpacity` describe service buildings. `interior` enables actual rooms at Near, `cutaway` lifts hall roofs for inspection, `seed` selects deterministic variation.              |
 | Emission   | `smoke`, `shade` (white to grey) and `drift` are unit visual controls. A zero rate omits the outlet. Geometry, contact and the worker have no clock dependency.                                                                                                           |
 
+## Receiving court
+
+Where a hall frontage leaves a free rectangle next to the inner road, city-generated stations can add a covered deliveries court. The opening faces the road; the interior line holds strapped stacks on pallets and cable reels on chocks. The open unloading strip meets the road slab at its actual elevation. The planner tests the hall, wings and pipe-rack band before admitting the court. No shed is fitted by shrinking a working lane or moving a hall. The local stock seed, available frontage and editable `receiving` coverage (0-1) determine the covered area and stored objects. Zero keeps historical standalone models unchanged. This is native visual stock, not a logistics simulation.
+
+World Editor on Windows, Mid/HD: [whole district with the clear loading approach](receiving-district.jpg), [inside the fully stocked west court, seed 1](receiving-west.jpg) and [the opposite side of the works, seed 6](receiving-east.jpg). Both are generated, not manually placed sample assets. The [regression](../../../tests/integration/vector/thermal-receiving.test.ts) checks rendered stock against actual compound dimensions, a completely occupied lot, the working lane, and the original circulation across two different generated plants.
+
 ## Apron and pipework
 
 The apron joins the inner service loop to the entrance; separate `services`

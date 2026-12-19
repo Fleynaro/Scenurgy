@@ -1,3 +1,4 @@
+import { receivingYard } from "./receiving";
 import { serviceApron } from "./apron";
 import { pipeYard } from "./pipe-yard";
 import type { Draft } from "../houses/draft";
@@ -21,6 +22,7 @@ export function yard(d: Draft, plan: Plan, p: Thermal) {
   });
   serviceApron(d, plan, p);
   pipeYard(d, plan, p);
+  receivingYard(d, plan, p);
   if (p.racks) rack(d, plan, p);
   if (!p.fence) return;
   const inset = 0.9,
