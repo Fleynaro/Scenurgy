@@ -75,9 +75,12 @@ function aperture(
   const mid = centre(cut),
     bands = ["sill", "jamb", "crown", "jamb"] as const;
   const n = y.lod === 0 ? 4 : y.lod === 1 ? 2 : 1;
-  const rimInset = (p: Vec3) =>
-    add(p, minus(mid, p), 0.044 / Math.max(0.25, Math.hypot(...minus(p, mid))));
-  const glassAt = (p: Vec3) => add(rimInset(p), out, -0.032);
+  // The survey describes the pane itself, not the surrounding machined rebate.
+  // Grow the pressure socket outward around this contour; shaving the glass to
+  // fit the gasket instead loses up to 14% of its visible projected area.
+  const rebateAt = (p: Vec3) =>
+    add(add(p, minus(p, mid), 0.034 / Math.max(0.25, Math.hypot(...minus(p, mid)))), out, 0.009);
+  const glassAt = (p: Vec3) => add(p, out, 0.011);
   const corners: Vec3[][] = [];
   for (let j = 0; j < 4; j++) {
     const c = need(cut[j]),
@@ -95,8 +98,10 @@ function aperture(
     const current = need(corners[j]),
       next = need(corners[(j + 1) % 4]);
     for (let k = 0; k <= n; k++) {
-      const a = need(current[k]),
-        b = k === n ? need(next[0]) : need(current[k + 1]);
+      const ca = need(current[k]),
+        cb = k === n ? need(next[0]) : need(current[k + 1]);
+      const a = rebateAt(ca),
+        b = rebateAt(cb);
       const o = need(bound[j]),
         p = need(bound[(j + 1) % 4]),
         role = need(bands[j]),
@@ -111,8 +116,8 @@ function aperture(
       const toward = minus(mid, mix(a, b, 0.5));
       // The bulkhead stock flares into a dark machined race. Only its perimeter
       // carries this dark rubber: the middle remains optically open to outside.
-      const ga = glassAt(a),
-        gb = glassAt(b);
+      const ga = glassAt(ca),
+        gb = glassAt(cb);
       y.faceOf(
         id + ".reveal",
         "jamb",
@@ -389,9 +394,9 @@ function apronFittings(y: TowerStock) {
   };
   for (const s of [-1, 1]) {
     const uid = root + ".visor." + (s < 0 ? "port" : "starboard") + ".apron";
-    bands.forEach(([deg, w, low, hi], i) =>
-      render(s, deg, w, low, hi, uid + ".illuminator." + String(i), true),
-    );
+    bands.forEach(([deg, w, low, hi], i) => {
+      render(s, deg, w, low, hi, uid + ".illuminator." + String(i), true);
+    });
     for (const [angle, num, pitch] of [
       [22.0, 3, 1.72],
       [64.1, 8, 1.54],
@@ -519,12 +524,22 @@ function throatBacking(h: number): number {
   return h < 1.09 ? 4.75 : 4.75 - (Math.min(h, 2.4) - 1.09) * 0.516;
 }
 
+/** Shared outer extremities of the two lateral glazing bands, in source-room metres. The port band uses negative x and the starboard band positive x; sill and header are wall boundaries, not the clear aperture itself. Fairings use these same datums. */
+export const bridgeFlankOutline = Object.freeze({
+  x: 7.735,
+  minZ: 1.87,
+  maxZ: 5.345,
+  sill: 0.935,
+  header: 2.065,
+});
+
 /** Starboard and port projecting viewing bays: three genuinely transparent
  * trapezoids forming an up/down/up group on each outer wall. These are at ±7.73m,
  * NOT on the side of the central nave at ±4.68m. Open room volume connects them. */
 function flank(y: TowerStock, s: number) {
   const label = s < 0 ? "port" : "starboard",
     id = root + ".wing." + label;
+  const frame = bridgeFlankOutline;
   const n: Vec3 = [s, 0, 0];
   const p = (x: number, h: number, z: number): Vec3 => [s * x, h, z];
   const inset: PointMap = (v) => add(v, n, -0.19);
@@ -541,17 +556,17 @@ function flank(y: TowerStock, s: number) {
       const a = need(clears[j]);
       return need(a[e]) + (need(a[e + 2]) - need(a[e])) * f;
     };
-    return [1.87, (edge(0, 1) + edge(1, 0)) / 2, (edge(1, 1) + edge(2, 0)) / 2, 5.345];
+    return [frame.minZ, (edge(0, 1) + edge(1, 0)) / 2, (edge(1, 1) + edge(2, 0)) / 2, frame.maxZ];
   };
-  const lower = borders(0.935),
-    upper = borders(2.065);
+  const lower = borders(frame.sill),
+    upper = borders(frame.header);
   for (let j = 0; j < clears.length; j++) {
     const [lb, rb, lt, rr] = need(clears[j]);
     const bound: Quad = [
-      p(7.735, 0.935, need(lower[j])),
-      p(7.735, 0.935, need(lower[j + 1])),
-      p(7.735, 2.065, need(upper[j + 1])),
-      p(7.735, 2.065, need(upper[j])),
+      p(frame.x, frame.sill, need(lower[j])),
+      p(frame.x, frame.sill, need(lower[j + 1])),
+      p(frame.x, frame.header, need(upper[j + 1])),
+      p(frame.x, frame.header, need(upper[j])),
     ];
     aperture(
       y,
@@ -570,10 +585,10 @@ function flank(y: TowerStock, s: number) {
     [7.71, 0],
     [7.31, 0.69],
     [7.15, 0.81],
-    [7.735, 0.935],
+    [frame.x, frame.sill],
   ];
   const cap: readonly Pair[] = [
-    [7.735, 2.065],
+    [frame.x, frame.header],
     [7.65, 2.34],
     [6.91, 2.4],
   ];
@@ -584,7 +599,12 @@ function flank(y: TowerStock, s: number) {
     for (let k = 1; k < seq.length; k++) {
       const [x0, h0] = need(seq[k - 1]),
         [x1, h1] = need(seq[k]);
-      const q: Quad = [p(x0, h0, 1.87), p(x0, h0, 5.345), p(x1, h1, 5.345), p(x1, h1, 1.87)];
+      const q: Quad = [
+        p(x0, h0, frame.minZ),
+        p(x0, h0, frame.maxZ),
+        p(x1, h1, frame.maxZ),
+        p(x1, h1, frame.minZ),
+      ];
       doubleSkin(
         y,
         id + "." + name + "." + String(k),
@@ -606,7 +626,7 @@ function flank(y: TowerStock, s: number) {
     wallStrip(y, name + ".nave", [s * 4.68, zThroat], [s * 4.81, zShoulder], 0, 2.4, [s * 0.18, f]);
     wallStrip(y, name + ".face", [s * 4.81, zShoulder], [s * 6.85, zShoulder], 0, 2.4, [0, f]);
     wallStrip(y, name + ".pilaster", [s * 6.85, zShoulder], [s * 6.85, z], 0, 2.4, [s, 0]);
-    wallStrip(y, name + ".return", [s * 6.85, z], [s * 7.735, z], 0, 2.34, [0, f]);
+    wallStrip(y, name + ".return", [s * 6.85, z], [s * frame.x, z], 0, 2.34, [0, f]);
     // The source has a trapezoidal shoulder framing each side-alcove
     // opening. Set its outer contour behind the glazing, not through the bay.
     if (y.lod < 2) {
@@ -626,8 +646,8 @@ function flank(y: TowerStock, s: number) {
       );
     }
   };
-  edge(1.87, false);
-  edge(5.345, true);
+  edge(frame.minZ, false);
+  edge(frame.maxZ, true);
   throat(y, id + ".foreArch", 0.6, 1.2, s);
   throat(y, id + ".aftArch", 6.0, 6.6, s);
 }

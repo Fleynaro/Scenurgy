@@ -54,7 +54,7 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
     includeInteriors: true,
     bayOpening: 57,
   });
-  expect(all.facts["Mounted rooms"]).toBe(3);
+  expect(all.facts["Mounted rooms"]).toBe(4);
   const cameras = all.cameraLocations ?? [];
   expect(cameras.map((camera) => camera.id)).toEqual([
     "forebay",
@@ -62,6 +62,10 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
     "aftbay-approach",
     "aftbay-context",
     "bridgeDeck",
+    "bridgeDeck-bow",
+    "bridgeDeck-exterior",
+    "portBridgeDeck",
+    "portBridgeDeck-bow",
   ]);
   for (const { id, eye, target, owners } of cameras) {
     const parts = all.meshes
@@ -73,11 +77,14 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
     // Rooms do not share an axis: the waist mouth visibly faces +X.
     const forwardAxis = id.startsWith("aftbay") ? 0 : 2;
     expect(
-      (target[forwardAxis] - eye[forwardAxis]) * (id.startsWith("aftbay-") ? -1 : 1),
+      (target[forwardAxis] - eye[forwardAxis]) *
+        (id.startsWith("aftbay-") || id.endsWith("-exterior") ? -1 : 1),
     ).toBeGreaterThan(0);
   }
-  const mounted = all.meshes.filter((m) => /^(forebay|aftbay|bridgeDeck)\./.test(m.part));
-  for (const prefix of ["forebay", "aftbay", "bridgeDeck"])
+  const mounted = all.meshes.filter((m) =>
+    /^(forebay|aftbay|bridgeDeck|portBridgeDeck)\./.test(m.part),
+  );
+  for (const prefix of ["forebay", "aftbay", "bridgeDeck", "portBridgeDeck"])
     expect(mounted.some((m) => m.part.startsWith(prefix + ".") && m.indices.length > 0)).toBe(true);
   const [plain, far, bareFar] = await Promise.all([
     buildVenatorInspection({ lod: "mid", includeInteriors: false, bayOpening: 57 }),
@@ -92,7 +99,9 @@ it("keeps the side hangar at every LOD; only optional decks and their cameras sw
       "aftbay-approach",
       "aftbay-context",
     ]);
-    expect(ship.meshes.filter((m) => /^(forebay|bridgeDeck)\./.test(m.part))).toHaveLength(0);
+    expect(
+      ship.meshes.filter((m) => /^(forebay|bridgeDeck|portBridgeDeck)\./.test(m.part)),
+    ).toHaveLength(0);
     expect(ship.meshes.filter((m) => m.part.startsWith("aftbay.")).length).toBeGreaterThan(0);
   }
   expect(far.meshes).toEqual(bareFar.meshes);
@@ -139,12 +148,14 @@ it("looks through the installed dorsal and lateral mouths rather than through hu
     expect(blocked(seen, [115, 12.33, z], [1, 0, 0], 4)).toBe(false);
   // The forward viewport is glazing, not a cosmetic dark hull plate.
   // At this theatre seat height the pane is the only visible obstruction.
-  const eye = [24.25, 162.5, -146.3] as const;
-  const glazing = open.meshes.filter(
-    (mesh) => mesh.part.startsWith("bridgeDeck.") && (mesh.opacity ?? 1) < 0.93,
-  );
-  expect(blocked(glazing, eye, [0, 0, 1], 0.8)).toBe(true);
-  expect(blocked(seen, eye, [0, 0, 1], 0.8)).toBe(false);
+  for (const id of ["bridgeDeck", "portBridgeDeck"] as const) {
+    const eye = [id === "bridgeDeck" ? 24.12 : -23.88, 162.53, -146.62] as const;
+    const glazing = open.meshes.filter(
+      (mesh) => mesh.part.startsWith(id + ".") && (mesh.opacity ?? 1) < 0.93,
+    );
+    expect(blocked(glazing, eye, [0, 0, 1], 1.05)).toBe(true);
+    expect(blocked(seen, eye, [0, 0, 1], 1.05)).toBe(false);
+  }
   // A lower downward ray still terminates on the independently supplied deck.
   const deck = seen.filter((mesh) => mesh.part.startsWith("forebay."));
   expect(blocked(deck, [1.7, -9, 232.3], [0, -1, 0], 0.12)).toBe(true);

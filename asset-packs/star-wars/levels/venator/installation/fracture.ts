@@ -190,6 +190,7 @@ const roomAnchors = {
   forebay: ["hull"],
   aftbay: ["starboardWing"],
   bridgeDeck: ["starboardPod"],
+  portBridgeDeck: ["portPod"],
 } as const satisfies Record<string, readonly ShellPart[]>;
 export type VenatorRoom = keyof typeof roomAnchors;
 

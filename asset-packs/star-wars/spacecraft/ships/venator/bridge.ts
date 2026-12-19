@@ -1,6 +1,8 @@
 import type { Vec3 } from "@scenurgy/contracts";
 import { aft, bow, down, inside, out, up } from "../cruiser/mesh";
 import type { Paint, Skin } from "./skin";
+import { pairedBridgeDatum } from "./mounts";
+import { pairedFlankCollar, pairedVisorCollar } from "./pod-bridge";
 
 /** A ruled skin patch. The U and V axes follow its first and last edges. */
 type Quad = readonly [Vec3, Vec3, Vec3, Vec3];
@@ -376,6 +378,7 @@ const direction = [
 /** @param d - Target tower. @param lower - Beginning rail. @param upper - Ending rail.
  * @param paint - Skin finish. @param detail - Optional face dressing in its own UV frame.
  * @param aperture - Substitute the forward wall with an actual open visor frame.
+ * @param skip - Courses reserved for a fitted visor's real surround.
  */
 function tier(
   d: Drawing,
@@ -384,10 +387,12 @@ function tier(
   paint: Paint,
   detail?: (wall: Quad, axis: Vec3, i: number) => void,
   aperture?: (wall: Quad) => void,
+  skip?: ReadonlySet<number>,
 ): void {
   const bottom = corners(lower),
     top = corners(upper);
   for (const [i, axis] of direction.entries()) {
+    if (skip?.has(i)) continue;
     const j = (i + 1) % 8;
     const a = bottom[i],
       b = bottom[j],
@@ -407,12 +412,13 @@ function tier(
 /** @param d - One reflected pod. @param deck - Deck whose horizontal plate is visible.
  * @param paint - Roof finish. Split the clipped outline into a rectangle and two
  * trapezoidal end plates with a common edge and no overlapping roof facets.
+ * @param normal - +Y for the weather deck; -Y for an occupied pod's undertray.
  */
-function roofCap(d: Drawing, deck: Deck, paint: Paint): void {
+function roofCap(d: Drawing, deck: Deck, paint: Paint, normal: Vec3 = up): void {
   const [a, b, c, e, f, g, h, i] = corners(deck);
-  d.face(paint, up, i, c, e, h);
-  d.face(paint, up, a, b, c, i);
-  d.face(paint, up, h, e, f, g);
+  d.face(paint, normal, i, c, e, h);
+  d.face(paint, normal, a, b, c, i);
+  d.face(paint, normal, h, e, f, g);
 }
 
 /** @param d - One pylon. @param q - Inclined outer wall. @param axis - Face normal hint.
@@ -638,13 +644,38 @@ function roofFittings(d: Drawing): void {
   }
 }
 
+/** The old side and bevel panels near the nose must not point into angled
+ * observation windows. Build only the original stern and trimmed straight
+ * cheek stock; rounded surround skin replaces the omitted front segments.
+ * @param d - One positive capsule reflected by its writer.
+ * @param low - Old lower visor tier. @param high - Old upper visor tier.
+ */
+function surveyedVisor(d: Drawing, low: Deck, high: Deck) {
+  const reserved = new Set([2, 3, 4, 5, 6]);
+  tier(d, low, high, "trench", (q, n, i) => glazing(d, q, n, i), undefined, reserved);
+  const a = corners(low),
+    b = corners(high);
+  const z = pairedBridgeDatum.sideWindowAftZ;
+  for (const i of [2, 6] as const) {
+    // At i=2 the cheek runs aft→fore; at i=6 it runs in reverse.
+    const j = i === 2 ? 3 : 7;
+    const c = (p: Vec3): Vec3 => [p[0], p[1], z];
+    const q: Quad = i === 2 ? [a[i], c(a[j]), c(b[j]), b[i]] : [c(a[i]), a[j], b[j], c(b[i])];
+    const n = direction[i];
+    d.face("trench", n, ...q);
+    glazing(d, q, n, i);
+    pairedFlankCollar(d, i === 2 ? 1 : -1, a[i][0], low[0], high[0]);
+  }
+  pairedVisorCollar(d, a, b);
+}
+
 /** @param d - One observation head.
  * @param fit - Optional semantic selection and glass interface for the installed pod.
  * At nominal scale, the 134-m deck overhangs its pylon both fore and aft.
  */
 function commandPod(d: Drawing, fit?: PodFit): void {
   const mount: Deck = [151, 24, 11, -249, -194, 4],
-    shelf: Deck = [155.7, 24, 15.3, -278, -147, 4.6];
+    shelf: Deck = [pairedBridgeDatum.trayY, 24, 15.3, -278, -147, 4.6];
   const lower: Deck = [160, 24, 16.4, -280, -145.4, 5.0],
     glassFoot: Deck = [161.2, 24, 15.5, -279.3, -146, 4.8];
   const visor: Deck = [164.1, 24, 15.5, -279.3, -146, 4.8],
@@ -671,25 +702,30 @@ function commandPod(d: Drawing, fit?: PodFit): void {
   });
   if (d.level < 2) tier(d, lower, glassFoot, "shell");
   fit?.use("visor");
-  tier(
-    d,
-    d.level === 2 ? lower : glassFoot,
-    visor,
-    "trench",
-    (q, n, i) => {
-      glazing(d, q, n, i);
-    },
-    fit?.open
-      ? (q) => {
-          // Leave only the two side jambs. The existing glazing and its decorative
-          // strips would otherwise hide the fitted module's actual forward panes.
-          const margin = (q[0][0] - q[1][0] - fit.width) / (2 * (q[0][0] - q[1][0]));
-          mark(d, "steel", bow, q, 0, margin, 0, 1, 0);
-          mark(d, "steel", bow, q, 1 - margin, 1, 0, 1, 0);
-        }
-      : undefined,
-  );
+  if (fit?.paired) surveyedVisor(d, glassFoot, visor);
+  else
+    tier(
+      d,
+      d.level === 2 ? lower : glassFoot,
+      visor,
+      "trench",
+      (q, n, i) => {
+        glazing(d, q, n, i);
+      },
+      fit?.open
+        ? (q) => {
+            // Leave only the two side jambs. The existing glazing and its decorative
+            // strips would otherwise hide the fitted module's actual forward panes.
+            const margin = (q[0][0] - q[1][0] - fit.width) / (2 * (q[0][0] - q[1][0]));
+            mark(d, "steel", bow, q, 0, margin, 0, 1, 0);
+            mark(d, "steel", bow, q, 1 - margin, 1, 0, 1, 0);
+          }
+        : undefined,
+    );
   fit?.use("pod");
+  // The pit well never opens into the neck: close the fitted support tray
+  // under the entire upper head, safely below the room's finished underside.
+  if (fit?.paired) roofCap(d, shelf, "slate", down);
   if (d.level < 2) tier(d, visor, cornice, "ash");
   tier(d, d.level === 2 ? visor : cornice, roof, "shell");
   roofCap(d, roof, "pale");
@@ -706,6 +742,7 @@ export function bridge(m: Skin): void {
 
 interface PodFit {
   readonly open: boolean;
+  readonly paired?: boolean;
   readonly width: number;
   readonly use: (component: "pod" | "visor" | "pylon" | "foundation") => void;
 }

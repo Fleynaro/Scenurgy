@@ -16,6 +16,9 @@ export interface VenatorRefitParameters extends VenatorParameters {
   /** The composite hull reserves the starboard socket even when other rooms are absent.
    * Omit for historical standalone shell recipes; these keep their shallow reveal. */
   readonly reserveSideHangar?: boolean;
+  /** Replace the forward visor of both heads in the isolated gallery composition.
+   * Omit for older pre-cut hull recipes; these retain their one legacy socket. */
+  readonly pairedBridge?: boolean;
   /** Depth of the dock pocket in 1000-unit drawing metres, before length scaling. */
   readonly ventralRecess: number;
   /** Transverse moving stiffeners down each leaf. */ readonly doorRibs: number;
@@ -27,6 +30,7 @@ export const refitDefaults = {
   ...defaults,
   includeInteriors: false,
   reserveSideHangar: false,
+  pairedBridge: false,
   ventralRecess: 9,
   doorRibs: 24,
   keelMarkings: true,
@@ -63,7 +67,7 @@ export function decodeVenatorRefitParameters(input: unknown): VenatorRefitParame
       "Invalid Venator refit setting",
     );
   }
-  function toggle(key: "includeInteriors" | "keelMarkings" | "reserveSideHangar") {
+  function toggle(key: "includeInteriors" | "keelMarkings" | "reserveSideHangar" | "pairedBridge") {
     const value = Object.hasOwn(fields, key) ? fields[key] : refitDefaults[key];
     if (typeof value !== "boolean") reject(key);
     return value;
@@ -86,6 +90,7 @@ export function decodeVenatorRefitParameters(input: unknown): VenatorRefitParame
     includeInteriors: toggle("includeInteriors"),
     ...(toggle("reserveSideHangar") && { reserveSideHangar: true }),
     keelMarkings: toggle("keelMarkings"),
+    ...(toggle("pairedBridge") && { pairedBridge: true }),
     ventralRecess: measurement("ventralRecess"),
     doorRibs: measurement("doorRibs"),
   };

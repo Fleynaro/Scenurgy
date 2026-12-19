@@ -35,11 +35,9 @@ small fittings (4,966 / 3,624 / 720 room triangles; 13 / 12 / 9 material draws);
 ![View through the waist opening](side-hangar-approach.jpg)
 ![View from the fitted landing deck out into space](side-hangar-inside.jpg)
 
-**Generate interiors** still adds the previously available dorsal main
-hangar and command bridge on Near/Mid only. The new starboard installation
-does not rebuild those rooms. Physical character boarding and a connection
-to the standalone corridors are not part of this visual installation.
-
+**Generate interiors** adds the dorsal main hangar and the two detailed
+command bridges on Near/Mid. These are inspection mounts, not character
+boarding or traversable links to the standalone crew spine.
 
 ### Side doors in Models
 
@@ -58,3 +56,47 @@ For the three views below the camera stayed at **Starboard hangar approach**.
 The [side-doors tests](../../../../../tests/integration/assets/venator-side-doors.test.ts)
 cast through the actual triangles in the open, part-open and closed positions at
 every LOD and check that reversal returns each plate to its exact starting pose.
+
+### Two surveyed command bridges
+
+Select **Republic flight deck** or turn on **Parameters → Generate interiors**.
+In **Camera locations** choose **Twin command towers · exterior**, **Port bridge**,
+**Starboard bridge**, or the two **bow view** cameras. The latter stand behind
+real glazing, looking along the foredeck. At Far, or with the option off, the
+ship retains its compact exterior heads instead of transparent holes or rooms.
+
+The common [standalone room](../replacement-bridge/README.md) is built once
+per detail tier. [Both mounts](../../../spacecraft/ships/venator/mounts.ts)
+rotate it 180° about Y so both front visors face +Z without mirroring the
+equipment. The reference origins in the finished upper pods are
+`(±24,159.88,−150.98)` in 1,000 m hull coordinates. Local stretches of
+`(1.50,1.45,1.00)` use the available width and preserve the pits; bridge
+height stretches above the same 44 m base as the towers. The new port is not
+on the tower shaft beneath the upper head.
+
+[Outer metal collars](../../../spacecraft/ships/venator/pod-bridge.ts) replace
+the old bow panel and both short side segments of each head. The four returns
+use the true fore and flank outlines of the room: nine panes face fore and
+three on each flank. Nothing renders a second opaque visor inside the
+bridge. The side hangar, door controls, dorsal shutter drive and pylon
+envelope remain independent. Rooms keep independent picks and detach with
+their respective supports. Their polished PBR materials are retained; the
+standalone planar reflection pass is not used in the carrier projection.
+
+At the default dimensions with interiors, the Windows Babylon model used
+141,262 triangles and 123 draws (Near), 77,844 / 88 (Mid). Far stayed 5,768
+triangles and 38 draws, with its permanent starboard bay and exterior heads.
+
+![Towers with both fitted forward belts](twin-command-towers.jpg)
+![Foredeck below the command island](twin-command-towers-context.jpg)
+![View from the central walkway of the left tower](twin-port-interior.jpg)
+![View from the central walkway of the right tower](twin-starboard-interior.jpg)
+![Looking ahead through the left visor](twin-port-bow.jpg)
+![Looking ahead through the right visor](twin-starboard-bow.jpg)
+
+[Geometry checks](../../../../../tests/integration/assets/venator-paired-bridge.test.ts)
+measure the real aft throat, all side and forward panes, and the two bow
+cameras against mounted triangle streams. The
+[Models browser checks](../../../../../tests/browser/venator.spec.ts)
+also capture the viewpoints and require that the camera options appear
+only when the corresponding rooms are generated.

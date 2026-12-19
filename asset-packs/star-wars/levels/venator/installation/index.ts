@@ -11,20 +11,27 @@ import {
 } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import type { LevelOccurrence } from "../../shared/assembly";
+import { metres } from "../../../spacecraft/ships/cruiser/mesh";
 import previous from "../../../spacecraft/ships/venator/gallery";
-import { venatorMounts, type VenatorMount } from "../../../spacecraft/ships/venator/mounts";
+import {
+  pairedBridgeMount,
+  venatorMounts,
+  type VenatorMount,
+} from "../../../spacecraft/ships/venator/mounts";
 import {
   decodeVenatorRefitParameters,
   refitDefaults,
   refitRanges,
   venatorRefitDesign,
+  type VenatorRefitParameters,
 } from "../../../spacecraft/ships/venator/refit";
 import type { VenatorRoom } from "./fracture";
 import { installRoom } from "./placement";
 import { flightDeckDoors } from "./shutters";
 import { starboardBayDoors } from "./side-doors";
 import { buildVenatorInspectionHull } from "./hull";
-import { bridgeStudy, flightStudy } from "../study";
+import { bridgeFrames } from "../replacement-bridge/cameras";
+import { flightStudy } from "../study";
 
 export { installRoom };
 export type { ShipInstallFrame } from "./placement";
@@ -73,7 +80,7 @@ const refitFields: readonly GalleryField[] = [
     kind: "toggle",
     key: "includeInteriors",
     label: "Generate interiors",
-    help: "Add the dorsal main hangar and command bridge at Near/Mid detail. The starboard side hangar is already installed on every ship.",
+    help: "Add the dorsal main hangar and both surveyed command bridges at Near/Mid detail. The starboard side hangar is already installed on every ship.",
     group: "Interiors",
   },
 ];
@@ -142,9 +149,9 @@ function residentSize(draws: readonly GalleryMesh[], lod: 0 | 1 | 2) {
  * @returns Mounted geometry and optional, geometry-owned inspection location. */
 function installed(
   id: VenatorRoom,
-  room: LevelOccurrence,
+  room: Pick<LevelOccurrence, "meshes" | "construction">,
   mount: VenatorMount,
-  stage: GalleryStage,
+  stage: Pick<GalleryStage, "camera">,
   label: string,
   description: string,
 ) {
@@ -153,7 +160,14 @@ function installed(
     position: mount.position,
     rotation: [0, Math.sin(angle), 0, Math.cos(angle)] as const,
   };
-  const meshes = installRoom(room.meshes, id, { localScale: mount.scale, pose });
+  const meshes = installRoom(room.meshes, id, { localScale: mount.scale, pose }).map((draw) => {
+    // The standalone study may carry one local floor mirror. A full flight
+    // asset shares neither that camera nor its single plane, so it only keeps
+    // the authored PBR finish. No texture reflects from ship-space y=0.
+    if (!("planarReflection" in draw)) return draw;
+    const { planarReflection: _localOnly, ...solid } = draw;
+    return solid;
+  });
   // Apply local scaling before rotating the eye and target, as for room vertices.
   const point = ([x, y, z]: Vec3) =>
     applyPose([x * mount.scale[0], y * mount.scale[1], z * mount.scale[2]], pose);
@@ -202,7 +216,7 @@ function installed(
         fov: 0.97,
       }
     : undefined;
-  return { id, meshes, parts: room.construction.parts, camera, approach, flank };
+  return { id, meshes, parts: room.construction.parts, camera, approach, flank, point };
 }
 
 /** @param input - Validated Models assignments, also accepted as sparse overrides.
@@ -218,10 +232,15 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
   const lod = name === "near" ? 0 : name === "mid" ? 1 : 2;
   const requested = decodeVenatorRefitParameters({ ...parameters, design: venatorRefitDesign });
   const enabled = requested.includeInteriors && lod !== 2;
-  const adjusted = { ...requested, includeInteriors: enabled, reserveSideHangar: true };
+  const adjusted = {
+    ...requested,
+    includeInteriors: enabled,
+    reserveSideHangar: true,
+    pairedBridge: enabled,
+  };
   const exterior = await buildVenatorInspectionHull(lod, adjusted, Number(seed));
 
-  const rooms = await buildInteriors(lod, venatorMounts(adjusted), enabled);
+  const rooms = await buildInteriors(lod, adjusted, enabled);
   const sideDoors = starboardBayDoors(adjusted, lod);
   const dorsal = flightDeckDoors(adjusted);
   const meshes = [...exterior.meshes, ...rooms.flatMap((room) => room.meshes), ...sideDoors.meshes];
@@ -245,9 +264,37 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
     mechanisms: { ...dorsal, controls: [...dorsal.controls, sideDoors.control] },
     ...(fracture && { fracture }),
     presentation: "space" as const,
-    cameraLocations: rooms.flatMap(({ camera, approach, flank }) =>
-      [camera, approach, flank].filter((c): c is GalleryCameraLocation => c !== undefined),
-    ),
+    cameraLocations: rooms.flatMap((room) => {
+      const { camera, approach, flank } = room;
+      const views = [camera, approach, flank].filter((c): c is GalleryCameraLocation => !!c);
+      if (camera && (room.id === "bridgeDeck" || room.id === "portBridgeDeck")) {
+        views.push({
+          ...camera,
+          id: room.id + "-bow",
+          label: camera.label + " · bow view",
+          description: "At the centre pane, looking over the ship's foredeck and out into space.",
+          // From the back of the bridge a ray to the bow drops below the sill.
+          // Move forward to the viewing ledge so the actual centre pane clears it.
+          eye: room.point([0.03, 1.92, -3.08]),
+          target: metres(adjusted, [0, 30, 452]),
+          fov: 0.91,
+        });
+        if (room.id === "bridgeDeck") {
+          views.push({
+            ...camera,
+            id: "bridgeDeck-exterior",
+            label: "Twin command towers · exterior",
+            description: "Outside the command island, facing the twin fitted panoramic visors.",
+            // Align just above the glazing from the foredeck side. Far below
+            // the sills the observer sees only the pods' opaque undersides.
+            eye: metres(adjusted, [47, 44 + (122 * adjusted.bridgeHeight) / 100, -49]),
+            target: metres(adjusted, [0, 44 + (115 * adjusted.bridgeHeight) / 100, -156]),
+            fov: 0.62,
+          });
+        }
+      }
+      return views;
+    }),
     meshes,
     facts: {
       ...exterior.facts,
@@ -260,6 +307,7 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
       "Resident bytes": bytes,
       "Mounted rooms": rooms.length,
       "Starboard hangar": "Installed in side waist",
+      "Command bridges": enabled ? "Port + starboard, in upper pods" : "Closed exterior shells",
       Interiors: enabled
         ? "Mounted"
         : requested.includeInteriors
@@ -269,11 +317,8 @@ export async function buildVenatorInspection(input: GalleryValues = {}) {
   };
 }
 
-async function buildInteriors(
-  lod: 0 | 1 | 2,
-  mounts: ReturnType<typeof venatorMounts>,
-  decks: boolean,
-) {
+async function buildInteriors(lod: 0 | 1 | 2, parameters: VenatorRefitParameters, decks: boolean) {
+  const mounts = venatorMounts(parameters);
   // One side bay, fixed to its machined opening at every distance. The Far
   // module keeps the aperture, working floor and back wall without fine stock.
   const { buildVenatorAftHangar, buildVenatorMainHangar } = await import("../hangars");
@@ -287,10 +332,13 @@ async function buildInteriors(
     "On the landing deck below the command island, looking out through the starboard waist.",
   );
   if (!decks || lod === 2) return [bay];
-  const { buildVenatorBridge } = await import("../bridge");
+  const { buildVenatorReplacementBridge } = await import("../replacement-bridge");
+  // Generate one procedural room at the requested detail and mount it twice.
+  // Immutable material and index buffers are shared; transformed positions,
+  // normals, picks and fracture support are separate for each physical pod.
   const [main, bridge] = await Promise.all([
     buildVenatorMainHangar(lod, { shutters: false }),
-    buildVenatorBridge(lod),
+    buildVenatorReplacementBridge({ lod }),
   ]);
   return [
     installed(
@@ -305,10 +353,18 @@ async function buildInteriors(
     installed(
       "bridgeDeck",
       bridge,
-      mounts.bridge,
-      bridgeStudy(bridge.c, false),
-      "Command bridge",
-      "From the centre walkway, looking forward across the crew pits.",
+      pairedBridgeMount(parameters, 1),
+      { camera: bridgeFrames["forward-glazing"] },
+      "Starboard bridge",
+      "Inside the upper starboard command pod, looking forward across the recessed stations.",
+    ),
+    installed(
+      "portBridgeDeck",
+      bridge,
+      pairedBridgeMount(parameters, -1),
+      { camera: bridgeFrames["forward-glazing"] },
+      "Port bridge",
+      "Inside the upper port command pod, looking forward across the recessed stations.",
     ),
   ];
 }
@@ -316,7 +372,7 @@ async function buildInteriors(
 export const venatorInspectionCard: GalleryBuilder = {
   ...previous,
   description:
-    "Inspect the permanent starboard side hangar below the command island. Dorsal flight deck and bridge interiors are optional.",
+    "Inspect the permanent starboard side hangar below the command island. The dorsal flight deck and both upper bridge interiors are optional.",
   fields,
   previewImage: new URL("../../../spacecraft/ships/venator/refit-flight.jpg", import.meta.url).href,
   previousSettings: [

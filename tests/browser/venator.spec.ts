@@ -35,7 +35,7 @@ test("Venator-class Star Destroyer renders seven views and rebuilds its scarlet 
   const inspectTab = page.getByRole("button", { name: "Inspect", exact: true });
   const facts = page.locator(".model-details dl > div");
   await inspectTab.click();
-  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("3");
+  await expect(facts.filter({ hasText: "Mounted rooms" }).locator("dd")).toHaveText("4");
   await params.click();
   await mounted.uncheck();
   expect(await rebuild()).toBeLessThan(open);
@@ -82,9 +82,17 @@ test("Venator cameras navigate only resident installed rooms", async ({ page }, 
   }
   await meshLod.selectOption("near");
   await expect(counter).toHaveAttribute("data-triangles", "46898", { timeout: 45_000 });
-  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Open hangar" });
-  await expect(cameras.locator("option")).toHaveCount(6, { timeout: 45_000 });
-  for (const location of ["forebay", "aftbay", "bridgeDeck"]) {
+  await page.getByLabel("Preset", { exact: true }).selectOption({ label: "Republic flight deck" });
+  await expect(cameras.locator("option")).toHaveCount(10, { timeout: 45_000 });
+  for (const location of [
+    "forebay",
+    "aftbay",
+    "bridgeDeck-exterior",
+    "bridgeDeck",
+    "bridgeDeck-bow",
+    "portBridgeDeck",
+    "portBridgeDeck-bow",
+  ]) {
     await cameras.selectOption(location);
     await ready();
     await expect(canvas).toHaveAttribute("data-camera-location", location);

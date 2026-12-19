@@ -48,11 +48,13 @@ const edition = {
   assemblyCount: 7,
 };
 
-/** @param m - Complete exterior. Open only the forward starboard viewport,
- * not its twin across the ship or the bevels around the fitted glass. */
+/** @param m - Complete exterior. V2's reserved inspection pair has real
+ * spaces behind both front belts. Historical direct builds can retain their
+ * one rectangular starboard socket without changing the saved recipe. */
 function towers(m: RefitSkin) {
   commandIsland(m, (side) => ({
-    open: side > 0 && m.fitted,
+    open: side > 0 && m.fitted && !m.params.pairedBridge,
+    paired: m.fitted && m.params.pairedBridge === true,
     width: venatorSockets.bridge.width,
     use(component) {
       switch (component) {

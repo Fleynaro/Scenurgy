@@ -43,10 +43,54 @@ export const waistBack = venatorDatums.aft[0] + venatorSockets.aft.depth / 2 - 2
 export interface VenatorMount {
   /** Finished floor centre in physical ship metres. */ readonly position: Vec3;
   /** Dimensionless local XYZ stretch relative to the reference ship. */ readonly scale: Vec3;
-  /** Front bearing in degrees about +Y. */ readonly yaw: 0 | 90;
+  /** Front bearing in degrees about +Y. */ readonly yaw: 0 | 90 | 180;
 }
 
 type Dimensions = Pick<VenatorParameters, "length" | "beam" | "bridgeHeight">;
+
+/** Surveyed room dimensions are independent of the ship's historical stock
+ * bridge socket. The source faces -Z, and has width 16.48 m, visor at about
+ * z=-4.75 and most aft closure at z=18.91. Both upper capsule centres are
+ * 24 m off-axis in the nominal vessel, without parity-flipping the interior.
+ * The plate face of the unmodified head is z=-146. Register the glazing
+ * just inside it and reserve enough vertical clearance for the recessed pits
+ * above the Y=155.7 undertray. The room occupies only the forward part of
+ * each very long head: tower, aft equipment and roof remain genuine hull. */
+export const pairedBridgeDatum = {
+  x: 24,
+  floorY: 159.88,
+  z: -150.98,
+  /** Local room stretch in nominal drawing space; the ship sliders apply afterwards. */
+  scale: [1.5, 1.45, 1],
+  /** Stern wall is z=-169.89 after the half turn; retain 2.11 m aft clearance. */
+  aftLimit: -172,
+  /** Pod lower structural tray below all occupied pits. */
+  trayY: 155.7,
+  /** Forward edge of the outer belt's old side cheeks at z=-150.8. Start the new collar
+   * behind that bend so outer visor facets are also unobstructed. */
+  openingAftZ: -152.65,
+  /** Aft boundary of the separate side throat, 0.775 m astern of its
+   * matching 5.345 m finish edge. Holds three trapezoidal sidelights. */
+  sideWindowAftZ: -157.1,
+} as const;
+
+/** @param room - Point in the measured room's right-handed metre frame.
+ * @param side - Port (-1) or starboard (+1) tower. Both rooms face forward.
+ * @returns Nominal hull drawing point (before effective beam/length/rake). */
+export function pairedBridgeDrawingPoint([x, y, z]: Vec3, side: -1 | 1): Vec3 {
+  const d = pairedBridgeDatum;
+  return [side * d.x - x * d.scale[0], d.floorY + y * d.scale[1], d.z - z * d.scale[2]];
+}
+
+/** @param p - Scaled ship controls.
+ * @param side - Stable tower occurrence, never an interior mirror.
+ * @returns World-space origin and anisotropic fit for the standalone bridge. */
+export function pairedBridgeMount(p: Dimensions, side: -1 | 1): VenatorMount {
+  const [x, y, z] = metres(p, pairedBridgeDatum.scale);
+  const k = p.bridgeHeight / 100;
+  const [cx, cy, cz] = pairedBridgeDrawingPoint([0, 0, 0], side);
+  return { position: metres(p, [cx, 44 + (cy - 44) * k, cz]), scale: [x, y * k, z], yaw: 180 };
+}
 
 /** @param p - Validated exterior proportions, shared with the skin writer.
  * @returns Physical mounts. The paired pylons stretch above their common

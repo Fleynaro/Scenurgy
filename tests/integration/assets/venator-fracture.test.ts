@@ -171,7 +171,21 @@ it.each(["near", "mid", "far"])(
           (!supports || supports.every((p) => index.has(p) && p !== part)),
       ),
     ).toBe(true);
-    expect(Buffer.byteLength(JSON.stringify(fracture))).toBeLessThan(1024 * 1024);
+    // Keep the original hull/hangars bounded independently of the two new
+    // optional installations. Each full owner table is capped, and so is
+    // their aggregate; no contact or pick range is omitted to pass.
+    const bytes = (table: unknown) => Buffer.byteLength(JSON.stringify(table));
+    const inPort = (part: string) => part.startsWith("portBridgeDeck.");
+    const inStarboard = (part: string) => part.startsWith("bridgeDeck.");
+    expect(
+      bytes({
+        ...fracture,
+        components: components.filter(({ part }) => !inPort(part) && !inStarboard(part)),
+      }),
+    ).toBeLessThan(1024 * 1024);
+    expect(bytes(components.filter(({ part }) => inPort(part)))).toBeLessThan(1280 * 1024);
+    expect(bytes(components.filter(({ part }) => inStarboard(part)))).toBeLessThan(1280 * 1024);
+    expect(bytes(fracture)).toBeLessThan(3 * 1024 * 1024);
     // Verify that each load path reaches the same hull, including small
     // mounted fittings. A cycle would leave free-floating parts after loss.
     for (const component of components) {
@@ -194,10 +208,12 @@ it.each(["near", "mid", "far"])(
       ).toBe(true);
       expect(owners.has("aftbay.deck.base")).toBe(true);
     } else {
-      const pane = profile(fracture, "bridgeDeck.bridge.visor.bay.0.pane");
+      const pane = profile(fracture, "bridgeDeck.bridge.shell.visor.centre.glass");
+      const twinPane = profile(fracture, "portBridgeDeck.bridge.shell.visor.centre.glass");
       expect(pane.breakaway).toBe(true);
       expect(pane.dent ?? 0).toBe(0);
       expect(pane.supports).toEqual(["starboardPod"]);
+      expect(twinPane.supports).toEqual(["portPod"]);
       expect(pane.thickness).toBeLessThan(profile(fracture, "forebay.deck.base").thickness);
       expect(index.has("aftbay.gate.field")).toBe(false);
       expect(pane.toughness).toBeLessThan(profile(fracture, "aftbay.deck.base").toughness);
@@ -291,6 +307,9 @@ it("cuts the live Gallery refit, picks through the opening and releases only the
   expect(
     session.meshes.some((m) => m.surfaces?.some((r) => r.part.startsWith("bridgeDeck."))),
   ).toBe(false);
+  expect(
+    session.meshes.some((m) => m.surfaces?.some((r) => r.part.startsWith("portBridgeDeck."))),
+  ).toBe(true);
   for (const { mesh } of release.changed) {
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
     expect(mesh.indices.every((i) => 3 * i < mesh.positions.length)).toBe(true);

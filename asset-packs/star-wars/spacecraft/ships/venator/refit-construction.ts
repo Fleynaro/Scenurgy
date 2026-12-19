@@ -11,7 +11,15 @@ import { drives } from "./drives";
 import { section } from "./loft";
 import { waistRise } from "./refit-profile";
 import { slots } from "./materials";
-import { mountedAft, venatorMounts, venatorSockets, venatorDatums, waistBack } from "./mounts";
+import {
+  mountedAft,
+  pairedBridgeDatum,
+  pairedBridgeMount,
+  venatorDatums,
+  venatorMounts,
+  venatorSockets,
+  waistBack,
+} from "./mounts";
 import { leafEdge, takeUp, upperStations, well } from "./refit-deck";
 import type { VenatorRefitParameters } from "./refit-parameters";
 import { local, refitParts, socketNames } from "./refit-skin";
@@ -132,12 +140,20 @@ function contacts(p: VenatorRefitParameters): ColliderRecipe[] {
       [cx + 10, elevation(151), -197],
     );
     const part = s < 0 ? "portPod" : "starboardPod";
-    const aftLimit =
-      p.includeInteriors && s > 0
+    const paired = p.includeInteriors && p.pairedBridge === true;
+    const aftLimit = paired
+      ? pairedBridgeDatum.aftLimit
+      : p.includeInteriors && s > 0
         ? venatorDatums.bridge[2] - venatorSockets.bridge.depth / 2
         : -146;
     box(part, "stock", [cx - 14, elevation(156), -274], [cx + 14, elevation(168), aftLimit]);
-    if (p.includeInteriors && s > 0) {
+    if (paired) {
+      // The room's measured floor minus its deepest well is Y=157.27 and
+      // its projector crown reaches Y=164.36 in drawing space. Exterior
+      // stock is above/below those limits, not a solid proxy for the room.
+      box(part, "crown", [cx - 12, elevation(165.3), aftLimit], [cx + 12, elevation(168), -146.45]);
+      box(part, "foot", [cx - 12, elevation(156), aftLimit], [cx + 12, elevation(156.7), -146.45]);
+    } else if (p.includeInteriors && s > 0) {
       // Leave clearance for the raised floor and lower console recesses,
       // not simply a rectangular hole at the glass surface.
       box(part, "crown", [cx - 11, elevation(165.2), aftLimit], [cx + 11, elevation(168), -146]);
@@ -174,7 +190,8 @@ function attachments(p: VenatorRefitParameters): AttachmentPort[] {
   if (!p.includeInteriors) return ports;
   const mounts = venatorMounts(p);
   for (const name of ["main", "aft", "bridge"] as const) {
-    const { position, yaw } = mounts[name];
+    const { position, yaw } =
+      name === "bridge" && p.pairedBridge ? pairedBridgeMount(p, 1) : mounts[name];
     ports.push({
       id: local(name + "Mount"),
       part: local(name === "main" ? "hangar" : name === "aft" ? "waistFrame" : "starboardPod"),
@@ -184,8 +201,24 @@ function attachments(p: VenatorRefitParameters): AttachmentPort[] {
       tolerance: 0.001,
       pose: {
         position,
-        rotation: yaw === 90 ? [0, Math.SQRT1_2, 0, Math.SQRT1_2] : origin.rotation,
+        rotation:
+          yaw === 180
+            ? [0, 1, 0, 0]
+            : yaw === 90
+              ? [0, Math.SQRT1_2, 0, Math.SQRT1_2]
+              : origin.rotation,
       },
+    });
+  }
+  if (p.pairedBridge) {
+    ports.push({
+      id: local("portBridgeMount"),
+      part: local("portPod"),
+      contract: starKey(socketNames.bridge),
+      version: 1,
+      required: true,
+      tolerance: 0.001,
+      pose: { position: pairedBridgeMount(p, -1).position, rotation: [0, 1, 0, 0] },
     });
   }
   return ports;
@@ -228,9 +261,7 @@ export function refitConstruction(p: VenatorRefitParameters): AssetConstruction 
       level,
       // At fleet distance the bank's fascia and flange details are omitted.
       // Its eight shafts, central spine and turret proxy owners remain individually addressable.
-      exactParts: refitParts
-        .filter((c) => level < 2 || c.id !== "engines")
-        .map((c) => local(c.id)),
+      exactParts: refitParts.filter((c) => level < 2 || c.id !== "engines").map((c) => local(c.id)),
       ports: ports.map((c) => c.id),
       deviation:
         ((limit.deviation * p.length) / 1000) * Math.max(1, p.beam / 100, p.bridgeHeight / 100),
