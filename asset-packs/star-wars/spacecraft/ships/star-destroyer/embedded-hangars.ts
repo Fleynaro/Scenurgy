@@ -64,6 +64,15 @@ export function mountImperialHangars(
         part: rename(m.part),
         fractureStatic: true,
         positions: mounted(m.positions, side, scale),
+        // The donor's receiver is an upward local floor at zero, while both
+        // installed decks are at the same negative Y beneath the ship. Share
+        // one live plane: never sample a reflection from the world origin.
+        ...(m.planarReflection && {
+          planarReflection: {
+            ...m.planarReflection,
+            y: dockPoint(side, [0, m.planarReflection.y, 0], scale)[1],
+          },
+        }),
         ...(m.normals && { normals: mounted(m.normals, side, scale, true) }),
         ...(surfaces && { surfaces }),
         ...(!powered && (m.unlit || m.emission)
@@ -103,10 +112,10 @@ export function mountImperialHangars(
         id: "mb2-port-threshold",
         label: "Port hangar: inside the doorway",
         description:
-          "On the dock floor looking diagonally out, across the portal lining and the shared keel well.",
-        eye: dockPoint(side, [12, 2.1, 13], scale),
-        target: dockPoint(side, [-9, 5, 0.2], scale),
-        fov: 1.03,
+          "Beside the port deck, looking along the wall cladding to the rounded opening and the shared keel well.",
+        eye: dockPoint(side, [-12.65, 2.24, 14.7], scale),
+        target: dockPoint(side, [-18.9, 4.15, 0.35], scale),
+        fov: 0.98,
         owners: [witness],
       });
   }

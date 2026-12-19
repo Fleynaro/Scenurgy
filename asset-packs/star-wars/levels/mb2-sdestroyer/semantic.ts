@@ -15,6 +15,16 @@ const local = (s: string) => parseLocalId(s, "");
 const materialPrefix = "star-wars:mb2-structure-";
 const rotation = [0, 0, 0, 1] as const;
 const kinds = {
+  "refit-panel": "coated-steel",
+  "refit-panel-muted": "coated-steel",
+  "refit-shoulder": "alloy",
+  "refit-gasket": "alloy",
+  "refit-deck-joint": "alloy",
+  "refit-deck-edge": "alloy",
+  "refit-polished-deck": "alloy",
+  "refit-deck-plate": "alloy",
+  "refit-diffuser": "diffuser",
+  "refit-blue": "diffuser",
   apron: "alloy",
   plate: "alloy",
   grate: "alloy",

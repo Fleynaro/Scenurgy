@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { GallerySurfaceIndex } from "@scenurgy/asset-runtime";
-import { availableCameraLocations } from "@scenurgy/asset-sdk";
+import { availableCameraLocations, galleryPlanarReflection } from "@scenurgy/asset-sdk";
 import type { Vec3 } from "@scenurgy/contracts";
 import { buildFlight } from "../../../asset-packs/star-wars/spacecraft/flight";
 import { construction } from "../../../asset-packs/star-wars/spacecraft/ships/star-destroyer/construction";
@@ -37,6 +37,15 @@ it.each(["near", "mid", "far"] as const)(
         owner = "mb2Hangar." + label;
       const draws = model.meshes.filter((m) => m.part === owner);
       expect(draws.length).toBeGreaterThan(0);
+      // A room-local receiver left at zero is valid on the donor but wrong on
+      // the ship. Check the actual mounted indexed faces, not a copied hint.
+      const receivers = draws.filter((m) => m.planarReflection);
+      expect(receivers.length).toBeGreaterThan(0);
+      for (const draw of receivers) {
+        const mirror = galleryPlanarReflection(draw);
+        expect(mirror?.y).toBeCloseTo(-28 * scale);
+        expect(mirror?.strength).toBeGreaterThan(0);
+      }
       expect(draws.reduce((sum, m) => sum + m.indices.length / 3, 0)).toBeLessThanOrEqual(count);
       expect(draws.every((m) => m.surfaces?.every((s) => s.part.startsWith(owner + ".")))).toBe(
         true,

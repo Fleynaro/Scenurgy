@@ -34,6 +34,10 @@ test("Imperial Star Destroyer exposes both ventral MB2 interiors in one resident
         ),
     );
     await canvas.screenshot({ path: info.outputPath(id + ".png") });
+    // Ship the same action frame without the model-browser chrome.
+    const save = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save PNG", exact: true }).click();
+    await (await save).saveAs(info.outputPath(id + "-scene.png"));
     if (id === "mb2-hangar-pair")
       await page.screenshot({ path: info.outputPath("imperial-models.png") });
   }

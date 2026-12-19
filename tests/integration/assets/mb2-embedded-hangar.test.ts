@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GalleryMesh } from "@scenurgy/asset-sdk";
 import { buildMb2EmbeddedHangar, mb2EmbeddedHangarSize } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/embedded-hangar";
-import { measuredFactoryLights } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/factory-lights";
-import { metresPerUnit } from "../../../asset-packs/star-wars/levels/mb2-sdestroyer/layout";
 import type { Vec3 } from "@scenurgy/contracts";
 
 const base="mb2Hangar.port";
@@ -40,17 +38,14 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
     const owners=names(west.meshes),strips=[...owners].filter(s=>s.includes(".hangar-strip.west.")&&s.endsWith(".lens"));
     expect(strips.length).toBe(5);
     expect([...owners].filter(s=>s.includes(".catwalk.deck.")).length).toBe(3);
-    expect([...owners].filter(s=>s.includes(".factory-light.") && s.endsWith(".mast")).length).toBe(4);
+    expect([...owners].filter(s=>s.includes(".cladding.") && s.endsWith(".hatch-header")).length).toBe(3);
     expect([...owners].some(s=>s.includes(".cargo.c0264."))).toBe(true);
     expect([...owners].some(s=>s.includes(".cargo.c0268."))).toBe(false); // original workroom, not the hangar
     for(const s of names(other.meshes))expect(owners.has(s)).toBe(false);
     expect(west.meshes[0]!.positions).toEqual(other.meshes[0]!.positions);
-    for(const [i,lamp] of measuredFactoryLights(metresPerUnit,[1040,8,-2376]).entries()) {
-      const p=west.lights[i]!;
-      expect(p.id).toBe(base+lamp.id.slice("structure".length)+".practical");
-      expect(Math.abs(p.at[0]+lamp.at[2])).toBeLessThan(1); // optical centre, not the foot datum
-      expect(Math.abs(p.at[2]-lamp.at[0])).toBeLessThan(1);
-    }
+    expect(west.lights.map(l=>l.id)).toEqual([base+".light.main",base+".light.aperture"]);
+    expect(west.lights[0]).toMatchObject({at:[0,15.8,20],range:65});
+    expect(west.lights[0]!.intensity).toBeGreaterThan(600);
   });
 
   it.each([0,1,2] as const)("tier %s: an open approach, deep visible rear wall, floor and roof",lod=>{
@@ -73,6 +68,46 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
     }
   });
 
+  it.each([0,1,2] as const)("tier %s: emits an actually round enclosure without closing the approach",lod=>{
+    const room=levels[lod]!;
+    const mesh=room.meshes.find(m=>m.material.endsWith("-refit-diffuser"))!;
+    const ranges=mesh.surfaces!.filter(r=>r.part.endsWith(".mouth.glass-diffuser"));
+    const corners=new Set<string>();
+    for(const range of ranges)for(let i=range.firstIndex;i<range.firstIndex+range.indexCount;i++) {
+      const a=3*mesh.indices[i]!,x=Math.abs(mesh.positions[a]!),h=mesh.positions[a+1]!;
+      if(x>14.26&&x<14.96&&h>11.25&&h<11.97)corners.add(x.toFixed(5)+"/"+h.toFixed(5));
+    }
+    expect(corners.size).toBeGreaterThanOrEqual(lod===2?2:4);
+    expect(mesh.emission).toBeGreaterThan(1.7);
+    // Outer corner return is really opaquely blocked. Just below that
+    // corner both renders and clearance volumes still have open air.
+    expect(ray(room.meshes,[14.92,11.89,-.5],2)).toBeLessThan(1);
+    expect(ray(room.meshes,[14.74,11.65,-.5],2)).toBeGreaterThan(5.5);
+    expect(mesh.surfaces!.filter(r=>r.part.includes(".light.lens")).length).toBeGreaterThan(60);
+    const guides=room.meshes.find(m=>m.material.endsWith("-refit-blue"))!;
+    expect(guides.emission).toBeGreaterThan(.7);
+    expect(guides.surfaces!.length).toBeGreaterThan(26);
+  });
+
+  it.each([0,1,2] as const)("tier %s: only upward finished panels receive real reflections",lod=>{
+    const room=levels[lod]!;
+    const reflective=room.meshes.filter(m=>m.planarReflection);
+    expect(reflective).toHaveLength(lod===2?1:2);
+    expect(reflective.flatMap(m=>m.surfaces!).length).toBe(lod===2?1:195);
+    for(const mesh of reflective) {
+      expect(mesh.planarReflection).toEqual({y:0,strength:.74});
+      expect(mesh.opacity).toBeUndefined();
+      expect(mesh.emission).toBeUndefined();
+      expect(mesh.roughness).toBeLessThan(.32);
+      expect(mesh.metallic).toBeGreaterThan(.50);
+      expect(mesh.clearFinish).toBeGreaterThan(.70);
+      for(let i=0;i<mesh.positions.length;i+=3) {
+        expect(mesh.positions[i+1]).toBe(0);
+        expect(mesh.normals?.[i+1]).toBeCloseTo(1,6);
+      }
+    }
+  });
+
   it("keeps all grates, lights and hull contacts inside the assembly; LOD removes real triangles",()=>{
     const tri:number[]=[];
     for(const room of levels) {
@@ -91,10 +126,11 @@ describe("MB2 west chamber in an Imperial belly socket",()=>{
       }
       tri.push(count);expect(room.contact.length%9).toBe(0);
     }
-    expect(tri[0]!).toBeGreaterThan(tri[1]!);expect(tri[1]!).toBeGreaterThan(tri[2]!);
-    expect(tri[0]!).toBeLessThan(22000);expect(tri[2]!).toBeLessThan(5200);
-    expect(Buffer.from(levels[2]!.contact.buffer).equals(Buffer.from(levels[0]!.contact.buffer))).toBe(true);
     console.info("MB2 chamber triangles near/mid/far",tri);
+    expect(tri[0]!).toBeGreaterThan(tri[1]!);expect(tri[1]!).toBeGreaterThan(tri[2]!);
+    expect(tri[0]!).toBeLessThanOrEqual(11000);expect(tri[1]!).toBeLessThanOrEqual(8000);expect(tri[2]!).toBeLessThanOrEqual(3500);
+    expect(Buffer.from(levels[2]!.contact.buffer).equals(Buffer.from(levels[0]!.contact.buffer))).toBe(true);
+
   });
   it("rejects unknown detail and invalid occurrence identities",()=>{
     expect(()=>buildMb2EmbeddedHangar(5 as 2,base)).toThrow();
