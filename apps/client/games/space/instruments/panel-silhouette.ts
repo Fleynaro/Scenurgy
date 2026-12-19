@@ -4,6 +4,15 @@ export const scopeResolution = 48;
  * gaps between wings and engine nacelles do not turn into a convex blob. */
 export interface HullIcon {
   readonly pixels: Uint8Array;
+  /** Model half width/length in texture coordinates, including the mask margin. */
+  readonly halfUV: readonly [number, number];
+}
+/** Map a normalized authored contact onto the very same silhouette as the pixels. */
+export function impactUV(
+  icon: HullIcon,
+  local: { x: number; z: number },
+): readonly [number, number] {
+  return [0.5 - local.x * icon.halfUV[0], 0.5 - local.z * icon.halfUV[1]];
 }
 type V = readonly [number, number, number];
 /** Project exact indexed stock of a fleet model centred on its physics box.
@@ -54,5 +63,5 @@ export function hullIcon(meshes: readonly GalleryMesh[], center: V, half: V): Hu
         }
     }
   }
-  return { pixels };
+  return { pixels, halfUV: [(half[0] * s) / n, (half[2] * s) / n] };
 }

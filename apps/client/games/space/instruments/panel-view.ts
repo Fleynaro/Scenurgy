@@ -162,6 +162,9 @@ export class PanelView {
       target: value.target?.modelId,
       threat: value.threat?.modelId,
       aft: !!value.threat && value.threat.local.z < 0,
+      pursuing: value.threat?.pursuing ?? false,
+      damagePart: value.damage?.part,
+      installedDrives: value.engines.total,
       damage: value.damage?.local,
       drives: value.engines.online,
     };

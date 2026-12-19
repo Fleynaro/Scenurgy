@@ -1,9 +1,9 @@
 import type { CockpitTelemetry } from "./telemetry";
-import { scopeResolution as n, type HullIcon } from "./panel-silhouette";
+import { impactUV, scopeResolution as n, type HullIcon } from "./panel-silhouette";
 import type { ScreenKind } from "./panel-geometry";
 export const faceSize = 256;
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-const centre = 128;
+
 /** Stroke an engineering grid behind the active luminous marks, not baked
  * battle blips. Paint static reticles even if there are no contacts. */
 function scope(c: Context) {
@@ -169,10 +169,12 @@ export function drawInstrument(
     );
     text(c, `${Math.round(t.range)} m  ${t.local.z < 0 ? "AFT" : "FWD"}`, 12, 239, 17, "#e7d28d");
   } else if (kind === "systems") {
-    icon(c, icons[s.modelId], 57, 34, 142, 126, accent);
-    if (s.damage) {
-      const x = centre - s.damage.local.x * 65,
-        y = 98 - s.damage.local.z * 56;
+    const ownIcon = icons[s.modelId];
+    icon(c, ownIcon, 57, 34, 142, 126, accent);
+    if (s.damage && ownIcon) {
+      const [u, v] = impactUV(ownIcon, s.damage.local);
+      const x = 57 + 142 * u,
+        y = 34 + 126 * v;
       c.strokeStyle = "#ff845a";
       c.lineWidth = 4;
       c.beginPath();
@@ -184,7 +186,7 @@ export function drawInstrument(
     gauge(c, 174, "HULL", s.hull, accent);
     text(
       c,
-      s.engines.total ? `DRIVES  ${s.engines.online} / ${s.engines.total}` : `DRIVES  N/A`,
+      s.engines.total ? `NOZZLES  ${s.engines.online} / ${s.engines.total}` : `NOZZLES  N/A`,
       15,
       226,
       20,

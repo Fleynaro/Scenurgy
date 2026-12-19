@@ -8,6 +8,7 @@ import {
 } from "../../apps/client/games/space/instruments/panel-geometry";
 import {
   hullIcon,
+  impactUV,
   scopeResolution,
 } from "../../apps/client/games/space/instruments/panel-silhouette";
 import { scopePoint } from "../../apps/client/games/space/instruments/panel-art";
@@ -66,6 +67,13 @@ describe("cockpit face binding", () => {
     expect(result.pixels[row + 8]).toBe(1);
     expect(result.pixels[row + 39]).toBe(1);
     expect(result.pixels[row + 24]).toBe(0);
+  });
+  it("places an off-centre hit on the projected hull rather than on the display box", () => {
+    const narrow = hullIcon([], [1, 2, 3], [2, 1, 10]);
+    const [u, v] = impactUV(narrow, { x: 1, z: -1 });
+    expect(u).toBeCloseTo(0.40625);
+    expect(v).toBeCloseTo(0.96875);
+    expect(impactUV(narrow, { x: 0, z: 0 })).toEqual([0.5, 0.5]);
   });
   it("nose and tail are not conflated, independent of distance", () => {
     expect(scopePoint({ x: 0, y: 0, z: 100 })).toEqual([128, 133]);
