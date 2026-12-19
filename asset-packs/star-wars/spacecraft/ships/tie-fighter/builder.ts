@@ -1,3 +1,4 @@
+import { fighterInstruments } from "./instruments";
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { array } from "./arrays";
 import { tieDesign, tieProvider } from "../../shared/tie/identity";
@@ -16,6 +17,7 @@ export const fighterKit: TieKit<TieParameters> = {
   design: tieDesign,
   name: "Imperial TIE Fighter",
   decode: decodeTieParameters,
+  instruments: fighterInstruments,
   draw(p, l, put) {
     for (const side of [-1, 1]) array(p, l, put, side);
   },

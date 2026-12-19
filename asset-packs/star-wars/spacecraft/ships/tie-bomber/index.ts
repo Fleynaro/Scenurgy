@@ -65,6 +65,12 @@ export const tieBomberGallery = tieCard(bomberKit, {
       "pilot",
     ),
     preset(
+      "Live flight deck",
+      "Aircraft-specific live Imperial avionics.",
+      { detailedCockpit: true },
+      "pilot",
+    ),
+    preset(
       "Cabin inspection",
       "Recline, upholstery and lit instrument banks seen from the viewport.",
       { lamp: 69, opening: 98 },

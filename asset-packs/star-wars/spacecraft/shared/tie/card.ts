@@ -58,7 +58,7 @@ export function tieCard<P extends TieParameters>(
     category: "Vehicles",
     featured: true,
     fields: [
-      ...meta.fields,
+      ...meta.fields.filter((f) => f.key !== "detailedCockpit" || !!kit.instruments),
       {
         key: "lod",
         kind: "select",

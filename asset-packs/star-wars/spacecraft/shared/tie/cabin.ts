@@ -8,7 +8,13 @@ import type { TieControls } from "./parameters";
 /** A fitted interior shared by all three airframes. The entire cabin lies below the
  * roof aperture. The pilot approaches from +Y, sits facing +Z and looks
  * through real transparent glazing. A missing cabin emits no pilot sockets. */
-export function cabin(p: TieControls, l: Layout, put: Put, quality: GalleryGeometryQuality) {
+export function cabin(
+  p: TieControls,
+  l: Layout,
+  put: Put,
+  quality: GalleryGeometryQuality,
+  detailed = false,
+) {
   if (!p.interior) return;
   const { floor, cy, seatY: y, seatZ: z } = l,
     w = p.seatWidth,
@@ -177,8 +183,34 @@ export function cabin(p: TieControls, l: Layout, put: Put, quality: GalleryGeome
       0,
     );
   }
-  yoke(p, l, put, quality);
-  consoles(p, l, put, quality);
+  // Retain original hand ports and contact proxies. In the fitted edition the moving
+  // yoke is rendered as children of those same datums, not a second static column.
+  if (!detailed) yoke(p, l, put, quality);
+  else {
+    const hub: Vec3 = [0, l.cy - 0.235, p.yokeReach];
+    put(
+      "column",
+      "yoke",
+      "well",
+      hub,
+      "metal",
+      (m) => {
+        m.tube([0, l.floor, p.yokeReach + 0.073], hub, 0.065, 0.045, m.n(20, 10, 6));
+      },
+      1,
+    );
+  }
+  consoles(
+    p,
+    l,
+    detailed
+      ? (id, role, parent, at, coat, draw, through) => {
+          // Replace the shelf's dummy keys and bargraphs with real aircraft-specific hardware.
+          if (!/\.(?:key|display|readout)/.test(id)) put(id, role, parent, at, coat, draw, through);
+        }
+      : put,
+    quality,
+  );
   bulkheads(p, l, put, quality);
   // A raised octagonal equipment rail and eight inset steel vanes are
   // deliberately opaque. The aft enclosure is not a second windshield.

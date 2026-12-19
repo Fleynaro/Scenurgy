@@ -44,7 +44,18 @@ function finishes(p: TieControls) {
       metallic: 0.03,
       clearFinish: 0.41,
     },
-    lining: { rgb: p.wallColor, roughness: 0.61, metallic: 0.17 },
+    lining: {
+      rgb: p.wallColor,
+      roughness: 0.61,
+      metallic: 0.17,
+      ...(p.detailedCockpit
+        ? {
+            detail: { kind: "grain" as const, strength: 0.24 },
+            weathering: p.wear / 160,
+            weatheringScale: 42,
+          }
+        : {}),
+    },
     bezel: { rgb: 0x33353b, roughness: 0.43, metallic: 0.49 },
     pad: { rgb: p.seatColor, roughness: 0.62, detail: { kind: "grain", strength: 0.4 } },
     signal: { rgb: p.signalColor, emission: p.signal * 0.032, roughness: 0.24 },

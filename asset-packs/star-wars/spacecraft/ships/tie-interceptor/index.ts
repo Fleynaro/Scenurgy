@@ -1,3 +1,4 @@
+import { interceptorInstruments } from "./instruments";
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { tieCard } from "../../shared/tie/card";
 import { linker } from "../../shared/tie/provider";
@@ -29,6 +30,7 @@ export const interceptorKit: TieKit<InterceptorParameters> = {
   design: interceptorDesign,
   name: "TIE Interceptor",
   decode: decodeInterceptor,
+  instruments: interceptorInstruments,
   draw(p, l, put) {
     for (const s of [-1, 1]) interceptorWing(p, l, put, s);
   },
@@ -85,6 +87,12 @@ export const tieInterceptorGallery = tieCard(interceptorKit, {
       wear: 39,
     }),
     preset("Pilot eye", "The same flight deck as the TIE/ln.", {}, "pilot"),
+    preset(
+      "Live flight deck",
+      "Aircraft-specific live Imperial avionics.",
+      { detailedCockpit: true },
+      "pilot",
+    ),
     preset(
       "Open canopy",
       "A clear approach from above.",

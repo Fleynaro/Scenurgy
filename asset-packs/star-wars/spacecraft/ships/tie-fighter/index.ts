@@ -51,6 +51,12 @@ export const tieFighterGallery = tieCard(fighterKit, {
     }),
     preset("Pilot eye", "See the starfield through the divided forward viewport.", {}, "pilot"),
     preset(
+      "Live flight deck",
+      "Fitted TIE/ln flight instruments.",
+      { detailedCockpit: true },
+      "pilot",
+    ),
+    preset(
       "Seat inspection",
       "Head support, step irons and split lighting.",
       { opening: 99, lamp: 74 },

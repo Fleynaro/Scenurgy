@@ -10,7 +10,7 @@ import {
 } from "@scenurgy/asset-sdk";
 import type { PackPin } from "@scenurgy/contracts";
 import { prepareExterior, decodeExterior, type ExteriorRecipe } from "../exterior";
-import { construction, drawing, limits, type TieKit } from "./construction";
+import { construction, drawing, limits, instrumentLimits, type TieKit } from "./construction";
 import type { TieParameters } from "./parameters";
 import { fabricate } from "./drawing";
 
@@ -35,13 +35,18 @@ export function linker<P extends TieParameters>(kit: TieKit<P>) {
       prepared: (record: PreparedAsset) => decodeExterior(edition, record),
       create: () => ({
         prepare: (input: ProviderInput<P>, control: ProviderControl) =>
-          prepareExterior(edition, pin.digest, input, control),
+          prepareExterior(
+            { ...edition, limits: instrumentLimits(kit, kit.decode(input.params)) },
+            pin.digest,
+            input,
+            control,
+          ),
         build: (
           { prepared, level, budget, geometryQuality }: BuildRequest<ExteriorRecipe<P>>,
           control: ProviderControl,
         ): ProviderResult<BuiltAsset> => {
           control.signal.throwIfAborted();
-          const limit = limits[level];
+          const limit = instrumentLimits(kit, prepared.parameters)[level];
           if (!Number.isInteger(level) || !limit) return { kind: "Unknown", reason: "Unsupported" };
           if (
             budget.work < 2 ||

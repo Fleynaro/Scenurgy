@@ -59,6 +59,7 @@ const fields = {
   panelCount: n(frame, "Hull divisions", 12, 6, 18, 1, ""),
   hatchGrille: flag(frame, "Hatch vents", true),
   interior: flag(cabin, "Fitted interior", true),
+  detailedCockpit: flag(cabin, "Detailed flight instruments", false),
   seatWidth: n(cabin, "Cushion width", 0.48, 0.42, 0.54),
   seatDepth: n(cabin, "Cushion depth", 0.45, 0.4, 0.5),
   seatHeight: n(cabin, "Seat top above deck", 0.44, 0.39, 0.5),

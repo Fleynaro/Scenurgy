@@ -1,3 +1,4 @@
+import { bomberInstruments } from "./instruments";
 import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
 import { anchors, construction, type TieKit } from "../../shared/tie/construction";
 import { inspection, renderTie } from "../../shared/tie/preview";
@@ -22,6 +23,7 @@ export const bomberKit: TieKit<BomberParameters> = {
   design: bomberDesign,
   decode: decodeBomberParameters,
   tailExtension: (p) => p.extension,
+  instruments: bomberInstruments,
   draw(p, l, put) {
     casings(p, put);
     collectors(p, l, put);

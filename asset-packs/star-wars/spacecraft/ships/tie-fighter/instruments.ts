@@ -1,0 +1,64 @@
+import type { Vec3 } from "@scenurgy/contracts";
+import type { GalleryGeometryQuality } from "@scenurgy/asset-sdk";
+import type { TieControls } from "../../shared/tie/parameters";
+import type { Layout, Put } from "../../shared/tie/drawing";
+import { station } from "../../shared/tie/instruments";
+/** Individually fitted panel heads, metres from the ship equator; angled side
+ * receivers leave the central canopy open. These offsets are inside the hull,
+ * not positions in HUD pixels. The foreground yoke and throttle move separately. */
+export function fighterInstruments(p: TieControls, l: Layout, put: Put, q: GalleryGeometryQuality) {
+  const s = station(p, l, put, q);
+  s.crt("radar", -0.337, -0.045, 0.65, 0.247, 0.245, -0.17, 0.145);
+  s.crt("target", 0, -0.116, 0.652, 0.335, 0.325, 0, 0.066);
+  s.crt("systems", 0.341, -0.049, 0.65, 0.248, 0.232, 0.17, 0.138);
+  s.crt("energy", -0.215, -0.263, 0.568, 0.091, 0.132, -0.13, 0.052);
+  s.lamp("threat", 0, 0.08, 0.68);
+  s.lamp("damage", 0.338, -0.196, 0.61);
+  s.lamp("boost", -0.215, -0.18, 0.57);
+  s.yoke("patrol");
+  s.throttle(-0.414, 0.066, false);
+  s.rack(-1, 3, true);
+  s.rack(1, 5, false);
+
+  // The patrol receiver has an externally cooled line amplifier above the main
+  // CRT. Its machined fins leave air gaps; two shielded status cables hang below.
+  const rail: Vec3 = [0, l.cy + 0.076, 0.669];
+  put(
+    "patrol.cooler",
+    "vent",
+    "crt.target",
+    rail,
+    "joint",
+    (m) => {
+      m.box(rail, [0.248, 0.021, 0.081]);
+      for (let i = 0; i < 13; i++)
+        m.box([-0.112 + i * 0.0187, rail[1] + 0.017, 0.676], [0.006, 0.032, 0.069]);
+    },
+    1,
+  );
+  for (const side of [-1, 1]) {
+    const a: Vec3 = [side * 0.24, l.cy - 0.135, 0.66],
+      b: Vec3 = [side * 0.225, l.cy - 0.225, 0.664],
+      c: Vec3 = [side * 0.172, l.cy - 0.278, 0.65];
+    put(
+      side < 0 ? "patrol.portCable" : "patrol.starboardCable",
+      "trim",
+      "well",
+      a,
+      "joint",
+      (m) => {
+        m.tube(a, b, 0.012, 0.013, 12);
+        m.tube(b, c, 0.013, 0.012, 12);
+        for (let j = 0; j < 4; j++)
+          m.tube(
+            [a[0], a[1] - 0.008 * j, a[2]],
+            [a[0], a[1] - 0.008 * j - 0.003, a[2]],
+            0.015,
+            0.015,
+            12,
+          );
+      },
+      0,
+    );
+  }
+}

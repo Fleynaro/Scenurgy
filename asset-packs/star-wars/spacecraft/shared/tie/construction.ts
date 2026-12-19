@@ -32,6 +32,8 @@ export interface TieKit<P extends TieParameters> {
   /** Optional per-dimension exterior framing; never overrides interior views. */
   readonly camera?: (p: P) => GalleryStage["camera"];
   readonly decode: (source: unknown) => P;
+  /** Optional aircraft-specific removable instrument pack, independent of geometry tier. */
+  readonly instruments?: (p: P, l: Layout, put: Put, quality: GalleryGeometryQuality) => void;
   readonly draw: (p: P, l: Layout, put: Put) => void;
   readonly feet: (p: P) => readonly Vec3[];
   /** Optional spacer behind a longer cylindrical cabin. */
@@ -49,7 +51,7 @@ export interface TieAnchors {
   readonly boarding: boolean;
   readonly feet: readonly Vec3[];
 }
-/** A 90° lid is the first angle where the full circular mouth is clear. */
+/** A 90В° lid is the first angle where the full circular mouth is clear. */
 export function anchors<P extends TieParameters>(kit: TieKit<P>, p: P): TieAnchors {
   const l = layout(p);
   return {
@@ -60,11 +62,20 @@ export function anchors<P extends TieParameters>(kit: TieKit<P>, p: P): TieAncho
     feet: p.parked ? kit.feet(p) : [],
   };
 }
-/** Conservative 3 vertices × 24B + 3 indices × 2B per triangle, even for fans. */
+/** Conservative 3 vertices Г— 24B + 3 indices Г— 2B per triangle, even for fans. */
 export const limits = [29000, 12400, 4900].map((maxTriangles) => ({
   maxTriangles,
   maxBytes: 78 * maxTriangles,
 }));
+/** The additional near glass receivers, sealed CRT housings and lever hardware
+ * occupy a distinct lease. A standalone/plain pod keeps its original cost and
+ * the Far cut pays nothing; its instruments are genuinely stripped. */
+const fittedLimits = [36000, 15500, 4900].map((maxTriangles) => ({
+  maxTriangles,
+  maxBytes: 78 * maxTriangles,
+}));
+export const instrumentLimits = <P extends TieParameters>(kit: TieKit<P>, p: P) =>
+  kit.instruments && p.interior && p.detailedCockpit ? fittedLimits : limits;
 /** @param kit - Wing-module contract. @param p - Complete physical assignment.
  * @param quality - Optional sampling/detail for the pilot station, never its physical identity.
  * @returns A tiny deferred surface tree. No vertex computation during prepare. */
@@ -78,7 +89,9 @@ export function drawing<P extends TieParameters>(
   const put: Put = (id, role, parent, at, coat, draw, through = 2) =>
     list.push({ id, role, parent, at, coat, draw, through });
   shell(p, l, put, kit.tailExtension?.(p) ?? 0);
-  cabin(p, l, put, quality);
+  const detailed = p.interior && p.detailedCockpit && kit.instruments;
+  cabin(p, l, put, quality, !!detailed);
+  if (detailed) detailed(p, l, put, quality);
   kit.draw(p, l, put);
   return list;
 }
@@ -167,7 +180,8 @@ export function construction<P extends TieParameters>(kit: TieKit<P>, p: P): Ass
     port("sight", "see", "chair", a.eye);
   }
   a.grips.forEach((g, i) => {
-    port(i ? "rightHand" : "leftHand", "hold", i ? "rightGrip" : "leftGrip", g);
+    const installed = p.detailedCockpit && kit.instruments ? "live.stick." : "";
+    port(i ? "rightHand" : "leftHand", "hold", installed + (i ? "rightGrip" : "leftGrip"), g);
   });
   a.feet.forEach((pt, i) => {
     port("foot" + String(i), "land", i ? "starboard" : "port", pt, [
@@ -214,7 +228,7 @@ export function construction<P extends TieParameters>(kit: TieKit<P>, p: P): Ass
     body: { kind: "static" },
     supports: [],
     fracture: { kind: "none", reason: starKey("rigidExterior") },
-    lods: limits.map((limit, level) => ({
+    lods: instrumentLimits(kit, p).map((limit, level) => ({
       ...limit,
       level,
       deviation: level === 0 ? 0 : level === 1 ? 0.086 : 1.35,
