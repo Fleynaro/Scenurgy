@@ -78,7 +78,7 @@ export function churchPalette(p: Church): Record<Finish, GalleryFinish> {
     panel: steel(p.sideColour, p.gilt),
     roof: steel(p.roofColour, 0.42),
     rail: steel(0x59483d, 0.32),
-    glass: pane,
+    glass: p.interior?{...pane,opacity:.22+.31*p.glassHaze}:pane,
     tile: { ...pane, rgb: mix(p.glassColour, 0x241e17, 0.48) },
     accent: { ...mineral(p.muralColour), stock: "ceramic" },
     worn: mineral(0x38302c),

@@ -4,6 +4,8 @@ import { Draft, type V } from "@scenurgy/buildings-pack/houses/draft";
 import { Bay, hip, type Site } from "./stonework";
 import { facade } from "./facades";
 import { approach, apses } from "./site";
+import { sanctuary, through } from "./interior";
+import { lining } from "../interiors/lining";
 import { corona, tower } from "./crowns";
 import type { Church } from "./parameters";
 
@@ -11,7 +13,7 @@ import type { Church } from "./parameters";
  * @param seed - Named occurrence variation (damage to glass and plaster).
  * @param level - Distance schedule (0–2). @param interactive - Models only.
  * @param signal - Abort at massing boundaries. @param quality - Near budget.
- * @returns A closed exterior with contact boxes and no false walkable entry.
+ * @returns A closed exterior or a chain of connected, walkable halls.
  */
 export function surveyChurch(
   p: Church,
@@ -25,7 +27,8 @@ export function surveyChurch(
   const tier = { eco: 2, standard: 3, high: 4, ultra: 5 }[quality];
   if (!tier || ![0, 1, 2].includes(level)) throw Error("Invalid church geometry request");
   const d = new Draft(level, seed, interactive),
-    s: Site = { p, d, q: level ? 2 - level : tier },
+    entries: BuildingSurvey["entries"][number][] = [],
+    s: Site = { p, d, entries, q: level ? 2 - level : tier },
     bearings: BuildingSurvey["bearings"][number][] = [],
     plinth = p.plinth,
     west = p.depth / 2,
@@ -48,8 +51,9 @@ export function surveyChurch(
       parent: id,
       solid: true,
     });
-    d.box(id + ".core", "ExteriorWall", "wall", centre, size, { parent: id });
-    bearings.push({ id: id + ".core", center: centre, size });
+    if (p.interior) sanctuary(s, id, x, z, w, l, h);
+    else d.box(id + ".core", "ExteriorWall", "wall", centre, size, { parent: id });
+    if (!p.interior) bearings.push({ id: id + ".core", center: centre, size });
     area += l * w;
     const top: V = [x, plinth + h, z],
       rise = Math.min(w, l) * p.hipRise;
@@ -79,6 +83,7 @@ export function surveyChurch(
       facade(s, e, owner, name, l, h, n);
       return;
     }
+    if (p.interior) through(e.offset(z, 0), owner + "." + name + ".pass", owner, join, h);
     const usable = (l - join) / 2;
     for (const sign of [-1, 1]) {
       const span = usable - sign * z;
@@ -92,6 +97,11 @@ export function surveyChurch(
           h,
           Math.max(1, Math.round((n * span) / l)),
         );
+      else if (p.interior && span > 1e-6) {
+        const id = owner + "." + name + ".edge" + String(sign);
+        d.group(id, "Facade", e.origin, owner);
+        lining(e.offset((sign * (l - span)) / 2, 0), id, span, h, 0.28, []);
+      }
     }
   }
   const nave = block("nave", "Nave", 0, 0, p.width, p.depth, p.height);
@@ -134,7 +144,7 @@ export function surveyChurch(
     const w = Math.max(6, p.width * p.wingScale),
       h = Math.max(5, p.height * p.wingScale),
       x = side * (p.width / 2 + p.linkLength + w / 2),
-      lh = Math.min(p.linkRise * p.height, h * 0.83),
+      lh = Math.max(p.interior ? 2.54 : 0, Math.min(p.linkRise * p.height, h * 0.83)),
       wing = block("chapel", "SideChapel", x, off, w, linkD, h),
       link = block(
         "link",
@@ -170,6 +180,11 @@ export function surveyChurch(
     approach(s, body.ground, "west", bell, true);
     for (const k of [-1, 1])
       facade(s, body.flank(k), "west", k < 0 ? "left" : "right", bell, h, 1, false, true);
+    if (p.interior) {
+      const rear = body.back.offset(0, plinth);
+      if (joins) through(rear, "west.rear", "west", bell, h, Math.min(p.width, bell));
+      else facade(s, rear, "west", "rear", bell, h, 1, false, true);
+    }
     if (joins && gap > 0) {
       const low = block(
         "hall",
@@ -196,5 +211,5 @@ export function surveyChurch(
     tower(s, "west", body.head, bell, Math.max(2.2, p.towerRise - h));
   }
   signal?.throwIfAborted();
-  return { d, bearings, entries: [], area };
+  return { d, bearings, entries, area };
 }

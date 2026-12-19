@@ -1,9 +1,11 @@
+import {interiorControl,occupiedRecipe} from "../interiors/controls";
 import { checkedGalleryValues, type GalleryField } from "@scenurgy/asset-sdk";
 import { ContractFault } from "@scenurgy/contracts";
 import { colour, count, m, choice, range } from "../fields";
 
 // The datum is grade. Footprints do not include shoulders, eaves or steps.
 const plan = {
+  interior:interiorControl,
   width: m("Nave width", 31, 6, 50, 0.25),
   depth: m("Nave length", 29, 6, 54, 0.25),
   height: m("Wall height above threshold", 19, 5, 38, 0.25),
@@ -105,7 +107,8 @@ const finish = {
 };
 const schema = { ...plan, ...frontage, ...crowns, ...tower, ...finish };
 /** Complete survey dimensions and fabrication options. Only the Gallery knows preset names. */
-export type Church = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+type Pins = { readonly [K in keyof typeof schema]: (typeof schema)[K]["initial"] };
+export type Church=Omit<Pins,"interior"> & {readonly interior?:boolean};
 /** Supply a single schema to the pack, Models, and the generated reference table. */
 export const fields: readonly GalleryField[] = Object.entries({
   "Plan and annexes": plan,
@@ -129,7 +132,7 @@ export function decodeChurch(source: unknown): Church {
   if (!source || typeof source !== "object" || Array.isArray(source))
     throw new ContractFault("InvalidAsset", "/church", "Expected church controls");
   try {
-    return Object.freeze(checkedGalleryValues({ fields }, { ...defaults, ...source })) as Church;
+    return occupiedRecipe(checkedGalleryValues({ fields }, { ...defaults, ...source }) as Pins);
   } catch (error) {
     throw new ContractFault(
       "InvalidAsset",

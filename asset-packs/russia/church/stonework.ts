@@ -8,6 +8,8 @@ export interface Site {
   readonly p: Church;
   readonly d: Draft;
   readonly q: number;
+  /** Public thresholds collected as actual portal bays are built. */
+  readonly entries?: {id:string;position:V;yaw:number}[];
 }
 /** One vertical chart. Offset the origin before yaw so an annex can reuse
  * the same entrance, lancet or bell arch as the principal facade. */

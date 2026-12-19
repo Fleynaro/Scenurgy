@@ -24,7 +24,9 @@ export function lancet(
   d.group(id, "Window", e.origin, parent);
   const face = missing ? "worn" : "glass",
     type = missing ? "EmptyReveal" : "WindowPane";
-  if (q >= 2) e.box(id, id + ".pane", type, face, 0, stem / 2, 0.016, w, stem, 0.045);
+  if(p.interior){
+    if(!missing)e.box(id,id+".pane",type,face,0,stem/2,.016,w,stem,.045,true);
+  }else if (q >= 2) e.box(id, id + ".pane", type, face, 0, stem / 2, 0.016, w, stem, 0.045);
   else e.face(id, id + ".pane", type, face, 0, stem / 2, 0.037, w, stem);
   medallion(
     s,
@@ -141,19 +143,19 @@ export function rose(s: Site, e: Bay, parent: string, id: string, r: number) {
   }
 }
 /** @param e - Threshold. Door motion is a local paired hinge. The stone
- * backing marks a closed exterior; the provider publishes no walkable room.
+ * backing is present only on a closed exterior. @returns The clear rectangle.
  * @param span - Available portal bay. @param rise - Clear wall height. */
 export function portal(s: Site, e: Bay, parent: string, id: string, span: number, rise: number) {
   const { d, p, q } = s,
-    w = Math.min(p.doorWidth, span * 0.56, rise * 0.52),
-    h = Math.min(p.doorHeight, rise * 0.49),
+    w = Math.max(p.interior?1.06:0,Math.min(p.doorWidth, span * 0.56, rise * 0.52)),
+    h = Math.max(p.interior?2.02:0,Math.min(p.doorHeight, rise * 0.49)),
     r = w / 2,
     t = Math.min((span * 0.19) / p.courses, r * 0.28),
     head = e.offset(0, h);
   d.group(id, "Entrance", e.origin, parent);
-  e.box(id, id + ".recess", "Vestibule", "worn", 0, h / 2, 0.02, w, h, 0.056);
+  if(!p.interior)e.box(id, id + ".recess", "Vestibule", "worn", 0, h / 2, 0.02, w, h, 0.056);
   medallion(s, head, id, id + ".fan", "Fanlight", "tile", r, r * 1.12, 0.083, p.ogive);
-  const leaves = ([-1, 1] as const).map((sign) => {
+  const leaves = p.interior && !d.interactive ? [] : ([-1, 1] as const).map((sign) => {
     const from = d.shapes.length,
       leaf = id + (sign === 1 ? ".right" : ".left"),
       x = (sign * w) / 4,
@@ -204,11 +206,11 @@ export function portal(s: Site, e: Bay, parent: string, id: string, span: number
     return {
       from,
       pivot,
-      radians: sign * 1.45,
+      radians: sign * (p.interior?Math.PI/2:1.45),
       parts: new Set(d.shapes.slice(from).map((a) => a.id)),
     };
   });
-  bookGate(d, [id], "Open " + parent + " doors", 0, leaves);
+  bookGate(d, [id], "Open " + parent + " doors", p.interior?1:0, leaves);
   const n = q > 0 ? p.courses : 1;
   for (let i = 0; i < n; i++) {
     const b = id + ".order" + String(i),
@@ -247,6 +249,7 @@ export function portal(s: Site, e: Bay, parent: string, id: string, span: number
         0.37,
       );
     }
+  return {x:0,y:0,w,h};
 }
 /** @param e - Ground centreline on facade. @param w - Clear width of flight.
  * @param rise - Vertical access rise. @param run - Landing depth. */

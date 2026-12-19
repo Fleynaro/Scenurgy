@@ -131,3 +131,5 @@ All entries are editable. Distances are in metres, counts are integral, colours 
 | Parameter      | Meaning      | Default | Domain      |
 | -------------- | ------------ | ------- | ----------- |
 | `destructible` | Destructible | `false` | false, true |
+
+Optional `interior` defaults to false. See [occupied sanctuary](README.md#occupied-sanctuary) for the fitted dimensions and clearances.

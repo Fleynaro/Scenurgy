@@ -1,5 +1,7 @@
 import type { V } from "@scenurgy/buildings-pack/houses/draft";
 import { arch, Bay, type Site } from "./stonework";
+import { lining } from "../interiors/lining";
+import { apseDoor } from "./interior";
 import { lancet, steps } from "./openings";
 
 /** @param e - Midpoint on the back elevation at grade. A half-ellipsoid
@@ -10,10 +12,14 @@ export function apses(s: Site, e: Bay, parent: string, span: number, rise: numbe
   if (!p.apseSpan) return;
   const count = 2 * p.apsePairs + 1,
     pitch = (p.apseSpan * span) / count,
-    n = [4, 6, 8, 12, 16, 24][q] ?? 12;
+    facets = [4, 6, 8, 12, 16, 24][q] ?? 12;
   if (pitch < 0.81) return;
   for (let i = 0; i < count; i++) {
     const mid = i - p.apsePairs,
+      opening = apseDoor(p, mid),
+      // A fixed odd count puts a full chord on the centre of the altar
+      // window. Its framing and supports then survive all LOD changes.
+      n = opening ? 13 : facets,
       r = pitch * (mid === 0 ? 0.51 : 0.47),
       run = r * p.apseRun,
       base = p.plinth,
@@ -37,14 +43,25 @@ export function apses(s: Site, e: Bay, parent: string, span: number, rise: numbe
       d.face(id + ".base", "Foundation", "floor", out, [a, b, point(j + 1, base), point(j, base)], {
         parent: id,
       });
-      d.face(
-        id + ".shell",
-        "ExteriorWall",
-        "wall",
-        out,
-        [point(j, base), point(j + 1, base), point(j + 1, top), point(j, top)],
-        { parent: id },
-      );
+      if (opening) {
+        const width = Math.hypot(a[0] - b[0], a[2] - b[2]),
+          axis = bay.offset(0, base);
+        const light = j === 6 || (pitch >= 2.2 && (j === 3 || j === 9));
+        const w = Math.min(width * 0.69, 1.14),
+          h = (top - base) * 0.46,
+          y = (top - base) * 0.24;
+        if (light) lancet(s, axis.offset(0, y), id, id + ".window" + String(j), w, h, true);
+        const cut = h - Math.min(w * 0.5 * (1 + p.ogive * 0.65), h * 0.39);
+        lining(axis, id, width, top - base, 0.18, light ? [{ x: 0, y, w, h: cut }] : []);
+      } else
+        d.face(
+          id + ".shell",
+          "ExteriorWall",
+          "wall",
+          out,
+          [point(j, base), point(j + 1, base), point(j + 1, top), point(j, top)],
+          { parent: id },
+        );
       d.face(
         id + ".band",
         "Cornice",
@@ -73,6 +90,51 @@ export function apses(s: Site, e: Bay, parent: string, span: number, rise: numbe
     // centimetre into the nave to avoid coincident render faces.
     const floor = Array.from({ length: n + 1 }, (_, j) => point(j, base));
     const cap = Array.from({ length: n + 1 }, (_, j) => point(j, top));
+    if (opening) {
+      // The exact polygon is the finished pavement. Horizontal courses
+      // underneath support feet up to the inner face of the polygonal wall.
+      d.face(id + ".paving", "Foundation", "stone", [0, 1, 0], floor, { parent: id });
+      d.face(id + ".soffit", "RoofDeck", "light", [0, -1, 0], cap, { parent: id });
+      const strips = Math.ceil(run / 0.15);
+      for (let k = 0; k < strips; k++) {
+        const t = (k + 0.5) / strips;
+        const span = 2 * r * Math.sqrt(1 - t * t);
+        d.box(
+          id + ".baseStrip" + String(k),
+          "Foundation",
+          "floor",
+          chart.at(0, base / 2, t * run),
+          [span, base, run / strips],
+          { parent: id, solid: true },
+        );
+      }
+      const gate = chart.offset(0, base + opening.h, -0.34);
+      // A hollow archivolt finishes the opening on the side facing the nave.
+      arch(
+        s,
+        gate,
+        id,
+        id + ".order",
+        "VaultPanel",
+        "stone",
+        opening.w / 2,
+        Math.min((top - base - opening.h) * 0.76, opening.w * 0.31),
+        0,
+        0.14,
+        p.ogive,
+        0.13,
+      );
+      for (const sign of [-1, 1])
+        d.box(
+          id + ".jamb" + String(sign),
+          "WallPier",
+          "stone",
+          chart.at(sign * (opening.w / 2 + 0.07), base + opening.h / 2, -0.33),
+          [0.14, opening.h, 0.16],
+          { parent: id, solid: true },
+        );
+      continue;
+    }
     const inward: V = [-chart.nx, 0, -chart.nz];
     d.face(id + ".shell", "ExteriorWall", "wall", [0, 1, 0], cap, { parent: id });
     d.face(id + ".shell", "ExteriorWall", "wall", [0, -1, 0], floor, { parent: id });

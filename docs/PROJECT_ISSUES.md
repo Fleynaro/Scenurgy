@@ -107,6 +107,12 @@ also shares the live structural contact path. The garage replay enters from
 grade, verifies the intact party wall and crosses the cut into another bay
 at each distance tier. Gate swing is included in the occupied envelope.
 
+The garages checkpoint is 3dec56437. [Church hall surveys](../asset-packs/russia/church/README.md#occupied-sanctuary)
+now remove the nave and chapel cores and open suitable polygonal apses.
+The three-tier pedestrian test enters through a belfry, visits the curved
+sanctuary and crosses the link into the side chapel. Bell stages remain
+overhead machinery.
+
 The [older city replay](../tests/integration/vector/russian-walk-up-contact.test.ts)
 also expects a specific inward-block parcel at seed 162, page (0, -2).
 Its four spurs and 5.6 m lane were absent on both 5797c28cf and the new

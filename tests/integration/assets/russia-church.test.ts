@@ -279,3 +279,42 @@ it("keeps apse sheet normals continuous without softening the nave's standing se
     ),
   ).toBe(true);
 });
+
+it("opens the small detached belfry and both chapel entrances while keeping the connecting gallery clear", async () => {
+  const p = decodeChurch({
+    interior: true,
+    width: 10,
+    depth: 9,
+    height: 5,
+    towerWidth: 2.75,
+    towerGap: 8,
+    gallery: 0,
+    wingScale: 0.4,
+    wingShift: -1,
+    linkRise: 0.25,
+    doorWidth: 1.1,
+    doorHeight: 2,
+  });
+  const stock = Object.fromEntries(
+    Object.entries(churchPalette(p)).map(([k, v]) => ["russia:finish." + k, v]),
+  );
+  const survey = surveyChurch(p, 105, 2);
+  expect(survey.entries).toHaveLength(3);
+  expect(survey.bearings).toEqual([]);
+  await buildGalleryProvider(
+    russiaManifest,
+    linkChurch,
+    p,
+    2,
+    105,
+    stock,
+    { min: [-100, 0, -100], max: [100, 130, 100] },
+    "assembly",
+    (c) => {
+      expect(c.parts.every((part) => known.has(part.type))).toBe(true);
+      expect(c.attachments).toHaveLength(3);
+    },
+  );
+  const model = await card.build({ ...defaults, interior: true, destructible: true, lod: "far" });
+  expect(model.fracture).toBeDefined();
+});

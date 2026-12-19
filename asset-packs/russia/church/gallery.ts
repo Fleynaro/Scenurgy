@@ -15,7 +15,7 @@ const example = (
 ): GalleryPreset => ({
   name,
   description,
-  values: { ...decodeChurch(pins), seed, lod: "near", destructible: false },
+  values: { interior:false,...decodeChurch(pins), seed, lod: "near", destructible: false },
 });
 const presets = [
   example(
@@ -342,17 +342,19 @@ async function build(values: GalleryValues, quality: GalleryGeometryQuality = "s
       Crosses: new Set(d.shapes.filter((a) => a.type === "Cross").map((a) => a.id)).size,
     },
     churchTint(d, p),
-    destructible ? new Set(bearings.map((a) => a.id)) : undefined,
+    destructible && !p.interior ? new Set(bearings.map((a) => a.id)) : undefined,
+    undefined,p.interior,
   );
   if (!level && quality !== "eco") smoothGores(result, p.ribs >= 3);
-  return destructible ? roundCores(d, result) : result;
+  const model=destructible ? roundCores(d, result) : result;
+  return p.interior?{...model,cameraLocations:(await import("./interior")).views(p)}:model;
 }
 const card: GalleryBuilder = {
   id: "church",
   name: "Orthodox church · Православный храм",
   category: "Sacred architecture",
   description:
-    "Build a single chapel or a gilded cathedral compound. Edit apses, tiers, towers, cupolas, galleries, ornament and condition. Exterior with operable paired doors.",
+    "Build a single chapel or a gilded cathedral compound. Edit apses, tiers, towers, cupolas, galleries, ornament and condition. Optional walkable nave, chapels and connecting halls.",
   tags: [
     "Russia",
     "Церковь",
@@ -397,4 +399,4 @@ const card: GalleryBuilder = {
   build,
   buildGeometry: (v, c) => build(v, c.geometryQuality),
 };
-export default [card];
+export default [{...card,previousSettings:[{fields:card.fields.filter(f=>f.key!=="interior"),additions:{interior:false}}]}] satisfies GalleryBuilder[];

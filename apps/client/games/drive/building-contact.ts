@@ -147,6 +147,7 @@ export function* buildingContact(
         access ||=
           role === "Partition" ||
           role === "DoorFrame" ||
+          role === "DoorJamb" ||
           role === "GarageGate" ||
           role === "GateTrack" ||
           role === "MarketFloor" ||

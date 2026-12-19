@@ -76,6 +76,8 @@ export const church = {
   ],
   decode: decodeChurch,
   survey: surveyChurch,
+  // All three doors use a common minimum even on narrow detached towers.
+  access:(p:Church)=>p.interior?{doorWidth:.94,doorHeight:2,wallThickness:.28}:undefined,
   substances,
   abandonment: (p: Church) => p.glassHaze,
 } satisfies ShellFamily<Church>;

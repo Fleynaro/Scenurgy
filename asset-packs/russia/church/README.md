@@ -1,6 +1,6 @@
 # Orthodox church · Православный храм
 
-**Models → Russia → Sacred architecture → Orthodox church**. Start with one of the eight [editable examples](gallery.ts). The [control reference](controls.md) lists the 90 architectural and finish settings, their units, defaults and ranges, plus seed, LOD and the optional inspection damage switch. There is one provider, `russia:church`. The survey never receives a style, a photograph ID or a preset number.
+**Models → Russia → Sacred architecture → Orthodox church**. Start with one of the eight [editable examples](gallery.ts). The [control reference](controls.md) lists the architectural and finish settings, their units, defaults and ranges, plus seed, LOD and the optional inspection damage switch. There is one provider, `russia:church`. The survey never receives a style, a photograph ID or a preset number.
 
 ![White stone nave with a ribbed main cupola, four bell stages and a blind arcade](gilded.jpg)
 
@@ -35,11 +35,11 @@ The [materials](finishes.ts) separate an object's substrate from its pigment. As
 | ----------------------------------------------------- | ----------------------------------------------------- |
 | ![Continuous metal caps and nave stonework](apse.jpg) | ![Blue metal with applied gold ornaments](detail.jpg) |
 
-The [door kit](openings.ts) pairs two leaves under each installed entrance's own `open` control; the panels, handles and strap hinges move with them. Each open bell stage owns a separate `swing` control for the clapper (centre 0.5). These are runtime Models controls, not geometry edits. The bell is fixed; there is no sound simulation. Opening the doors exposes a sealed recess. **This is an exterior builder, not a walkable interior.**
+The [door kit](openings.ts) pairs two leaves under each installed entrance's own `open` control; the panels, handles and strap hinges move with them. Each open bell stage owns a separate `swing` control for the clapper (centre 0.5). These are runtime Models controls, not geometry edits. The bell is fixed; there is no sound simulation. The exterior recipe exposes a sealed recess. Occupied portals open through the facing and lining.
 
 ![Detail of timber entrance leaves, handles, nested stone orders and balustrade](gate.jpg)
 
-**Destructible** is off by default. In Models Flight the optional [projection](projection.ts) supplies grounded foundations, closed stock for occupied nave, chapel, connecting masses, closed drum shafts and apses, and separate responses for glazing, timber and metal. A dome sheet is not a solid ball; an open belfry or arcade is not a filled box. Faux room charts are disabled during damage. [Regression tests](../../../tests/integration/assets/russia-church.test.ts) probe the actual empty arcade, separate glass and masonry, and two successive impacts revealing deeper section stock. This is not validation of every unsupported-collapse combination. The [provider](index.ts) exports a signed shell with supports and no implied access port. No saved World interaction, automatic city placement or interior navigation is installed.
+**Destructible** is off by default. In Models Flight the optional [projection](projection.ts) supplies grounded foundations, closed stock for exterior-only halls and drums, plus actual openings and hollow walls in the occupied projection, and separate responses for glazing, timber and metal. A dome sheet is not a solid ball; an open belfry or arcade is not a filled box. Faux room charts are disabled during damage. [Regression tests](../../../tests/integration/assets/russia-church.test.ts) probe the actual empty arcade, separate glass and masonry, and two successive impacts revealing deeper section stock. This is not validation of every unsupported-collapse combination. The [provider](index.ts) exports signed supports and only the measured entry ports. Session damage is transient.
 
 ## Quality and reproduction
 
@@ -62,3 +62,33 @@ The 11 pictures above use the [saved cameras](views.json), Near geometry on Ultr
 npx vitest run tests/integration/assets/russia-church.test.ts
 SCENURGY_REVIEW_WIDTH=1248 SCENURGY_REVIEW_SCOPED=1 node tools/provider-fixtures/asset-review.mjs ./test-results/church asset-packs/russia/church/views.json
 ```
+
+## Occupied sanctuary
+
+Enable `interior: true` (boolean, off by default) for the [aisles and stone
+arcades](interior.ts). All floor heights use the same plinth. The narthex
+links the entrance tower when the tower touches the nave or the connecting
+gallery is enabled. A detached tower keeps an independent ground room.
+The side chapel has its own entrance and a shifted through gallery. Gallery
+height is at least 2.54 m. Each entrance retains at least a 1.06 m opening
+and 2.02 m to the spring. The SDK publishes conservative 940 by 2000 mm
+clearances. The bell machinery, drums and roof are overhead structures.
+
+[Bay linings](../interiors/lining.ts) leave the straight part of each
+lancet open to its own glazing. Curved fanlights and oculi are decorative.
+Apses with a radius of at least 860 mm, depth of 1.05 m and height of 2.32 m
+open through every intersected rear bay. Smaller niches remain masonry.
+Thirteen chords fix each occupied apse across LOD. The [site survey](site.ts)
+samples the supporting slab at intervals up to 150 mm behind the curved
+lining. Only ornament and the dome mesh follow the detail sampling level.
+
+![Nave and sanctuary](nave.png)
+![Arcades from the sanctuary](return.png)
+
+Run `node --experimental-strip-types tools/provider-fixtures/interior-views.mjs russia church 0`
+with Vite on port 5186 and repeat for preset 1. Both HD review sheets were
+inspected. Preset 0 used 38,309 / 16,645 / 9,691 triangles and
+2,967,606 / 1,354,806 / 791,994 bytes of geometry at Near / Mid / Far.
+Run `npx vitest run tests/integration/assets/russia-church.test.ts tests/integration/vector/building-walk.test.ts`
+for entry ports, damage, [navigation](../../../tests/integration/vector/building-walk.test.ts)
+through the belfry and chapel, and the walk into the curved sanctuary.

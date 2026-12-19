@@ -1,4 +1,6 @@
 import { arch, medallion, Bay, type Site } from "./stonework";
+import { apseDoor } from "./interior";
+import { lining, type Opening } from "../interiors/lining";
 import { lancet, portal, rose } from "./openings";
 
 /** @param e - Gable spring. A curved masonry crown stands proud of the hip.
@@ -195,8 +197,12 @@ export function facade(
       midY = high - eye * 1.25,
       windowTop = high - eye * 2.56 - height * (eye ? 0.034 : 0.08);
     d.group(bay, "ChurchBay", face.origin, id);
-    if (door) portal(s, face, bay, bay + ".door", b * (1 - p.pilaster), windowTop);
-    else if (!hidden) {
+    const holes: Opening[] = [];
+    if (door) {
+      holes.push(portal(s, face, bay, bay + ".door", b * (1 - p.pilaster), windowTop));
+      if (p.interior)
+        s.entries?.push({ id: bay + ".threshold", position: face.origin, yaw: face.yaw });
+    } else if (!hidden) {
       // Very narrow wall cells collapse to one light, rather than letting
       // the glazing bars cut through a neighbouring pilaster.
       const k = plain ? 1 : Math.min(p.lights, Math.max(1, Math.floor(b / 1.65))),
@@ -204,7 +210,15 @@ export function facade(
         w = Math.min(clear * p.windows * 1.87, clear / (1.38 * k), windowTop * 0.49),
         h = Math.min(windowTop * 0.78, height * p.windowRise),
         bottom = (windowTop - h) * (plain ? 0.47 : 0.68);
-      for (let j = 0; j < k; j++)
+      // Fit the rectangular clear stem to the same spring line as the
+      // external fan. Only the curved fan retains its masonry backing.
+      for (let j = 0; j < k; j++) {
+        holes.push({
+          x: (j + 0.5 - k / 2) * w * 1.29,
+          y: bottom,
+          w,
+          h: h - Math.min(0.5 * w * (1 + p.ogive * 0.65), h * 0.39),
+        });
         lancet(
           s,
           face.offset((j + 0.5 - k / 2) * w * 1.29, bottom),
@@ -213,11 +227,27 @@ export function facade(
           w,
           h,
         );
-      if (q >= 3 && !plain && bottom > 2.45) {
+      }
+      if ((q >= 3 || p.interior) && !plain && bottom > 2.45) {
+        holes.push({
+          x: 0,
+          y: bottom * 0.146,
+          w: w * 0.78,
+          h: bottom * 0.59 - Math.min(0.39 * w * (1 + p.ogive * 0.65), bottom * 0.59 * 0.39),
+        });
         // A second, shorter light below the high sanctuary windows.
         lancet(s, face.offset(0, bottom * 0.146), bay, bay + ".low", w * 0.78, bottom * 0.59, true);
       }
     }
+    if (screened && p.interior) {
+      // A sanctuary door often crosses more than one rear-wall bay.
+      for (let j = -p.apsePairs; j <= p.apsePairs; j++) {
+        const opening = apseDoor(p, j);
+        if (opening && Math.abs(mid - opening.x) < (b + opening.w) / 2)
+          holes.push({ ...opening, x: opening.x - mid });
+      }
+    }
+    if (p.interior) lining(face, bay, b, height, 0.28, holes);
     // Seat a blind arcade in the empty frieze above the highest light.
     // A nave with roundels uses that band for the glass instead. On the
     // apse wall the clearance begins above the extrados of its lead cap.

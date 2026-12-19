@@ -564,3 +564,61 @@ it.each([0, 1, 2] as const)(
   },
   20000,
 );
+
+it.each([0, 1, 2] as const)(
+  "walks through a west tower and gallery across the nave to the side chapel at tier %s",
+  async (lod) => {
+    const resolve = createResolver([], { domain: "exterior" });
+    const { asset, issue } = await resolve({
+      id: "church",
+      classId: "church",
+      providerId: "russia.church",
+      lod,
+      seed: 330,
+      context: { region: "russia", era: "modern" },
+      params: {
+        interior: true,
+        width: 12,
+        depth: 14,
+        height: 9,
+        plinth: 0.6,
+        sideBays: 3,
+        bays: 1,
+        towerWidth: 3,
+        towerGap: 3,
+        gallery: 1,
+        apseSpan: 0.6,
+        apsePairs: 0,
+        apseRun: 1,
+        wingSide: "right",
+        wingScale: 0.5,
+        linkLength: 6,
+        linkWidth: 3,
+        wingShift: 0,
+        doorWidth: 1.1,
+        doorHeight: 2,
+      },
+    });
+    if (!asset) throw Error(JSON.stringify(issue));
+    const item: Instance = { ...asset, id: "church", yaw: 0, at: { x: 64, y: 0, z: 64 } };
+    const ground = new ResidentGround({ instances: [item], center: { x: 0, z: 0 }, radius: 0 });
+    const at = (x: number, z: number) => ({ x: 64 + x, z: 64 + z });
+    const walk = route(ground, at);
+    const from = standAt(ground, { ...at(0, 14), y: 0.6, yaw: Math.PI });
+    if (!from) throw Error("Tower porch is blocked");
+    let pos = walk(from, 0, 9);
+    pos = walk(pos, 0, 4);
+    pos = walk(pos, 0, 0);
+    pos = walk(pos, 0, -5);
+    pos = walk(pos, 0, -9.6);
+    expect(pos.y).toBeCloseTo(0.6);
+    pos = walk(pos, 0, -5);
+    pos = walk(pos, 0, 0);
+    pos = walk(pos, 5, 0);
+    pos = walk(pos, 10, 0);
+    pos = walk(pos, 15, 0);
+    expect(walk(pos, 15, 4).y).toBeCloseTo(0.6);
+    ground.dispose();
+  },
+  30000,
+);

@@ -25,3 +25,12 @@ rearward hall alongside each flight serves cellular suites with openings
 at seeded stations. Each broad front room has a second door on the cross
 passage. At Mid the continuous protective band survives and local casing
 drops out. See [production walk probes](../../../tests/integration/vector/building-walk.test.ts).
+
+[Wall lining](lining.ts) sweeps sill and head heights in an outward
+[elevation chart](../elevation.ts). In each band the union of sorted
+opening intervals is removed before emitting non-overlapping solid returns.
+The method clips holes at both horizontal and vertical limits. A single
+opening can span several adjacent wall owners. Work is quadratic in the
+local opening count, capped at 128 per chart. Invalid stock is rejected.
+The [church](../church/README.md#occupied-sanctuary) uses this for passage
+and window clearances in rectangular and angled walls.
